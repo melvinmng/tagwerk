@@ -40,6 +40,7 @@ struct FriendsListPage: View {
             }
         }
         .navigationTitle("Freunde")
+        .opaqueNavigationBar()
         .scrollEdgeEffectStyle(.hard, for: .top)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

@@ -32,6 +32,7 @@ struct SettingsView: View {
                     }
                 }
                 .adaptiveListSearch(text: $searchText, prompt: Text("Einstellungen durchsuchen"))
+                .opaqueNavigationBar()
                 .scrollEdgeEffectStyle(.hard, for: .top)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)

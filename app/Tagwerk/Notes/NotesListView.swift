@@ -171,6 +171,7 @@ struct NotesListView: View {
         .navigationBarBackButtonHidden(editMode.isEditing)
         .adaptiveListSearch(text: $searchText, prompt: searchPrompt)
         .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .automatic)
+        .opaqueNavigationBar()
         .scrollEdgeEffectStyle(.hard, for: .top)
         .environment(\.editMode, $editMode)
         .toolbar {

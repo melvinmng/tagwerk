@@ -154,6 +154,7 @@ struct ShoppingListView: View {
         content
             .navigationTitle("Einkaufsliste")
             .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
+            .opaqueNavigationBar()
             .scrollEdgeEffectStyle(.hard, for: .top)
             .toolbar {
                 if model.state == .ready {
