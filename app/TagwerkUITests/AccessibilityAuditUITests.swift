@@ -344,7 +344,9 @@ class EveningAuditCase: UITestCase {
         alignDayGridToNow()
         dragUntilHittable(row)
         XCTAssertTrue(row.isHittable, "The leftover row cannot be scrolled into view")
-        positionPlannerAction(row)
+        // Keep the evening card together. Otherwise the calendar names on the
+        // following merge suggestion land entirely behind the floating panel.
+        positionPlannerAction(row, nearBottom: extraLaunchArguments.contains("accessibility5"))
         try audit(screen)
     }
 

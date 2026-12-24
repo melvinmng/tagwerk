@@ -111,11 +111,21 @@ struct WaitingMenuSection: View {
 struct WaitingAnswerSheet: View {
     let task: TaskItem
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        WrappingTextLabel(text: task.title, style: .headline, bold: true)
+                        if let badge = environment.taskList.waitingBadge(for: task) {
+                            WrappingTextLabel(text: badge.text, style: .subheadline,
+                                              color: UIColor(Color.secondaryText), spokenText: badge.spoken)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 4)
+                }
                 Section {
                     choice("Heute einplanen", symbol: "calendar", next: .planToday)
                     choice("Morgen einplanen", symbol: "calendar.badge.plus", next: .planTomorrow)
@@ -124,17 +134,12 @@ struct WaitingAnswerSheet: View {
                     }
                     choice("Ohne Einplanung", symbol: "tray", next: .unplanned)
                 } header: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        WrappingTextLabel(text: task.title, style: .headline, bold: true)
-                        WrappingTextLabel(text: String(localized: "Wie geht es weiter?"),
-                                          style: .subheadline, color: UIColor(Color.secondaryText))
-                    }
-                    .textCase(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 6)
+                    WrappingTextLabel(text: String(localized: "Wie geht es weiter?"), style: .subheadline, bold: true)
+                        .textCase(nil)
                 }
             }
-            .contentMargins(.top, 8, for: .scrollContent)
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, 16, for: .scrollContent)
             .navigationTitle("Antwort erhalten")
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
@@ -144,8 +149,7 @@ struct WaitingAnswerSheet: View {
                 }
             }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(440), .large])
-        .presentationDragIndicator(.visible)
+        .presentationBackground(Color(.systemGroupedBackground))
         .modifier(UITestAppearance())
     }
 

@@ -280,6 +280,8 @@ final class WaitingListUITests: WaitingUITestCase {
         let question = app.staticTexts["Wie geht es weiter?"].firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.staticTexts["Angebot Druckerei prüfen"].firstMatch.exists)
+        let person = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Anna Weber")).firstMatch
+        XCTAssertTrue(person.exists && person.isHittable, "The reply must identify the person we are waiting for")
         try audit("Antwort erhalten (Dialog)")
         app.navigationBars["Antwort erhalten"].buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(question)
