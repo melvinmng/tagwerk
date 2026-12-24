@@ -10,6 +10,13 @@ enum ListReadingAlignment {
 final class ListReadingAnchor<Scope: Equatable> {
     var viewport: CGRect = .zero
     private var entries: [DynamicTypeSize: [AnyHashable: (scope: Scope, frame: CGRect)]] = [:]
+    private var endRows: [DynamicTypeSize: (scope: Scope, id: AnyHashable)] = [:]
+
+    /// The last cell can be recycled before its old frame reaches the size-change handler.
+    /// Keep a second measurement from the scroll container, keyed to the same content.
+    func recordEnd(_ lastRow: AnyHashable?, on scope: Scope, at size: DynamicTypeSize, reached: Bool) {
+        endRows[size] = reached ? lastRow.map { (scope, $0) } : nil
+    }
 
     func record(_ id: AnyHashable, on scope: Scope, at size: DynamicTypeSize, frame: CGRect?) {
         if let frame, !frame.isEmpty {
@@ -22,7 +29,11 @@ final class ListReadingAnchor<Scope: Equatable> {
     /// The point can lie in an inset or on the moving "now" line. Find the nearest
     /// visible row, but leave the list alone when the reader is outside this section.
     func take(on scope: Scope, from size: DynamicTypeSize, lastRow: AnyHashable? = nil) -> AnyHashable? {
-        defer { entries[size] = nil }
+        defer {
+            entries[size] = nil
+            endRows[size] = nil
+        }
+        if let end = endRows[size], end.scope == scope, end.id == lastRow { return end.id }
         guard let rows = entries[size], !viewport.isEmpty else { return nil }
         // A person who reached the end of the list should stay there, even when the
         // new type size leaves room for fewer rows above the final action.
@@ -53,6 +64,18 @@ final class ListReadingAnchor<Scope: Equatable> {
 private struct ListRowFrame: Equatable {
     let size: DynamicTypeSize
     let frame: CGRect
+}
+
+struct ListScrollEnd: Equatable {
+    let size: DynamicTypeSize
+    let reached: Bool
+
+    init(size: DynamicTypeSize, geometry: ScrollGeometry) {
+        self.size = size
+        let lastOffset = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
+        // A short list fits already. Anchoring it would shift a reader at the top to the bottom.
+        reached = lastOffset + geometry.contentInsets.top > 24 && lastOffset - geometry.contentOffset.y < 24
+    }
 }
 
 struct ListReadingRow<Scope: Equatable>: ViewModifier {
@@ -88,7 +111,13 @@ struct KeepReadingPosition<Scope: Equatable>: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        let category = size
         content
+            .onScrollGeometryChange(for: ListScrollEnd.self) { geometry in
+                ListScrollEnd(size: category, geometry: geometry)
+            } action: { _, end in
+                anchor?.recordEnd(lastRow, on: scope, at: end.size, reached: end.reached)
+            }
             .onGeometryChange(for: CGRect.self) { geometry in
                 let frame = geometry.frame(in: .global)
                 let insets = geometry.safeAreaInsets
@@ -123,7 +152,9 @@ struct KeepReadingPosition<Scope: Equatable>: ViewModifier {
         var transaction = Transaction(animation: nil)
         transaction.scrollContentOffsetAdjustmentBehavior = .disabled
         withTransaction(transaction) {
-            proxy.scrollTo(target.id, anchor: target.id == lastRow ? .bottom : ListReadingAlignment.row)
+            // Aligning the cell's bottom to the list bounds can put its action behind
+            // the floating tab bar. Centering the last cell lets List apply its end margin.
+            proxy.scrollTo(target.id, anchor: target.id == lastRow ? .center : ListReadingAlignment.row)
         }
     }
 }

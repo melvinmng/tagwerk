@@ -46,6 +46,29 @@ struct NowLineTextTests {
         #expect(anchor.take(on: "all", from: .small, lastRow: "note") == AnyHashable("task"))
     }
 
+    @MainActor @Test func bottomPositionSurvivesRecyclingOnlyForTheSameLongList() {
+        let anchor = ListReadingAnchor<String>()
+        func atEnd(offset: CGFloat, height: CGFloat = 1200) -> Bool {
+            let geometry = ScrollGeometry(contentOffset: CGPoint(x: 0, y: offset),
+                                          contentSize: CGSize(width: 390, height: height),
+                                          contentInsets: EdgeInsets(top: 120, leading: 0, bottom: 80, trailing: 0),
+                                          containerSize: CGSize(width: 390, height: 800))
+            return ListScrollEnd(size: .large, geometry: geometry).reached
+        }
+        #expect(!atEnd(offset: -120, height: 600))
+        #expect(!atEnd(offset: 400))
+        #expect(atEnd(offset: 480))
+        for size in [DynamicTypeSize.large, .xxLarge, .small, .accessibility2] {
+            anchor.recordEnd("note", on: "all", at: size, reached: atEnd(offset: 475))
+        }
+        #expect(anchor.take(on: "all", from: .large, lastRow: "note") == AnyHashable("note"))
+        #expect(anchor.take(on: "all", from: .large, lastRow: "note") == nil)
+        #expect(anchor.take(on: "local", from: .xxLarge, lastRow: "note") == nil)
+        #expect(anchor.take(on: "all", from: .small, lastRow: "other") == nil)
+        anchor.recordEnd("note", on: "all", at: .accessibility2, reached: false)
+        #expect(anchor.take(on: "all", from: .accessibility2, lastRow: "note") == nil)
+    }
+
     @MainActor @Test func listAnchorKeepsDistinctIDsAndIgnoresAnotherFilter() {
         let anchor = ListReadingAnchor<String>()
         let id = UUID()
