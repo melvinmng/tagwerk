@@ -45,6 +45,8 @@ final class MainTabLayoutUITests: UITestCase {
         XCTAssertTrue(app.buttons["Nächster Tag"].firstMatch.waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         try Self.exportLayout(app, screen: prefix + "Planen")
+        let now = onScreen(.any, label: "Jetzt, 09:30")
+        XCTAssertTrue(now.isHittable, "The current time disappeared when returning to the plan")
         if !large {
             // Opening a different tab and returning must not leave the merge
             // actions on screen with the actual question behind the date bar.

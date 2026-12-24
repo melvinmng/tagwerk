@@ -2,6 +2,49 @@ import SwiftUI
 import GitHubKit
 import TagwerkCore
 
+/// Keep the same subviews while Dynamic Type moves the priority from the title to
+/// the end of the details. This lets UIKit update its font on the original label.
+private struct TaskRowLayout: Layout {
+    let stacked: Bool
+    let hasPriority: Bool
+    let inset: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(proposal, subviews, in: nil)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        _ = arrange(proposal, subviews, in: bounds)
+    }
+
+    private func arrange(_ proposal: ProposedViewSize, _ views: Subviews, in bounds: CGRect?) -> CGSize {
+        guard let title = views.first else { return .zero }
+        let badge = hasPriority && !stacked ? views.last : nil
+        let badgeSize = badge?.sizeThatFits(.unspecified) ?? .zero
+        let reserved = badgeSize.width == 0 ? 0 : badgeSize.width + 12
+        let proposedWidth = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        let titleWidth = proposedWidth.map { max(0, $0 - reserved) }
+        let titleProposal = ProposedViewSize(width: titleWidth, height: nil)
+        let heading = title.sizeThatFits(titleProposal)
+        let width = proposedWidth ?? heading.width + reserved
+        let leading: CGFloat = stacked ? 0 : inset
+        let detailWidth = max(0, width - leading)
+        let detailProposal = ProposedViewSize(width: detailWidth, height: nil)
+        let items = views.dropFirst().dropLast(badge == nil ? 0 : 1)
+        let flow = WrappingRowLayout(spacing: 8).rows(width: detailWidth, sizes: items.map { $0.sizeThatFits(detailProposal) })
+        let top = max(heading.height, badgeSize.height) + (stacked ? 6 : 2)
+        if let bounds {
+            title.place(at: bounds.origin, proposal: titleProposal)
+            badge?.place(at: CGPoint(x: bounds.maxX, y: bounds.minY), anchor: .topTrailing, proposal: .unspecified)
+            for (item, point) in zip(items, flow.origins) {
+                item.place(at: CGPoint(x: bounds.minX + leading + point.x, y: bounds.minY + top + point.y),
+                           proposal: detailProposal)
+            }
+        }
+        return CGSize(width: width, height: top + flow.size.height)
+    }
+}
+
 /// One task in the list: completion circle, title, due date, container and priority.
 struct TaskRow: View {
     let item: TaskItem
@@ -29,7 +72,7 @@ struct TaskRow: View {
     var body: some View {
         let completionWidth: CGFloat = stacked ? 32 : 24
         let gap: CGFloat = 12
-        VStack(alignment: .leading, spacing: stacked ? 6 : 2) {
+        TaskRowLayout(stacked: stacked, hasPriority: item.priority != nil, inset: completionWidth + gap) {
             HStack(alignment: .top, spacing: gap) {
                 Button(action: onComplete) {
                     Image(systemName: isReadOnly ? "circle.dashed" : "circle")
@@ -46,12 +89,9 @@ struct TaskRow: View {
                 titleLine
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if !stacked { priorityMark }
             }
-            // Keep the metadata in the same row when the font changes. It may use the full width
-            // below the completion control at large sizes and below the priority in all sizes.
             details
-                .padding(.leading, stacked ? 0 : completionWidth + gap)
+            priorityMark
         }
         .frame(minHeight: 44, alignment: .top)
         .contentShape(Rectangle())
@@ -66,8 +106,8 @@ struct TaskRow: View {
         .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
     }
 
-    private var details: some View {
-        WrappingRowLayout(spacing: 8) {
+    @ViewBuilder private var details: some View {
+        Group {
             if let waiting, waitingLeads { WaitingBadgeLabel(badge: waiting) }
             if let due = item.due, !(waiting != nil && waitingLeads) {
                 HStack(spacing: 4) {
@@ -97,7 +137,6 @@ struct TaskRow: View {
                 }
             }
             if let waiting, !waitingLeads { WaitingBadgeLabel(badge: waiting) }
-            if stacked { priorityMark }
         }
         .font(.caption)
         .foregroundStyle(.secondaryText)
@@ -109,7 +148,7 @@ struct TaskRow: View {
 
     @ViewBuilder private var priorityMark: some View {
         if let priority = item.priority {
-            WrappingTextLabel(text: priority.label, style: .caption2, compact: true, bold: true)
+            WrappingTextLabel(text: priority.label, style: .caption1, compact: true, digitWeight: .semibold)
                 .fixedSize()
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)

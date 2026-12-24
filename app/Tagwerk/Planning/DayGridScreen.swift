@@ -164,6 +164,13 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 }
             }
         }
+        .onAppear {
+            // A tab can reappear with a different safe area and more content above the grid.
+            // Reapply only the automatic position. A drag belongs to the reader.
+            guard !isPreview, !userScrolled, nowAlignedDay == plan.day, plan.day == model.today else { return }
+            nowAlignmentEnds = Date.now.addingTimeInterval(3)
+            scrollToNowOnOpening()
+        }
         .task(id: OpenKey(day: plan.day, canvasTop: Int(canvasTopInContent.rounded()), suggestions: suggestionFrames,
                           isMeasured: canvasFrame.height > 0 && scrollFrame.height > 0,
                           viewport: Int(scrollFrame.height.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
@@ -291,7 +298,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let target = NowMarker.scrollTarget(nowMinutes: minutes, shown: shown, hourHeight: Double(TimelineCanvas.hourHeight),
                                             inset: Double(TimelineCanvas.lineInset), canvasTop: Double(canvasTopInContent),
                                             viewportHeight: Double(scrollFrame.height))
-        scrollPosition.scrollTo(y: CGFloat(target))
+        scrollPosition.scrollTo(y: DayPanelLayout.openingOffset(ideal: CGFloat(target), viewport: scrollFrame.height,
+                                                               suggestions: suggestionFrames))
         return true
     }
 
