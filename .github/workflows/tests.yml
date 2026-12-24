@@ -110,12 +110,12 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # Durations and the timeouts derived from them (runner xcode-27 with 3 cores and 7 GB RAM):
 #   fast  37 min in total (first run, cold build): packages 4.5 + 5.4 + 5.0 + 3.7 + 6.5 min (almost only compiling), app scheme
 #         about 10 min -> job 55 min, test step 45 min
-#   ui    scripts/ui-test-shards.py plan 4 --set pr / --set full peaks at 7200 / 10025 s with the layout coverage.
+#   ui    scripts/ui-test-shards.py plan 4 --set pr / --set full peaks at 7578 / 10415 s with the layout coverage.
 #         The complete run 51250176786 reached its previous limit before the final test had finished. A loaded runner
 #         took 1.24 times the plan after a boot of up to 604 s (runs 48415225224 and 48433311481). Keep a full retry
 #         window too: 459 s and 552 s remaining in 48472803458 and 48330882058 were insufficient.
 #         Budget = 1.24 × heaviest shard + 300 s build + 600 s boot + 600 s retry, rounded up to 300 s.
-#         PR 10500 s, full 14100 s. Selections keep 6600 s, the cache build 2400 s. The step gets 5 extra minutes,
+#         PR 11100 s, full 14700 s. Selections keep 6600 s, the cache build 2400 s. The step gets 5 extra minutes,
 #         the job a further 10 to pack and upload diagnostics. Neither the silence limits nor the retry count change.
 #   scripts  about 1 minute of tests plus the runner start -> job 15 min
 # For UI tests the watchdog caps each call at the script budget minus 300 s. Other calls get at most 2700 s
@@ -501,7 +501,7 @@ jobs:
     runs-on: xcode-27
     # Limits from the measured runs, see the header. Full suites and manual selections have separate budgets. The build-only
     # run after a merge has no test time, so its limit only has to cover a cold build.
-    timeout-minutes: ${{ github.event_name == 'push' && 55 || github.event_name == 'pull_request' && 190 || needs.changes.outputs.ui_mode == 'repeat' && 125 || 250 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 55 || github.event_name == 'pull_request' && 200 || needs.changes.outputs.ui_mode == 'repeat' && 125 || 260 }}
     env:
       TZ: Europe/Berlin
       TEST_RUNNER_TZ: Europe/Berlin
@@ -559,7 +559,7 @@ jobs:
       - name: ${{ github.event_name == 'push' && 'Build stages, no tests (ui)' || format('Run test stages (ui shard {0}/{1})', matrix.shard, needs.changes.outputs.ui_shard_total) }}
         id: tests
         # Limits the test step below the job timeout, so the artifact upload still runs when the tests hang.
-        timeout-minutes: ${{ github.event_name == 'push' && 45 || github.event_name == 'pull_request' && 180 || needs.changes.outputs.ui_mode == 'repeat' && 115 || 240 }}
+        timeout-minutes: ${{ github.event_name == 'push' && 45 || github.event_name == 'pull_request' && 190 || needs.changes.outputs.ui_mode == 'repeat' && 115 || 250 }}
         env:
           # ui = UI test scheme (app and UI test runner). With TAGWERK_BUILD_ONLY (job environment) it is built, not tested.
           TAGWERK_ONLY_UI_TESTS: "1"
@@ -577,12 +577,12 @@ jobs:
           TAGWERK_TEST_RESULTS_DIR: ${{ runner.temp }}/tagwerk-test-results
           # Limit each UI test call to the script budget minus 300 s, or the remaining budget if lower.
           TAGWERK_UI_SILENCE_SECONDS: "600"
-          TAGWERK_UI_MAX_SECONDS: ${{ github.event_name == 'pull_request' && '10200' || needs.changes.outputs.ui_mode == 'repeat' && '6300' || '13800' }}
+          TAGWERK_UI_MAX_SECONDS: ${{ github.event_name == 'pull_request' && '10800' || needs.changes.outputs.ui_mode == 'repeat' && '6300' || '14400' }}
           TAGWERK_STAGE_SILENCE_SECONDS: "900"
           TAGWERK_STAGE_MAX_SECONDS: "2700"
           # Time budget of the whole script, 5 minutes below the limit of this step: the calls get what is left of it as their time limit,
           # so a slow shard ends with diagnostics, logs and result bundles instead of being cut off by the step (see test-all.sh).
-          TAGWERK_RUN_BUDGET_SECONDS: ${{ github.event_name == 'push' && '2400' || github.event_name == 'pull_request' && '10500' || needs.changes.outputs.ui_mode == 'repeat' && '6600' || '14100' }}
+          TAGWERK_RUN_BUDGET_SECONDS: ${{ github.event_name == 'push' && '2400' || github.event_name == 'pull_request' && '11100' || needs.changes.outputs.ui_mode == 'repeat' && '6600' || '14700' }}
         run: app/test-all.sh
 
       # First step after the tests, before anything else reads the runner: a test step that hit its limit leaves the simulator and the
