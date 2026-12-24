@@ -145,7 +145,9 @@ struct DayView: View {
                         }
                         .padding(12)
                         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-                    }.buttonStyle(.plain)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.DayPlanner.nextEvent)
                 }
             }
             RoutineCard(model: environment.routines, plan: plan)

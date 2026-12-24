@@ -73,8 +73,9 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             // The confirmation and undo action belong together. Neither the
             // calendar controls nor the fixed task panel may obscure them.
             let applied = element(AccessibilityID.DayPlanner.applied)
-            positionPlannerAction(applied)
+            positionPlannerCard(keeping: planButton)
             let panel = app.buttons["planning.day.untimed"].firstMatch
+            XCTAssertGreaterThan(applied.frame.minY, app.buttons["Nächster Tag"].firstMatch.frame.maxY)
             XCTAssertTrue(undoButton.isHittable)
             XCTAssertGreaterThanOrEqual(undoButton.frame.minY, applied.frame.maxY)
             XCTAssertLessThan(undoButton.frame.maxY, panel.frame.minY)
@@ -96,6 +97,15 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             XCTAssertTrue(undoButton.isHittable)
         }
         try audit("Planen › Tag, angewendet")
+        if extraLaunchArguments.contains("accessibility5") {
+            // At maximum size the confirmation and the next appointment need
+            // separate viewports. Inspect the time and title together.
+            let next = app.buttons[AccessibilityID.DayPlanner.nextEvent].firstMatch
+            guard revealForTap(next) else { return }
+            positionPlannerAction(next, nearBottom: true)
+            XCTAssertTrue(next.label.contains("Nächster Termin") && next.label.contains("9:00"), next.label)
+            try audit("Planen › Nächster Termin nach Übernahme")
+        }
     }
 }
 
