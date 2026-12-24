@@ -47,9 +47,26 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.waitForExistence(timeout: Self.timeout))
         try audit("Antwort erhalten (Dialog)")
         let unplanned = app.buttons["Ohne Einplanung"].firstMatch
-        dragUntilClearOfBars(unplanned, towardsTopWhileAbsent: false, what: "Keep unscheduled")
+        // The tab bar belongs to the task list underneath this modal. Measure
+        // the reply sheet's own navigation bar and visible list instead.
+        let navigation = app.navigationBars["Antwort erhalten"].firstMatch
+        for _ in 0..<6 {
+            if unplanned.exists && unplanned.frame.maxY <= app.frame.maxY - 12 && unplanned.isHittable { break }
+            dragPage(towardsTop: false)
+        }
+        waitUntilScreenIsStable()
+        let list = app.collectionViews.containing(.button, identifier: "Ohne Einplanung").firstMatch
+        guard navigation.exists, list.exists, unplanned.exists, unplanned.isHittable else {
+            return XCTFail("The reply sheet did not expose its last action")
+        }
+        XCTAssertGreaterThanOrEqual(unplanned.frame.minY, navigation.frame.maxY)
+        XCTAssertLessThanOrEqual(unplanned.frame.maxY, min(app.frame.maxY, list.frame.maxY) - 12)
         XCTAssertGreaterThanOrEqual(unplanned.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "AX5/dark Antwort erhalten › Alle Aktionen")
+        unplanned.tap()
+        waitUntilGone(navigation)
+        let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "Resolving the reply must offer undo")
     }
 
     func testAuditDetachedRowsLargestTextAndDark() throws {
