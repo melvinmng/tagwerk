@@ -55,7 +55,7 @@ struct MorningSheet: View {
                         HStack(spacing: 10) {
                             Text(verbatim: "\(index + 1)").font(.body.monospacedDigit()).foregroundStyle(.secondaryText)
                                 .accessibilityHidden(true)
-                            TextField("Dankbar für", text: $gratitude[index])
+                            TextField(form: "Dankbar für", text: $gratitude[index])
                         }
                     }
                 } header: {
@@ -76,13 +76,12 @@ struct MorningSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Abschließen") {
+                    RoutineFinishButton {
                         note.flush()
                         dream.flush()
                         model.setGratitude(gratitude, on: day)
                         model.finishStart(day)
                     }
-                    .tint(.primary)
                 }
             }
             .task {
@@ -142,7 +141,7 @@ struct MorningSheet: View {
             .tint(.primary)
             .accessibilityIdentifier(AccessibilityID.Capture.morningWeight)
         } header: {
-            Text("Körper")
+            Text("Körper").foregroundStyle(.secondaryText)
         }
     }
 
@@ -162,7 +161,7 @@ struct MorningSheet: View {
             AdviceCardView(card: card, model: environment.advice, isFlipped: $isAdviceFlipped, onShowAnswer: { environment.advice.markSeen() })
                 .padding(.vertical, 4)
         } header: {
-            Text("Rat des Tages")
+            Text("Rat des Tages").foregroundStyle(.secondaryText)
         }
     }
 
@@ -204,5 +203,18 @@ struct MorningSheet: View {
         environment.planning.jump(to: model.today)
         environment.requestedTab = 0
         model.closeSheet()
+    }
+}
+
+/// Keep the completion action distinct from dismissing a routine without finishing it.
+struct RoutineFinishButton: View {
+    let finish: () -> Void
+
+    var body: some View {
+        Button("Abschließen", action: finish)
+            .buttonStyle(.borderedProminent)
+            .tint(Color(.label))
+            .foregroundStyle(Color(.systemBackground))
+            .accessibilityShowsLargeContentViewer()
     }
 }

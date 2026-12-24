@@ -171,7 +171,7 @@ private struct GoalProposalFields: View {
                 Text(content.change).font(.footnote)
                 if let warning = content.warning { Text(warning).font(.footnote).foregroundStyle(.redText) }
             } header: {
-                Text("Gegenrechnung")
+                Text("Gegenrechnung").foregroundStyle(.secondaryText)
             }
         }
     }

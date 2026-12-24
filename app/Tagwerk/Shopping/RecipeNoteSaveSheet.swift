@@ -83,9 +83,9 @@ struct RecipeNoteSaveView: View {
             Section {
                 if dynamicTypeSize.isAccessibilitySize {
                     // A single line cuts a long title at accessibility sizes.
-                    TextField("Titel", text: $title, axis: .vertical).lineLimit(1...5)
+                    TextField(form: "Titel", text: $title, axis: .vertical).lineLimit(1...5)
                 } else {
-                    TextField("Titel", text: $title)
+                    TextField(form: "Titel", text: $title)
                 }
             } header: {
                 Text("Titel")

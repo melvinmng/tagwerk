@@ -32,7 +32,7 @@ class DayPlannerUITestCase: UITestCase {
     /// Keep the entire target between those controls and the floating task panel before tapping.
     func revealForTap(_ target: XCUIElement, english: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let nextDay = app.buttons[english ? "Next day" : "Nächster Tag"].firstMatch
-        let scopes = app.segmentedControls.firstMatch
+        let scopes = app.buttons[english ? "Day" : "Tag"].firstMatch
         let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", english ? "No time set" : "Ohne Uhrzeit")).firstMatch
         let tabBar = app.tabBars.firstMatch
         return reveal(target, file: file, line: line) {
@@ -97,10 +97,11 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         enableSwitchByDragging(toggle)
         let duration = app.buttons["dayPlanner.movement.duration"].firstMatch
         scrollTo(duration)
-        XCTAssertTrue(duration.label.contains("30 min"))
+        XCTAssertEqual(duration.label, "Dauer")
+        XCTAssertEqual(duration.value as? String, "30 min")
         duration.tap()
         onScreen(label: "15 min").tap()
-        eventually("Movement duration did not change") { duration.label.contains("15 min") }
+        eventually("Movement duration did not change") { duration.value as? String == "15 min" }
         scrollTo(element("dayPlanner.movement.start"))
         scrollTo(element("dayPlanner.movement.end"))
         // The Sunday override affects weekly prompts only. Enable both weekend days for the actual date.
@@ -140,7 +141,11 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertFalse(placement("E-Mails beantworten").exists, "A placement appeared without a tap")
         let link = app.buttons["planning.signIn"].firstMatch
         guard revealForTap(link) else { return }
-        XCTAssertGreaterThanOrEqual(link.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTapTarget)
+        XCTAssertLessThanOrEqual(abs(planButton.frame.width - link.frame.width), 2)
+        XCTAssertFalse(planButton.frame.intersects(link.frame))
+        let note = element(AccessibilityID.DayPlanner.note)
+        XCTAssertGreaterThanOrEqual(note.frame.minY, max(planButton.frame.maxY, link.frame.maxY) - 1)
         try Self.exportLayout(app, screen: "Planen › Anmeldung")
         link.tap()
         XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
@@ -190,7 +195,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         for button in [planButton, undoButton] {
             // XCUI derives the height from fractional screen coordinates.
             let height = button.frame.height
-            XCTAssertGreaterThanOrEqual(height, 44 - 0.001)
+            XCTAssertGreaterThanOrEqual(height, Self.minimumTapTarget)
             XCTAssertLessThanOrEqual(height, 48 + 0.001)
         }
         undoButton.tap()
@@ -204,7 +209,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
     }
 
     /// AT-21: ✕ in the sheet of a placement removes only that placement; "Neu berechnen" plans the rest again.
-    func testRejectSinglePlacement() {
+    func testRejectSinglePlacement() throws {
         openPlannerDay()
         planTheDay()
         let review = placement("Code-Review PR 412")
@@ -212,6 +217,10 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         review.tap()
         let reject = app.buttons[AccessibilityID.DayPlanner.detailReject].firstMatch
         XCTAssertTrue(reject.waitForExistence(timeout: Self.timeout), "The sheet of the placement has no \"Ablehnen\"")
+        let accept = app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch
+        XCTAssertTrue(accept.isHittable && reject.isHittable)
+        XCTAssertLessThan(accept.frame.maxX, reject.frame.minX)
+        try Self.exportLayout(app, screen: "Planen › Vorschlag nach Regeln")
         reject.tap()
         waitUntilGone(reject)
         eventually("The rejected task is not named as left out") {
@@ -318,6 +327,9 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
         XCTAssertTrue(assistant.isHittable)
         XCTAssertEqual(planButton.frame.midY, assistant.frame.midY, accuracy: 2)
         XCTAssertEqual(planButton.frame.width, assistant.frame.width, accuracy: 2)
+        let applied = element(AccessibilityID.DayPlanner.applied)
+        XCTAssertTrue(applied.label.contains("Plan angewendet") && applied.label.contains("5 Blöcke"))
+        XCTAssertFalse(applied.frame.intersects(undoButton.frame))
         XCTAssertLessThanOrEqual(undoButton.frame.maxY, planButton.frame.minY)
         try Self.exportLayout(app, screen: "Planen › Planung nach Übernahme")
     }
@@ -344,8 +356,8 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
         try Self.exportLayout(app, screen: screen)
         let ruleFrame = planButton.frame
         let assistantFrame = assistant.frame
-        XCTAssertGreaterThanOrEqual(ruleFrame.height, 44)
-        XCTAssertGreaterThanOrEqual(assistantFrame.height, 44)
+        XCTAssertGreaterThanOrEqual(ruleFrame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(assistantFrame.height, Self.minimumTapTarget)
         XCTAssertFalse(ruleFrame.intersects(assistantFrame))
         if stacked {
             XCTAssertGreaterThanOrEqual(assistantFrame.minY, ruleFrame.maxY)

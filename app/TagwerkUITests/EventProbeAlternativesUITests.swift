@@ -134,11 +134,12 @@ final class EventProbeAlternativesUITests: EventProbeUITestCase {
         let change = app.buttons[AlternativeID.changeInput]
         guard revealProbeAction(change) else { return }
         let footer = app.staticTexts[AccessibilityID.EventProbe.acceptNote].firstMatch
-        // Keep the entire section above the fixed confirmation bar, including its last line.
-        let gap = footer.frame.minY - change.frame.maxY
-        if gap < 50 { dragPageSlowly(by: gap - 60) }
+        // The action is already above the footer. A second drag can make the
+        // form snap back to an earlier section as the final rows settle.
         waitUntilScreenIsStable()
+        XCTAssertTrue(app.staticTexts["Keine Alternative gefunden"].firstMatch.isHittable)
         XCTAssertTrue(change.isHittable)
+        XCTAssertLessThanOrEqual(change.frame.maxY, footer.frame.minY - 10)
         try AuditAllowlist.audit(app, screen: "Terminprobe › Keine Alternative gefunden", for: .all)
     }
 

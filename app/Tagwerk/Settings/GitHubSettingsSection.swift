@@ -12,9 +12,11 @@ struct GitHubSettingsSection: View {
         @Bindable var settings = environment.settings
         Section {
             if environment.isGitHubActive {
-                LabeledContent("Angemeldet als", value: environment.gitHub.login ?? "…")
+                LabeledContent("Angemeldet als") {
+                    Text(verbatim: environment.gitHub.login ?? "…").foregroundStyle(.secondaryText)
+                }
                 NavigationLink(value: SettingsDestination.githubProjects) {
-                    LabeledContent("Projekte", value: projectSummary)
+                    LabeledContent("Projekte") { Text(verbatim: projectSummary).foregroundStyle(.secondaryText) }
                 }
                 NavigationLink("GitHub-Kontakte") { GitHubContactLinksPage() }
                 Button("Abmelden", role: .destructive) {
@@ -51,9 +53,16 @@ struct GitHubProjectsPage: View {
 
     var body: some View {
         @Bindable var settings = environment.settings
-        SourceSelectionView(title: "Projekte", items: projectItems,
-                            defaultSelection: environment.gitHub.defaultSelectedProjectIDs,
-                            selection: $settings.selectedProjectIDs, source: .projects)
+        if environment.isGitHubActive {
+            SourceSelectionView(title: "Projekte", items: projectItems,
+                                defaultSelection: environment.gitHub.defaultSelectedProjectIDs,
+                                selection: $settings.selectedProjectIDs, source: .projects,
+                                reloading: environment.taskList.loadingSources.contains(.github),
+                                onReload: { Task { await environment.taskList.reload(only: [.github]) } })
+        } else {
+            Form { GitHubLoginView(model: environment.makeGitHubLoginModel()) }
+                .navigationTitle("Projekte")
+        }
     }
 
     private var projectItems: [ListInfo] {
@@ -172,17 +181,9 @@ private struct GitHubContactLinkPage: View {
             if !people.isEmpty {
                 Section {
                     ForEach(people, id: \.id) { person in
-                        Button { select(.friend(person.id)) } label: {
-                            HStack {
-                                Text(person.displayName)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                if current == .friend(person.id) {
-                                    Image(systemName: "checkmark").accessibilityHidden(true)
-                                }
-                            }
+                        FormSelectionRow(title: Text(person.displayName), isSelected: current == .friend(person.id)) {
+                            select(.friend(person.id))
                         }
-                        .accessibilityAddTraits(current == .friend(person.id) ? .isSelected : [])
                     }
                 } header: {
                     Text("Freunde").foregroundStyle(.secondaryText)
@@ -190,6 +191,8 @@ private struct GitHubContactLinkPage: View {
             }
         }
         .navigationTitle("@" + handle)
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .sheet(isPresented: $showsPicker) {
             ContactSearchSheet(single: true, onFinish: { choice in
                 showsPicker = false
@@ -202,6 +205,7 @@ private struct GitHubContactLinkPage: View {
                     environment.settings.gitHubContactLinks[handle] = link
                 } onCancel: { showsPicker = false }
             }
+            .modifier(UITestAppearance())
         }
     }
 

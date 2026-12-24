@@ -75,6 +75,9 @@ final class GitHubSearchUITests: UITestCase {
     private func expectFilledSheet(repository: String, projects: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.navigationBars["Neue Aufgabe"].waitForExistence(timeout: Self.timeout), "\"Neue Aufgabe\" did not open",
                       file: file, line: line)
+        let source = app.buttons["GitHub-Issue"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: Self.timeout) && source.isSelected,
+                      "The prefilled issue is missing its selected source", file: file, line: line)
         let assignment = app.buttons["task.github.assignment"].firstMatch
         XCTAssertTrue(assignment.waitForExistence(timeout: Self.timeout), "The assignment summary is missing", file: file, line: line)
         assignment.tap()
@@ -84,7 +87,7 @@ final class GitHubSearchUITests: UITestCase {
         eventually("The project is not filled in", file: file, line: line) { rowValue("Projekte") == projects }
     }
 
-    func testContextMenuOfARepositoryHitCreatesAnIssueForIt() {
+    func testContextMenuOfARepositoryHitCreatesAnIssueForIt() throws {
         openSearch(typing: "studium")
         let repository = hit(AccessibilityID.Search.repositoryHit("beispiel/studium"))
         XCTAssertTrue(repository.waitForExistence(timeout: Self.timeout), "The repository is not among the hits")
@@ -94,6 +97,12 @@ final class GitHubSearchUITests: UITestCase {
         entry.tap()
         // The projects linked to the repository come with it.
         expectFilledSheet(repository: "beispiel/studium", projects: "Studium und Klausuren")
+        let repo = app.buttons["Repository"].firstMatch
+        let projects = app.buttons["Projekte"].firstMatch
+        XCTAssertGreaterThanOrEqual(repo.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(projects.frame.height, Self.minimumTapTarget)
+        XCTAssertLessThanOrEqual(repo.frame.maxY, projects.frame.minY)
+        try Self.exportLayout(app, screen: "GitHub › Zuordnung zum Projekt")
         app.buttons["Abbrechen"].firstMatch.tap()
         // The search stays open beneath the sheet.
         XCTAssertTrue(app.textFields["Suchen"].waitForExistence(timeout: Self.timeout), "The search closed with the sheet")

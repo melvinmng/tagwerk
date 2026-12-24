@@ -46,13 +46,10 @@ class RecipeScreensAuditCase: UITestCase {
         XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "Demo recipe missing in the folder")
         try audit("Rezepte")
 
-        // In the large text size the card can lie behind the capture bar at the bottom.
-        if note.frame.minY > app.frame.height * 0.6 {
-            let list = app.collectionViews.firstMatch
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+        tapAboveInputBar(note)
+        guard app.navigationBars["Rezepte"].waitForNonExistence(timeout: Self.timeout) else {
+            return XCTFail("The recipe list stayed open after tapping the note")
         }
-        note.tap()
         XCTAssertTrue(app.buttons["Mehr"].firstMatch.waitForExistence(timeout: Self.timeout), "Recipe note did not open")
         // The note view loads its content after the page opened; the audit must not run on the empty page. On a busy machine
         // the content took longer than the usual wait (a failed run showed it right after the 10 seconds), so this wait is longer.
@@ -92,6 +89,7 @@ class RecipeScreensAuditCase: UITestCase {
         try Self.exportLayout(app, screen: "Rezept anlegen › Rezepttext")
         tapScrolling("Rezept holen")
         waitFor("Einverstanden")
+        XCTAssertTrue(app.buttons["consent.close"].firstMatch.isHittable)
         // The decline button is the lowest control of the sheet (below the fold in the large text size): audit only when it exists.
         waitFor("Nicht jetzt")
         try audit("Rezept anlegen (Einwilligung)")
@@ -125,8 +123,14 @@ class RecipeScreensAuditCase: UITestCase {
         // The notice above the input ("1 hinzugefügt") fades out after four seconds; audited while it is visible, it adds a finding that
         // depends on how fast the run is. The other shopping audit waits for it in the same way (`waitUntilStaysGone`).
         waitUntilStaysGone(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "hinzugefügt")).firstMatch)
+        let translate = app.buttons["Mit ChatGPT übersetzen"].firstMatch
+        revealAboveInputBar(translate, input: field)
+        XCTAssertLessThanOrEqual(translate.frame.maxY, field.frame.minY)
         try audit("Einkaufsliste › Karte „übersetzen“")
-        tapScrolling("Mit ChatGPT übersetzen")
+        tapAboveInputBar(translate, input: field)
+        guard app.navigationBars["Mit ChatGPT übersetzen"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("The translation consent page did not open")
+        }
         tapScrolling("Einverstanden und übersetzen")
         XCTAssertTrue(app.navigationBars["Übersetzung"].waitForExistence(timeout: Self.timeout), "The preview did not open")
         try audit("Einkaufsliste › Übersetzung")
@@ -157,7 +161,7 @@ class RecipeScreensAuditCase: UITestCase {
     /// "Einstellungen" with a search text: the list of hits over the settings.
     func auditSettingsSearch(_ audit: Audit) throws {
         tab("Einstellungen")
-        let field = app.searchFields.firstMatch
+        let field = adaptiveListSearchField
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field")
         field.tap()
         // The return key ends the input and takes the keyboard (with its suggestion bar) off the screen: the audit must see the hits only.
@@ -165,6 +169,40 @@ class RecipeScreensAuditCase: UITestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spracheingabe und Vorlesen")).firstMatch
             .waitForExistence(timeout: Self.timeout), "The search shows no hit")
         try audit("Einstellungen › Suche")
+        if app.launchArguments.contains("accessibility5") {
+            XCTAssertEqual(field.value as? String, "Stimme")
+            XCTAssertGreaterThan(field.frame.width, app.frame.width * 0.6)
+            tapButton("Suche leeren")
+            eventually("Clearing the search did not restore the placeholder") { field.value as? String != "Stimme" }
+            XCTAssertFalse(app.buttons["Suche leeren"].firstMatch.exists)
+        }
+    }
+
+    /// The floating input covers part of the list. A row can report a hittable edge while its centre is still behind it.
+    private func tapAboveInputBar(_ row: XCUIElement, input: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        revealAboveInputBar(row, input: input, file: file, line: line)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    private func revealAboveInputBar(_ row: XCUIElement, input: XCUIElement?, file: StaticString = #filePath, line: UInt = #line) {
+        let page = app.frame
+        for step in 0...12 {
+            waitUntilScreenIsStable(file: file, line: line)
+            if row.exists {
+                let frame = row.frame
+                let top = app.navigationBars.firstMatch.frame.maxY
+                let bottom = input.map { $0.frame.minY - 12 } ?? (page.height * 0.65)
+                let visible = input == nil
+                    ? frame.midY >= top + 16 && frame.midY <= bottom
+                    : frame.minY >= top && frame.maxY <= bottom
+                if visible && row.isHittable { return }
+                guard step < 12 else { break }
+                dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
+            } else {
+                dragPageSlowly(by: -page.height * 0.3)
+            }
+        }
+        XCTFail("The centre of \(row) is not reachable above the input", file: file, line: line)
     }
 
     /// Taps a button that can lie below the fold in the large text size: scrolls to it first.
@@ -174,6 +212,8 @@ class RecipeScreensAuditCase: UITestCase {
         // moves the page by 30 % of the screen (about 260 pt), so the default of 8 drags ended about 1000 pt short of the button.
         let button = app.buttons[title].firstMatch
         scrollTo(button, maxSwipes: 20, file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
+        XCTAssertTrue(button.isHittable, file: file, line: line)
         button.tap()
     }
 

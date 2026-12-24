@@ -25,12 +25,13 @@ struct RoutineSettingsView: View {
                     RoutineNotificationHint()
                 }
             } header: {
-                Text("Tagesabschluss")
+                Text("Tagesabschluss").foregroundStyle(.secondaryText)
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Abgehakte Punkte erinnern an dem Abend nicht mehr. Tagwerk plant die Erinnerungen für die nächsten 3 Tage und füllt sie nach, sobald du die App öffnest.")
                     if conflict.evening { Text(Self.quietHoursNote) }
                 }
+                .foregroundStyle(.secondaryText)
             }
 
             Section {
@@ -72,9 +73,10 @@ struct RoutineSettingsView: View {
                 Button { isAdding = true } label: { FormActionLabel("Punkt hinzufügen", systemImage: "plus.circle") }
                     .disabled(items.count >= RoutineSchedule.maximumItems)
             } header: {
-                Text("Abend-Checkliste")
+                Text("Abend-Checkliste").foregroundStyle(.secondaryText)
             } footer: {
                 Text("\(Image(systemName: "bell")) erinnert zur Uhrzeit. Die Zeiten folgen der Schlafzeit. Höchstens vier Punkte erinnern; weitere stehen nur in der Liste.")
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
@@ -84,12 +86,13 @@ struct RoutineSettingsView: View {
                 }
                 Toggle("Gewicht abfragen", isOn: $settings.morningWeightEnabled)
             } header: {
-                Text("Tagesstart")
+                Text("Tagesstart").foregroundStyle(.secondaryText)
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Die Zeile „Gewicht“ im Tagesstart erinnert ans Wiegen, ohne eine eigene Mitteilung.")
                     if conflict.morning { Text(Self.quietHoursNote) }
                 }
+                .foregroundStyle(.secondaryText)
             }
 
             Section {
@@ -103,9 +106,9 @@ struct RoutineSettingsView: View {
                     if environment.routineNotifications.authorization != .authorized { RoutineNotificationHint() }
                 }
             } header: {
-                Text("Wochenplanung")
+                Text("Wochenplanung").foregroundStyle(.secondaryText)
             } footer: {
-                if conflict.week { Text(Self.quietHoursNote) }
+                if conflict.week { Text(Self.quietHoursNote).foregroundStyle(.secondaryText) }
             }
 
             Section {
@@ -121,44 +124,49 @@ struct RoutineSettingsView: View {
                         .accessibilityIdentifier(AccessibilityID.Advice.allCards)
                 }
             } header: {
-                Text("Rat des Tages")
+                Text("Rat des Tages").foregroundStyle(.secondaryText)
             } footer: {
                 Text(Self.adviceFooter(number: environment.advice.currentCard?.number, count: environment.advice.deck.count))
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
                 Toggle("In Planen anzeigen", isOn: $settings.showsRoutinesInPlan)
             } header: {
-                Text("Planen")
+                Text("Planen").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Zeigt die Karte „Tagesstart“ bzw. „Fokus heute“ und abends die Zeile „Tagesabschluss“ im Tab „Planen“.")
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
                 NavigationLink("Bible Study") { BibleStudySettingsView() }
                     .frame(minHeight: 44)
             } header: {
-                Text("Zeit mit Gott")
+                Text("Zeit mit Gott").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Wo „Bible Study starten“ steht und wann Tagwerk daran erinnert. Das Tagebuch steht im Tagesabschluss.")
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
                 NavigationLink("Gewohnheiten bearbeiten") { HabitListView(model: environment.habits) }
             } header: {
-                Text("Gewohnheiten")
+                Text("Gewohnheiten").foregroundStyle(.secondaryText)
             }
 
             Section {
                 Toggle("Notizen an ChatGPT senden", isOn: $settings.noteSuggestionConsent)
                     .disabled(!environment.ai.isSignedIn)
             } header: {
-                Text("Brain Dump")
+                Text("Brain Dump").foregroundStyle(.secondaryText)
             } footer: {
                 if environment.ai.isSignedIn {
                     Text("Für Vorschläge sendet Tagwerk den Text der jeweiligen Brain-Dump-Notiz sowie deine offenen Aufgaben und Termine der nächsten 7 Tage (Titel, Fälligkeit, Zeit) an ChatGPT (OpenAI), und nur, wenn du bei der Notiz auf „Vorschläge holen“ tippst. Dankbarkeit, Dream Log, Gewohnheiten, Wochenreflexion, Daten aus Health und frühere Notizen werden nie gesendet.")
+                        .foregroundStyle(.secondaryText)
                 } else {
                     Text("Melde dich unter Einstellungen › KI bei ChatGPT an, um Vorschläge aus einer Notiz zu holen.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
         }

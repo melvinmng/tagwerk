@@ -239,6 +239,8 @@ struct TableEditorSheet: View {
                     SheetToolbarButton(.done) { onDone(model.table) }.accessibilityIdentifier(AccessibilityID.NoteEditor.tableDone)
                 }
             }
+            // Reserve both rows on the same scroll surface so the table tools remain above the keyboard.
+            .undoCapsuleHost(.sheet)
             .safeAreaInset(edge: .bottom, spacing: 0) { bar }
             .onAppear { focusedCell = Cell(row: model.focus.row, column: model.focus.column) }
             // The model moves the cursor (Weiter, a new row); a tap on a cell moves it the other way.
@@ -249,7 +251,6 @@ struct TableEditorSheet: View {
                 if let cell { model.focus = (cell.row, cell.column) }
             }
         }
-        .undoCapsuleHost(.sheet)
         .onDisappear { model.finishRemoval() }
     }
 
@@ -302,15 +303,16 @@ struct TableEditorSheet: View {
 
     // MARK: Bar above the keyboard
 
-    /// Keep the next cell action reachable while the row and column tools scroll.
+    /// Use one fixed slot per action so a horizontal table scroll cannot hide a tool.
     private var bar: some View {
         HStack(spacing: 0) {
-            ScrollView(.horizontal) { editingTools }
+            editingTools
             Divider().frame(height: 28)
             Button { model.advance() } label: {
                 Label("Weiter", systemImage: "arrow.right.to.line")
                     .labelStyle(.iconOnly)
                     .font(.body.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(minWidth: 48, minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -321,16 +323,58 @@ struct TableEditorSheet: View {
         .overlay(alignment: .top) { Divider() }
     }
 
-    private func menuTitle(_ title: String) -> some View {
-        HStack(spacing: 5) {
-            Text(title)
+    private enum AxisTool {
+        case row, column
+
+        var symbol: String { self == .row ? "rectangle.split.1x2" : "rectangle.split.2x1" }
+        var name: LocalizedStringResource { self == .row ? "Zeile" : "Spalte" }
+        var addTitle: LocalizedStringResource { self == .row ? "Zeile hinzufügen" : "Spalte hinzufügen" }
+    }
+
+    private func menuTitle(_ axis: AxisTool, title: String, index: Int) -> some View {
+        HStack(spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                Text(title).fixedSize()
+                HStack(spacing: 3) {
+                    Image(systemName: axis.symbol)
+                    if index > 0 { Text(String(index)).font(.caption.monospacedDigit()) }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.large)
+                .fixedSize()
+                Image(systemName: axis.symbol).font(.system(size: 18))
+            }
             Image(systemName: "chevron.down")
                 .font(.caption.weight(.semibold))
-                .accessibilityHidden(true)
+                .dynamicTypeSize(...DynamicTypeSize.large)
         }
-        .frame(minHeight: 44)
-        .padding(.horizontal, 8)
+        .frame(minWidth: 44, maxWidth: .infinity, minHeight: 48)
         .contentShape(Rectangle())
+        .accessibilityLabel(Text(title))
+        .accessibilityShowsLargeContentViewer { Text(title) }
+    }
+
+    private func addTool(_ axis: AxisTool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 3) {
+                    Image(systemName: "plus")
+                    Text(axis.name)
+                }
+                .fixedSize()
+                Image(systemName: axis.symbol)
+                    .font(.system(size: 21, weight: .medium))
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .background(Color(.secondarySystemBackground), in: Circle())
+                            .offset(x: 5, y: 4)
+                    }
+            }
+            .frame(minWidth: 44, maxWidth: .infinity, minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(axis.addTitle))
+        .accessibilityShowsLargeContentViewer { Text(axis.addTitle) }
     }
 
     private var editingTools: some View {
@@ -342,7 +386,8 @@ struct TableEditorSheet: View {
                 Button { model.moveRowDown() } label: { Label("Zeile nach unten", systemImage: "arrow.down") }.disabled(!model.canMoveRowDown)
                 Button(role: .destructive) { model.deleteRow(undo: environment.undo) } label: { Label("Zeile löschen", systemImage: "trash") }.disabled(!model.canDeleteRow)
             } label: {
-                menuTitle(model.focus.row == 0 ? String(localized: "Kopfzeile") : String(localized: "Zeile \(model.focus.row)"))
+                menuTitle(.row, title: model.focus.row == 0 ? String(localized: "Kopfzeile") : String(localized: "Zeile \(model.focus.row)"),
+                          index: model.focus.row)
             }
             .accessibilityIdentifier("table.rowOptions")
             Menu {
@@ -358,11 +403,13 @@ struct TableEditorSheet: View {
                 }
                 Button(role: .destructive) { model.deleteColumn(undo: environment.undo) } label: { Label("Spalte löschen", systemImage: "trash") }.disabled(!model.canDeleteColumn)
             } label: {
-                menuTitle(String(localized: "Spalte \(model.focus.column + 1)"))
+                menuTitle(.column, title: String(localized: "Spalte \(model.focus.column + 1)"), index: model.focus.column + 1)
             }
+            .accessibilityIdentifier("table.columnOptions")
             .accessibilityValue(model.text(row: 0, column: model.focus.column))
-            Button { model.addRow() } label: { Label("Zeile", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
-            Button { model.addColumn() } label: { Label("Spalte", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
+            Divider().frame(height: 28)
+            addTool(.row) { model.addRow() }
+            addTool(.column) { model.addColumn() }
                 .disabled(!model.canAddColumn)
         }
         .font(.subheadline)

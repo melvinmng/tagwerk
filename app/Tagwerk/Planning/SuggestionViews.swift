@@ -233,13 +233,37 @@ struct SuggestionMenu: View {
     }
 }
 
-/// ✓ and ✕ of a row, each with a 44-pt target (mockup VL1).
+/// Compact checks on the calendar, explicit actions in the results and at larger sizes.
 struct SuggestionButtons: View {
+    let showsTitles: Bool
     var acceptEnabled = true
     let onAccept: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
+        if showsTitles {
+            ActionGridLayout {
+                Button(action: onAccept) {
+                    WrappingTextLabel(text: String(localized: "Übernehmen"), style: .subheadline,
+                                      color: UIColor(Color.assistantAccent), bold: true, alignment: .center)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .secondaryFormAction()
+                .tint(Color.assistantAccent)
+                .disabled(!acceptEnabled)
+                Button(action: onDismiss) {
+                    WrappingTextLabel(text: String(localized: "Verwerfen"), style: .subheadline, alignment: .center)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .secondaryFormAction()
+                .tint(.primary)
+            }
+        } else {
+            icons
+        }
+    }
+
+    private var icons: some View {
         HStack(spacing: 0) {
             Button(action: onAccept) {
                 Image(systemName: "checkmark.circle.fill").font(.title2).minimumTapTarget()
@@ -259,8 +283,8 @@ struct SuggestionButtons: View {
 
 // MARK: Rows (mockup VL1)
 
-/// A suggestion as a list row, the same in day list, week, month, panel and result sheet: title with
-/// The details open the sheet. Accept and dismiss remain separate controls at any text size.
+/// Shared by the day list, week, month, panel and result sheet. On the result sheet and at
+/// accessibility sizes the actions get their own line so the whole title can use the card width.
 /// Longer days keep their own form (mockup AO1).
 struct SuggestionRow: View {
     @Environment(AppEnvironment.self) private var environment
@@ -274,13 +298,17 @@ struct SuggestionRow: View {
 
     var body: some View {
         let facts = environment.planning.facts(for: suggestion)
-        let stacked = typeSize >= .xxLarge
+        let showsTitles = onOpen != nil || typeSize.isAccessibilitySize
+        let stacked = showsTitles || typeSize >= .xxLarge
         let layout = stacked
-            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 10))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         layout {
             VStack(alignment: .leading, spacing: 3) {
                 header(facts)
+                if let placement = SuggestionText.placement(suggestion, includeDay: onOpen != nil, calendar: environment.planning.calendar) {
+                    WrappingTextLabel(text: placement, style: .subheadline, identifier: "suggestion.placement", digitWeight: .medium)
+                }
                 if suggestion.kind == .dayChange {
                     Text(SuggestionText.detail(suggestion, planning: environment.planning)).font(.caption).foregroundStyle(.secondaryText)
                 } else {
@@ -291,19 +319,21 @@ struct SuggestionRow: View {
                 }
                 SuggestionStateLabel(suggestion: suggestion)
                 if !suggestion.reason.isEmpty && suggestion.kind != .move {
-                    Text("„\(suggestion.reason)“").font(.caption).foregroundStyle(.secondaryText).lineLimit(stacked ? nil : reasonLines)
+                    WrappingTextLabel(text: String(localized: "„\(suggestion.reason)“"),
+                                      style: showsTitles ? .subheadline : .caption1, color: UIColor(Color.secondaryText),
+                                      lineLimit: stacked ? 0 : reasonLines)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture { if let onOpen { onOpen() } else { showsSheet = true } }
-            SuggestionButtons(acceptEnabled: !isWaiting,
+            .onTapGesture(perform: openDetails)
+            SuggestionButtons(showsTitles: showsTitles, acceptEnabled: !isWaiting,
                               onAccept: { Task { await environment.acceptSuggestion(suggestion) } },
                               onDismiss: { Task { await environment.dismissSuggestion(suggestion) } })
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 4)
-        .padding(.vertical, 8)
+        .padding(.leading, 12)
+        .padding(.trailing, showsTitles ? 12 : 4)
+        .padding(.vertical, showsTitles ? 12 : 8)
         .background(suggestion.kind == .move ? Color.clear : Color.assistantAccent.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.assistantAccent, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
         .contextMenu {
@@ -316,6 +346,10 @@ struct SuggestionRow: View {
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }
     }
 
+    private func openDetails() {
+        if let onOpen { onOpen() } else { showsSheet = true }
+    }
+
     @ViewBuilder
     private func header(_ facts: SuggestionFacts) -> some View {
         let layout = typeSize.isAccessibilitySize
@@ -323,15 +357,32 @@ struct SuggestionRow: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 4))
         layout {
             if suggestion.kind == .move {
-                Text(suggestion.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                WrappingTextLabel(text: suggestion.title, style: .subheadline, bold: true)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { openDetails() }
             } else {
-                Label(SuggestionText.title(suggestion, calendar: environment.planning.calendar), systemImage: SuggestionText.symbol(suggestion))
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(.assistantAccent)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier(suggestion.isRuleBased ? AccessibilityID.DayPlanner.block(suggestion.taskKey) : "suggestion.row")
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: SuggestionText.symbol(suggestion))
+                        .font(.subheadline.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.assistantAccent)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: SuggestionText.title(suggestion, calendar: environment.planning.calendar),
+                                      style: onOpen == nil ? .subheadline : .headline,
+                                      color: UIColor(Color.assistantAccent),
+                                      identifier: suggestion.isRuleBased ? AccessibilityID.DayPlanner.block(suggestion.taskKey) : "suggestion.row",
+                                      bold: true)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { openDetails() }
+                }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             if let priority = facts.priority { PriorityMark(mark: priority) }
+            if onOpen != nil && !typeSize.isAccessibilitySize {
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -409,10 +460,13 @@ struct SuggestionDetail: View {
         let isWaiting = SuggestionText.isWaiting(current, planning: planning)
         VStack(spacing: 0) {
             detailList(current, facts: facts, isWaiting: isWaiting)
+                .padding(.bottom, isTyping ? 12 : 0)
+                .background(Color(.systemGroupedBackground))
             if !isTyping && !isRecordingVoice { decision(current, isWaiting: isWaiting) }
         }
         .navigationTitle("Vorschlag")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }
         .onChange(of: live == nil) { _, gone in if gone { onDone() } }
     }
@@ -443,8 +497,15 @@ struct SuggestionDetail: View {
             if current.isRuleBased {
                 rulesReason(current)
             } else if !current.reason.isEmpty {
-                Section("Begründung") {
-                    Label("„\(current.reason)“", systemImage: "sparkles").foregroundStyle(.assistantAccent)
+                Section {
+                    Label {
+                        WrappingTextLabel(text: String(localized: "„\(current.reason)“"), color: UIColor(Color.assistantAccent))
+                    } icon: {
+                        Image(systemName: "sparkles").foregroundStyle(.assistantAccent)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    }
+                } header: {
+                    Text("Begründung").foregroundStyle(.secondaryText)
                 }
             }
             if current.kind != .dayChange, live != nil {
@@ -456,10 +517,11 @@ struct SuggestionDetail: View {
             Section {
             } footer: {
                 if current.isRuleBased {
-                    Text("Ablehnen entfernt nur diesen Vorschlag. Die anderen bleiben, wie sie sind; neu gerechnet wird erst mit „Neu berechnen“. Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
+                    WrappingTextLabel.footnote("Ablehnen entfernt nur diesen Vorschlag. Die anderen bleiben, wie sie sind; neu gerechnet wird erst mit „Neu berechnen“. Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
+                } else if isWaiting {
+                    WrappingTextLabel.footnote("Übernimm zuerst die längere Arbeitszeit.")
                 } else {
-                    Text(isWaiting ? "Übernimm zuerst die längere Arbeitszeit."
-                         : "Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
+                    WrappingTextLabel.footnote("Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
                 }
             }
         }
@@ -491,27 +553,33 @@ struct SuggestionDetail: View {
     }
 
     private func decision(_ current: PlanSuggestion, isWaiting: Bool) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
-            Button(role: .destructive) {
-                Task { await environment.dismissSuggestion(current); onDone() }
-            } label: { Text(current.isRuleBased ? "Ablehnen" : "Verwerfen").fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44) }
-                .secondaryFormAction()
-                .foregroundStyle(.redText)
-                .accessibilityIdentifier(AccessibilityID.DayPlanner.detailReject)
+        ActionGridLayout {
             Button {
                 Task { await environment.acceptSuggestion(current); onDone() }
             } label: {
-                Label("Übernehmen", systemImage: current.isRuleBased ? "checkmark" : "sparkles")
-                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
+                HStack(spacing: 6) {
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: current.isRuleBased ? "checkmark" : "sparkles").accessibilityHidden(true)
+                    }
+                    Text("Übernehmen")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 32)
             }
-                .primaryFormAction()
-                .tint(Color.primary)
-                .foregroundStyle(Color(.systemBackground))
-                .disabled(isWaiting)
-                .accessibilityIdentifier(AccessibilityID.DayPlanner.detailAccept)
+            .primaryFormAction()
+            .tint(Color.primary)
+            .disabled(isWaiting)
+            .accessibilityIdentifier(AccessibilityID.DayPlanner.detailAccept)
+            Button(role: .destructive) {
+                Task { await environment.dismissSuggestion(current); onDone() }
+            } label: {
+                Text(current.isRuleBased ? "Ablehnen" : "Verwerfen")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .secondaryFormAction()
+            .foregroundStyle(.redText)
+            .accessibilityIdentifier(AccessibilityID.DayPlanner.detailReject)
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
@@ -588,11 +656,13 @@ struct SuggestionMoveSection: View {
                 Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orangeText)
             }
         } header: {
-            Text("Von Hand ändern").foregroundStyle(Color.primary)
+            Text("Von Hand ändern").foregroundStyle(.secondaryText)
         } footer: {
-            Text(!suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move)
-                 ? "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst."
-                 : "Es bleibt ein Vorschlag, bis du ihn übernimmst.")
+            if !suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move) {
+                WrappingTextLabel.footnote("Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst.")
+            } else {
+                WrappingTextLabel.footnote("Es bleibt ein Vorschlag, bis du ihn übernimmst.")
+            }
         }
     }
 
@@ -663,7 +733,7 @@ struct SuggestionConversation: View {
                 }
             }
         } header: {
-            Label("Mit ChatGPT besprechen", systemImage: "sparkles")
+            AssistantDiscussionHeading()
         } footer: {
             WrappingTextLabel.footnote("Senden gibt diesen Vorschlag, die übrigen der Planung, deine Änderungen, deine Vorgaben und die Termine dieser Tage an ChatGPT.")
         }

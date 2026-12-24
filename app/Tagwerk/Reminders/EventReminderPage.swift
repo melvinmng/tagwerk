@@ -18,9 +18,13 @@ struct EventReminderPage: View {
     let title: String
     @Environment(AppEnvironment.self) private var environment
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private func reminderHeader(_ title: LocalizedStringResource, symbol: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: symbol).foregroundStyle(.secondaryText).accessibilityHidden(true)
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: symbol).foregroundStyle(.secondaryText).accessibilityHidden(true)
+            }
             WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
                 .accessibilityAddTraits(.isHeader)
         }

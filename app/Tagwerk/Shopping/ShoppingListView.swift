@@ -5,6 +5,7 @@ import TagwerkCore
 /// input bar. It has no navigation stack of its own, so it can be pushed or shown in a sheet.
 struct ShoppingListView: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: ShoppingModel
 
     @State private var editing: ShoppingItem?
@@ -152,7 +153,9 @@ struct ShoppingListView: View {
     private var pageWithSheets: some View {
         content
             .navigationTitle("Einkaufsliste")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
+            .opaqueNavigationBar()
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .toolbar {
                 if model.state == .ready {
                     ToolbarItem(placement: .topBarTrailing) { menu }
@@ -265,26 +268,27 @@ struct ShoppingListView: View {
                         .environment(\.defaultMinListRowHeight, 0)
                 }
                 if model.openItems.isEmpty && model.completedItems.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        WrappingTextLabel(text: String(localized: "\(model.listTitle ?? "") · Erinnerungen"),
-                                          style: .footnote, color: UIColor(Color.secondaryText))
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: "basket.fill").foregroundStyle(.teal)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .center, spacing: 10) {
+                            Image(systemName: "basket.fill")
+                                .font(.title3)
                                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .foregroundStyle(.teal)
                                 .accessibilityHidden(true)
                             WrappingTextLabel(text: String(localized: "Was fehlt noch?"), style: .headline)
                                 .accessibilityAddTraits(.isHeader)
                         }
                         WrappingTextLabel(text: String(localized: "Artikel eingeben und auf Plus tippen."),
                                           style: .subheadline, color: UIColor(Color.secondaryText))
+                        WrappingTextLabel(text: String(localized: "\(model.listTitle ?? "") · Erinnerungen"),
+                                          style: .footnote, color: UIColor(Color.secondaryText), identifier: "shopping.source")
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 4))
+                    .listRowInsets(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18))
                 } else {
-                    Text("\(model.openItems.count) offen · Liste „\(model.listTitle ?? "")“ in Erinnerungen")
-                        .font(.subheadline).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: String(localized: "\(model.openItems.count) offen · Liste „\(model.listTitle ?? "")“ in Erinnerungen"),
+                                      style: .subheadline, color: UIColor(Color.secondaryText), identifier: "shopping.source")
                         .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
             }
             ForEach(model.sections) { section in
@@ -313,14 +317,24 @@ struct ShoppingListView: View {
     }
 
     private func sectionHeader(_ section: ShoppingSection) -> some View {
-        HStack {
-            Text(title(of: section.categoryID))
-                .foregroundStyle(.secondaryText)
-            Spacer()
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            WrappingTextLabel(text: title(of: section.categoryID), style: .subheadline,
+                              color: UIColor(Color.secondaryText), bold: true)
+                .accessibilityAddTraits(.isHeader)
             if section.categoryID == nil, environment.ai.isSignedIn {
-                Button("✦ Sortieren") { startSorting() }
-                    .font(.footnote)
-                    .textCase(nil)
+                Button { startSorting() } label: {
+                    Label("Sortieren", systemImage: "sparkles")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.assistantAccent)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .textCase(nil)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("✦ Sortieren")
             }
         }
     }
@@ -347,11 +361,16 @@ struct ShoppingListView: View {
             }
             .buttonStyle(.borderless)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
-                    .strikethrough(item.isCompleted)
-                    .foregroundStyle(item.isCompleted ? Color.secondaryText : Color.primary)
+                if item.isCompleted {
+                    Text(item.name)
+                        .strikethrough()
+                        .foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    WrappingTextLabel(text: item.name)
+                }
                 if let quantity = item.quantity {
-                    Text(quantity).font(.subheadline).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: quantity, style: .subheadline, color: UIColor(Color.secondaryText))
                 }
             }
             Spacer(minLength: 0)

@@ -1,19 +1,40 @@
 import Foundation
 
+private struct CalendarCopyKey: Hashable {
+    let title: String
+    let start: Date
+    let end: Date
+    let isAllDay: Bool
+
+    init(_ event: CalendarEvent) {
+        title = normalizedTitle(event.title)
+        start = event.start
+        end = event.end
+        isAllDay = event.isAllDay
+    }
+}
+
+/// Visible entries that need their calendar name to distinguish them from another copy.
+/// Only compare the remaining rows after applying the user's merge decisions.
+public func calendarCopyIDs(in events: [CalendarEvent]) -> Set<String> {
+    guard events.count > 1 else { return [] }
+    var ids = Set<String>()
+    for group in Dictionary(grouping: events, by: CalendarCopyKey.init).values where group.count > 1 {
+        if let first = group.first, group.contains(where: { $0.calendarID != first.calendarID }) {
+            ids.formUnion(group.map(\.id))
+        }
+    }
+    return ids
+}
+
 /// Collapses events that appear in several calendars with the same title, start, end and all-day flag
 /// into one (design §13.11). A linked copy wins, otherwise the first; the other calendars are kept in
 /// `mergedCalendarIDs`. Events of the same calendar are never merged. Order follows the input.
 public func mergingDuplicates(_ events: [CalendarEvent], links: [String: TaskID]) -> [CalendarEvent] {
-    struct Key: Hashable {
-        let title: String
-        let start: Date
-        let end: Date
-        let isAllDay: Bool
-    }
-    var groups: [Key: [CalendarEvent]] = [:]
-    var order: [Key] = []
+    var groups: [CalendarCopyKey: [CalendarEvent]] = [:]
+    var order: [CalendarCopyKey] = []
     for event in events {
-        let key = Key(title: normalizedTitle(event.title), start: event.start, end: event.end, isAllDay: event.isAllDay)
+        let key = CalendarCopyKey(event)
         if groups[key] == nil { order.append(key) }
         groups[key, default: []].append(event)
     }

@@ -47,8 +47,16 @@ final class ShoppingUITests: UITestCase {
     func testAddSortAndCheckOffItem() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
+        let add = app.buttons["shopping.add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(add.isEnabled)
         field.tap()
-        field.typeText("Milch\n")
+        let fieldWidth = field.frame.width
+        field.typeText("Milch")
+        eventually("Add stays disabled for a valid item") { add.isEnabled && add.isHittable }
+        XCTAssertEqual(field.frame.width, fieldWidth, accuracy: 1)
+        add.tap()
+        eventually("Add must remain visible and disabled after saving") { add.exists && !add.isEnabled }
 
         // The offline dictionary files the item under its category (the built-in category of milk is "Kühlregal").
         let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch

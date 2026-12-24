@@ -53,7 +53,7 @@ final class TaskFlowUITests: UITestCase {
         tab("Planen")
         waitFor("Sprechstunde")
         showTomorrowInThePlan()
-        eventually("The planned task is not on tomorrow's page") { self.hittableRow("UI-Test Geplant") != nil }
+        revealPlannedTitle("UI-Test Geplant")
 
         // Complete it in the list with the swipe action; the plan forgets the day with the completion.
         tab("Aufgaben")
@@ -63,13 +63,16 @@ final class TaskFlowUITests: UITestCase {
         tapButton("Erledigt")
         waitUntilGone(row)
         tab("Planen")
-        eventually("The completed task is still on the day") { self.hittableRow("UI-Test Geplant") == nil }
+        waitForDayCaption("Morgen")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(plannedTitle("UI-Test Geplant").waitForNonExistence(timeout: Self.timeout),
+                      "The completed task is still on the day")
 
         // The capsule of the list stays on screen in the UI test mode; undoing brings the task back to its day.
         tab("Aufgaben")
         tapButton("Rückgängig")
         showTomorrowInThePlan()
-        eventually("The task did not come back to the day it was planned for") { self.hittableRow("UI-Test Geplant") != nil }
+        revealPlannedTitle("UI-Test Geplant")
     }
 
     /// The plan of tomorrow as a list (the grid hides tasks without a time).
@@ -82,10 +85,17 @@ final class TaskFlowUITests: UITestCase {
         waitForDayCaption("Morgen")
     }
 
-    /// The title of a row of the plan's list that is on screen. The capsule "Rückgängig" shows the same title, but outside a list row.
-    private func hittableRow(_ title: String) -> XCUIElement? {
-        app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
-            .first { $0.exists && $0.isHittable }
+    /// Match only titles inside the day's list. The completion notice repeats the task name.
+    private func plannedTitle(_ title: String) -> XCUIElement {
+        app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch
+    }
+
+    private func revealPlannedTitle(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        waitUntilScreenIsStable(file: file, line: line)
+        let entry = plannedTitle(title)
+        dragUntilClearOfBars(entry, towardsTopWhileAbsent: false, what: title, file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
+        XCTAssertTrue(isClearOfBars(entry), "The planned task is covered by a bar", file: file, line: line)
     }
 
     /// The row "Erinnerungen" appears in the sheet once a due date is set, shows the default and opens the selection page.
@@ -139,6 +149,14 @@ final class TaskFlowUITests: UITestCase {
         try Self.exportLayout(app, screen: "Fokus › Starten")
         tapSettingsSwitch(mode)
         XCTAssertTrue(custom.waitForExistence(timeout: Self.timeout) && custom.isEnabled)
+        let first = app.buttons[AccessibilityID.Focus.presetDuration(15)].firstMatch
+        let last = app.buttons[AccessibilityID.Focus.presetDuration(60)].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: Self.timeout) && last.exists)
+        XCTAssertEqual(first.frame.minX, custom.frame.minX, accuracy: 1)
+        XCTAssertEqual(last.frame.maxX, custom.frame.maxX, accuracy: 1)
+        XCTAssertLessThanOrEqual(last.frame.maxY, custom.frame.minY)
+        last.tap()
+        eventually("The last preset is not selected") { last.isSelected && !first.isSelected }
         try Self.exportLayout(app, screen: "Fokus › Dauer")
         tapSettingsSwitch(mode)
         waitUntilGone(custom)

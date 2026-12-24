@@ -28,10 +28,42 @@ class SettingsLayoutTestCase: UITestCase {
 
 final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
     func testWorkSchedule() throws { try inspect(.workSchedule) }
-    func testDeadlineCalendars() throws { try inspect(.deadlineCalendars) }
+    func testDeadlineCalendars() throws {
+        try inspect(.deadlineCalendars)
+        let calendar = app.buttons["Demo Uni"].firstMatch
+        guard calendar.exists else { return XCTFail("Missing deadline calendar after resizing") }
+        XCTAssertTrue(calendar.isSelected)
+        _ = scrollClearOfTabBar(calendar)
+        calendar.tap()
+        eventually("The calendar is still selected") { !calendar.isSelected }
+        calendar.tap()
+        eventually("The deadline calendar was not restored") { calendar.isSelected }
+    }
     func testTravel() throws { try inspect(.travel) }
     func testMergeRules() throws { try inspect(.mergeRules) }
-    func testCalendarDiagnostics() throws { try inspect(.calendarDiagnostics) }
+    func testCalendarDiagnostics() throws {
+        try inspect(.calendarDiagnostics)
+        let summary = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                                                            "Demo Uni", "Deadline-Kalender")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(summary.label.contains("wird gelesen"))
+
+        let identifiers = app.buttons["calendarDiagnostics.identifiers"].firstMatch
+        scrollClearOfTabBar(identifiers).tap()
+        let details = app.navigationBars["Termin-IDs"]
+        guard details.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing event identifiers") }
+        let local = app.descendants(matching: .any)["calendarDiagnostics.id"].firstMatch
+        let external = app.descendants(matching: .any)["calendarDiagnostics.externalID"].firstMatch
+        for code in [local, external] {
+            guard code.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing identifier text") }
+            let content = code.value as? String ?? code.label
+            XCTAssertFalse(content.isEmpty)
+            XCTAssertFalse(content.contains("…"))
+            XCTAssertGreaterThan(code.frame.height, 0)
+        }
+        XCTAssertLessThanOrEqual(local.frame.maxY, external.frame.minY)
+        try AuditAllowlist.audit(app, screen: "Einstellungen › Termin-IDs", for: [.textClipped])
+    }
     func testDayPlanner() throws { try inspect(.dayPlanner) }
 }
 
@@ -48,8 +80,21 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
     }
 
     func testCalendars() throws { try inspect(.calendars) }
-    func testReminderLists() throws { try inspect(.reminderLists) }
-    func testGithubProjects() throws { try inspect(.githubProjects) }
+    func testReminderLists() throws {
+        try inspect(.reminderLists)
+        let list = app.buttons["Demo Aufgaben"].firstMatch
+        let previous = list.isSelected
+        XCTAssertGreaterThanOrEqual(list.frame.height, Self.minimumTapTarget)
+        list.tap()
+        eventually("The reminder source did not toggle") { list.isSelected != previous }
+        list.tap()
+        eventually("The reminder source did not return to its original state") { list.isSelected == previous }
+        XCTAssertFalse(app.buttons["Demo Einkauf"].exists, "The shopping source cannot be toggled as a task list")
+    }
+    func testGithubProjects() throws {
+        try inspect(.githubProjects)
+        XCTAssertTrue(app.buttons["Mit GitHub anmelden"].firstMatch.isHittable)
+    }
     func testShopping() throws { try inspect(.shopping) }
     func testLanguages() throws {
         try inspect(.languages)
@@ -72,7 +117,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         }
         let restore = app.buttons["Wiederherstellen"].firstMatch
         dragUntilClearOfBars(restore, towardsTopWhileAbsent: false, what: "Restore")
-        XCTAssertGreaterThanOrEqual(restore.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(restore.frame.height, Self.minimumTapTarget)
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "AX5/dark Datensicherung › Aktionen", for: [.textClipped])
 
@@ -114,6 +159,22 @@ final class ModuleSettingsLayoutUITests: SettingsLayoutTestCase {
 final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testAi() throws { try inspect(.ai) }
     func testAiVoice() throws { try inspect(.aiVoice) }
+
+    func testVoicePermissionUsesTheAppLanguage() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.aiVoice.rawValue)",
+                                   "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
+        XCTAssertTrue(app.navigationBars["Voice input and read-aloud"].waitForExistence(timeout: Self.timeout))
+        // The simulator may already have granted or denied access. Opening settings must never request it.
+        let states = ["Allowed", "Not allowed · Open Settings", "You’ll be asked the first time you speak"]
+        let predicate = NSCompoundPredicate(orPredicateWithSubpredicates: states.map {
+            NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", $0, $0)
+        })
+        let status = app.descendants(matching: .any).matching(predicate).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: Self.timeout), "The microphone status is missing or untranslated")
+        waitUntilGone(app.staticTexts["…"].firstMatch)
+        try AuditAllowlist.audit(app, screen: "Settings › Voice input and read-aloud", for: [.textClipped])
+    }
+
     func testAiPrivacy() throws {
         try inspect(.aiPrivacy)
         let example = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "„Mit KI planen“")).firstMatch

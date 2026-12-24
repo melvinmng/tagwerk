@@ -50,7 +50,8 @@ struct RootView: View {
 
     /// Any sheet over the tabs except the question after the task of a friend was ticked off, which waits for them.
     private var hasOtherOpenSheet: Bool {
-        editingTask != nil || openEvent != nil || recurringEdit != nil || environment.routines.sheet != nil
+        WakeStore.shared.active != nil || editingTask != nil || openEvent != nil || recurringEdit != nil
+            || environment.routines.sheet != nil
             || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
             || environment.focus.pendingStart != nil || endingBibleSession != nil
             || environment.goalPlanning.stage != nil || environment.shareInbox.current != nil
@@ -65,10 +66,7 @@ struct RootView: View {
 
     var body: some View {
         tabsWithSheets
-        .fullScreenCover(item: Bindable(WakeStore.shared).active) { WakeMission(run: $0) }
-        .task(id: scenePhase) {
-            if scenePhase == .active { await WakeStore.shared.restoreSeries() }
-        }
+        .modifier(WakePresentation())
         .task(id: activeFinanceBalanceRequest) { await openFinanceBalanceEntry(activeFinanceBalanceRequest) }
         .onChange(of: environment.financeTasks.offersBalanceTask) { _, offers in
             if !offers { environment.financeTasks.discardBalanceEntry() }
@@ -157,9 +155,11 @@ struct RootView: View {
         .uiTestSheets()
         .sheet(isPresented: assistantPresented) {
             ChatView(assistant: environment.assistant)
+                .modifier(UITestAppearance())
         }
         .sheet(isPresented: focusPresented) {
             FocusTimerView()
+                .modifier(UITestAppearance())
         }
         // "Warte auf": the sheet and the questions of the actions hang here, so every place of the app can bring them up (day page,
         // search, editor). The task list shows the question after "Antwort erhalten" on its own row.
@@ -179,6 +179,7 @@ struct RootView: View {
         .sheet(item: startRequest) { request in
             FocusStartSheet(request: request, base: environment.settings.focusTimerSettings,
                             lastMinutes: environment.settings.focusLastStartMinutes)
+                .modifier(UITestAppearance())
         }
         .sheet(isPresented: searchPresented, onDismiss: { environment.closeSearch() }) {
             if let model = environment.activeSearch {
@@ -200,6 +201,7 @@ struct RootView: View {
                                 environment.closeSearch()
                                 environment.openFriend(item.id)
                             })
+                    .modifier(UITestAppearance())
             }
         }
         .background(KeyboardDismissalInstaller())

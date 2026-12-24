@@ -23,28 +23,31 @@ struct WorkoutSheet: View {
             Form {
                 Section {
                     let end = start.addingTimeInterval(Double(minutes) * 60)
-                    Picker("Art", selection: $activity) {
-                        ForEach(WorkoutActivity.allCases, id: \.self) { activity in
-                            Label(activity.displayName, systemImage: activity.symbolName).tag(activity)
-                        }
-                    }
-                    .pickerStyle(.menu)
+                    FormChoiceRow(title: "Art", selection: $activity, options: WorkoutActivity.allCases,
+                                  symbol: \.symbolName, name: \.displayName)
                     ValueStepper("Dauer", value: $minutes, in: 5...300, step: 5, kind: .durationMinutes, unit: "min") {
                         IntakeFormat.duration(minutes: $0)
                     }
                     .prominentValue()
                     .listRowBackground(Color.teal.opacity(0.1))
-                    DatePicker("Beginn", selection: $start, in: ...Date())
-                    LabeledContent("Ende") {
-                        if !Calendar.current.isDate(start, inSameDayAs: end) { Text(end, style: .date) }
-                        Text(end, style: .time).monospacedDigit()
+                    FormDateTimePicker(title: "Beginn", selection: $start, latest: model.currentDate)
+                    AdaptiveValueRow {
+                        WrappingTextLabel(text: String(localized: "Ende"))
+                    } value: {
+                        WrappingRowLayout(spacing: 6) {
+                            if !Calendar.current.isDate(start, inSameDayAs: end) { Text(end, style: .date) }
+                            Text(end, style: .time).monospacedDigit()
+                        }
+                        .foregroundStyle(.secondaryText)
                     }
+                    .accessibilityElement(children: .combine)
                     .accessibilityHint("Aus der Dauer berechnet")
                     AdaptiveValueRow {
-                        Text("Kalorien (optional)")
+                        WrappingTextLabel(text: String(localized: "Kalorien (optional)"))
+                            .accessibilityHidden(true)
                     } value: {
                         HStack(spacing: 6) {
-                            TextField("–", text: $kilocaloriesText)
+                            TextField("–", text: $kilocaloriesText, prompt: Text("–").foregroundStyle(.secondaryText))
                                 .keyboardType(.numberPad)
                                 .keyboardDoneButton()
                                 .multilineTextAlignment(.trailing)
@@ -54,7 +57,7 @@ struct WorkoutSheet: View {
                         }
                     }
                 } footer: {
-                    Text("Der Beginn ist so vorbelegt, dass das Training jetzt endet. Tagwerk schätzt keinen Verbrauch; ein leeres Feld bleibt leer.")
+                    WrappingTextLabel.footnote("Der Beginn ist so vorbelegt, dass das Training jetzt endet. Tagwerk schätzt keinen Verbrauch; ein leeres Feld bleibt leer.")
                 }
                 if let warning = model.overlapWarning(start: start, minutes: minutes) {
                     Section {

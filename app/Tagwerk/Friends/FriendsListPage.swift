@@ -40,7 +40,8 @@ struct FriendsListPage: View {
             }
         }
         .navigationTitle("Freunde")
-        .toolbarBackground(.visible, for: .navigationBar)
+        .opaqueNavigationBar()
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -58,6 +59,7 @@ struct FriendsListPage: View {
             ContactSearchSheet(onFinish: finishPicking) {
                 ContactPickerView(onFinish: finishPicking)
             }
+            .modifier(UITestAppearance())
         }
         .sheet(isPresented: $showsAddSheet) {
             FriendAddSheet(onSave: { given, family, circle in
@@ -67,6 +69,7 @@ struct FriendsListPage: View {
         }
         .sheet(item: $contactTarget) { target in
             FriendContactSheet(friendID: target.id, today: environment.friends.today)
+                .modifier(UITestAppearance())
         }
         .sheet(item: $importDraft) { draft in
             FriendImportSheet(picked: draft.picked, onConfirm: { circle in confirmImport(draft, circle: circle) },
@@ -93,7 +96,7 @@ struct FriendsListPage: View {
                         .accessibilityIdentifier(AccessibilityID.Friends.showMore)
                     }
                 } header: {
-                    Text("Jetzt melden").foregroundStyle(.secondaryText)
+                    sectionHeading("Jetzt melden")
                 }
             }
             section("Bald", sections.soon, model: model)
@@ -165,7 +168,7 @@ struct FriendsListPage: View {
                         .listRowSeparator(.hidden)
                 }
             } header: {
-                Text("Aus deinem Kalender").foregroundStyle(.secondaryText)
+                sectionHeading("Aus deinem Kalender")
             }
         }
     }
@@ -211,12 +214,17 @@ struct FriendsListPage: View {
         }
     }
 
-    @ViewBuilder private func section(_ title: LocalizedStringKey, _ entries: [FriendLampEntry], model: FriendsModel) -> some View {
+    private func sectionHeading(_ title: LocalizedStringResource) -> some View {
+        WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private func section(_ title: LocalizedStringResource, _ entries: [FriendLampEntry], model: FriendsModel) -> some View {
         if !entries.isEmpty {
             Section {
                 ForEach(entries) { row($0, model: model) }
             } header: {
-                Text(title).foregroundStyle(.secondaryText)
+                sectionHeading(title)
             }
         }
     }

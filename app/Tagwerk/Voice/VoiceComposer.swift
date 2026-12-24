@@ -256,12 +256,14 @@ struct ReadAloudButton: View {
             output.toggle(id: id, text: text, fallback: environment.settings.contentLanguages.readAloudFallback())
         } label: {
             Label(playing ? "Liest vor · Stopp" : "Vorlesen", systemImage: playing ? "stop.fill" : "speaker.wave.2")
-                .font(.caption)
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(.thinMaterial, in: Capsule())
+                .font(.caption.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 13))
+                .minimumTapTarget()
         }
         .buttonStyle(.plain)
-        .foregroundStyle(playing ? Color.accentColor : Color.secondaryText)
+        .foregroundStyle(playing ? Color.assistantAccent : Color.secondaryText)
         .accessibilityLabel(playing ? "Vorlesen stoppen" : "Vorlesen")
     }
 }
@@ -318,9 +320,11 @@ struct CopyAnswerButton: View {
             }
         } label: {
             Label(copied ? "Kopiert" : "Kopieren", systemImage: copied ? "checkmark" : "doc.on.doc")
-                .font(.caption)
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(.thinMaterial, in: Capsule())
+                .font(.caption.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 13))
+                .minimumTapTarget()
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondaryText)

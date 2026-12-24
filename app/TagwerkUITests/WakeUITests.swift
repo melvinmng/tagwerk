@@ -15,6 +15,11 @@ final class WakeUITests: UITestCase {
 
     private func tapFormButton(_ title: String) {
         let button = app.buttons[title].firstMatch
+        revealFormControl(button)
+        button.tap()
+    }
+
+    private func revealFormControl(_ button: XCUIElement) {
         scrollTo(button)
         waitUntilScreenIsStable()
         // The form can expose just the top edge of the row. Drag below the time wheel.
@@ -26,7 +31,6 @@ final class WakeUITests: UITestCase {
         }
         XCTAssertTrue(button.isHittable)
         XCTAssertLessThanOrEqual(button.frame.maxY, app.frame.maxY)
-        button.tap()
     }
 
     func testOpenAlarmAndConfigureChallengeWithoutScheduling() throws {
@@ -178,8 +182,21 @@ final class WakeUITests: UITestCase {
         tapFormButton("Ablauf testen")
         let prompt = app.staticTexts["Heute starte ich wach"]
         XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        let sound = app.staticTexts["wake.sound.status"].firstMatch
+        XCTAssertEqual(sound.label, "Test ohne Ton")
         try AuditAllowlist.audit(app, screen: "Wecker › Abtippen im Test", for: [.textClipped, .contrast])
         typeIn("Antwort", text: "Heute starte ich wach")
+        let pause = app.buttons["wake.sound.pause"].firstMatch
+        let answer = app.textFields["Antwort"].firstMatch
+        XCTAssertTrue(pause.isHittable)
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(pause.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        }
+        pause.tap()
+        eventually("Missing quiet interval during typing") { pause.label == "Fortsetzen" && sound.label.hasPrefix("Pause") }
+        XCTAssertEqual(answer.value as? String, "Heute starte ich wach")
+        XCTAssertTrue(app.buttons["Prüfen"].firstMatch.isEnabled)
+        try Self.exportLayout(app, screen: "Wecker › Ruhe während der Texteingabe")
         tapButton("Prüfen")
         let sum = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ [+] [0-9]+")).firstMatch
         guard sum.waitForExistence(timeout: Self.timeout) else { return XCTFail("Math did not follow typing") }
@@ -189,6 +206,64 @@ final class WakeUITests: UITestCase {
         typeIn("Antwort", text: String(operands.reduce(0, +)))
         tapButton("Prüfen")
         XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testTomorrowAlarmVerifiesTheTimeAndKeepsTheAddButtonVisible() throws {
+        tab("Plugins")
+        let alarm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
+        XCTAssertTrue(alarm.waitForExistence(timeout: Self.timeout))
+        alarm.tap()
+        tapButton("wake.tomorrow")
+        let editor = app.navigationBars["Nur morgen"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        editor.buttons["Sichern"].firstMatch.tap()
+        waitUntilGone(editor)
+        let verified = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Weckzeiten mit iOS abgeglichen")).firstMatch
+        XCTAssertTrue(verified.waitForExistence(timeout: Self.timeout))
+        let countdown = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Noch ")).firstMatch
+        XCTAssertTrue(countdown.exists)
+        XCTAssertLessThanOrEqual(countdown.frame.maxY, verified.frame.minY)
+        let next = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "in 1 Tag")).firstMatch
+        XCTAssertTrue(next.exists)
+        let shortcuts = app.buttons.matching(identifier: "wake.tomorrow")
+        XCTAssertEqual(shortcuts.count, 1)
+        let edit = shortcuts.firstMatch
+        XCTAssertEqual(edit.label, "Nur morgen ändern")
+        XCTAssertLessThanOrEqual(next.frame.maxY, edit.frame.minY)
+        XCTAssertTrue(edit.isHittable)
+        let add = app.navigationBars.buttons["wake.add"].firstMatch
+        XCTAssertTrue(add.isHittable)
+        try AuditAllowlist.audit(app, screen: "Wecker › Bei iOS angemeldet", for: [.textClipped])
+        edit.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        editor.buttons["Abbrechen"].firstMatch.tap()
+        waitUntilGone(editor)
+        let help = app.buttons["wake.soundHelp"].firstMatch
+        scrollClearOfTabBar(help).tap()
+        let tip = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Bildschirmsperre")).firstMatch
+        _ = scrollClearOfTabBar(tip)
+        XCTAssertTrue(add.isHittable)
+        try AuditAllowlist.audit(app, screen: "Wecker › Hinweise zum Weckton", for: [.textClipped])
+        add.tap()
+        XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
+    }
+
+    func testEscalatingSoundIsOfferedAlongsideTheSystemTone() throws {
+        openEditor()
+        let sound = app.descendants(matching: .any)["wake.sound"].firstMatch
+        revealFormControl(sound)
+        XCTAssertTrue(sound.label.contains("Ansteigend") || (sound.value as? String)?.contains("Ansteigend") == true)
+        try Self.exportLayout(app, screen: "Wecker › Ton")
+        sound.tap()
+        let system = app.buttons["iOS-Standard"].firstMatch
+        XCTAssertTrue(system.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Morgenlicht"].exists)
+        try Self.exportLayout(app, screen: "Wecker › Tonauswahl")
+        system.tap()
+        eventually("System tone was not selected") {
+            sound.label.contains("iOS-Standard") || (sound.value as? String)?.contains("iOS-Standard") == true
+        }
+        tapButton("Abbrechen")
     }
 
     func testStandaloneCheckDoesNotRequireFirstStep() {

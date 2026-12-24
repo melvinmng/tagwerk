@@ -1,10 +1,41 @@
+import Observation
 import SwiftUI
 import TagwerkCore
 
+enum SharePresentationState: Equatable {
+    case loading, ready, saving
+    case saved(ShareTarget)
+    case failed(String)
+}
+
+/// Only the extension handles providers and the inbox. The same view can display an in-memory share.
+@MainActor
+protocol SharePresentation: AnyObject, Observable {
+    var state: SharePresentationState { get }
+    var payload: SharePayload? { get }
+    var thumbnail: UIImage? { get }
+    var fileNames: [String] { get }
+    var target: ShareTarget { get set }
+    var title: String { get set }
+    func load() async
+    func save(confirmationDuration: Duration) async
+    func cancel()
+    func finish()
+}
+
+extension SharePresentation {
+    var hasFiles: Bool { !fileNames.isEmpty }
+    var hasText: Bool { !(payload?.text ?? "").isEmpty }
+    var hasURL: Bool { payload?.url != nil }
+    var hostText: String? { payload?.url?.host(percentEncoded: false) }
+    var canSave: Bool { state == .ready && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
 /// The sheet of the share extension: choose where the item goes, check its title, then save it for the app.
-struct ShareView: View {
-    @Bindable var model: ShareModel
+struct ShareView<Model: SharePresentation>: View {
+    @Bindable var model: Model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
@@ -30,12 +61,14 @@ struct ShareView: View {
             .toolbar {
                 if model.state == .ready {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { model.cancel() }
+                        Button { model.cancel() } label: {
+                            Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
+                        }
+                        .accessibilityShowsLargeContentViewer()
                     }
                 }
             }
         }
-        // The return key of the single-line title field; set at the root so it reaches every field of the sheet.
         .submitLabel(.done)
         .task { await model.load() }
     }
@@ -46,8 +79,12 @@ struct ShareView: View {
         Form {
             Section {
                 if model.thumbnail != nil || model.hostText != nil || model.hasFiles || model.payload?.mail != nil { preview }
-                TextField("Titel", text: $model.title)
+                TextField(form: "Titel", text: $model.title, axis: .vertical)
                     .font(.headline)
+                    .lineLimit(1...4)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel("Titel")
+                    .accessibilityIdentifier("share.title")
                     .disabled(model.state == .saving)
             }
             Section {
@@ -66,6 +103,8 @@ struct ShareView: View {
                 }
             }
         }
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, 8, for: .scrollContent)
         .safeAreaInset(edge: .bottom) {
             if !scrollsActions {
                 saveActions
@@ -84,10 +123,14 @@ struct ShareView: View {
     private var saveActions: some View {
         VStack(spacing: 6) {
             if dropsFiles {
-                Label("Nicht übernommene Dateien: \(model.fileNames.count)", systemImage: "exclamationmark.triangle")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.orangeText)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.orangeText)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: String(localized: "Nicht übernommene Dateien: \(model.fileNames.count)"),
+                                      style: .footnote, color: UIColor(Color.orangeText), compact: true, bold: true)
+                }
                 if targets.contains(.note) {
                     Button { model.target = .note } label: {
                         Text("Als Notiz mit Dateien").frame(minHeight: 44)
@@ -96,7 +139,8 @@ struct ShareView: View {
                 }
             }
             Button {
-                Task { await model.save() }
+                let extraTime = dynamicTypeSize.isAccessibilitySize || voiceOver
+                Task { await model.save(confirmationDuration: .seconds(extraTime ? 8 : 2)) }
             } label: {
                 Group {
                     if model.state == .saving { ProgressView() }
@@ -108,6 +152,7 @@ struct ShareView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!model.canSave)
+            .accessibilityIdentifier("share.save")
         }
         .disabled(model.state == .saving)
     }
@@ -140,14 +185,22 @@ struct ShareView: View {
             let wide = dynamicTypeSize >= .xxLarge
             let layout = wide ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 4))
             layout {
-                Image(systemName: ShareSheetText.symbol(for: target)).font(.title3)
+                Image(systemName: ShareSheetText.symbol(for: target))
+                    .font(.title3)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
                 Text(Self.name(of: target))
                     .font(wide ? .body.weight(.medium) : .caption.weight(.medium))
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(wide ? .leading : .center)
                 if wide {
                     Spacer(minLength: 0)
-                    if isSelected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(Color.accentColor)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
             .padding(.horizontal, wide ? 12 : 4)
@@ -166,6 +219,7 @@ struct ShareView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Self.name(of: target))
+        .accessibilityIdentifier("share.target." + target.rawValue)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -177,7 +231,7 @@ struct ShareView: View {
         if lines.contains(where: { $0 != .filesDropped }) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(lines.filter { $0 != .filesDropped }, id: \.self) { hint in
-                    Text(Self.text(of: hint))
+                    Text(Self.text(of: hint)).foregroundStyle(.secondaryText)
                 }
             }
         }
@@ -186,13 +240,30 @@ struct ShareView: View {
     // MARK: Confirmation
 
     private func confirmation(for target: ShareTarget) -> some View {
-        ContentUnavailableView {
-            Label("In Tagwerk vorgemerkt", systemImage: "checkmark.circle")
-        } description: {
-            Text(Self.name(of: target)).bold()
-            Text("Beim nächsten Öffnen in Tagwerk prüfen und speichern.")
-        } actions: {
-            Button("Fertig") { model.finish() }.buttonStyle(.borderedProminent)
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 16) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 46))
+                        .foregroundStyle(.greenText)
+                        .accessibilityHidden(true)
+                    VStack(spacing: 6) {
+                        WrappingTextLabel(text: String(localized: "In Tagwerk vorgemerkt"),
+                                          style: .title2, bold: true, alignment: .center)
+                            .accessibilityAddTraits(.isHeader)
+                        WrappingTextLabel(text: Self.name(of: target), bold: true, alignment: .center)
+                        WrappingTextLabel(text: String(localized: "Beim nächsten Öffnen in Tagwerk prüfen und speichern."),
+                                          style: .subheadline, color: UIColor(Color.secondaryText), alignment: .center)
+                    }
+                    Button("Fertig") { model.finish() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                }
+                .frame(maxWidth: 420)
+                .padding(20)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 

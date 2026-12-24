@@ -124,7 +124,7 @@ struct UnplannedDrawer: View {
     private var content: some View {
         let sections = model.unplannedSections(search: search)
         return VStack(spacing: 0) {
-            TextField("Ungeplante suchen", text: $search)
+            TextField(form: "Ungeplante suchen", text: $search)
                 .focused($isSearching)
                 .submitLabel(.search)
                 .textFieldStyle(.roundedBorder)
@@ -138,11 +138,15 @@ struct UnplannedDrawer: View {
     private func list(_ sections: (dueInRange: [TaskItem], other: [TaskItem])) -> some View {
         List {
             if !sections.dueInRange.isEmpty {
-                Section("Fällig in diesem Zeitraum") { ForEach(sections.dueInRange) { row($0) } }
+                Section { ForEach(sections.dueInRange) { row($0) } } header: {
+                    Text("Fällig in diesem Zeitraum").foregroundStyle(.secondaryText)
+                }
             }
             if !sections.other.isEmpty {
-                Section(sections.dueInRange.isEmpty ? "Alle ungeplanten" : "Weitere") {
+                Section {
                     ForEach(sections.other.prefix(200)) { row($0) }
+                } header: {
+                    Text(sections.dueInRange.isEmpty ? "Alle ungeplanten" : "Weitere").foregroundStyle(.secondaryText)
                 }
             } else if sections.dueInRange.isEmpty {
                 Label("Keine Treffer für „\(search)“.", systemImage: "magnifyingglass")

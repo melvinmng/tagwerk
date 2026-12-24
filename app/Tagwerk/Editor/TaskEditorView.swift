@@ -86,15 +86,17 @@ struct TaskEditorView: View {
                 }
 
                 Section {
-                    TextField("Titel", text: $model.draft.title, axis: .vertical)
+                    TextField(form: "Titel", text: $model.draft.title, axis: .vertical)
                         .keyboardDoneButton()
                         .accessibilityIdentifier(AccessibilityID.Tasks.editorTitle)
                     if model.original.id.source == .github {
-                        LabeledContent("Repo", value: model.original.container.name)
+                        LabeledContent("Repo") {
+                            Text(verbatim: model.original.container.name).foregroundStyle(.secondaryText)
+                        }
                         assigneeRow
                     }
                     if model.isVisible(.labels) {
-                        TextField("Labels (kommagetrennt)", text: $labelText)
+                        TextField(form: "Labels (kommagetrennt)", text: $labelText)
                             .textInputAutocapitalization(.never)
                             .onChange(of: labelText) { _, text in
                                 model.draft.labels = text.split(separator: ",")
@@ -103,8 +105,8 @@ struct TaskEditorView: View {
                             }
                     }
                     if model.isVisible(.container), !containers.isEmpty {
-                        Picker("Liste", selection: containerID) {
-                            ForEach(containers, id: \.id) { Text($0.name).tag($0.id) }
+                        FormChoiceRow(title: "Liste", selection: containerID, options: containers.map(\.id)) { id in
+                            containers.first { $0.id == id }?.name ?? model.draft.container.name
                         }
                     }
                 } header: {
@@ -150,7 +152,7 @@ struct TaskEditorView: View {
 
                 if model.isVisible(.notes) {
                     Section {
-                        TextField("Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
+                        TextField(form: "Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
                     } header: {
                         WrappingTextLabel(text: model.original.id.source == .github
                             ? String(localized: "Beschreibung (Markdown)") : String(localized: "Notiz"), style: .headline)
@@ -357,8 +359,10 @@ struct TaskEditorView: View {
                     ReminderSelectionPage(model: reminders.list, subject: .task, calendar: calendar,
                                           footer: remindersFooter(reminders), quietContext: quietContext(reminders))
                 } label: {
-                    LabeledContent("Erinnerungen",
-                                   value: reminders.list.rowSummary(subject: .task, calendar: calendar))
+                    LabeledContent("Erinnerungen") {
+                        Text(verbatim: reminders.list.rowSummary(subject: .task, calendar: calendar))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             }
         }
@@ -391,7 +395,7 @@ struct TaskEditorView: View {
         Section {
             Text(verbatim: [model.original.container.name, issueTitle].compactMap { $0 }.joined(separator: " · "))
                 .font(.headline)
-            TextField("Kommentar schreiben", text: $model.comment, axis: .vertical)
+            TextField(form: "Kommentar schreiben", text: $model.comment, axis: .vertical)
                 .lineLimit(2...6).keyboardDoneButton().disabled(model.isPostingComment)
             Text("Der Kommentar wird sofort veröffentlicht. Andere Änderungen bleiben im Entwurf.")
                 .font(.footnote).foregroundStyle(.secondaryText)
@@ -407,7 +411,7 @@ struct TaskEditorView: View {
             }
             .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } header: {
-            Text("Kommentar")
+            Text("Kommentar").foregroundStyle(.secondaryText)
         }
     }
 
@@ -527,7 +531,7 @@ struct TaskEditorView: View {
 
     private func longDay(_ day: PlanDay) -> String {
         day.startDate(in: calendar).formatted(
-            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated))
+            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.wide))
     }
 
     // MARK: Assignees
@@ -536,7 +540,10 @@ struct TaskEditorView: View {
     @ViewBuilder private var assigneeRow: some View {
         let candidates = model.assigneeCandidates(assignable: assignable)
         if isReadOnly {
-            LabeledContent("Zugewiesen", value: AssigneeSelection.value(selected: model.draft.assignees ?? [], me: model.viewerLogin))
+            LabeledContent("Zugewiesen") {
+                Text(verbatim: AssigneeSelection.value(selected: model.draft.assignees ?? [], me: model.viewerLogin))
+                    .foregroundStyle(.secondaryText)
+            }
         } else {
             AssigneeSelectionRow(candidates: candidates, me: model.viewerLogin, load: assigneeLoad,
                                  selection: Binding(get: { Set(model.draft.assignees ?? []) },
@@ -652,10 +659,10 @@ struct TaskEditorView: View {
                     statusRow(row)
                 }
             } header: {
-                Text("Status")
+                Text("Status").foregroundStyle(.secondaryText)
             } footer: {
                 if model.statusRows.count > 1 {
-                    Text("Der Status gilt je Projekt, unabhängig von „Ändern in“.")
+                    Text("Der Status gilt je Projekt, unabhängig von „Ändern in“.").foregroundStyle(.secondaryText)
                 }
             }
         }
@@ -668,7 +675,9 @@ struct TaskEditorView: View {
                 ForEach(row.options, id: \.self) { Text($0).tag(Optional($0)) }
             }
         } else {
-            LabeledContent(row.subContainerName, value: row.current ?? "–")
+            LabeledContent(row.subContainerName) {
+                Text(verbatim: row.current ?? "–").foregroundStyle(.secondaryText)
+            }
         }
     }
 

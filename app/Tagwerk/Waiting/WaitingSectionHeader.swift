@@ -56,13 +56,10 @@ private struct WaitingSectionTitle: View {
                 Image(systemName: "hourglass")
                     .accessibilityHidden(true)
             }
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            Text(verbatim: "\(count)")
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .fixedSize()
+            WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+            WrappingTextLabel(text: String(count), style: .caption1, color: UIColor(Color.secondaryText),
+                              compact: true, digitWeight: .semibold)
+                .layoutPriority(1)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(.quaternary, in: Capsule())

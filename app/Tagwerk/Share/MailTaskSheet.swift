@@ -148,7 +148,7 @@ struct MailTaskSheet: View {
                 }
             }
         } header: {
-            if availability != .hidden { Label("Mit ChatGPT besprechen", systemImage: "sparkles") }
+            if availability != .hidden { AssistantDiscussionHeading() }
         }
     }
 
@@ -157,12 +157,14 @@ struct MailTaskSheet: View {
     private var taskSection: some View {
         Section {
             suggestionRow(.title) {
-                TextField("Titel", text: Binding(get: { model.title }, set: { model.editTitle($0) }), axis: .vertical)
+                TextField(form: "Titel", text: Binding(get: { model.title }, set: { model.editTitle($0) }), axis: .vertical)
+                    .accessibilityLabel("Titel")
+                    .accessibilityIdentifier(AccessibilityID.Tasks.sharedTitle)
                     .lineLimit(1...4)
                     .keyboardDoneButton()
             }
             suggestionRow(.notes) {
-                TextField("Notiz", text: Binding(get: { model.notes }, set: { model.editNotes($0) }), axis: .vertical)
+                TextField(form: "Notiz", text: Binding(get: { model.notes }, set: { model.editNotes($0) }), axis: .vertical)
                     .keyboardDoneButton()
             }
             if let reference {
@@ -170,7 +172,7 @@ struct MailTaskSheet: View {
                 Text(reference).font(.footnote).foregroundStyle(.secondaryText)
             }
         } header: {
-            Text("Aufgabe")
+            Text("Aufgabe").foregroundStyle(.secondaryText)
         }
     }
 
@@ -203,6 +205,7 @@ struct MailTaskSheet: View {
         } footer: {
             if !model.suggestedFields.isEmpty {
                 Text("✦ Vorschlag von ChatGPT. Ändern oder so lassen; gesichert wird erst im nächsten Schritt.")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }

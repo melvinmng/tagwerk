@@ -9,9 +9,9 @@ enum UITestLayoutPage: String, CaseIterable {
     case proposalTask, proposalEvent, proposalHours, proposalLunch, proposalShopping, proposalGoals, proposalComment, proposalAssignment
     case planningHistory, gitHubLogin, restoreComparison, leftovers, waterEdit, bibleTime, ingredient
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence, taskConflict, orphanedMark
-    case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
-    case dueDate, planDate, bulkDate, monthTasks, morningRecord
-    case journalReview, bookReview, importSummary
+    case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule, wakeConfirmation
+    case dueDate, planDate, bulkDate, monthTasks, morningRecord, morningGratitude
+    case journalReview, bookReview, importSummary, shareText, shareFiles, shareFailure, pendingAttachments
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
     case shoppingChanges, table, collection, focusWeek, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
@@ -19,6 +19,38 @@ enum UITestLayoutPage: String, CaseIterable {
 }
 
 #if DEBUG && targetEnvironment(simulator)
+/// Keep a draft open behind a silent alarm. Nothing is scheduled on the test device.
+private struct WakeConfirmationFixture: View {
+    @State private var draft = ""
+    @State private var failure: String?
+
+    private func start(muted: Bool, typing: Bool = false) {
+        Task {
+            do { try await UITestWakeSystem.shared.handOff(muted: muted, typing: typing) }
+            catch { failure = error.localizedDescription }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(form: "Titel", text: $draft)
+                Button("Ablauf testen") { start(muted: false) }
+                Button("Ohne Medienlautstärke testen") { start(muted: true) }
+                Button("Abtippen") { start(muted: false, typing: true) }
+                if UITestWakeSystem.shared.recoveryCleared { Text("Ersatzalarm aufgehoben") }
+                if let failure { Text(failure) }
+            }
+            .navigationTitle("Wecker")
+        }
+        // The first keystroke synchronizes the volume drop with the actual challenge window.
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidChangeNotification)) { event in
+            guard let field = event.object as? UITextField, field.isFirstResponder, field.text?.isEmpty == false else { return }
+            UITestWakeSystem.shared.reduceVolumeDuringTyping()
+        }
+    }
+}
+
 /// Exercise the real views with a fixed, in-memory item and no automatic confirmations.
 struct UITestLayoutSheet: View {
     @Environment(AppEnvironment.self) private var environment
@@ -26,7 +58,7 @@ struct UITestLayoutSheet: View {
 
     private static let batchID = UUID()
 
-    static func seedSuggestions(_ planning: PlanningModel) {
+    static func seedSuggestions(_ planning: PlanningModel, withUnscheduled: Bool) {
         let block = PlanSuggestion(id: UUID(), kind: .block, taskKey: "local:example-report",
                                    title: "Complete the quarterly progress report for the entire project",
                                    day: planning.today, startMinutes: 13 * 60, minutes: 60,
@@ -34,7 +66,8 @@ struct UITestLayoutSheet: View {
         let remaining = UnscheduledTask(taskKey: "local:example-review", title: "Prepare slides for the review",
                                         reason: "No time left before the meeting.", code: "takenByHigherRank")
         let batch = SuggestionBatch(id: batchID, scope: .day, days: [planning.today], createdAt: planning.now(),
-                                    suggestions: [block], unscheduled: [remaining], risks: [], estimates: [:], origin: .ai)
+                                    suggestions: [block], unscheduled: withUnscheduled ? [remaining] : [],
+                                    risks: [], estimates: [:], origin: .ai)
         planning.suggestionStore?.replace(with: batch)
     }
 
@@ -75,6 +108,17 @@ struct UITestLayoutSheet: View {
         let device = BackupService.Counts(tasks: 42, notes: 128, habits: 6, meals: 401, friends: 12, privateNotes: 75, finance: 3)
         return RestoreComparisonSheet(inspection: inspection, device: device, encryptionEnabled: false,
                                       onReplace: {}, onCancel: {}, onProtect: {})
+    }
+
+    private var pendingAttachments: ShareInboxItem {
+        let files = [
+            ShareInboxFile(name: "Discussion and follow-up – December.pdf", relativePath: "minutes.pdf",
+                           typeIdentifier: "com.adobe.pdf", byteCount: 342_000),
+            ShareInboxFile(name: "Whiteboard.jpg", relativePath: "board.jpg", typeIdentifier: "public.jpeg", byteCount: 2_500_000)
+        ]
+        var item = ShareInboxItem(createdAt: planning.now(), target: .note, title: "Meeting notes", files: files)
+        item.importedNoteID = UUID()
+        return item
     }
 
     private var history: some View {
@@ -140,7 +184,7 @@ struct UITestLayoutSheet: View {
         case .linkEvent:
             NavigationStack { EventLinkPicker(deadline: deadline, model: planning) }
         case .linkDeadline:
-            NavigationStack { DeadlinePicker(event: event, model: planning) {} }
+            DeadlinePickerSheet(event: event, model: planning)
         case .linkTask:
             NavigationStack { TaskLinkPicker(model: planning, eventID: event.id) {} }
         case .recurringEffort:
@@ -169,12 +213,15 @@ struct UITestLayoutSheet: View {
                 }
                 .navigationTitle("Aufgabe")
                 .navigationBarTitleDisplayMode(.inline)
+                .opaqueNavigationBar()
             }
         case .recurrence:
             NavigationStack {
                 RecurrenceEditorView(original: nil, start: planning.today, dueDay: deadline.day,
                                      calendar: planning.calendar, onChange: { _ in }, onMoveDue: { _ in })
             }
+        case .wakeConfirmation:
+            WakeConfirmationFixture()
         case .planResult:
             PlanResultSheet(scope: .day)
         case .planDiscussion:
@@ -202,7 +249,7 @@ struct UITestLayoutSheet: View {
             NotionImportView(layoutModel: importModel)
         case .monthTasks:
             PlanTaskPicker(model: planning, day: planning.today)
-        case .morningRecord:
+        case .morningRecord, .morningGratitude:
             NavigationStack { MorningDayView(day: planning.today) }
         case .noteChange:
             let detail = AssistantModel.NoteCardDetail.update(title: "Reading list",
@@ -302,6 +349,10 @@ struct UITestLayoutSheet: View {
             MailSummaryConsentSheet(onAgree: {}, onDecline: {})
         case .parked:
             ParkedShareSheet()
+        case .pendingAttachments:
+            ShareNoteSheet(item: pendingAttachments, onFinished: {})
+        case .shareText, .shareFiles, .shareFailure:
+            ShareLayoutPreview(page: page)
         }
     }
 }

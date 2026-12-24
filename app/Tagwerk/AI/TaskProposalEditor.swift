@@ -201,7 +201,7 @@ private struct TaskProposalFields: View {
             Section {
                 dueRows
             } footer: {
-                Text("Ohne Datum wird die Frist entfernt.")
+                Text("Ohne Datum wird die Frist entfernt.").foregroundStyle(.secondaryText)
             }
         case .assignToDay:
             Section {
@@ -214,11 +214,11 @@ private struct TaskProposalFields: View {
 
     private var textSection: some View {
         Section {
-            TextField("Titel", text: $editor.title, axis: .vertical)
+            TextField(form: "Titel", text: $editor.title, axis: .vertical)
                 .lineLimit(1...4)
                 .keyboardDoneButton()
                 .accessibilityIdentifier("proposal.title")
-            TextField("Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
+            TextField(form: "Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
         }
     }
 
@@ -299,7 +299,7 @@ private struct TaskProposalTargetSection: View {
                                  selection: Binding(get: { model.assignees }, set: { model.choose($0) }),
                                  isEnabled: model.repository != nil, showsDefaultMe: !model.assigneesChosen)
         } footer: {
-            Text("Ohne Projekt erscheint das Issue nicht in deinen Aufgaben.")
+            Text("Ohne Projekt erscheint das Issue nicht in deinen Aufgaben.").foregroundStyle(.secondaryText)
         }
     }
 }

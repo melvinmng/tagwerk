@@ -17,6 +17,7 @@ struct AdviceSheet: View {
                 }
             }
             .navigationTitle("Rat des Tages")
+            .opaqueNavigationBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

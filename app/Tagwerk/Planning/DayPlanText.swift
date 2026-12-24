@@ -113,13 +113,15 @@ enum DayPlanText {
     static var originCaption: String { String(localized: "nach Regeln · ohne KI") }
 
     static func previewSummary(blocks: Int, minutes: Int) -> String {
-        String(localized: "\(blocks) Blöcke · \(CapacityText.duration(minutes)) · noch nichts im Kalender")
+        let count = blockCount(blocks)
+        return String(localized: "\(count) · \(CapacityText.duration(minutes)) · noch nichts im Kalender")
     }
 
     static func leftOutLine(count: Int, firstTitle: String?, minutes: Int) -> String {
         if count == 1, let firstTitle {
             return String(localized: "1 Aufgabe passt nicht: \(firstTitle) (\(CapacityText.duration(minutes)))")
         }
+        if count == 1 { return String(localized: "1 Aufgabe passt nicht (\(CapacityText.duration(minutes)))") }
         return String(localized: "\(count) Aufgaben passen nicht (\(CapacityText.duration(minutes)))")
     }
 
@@ -137,8 +139,14 @@ enum DayPlanText {
 
     // MARK: Applied plan
 
-    static func appliedTitle(time: String, blocks: Int) -> String {
-        String(localized: "Plan angewendet · \(time) · \(blocks) Blöcke")
+    static var appliedHeading: String { String(localized: "Plan angewendet") }
+
+    private static func blockCount(_ blocks: Int) -> String {
+        blocks == 1 ? String(localized: "1 Block") : String(localized: "\(blocks) Blöcke")
+    }
+
+    static func appliedDetail(time: String, blocks: Int) -> String {
+        [time, blockCount(blocks)].joined(separator: " · ")
     }
 
     static func changedByHand(_ count: Int) -> String {
@@ -161,7 +169,11 @@ enum DayPlanText {
 
     /// Spoken after a state change (design §13).
     static func previewAnnouncement(blocks: Int, warnings: Int, leftOver: Int) -> String {
-        String(localized: "Vorschlag mit \(blocks) Blöcken, \(warnings) Warnungen, \(leftOver) Aufgaben nicht eingeplant")
+        let proposal = blocks == 1 ? String(localized: "Vorschlag mit 1 Block") : String(localized: "Vorschlag mit \(blocks) Blöcken")
+        let warningCount = warnings == 1 ? String(localized: "1 Warnung") : String(localized: "\(warnings) Warnungen")
+        let remaining = leftOver == 1 ? String(localized: "1 Aufgabe nicht eingeplant")
+                                      : String(localized: "\(leftOver) Aufgaben nicht eingeplant")
+        return [proposal, warningCount, remaining].joined(separator: ", ")
     }
 
     static var appliedAnnouncement: String { String(localized: "Plan angewendet, Rückgängig verfügbar") }

@@ -206,7 +206,9 @@ struct FinanceCalculatorPage: View {
             FinanceResultAmount("Einzahlungen", value: result.deposits, key: "deposits")
             FinanceResultAmount("Ertrag", value: result.gain, key: "gain")
             FinanceResultAmount("Kaufkraft von heute", value: result.realFutureValue, key: "realValue")
-            LabeledContent("Reale Rendite", value: FinanceText.ratePercent(result.realReturn))
+            LabeledContent("Reale Rendite") {
+                Text(verbatim: FinanceText.ratePercent(result.realReturn)).foregroundStyle(.secondaryText)
+            }
             if case .savingsPlan(_, true) = parameters {
                 FinanceSavingsTaxResult(result: result)
             }
@@ -215,7 +217,9 @@ struct FinanceCalculatorPage: View {
         case .requiredRate(.rate(let rate)):
             FinanceResultAmount("Nötige Monatsrate", value: rate, key: "requiredRate")
         case .requiredMonths(.some(let months)):
-            LabeledContent("Nötige Dauer", value: FinanceText.duration(months))
+            LabeledContent("Nötige Dauer") {
+                Text(verbatim: FinanceText.duration(months)).foregroundStyle(.secondaryText)
+            }
         case .requiredMonths(.none):
             Text("Das Ziel wird mit diesen Annahmen innerhalb von 600 Monaten nicht erreicht.")
         case .loan(let result):
@@ -269,7 +273,9 @@ struct FinanceCalculatorPage: View {
                 Text("Gleichwertig mit der Alternative mit \(alternative).")
             }
             if let rate = result.internalRate {
-                LabeledContent("Interner Zinsfuß", value: FinanceText.ratePercent(rate))
+                LabeledContent("Interner Zinsfuß") {
+                    Text(verbatim: FinanceText.ratePercent(rate)).foregroundStyle(.secondaryText)
+                }
             } else {
                 let signs = input.input.cashFlows.filter { $0 != 0 }.map { $0 > 0 }
                 let changes = zip(signs, signs.dropFirst()).filter { $0.0 != $0.1 }.count
@@ -458,7 +464,7 @@ struct LoanScheduleView: View {
                 FinanceResultAmount("Getilgt im Jahr", value: year.principal, key: "yearPrincipal.\(year.year)")
                 ForEach(year.months, id: \.month) { FinanceLoanMonthRow(row: $0) }
             } header: {
-                Text("Jahr \(year.year)")
+                Text("Jahr \(year.year)").foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Tilgungsplan")

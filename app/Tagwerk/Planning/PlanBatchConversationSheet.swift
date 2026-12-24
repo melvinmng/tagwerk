@@ -28,7 +28,7 @@ struct PlanBatchConversationSheet: View {
         NavigationStack {
             List {
                 if let batch {
-                    Section("Offene Vorschläge") {
+                    Section {
                         ForEach(batch.suggestions.filter { $0.kind != .dayChange }) { suggestion in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(suggestion.title)
@@ -39,6 +39,8 @@ struct PlanBatchConversationSheet: View {
                                 }
                             }
                         }
+                    } header: {
+                        Text("Offene Vorschläge").foregroundStyle(.secondaryText)
                     }
                     Section {
                         FollowUpBar(availability: environment.ai.isSignedIn ? .available : .hidden, state: state, place: .planning,
@@ -49,7 +51,7 @@ struct PlanBatchConversationSheet: View {
                             exchange(batch)
                         }
                     } header: {
-                        Label("Mit ChatGPT besprechen", systemImage: "sparkles").foregroundStyle(.assistantAccent)
+                        AssistantDiscussionHeading()
                     }
                 } else {
                     Text("Die Planung gibt es nicht mehr.").foregroundStyle(.secondaryText)

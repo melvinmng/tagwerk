@@ -4,6 +4,17 @@ import Testing
 @testable import Tagwerk
 
 struct VoiceDiagnosticsTests {
+    @Test @MainActor func audioActivationFailureRemainsVisibleAfterCleanup() async {
+        let session = FakeAudioSession()
+        session.failing = true
+        let model = ConversationSpikeModel(audio: session)
+        await model.run()
+        #expect(!model.isRunning)
+        #expect(model.status?.hasPrefix("Session nicht aktiv") == true)
+        #expect(model.route.isEmpty)
+        #expect(model.rounds.isEmpty)
+    }
+
     @Test func transcriptionText_isAvailableWithRecognizedText() {
         let check = VoiceDiagnostics.check(VoiceDiagnostics.transcriptions, status: 200, body: Data(#"{"text":"Hallo"}"#.utf8))
         #expect(check.outcome == .available)

@@ -106,28 +106,60 @@ struct WaitingMenuSection: View {
     }
 }
 
-/// The buttons of the question "Wie geht es weiter?" after "Antwort erhalten". Every answer ends the mark; "Erledigt" is the one that
-/// writes to the source, through the normal completion.
-struct WaitingAnswerButtons: View {
+/// A single, scrollable set of actions for both the task row and the day plan. A long
+/// task title can use the sheet width without crowding the actions into a popover.
+struct WaitingAnswerSheet: View {
     let task: TaskItem
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        let waiting = environment.waiting
-        Button("Heute einplanen") { Task { await waiting.answered(task, next: .planToday) } }
-        Button("Morgen einplanen") { Task { await waiting.answered(task, next: .planTomorrow) } }
-        if waiting.canComplete(task) {
-            Button("Erledigt") { Task { await waiting.answered(task, next: .complete) } }
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        WrappingTextLabel(text: task.title, style: .headline, bold: true)
+                        if let badge = environment.taskList.waitingBadge(for: task) {
+                            WrappingTextLabel(text: badge.text, style: .subheadline,
+                                              color: UIColor(Color.secondaryText), spokenText: badge.spoken)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 4)
+                }
+                Section {
+                    choice("Heute einplanen", symbol: "calendar", next: .planToday)
+                    choice("Morgen einplanen", symbol: "calendar.badge.plus", next: .planTomorrow)
+                    if environment.waiting.canComplete(task) {
+                        choice("Erledigt", symbol: "checkmark.circle", next: .complete)
+                    }
+                    choice("Ohne Einplanung", symbol: "tray", next: .unplanned)
+                } header: {
+                    WrappingTextLabel(text: String(localized: "Wie geht es weiter?"), style: .subheadline, bold: true)
+                        .textCase(nil)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, 16, for: .scrollContent)
+            .navigationTitle("Antwort erhalten")
+            .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { environment.waiting.answerPrompt = nil }
+                }
+            }
         }
-        Button("Ohne Einplanung") { Task { await waiting.answered(task, next: .unplanned) } }
-        Button("Abbrechen", role: .cancel) { waiting.answerPrompt = nil }
+        .presentationBackground(Color(.systemGroupedBackground))
+        .modifier(UITestAppearance())
     }
-}
 
-extension WaitingModel {
-    /// "Antwort zu „Angebot“ erhalten. Wie geht es weiter?"
-    static func answerQuestion(for task: TaskItem) -> String {
-        String(localized: "Antwort zu „\(task.title)“ erhalten. Wie geht es weiter?")
+    private func choice(_ title: LocalizedStringResource, symbol: String, next: WaitingModel.NextStep) -> some View {
+        Button {
+            Task { await environment.waiting.answered(task, next: next) }
+        } label: {
+            FormActionLabel(title, systemImage: symbol)
+        }
+        .accessibilityLabel(Text(title))
     }
 }
 

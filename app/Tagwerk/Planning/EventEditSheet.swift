@@ -93,8 +93,8 @@ struct EventEditSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: $draft.title).accessibilityIdentifier(AccessibilityID.EventEdit.title)
-                    TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier(AccessibilityID.EventEdit.title)
+                    TextField(form: "Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     WrappingToggle("Ganztägig", isOn: $draft.isAllDay)
                     eventDate("Beginn", selection: start, isStart: true)
                     eventDate("Ende", selection: $draft.end, isStart: false)
@@ -106,7 +106,17 @@ struct EventEditSheet: View {
                     }
                 } footer: {
                     if !draft.isAllDay {
-                        WrappingTextLabel(text: model.fitText(start: draft.start, end: draft.end, excluding: existing?.id), style: .footnote)
+                        let overlap = model.overlap(start: draft.start, end: draft.end, excluding: existing?.id)
+                        let tone = overlap == .none ? Color.greenText : Color.orangeText
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: overlap == .none ? "checkmark.circle" : "exclamationmark.triangle.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(tone)
+                                .accessibilityHidden(true)
+                            WrappingTextLabel(text: overlap.fitText, style: .subheadline, color: UIColor(tone),
+                                              bold: overlap != .none)
+                        }
+                        .padding(.top, 4)
                     }
                 }
                 if applyToProbe == nil {
@@ -114,6 +124,7 @@ struct EventEditSheet: View {
                         Button("Wiederholung und Teilnehmende …") { openSystemEditor() }
                     } footer: {
                         Text("Wiederholung, Teilnehmende und Hinweise stellst du in Apples Termin-Editor ein.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
                 Section {
@@ -130,7 +141,7 @@ struct EventEditSheet: View {
                     WrappingTextLabel(text: String(localized: "Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier."), style: .footnote)
                 }
                 Section {
-                    TextField("Notiz", text: notes, axis: .vertical).lineLimit(2...6).keyboardDoneButton()
+                    TextField(form: "Notiz", text: notes, axis: .vertical).lineLimit(2...6).keyboardDoneButton()
                 } header: {
                     WrappingTextLabel(text: String(localized: "Notiz"), style: .headline).accessibilityAddTraits(.isHeader)
                 }
@@ -141,6 +152,7 @@ struct EventEditSheet: View {
                     WrappingTextLabel(text: String(localized: "Hinweise im Kalender"), style: .headline).accessibilityAddTraits(.isHeader)
                 } footer: {
                     Text("iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .scrollDismissesKeyboard(.interactively)

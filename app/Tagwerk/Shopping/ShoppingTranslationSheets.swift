@@ -4,6 +4,7 @@ import TagwerkCore
 /// The card at the top of the list after the language changed (mockup SPC1a): it offers to translate the open items
 /// with ChatGPT or to leave them as they are.
 struct ShoppingTranslationCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let offer: ShoppingTranslationModel.Offer
     let isSignedIn: Bool
     let onTranslate: () -> Void
@@ -15,9 +16,9 @@ struct ShoppingTranslationCard: View {
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            WrappingTextLabel(text: offer.message ?? Self.text(language: offer.language, count: offer.openCount),
+            WrappingTextLabel(text: offer.message ?? openItemsText,
                               style: .subheadline, color: UIColor(Color.secondaryText))
-            PairedActionLayout {
+            ActionGridLayout {
                 translateButton
                 keepButton
             }
@@ -33,20 +34,17 @@ struct ShoppingTranslationCard: View {
         offer.language == .english ? "Einkaufsliste jetzt auf Englisch" : "Einkaufsliste jetzt auf Deutsch"
     }
 
-    /// "Neue Artikel kommen auf Englisch. Die 10 offenen Artikel bleiben, wie sie sind."
-    static func text(language: VoiceLanguage, count: Int) -> String {
-        let first = language == .english ? String(localized: "Neue Artikel kommen auf Englisch.") : String(localized: "Neue Artikel kommen auf Deutsch.")
-        let second = count == 1 ? String(localized: "Der offene Artikel bleibt, wie er ist.")
-                                : String(localized: "Die \(count) offenen Artikel bleiben, wie sie sind.")
-        return first + " " + second
+    private var openItemsText: String {
+        if offer.openCount == 1 { return String(localized: "Der offene Artikel bleibt, wie er ist.") }
+        return String(localized: "Die \(offer.openCount) offenen Artikel bleiben, wie sie sind.")
     }
 
     private var translateButton: some View {
         Button(action: onTranslate) {
             HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .accessibilityHidden(true)
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "sparkles").accessibilityHidden(true)
+                }
                 Text(offer.message == nil ? "Mit ChatGPT übersetzen" : "Noch einmal versuchen")
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -133,6 +133,7 @@ struct IssueTargetSheet: View {
                                          isEnabled: model.repository != nil, showsDefaultMe: !model.assigneesChosen)
                 } footer: {
                     Text("Ohne Projekt erscheint das Issue nicht in deinen Aufgaben.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Ziel wählen")

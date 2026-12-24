@@ -52,11 +52,9 @@ struct BibleStudyStartSheet: View {
         let selected = usesPlan ? model : (customModel ?? model)
         return Form {
             if model.planOffer != nil {
-                Picker("Quelle", selection: $usesPlan) {
-                    Text("Leseplan").tag(true)
-                    Text("Eigene Stelle").tag(false)
+                AdaptiveSegments(title: "Quelle", selection: $usesPlan, options: [true, false]) {
+                    $0 ? Text("Leseplan") : Text("Eigene Stelle")
                 }
-                .pickerStyle(.segmented)
                 .onChange(of: usesPlan) { _, _ in openWheel = nil }
             }
             if usesPlan && model.planOffer != nil {
@@ -79,6 +77,7 @@ struct BibleStudyStartSheet: View {
                     BibleSessionStartLabel(place: selected.startPlace)
                 }
                 .primaryFormAction()
+                .tint(Color.primary)
                 .accessibilityLabel(selected.startTitle)
                 .accessibilityIdentifier("bibleStudy.start")
                 // Skip today's reminder only on explicit request. Closing the sheet leaves it intact.
@@ -101,11 +100,11 @@ struct BibleStudyStartSheet: View {
             chips(model)
             if let notice = model.finishedNotice { Text(notice).font(.footnote).foregroundStyle(.secondaryText) }
         } header: {
-            Text("Buch")
+            Text("Buch").foregroundStyle(.secondaryText)
         }
         Section {
             if model.usesFreeText {
-                TextField("Stelle, z. B. 3,21–31", text: Bindable(model).freeText)
+                TextField(form: "Stelle, z. B. 3,21–31", text: Bindable(model).freeText)
                     .autocorrectionDisabled()
                     .frame(minHeight: 44)
             } else {
@@ -115,9 +114,9 @@ struct BibleStudyStartSheet: View {
             Button(model.usesFreeText ? "Räder zeigen" : "Stelle frei eingeben") { model.usesFreeText.toggle() }
                 .frame(minHeight: 44, alignment: .leading)
         } header: {
-            Text("Stelle")
+            Text("Stelle").foregroundStyle(.secondaryText)
         } footer: {
-            Text("Geht nie an ChatGPT.")
+            Text("Geht nie an ChatGPT.").foregroundStyle(.secondaryText)
         }
     }
 
@@ -136,9 +135,12 @@ struct BibleStudyStartSheet: View {
                         if let passage = model.planPassage { Text(passage).font(.title3.weight(.semibold)) }
                         if let status = model.planStatusLine { Text(status).font(.footnote).foregroundStyle(.secondaryText) }
                     }
-                    Spacer()
+                    Spacer(minLength: 0)
                     if model.isPlanSelected {
-                        Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
+                        Image(systemName: "checkmark.circle.fill")
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .foregroundStyle(Color.accentColor)
+                            .accessibilityHidden(true)
                     } else {
                         Text("Übernehmen").foregroundStyle(.tint)
                     }
@@ -153,8 +155,6 @@ struct BibleStudyStartSheet: View {
             .accessibilityHint(model.isPlanSelected ? "" : String(localized: "Übernehmen"))
             .accessibilityAddTraits(model.isPlanSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityIdentifier("readingPlan.start.card")
-        } header: {
-            Text("Leseplan")
         }
     }
 
@@ -181,7 +181,7 @@ struct BibleStudyStartSheet: View {
                 .onChange(of: model.book, initial: true) { _, book in reader.scrollTo(book.id, anchor: .center) }
             }
             Button { isPickingBook = true } label: {
-                Label("Anderes …", systemImage: "books.vertical").frame(minHeight: 44)
+                FormActionLabel("Anderes …", systemImage: "books.vertical")
             }
             .buttonStyle(.borderless)
         }
@@ -281,21 +281,13 @@ struct BibleStudyStartSheet: View {
 /// Keep the action and the passage together without letting long free-form passages fill the sheet.
 struct BibleSessionStartLabel: View {
     let place: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            Text("Sitzung starten · \(place)").fixedSize()
-            VStack(spacing: 3) {
-                Text("Sitzung starten")
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(place)
-                    .font(.subheadline)
-                    .lineLimit(2)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Sitzung starten · \(place)")
+        WrappingTextLabel(text: String(localized: "Sitzung starten · \(place)"),
+                          style: typeSize.isAccessibilitySize ? .subheadline : .headline,
+                          color: .systemBackground, bold: true, lineLimit: 3, alignment: .center)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .allowsHitTesting(false)
     }
 }

@@ -130,6 +130,7 @@ struct FoodPickerSection: View {
             onlineSearchRow
         } footer: {
             Text("Tippe auf ein Lebensmittel und gib die Menge ein. Wische nach links, um es zu bearbeiten oder zu löschen.")
+                .foregroundStyle(.secondaryText)
         }
     }
 }
@@ -195,9 +196,9 @@ struct FoodAmountSheet: View {
                                       identifier: AccessibilityID.Food.amountField)
                 } footer: {
                     if let item {
-                        Text(IntakeFormat.kcal(item.kcal, estimated: false))
+                        Text(IntakeFormat.kcal(item.kcal, estimated: false)).foregroundStyle(.secondaryText)
                     } else {
-                        Text("Gib eine Menge größer als 0 ein.")
+                        Text("Gib eine Menge größer als 0 ein.").foregroundStyle(.secondaryText)
                     }
                 }
                 if food.hasGaps {
@@ -243,7 +244,7 @@ struct FoodPickerSheet: View {
             Form {
                 Section {
                     HStack {
-                        TextField("Suchen: Lebensmittel", text: $query)
+                        TextField(form: "Suchen: Lebensmittel", text: $query)
                             .accessibilityIdentifier(AccessibilityID.Food.searchField)
                         // A shortcut to the row "Strichcode scannen" below; the row is the one VoiceOver reads, so the icon is hidden from it.
                         Button { coordinator.startScanning() } label: {

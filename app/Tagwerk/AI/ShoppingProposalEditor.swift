@@ -102,11 +102,11 @@ private struct ShoppingProposalFields: View {
         Section {
             ForEach($editor.additions) { $addition in
                 VStack(alignment: .leading, spacing: 4) {
-                    TextField("Artikel", text: $addition.name, axis: .vertical)
+                    TextField(form: "Artikel", text: $addition.name, axis: .vertical)
                         .lineLimit(1...4)
                         .keyboardDoneButton()
                         .accessibilityIdentifier("proposal.item")
-                    TextField("Menge", text: $addition.quantity).font(.subheadline).foregroundStyle(.secondaryText)
+                    TextField(form: "Menge", text: $addition.quantity).font(.subheadline).foregroundStyle(.secondaryText)
                 }
             }
             .onDelete { offsets in
@@ -124,16 +124,18 @@ private struct ShoppingProposalFields: View {
             }
             .disabled(editor.additions.count >= ShoppingProposalEditor.maximum)
         } header: {
-            Text("Hinzufügen")
+            Text("Hinzufügen").foregroundStyle(.secondaryText)
         } footer: {
-            if editor.additions.count >= ShoppingProposalEditor.maximum { Text("Höchstens 30 Artikel je Aufruf.") }
+            if editor.additions.count >= ShoppingProposalEditor.maximum { Text("Höchstens 30 Artikel je Aufruf.").foregroundStyle(.secondaryText) }
         }
         if !editor.checkOffs.isEmpty {
-            Section("Abhaken") {
+            Section {
                 ForEach($editor.checkOffs) { $item in
                     Toggle(isOn: $item.isOn) { WrappingTextLabel(text: item.name) }
                         .accessibilityLabel(item.name)
                 }
+            } header: {
+                Text("Abhaken").foregroundStyle(.secondaryText)
             }
         }
     }

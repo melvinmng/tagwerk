@@ -44,7 +44,7 @@ final class BackupUITests: UITestCase {
         XCTAssertTrue(app.buttons["Jetzt sichern"].exists)
         let restore = app.buttons["Wiederherstellen"].firstMatch
         XCTAssertTrue(restore.isHittable)
-        XCTAssertGreaterThanOrEqual(restore.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(restore.frame.height, Self.minimumTapTarget)
         let inclusion = app.switches["Tagebuch und Bible Study einschließen"].firstMatch
         XCTAssertTrue(inclusion.isHittable)
         XCTAssertLessThanOrEqual(inclusion.frame.maxY, app.tabBars.firstMatch.frame.minY)

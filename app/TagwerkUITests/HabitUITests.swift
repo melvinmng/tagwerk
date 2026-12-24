@@ -27,7 +27,16 @@ final class HabitUITests: UITestCase {
         let open = captureButton("Tag abschließen")
         XCTAssertTrue(stateValue(of: open).hasPrefix("offen, hakt sich selbst ab"), "The open automatic row names its state: \(stateValue(of: open))")
 
-        captureButton("Tagesabschluss").tap()
+        // The evening card precedes the habit. A partially visible card can be hittable under the header.
+        let evening = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagesabschluss")).firstMatch
+        for _ in 0..<8 {
+            waitUntilScreenIsStable()
+            if evening.exists, evening.isHittable, evening.frame.minY >= app.navigationBars.firstMatch.frame.maxY { break }
+            dragPageSlowly(by: app.frame.height * 0.3)
+        }
+        XCTAssertTrue(evening.exists && evening.isHittable)
+        XCTAssertGreaterThanOrEqual(evening.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        evening.tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open")
         tapButton("Abschließen")
         waitUntilGone(app.navigationBars["Tagesabschluss"])

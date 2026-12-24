@@ -11,6 +11,8 @@ struct GitHubTargetPickerTests {
         let sections = RepositoryChoice.sections(repositories: repositories, recent: ["acme/tools", "gone/repo", "acme/platform"], query: "")
         #expect(sections.recent == ["acme/tools", "acme/platform"])
         #expect(sections.all == repositories)
+        #expect(sections.remaining == ["melvinmng/tagwerk", "melvinmng/tagwerk-docs"])
+        #expect(sections.remaining.count + sections.recent.count == sections.total)
         #expect(sections.total == 4)
     }
 
@@ -18,6 +20,7 @@ struct GitHubTargetPickerTests {
         let sections = RepositoryChoice.sections(repositories: repositories, recent: ["acme/tools", "melvinmng/tagwerk"], query: "tag")
         #expect(sections.recent == ["melvinmng/tagwerk"])
         #expect(sections.all == ["melvinmng/tagwerk", "melvinmng/tagwerk-docs"])
+        #expect(sections.remaining == ["melvinmng/tagwerk-docs"])
         #expect(sections.total == 4)
     }
 

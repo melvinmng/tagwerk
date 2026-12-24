@@ -14,19 +14,27 @@ struct PlanningSettingsSection: View {
             NavigationLink("Arbeitszeit je Wochentag", value: SettingsDestination.workSchedule)
             planCalendarRow
             NavigationLink(value: SettingsDestination.deadlineCalendars) {
-                LabeledContent("Deadline-Kalender", value: deadlineSummary)
+                LabeledContent("Deadline-Kalender") {
+                    Text(verbatim: deadlineSummary).foregroundStyle(.secondaryText)
+                }
             }
             ValueStepper("Standarddauer", value: $settings.defaultTaskMinutes, in: 15...240, step: 15, kind: .durationMinutes,
                          unit: "min", display: CapacityText.duration)
             ValueStepper("Dauer neuer Termine", value: $settings.defaultEventMinutes, in: 15...240, step: 15, kind: .durationMinutes,
                          unit: "min", display: CapacityText.duration)
             NavigationLink(value: SettingsDestination.travel) {
-                LabeledContent("Fahrzeit", value: TravelText.settingsSummary(
-                    enabled: settings.travelTimeEnabled, transport: settings.travelTransport, hasHome: settings.homePlace != nil))
+                LabeledContent("Fahrzeit") {
+                    Text(verbatim: TravelText.settingsSummary(
+                        enabled: settings.travelTimeEnabled, transport: settings.travelTransport, hasHome: settings.homePlace != nil))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             Toggle("Termine zusammenfassen (mit Rückfrage)", isOn: $settings.mergeDuplicateEvents)
             NavigationLink(value: SettingsDestination.dayPlanner) {
-                LabeledContent("Tagesplaner", value: DayPlannerSettingsView.varietyName(settings.dayPlannerRules.variety))
+                LabeledContent("Tagesplaner") {
+                    Text(verbatim: DayPlannerSettingsView.varietyName(settings.dayPlannerRules.variety))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsRow)
             NavigationLink("Zusammenfassen-Regeln", value: SettingsDestination.mergeRules)

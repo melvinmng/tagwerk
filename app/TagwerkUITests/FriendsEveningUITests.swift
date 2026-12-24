@@ -229,7 +229,7 @@ final class FriendsEveningLargeTextUITests: FriendsEveningUITestCase {
     func testChipsAreReachableAtTheLargestTextSize() {
         openEvening()
         scrollToChip("Jonas")
-        XCTAssertGreaterThanOrEqual(chip("Jonas").frame.height, 44, "The chip is smaller than 44 pt")
+        XCTAssertGreaterThanOrEqual(chip("Jonas").frame.height, Self.minimumTapTarget, "The chip is smaller than 44 pt")
         chip("Jonas").tap()
         eventually("The chip of Jonas is not marked after the tap") { self.chipValue("Jonas") == "eingetragen" }
     }

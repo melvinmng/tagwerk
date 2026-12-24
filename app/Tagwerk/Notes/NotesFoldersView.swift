@@ -101,7 +101,7 @@ struct NotesFoldersView: View {
             ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0) }
         } header: {
             HStack {
-                Text("Meine Ordner")
+                Text("Meine Ordner").foregroundStyle(.secondaryText)
                 Spacer()
                 Button { startCreating(under: nil) } label: {
                     Image(systemName: "plus")
@@ -116,7 +116,7 @@ struct NotesFoldersView: View {
 
     /// "Routinen": Brain Dump, Tagesstart, Tagesabschluss and Dream Log in the order of their roles.
     private func routinesSection(_ folders: [NoteFolderNode], counts: [UUID: Int]) -> some View {
-        Section("Routinen") {
+        Section {
             ForEach(folders) { node in
                 if node.folder.role == .brainDump, let record = store.folder(id: node.id) {
                     brainDumpRow(record, count: counts[node.id] ?? 0)
@@ -124,12 +124,14 @@ struct NotesFoldersView: View {
                     folderRow(node, count: counts[node.id] ?? 0)
                 }
             }
+        } header: {
+            Text("Routinen").foregroundStyle(.secondaryText)
         }
     }
 
     /// "Persönlich": journal and Bible Study; a folder that does not exist yet is created when it is first opened.
     private func personalSection(_ folders: [NoteFolderNode], counts: [UUID: Int]) -> some View {
-        Section("Persönlich") {
+        Section {
             ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0) }
             if store.folder(role: .journal) == nil {
                 Button { openJournal() } label: {
@@ -143,6 +145,8 @@ struct NotesFoldersView: View {
                 }
                 .buttonStyle(.plain)
             }
+        } header: {
+            Text("Persönlich").foregroundStyle(.secondaryText)
         }
     }
 

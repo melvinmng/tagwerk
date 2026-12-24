@@ -153,7 +153,8 @@ private struct MonthDayDetail: View {
             }
             ForEach(content.allDay) { event in
                 Button { onOpenEvent(event) } label: {
-                    TimelineLine(allDay: event, reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
+                    TimelineLine(allDay: event, source: plan.copySources[event.id],
+                                 reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -195,7 +196,7 @@ private struct MonthDayDetail: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         return layout {
-            Text(event.start.formatted(date: .omitted, time: .shortened))
+            Text(DateText.time(event.start, calendar: model.calendar))
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: 64, alignment: .leading)
@@ -240,9 +241,10 @@ struct PlanTaskPicker: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .searchable(text: $search, prompt: "Aufgabe suchen")
+            .adaptiveListSearch(text: $search, prompt: Text("Aufgabe suchen"))
             .navigationTitle(day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
         }
     }

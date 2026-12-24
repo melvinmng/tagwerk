@@ -34,8 +34,8 @@ struct FinanceForecastChart: View {
                     AxisValueLabel {
                         Text(verbatim: FinanceText.monthName(points[index].element.month, calendar: calendar, abbreviated: true))
                             .fixedSize()
-                            .foregroundStyle(.secondaryText)
                     }
+                    .foregroundStyle(Color.secondaryText)
                 }
             }
         }
@@ -46,8 +46,8 @@ struct FinanceForecastChart: View {
                     AxisValueLabel {
                         Text(verbatim: FinanceText.axisAmount(cents))
                             .fixedSize()
-                            .foregroundStyle(.secondaryText)
                     }
+                    .foregroundStyle(Color.secondaryText)
                 }
             }
         }

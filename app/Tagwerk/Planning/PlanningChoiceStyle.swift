@@ -45,12 +45,21 @@ struct PlanningChoiceLabel: View {
     var ink: Color = .primary
 
     var body: some View {
-        HStack(spacing: 8) {
-            if !typeSize.isAccessibilitySize {
+        if typeSize.isAccessibilitySize {
+            // A self-sizing List cell may measure a bridged multiline label before
+            // it has a width. Let SwiftUI report the full height of the stacked choice.
+            Text(verbatim: title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(ink)
+                .multilineTextAlignment(.center)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            HStack(spacing: 8) {
                 Image(systemName: symbol).accessibilityHidden(true)
+                WrappingTextLabel(text: title, style: .subheadline, color: UIColor(ink),
+                                  compact: true, bold: true, alignment: .center)
             }
-            WrappingTextLabel(text: title, style: .subheadline, color: UIColor(ink),
-                              compact: true, bold: true, alignment: .center)
         }
     }
 }

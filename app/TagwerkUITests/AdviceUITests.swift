@@ -135,12 +135,15 @@ final class AdviceUITests: UITestCase {
 
         tab("Einstellungen")
         openSettingsRow("Routinen")
+        waitUntilScreenIsStable()
         let mainSwitch = app.switches[AccessibilityID.Advice.enabled]
-        scrollTo(mainSwitch, maxSwipes: 14)
-        XCTAssertTrue(app.switches[AccessibilityID.Advice.showsInMorning].exists, "The place switch for the morning start is missing")
-        XCTAssertTrue(app.switches[AccessibilityID.Advice.showsInPlan].exists, "The place switch for Planen is missing")
-        // The element covers the whole row; a tap in its middle hits the label, which does not switch. The switch sits at the trailing edge.
-        mainSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let planSwitch = app.switches[AccessibilityID.Advice.showsInPlan]
+        // The form creates these rows lazily. Reveal the last one before checking the whole group.
+        _ = scrollClearOfTabBar(planSwitch, maxSwipes: 14)
+        waitUntilScreenIsStable()
+        XCTAssertTrue(app.switches[AccessibilityID.Advice.showsInMorning].isHittable, "The morning switch is missing")
+        XCTAssertTrue(planSwitch.isHittable, "The place switch for Planen is missing")
+        tapSettingsSwitch(mainSwitch)
         waitUntilGone(app.switches[AccessibilityID.Advice.showsInMorning])
         XCTAssertFalse(app.switches[AccessibilityID.Advice.showsInPlan].exists, "The place switches stay after the main switch went off")
     }

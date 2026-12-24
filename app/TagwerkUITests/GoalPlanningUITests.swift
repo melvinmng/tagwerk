@@ -39,6 +39,8 @@ final class GoalPlanningUITests: UITestCase {
 
         // The chat opens when the sheet has left; the context chip names it.
         waitFor("Kontext: Ziele planen", timeout: 20)
+        let welcome = waitFor("chat.introduction")
+        XCTAssertEqual(welcome.label, "Was möchtest du erreichen?")
         try Self.exportLayout(app, screen: "Erfassen › Ziele im Chat")
     }
 

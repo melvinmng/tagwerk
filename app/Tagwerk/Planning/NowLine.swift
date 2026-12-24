@@ -157,6 +157,7 @@ struct NowListBehavior: ViewModifier {
     let model: PlanningModel
     let day: PlanDay
     @Binding var tick: Int
+    let readingAnchor: ListReadingAnchor<PlanDay>
     /// Off in the preview of a neighbour page: it neither scrolls nor ticks.
     var isEnabled = true
     /// The first row of the timeline, where a day that is not today starts after a jump.
@@ -175,6 +176,7 @@ struct NowListBehavior: ViewModifier {
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
             content
+                .modifier(KeepReadingPosition(scope: day, anchor: isEnabled ? readingAnchor : nil, proxy: proxy))
                 .task(id: AlignKey(day: day, nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
                     guard isEnabled else { return }
                     if seenNowToken != model.nowAlignmentToken {
@@ -196,7 +198,7 @@ struct NowListBehavior: ViewModifier {
                     guard NowMarker.alignsOnOpening(openedDay: openedDay, shownDay: day, today: model.today),
                           scrolledFor != day else { return }
                     await Task.yield()
-                    withAnimation(nil) { proxy.scrollTo("now-row", anchor: UnitPoint(x: 0.5, y: 0.33)) }
+                    withAnimation(nil) { proxy.scrollTo("now-row", anchor: ListReadingAlignment.row) }
                     scrolledFor = day
                 }
                 .task {

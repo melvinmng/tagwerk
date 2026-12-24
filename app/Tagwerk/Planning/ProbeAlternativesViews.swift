@@ -237,7 +237,10 @@ private struct ProbeCompareCard: View {
                 WrappingTextLabel(text: line, style: .subheadline,
                                   color: UIColor(isClean ? Color.greenText : Color.orangeText), bold: true)
             }
-            if let freeChange { WrappingTextLabel(text: freeChange, style: .footnote) }
+            if let freeChange {
+                WrappingTextLabel(text: freeChange, style: .footnote,
+                                  spokenText: freeChange.replacingOccurrences(of: "\u{00a0}", with: " "))
+            }
             if let travel { WrappingTextLabel(text: travel, style: .footnote) }
             if let action {
                 Button(action: action.run) {

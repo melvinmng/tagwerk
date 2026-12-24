@@ -21,10 +21,9 @@ struct FinancePlannedSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: $draft.title).accessibilityIdentifier("financePlanned.title")
-                    Picker("Art", selection: $draft.direction) {
-                        Text("Einnahme").tag(FinanceItemDirection.income)
-                        Text("Ausgabe").tag(FinanceItemDirection.expense)
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier("financePlanned.title")
+                    FormChoiceRow(title: "Art", selection: $draft.direction, options: [.income, .expense]) {
+                        $0 == .income ? String(localized: "Einnahme") : String(localized: "Ausgabe")
                     }
                     MoneyField(title: Text("Betrag"), text: $amount, identifier: "financePlanned.amount")
                     DatePicker("Datum", selection: $date, displayedComponents: .date)
@@ -46,7 +45,7 @@ struct FinancePlannedSheet: View {
                     }
                 }
                 Section {
-                    TextField("Notiz", text: $draft.note, axis: .vertical)
+                    TextField(form: "Notiz", text: $draft.note, axis: .vertical)
                 }
             }
             .environment(\.calendar, model.calendar)

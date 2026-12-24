@@ -28,6 +28,7 @@ struct FocusTimerView: View {
                 }
             }
             .navigationTitle("Fokus-Timer")
+            .opaqueNavigationBar(Color(.systemBackground))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { SheetToolbarButton(.close) { focus.isPresented = false } }
@@ -61,7 +62,10 @@ struct FocusTimerView: View {
                         .foregroundStyle(.secondaryText)
                 }
                 if let dayStart, let departure = upcoming(session, at: date).first(where: isDeparture) {
-                    HStack {
+                    let layout = typeSize >= .xxLarge
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+                    layout {
                         Text(dayStart.addingTimeInterval(Double(departure.startMinutes) * 60), style: .time)
                             .monospacedDigit()
                         rowText(departure, dayStart: dayStart, calendar: environment.planning.calendar)
@@ -105,16 +109,13 @@ struct FocusTimerView: View {
             Task { await focus.finish(.complete) }
         }
         let hasTask = session.taskKey != nil
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 28) {
-                stop; pause
-                if hasTask { done }
-            }
-            // Large text: the buttons wrap into two rows.
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .center, spacing: 16) {
-                stop; pause
-                if hasTask { done }
-            }
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        return layout {
+            stop
+            pause
+            if hasTask { done }
         }
     }
 
@@ -281,8 +282,9 @@ struct FocusRing: View {
     }
 }
 
-/// A round button with its caption below.
-struct FocusRoundButton: View {
+/// Captions move beside the symbol when they no longer fit below three round controls.
+private struct FocusRoundButton: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: LocalizedStringKey
     let systemImage: String
     var isProminent = false
@@ -290,19 +292,29 @@ struct FocusRoundButton: View {
     let action: () -> Void
 
     var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 6))
+        let diameter: CGFloat = stacked ? 48 : 64
         Button(action: action) {
-            VStack(spacing: 6) {
+            layout {
                 Image(systemName: systemImage)
                     .accessibilityHidden(true)
                     .font(.title2.weight(.semibold))
-                    .frame(width: 64, height: 64)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .frame(width: diameter, height: diameter)
                     .background(Circle().fill(isProminent ? Color.accentColor : Color(.secondarySystemFill)))
-                    .foregroundStyle(isProminent ? Color.white : Color.primary)
-                Text(title).font(.caption).foregroundStyle(.primary)
+                    .foregroundStyle(isProminent ? Color(.systemBackground) : Color.primary)
+                Text(title)
+                    .font(stacked ? .body : .caption)
+                    .multilineTextAlignment(stacked ? .leading : .center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.primary)
             }
-            .frame(minWidth: 72)
+            .frame(minWidth: 72, maxWidth: stacked ? .infinity : nil, alignment: stacked ? .leading : .center)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
         .accessibilityIdentifier(identifier)
     }
 }

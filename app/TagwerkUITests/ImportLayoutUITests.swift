@@ -24,15 +24,34 @@ final class ImportLayoutUITests: UITestCase {
             XCTAssertFalse(cancel.frame.intersects(confirm.frame))
         }
         if target == "task" || target == "mailTask" {
-            let titleField = app.textFields["Titel"].firstMatch
-            let field = titleField.exists ? titleField : app.textViews["Titel"].firstMatch
+            let field = app.descendants(matching: .any).matching(identifier: AccessibilityID.Tasks.sharedTitle).firstMatch
             guard field.waitForExistence(timeout: Self.timeout) else {
                 return XCTFail("Missing multiline title in shared task")
             }
+            waitUntilScreenIsStable()
+            XCTAssertTrue(field.isHittable)
             XCTAssertEqual(field.value as? String, "Planning the spring picnic with the whole team")
             XCTAssertGreaterThan(field.frame.height, 35)
         }
+        if target == "recipe" {
+            let excerpt = app.staticTexts[AccessibilityID.Shopping.recipeExcerpt]
+            let list = app.buttons[AccessibilityID.Shopping.recipeToList]
+            XCTAssertTrue(excerpt.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(excerpt.label.contains("2 apples") && excerpt.label.contains("2 bananas"))
+            XCTAssertTrue(list.isHittable && app.buttons[AccessibilityID.Shopping.recipeSaveOnly].isHittable)
+            XCTAssertLessThanOrEqual(excerpt.frame.maxY, list.frame.minY)
+        }
         try AuditAllowlist.audit(app, screen: "Teilen › \(title)", for: [.textClipped])
+        if target == "task" {
+            let list = app.buttons["Liste"].firstMatch
+            guard list.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list menu") }
+            XCTAssertEqual(list.value as? String, "Standard")
+            list.tap()
+            onScreen(label: "Demo Aufgaben").tap()
+            eventually("The selected reminder list is missing from the form") { list.value as? String == "Demo Aufgaben" }
+            let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
+            XCTAssertEqual(title.value as? String, "Planning the spring picnic with the whole team")
+        }
         cancel.tap()
         waitUntilGone(bar)
     }
@@ -68,6 +87,101 @@ final class ImportLayoutUITests: UITestCase {
         waitFor("3 · Ergebnis")
         XCTAssertTrue(app.buttons["Zum Tagebuch"].firstMatch.exists)
         try AuditAllowlist.audit(app, screen: "Notion › Ergebnis", for: [.textClipped])
+    }
+
+    func testTextInShareExtension() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.shareText"])
+        let bar = app.navigationBars["In Tagwerk sichern"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(bar.buttons["Abbrechen"].firstMatch.isHittable)
+        let title = app.descendants(matching: .any)["share.title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.isHittable)
+        XCTAssertEqual(title.value as? String, "Meeting agenda and next steps for the spring picnic with the whole team")
+        XCTAssertGreaterThanOrEqual(title.frame.height, 43.5)
+        try AuditAllowlist.audit(app, screen: "Teilen › Auswahl", for: [.textClipped])
+        for name in ["task", "note", "shopping", "recipe", "mailTask"] {
+            let item = app.buttons["share.target." + name].firstMatch
+            scrollTo(item)
+            XCTAssertGreaterThanOrEqual(item.frame.height, 43.5)
+            item.tap()
+            eventually("The selected share target did not change") { item.isSelected }
+        }
+        tapButton("share.save")
+        try checkShareConfirmation(screen: "Teilen › Bestätigung")
+        waitUntilGone(bar)
+    }
+
+    private func checkShareConfirmation(screen: String) throws {
+        let done = app.buttons["Fertig"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        let instruction = app.staticTexts["Beim nächsten Öffnen in Tagwerk prüfen und speichern."].firstMatch
+        let heading = app.staticTexts["In Tagwerk vorgemerkt"].firstMatch
+        XCTAssertTrue(heading.exists && instruction.exists)
+        XCTAssertLessThanOrEqual(heading.frame.maxY, instruction.frame.minY)
+        scrollTo(done)
+        XCTAssertLessThanOrEqual(instruction.frame.maxY, done.frame.minY)
+        XCTAssertGreaterThanOrEqual(done.frame.height, 43.5)
+        try AuditAllowlist.audit(app, screen: screen, for: [.textClipped])
+        done.tap()
+    }
+
+    func testShareExtensionFilesAtLargeText() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.shareFiles", "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
+        let withoutFiles = app.buttons["share.save"].firstMatch
+        XCTAssertTrue(app.navigationBars["In Tagwerk sichern"].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "AX3/dark Teilen › Dateien", for: [.textClipped])
+        scrollTo(withoutFiles, maxSwipes: 16)
+        waitUntilScreenIsStable()
+        XCTAssertEqual(withoutFiles.label, "Ohne Dateien sichern")
+        XCTAssertLessThanOrEqual(withoutFiles.frame.maxY, app.frame.maxY - 8,
+                                 "The action for saving without attachments is cut off at the bottom")
+        let keep = app.buttons["Als Notiz mit Dateien"].firstMatch
+        XCTAssertTrue(keep.isHittable)
+        XCTAssertLessThanOrEqual(keep.frame.maxY, withoutFiles.frame.minY)
+        try Self.exportLayout(app, screen: "AX3/dark Teilen › Dateiwarnung")
+        keep.tap()
+        eventually("The note still warns that the files will be dropped") {
+            withoutFiles.exists && withoutFiles.label == "Sichern" && withoutFiles.isHittable && !keep.exists
+        }
+        XCTAssertTrue(app.buttons["share.target.note"].firstMatch.isSelected)
+        try Self.exportLayout(app, screen: "AX3/dark Teilen › Mit Dateien")
+        withoutFiles.tap()
+        try checkShareConfirmation(screen: "AX3/dark Teilen › Bestätigung")
+        waitUntilGone(app.navigationBars["In Tagwerk sichern"].firstMatch)
+    }
+
+    func testShareExtensionError() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.shareFailure", "-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"])
+        let cancel = app.buttons["Abbrechen"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(cancel.isHittable)
+        XCTAssertFalse(app.buttons["share.save"].exists)
+        XCTAssertTrue(app.staticTexts["Es gab nichts zum Sichern."].firstMatch.exists)
+        try AuditAllowlist.audit(app, screen: "AX5/dark Teilen › Fehler", for: [.textClipped])
+        cancel.tap()
+        waitUntilGone(app.navigationBars["In Tagwerk sichern"].firstMatch)
+    }
+
+    func testPendingAttachmentsPreserveTheRetryActionAtLargeText() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.pendingAttachments",
+                                   "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
+        let bar = app.navigationBars["Anhänge"]
+        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        let retry = bar.buttons["Erneut versuchen"]
+        let later = bar.buttons["Später"]
+        XCTAssertTrue(retry.isHittable && later.isHittable)
+        XCTAssertLessThanOrEqual(later.frame.maxX, retry.frame.minX)
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "December.pdf")).firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "AX3/dark Teilen › Fehlende Anhänge", for: [.textClipped])
+        retry.tap()
+        let unavailable = app.staticTexts["Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch."]
+        XCTAssertTrue(unavailable.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(retry.isHittable && later.isHittable)
+        try Self.exportLayout(app, screen: "AX3/dark Teilen › Notiz nicht verfügbar")
+        later.tap()
+        waitUntilGone(bar)
     }
 
     func testSharedTask() throws { try inspect("task", title: "Neue Aufgabe") }

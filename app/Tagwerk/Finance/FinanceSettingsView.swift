@@ -69,7 +69,8 @@ struct FinanceSettingsView: View {
                     AdaptiveValueRow {
                         WrappingTextLabel(text: String(localized: "Verschlüsselung der Sicherung"))
                     } value: {
-                        Text(Self.summary(enabled: settings.backupEncryptionEnabled)).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: Self.summary(enabled: settings.backupEncryptionEnabled),
+                                          color: UIColor(Color.secondaryText), compact: true)
                     }
                 }
                 .accessibilityIdentifier(AccessibilityID.Finance.settingsEncryption)

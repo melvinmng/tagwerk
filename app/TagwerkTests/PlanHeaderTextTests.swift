@@ -22,6 +22,18 @@ struct PlanHeaderTextTests {
         #expect(PlanHeaderText.titleCandidates(scope: .month, anchor: today, range: week, calendar: calendar) == ["November", "Nov"])
     }
 
+    @Test func compactNewYearWeekPreservesTheLocalDateOrder() {
+        let start = PlanDay(year: 2026, month: 12, day: 28)
+        let range = start...start.adding(days: 6, calendar: calendar)
+        func narrowTitle(_ locale: String) -> String {
+            PlanHeaderText.displayedTitle(scope: .week, anchor: start, range: range, calendar: calendar,
+                                          largeText: true, availableWidth: 90, locale: Locale(identifier: locale),
+                                          width: tenPerCharacter)
+        }
+        #expect(narrowTitle("en_GB") == "28/12–3/1")
+        #expect(narrowTitle("en_US") == "12/28–1/3")
+    }
+
     @Test func displayedTitle_isFixedPerScopeAndShortWithLargeText() {
         let thursday = PlanDay(year: 2026, month: 11, day: 19)
         func shown(_ scope: PlanScope, large: Bool) -> String {
@@ -49,6 +61,33 @@ struct PlanHeaderTextTests {
         #expect(caption(.day, PlanDay(year: 2026, month: 11, day: 17)) == "GESTERN · KW 47")
         #expect(caption(.day, PlanDay(year: 2026, month: 11, day: 21)) == "IN 3 TAGEN · KW 47")
         #expect(caption(.day, PlanDay(year: 2026, month: 11, day: 15)) == "VOR 3 TAGEN · KW 46")
+    }
+
+    @Test func distantDatesNameTheYearAndNearbyDatesStayRelativeAcrossNewYear() {
+        let january = PlanDay(year: 2027, month: 1, day: 11)
+        #expect(caption(.day, january) == "2027 · KW 2")
+        #expect(caption(.week, january, range: january...january.adding(days: 6, calendar: calendar)) == "2027 · KW 2")
+        let eve = PlanDay(year: 2026, month: 12, day: 31)
+        let next = eve.adding(days: 1, calendar: calendar)
+        #expect(PlanHeaderText.caption(scope: .day, anchor: next, today: eve, range: next...next, calendar: calendar) == "MORGEN · KW 53")
+    }
+
+    @Test func captionIncludesTheCurrentPeriodInEnglish() {
+        let locale = Locale(identifier: "en_GB")
+        let weekly = PlanHeaderText.caption(scope: .week, anchor: today, today: today, range: week, calendar: calendar, locale: locale)
+        let monthly = PlanHeaderText.caption(scope: .month, anchor: today, today: today, range: week, calendar: calendar, locale: locale)
+        #expect(weekly == "THIS WEEK · W47")
+        #expect(monthly == "THIS MONTH · 2026")
+    }
+
+    @Test func narrowColumnsKeepWholeCaptionFields() {
+        func compact(_ caption: String, _ scope: PlanScope) -> String {
+            PlanHeaderText.displayedCaption(caption, scope: scope, windowWidth: 315, typeSize: .accessibility5)
+        }
+        #expect(compact("YESTERDAY · WEEK 47", .day) == "YESTERDAY")
+        #expect(compact("DIESE WOCHE · KW 47", .week) == "KW 47")
+        #expect(compact("DIESER MONAT · 2026", .month) == "2026")
+        #expect(PlanHeaderText.displayedCaption("HEUTE · KW 47", scope: .day, windowWidth: 390, typeSize: .large) == "HEUTE · KW 47")
     }
 
     @Test func weekCaption_currentAndOther() {

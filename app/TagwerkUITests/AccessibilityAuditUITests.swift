@@ -31,7 +31,7 @@ final class AccessibilityAuditUITests: UITestCase {
         try auditProjectProgress(audit)
     }
 
-    /// Core tabs and review sheets: Planen, Aufgaben, Tagesabschluss and Wochenrückblick.
+    /// The plan and task tabs at the default text size.
     func testAuditDefaultSizeCoreTabs() throws {
         waitFor("Sprechstunde")
         alignDayGridToNow()
@@ -43,7 +43,12 @@ final class AccessibilityAuditUITests: UITestCase {
         waitFor(AccessibilityID.ProjectProgress.entryRow)
         waitUntilScreenIsStable()
         try audit("Aufgaben")
+    }
 
+    /// Keep a full-size audit of both reviews in a fresh launch. Repeated text-size changes
+    /// on the timeline and task list can exhaust the audit timeout before either sheet opens.
+    func testAuditDefaultSizeCaptureReviews() throws {
+        waitFor("Sprechstunde")
         tab("Erfassen")
         captureButton("Tagesabschluss").tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
@@ -116,11 +121,27 @@ extension UITestCase {
         let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen")).firstMatch
         dragUntilClearOfBars(meal, towardsTopWhileAbsent: true, what: "Quick meal entry")
         meal.tap()
-        scrollTo(app.buttons["Meine Lebensmittel"].firstMatch)
+        let mealTitle = app.navigationBars["Essen"].staticTexts["Essen"].firstMatch
+        XCTAssertTrue(mealTitle.waitForExistence(timeout: Self.timeout))
+        // The keyboard, including its first-use typing hint, covers the starting point of a page drag.
+        // Tapping the sheet title dismisses it without changing the draft or selecting a segment.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        let typingHint = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "sliding your finger across the letters")).firstMatch
+        if typingHint.exists {
+            onScreen(label: "Continue").tap()
+            waitUntilGone(typingHint)
+        }
+        mealTitle.tap()
+        waitUntilGone(app.keyboards.firstMatch)
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: app.launchArguments.contains("accessibility5") ? "AX5/dark Essen" : "Essen",
+                                 for: [.textClipped])
+        scrollTo(app.buttons["Meine Lebensmittel"].firstMatch, maxSwipes: 16)
         selectSegment("Meine Lebensmittel")
         let row = app.buttons[AccessibilityID.FoodLookup.scanRow].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row Strichcode scannen is missing")
-        dragUntilHittable(row)
+        // At AX5 the selected source can be the last visible row. The lazy form
+        // only creates the scan action once it approaches the viewport.
+        scrollTo(row, maxSwipes: 16)
         row.tap()
         let field = app.textFields[AccessibilityID.FoodLookup.manualField].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The scan sheet did not open")
@@ -236,19 +257,6 @@ extension UITestCase {
     /// settled, so the end state is the same on every run. Drags of a fixed length (`dragPage`) carry the page a different distance each
     /// time, and a loop that stops as soon as the element can be hit (`dragUntilHittable`) stops wherever the last drag ended.
     ///
-    /// Measured on 2026-12-06 (the evening audits of "Planen", frames in pt on the 874 pt screen of the pool simulator, navigation bar
-    /// down to 116 pt; now line = frame of the capsule "Jetzt, …", row = top of "Unerledigtes verschieben"):
-    ///
-    ///                              drags until hittable (6 runs)                 placement at -2 (5 runs)
-    ///     Planen (Abend)           now line 1172 (5x) and 1078 (1x), row 114/20   now line 1172, row 114 (5x)
-    ///     AX5/dark Planen (Abend)  now line 2080 to 2472, row -152 to 239         now line 2346, row 114 (5x)
-    ///
-    /// Placing the row at 16 pt below the bar (row at 132 to 136 pt) gave a nearly identical end state every time as well, and the
-    /// default-size audit of that state failed in 8 of 9 runs: 7 times "Audit failed to complete in time" (three attempts of 15 s each) and
-    /// once with an unlabelled "Potentially inaccessible text" finding, at host loads between 3 and 33. In alternation with two of
-    /// them, four runs of the old drags (row at 114, 114, 114 and 271 pt) passed at similar loads. The state with the row at 114 pt is the
-    /// one that 5 of 6 runs of the old drags ended in, and 10 of 10 runs with the placement passed in it. The cause of the audit time at
-    /// 132 pt is not known; the position is chosen, not derived.
     func dragPage(toPlace marker: XCUIElement, atTopBelowNavigationBar distance: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
         let navigationBar = app.navigationBars.firstMatch
         let target = (navigationBar.exists ? navigationBar.frame.maxY : 0) + distance
@@ -261,6 +269,22 @@ extension UITestCase {
         XCTFail("The page did not reach the intended position within 12 drags (top of the element at \(marker.frame.minY), target \(target))", file: file, line: line)
     }
 
+    /// The calendar controls extend below the navigation bar. Align the actual
+    /// action between them and the floating task panel, with room for its card.
+    func positionPlannerAction(_ action: XCUIElement, nearBottom: Bool = false,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        let header = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        let bottom = panel.exists ? panel.frame.minY : app.tabBars.firstMatch.frame.minY
+        let target = nearBottom ? bottom - 16 - action.frame.height : header + 20
+        let navigation = app.navigationBars.firstMatch
+        dragPage(toPlace: action, atTopBelowNavigationBar: target - (navigation.exists ? navigation.frame.maxY : 0),
+                 file: file, line: line)
+        XCTAssertGreaterThan(action.frame.minY, header, file: file, line: line)
+        XCTAssertLessThan(action.frame.maxY, bottom, file: file, line: line)
+        XCTAssertTrue(action.isHittable, file: file, line: line)
+    }
+
     /// The distance a finger moves before a scroll view starts to follow it; the content lags behind the finger by about this much.
     static let touchSlop: CGFloat = 10
 
@@ -268,12 +292,16 @@ extension UITestCase {
     /// as soon as a sliver of the element shows; a tap then goes to a point the bar covers (measured in the largest text size: a button
     /// of 126 pt with 11 pt in front of the tab bar, a row of 406 pt with its middle behind the navigation bar).
     func isClearOfBars(_ element: XCUIElement) -> Bool {
-        guard element.exists, element.isHittable else { return false }
+        // The list can already expose the frame of a prefetched cell outside the
+        // window. Asking iOS for an activation point there fails the test immediately.
+        guard element.exists else { return false }
+        let frame = element.frame
+        guard !frame.isEmpty, app.frame.intersects(frame) else { return false }
         let navigationBar = app.navigationBars.firstMatch
         let tabBar = app.tabBars.firstMatch
         let top = navigationBar.exists ? navigationBar.frame.maxY : 0
         let bottom = tabBar.exists ? tabBar.frame.minY : app.frame.maxY
-        return element.frame.minY >= top && element.frame.maxY <= bottom
+        return frame.minY >= top && frame.maxY <= bottom && element.isHittable
     }
 
     /// Drags the page in steps of the same length until the whole element lies between the bars (at most 40 steps): down while the
@@ -299,10 +327,6 @@ extension UITestCase {
 class EveningAuditCase: UITestCase {
     override var extraLaunchArguments: [String] { UITestCase.eveningClockArguments }
 
-    /// Where the top of the leftover row lies in the audited state, relative to the lower edge of the navigation bar: 2 pt behind it, which
-    /// puts the row in the first line below the bar (see `dragPage(toPlace:atTopBelowNavigationBar:)` for the measurements behind it).
-    static let leftoverRowOffsetBelowNavigationBar: CGFloat = -2
-
     /// "Planen" (capacity card with the leftover row) and "Tagesabschluss" (leftover section) in one launch.
     func auditLeftovers(planScreen: String, eveningScreen: String, audit: (String) throws -> Void) throws {
         try auditLeftoverPlan(screen: planScreen, audit: audit)
@@ -320,9 +344,13 @@ class EveningAuditCase: UITestCase {
         alignDayGridToNow()
         dragUntilHittable(row)
         XCTAssertTrue(row.isHittable, "The leftover row cannot be scrolled into view")
-        // `dragUntilHittable` stops as soon as a sliver of the row shows, and a drag ends in inertia, so the end state differed from run to
-        // run (see `dragPage(toPlace:atTopBelowNavigationBar:)`); the placement makes it the same every time.
-        dragPage(toPlace: row, atTopBelowNavigationBar: Self.leftoverRowOffsetBelowNavigationBar)
+        // Keep both evening actions fully visible between the calendar controls and the day panel.
+        positionPlannerAction(row, nearBottom: true)
+        let tomorrow = app.buttons[AccessibilityID.DayPlanner.tomorrow].firstMatch
+        XCTAssertTrue(tomorrow.exists && tomorrow.isHittable)
+        XCTAssertGreaterThanOrEqual(tomorrow.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(tomorrow.frame.minY, app.buttons["Tag"].firstMatch.frame.maxY)
+        XCTAssertLessThanOrEqual(tomorrow.frame.maxY, row.frame.minY)
         try audit(screen)
     }
 
@@ -343,8 +371,11 @@ class EveningAuditCase: UITestCase {
         XCTAssertTrue(opened, "The entry Tagesabschluss is not reachable by scrolling")
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
         let leftovers = app.staticTexts["Unerledigt von heute"].firstMatch
-        scrollTo(leftovers, maxSwipes: 16)
+        let move = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Unerledigtes verschieben")).firstMatch
+        // At AX5 the header can be visible while the entire action is still below the fold.
+        dragUntilClearOfBars(move, towardsTopWhileAbsent: false, what: "Move unfinished tasks")
         waitUntilScreenIsStable()
+        XCTAssertTrue(leftovers.exists && isClearOfBars(move))
         try audit(screen)
     }
 }

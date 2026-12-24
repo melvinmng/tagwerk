@@ -29,7 +29,7 @@ struct FinanceSheetActions: ViewModifier {
     }
 
     private var actions: some View {
-        PairedActionLayout {
+        ActionGridLayout {
             Button(action: save) {
                 Text("Sichern")
                     .padding(.vertical, 8)

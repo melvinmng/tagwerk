@@ -150,6 +150,9 @@ final class NoteLockUITests: NoteLockUITestCase {
         list.tap()
         let row = app.cells.containing(.staticText, identifier: Self.giftTitle).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The trashed locked note is not listed")
+        let trash = app.descendants(matching: .any)["notes.lock.trash"].firstMatch
+        XCTAssertTrue(trash.waitForExistence(timeout: Self.timeout))
+        XCTAssertLessThanOrEqual(trash.frame.maxY, row.frame.minY)
         try Self.exportLayout(app, screen: "Notizen › Gesperrte Notizen")
         row.tap()
         XCTAssertFalse(app.navigationBars["Notiz"].waitForExistence(timeout: 2), "A trashed note opened in the editor")

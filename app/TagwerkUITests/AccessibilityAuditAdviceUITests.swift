@@ -81,17 +81,32 @@ final class AccessibilityAuditAdviceLargeTextUITests: AdviceAuditCase {
         scrollPageClearOfBarEdges()
         attachScreenshot("ax5-back")
         try AuditAllowlist.audit(app, screen: "AX5/dark Rat des Tages (Rückseite)", for: [.textClipped, .contrast])
-        // The lower part of the back (the practice tip and "Frage zeigen") lies below the fold in the largest size.
-        for _ in 0..<6 { dragPage(towardsTop: false) }
+        // The tab bar in the accessibility tree belongs to the page behind
+        // this sheet. Scroll until the whole button clears the sheet's own edges.
+        let question = app.buttons[AccessibilityID.Advice.hideAnswer].firstMatch
+        guard question.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing return to question") }
+        let bottom = app.frame.maxY - 12
+        for _ in 0..<18 {
+            if question.frame.maxY <= bottom { break }
+            dragPage(towardsTop: false)
+        }
         waitUntilScreenIsStable()
-        scrollPageClearOfBarEdges()
+        XCTAssertGreaterThanOrEqual(question.frame.minY, app.navigationBars["Rat des Tages"].frame.maxY)
+        XCTAssertLessThanOrEqual(question.frame.maxY, bottom)
+        XCTAssertTrue(question.isHittable)
+        XCTAssertGreaterThanOrEqual(question.frame.height, Self.minimumTapTarget)
         attachScreenshot("ax5-back-bottom")
         try AuditAllowlist.audit(app, screen: "AX5/dark Rat des Tages (Rückseite, unten)", for: [.textClipped, .contrast])
+        question.tap()
+        XCTAssertTrue(element(AccessibilityID.Advice.showAnswer).waitForExistence(timeout: Self.timeout))
     }
 
     func testAuditAdviceListLargestTextAndDark() throws {
         openAdviceSheet()
         openList()
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout) && search.isHittable)
+        try Self.exportLayout(app, screen: "AX5/dark Rat des Tages (Suche)")
         scrollPageClearOfBarEdges()
         attachScreenshot("ax5-list")
         try AuditAllowlist.audit(app, screen: "AX5/dark Rat des Tages (Alle Karten)", for: [.textClipped, .contrast])

@@ -69,7 +69,6 @@ struct SearchSheet: View {
                 resultsList(reader)
             }
         }
-        .modifier(UITestAppearance())
         .onAppear { fieldFocused = true }
         .onChange(of: phase) { _, phase in
             if phase == .active { model.retryCalendarAccess() }
@@ -133,7 +132,9 @@ struct SearchSheet: View {
                 }
                 if model.results.isEmpty, model.eventState != .loading { noResults }
                 if model.eventState == .loading, model.filter != .tasks {
-                    Section { SearchLoadingRow() } header: { Text(SearchTexts.header(.upcomingEvents, count: nil)) }
+                    Section { SearchLoadingRow() } header: {
+                        Text(SearchTexts.header(.upcomingEvents, count: nil)).foregroundStyle(.secondaryText)
+                    }
                 }
                 ForEach(displayedKinds, id: \.self) { kind in
                     sectionView(kind).id(kind)
@@ -293,8 +294,10 @@ struct SearchSheet: View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondaryText).accessibilityHidden(true)
-                    TextField("Suchen", text: $model.text)
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondaryText).accessibilityHidden(true)
+                    }
+                    TextField(form: "Suchen", text: $model.text)
                         .focused($fieldFocused)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
@@ -303,6 +306,7 @@ struct SearchSheet: View {
                     if !model.text.isEmpty {
                         Button { model.text = "" } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                 .frame(minWidth: 44, minHeight: 44)
                         }
                         .buttonStyle(.plain)
@@ -314,7 +318,10 @@ struct SearchSheet: View {
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
                 if typeSize.isAccessibilitySize {
                     Button { dismiss() } label: {
-                        Label("Abbrechen", systemImage: "chevron.down.circle").labelStyle(.iconOnly).minimumTapTarget()
+                        Label("Abbrechen", systemImage: "chevron.down.circle")
+                            .labelStyle(.iconOnly)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .minimumTapTarget()
                     }
                     .accessibilityShowsLargeContentViewer()
                 } else {
@@ -340,16 +347,13 @@ struct SearchSheet: View {
     private func filterMarks(_ reader: ScrollViewProxy) -> some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(SearchFilter.allCases, id: \.self) { filter in
-                            markButton(title: Self.title(of: filter), isSelected: model.filter == filter) { model.filter = filter }
-                                .accessibilityAddTraits(model.filter == filter ? .isSelected : [])
-                        }
-                    }
+                ViewThatFits(in: .horizontal) {
+                    marks(compact: false)
+                    marks(compact: true)
+                    ScrollView(.horizontal, showsIndicators: false) { marks(compact: true) }
+                        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 }
-                .frame(height: filterHeight)
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .frame(maxWidth: .infinity, minHeight: filterHeight, maxHeight: filterHeight, alignment: .leading)
                 if model.results.sections.count > 1 { jumpMenu(reader) }
             }
             if model.filter != .events {
@@ -373,12 +377,23 @@ struct SearchSheet: View {
         }
     }
 
-    private func markButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            WrappingTextLabel(text: title, style: .subheadline, compact: true, bold: isSelected)
+    private func marks(compact: Bool) -> some View {
+        HStack(spacing: compact ? 4 : 8) {
+            ForEach(SearchFilter.allCases, id: \.self) { filter in
+                markButton(filter, compact: compact)
+            }
+        }
+        .fixedSize()
+    }
+
+    private func markButton(_ filter: SearchFilter, compact: Bool) -> some View {
+        let title = Self.title(of: filter)
+        let isSelected = model.filter == filter
+        return Button { model.filter = filter } label: {
+            WrappingTextLabel(text: title, style: compact ? .caption1 : .subheadline, compact: true, bold: isSelected)
                 .fixedSize()
-                .padding(.horizontal, 14)
-                .frame(height: filterHeight)
+                .padding(.horizontal, compact ? 7 : 14)
+                .frame(minWidth: 44, minHeight: filterHeight)
                 .background(isSelected ? Color.accentColor.opacity(0.16) : Color(.secondarySystemBackground), in: Capsule())
                 .overlay {
                     if isSelected { Capsule().strokeBorder(Color.accentColor, lineWidth: 1.5) }
@@ -387,6 +402,8 @@ struct SearchSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Text(title) }
     }
 
     static func title(of filter: SearchFilter) -> String {
@@ -449,6 +466,7 @@ struct SearchSheet: View {
                                             calendar: calendar))
                 }
             }
+            .foregroundStyle(.secondaryText)
         }
     }
 
@@ -522,8 +540,9 @@ struct SearchSheet: View {
             Text(SearchTexts.header(kind, count: section?.rows.count))
                 .accessibilityLabel(SearchTexts.headerAccessibility(kind, count: section?.rows.count))
                 .accessibilityAddTraits(.isHeader)
+                .foregroundStyle(.secondaryText)
         } footer: {
-            sectionFooter(kind)
+            sectionFooter(kind).foregroundStyle(.secondaryText)
         }
     }
 
@@ -563,11 +582,9 @@ struct SearchSheet: View {
             SearchTaskRow(item: item, match: match, now: now, calendar: calendar,
                           isReadOnly: environment.taskList.sourceStates[item.id.source]?.isOffline == true,
                           reminderMark: environment.taskList.reminderMarks[item.id.key],
-                          waiting: environment.taskList.waitingBadge(for: item)) { complete(item) }
-                .onTapGesture { open(item) }
+                          waiting: environment.taskList.waitingBadge(for: item), onOpen: { open(item) }) { complete(item) }
                 .contextMenu { taskMenu(item) }
-                .accessibilityAddTraits(.isButton)
-                .modifier(SearchTaskAccessibilityActions(entries: taskMenuEntries(item),
+                .modifier(SearchTaskAccessibilityActions(entries: taskMenuEntries(item).filter { $0 != .complete },
                                                          isPlanned: environment.planning.plannedInfo(for: item.id).day != nil,
                                                          isFocusRunning: environment.focus.isRunning,
                                                          actions: taskMenuActions(item)))

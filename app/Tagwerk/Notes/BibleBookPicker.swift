@@ -18,31 +18,26 @@ struct BibleBookPicker: View {
                 WrappingTextLabel(text: String(localized: "Kein Buch gefunden."), color: UIColor(Color.secondaryText))
             }
         }
-        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
+        .adaptiveListSearch(text: $searchText, prompt: Text("Suchen"))
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .navigationTitle("Buch")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
     }
 
     @ViewBuilder
     private func section(_ title: LocalizedStringKey, _ books: [BibleBook]) -> some View {
         if !books.isEmpty {
-            Section(title) {
+            Section {
                 ForEach(books) { book in
-                    Button {
-                        onSelect(book)
-                    } label: {
-                        HStack {
-                            WrappingTextLabel(text: book.name(locale: locale))
-                            if book == selected { Image(systemName: "checkmark").accessibilityHidden(true) }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                    FormSelectionButton(isSelected: book == selected, action: { onSelect(book) }) {
+                        WrappingTextLabel(text: book.name(locale: locale))
                     }
                     .accessibilityLabel(Text(book.name(locale: locale)))
-                    .accessibilityAddTraits(book == selected ? .isSelected : [])
                 }
+            } header: {
+                Text(title).foregroundStyle(.secondaryText)
             }
         }
     }

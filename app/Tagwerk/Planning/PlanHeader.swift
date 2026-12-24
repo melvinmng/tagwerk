@@ -49,6 +49,15 @@ enum PlanHeaderText {
         case .week:
             let first = range.lowerBound.startDate(in: calendar), last = range.upperBound.startDate(in: calendar)
             candidates.append((first..<last).formatted(.interval.day().month(.twoDigits).locale(locale)))
+            if range.lowerBound.month != range.upperBound.month {
+                // A cross-year interval can include two four-digit years even when the style only asks for day and month.
+                var compact = Date.FormatStyle.dateTime.day().month(.defaultDigits).locale(locale)
+                compact.timeZone = calendar.timeZone
+                let interval = "\(first.formatted(compact))–\(last.formatted(compact))"
+                candidates.append(interval)
+                // Some locales keep zero padding even with default digits. Preserve field order and separators.
+                candidates.append(interval.replacing(/\b0(?=[1-9])/, with: ""))
+            }
         case .month:
             candidates.append(start.formatted(.dateTime.month(.abbreviated).locale(locale)))
         }
@@ -77,26 +86,47 @@ enum PlanHeaderText {
     }
 
     /// Day "HEUTE · KW 47", week "DIESE WOCHE · KW 47", month "DIESER MONAT · 2026".
-    static func caption(scope: PlanScope, anchor: PlanDay, today: PlanDay, range: ClosedRange<PlanDay>, calendar: Calendar) -> String {
-        let week = calendar.component(.weekOfYear, from: anchor.startDate(in: calendar))
+    static func caption(scope: PlanScope, anchor: PlanDay, today: PlanDay, range: ClosedRange<PlanDay>, calendar: Calendar,
+                        locale: Locale = .current) -> String {
+        func label(_ resource: LocalizedStringResource) -> String {
+            var text = resource
+            text.locale = locale
+            return String(localized: text)
+        }
+
+        let start = anchor.startDate(in: calendar)
+        let week = calendar.component(.weekOfYear, from: start)
         let current = isCurrent(scope: scope, anchor: anchor, today: today, range: range)
         switch scope {
         case .day:
-            let distance = calendar.dateComponents([.day], from: today.startDate(in: calendar), to: anchor.startDate(in: calendar)).day ?? 0
-            let relative: String = switch distance {
-            case 0: String(localized: "Heute")
-            case 1: String(localized: "Morgen")
-            case -1: String(localized: "Gestern")
-            case let days where days > 1: String(localized: "In \(days) Tagen")
-            default: String(localized: "Vor \(-distance) Tagen")
+            let distance = calendar.dateComponents([.day], from: today.startDate(in: calendar), to: start).day ?? 0
+            let relative = switch distance {
+            case 0: label("Heute")
+            case 1: label("Morgen")
+            case -1: label("Gestern")
+            case _ where anchor.year != today.year && abs(distance) > 7: String(anchor.year)
+            case let days where days > 1: label("In \(days) Tagen")
+            default: label("Vor \(-distance) Tagen")
             }
-            return "\(relative) · \(String(localized: "KW \(week)"))".uppercased()
+            return "\(relative) · \(label("KW \(week)"))".uppercased()
         case .week:
-            return (current ? String(localized: "Diese Woche · KW \(week)") : String(localized: "KW \(week)")).uppercased()
+            if current { return label("Diese Woche · KW \(week)").uppercased() }
+            let weekYear = calendar.component(.yearForWeekOfYear, from: start)
+            let currentYear = calendar.component(.yearForWeekOfYear, from: today.startDate(in: calendar))
+            let prefix = weekYear == currentYear ? "" : "\(weekYear) · "
+            return prefix + label("KW \(week)").uppercased()
         case .month:
             let year = String(anchor.year)
-            return (current ? String(localized: "Dieser Monat · \(year)") : year).uppercased()
+            return current ? label("Dieser Monat · \(year)").uppercased() : year
         }
+    }
+
+    /// The caption has no chevron. Keep complete fields when it would be wider than the date and its available space.
+    static func displayedCaption(_ caption: String, scope: PlanScope, windowWidth: CGFloat, typeSize: DynamicTypeSize) -> String {
+        guard windowWidth > 0, let separator = caption.range(of: " · ", options: .backwards) else { return caption }
+        let available = PlanHeaderMetrics.availableCaptionWidth(windowWidth: windowWidth, typeSize: typeSize)
+        guard PlanHeaderMetrics.captionWidth(caption, typeSize: typeSize) > available else { return caption }
+        return scope == .day ? String(caption[..<separator.lowerBound]) : String(caption[separator.upperBound...])
     }
 
     /// "~1.240 / 2.300 kcal · 2,1 l · ✓ 3 von 5"; the counter alone when there is no intake text, `nil` without both.
@@ -136,6 +166,7 @@ struct PlanTitleButton: View {
         let current = PlanHeaderText.isCurrent(scope: model.scope, anchor: anchor, today: model.today, range: range)
         let caption = PlanHeaderText.caption(scope: model.scope, anchor: anchor, today: model.today,
                                              range: range, calendar: model.calendar)
+        let shownCaption = PlanHeaderText.displayedCaption(caption, scope: model.scope, windowWidth: windowWidth, typeSize: typeSize)
         let title = PlanHeaderText.title(scope: model.scope, anchor: anchor, range: range, calendar: model.calendar)
         let shown = PlanHeaderText.displayedTitle(scope: model.scope, anchor: anchor, range: range,
                                                   calendar: model.calendar, largeText: typeSize.isAccessibilitySize,
@@ -144,7 +175,7 @@ struct PlanTitleButton: View {
                                                   width: { PlanHeaderMetrics.titleWidth($0, typeSize: typeSize) })
         Button { picking = true } label: {
             // VoiceOver always reads the full title (below).
-            PageTitleLabel(caption: caption, title: shown, isCurrent: current, titleScales: false).fixedSize()
+            PageTitleLabel(caption: shownCaption, title: shown, isCurrent: current, titleScales: false).fixedSize()
                 .contentTransition(.opacity)
                 .animation(.easeInOut(duration: 0.15), value: shown)
         }
@@ -154,6 +185,7 @@ struct PlanTitleButton: View {
         .accessibilityLabel(title)
         .accessibilityValue(caption.capitalized)
         .accessibilityHint("Datum wählen")
+        .accessibilityShowsLargeContentViewer { Text(title) }
         .accessibilityAddTraits(.isHeader)
         .popover(isPresented: $picking) {
             DateJumpPopover(selected: model.anchor, today: model.today, calendar: model.calendar, todayTitle: "Heute",
@@ -177,10 +209,9 @@ struct PlanControlRow: View {
         let separate = !current && (typeSize.isAccessibilitySize || (width > 0 && width < 360))
         let layout = separate ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            Picker("Ansicht", selection: $model.scope) {
-                ForEach(PlanScope.allCases, id: \.self) { Text($0.title).tag($0) }
+            AdaptiveSegments(title: "Ansicht", selection: $model.scope, options: PlanScope.allCases, pinned: true) {
+                Text($0.title)
             }
-            .pickerStyle(.segmented)
             HStack(spacing: 8) {
                 if !current { PageTodayButton { model.showToday() }.fixedSize() }
                 if separate { Spacer(minLength: 0) }
@@ -234,6 +265,18 @@ enum PlanHeaderMetrics {
     /// keeps its fixed form (fallback PL16a).
     static func availableTitleWidth(windowWidth: CGFloat, typeSize: DynamicTypeSize = .large) -> CGFloat? {
         max(0, windowWidth - (typeSize > .large ? trailingReserveLargeText : trailingReserve))
+    }
+
+    static func availableCaptionWidth(windowWidth: CGFloat, typeSize: DynamicTypeSize) -> CGFloat {
+        let reserve = typeSize > .large ? trailingReserveLargeText - 26 : trailingReserve - 20
+        return max(0, windowWidth - reserve)
+    }
+
+    static func captionWidth(_ text: String, typeSize: DynamicTypeSize) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: min(typeSize, .xxLarge).contentSizeCategory)
+        let size = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits).pointSize
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        return ceil((text as NSString).size(withAttributes: [.font: font]).width)
     }
 
     /// Width of a title in the header font (bold title3), measured with UIKit. `typeSize` is the text size the view

@@ -42,15 +42,10 @@ struct FriendContactSheet: View {
                 if let prompt {
                     // A line of its own and not the title of the bar: at the largest text size a bar title would be cut off.
                     Section {
-                        Text(prompt.title)
-                            .font(.headline)
+                        WrappingTextLabel(text: prompt.title, style: .headline, identifier: AccessibilityID.Friends.contactPromptTitle)
                             .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier(AccessibilityID.Friends.contactPromptTitle)
-                        if putsPromptActionsInForm {
-                            Text(model.name(of: friendID))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondaryText)
-                                .fixedSize(horizontal: false, vertical: true)
+                        if putsPromptActionsInForm, model.name(of: friendID) != prompt.firstName {
+                            WrappingTextLabel(text: model.name(of: friendID), style: .subheadline, color: UIColor(Color.secondaryText))
                         }
                     }
                 }
@@ -104,6 +99,8 @@ struct FriendContactSheet: View {
                     }
                 }
             }
+            .accessibilityIdentifier(AccessibilityID.Friends.contactForm)
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
             .navigationTitle(putsPromptActionsInForm ? "" : model.name(of: friendID))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -121,7 +118,6 @@ struct FriendContactSheet: View {
             .onChange(of: dayChoice) { updateDay(calendar: calendar, today: today) }
             .onChange(of: otherDate) { updateDay(calendar: calendar, today: today) }
         }
-        .modifier(UITestAppearance())
     }
 
     private var cannotSave: Bool {
@@ -132,15 +128,15 @@ struct FriendContactSheet: View {
     @ViewBuilder private func footer(model: FriendsModel, calendar: Calendar, today: PlanDay) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if model.isDuplicate(draft, for: friendID) {
-                Text("An diesem Tag gibt es schon einen solchen Eintrag.")
+                WrappingTextLabel.footnote("An diesem Tag gibt es schon einen solchen Eintrag.")
             } else if let due = model.dueDay(of: draft, for: friendID) {
-                Text(FriendText.dueAgainText(due, calendar: calendar, locale: locale))
+                WrappingTextLabel(text: FriendText.dueAgainText(due, calendar: calendar, locale: locale), style: .footnote,
+                                  color: UIColor(Color.secondaryText))
             }
             if let rhythm = model.rhythmDays(of: friendID), let hint = draft.messageHint(rhythmDays: rhythm) {
-                Text(hint)
+                WrappingTextLabel(text: hint, style: .footnote, color: UIColor(Color.secondaryText))
             }
         }
-        .foregroundStyle(.secondaryText)
     }
 
     /// Moves the draft to the day the choice names; a day after today is cut back to today.

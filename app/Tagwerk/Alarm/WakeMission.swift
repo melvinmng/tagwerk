@@ -9,58 +9,63 @@ struct WakeMission: View {
     @State private var index = 0
     @State private var exiting = false
     @State private var finishing = false
-    @State private var player: AVAudioPlayer?
+    @State private var ringer: WakeRinger
     @State private var issue: String?
+    @State private var retrySnooze = false
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.verticalSizeClass) private var height
+
     init(run: WakeRun) {
         self.run = run
+        _ringer = State(initialValue: run.preview ? WakeRinger(output: nil) : WakeStore.shared.ringer)
         _steps = State(initialValue: run.plan.options.sequence())
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    if index < steps.count {
-                        let step = steps[index]
-                        challengeHeader
-                        if steps.count > 12 {
-                            ProgressView(value: Double(index + 1), total: Double(steps.count)).accessibilityHidden(true)
-                        } else if steps.count > 1 {
-                            HStack(spacing: 4) {
-                                ForEach(steps.indices, id: \.self) { position in
-                                    Capsule().fill(position <= index ? Daylight.gold : Color.white.opacity(0.25))
-                                        .frame(height: 5)
-                                }
-                            }.accessibilityHidden(true)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        if index < steps.count {
+                            let step = steps[index]
+                            challengeHeader
+                            if steps.count > 12 {
+                                ProgressView(value: Double(index + 1), total: Double(steps.count)).accessibilityHidden(true)
+                            } else if steps.count > 1 {
+                                HStack(spacing: 4) {
+                                    ForEach(steps.indices, id: \.self) { position in
+                                        Capsule().fill(position <= index ? Daylight.gold : Color.white.opacity(0.25))
+                                            .frame(height: 5)
+                                    }
+                                }.accessibilityHidden(true)
+                            }
+                            Label(step.kind.name, systemImage: step.kind.symbol)
+                                .font(.title2.bold()).multilineTextAlignment(.center)
+                                .accessibilityLabel(step.kind.name)
+                                .accessibilityAddTraits(.isHeader)
+                            WakePuzzle(step: step) {
+                                guard !finishing else { return }
+                                if index + 1 == steps.count { finish() } else { index += 1 }
+                            }
+                            .id(index).id(step.id)
+                            if step.kind != .math {
+                                Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(NightActionStyle())
+                            }
+                        } else {
+                            confirmation
                         }
-                        Label(step.kind.name, systemImage: step.kind.symbol)
-                            .font(.title2.bold()).multilineTextAlignment(.center)
-                            .accessibilityLabel(step.kind.name)
-                            .accessibilityAddTraits(.isHeader)
-                        WakePuzzle(step: step) {
-                            guard !finishing else { return }
-                            if index + 1 == steps.count { finish() } else { index += 1 }
+                        if !run.preview && run.plan.options.limit > 0 {
+                            Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(NightActionStyle())
                         }
-                        .id(index).id(step.id)
-                        if step.kind != .math {
-                            Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(NightActionStyle())
-                        }
-                    } else {
-                        Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
-                        Button("Ich bin wach") { finish() }
-                            .buttonStyle(.borderedProminent).controlSize(.large).foregroundStyle(Daylight.ink)
                     }
-                    if let issue { Text(issue) }
-                    if !run.preview && run.plan.options.limit > 0 {
-                        Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(NightActionStyle())
-                    }
+                    .frame(maxWidth: 480)
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .disabled(finishing)
                 }
-                .frame(maxWidth: 480)
-                .padding()
-                .frame(maxWidth: .infinity)
-                .disabled(finishing)
+                .scrollDismissesKeyboard(.interactively)
+                WakeSoundControls(ringer: ringer, preview: run.preview)
             }
-            .scrollDismissesKeyboard(.interactively)
             .background(Daylight.night.ignoresSafeArea())
             .tint(Daylight.gold)
             .toolbar {
@@ -79,36 +84,110 @@ struct WakeMission: View {
             .navigationTitle(run.preview ? Text("Vorschau") : Text("Wecker"))
             .navigationBarTitleDisplayMode(.inline)
         }
+        .alert("Wecker konnte nicht geändert werden", isPresented: Binding(
+            get: { issue != nil }, set: { if !$0 { issue = nil } }
+        )) {
+            Button("Erneut versuchen") { finish(snooze: retrySnooze) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { Text(issue ?? "") }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled()
-        .task(id: steps.indices.contains(index) ? steps[index].id : nil) {
-            player?.stop()
-            guard !run.preview, !steps.isEmpty, steps[index].kind != .beat,
-                  let url = Bundle.main.url(forResource: "Dawn", withExtension: "wav"),
-                  let tone = try? AVAudioPlayer(contentsOf: url) else { return }
-            player = tone
-            tone.numberOfLoops = -1
-            tone.volume = Float(run.plan.options.volume)
-            tone.play()
-            if run.plan.options.boost { tone.setVolume(1, fadeDuration: 30) }
+        .onAppear {
+            let id = run.id
+            ringer.start(run, microphone: speaking) { status in
+                WakeStore.shared.playbackChanged(status, runID: id)
+            }
         }
-        .onDisappear { player?.stop() }
+        .onChange(of: speaking) { _, value in ringer.setMicrophone(value) }
+        .onDisappear {
+            // Presenting the camera temporarily hides a real challenge.
+            if run.preview { ringer.stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)
+            .receive(on: DispatchQueue.main)) { event in
+            let context = event.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
+            if context?.interruptionContext != nil { ringer.interruption(began: true) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.resumptionRecommendationNotification)
+            .receive(on: DispatchQueue.main)) { _ in
+            if ringer.problem == .interrupted { ringer.interruption(began: false) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main)) { _ in
+            ringer.routeChanged()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
+            .receive(on: DispatchQueue.main)) { _ in
+            ringer.interruption(began: false)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if ringer.problem == .interrupted { ringer.interruption(began: false) }
+            else { ringer.tick() }
+        }
     }
 
-    private var challengeHeader: some View {
-        let title = Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
-        let progress = Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline.monospacedDigit())
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                title.fixedSize()
-                Spacer(minLength: 0)
-                progress.fixedSize()
+    private var speaking: Bool { steps.indices.contains(index) && steps[index].kind == .beat }
+
+    private var confirmation: some View {
+        VStack(spacing: 16) {
+            if height != .compact && !textSize.isAccessibilitySize {
+                Image(systemName: "sunrise.fill")
+                    .font(.system(size: 46, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Daylight.gold)
+                    .accessibilityHidden(true)
             }
             VStack(spacing: 4) {
-                title
-                progress
+                TimelineView(.everyMinute) { context in
+                    Text(context.date, style: .time)
+                        .font(.system(size: 74, weight: .semibold, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+                        .accessibilityIdentifier("wake.confirm.time")
+                }
+                if let title = run.plan.customTitle {
+                    Text(title).font(.title3.bold()).foregroundStyle(Daylight.gold)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .multilineTextAlignment(.center)
+            Button { finish() } label: {
+                Label("Ich bin wach", systemImage: "checkmark.circle.fill")
+                    .font(.headline).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .padding(6)
+                    .foregroundStyle(Daylight.ink)
+                    .background(Daylight.sunrise, in: RoundedRectangle(cornerRadius: 18))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, height == .compact ? 0 : 12)
+        }
+        .padding(.top, height == .compact || textSize.isAccessibilitySize ? 0 : 46)
+    }
+
+    @ViewBuilder private var challengeHeader: some View {
+        let progress = Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline.monospacedDigit())
+        if let name = run.plan.customTitle {
+            let title = Text(name).font(.headline).foregroundStyle(Daylight.gold)
+            if steps.count > 1 {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        title.fixedSize()
+                        Spacer(minLength: 0)
+                        progress.fixedSize()
+                    }
+                    VStack(spacing: 4) {
+                        title
+                        progress
+                    }
+                    .multilineTextAlignment(.center)
+                }
+            } else {
+                title.multilineTextAlignment(.center)
+            }
+        } else if steps.count > 1 {
+            progress.foregroundStyle(Daylight.gold)
         }
     }
 
@@ -117,10 +196,13 @@ struct WakeMission: View {
         finishing = true
         Task {
             if await WakeStore.shared.finish(run, snooze: snooze, emergency: emergency) {
-                player?.stop()
-                dismiss()
+                if run.preview {
+                    ringer.stop()
+                    dismiss()
+                }
             } else {
-                issue = WakeStore.shared.error
+                retrySnooze = snooze
+                issue = WakeStore.shared.error ?? String(localized: "Bitte erneut versuchen.")
                 finishing = false
             }
         }
@@ -148,6 +230,19 @@ private struct NightActionStyle: ButtonStyle {
 private struct NightPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+private enum ArithmeticSign: String, CaseIterable {
+    case plus = "+", minus = "−", multiply = "×", divide = "÷"
+
+    var symbol: String {
+        switch self {
+        case .plus: "plus"
+        case .minus: "minus"
+        case .multiply: "multiply"
+        case .divide: "divide"
+        }
     }
 }
 
@@ -195,9 +290,9 @@ struct WakePuzzle: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 2 : 4)
                 LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(["+", "−", "×", "÷"], id: \.self) { sign in
-                        Button { check(sign == (plus ? "+" : "−")) } label: {
-                            Text(sign)
+                    ForEach(ArithmeticSign.allCases, id: \.self) { sign in
+                        Button { check(sign == (plus ? .plus : .minus)) } label: {
+                            Image(systemName: sign.symbol)
                                 .font(.title.bold())
                                 .foregroundStyle(Daylight.ink)
                                 .frame(maxWidth: .infinity, minHeight: 56)
@@ -206,7 +301,8 @@ struct WakePuzzle: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(NightPressStyle())
-                        .accessibilityIdentifier("wake.sign." + sign)
+                        .accessibilityLabel(Text(verbatim: sign.rawValue))
+                        .accessibilityIdentifier("wake.sign." + sign.rawValue)
                     }
                 }
             case .steps, .squat, .shake: WakeMotion(step: step, pass: pass)
@@ -295,6 +391,13 @@ struct WakePuzzle: View {
         }
     }
 
+    private func tilePrompt(remaining: Int, memory: Bool) -> String {
+        if memory {
+            return remaining == 1 ? String(localized: "Noch ein Feld antippen") : String(localized: "Noch \(remaining) Felder antippen")
+        }
+        return remaining == 1 ? String(localized: "Noch ein goldenes Feld antippen") : String(localized: "Noch \(remaining) goldene Felder antippen")
+    }
+
     private var grid: some View {
         let memory = step.kind == .memory
         let goals = Set(cells.prefix(level + 1))
@@ -302,12 +405,11 @@ struct WakePuzzle: View {
             if memory && showing {
                 Text("Merke dir die markierten Felder.")
             } else {
-                let remaining = goals.count - marked.count
-                Text(remaining == 1 ? String(localized: "Noch ein Feld antippen") : String(localized: "Noch \(remaining) Felder antippen"))
+                Text(tilePrompt(remaining: goals.count - marked.count, memory: memory))
                     .font(.headline)
+                    .multilineTextAlignment(.center)
             }
             if !memory {
-                Text("Finde die goldenen Felder.")
                 Toggle("Formhilfe", isOn: $shapeAid)
                     .toggleStyle(.switch).tint(Daylight.gold)
             }
@@ -335,10 +437,12 @@ struct WakePuzzle: View {
                     .disabled(memory && showing)
                 }
             }
-            Label("Auswahl zurückgesetzt. Bitte erneut versuchen.", systemImage: "arrow.counterclockwise")
-                .foregroundStyle(Daylight.gold)
-                .opacity(failed ? 1 : 0)
-                .accessibilityHidden(!failed)
+            .frame(maxWidth: 344)
+            if failed {
+                Label("Auswahl zurückgesetzt. Bitte erneut versuchen.", systemImage: "arrow.counterclockwise")
+                    .foregroundStyle(Daylight.gold)
+                    .multilineTextAlignment(.center)
+            }
         }
         .task {
             try? await Task.sleep(for: .seconds(3))

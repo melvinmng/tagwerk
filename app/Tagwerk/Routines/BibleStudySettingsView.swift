@@ -25,6 +25,7 @@ struct BibleStudySettingsView: View {
                 }
             } footer: {
                 Text("Wo die Zeile „Bible Study starten“ in den Routinen steht. Das Tagebuch steht im Tagesabschluss.")
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
@@ -32,6 +33,7 @@ struct BibleStudySettingsView: View {
                 if settings.bibleStudyReminderEnabled, environment.routineNotifications.authorization != .authorized { RoutineNotificationHint() }
             } footer: {
                 Text("Übernommene Zeiten ändern sich nicht von selbst. Entfällt an Tagen mit abgeschlossener Sitzung. Tagwerk plant die Erinnerung für die nächsten 3 Tage und füllt sie nach, sobald du die App öffnest.")
+                    .foregroundStyle(.secondaryText)
             }
 
             suggestionSection
@@ -54,13 +56,14 @@ struct BibleStudySettingsView: View {
                         .frame(minHeight: 44, alignment: .leading)
                         .disabled(times.flatMap(\.weekdays).count >= 7)
                 } header: {
-                    Text("Zeiten")
+                    Text("Zeiten").foregroundStyle(.secondaryText)
                 }
 
                 Section {
                     Toggle("Stelle in der Mitteilung zeigen", isOn: $settings.bibleStudyReminderShowsPassage)
                 } footer: {
                     Text("Die Mitteilung nennt Buch und nächsten Vers, zum Beispiel „Weiter in Römer ab 3,27“. Mit einem Leseplan nennt sie dessen nächsten Abschnitt. Sie steht auch auf dem Sperrbildschirm. Ausgeschaltet heißt es nur „Zeit für Bible Study.“")
+                        .foregroundStyle(.secondaryText)
                 }
             }
 
@@ -102,7 +105,7 @@ struct BibleStudySettingsView: View {
                     .padding(.vertical, 4)
                 }
             } header: {
-                Text("Vorschlag aus deinen Sitzungen")
+                Text("Vorschlag aus deinen Sitzungen").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -182,9 +185,9 @@ struct BibleStudyTimeSheet: View {
                 Section {
                     weekdayButtons(taken: taken)
                 } header: {
-                    Text("An diesen Tagen")
+                    Text("An diesen Tagen").foregroundStyle(.secondaryText)
                 } footer: {
-                    if let note = BibleStudyReminderText.takenNote(taken: taken, others: others, own: time, locale: locale) { Text(note) }
+                    if let note = BibleStudyReminderText.takenNote(taken: taken, others: others, own: time, locale: locale) { Text(note).foregroundStyle(.secondaryText) }
                 }
                 if !isNew {
                     Section {

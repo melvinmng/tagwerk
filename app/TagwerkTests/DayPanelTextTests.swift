@@ -16,6 +16,29 @@ struct DayPanelTextTests {
         #expect(DayPanelLayout.listHeight(viewport: 0, header: 52) == 0)
     }
 
+    @Test func gridExcludesTheVisiblePartOfTheBottomControls() {
+        #expect(DayPanelLayout.bottomInset(viewport: 800, controls: 0, hiddenBody: 0) == 0)
+        #expect(DayPanelLayout.bottomInset(viewport: 800, controls: 420, hiddenBody: 0) == 420)
+        #expect(DayPanelLayout.bottomInset(viewport: 800, controls: 420, hiddenBody: 360) == 60)
+        #expect(DayPanelLayout.bottomInset(viewport: 800, controls: 60, hiddenBody: 360) == 0)
+        #expect(DayPanelLayout.bottomInset(viewport: 200, controls: 420, hiddenBody: 0) == 199)
+        #expect(DayPanelLayout.bottomInset(viewport: 0, controls: 60, hiddenBody: 0) == 0)
+    }
+
+    @Test func openingTodayAvoidsCuttingThroughMergeDecisions() {
+        let cards = [CGRect(x: 0, y: 440, width: 360, height: 190),
+                     CGRect(x: 0, y: 642, width: 360, height: 530)]
+        func opening(_ ideal: CGFloat) -> CGFloat {
+            DayPanelLayout.openingOffset(ideal: ideal, viewport: 600, suggestions: cards)
+        }
+        #expect(opening(32) == 32)
+        #expect(opening(491) == 440)
+        #expect(opening(599) == 630)
+        #expect(opening(635) == 635)
+        #expect(opening(1050) == 1172)
+        #expect(opening(1320) == 1320)
+    }
+
     @Test func commitTitle_today_tomorrow_later() {
         #expect(DayPanelText.commitTitle(day: today, today: today, calendar: calendar) == "Heute")
         #expect(DayPanelText.commitTitle(day: tomorrow, today: today, calendar: calendar) == "Morgen")
@@ -62,11 +85,11 @@ struct DayPanelTextTests {
         #expect(DayPanelText.moveAllTitle(day: tomorrow, today: today, calendar: calendar) == "Alle auf morgen")
         #expect(DayPanelText.moveAllTitle(day: friday, today: today, calendar: calendar) == "Alle einplanen")
         #expect(DayPanelText.commitFooter(day: today, today: today, calendar: calendar)
-                == "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.")
+                == "„Heute“ antippen, dann die Aufgabe in eine Lücke ziehen.")
         #expect(DayPanelText.commitFooter(day: tomorrow, today: today, calendar: calendar)
-                == "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.")
+                == "„Morgen“ antippen, dann die Aufgabe in eine Lücke ziehen.")
         #expect(DayPanelText.commitFooter(day: friday, today: today, calendar: calendar)
-                == "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.")
+                == "„Einplanen“ antippen, dann die Aufgabe in eine Lücke ziehen.")
         #expect(DayPanelText.emptyPlannedHint(day: tomorrow, today: today, calendar: calendar)
                 == "Tippe im Aufgabenmenü unter „Einplanen“ auf „Morgen“.")
     }

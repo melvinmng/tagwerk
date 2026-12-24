@@ -99,11 +99,9 @@ struct NotionImportView: View {
             if model.showsTargetChoice {
                 Section {
                     @Bindable var model = model
-                    Picker("Importieren", selection: $model.target) {
-                        Text("Tagebuch mit Gott").tag(NotionImportTarget.journal)
-                        Text("Bible Study").tag(NotionImportTarget.bibleStudy)
+                    AdaptiveSegments(title: "Importieren", selection: $model.target, options: [.journal, .bibleStudy]) {
+                        $0 == .journal ? Text("Tagebuch mit Gott") : Text("Bible Study")
                     }
-                    .pickerStyle(.segmented)
                 }
             }
             Section {
@@ -114,6 +112,7 @@ struct NotionImportView: View {
                 Text(model.target == .journal
                      ? "Importiert werden die Seiten, die in Notion zu „Tagebuch mit Gott“ gehören. Der Text bleibt auf deinem iPhone."
                      : "Importiert werden die Seiten, die in Notion zu „Bible Studies“ gehören, je Bibelbuch eine Notiz. Sitzungen lassen sich daraus nicht ableiten. Der Text bleibt auf deinem iPhone.")
+                    .foregroundStyle(.secondaryText)
             }
             Section {
                 Button { isPicking = true } label: { Label("Ordner wählen", systemImage: "folder") }
@@ -195,6 +194,7 @@ struct NotionImportView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityValue(String(count))
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
     /// TB5a: the days whose entry gets the imported text appended, newest first.

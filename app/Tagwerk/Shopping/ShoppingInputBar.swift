@@ -81,7 +81,7 @@ struct ShoppingInputBar: View {
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(.bar)
+        .background(Color(.systemGroupedBackground))
         .keepsKeyboardOnTap()
         .onChange(of: text) { _, newValue in
             removed = []
@@ -128,8 +128,9 @@ struct ShoppingInputBar: View {
         return layout {
             ZStack(alignment: .leading) {
                 if text.isEmpty {
-                    let placeholder = model.openItems.isEmpty && model.completedItems.isEmpty
-                        ? String(localized: "z. B. 1 l Milch") : String(localized: "Artikel hinzufügen")
+                    let placeholder = typeSize.isAccessibilitySize ? String(localized: "Artikel")
+                        : model.openItems.isEmpty && model.completedItems.isEmpty
+                            ? String(localized: "z. B. 1 l Milch") : String(localized: "Artikel hinzufügen")
                     WrappingTextLabel(text: placeholder, color: UIColor(Color.secondaryText))
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
@@ -152,15 +153,17 @@ struct ShoppingInputBar: View {
                                           language: environment.settings.dictationLanguage(at: .shopping))
                 }
                 if stacked { Spacer(minLength: 0) }
-                if !items.isEmpty {
-                    Button(action: submit) {
-                        Image(systemName: "plus.circle.fill").font(.title).minimumTapTarget()
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color.accentColor)
-                    .disabled(isAdding)
-                    .accessibilityLabel("Hinzufügen")
+                Button(action: submit) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .touchTargetLabel()
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(items.isEmpty || isAdding ? Color.secondaryText : Color.accentColor)
+                .disabled(items.isEmpty || isAdding)
+                .accessibilityLabel("Hinzufügen")
+                .accessibilityIdentifier("shopping.add")
             }
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 44)

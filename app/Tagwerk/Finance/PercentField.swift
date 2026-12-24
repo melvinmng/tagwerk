@@ -66,13 +66,14 @@ struct PercentField: View {
 
     private var field: some View {
         HStack(spacing: 4) {
-            TextField(text: $text, prompt: Text(verbatim: "0")) { title }
+            TextField(text: $text, prompt: Text(verbatim: "0").foregroundStyle(.secondaryText)) { title }
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
                 .frame(minHeight: 44)
                 .focused($isFocused)
                 .keyboardDoneButton(focus: $isFocused)
+                .accessibilityLabel(title)
                 .accessibilityIdentifier(identifier)
             Text(verbatim: "%").foregroundStyle(.secondaryText).accessibilityHidden(true)
         }

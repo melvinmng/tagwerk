@@ -21,6 +21,7 @@ enum AccessibilityID {
         static let startSheetStart = "focus.startSheet.start"
         static let pomodoro = "focus.startSheet.pomodoro"
         static let customDuration = "focus.startSheet.customDuration"
+        static func presetDuration(_ minutes: Int) -> String { "focus.startSheet.preset.\(minutes)" }
     }
 
     enum Advice {
@@ -70,6 +71,7 @@ enum AccessibilityID {
         static let importConfirm = "friendImport.confirm"
         static let importCancel = "friendImport.cancel"
         /// The sheet "Kontakt festhalten".
+        static let contactForm = "friendContact.form"
         static let contactKind = "friendContact.kind"
         static let contactWhen = "friendContact.when"
         static let contactDate = "friendContact.date"
@@ -193,6 +195,7 @@ enum AccessibilityID {
         /// The two buttons that end the recipe input: "Zutaten auf die Einkaufsliste" and "Nur als Rezept speichern".
         static let recipeToList = "shopping.recipeToList"
         static let recipeSaveOnly = "shopping.recipeSaveOnly"
+        static let recipeExcerpt = "shopping.recipeExcerpt"
     }
 
     enum TaskLoad {
@@ -215,10 +218,13 @@ enum AccessibilityID {
     }
 
     enum Tasks {
+        static let sourceFilter = "tasks.sourceFilter"
         /// A task row (task list, search results); the title makes it unique.
         static func row(_ title: String) -> String { "tasks.row.\(title)" }
+        static func completion(_ title: String) -> String { "tasks.complete.\(title)" }
         /// The title field of the task editor (a filled field has no placeholder to find it by).
         static let editorTitle = "tasks.editorTitle"
+        static let sharedTitle = "tasks.sharedTitle"
     }
 
     enum SettingsAccess {
@@ -357,6 +363,8 @@ enum AccessibilityID {
         static let entry = "trend.entry"
         static let period = "trend.period"
         static let weightRow = "trend.weightRow"
+        static let weightChart = "trend.weightChart"
+        static let bodyFatChart = "trend.bodyFatChart"
     }
 
     enum WeekReview {
@@ -448,7 +456,9 @@ enum AccessibilityID {
     enum DayPlanner {
         static let deadlines = "planning.day.deadlines"
         static let allDay = "planning.day.allDay"
+        static let tomorrow = "planning.day.tomorrow"
         static let capacity = "dayPlanner.capacity"
+        static let nextEvent = "dayPlanner.nextEvent"
         /// "Tag planen" of the capacity card: the only button that starts the rule-based planner.
         static let plan = "dayPlanner.plan"
         /// The line "Geplant wird nur, wenn du tippst …" under it.
@@ -541,6 +551,7 @@ enum AccessibilityID {
     }
 
     enum Common {
+        static let listSearch = "common.listSearch"
         /// The symbol button above the keyboard that closes it.
         static let hideKeyboard = "common.hideKeyboard"
     }

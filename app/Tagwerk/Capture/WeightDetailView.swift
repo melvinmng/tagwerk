@@ -16,26 +16,33 @@ struct WeightDetailView: View {
     var body: some View {
         List {
             Section {
-                Picker("Zeitraum", selection: Binding(get: { model.weightPeriod }, set: { model.selectWeightPeriod($0) })) {
-                    Text("Woche").tag(WeightPeriod.week)
-                    Text("Monat").tag(WeightPeriod.month)
-                    Text("3 Monate").tag(WeightPeriod.threeMonths)
-                    Text("Jahr").tag(WeightPeriod.year)
+                AdaptiveSegments(title: "Zeitraum",
+                                 selection: Binding(get: { model.weightPeriod }, set: { model.selectWeightPeriod($0) }),
+                                 options: WeightPeriod.allCases) {
+                    switch $0 {
+                    case .week: Text("Woche")
+                    case .month: Text("Monat")
+                    case .threeMonths: Text("3 Monate")
+                    case .year: Text("Jahr")
+                    }
                 }
-                .pickerStyle(.segmented)
                 .listRowSeparator(.hidden, edges: .bottom)
                 headline
                 if hasChartData {
                     WeightChart(measurements: model.visibleMeasurements, meanLine: model.meanLine, targets: model.targetSegments,
-                                period: model.weightPeriod, calendar: model.calendar, summary: model.weightSummary)
-                    if model.showsBodyFat { BodyFatChart(measurements: model.visibleMeasurements, calendar: model.calendar) }
+                                calendar: model.calendar, summary: model.weightSummary)
                 }
             } footer: {
-                if hasChartData {
-                    WrappingTextLabel.footnote("Punkte sind einzelne Messungen, die Linie ist der Mittelwert der letzten sieben Tage, gestrichelt das Zielgewicht. Das Gewicht schwankt von Tag zu Tag stärker, als es sich durch Fett verändert; der Mittelwert zeigt den Verlauf.")
+                if model.meanLine.count > 1 {
+                    WrappingTextLabel.footnote("Das Gewicht schwankt von Tag zu Tag. Der Mittelwert zeigt den Verlauf.")
                 }
             }
-            if model.summary.latest != nil || model.plan.targetWeightKg != nil {
+            if model.showsBodyFat {
+                Section {
+                    BodyFatChart(measurements: model.visibleMeasurements, calendar: model.calendar)
+                }
+            }
+            if model.plan.targetWeightKg != nil || model.summary.sinceStart != nil || model.summary.trendPerWeek != nil {
                 figures
             }
             if model.offersBodyAccess {
@@ -43,6 +50,7 @@ struct WeightDetailView: View {
                     Button("Gewicht aus Health lesen") { Task { await model.capture.allowBodyAccess(); await model.reload() } }
                 } footer: {
                     Text("Tagwerk liest dann Messungen anderer Apps, zum Beispiel einer Waage. iOS teilt Tagwerk nicht mit, ob du das Lesen erlaubt hast; ohne Erlaubnis sieht es so aus, als gäbe es keine fremden Messungen.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             if model.summary.latest != nil {
@@ -66,7 +74,9 @@ struct WeightDetailView: View {
     }
 
     private var hasChartData: Bool {
-        !model.visibleMeasurements.isEmpty || !model.meanLine.isEmpty || !model.targetSegments.isEmpty
+        let count = model.visibleMeasurements.count
+        return count > 1 || model.meanLine.count > 1 || model.targetSegments.count > 1
+            || (count > 0 && !model.targetSegments.isEmpty)
     }
 
     @ViewBuilder
@@ -105,8 +115,8 @@ struct WeightDetailView: View {
         let summary = model.summary
         return Section {
             if let target = model.plan.targetWeightKg { figure("Ziel", WeightFormat.kilograms(target)) }
-            figure("Seit Start", summary.sinceStart.map { WeightFormat.change($0) })
-            figure("Trend · 4 Wochen", summary.trendPerWeek.map { WeightFormat.changePerWeek($0) })
+            if let change = summary.sinceStart { figure("Seit Start", WeightFormat.change(change)) }
+            if let trend = summary.trendPerWeek { figure("Trend · 4 Wochen", WeightFormat.changePerWeek(trend)) }
             if let remaining = summary.remainingToTarget {
                 figure(remaining <= 0 ? "Über dem Ziel" : "Unter dem Ziel", WeightFormat.distance(remaining))
             }
@@ -124,17 +134,18 @@ struct WeightDetailView: View {
                 .font(.subheadline)
             }
         } header: {
-            Text("Kennzahlen")
+            Text("Kennzahlen").foregroundStyle(.secondaryText)
         } footer: {
             Text("„Seit Start“ vergleicht das heutige Mittel mit dem ersten Mittel, das es gibt. Tagwerk gibt keine medizinische Beratung.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
-    private func figure(_ title: LocalizedStringResource, _ value: String?) -> some View {
+    private func figure(_ title: LocalizedStringResource, _ value: String) -> some View {
         AdaptiveValueRow {
             WrappingTextLabel(text: String(localized: title))
         } value: {
-            Text(value ?? "–").font(.body.weight(.medium)).monospacedDigit()
+            Text(value).font(.body.weight(.medium)).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }
@@ -161,10 +172,11 @@ struct WeightDetailView: View {
                 }
             }
         } header: {
-            Text("Messungen")
+            Text("Messungen").foregroundStyle(.secondaryText)
         } footer: {
             if model.measurementList.contains(where: { !$0.isOwn }) {
                 Text("Messungen anderer Apps änderst oder löschst du in der App, die sie geschrieben hat.")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }

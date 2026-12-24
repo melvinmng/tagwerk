@@ -5,36 +5,39 @@ struct EstimateField: View {
     @Binding var minutes: Int?
     @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .subheadline) private var quickWidth: CGFloat = 82
+    @ScaledMetric(relativeTo: .subheadline) private var quickHeight: CGFloat = 22
     @FocusState private var isTyping: Bool
     @State private var input = EstimateInput(minutes: nil)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            let layout = size >= .xxLarge
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                : AnyLayout(HStackLayout(spacing: 8))
-            layout {
+            AdaptiveValueRow {
                 WrappingTextLabel(text: String(localized: "Geschätzt")).fixedSize(horizontal: false, vertical: true)
-                if size < .xxLarge { Spacer(minLength: 0) }
-                HStack(spacing: 2) {
+            } value: {
+                HStack(spacing: 6) {
                     stepButton("minus", direction: -1, label: String(localized: "Weniger"))
                         .disabled(input.minutes == nil)
-                    TextField("–", text: Binding(get: { input.text }, set: { input.typed($0) }))
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.center)
-                        .focused($isTyping)
-                        .keyboardDoneButton(focus: $isTyping)
-                        .frame(minWidth: 44, maxWidth: size >= .xxLarge ? .infinity : 88, minHeight: 44)
-                        .accessibilityLabel("Geschätzter Aufwand in Stunden")
-                    WrappingTextLabel(text: String(localized: "h"), color: UIColor(Color.secondaryText))
-                        .fixedSize(horizontal: true, vertical: true)
+                    HStack(spacing: 3) {
+                        TextField(form: "–", text: Binding(get: { input.text }, set: { input.typed($0) }))
+                            .keyboardType(.decimalPad)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.center)
+                            .focused($isTyping)
+                            .keyboardDoneButton(focus: $isTyping)
+                            .frame(minWidth: 44, maxWidth: size >= .xxLarge ? .infinity : 88, minHeight: 44)
+                            .accessibilityLabel("Geschätzter Aufwand in Stunden")
+                        WrappingTextLabel(text: String(localized: "h"), color: UIColor(Color.secondaryText),
+                                          compact: true, lineLimit: 1)
+                            .fixedSize()
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 8)
+                    .background(Color.accentColor.opacity(0.10), in: .rect(cornerRadius: 12))
                     stepButton("plus", direction: 1, label: String(localized: "Mehr"))
                 }
-                .padding(.horizontal, 4)
-                .background(.quaternary, in: Capsule())
             }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: min(quickWidth, 220)), spacing: 8)], spacing: 6) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: min(quickWidth, 142)), spacing: 8)], spacing: 6) {
                 quickButton(title: String(localized: "Kein"), spoken: String(localized: "Kein Aufwand"), value: nil)
                 ForEach(EstimateHours.quickValues, id: \.self) { hours in
                     quickButton(title: EstimateHours.text(minutes: Int(hours * 60)),
@@ -60,6 +63,7 @@ struct EstimateField: View {
             Image(systemName: symbol)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 44, height: 44)
+                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)  // inside a Form row, default buttons all fire together
@@ -77,20 +81,23 @@ struct EstimateField: View {
         return Button { input.choose(value) } label: {
             Text(title)
                 .font(.subheadline.weight(.medium).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: max(44, quickHeight))
                 .fixedSize(horizontal: false, vertical: true)
-                .background(selected ? Color.accentColor.opacity(0.13) : Color(.tertiarySystemFill), in: Capsule())
+                .background(selected ? Color.accentColor.opacity(0.17) : Color.primary.opacity(0.055), in: .rect(cornerRadius: 12))
                 .overlay {
-                    if selected { Capsule().strokeBorder(Color.accentColor, lineWidth: 2) }
+                    if selected { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 2) }
                 }
-                .contentShape(Capsule())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityID.TaskLoad.estimate(value))
         .accessibilityLabel(spoken)
+        .accessibilityShowsLargeContentViewer()
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

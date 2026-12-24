@@ -134,7 +134,7 @@ final class TaskListModel {
     @ObservationIgnored private var completionHooks: Task<Void, Never>?
     /// The write of the latest completion, chained behind the one before. The capsule appears and the row goes before the write
     /// has ended, so "Rückgängig" waits for this task: it needs the item as written and the due date to put back.
-    @ObservationIgnored private var completionWrite: Task<Void, Never>?
+    @ObservationIgnored private var completionWrite: Task<TaskItem?, Never>?
     /// The offer whose capsule ran out while its completion was still being written; it must not become undoable afterwards.
     @ObservationIgnored private var expiredWhileWriting: UUID?
     /// A completion is shown to the user as an offer of "Rückgängig" (the central capsule): the title and the token of the offer.
@@ -395,9 +395,10 @@ final class TaskListModel {
 
     /// Completes the task. The row goes and the capsule with "Rückgängig" appears at once; the write follows. If it fails, the row
     /// comes back, the capsule goes and the reason is in `lastError`. A repeating task leaves the list the same way and returns
-    /// with its next occurrence.
-    func complete(_ id: TaskID) async {
-        guard provider(for: id.source) != nil, let before = items.first(where: { $0.id == id }) else { return }
+    /// with its next occurrence. Return the source's write result even if the undo notice has already expired.
+    @discardableResult
+    func complete(_ id: TaskID) async -> TaskItem? {
+        guard provider(for: id.source) != nil, let before = items.first(where: { $0.id == id }) else { return nil }
         var edit = TaskEdit()
         edit.isCompleted = .set(true)
         // Loads that started before this moment must not bring the row back with their older snapshot.
@@ -406,14 +407,16 @@ final class TaskListModel {
         items.removeAll { $0.id == id }
         let previous = completionWrite
         let write = Task { @MainActor [self] in
-            await previous?.value
-            await finishCompletion(edit, of: before, token: token)
+            _ = await previous?.value
+            return await finishCompletion(edit, of: before, token: token)
         }
         completionWrite = write
-        await write.value
+        let result = await write.value
+        if completionWrite == write { completionWrite = nil }
+        return result
     }
 
-    private func finishCompletion(_ edit: TaskEdit, of before: TaskItem, token: UUID) async {
+    private func finishCompletion(_ edit: TaskEdit, of before: TaskItem, token: UUID) async -> TaskItem? {
         let id = before.id
         let (written, conflicted) = await performWrite(edit, to: id, version: before.version, previous: before)
         guard let updated = written else {
@@ -426,7 +429,7 @@ final class TaskListModel {
             if expiredWhileWriting == token { expiredWhileWriting = nil }
             onUndoWithdrawn?(token)
             await onCompletionFailed?(id)
-            return
+            return nil
         }
         // A repeating task stays open and moves on to its next occurrence.
         if updated.isCompleted { items.removeAll { $0.id == id } } else { replace(updated) }
@@ -436,6 +439,7 @@ final class TaskListModel {
             commitUndo(of: updated, loggedFrom: before, token: token)
         }
         await runCompletionHooks(of: updated)
+        return updated
     }
 
     /// Starts an offer of "Rückgängig": a new token, the earlier offer is void, and the capsule is shown.
@@ -514,7 +518,7 @@ final class TaskListModel {
     /// Reopens the task completed last ("Rückgängig").
     func undoComplete() async {
         // The completion may still be written: "Rückgängig" needs its result.
-        await completionWrite?.value
+        _ = await completionWrite?.value
         guard let completed = lastCompleted else { return }
         let completionLog = completionActivity
         let dueToRestore = completionDueToRestore

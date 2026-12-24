@@ -258,45 +258,43 @@ final class FriendsStore {
     /// Removes the person with their history and their declined suggestions.
     func deleteFriend(_ id: UUID, undo: UndoCenter? = nil) {
         guard let friend = friendRecord(id) else { return }
-        let copy = FriendRecord(givenName: friend.givenName, familyName: friend.familyName, circle: friend.circle, createdAt: friend.createdAt)
-        copy.id = id
-        copy.contactIdentifier = friend.contactIdentifier
-        copy.thumbnail = friend.thumbnail
-        copy.birthdayMonth = friend.birthdayMonth
-        copy.birthdayDay = friend.birthdayDay
-        copy.customIntervalDays = friend.customIntervalDays
-        copy.snoozedUntilKey = friend.snoozedUntilKey
-        copy.isPaused = friend.isPaused
-        copy.note = friend.note
-        copy.taskKey = friend.taskKey
-        let history = contactRecords(of: id).map { record in
-            let snapshot = FriendContactRecord(friendID: id, dayKey: record.dayKey, kind: record.kind, note: record.note,
-                                               source: record.source, eventKey: record.eventKey, createdAt: record.createdAt)
-            snapshot.id = record.id
-            context.delete(record)
-            return snapshot
-        }
-        let ignored = dismissals().filter { $0.friendID == id }.map { record in
-            let snapshot = FriendSuggestionDismissal(eventKey: record.eventKey, friendID: id, start: record.start)
-            context.delete(record)
-            return snapshot
-        }
-        context.delete(friend)
-        save()
-        undo?.showDeletion(copy.displayName) { [self] in
-            guard friendRecord(id) == nil else { return }
-            context.insert(copy)
-            for record in history { context.insert(record) }
-            for record in ignored { context.insert(record) }
-            save()
-        }
+        remove([friend], history: contactRecords(of: id), ignored: dismissals().filter { $0.friendID == id }, undo: undo)
     }
 
-    func deleteAll() {
-        for friend in (try? context.fetch(FetchDescriptor<FriendRecord>())) ?? [] { context.delete(friend) }
-        for record in (try? context.fetch(FetchDescriptor<FriendContactRecord>())) ?? [] { context.delete(record) }
-        for dismissal in dismissals() { context.delete(dismissal) }
+    func deleteAll(undo: UndoCenter? = nil) {
+        guard let people = try? context.fetch(FetchDescriptor<FriendRecord>()),
+              let history = try? context.fetch(FetchDescriptor<FriendContactRecord>()),
+              let ignored = try? context.fetch(FetchDescriptor<FriendSuggestionDismissal>()) else { return }
+        remove(people, history: history, ignored: ignored, undo: undo)
+    }
+
+    /// The snapshots live only for this one undo offer. Copy values before deleting SwiftData records.
+    private func remove(_ people: [FriendRecord], history: [FriendContactRecord], ignored: [FriendSuggestionDismissal],
+                        undo: UndoCenter?) {
+        let title = people.count == 1 ? people[0].displayName : String(localized: "\(people.count) Personen")
+        let friends = people.map(FriendBackup.init)
+        let contacts = history.map(FriendContactBackup.init)
+        let declined = ignored.map { FriendSuggestionDismissal(eventKey: $0.eventKey, friendID: $0.friendID, start: $0.start) }
+        for record in history { context.delete(record) }
+        for record in ignored { context.delete(record) }
+        for record in people { context.delete(record) }
         save()
+        guard let undo, !friends.isEmpty else { return }
+        undo.showDeletion(title) { [self] in
+            guard let current = try? context.fetch(FetchDescriptor<FriendRecord>()) else { return }
+            let existing = Set(current.map(\.id))
+            let imported = Set(current.compactMap(\.contactIdentifier))
+            var restored = Set<UUID>()
+            for friend in friends where !existing.contains(friend.id) {
+                if let identifier = friend.contactIdentifier, imported.contains(identifier) { continue }
+                context.insert(friend.makeRecord())
+                restored.insert(friend.id)
+            }
+            guard !restored.isEmpty else { return }
+            for record in contacts where restored.contains(record.friendID) { context.insert(record.makeRecord()) }
+            for record in declined where restored.contains(record.friendID) { context.insert(record) }
+            save()
+        }
     }
 
     /// The records were replaced behind the store (a restore): everything that follows `revision` reads them again.

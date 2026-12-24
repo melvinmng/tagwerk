@@ -497,6 +497,10 @@ final class CaptureModel {
         await reload()
     }
 
+    /// The upper bound for entry pickers and the start time for a new weighing,
+    /// even when the displayed meal diary belongs to an earlier day.
+    var currentDate: Date { now() }
+
     /// Time of a new entry: now today, the same clock time on an earlier day (back-filling).
     var entryDate: Date {
         let current = now()
@@ -566,9 +570,6 @@ final class CaptureModel {
         await requestBodyAccessIfDue()
         await changed()
     }
-
-    /// The time of a new weight: now, also when another day is shown (a weighing is not back-filled like a meal).
-    var weightEntryDate: Date { now() }
 
     /// The newest known weight for the start of a new entry: an own one or one that another app wrote in the last 90 days.
     func latestKnownKilograms() async -> Double? {

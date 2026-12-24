@@ -80,12 +80,19 @@ struct PageTitleLabel: View {
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(isCurrent ? Color.accentColor : Color.secondaryText)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                // Like the caption, the title wraps at the accessibility sizes: "7.–13. Dez." in the weekly review stays truncated even at 80 %
-                // next to the arrows (frame 141 × 52 pt in AX5, collect runs of 2026-12-13). Below them it keeps one line that may shrink.
-                Text(title).font(titleFont)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                    .minimumScaleFactor(titleScales && !typeSize.isAccessibilitySize ? 0.8 : 1)
-                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+                if titleScales {
+                    // Weekly review and capture can wrap below the caption.
+                    Text(title).font(titleFont)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+                } else {
+                    // The plan toolbar chooses a date that fits at its semantic font size.
+                    // Match PlanHeaderMetrics, including the navigation bar's upper size.
+                    WrappingTextLabel(text: title, style: .title3, compact: true, bold: true, lineLimit: 1)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .fixedSize()
+                }
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .accessibilityHidden(true)

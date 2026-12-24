@@ -6,6 +6,14 @@ import TagwerkCore
 /// EK3b: the recipe sheet puts the source first and ends in two buttons; the tapped button decides the purpose.
 @MainActor
 struct RecipeInputRulesTests {
+    @Test func sharedTextPreviewPreservesIngredientsAndBoundsLongLists() {
+        #expect(RecipeInputRules.sharedTextPreview("  Apples\n\nMilk\r\nEggs  ") == "Apples\nMilk\nEggs")
+        #expect(RecipeInputRules.sharedTextPreview("Apples\nMilk\nEggs\nFlour") == "Apples\nMilk\nEggs…")
+        let longLine = String(repeating: "🍎", count: 160)
+        #expect(RecipeInputRules.sharedTextPreview(longLine) == longLine)
+        #expect(RecipeInputRules.sharedTextPreview(longLine + "🍏") == longLine + "…")
+    }
+
     // MARK: The purpose is chosen by the button
 
     @Test func purpose_isChosenByButton() {

@@ -285,6 +285,8 @@ struct VoiceDiagnosticsView: View {
             ConversationSpikeSection()
             RecognitionSpikeSection()
             Section {
+                WrappingTextLabel.footnote("Sendet einen gesprochenen Testsatz und einen kurzen Text an OpenAI und ChatGPT, um zu sehen, welche Sprachdienste dein Abo freigibt. Angezeigt werden Status, erkannter Text und Fehlermeldungen, nie die Anmeldung.")
+                    .accessibilityIdentifier("voiceDiagnostics.disclosure")
                 Button {
                     Task { await model.run(client: client) }
                 } label: {
@@ -295,14 +297,15 @@ struct VoiceDiagnosticsView: View {
                     }
                 }
                 .accessibilityLabel(model.isRunning ? Text("Prüfe …") : Text("Sprachdienste prüfen"))
+                .accessibilityIdentifier("voiceDiagnostics.testOnline")
                 .disabled(model.isRunning)
             } header: {
-                Text("Online-Sprachdienste")
-            } footer: {
-                WrappingTextLabel.footnote("Sendet einen gesprochenen Testsatz und einen kurzen Text an OpenAI und ChatGPT, um zu sehen, welche Sprachdienste dein Abo freigibt. Angezeigt werden Status, erkannter Text und Fehlermeldungen, nie die Anmeldung.")
+                WrappingTextLabel(text: String(localized: "Online-Sprachdienste"), style: .headline,
+                                  color: UIColor(Color.secondaryText))
+                    .accessibilityAddTraits(.isHeader)
             }
             if !model.checks.isEmpty {
-                Section("Ergebnis") {
+                Section {
                     ForEach(model.checks) { check in
                         VStack(alignment: .leading, spacing: 4) {
                             Label(check.title, systemImage: icon(check.outcome))
@@ -314,10 +317,14 @@ struct VoiceDiagnosticsView: View {
                             }
                         }
                     }
+                } header: {
+                    Text("Ergebnis").foregroundStyle(.secondaryText)
                 }
             }
         }
         .navigationTitle("Sprachdienste")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
     }
 
     private func icon(_ outcome: VoiceCheck.Outcome) -> String {
@@ -330,9 +337,9 @@ struct VoiceDiagnosticsView: View {
 
     private func color(_ outcome: VoiceCheck.Outcome) -> Color {
         switch outcome {
-        case .available: .green
-        case .unavailable: .red
-        case .failed: .orange
+        case .available: .greenText
+        case .unavailable: .redText
+        case .failed: .orangeText
         }
     }
 }

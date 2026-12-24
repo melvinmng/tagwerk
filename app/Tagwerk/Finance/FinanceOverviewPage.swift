@@ -43,17 +43,18 @@ struct FinanceOverviewPage: View {
                     FinanceBalanceTaskAction()
                 }.listRowBackground(Color.orange.opacity(0.12))
             }
-            if let snapshot {
-                Section { FinanceForecastOverviewHead(model: model, snapshot: snapshot) }
-            } else {
-                Section {
-                    Text("Frei bis Monatsende").font(.subheadline)
-                    Text("Erfasse einen Stand für ein liquides Konto, um die Prognose zu sehen.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
+            Section {
+                if let snapshot {
+                    FinanceForecastOverviewHead(model: model, snapshot: snapshot)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Frei bis Monatsende").font(.subheadline)
+                        Text("Erfasse einen Stand für ein liquides Konto, um die Prognose zu sehen.")
+                            .font(.footnote).foregroundStyle(.secondaryText)
+                    }
                 }
+                if model.hasBalances { netWorth(model) }
             }
-
-            if model.hasBalances { head(model) }
 
             Section {
                 if lines.isEmpty {
@@ -94,8 +95,11 @@ struct FinanceOverviewPage: View {
             }
             FinanceForecastOverviewLinks(snapshot: snapshot)
         }
+        .contentMargins(.top, 8, for: .scrollContent)
+        .listSectionSpacing(.compact)
         .navigationTitle("Finanzen")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 AddToolbarButton(title: "Konto hinzufügen", identifier: "financeOverview.addAccount.toolbar") {
@@ -115,19 +119,20 @@ struct FinanceOverviewPage: View {
         }
     }
 
-    /// "Vermögen", the amount and the day of the balances; from `staleAfterDays` on a notice with text and symbol.
-    private func head(_ model: FinanceModel) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 6) {
-                WrappingTextLabel(text: String(localized: "Vermögen"), style: .subheadline)
-                FinanceHeadlineAmount(cents: model.netWorthCents, identifier: AccessibilityID.Finance.netWorth)
+    /// Keep the total and its date together without giving it the weight of the spendable amount.
+    private func netWorth(_ model: FinanceModel) -> some View {
+        AdaptiveValueRow {
+            VStack(alignment: .leading, spacing: 3) {
+                WrappingTextLabel(text: String(localized: "Vermögen"), style: .subheadline, bold: true)
                 if !model.hasStaleBalances, let day = model.balancesDay {
                     WrappingTextLabel(text: String(localized: "Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))"),
-                                      style: .footnote)
+                                      style: .footnote, color: UIColor(Color.secondaryText))
                 }
             }
-            .padding(.vertical, 4)
+        } value: {
+            FinanceHeadlineAmount(cents: model.netWorthCents, identifier: AccessibilityID.Finance.netWorth, prominent: false)
         }
+        .padding(.vertical, 4)
     }
 
     private var emptyState: some View {

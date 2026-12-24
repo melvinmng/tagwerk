@@ -113,14 +113,7 @@ struct ProposalAdjustSheet: View {
             }
         } header: {
             if availability != .hidden {
-                Label {
-                    WrappingTextLabel(text: String(localized: "Mit ChatGPT besprechen"), style: .subheadline, bold: true)
-                } icon: {
-                    Image(systemName: "sparkles")
-                        .foregroundStyle(Color.assistantAccent)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .accessibilityHidden(true)
-                }
+                AssistantDiscussionHeading()
             }
         }
     }

@@ -74,13 +74,17 @@ enum DemoData {
             if UITestMode.isPlannerDayRequested { await seedPlannerDay(environment) }
             await planSamples(environment)
             if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
-                UITestLayoutSheet.seedSuggestions(environment.planning)
+                UITestLayoutSheet.seedSuggestions(environment.planning, withUnscheduled: page == .planResult)
             }
             await environment.planning.reload()
             try seedIntake(environment)
             await environment.capture.reload()
             seedCompletedTasks(environment)
             seedNotes(environment)
+            if case .layout(.morningGratitude) = UITestMode.screen {
+                environment.routines.setGratitude(["An early walk before the rest of the city woke up",
+                                                   "Breakfast with friends", "A quiet evening"], on: environment.planning.today)
+            }
             if UITestMode.isFriendsRequested { seedFriends(environment) }
             if UITestMode.isFinanceRequested {
                 seedFinance(environment)
@@ -507,6 +511,15 @@ enum DemoData {
                      protein: protein, carbs: carbs, fat: fat, isEstimated: true)
         }
         let intake = environment.intake
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestWeightHistory") {
+            environment.settings.bodyFatEnabled = true
+            for offset in -5...0 {
+                guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+                let measurement = WeightValue(id: UUID(), date: day.addingTimeInterval(7 * 3600),
+                                              kilograms: 72 - Double(offset) * 0.1, bodyFatPercent: 18 - Double(offset) * 0.2)
+                intake.addWeight(measurement)
+            }
+        }
         let rolls = [estimated("Brötchen", "2 Stück", 300, protein: 10, carbs: 56, fat: 2),
                      estimated("Käse", "2 Scheiben", 180, protein: 12, carbs: 0, fat: 14)]
         let oats = [estimated("Haferflocken", "60 g", 225, protein: 8, carbs: 36, fat: 4),

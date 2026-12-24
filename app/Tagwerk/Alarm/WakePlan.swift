@@ -62,6 +62,26 @@ struct WakeStep: Identifiable, Codable, Equatable {
     }
 }
 
+enum WakeSound: Int, CaseIterable {
+    case rising = 0, dawn = 1, system = 2
+
+    var title: String {
+        switch self {
+        case .rising: String(localized: "Ansteigend")
+        case .dawn: String(localized: "Morgenlicht")
+        case .system: String(localized: "iOS-Standard")
+        }
+    }
+
+    var resource: String? {
+        switch self {
+        case .rising: "Rise"
+        case .dawn: "Dawn"
+        case .system: nil
+        }
+    }
+}
+
 struct WakeOptions: Codable, Equatable {
     var steps: [WakeStep] = []
     var random = false
@@ -70,9 +90,10 @@ struct WakeOptions: Codable, Equatable {
     var verify = false
     var delay = 5
     var verificationStep: WakeStep?
-    var boost = false
+    var boost = true
     var volume = 0.65
-    var sound = 0
+    var sound = WakeSound.rising.rawValue
+    var tone: WakeSound { WakeSound(rawValue: sound) ?? .system }
 
     var ready: Bool {
         steps.allSatisfy(\.ready) && (!verify || verificationStep?.ready != false)
@@ -96,6 +117,12 @@ struct WakeOptions: Codable, Equatable {
 struct WakePlan: Identifiable, Codable, Equatable {
     var id = UUID()
     var title = String(localized: "Wecker")
+
+    var customTitle: String? {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name == String(localized: "Wecker") ? nil : name
+    }
+
     var enabled = true
     var time = 420
     var weekdays: Set<Int> = []
@@ -161,7 +188,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
     func occurrence(on day: Date, calendar: Calendar = .current) -> Date? {
         guard enabled else { return nil }
         if !weekdays.isEmpty, skippedDays?.contains(where: { calendar.isDate($0, inSameDayAs: day) }) == true { return nil }
-        if let exception, calendar.isDate(exception.date, inSameDayAs: day) { return exception.date }
+        if !weekdays.isEmpty, let exception, calendar.isDate(exception.date, inSameDayAs: day) { return exception.date }
         let applies = weekdays.isEmpty ? calendar.isDate(date, inSameDayAs: day) : weekdays.contains(calendar.component(.weekday, from: day))
         return applies ? Self.at(time, on: day, calendar: calendar) : nil
     }
@@ -181,7 +208,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
     func editingOccurrence(on day: Date) -> WakePlan {
         var draft = self
         draft.date = day
-        if let exception, Calendar.current.isDate(exception.date, inSameDayAs: day) {
+        if !weekdays.isEmpty, let exception, Calendar.current.isDate(exception.date, inSameDayAs: day) {
             draft.time = Calendar.current.component(.hour, from: exception.date) * 60 + Calendar.current.component(.minute, from: exception.date)
             draft.options = exception.options
         }

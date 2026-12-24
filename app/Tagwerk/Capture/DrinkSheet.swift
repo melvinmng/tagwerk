@@ -33,14 +33,21 @@ struct DrinkSheet: View {
                     .listRowBackground(Color.blue.opacity(0.09))
                     ValueStepper("Andere Menge", value: $amount, in: 50...2000, step: 50, unit: "ml") { "\($0) ml" }
                     DatePicker("Zeit", selection: $time, displayedComponents: .hourAndMinute)
-                    Button("\(amount) ml hinzufügen") {
+                    Button {
                         let amount = amount
                         let date = dateOnDay(time)
                         Task { await model.addWater(amount, at: date) }
                         dismiss()
-                    }.buttonStyle(.borderedProminent).controlSize(.large)
+                    } label: {
+                        Text("\(amount) ml hinzufügen")
+                            .fontWeight(.semibold)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .primaryFormAction()
                 } footer: {
                     Text("Die Knöpfe im Tab erfassen sofort. Getränke mit Kalorien trägst du unter „Essen“ ein.")
+                        .foregroundStyle(.secondaryText)
                 }
                 if !model.drinks.isEmpty {
                     Section {
@@ -61,13 +68,15 @@ struct DrinkSheet: View {
                         }
                     } header: {
                         Text("Wasser · \(IntakeFormat.liters(model.intake.waterMilliliters))")
+                            .foregroundStyle(.secondaryText)
                     } footer: {
-                        Text("Wische einen Eintrag nach links, um ihn zu löschen.")
+                        Text("Wische einen Eintrag nach links, um ihn zu löschen.").foregroundStyle(.secondaryText)
                     }
                 }
             }
             .navigationTitle("Trinken")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
@@ -106,6 +115,7 @@ struct DrinkEditSheet: View {
             }
             .navigationTitle("Wasser")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

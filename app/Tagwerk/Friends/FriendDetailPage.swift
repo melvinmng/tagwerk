@@ -34,14 +34,16 @@ struct FriendDetailPage: View {
         }
         .navigationTitle(environment.friends.name(of: friendID))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .opaqueNavigationBar()
         .sheet(item: $contactTarget) { target in
             FriendContactSheet(friendID: target.id, today: environment.friends.today)
+                .modifier(UITestAppearance())
         }
         .sheet(isPresented: $showsPicker, onDismiss: refreshAfterPicker) {
             ContactSearchSheet(onFinish: finishPicking) {
                 ContactPickerView(onFinish: finishPicking)
             }
+            .modifier(UITestAppearance())
         }
     }
 

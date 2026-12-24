@@ -46,6 +46,7 @@ struct PlanView: View {
                                        action: { Task { await planner.undoDismissAll() } })
         notice.caption = "Verworfen"
         notice.symbol = "sparkles"
+        notice.actionHint = "Stellt verworfene Vorschläge wieder her"
         notice.onExpire = { planner.clearDismissUndo() }
         return notice
     }
@@ -57,6 +58,7 @@ struct PlanView: View {
         var notice = UndoCenter.Notice(title: copy.title, action: { Task { await model.undoDuplicate() } })
         notice.caption = "Dupliziert"
         notice.symbol = "plus.square.on.square"
+        notice.actionHint = "Entfernt die Kopie aus dem Kalender"
         notice.onExpire = { if model.lastDuplicate?.id == copy.id { model.clearDuplicateUndo() } }
         return notice
     }
@@ -71,6 +73,7 @@ struct PlanView: View {
         default: "Verschoben · \(move.movedBlocks) Zeitblöcke mitgenommen"
         }
         notice.symbol = "arrow.left.arrow.right.circle.fill"
+        notice.actionHint = "Verschiebt die Aufgabe und ihre Zeitblöcke zurück"
         notice.onExpire = { if model.lastMove == move { model.clearMoveUndo() } }
         return notice
     }
@@ -82,6 +85,7 @@ struct PlanView: View {
         var notice = UndoCenter.Notice(title: String(localized: "\(moves.count) Aufgaben"), action: { Task { await model.undoMoveGroup() } })
         notice.caption = "Verschoben"
         notice.symbol = "arrow.left.arrow.right.circle.fill"
+        notice.actionHint = "Verschiebt die Aufgaben und ihre Zeitblöcke zurück"
         notice.onExpire = { if model.lastMoveGroup == moves { model.clearMoveGroupUndo() } }
         return notice
     }
@@ -94,6 +98,7 @@ struct PlanView: View {
         notice.caption = "Übernommen"
         notice.symbol = "sparkles"
         notice.duration = 6
+        notice.actionHint = "Stellt den Plan vor der Übernahme wieder her"
         notice.onExpire = { planner.clearAcceptUndo() }
         return notice
     }

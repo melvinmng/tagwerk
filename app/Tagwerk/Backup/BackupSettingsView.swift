@@ -109,8 +109,10 @@ struct BackupSettingsView: View {
     private func actionsSection(_ service: BackupService) -> some View {
         Section {
             NavigationLink { BackupEncryptionView() } label: {
-                LabeledContent("Mit Passwort verschlüsseln",
-                               value: environment.settings.backupEncryptionEnabled ? String(localized: "Ein") : String(localized: "Aus"))
+                LabeledContent("Mit Passwort verschlüsseln") {
+                    Text(verbatim: environment.settings.backupEncryptionEnabled ? String(localized: "Ein") : String(localized: "Aus"))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             Button { makeBackup(service) } label: {
                 FormActionLabel("Jetzt sichern", systemImage: "square.and.arrow.up")
@@ -132,7 +134,10 @@ struct BackupSettingsView: View {
                 }
             }
             Button { isChoosingFolder = true } label: {
-                LabeledContent("Sicherungsordner", value: service.folderName ?? String(localized: "Nicht gewählt"))
+                LabeledContent("Sicherungsordner") {
+                    Text(verbatim: service.folderName ?? String(localized: "Nicht gewählt"))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             .tint(.primary)
         } header: {
@@ -148,12 +153,14 @@ struct BackupSettingsView: View {
         return Section {
             WrappingToggle("Tagebuch und Bible Study einschließen", isOn: $settings.backupIncludesPrivateNotes)
             if environment.notes.lockedCount > 0 {
-                LabeledContent("Gesperrte Notizen · \(environment.notes.lockedCount)",
-                               value: Self.lockedNotesValue(encrypted: settings.backupEncryptionEnabled))
+                LabeledContent("Gesperrte Notizen · \(environment.notes.lockedCount)") {
+                    Text(verbatim: Self.lockedNotesValue(encrypted: settings.backupEncryptionEnabled))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink { BackupCoverageView() } label: { Text("Was wird gesichert?") }
             if let text = Self.attachmentsText(service.attachmentSummary) {
-                LabeledContent("Anhänge in Notizen", value: text)
+                LabeledContent("Anhänge in Notizen") { Text(verbatim: text).foregroundStyle(.secondaryText) }
             }
         } header: {
             Text("Inhalt")
@@ -178,7 +185,9 @@ struct BackupSettingsView: View {
             NavigationLink {
                 SafetyCopiesView(onRestore: { data in safetyCopyToOpen = data })
             } label: {
-                LabeledContent("Sicherheitskopien", value: safetyCopyCount.map { "\($0)" } ?? "")
+                LabeledContent("Sicherheitskopien") {
+                    Text(verbatim: safetyCopyCount.map { "\($0)" } ?? "").foregroundStyle(.secondaryText)
+                }
             }
         } header: {
             Text("Vor dem Wiederherstellen")

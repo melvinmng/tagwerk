@@ -2,6 +2,46 @@ import SwiftUI
 import GitHubKit
 import TagwerkCore
 
+/// Keep the same subviews while Dynamic Type moves the priority from the title to
+/// the end of the details. This lets UIKit update its font on the original label.
+private struct TaskRowLayout: Layout {
+    let stacked: Bool
+    let hasPriority: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(proposal, subviews, in: nil)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        _ = arrange(proposal, subviews, in: bounds)
+    }
+
+    private func arrange(_ proposal: ProposedViewSize, _ views: Subviews, in bounds: CGRect?) -> CGSize {
+        guard let title = views.first else { return .zero }
+        let badge = hasPriority && !stacked ? views.last : nil
+        let badgeSize = badge?.sizeThatFits(.unspecified) ?? .zero
+        let reserved = badgeSize.width == 0 ? 0 : badgeSize.width + 12
+        let proposedWidth = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        let titleWidth = proposedWidth.map { max(0, $0 - reserved) }
+        let titleProposal = ProposedViewSize(width: titleWidth, height: nil)
+        let heading = title.sizeThatFits(titleProposal)
+        let width = proposedWidth ?? heading.width + reserved
+        let detailProposal = ProposedViewSize(width: width, height: nil)
+        let items = views.dropFirst().dropLast(badge == nil ? 0 : 1)
+        let flow = WrappingRowLayout(spacing: 8).rows(width: width, sizes: items.map { $0.sizeThatFits(detailProposal) })
+        let top = max(heading.height, badgeSize.height) + (stacked ? 6 : 2)
+        if let bounds {
+            title.place(at: bounds.origin, proposal: titleProposal)
+            badge?.place(at: CGPoint(x: bounds.maxX, y: bounds.minY), anchor: .topTrailing, proposal: .unspecified)
+            for (item, point) in zip(items, flow.origins) {
+                item.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + top + point.y),
+                           proposal: detailProposal)
+            }
+        }
+        return CGSize(width: width, height: top + flow.size.height)
+    }
+}
+
 /// One task in the list: completion circle, title, due date, container and priority.
 struct TaskRow: View {
     let item: TaskItem
@@ -21,57 +61,59 @@ struct TaskRow: View {
     var waitingActions: WaitingRowActions?
     /// Title with highlighted passages (search); replaces the plain title, the issue number stays in front.
     var titleText: AttributedString?
+    let onOpen: () -> Void
     let onComplete: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var stacked: Bool { typeSize >= .xxLarge }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 12) {
-                Button(action: onComplete) {
-                    Image(systemName: isReadOnly ? "circle.dashed" : "circle")
-                        .font(.title3)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .foregroundStyle(.secondaryText)
-                        .opacity(isReadOnly ? 0.45 : 1)
-                        .touchTargetLabel()
-                }
-                .buttonStyle(.plain)
-                .touchTargetInset(horizontal: stacked ? 6 : 10, vertical: stacked ? 0 : 9)
-                .accessibilityLabel(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt")
-
-                VStack(alignment: .leading, spacing: 2) {
-                    titleLine.fixedSize(horizontal: false, vertical: true)
-                    if !stacked { details }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if !stacked { priorityMark }
+        // A button laid over a larger button shares part of its accessibility frame.
+        // Keep the entire open action, including its details, beside the circle.
+        HStack(alignment: .top, spacing: 12) {
+            Button(action: onComplete) {
+                Image(systemName: isReadOnly ? "circle.dashed" : "circle")
+                    .font(.title3)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(.secondaryText)
+                    .opacity(isReadOnly ? 0.45 : 1)
+                    .touchTargetLabel()
             }
-            // The column used for completion should not narrow a long waiting note or its follow-up date.
-            if stacked { details }
+            .fixedSize()
+            .accessibilityLabel(isReadOnly ? Text("Nur lesbar, GitHub offline") : Text("„\(item.title)“ abhaken"))
+            .accessibilityIdentifier(AccessibilityID.Tasks.completion(item.title))
+            .touchTargetInset(horizontal: stacked ? 6 : 10, vertical: stacked ? 0 : 9)
+
+            Button(action: onOpen) {
+                TaskRowLayout(stacked: stacked, hasPriority: item.priority != nil) {
+                    titleLine
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: stacked ? 44 : 26, alignment: .topLeading)
+                    details
+                    priorityMark
+                }
+                .frame(minHeight: 44, alignment: .top)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(TaskRowText.accessibilityLabel(item: item, isRecurring: isRecurring, now: now, calendar: calendar,
+                                                               reminderMark: reminderMark, waiting: waiting?.spoken))
+            .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
+            .waitingRowActions(waitingActions)
+            .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
+            .accessibilitySortPriority(1)
         }
-        .frame(minHeight: 44, alignment: .top)
-        .contentShape(Rectangle())
-        // One element per row (screen reader, Voice Control, audit): the circle, due date, priority and list were
-        // separate elements. The circle stays a button for touch; "Erledigt" is an action of the row.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(TaskRowText.accessibilityLabel(item: item, isRecurring: isRecurring, now: now, calendar: calendar,
-                                                           reminderMark: reminderMark, waiting: waiting?.spoken))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
-        .waitingRowActions(waitingActions)
-        .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .contain)
     }
 
-    private var details: some View {
-        WrappingRowLayout(spacing: 8) {
+    @ViewBuilder private var details: some View {
+        Group {
             if let waiting, waitingLeads { WaitingBadgeLabel(badge: waiting) }
             if let due = item.due, !(waiting != nil && waitingLeads) {
                 HStack(spacing: 4) {
                     if isRecurring { recurrenceMark }
-                    Text(DueText.text(due, now: now, calendar: calendar))
-                        .foregroundStyle(dueColor)
+                    WrappingTextLabel(text: DueText.text(due, now: now, calendar: calendar), style: .caption1,
+                                      color: UIColor(dueColor), compact: true)
                 }
             } else if isRecurring {
                 recurrenceMark
@@ -80,7 +122,7 @@ struct TaskRow: View {
                 Circle()
                     .fill(Color(hex: item.container.colorHex) ?? .accentColor)
                     .frame(width: 7, height: 7)
-                Text(item.container.name)
+                WrappingTextLabel(text: item.container.name, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
             }
             if let progress {
                 Label(TaskRowText.statusText(progress), systemImage: "circle.lefthalf.filled")
@@ -95,7 +137,6 @@ struct TaskRow: View {
                 }
             }
             if let waiting, !waitingLeads { WaitingBadgeLabel(badge: waiting) }
-            if stacked { priorityMark }
         }
         .font(.caption)
         .foregroundStyle(.secondaryText)
@@ -107,9 +148,7 @@ struct TaskRow: View {
 
     @ViewBuilder private var priorityMark: some View {
         if let priority = item.priority {
-            Text(priority.label)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.primary)
+            WrappingTextLabel(text: priority.label, style: .caption1, compact: true, digitWeight: .semibold)
                 .fixedSize()
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
@@ -117,9 +156,12 @@ struct TaskRow: View {
         }
     }
 
-    private var titleLine: Text {
-        guard let titleText else { return Text(displayTitle) }
-        return Text("\(issuePrefix)\(titleText)")
+    @ViewBuilder private var titleLine: some View {
+        if let titleText {
+            Text("\(issuePrefix)\(titleText)")
+        } else {
+            WrappingTextLabel(text: displayTitle)
+        }
     }
 
     /// "#42 " for GitHub issues, otherwise empty.

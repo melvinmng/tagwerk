@@ -23,13 +23,11 @@ struct RecurringEffortSheet: View {
                 Section { Text(item.title).font(.headline) }
                 EstimateField(minutes: $minutes)
                 Section {
-                    Picker("Gilt für", selection: $forAll) {
-                        Text("Nur dieser Tag").tag(false)
-                        Text("Alle ab diesem Tag").tag(true)
+                    AdaptiveSegments(title: "Gilt für", selection: $forAll, options: [false, true]) {
+                        $0 ? Text("Alle ab diesem Tag") : Text("Nur dieser Tag")
                     }
-                    .pickerStyle(.segmented)
                 } footer: {
-                    Text(effectText)
+                    Text(effectText).foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Aufwand")

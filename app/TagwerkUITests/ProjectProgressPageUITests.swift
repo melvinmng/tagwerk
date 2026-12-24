@@ -37,19 +37,21 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
     func testProjectPageShowsTheStatusHistoryWithItsNote() throws {
         openOverview()
         openProject("Beispiel-Projekt")
-        scrollTo(statusRow("changes"), what: "The count of status changes")
-        XCTAssertEqual(statusRow("changes").value as? String, "4")
-        XCTAssertEqual(statusRow("transition.Ready>In progress").value as? String, "2×")
-        scrollTo(statusRow("duration.In progress"), what: "The time in In progress")
-        XCTAssertEqual(statusRow("duration.In progress").value as? String, "4 Tage")
-        XCTAssertEqual(statusRow("duration.Review").value as? String, "2 Tage")
-        scrollTo(statusRow("reopened"), what: "The reopen count")
-        try Self.exportLayout(app, screen: "Projekte › Statusverlauf")
-        XCTAssertEqual(statusRow("reopened").value as? String, "1")
-        XCTAssertEqual(statusRow("dueDates").value as? String, "1")
-        XCTAssertEqual(statusRow("planDays").value as? String, "2")
+        // A lazy list may expose a single row of this group at a time.
+        // Move down the history in order and verify each value while its row is visible.
+        let values = [
+            ("changes", "4"), ("transition.Ready>In progress", "2×"),
+            ("duration.In progress", "4 Tage"), ("duration.Review", "2 Tage"),
+            ("reopened", "1"), ("dueDates", "1"), ("planDays", "2")
+        ]
+        for (name, value) in values {
+            let row = statusRow(name)
+            dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: "Project status \(name)")
+            XCTAssertEqual(row.value as? String, value, "Incorrect status value for \(name)")
+        }
         let note = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.statusNote].firstMatch
-        scrollTo(note, what: "The note about what the log covers")
+        dragUntilClearOfBars(note, towardsTopWhileAbsent: false, what: "The note about what the log covers")
+        try Self.exportLayout(app, screen: "Projekte › Statusverlauf")
         XCTAssertTrue(note.label.contains("in Tagwerk auf diesem Gerät"), "The note does not say what the log covers: \(note.label)")
     }
 

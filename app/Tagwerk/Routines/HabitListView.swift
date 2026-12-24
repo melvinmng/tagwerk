@@ -33,6 +33,7 @@ struct HabitListView: View {
             } footer: {
                 if !model.canAddHabit {
                     Text("Höchstens \(HabitRules.maximumActive) aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             Section {

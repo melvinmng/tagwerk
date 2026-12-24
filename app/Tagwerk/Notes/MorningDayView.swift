@@ -9,19 +9,34 @@ struct MorningDayView: View {
 
     var body: some View {
         let gratitude = environment.routines.value(day).gratitude
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if gratitude.isEmpty {
-                    Text("Für diesen Tag ist keine Dankbarkeit eingetragen.").foregroundStyle(.secondaryText)
-                } else {
-                    GratitudeCard(entries: gratitude) { environment.routines.openStart(day) }
+        Group {
+            if gratitude.isEmpty {
+                ContentUnavailableView {
+                    Label("Keine Einträge", systemImage: "sunrise")
+                } description: {
+                    VStack(spacing: 6) {
+                        Text("Für diesen Tag ist keine Dankbarkeit eingetragen.")
+                        Text("Kein Brain Dump an diesem Tag.")
+                    }
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("Kein Brain Dump an diesem Tag.").foregroundStyle(.secondaryText)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        GratitudeCard(entries: gratitude) { environment.routines.openStart(day) }
+                        Label("Kein Brain Dump an diesem Tag.", systemImage: "note.text")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(NotesListView.routineTitle(day: day, calendar: environment.planning.calendar))
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar(Color(.systemBackground))
     }
 }

@@ -1321,7 +1321,7 @@ struct PlanningModelTests {
         await gate.waitUntilEntered()
         await model.reload()
         gate.open()
-        await completing.value
+        _ = await completing.value
         #expect(planStore.assignment(for: id("Fahrrad")) == nil)
 
         await taskList.undoComplete()

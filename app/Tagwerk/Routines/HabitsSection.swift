@@ -43,7 +43,7 @@ struct HabitsSection: View {
         } header: {
             // The sheets hang on this one view: on the section they would apply to every row.
             HStack {
-                Text(HabitText.header(counter))
+                Text(HabitText.header(counter)).foregroundStyle(.secondaryText)
                 Spacer()
                 if !model.habits.isEmpty { Button("Bearbeiten", action: onEdit).textCase(nil) }
             }

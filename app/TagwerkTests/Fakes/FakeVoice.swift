@@ -35,6 +35,18 @@ final class FakeAudioSession: VoiceAudioSession, @unchecked Sendable {
     private var _current: VoiceAudioMode?
     var failing = false
 
+    @MainActor var delaysReading = false
+    @MainActor var pendingReadings: [@MainActor () -> Void] = []
+
+    @MainActor
+    func prepareReading(_ mode: VoiceAudioMode, ready: @escaping @MainActor @Sendable (Bool) -> Void) {
+        let activated = (try? activate(mode)) != nil
+        if delaysReading { pendingReadings.append { ready(activated) } }
+        else { ready(activated) }
+    }
+
+    func endReading(_ mode: VoiceAudioMode) { deactivate(mode) }
+
     var modes: [VoiceAudioMode] { lock.withLock { _modes } }
     var deactivations: Int { lock.withLock { _deactivations } }
     var currentMode: VoiceAudioMode? { lock.withLock { _current } }

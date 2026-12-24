@@ -186,7 +186,14 @@ final class WaitingManageUITests: WaitingUITestCase {
     func testDetachedRowsAudit() throws {
         openTasks()
         expandWaiting()
-        dragUntilClearOfBars(detached("Steuerbescheid abwarten"), towardsTopWhileAbsent: false, what: "The detached reminder")
+        let reminder = detached("Steuerbescheid abwarten")
+        dragUntilClearOfBars(reminder, towardsTopWhileAbsent: false, what: "The detached reminder")
+        waitUntilScreenIsStable()
+        scrollPageClearOfBarEdges(keepingVisible: reminder)
+        XCTAssertTrue(isClearOfBars(reminder))
         try audit("Aufgaben")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(reminder), "The font change scrolled away from the detached reminder")
+        XCTAssertTrue(isClearOfBars(app.buttons[AccessibilityID.Waiting.removeDetached("Steuerbescheid abwarten")].firstMatch))
     }
 }

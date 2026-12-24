@@ -22,11 +22,11 @@ struct FriendImportSheet: View {
         NavigationStack {
             List {
                 Section {
-                    FormChoiceRow(title: "Kreis für alle", selection: $circle, options: FriendCircle.allCases,
-                                  name: FriendText.circleName)
+                    FormChoiceRow(title: "Kreis für alle", selection: $circle, options: FriendCircle.allCases) { option in
+                        let days = environment.settings.friendRhythm.days(circle: option, custom: nil)
+                        return FriendText.circleLine(option, rhythmDays: days)
+                    }
                     .accessibilityIdentifier(AccessibilityID.Friends.importCircle)
-                    WrappingTextLabel(text: FriendText.intervalText(days: environment.settings.friendRhythm.days(circle: circle, custom: nil)),
-                                      style: .subheadline, color: UIColor(Color.secondaryText))
                     if picked.withoutName > 0 {
                         Text(FriendText.withoutNameNote(count: picked.withoutName)).foregroundStyle(.secondaryText)
                     }

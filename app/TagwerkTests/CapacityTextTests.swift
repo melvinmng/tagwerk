@@ -33,10 +33,20 @@ struct CapacityTextTests {
         #expect(CapacityText.deductions(capacity(lunch: false)).isEmpty)
     }
 
+    @Test func largerChoicesKeepRowsBalanced() {
+        let widths: [CGFloat] = [58, 68, 61, 70]
+        #expect(ActionGridLayout.columns(width: 298, gap: 6, idealWidths: widths) == 4)
+        #expect(ActionGridLayout.columns(width: 297, gap: 6, idealWidths: widths) == 2)
+        #expect(ActionGridLayout.columns(width: 146, gap: 6, idealWidths: widths) == 2)
+        #expect(ActionGridLayout.columns(width: 145, gap: 6, idealWidths: widths) == 1)
+        #expect(ActionGridLayout.columns(width: 210, gap: 6, idealWidths: [58, 68, 70]) == 1)
+        #expect(ActionGridLayout.columns(width: 0, gap: 6, idealWidths: []) == 1)
+    }
+
     @Test func planningControlsShareARowOnlyWhenBothFit() {
-        #expect(PairedActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [130, 146]))
-        #expect(!PairedActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [90, 150]))
-        #expect(!PairedActionLayout.fitsSideBySide(width: 320, gap: 8, idealWidths: [120]))
+        #expect(ActionGridLayout.columns(width: 300, gap: 8, idealWidths: [130, 146]) == 2)
+        #expect(ActionGridLayout.columns(width: 300, gap: 8, idealWidths: [90, 150]) == 1)
+        #expect(ActionGridLayout.columns(width: 320, gap: 8, idealWidths: [120]) == 1)
     }
 
     /// The day of the 28 Nov report: appointment 12:00–14:00, lunch, six tasks without effort and without a time block.
@@ -92,6 +102,26 @@ struct CapacityTextTests {
 
     @Test func untimedHint_reportedDay_fitsIntoTheTimeStillFree() {
         #expect(CapacityText.untimedHint(reportedDay(now: 804)) == "6 Aufgaben ohne Uhrzeit · 3 h – passen heute noch")
+    }
+
+    @Test func excessIsSeparatedFromTheWorkloadAndSpokenAfterIt() throws {
+        let overloaded = try #require(CapacityText.untimedDetails(reportedDay(now: 960)))
+        #expect(overloaded.workload == "6 Aufgaben ohne Uhrzeit · 3 h")
+        #expect(overloaded.overflow == "heute 1 h zu viel")
+        #expect(overloaded.spoken == "6 Aufgaben ohne Uhrzeit · 3 h – heute 1 h zu viel")
+        #expect(CapacityText.untimedDetails(reportedDay(now: 804))?.overflow == nil)
+        #expect(CapacityText.untimedDetails(capacity(untimed: 45, count: 1, dayOff: true))?.overflow == nil)
+    }
+
+    @Test func singularPlanCountsStayConsistentWithThePreviewAndVoiceOver() {
+        #expect(DayPlanText.appliedDetail(time: "08:30", blocks: 1) == "08:30 · 1 Block")
+        #expect(DayPlanText.appliedDetail(time: "08:30", blocks: 3) == "08:30 · 3 Blöcke")
+        #expect(DayPlanText.previewSummary(blocks: 1, minutes: 45) == "1 Block · 45 min · noch nichts im Kalender")
+        #expect(DayPlanText.previewAnnouncement(blocks: 1, warnings: 1, leftOver: 1)
+                == "Vorschlag mit 1 Block, 1 Warnung, 1 Aufgabe nicht eingeplant")
+        #expect(DayPlanText.previewAnnouncement(blocks: 2, warnings: 0, leftOver: 3)
+                == "Vorschlag mit 2 Blöcken, 0 Warnungen, 3 Aufgaben nicht eingeplant")
+        #expect(DayPlanText.leftOutLine(count: 1, firstTitle: nil, minutes: 15) == "1 Aufgabe passt nicht (15 min)")
     }
 
     @Test func untimedHint_today_exceeds() {

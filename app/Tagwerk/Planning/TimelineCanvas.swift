@@ -168,10 +168,9 @@ struct TimelineCanvas: View {
             let ranges = entries.map(displayRange)
             // The columns also reserve the room of the travel attachments, so a trip that starts before the previous event
             // ends sits beside it instead of behind it (PL10b).
-            let layout = layoutRanges(ranges)
-            let columns = TagwerkCore.columns(for: layout)
+            let columns = TimelineColumn.positions(for: layoutRanges(ranges))
             // Overlapping entries whose columns would be too narrow become one block each (BF1c); never while choosing "Frei".
-            let groups = collapsedGroups(ranges: ranges, layout: layout, columns: columns, width: width)
+            let groups = collapsedGroups(ranges: ranges, columns: columns, width: width)
             let collapsed = Set(groups.flatMap { $0 })
             ZStack(alignment: .topLeading) {
                 hourLines(shown)
@@ -187,8 +186,8 @@ struct TimelineCanvas: View {
                 ForEach(plan.travel) { segment in
                     if let index = entries.firstIndex(where: { $0.id == segment.eventID }) {
                         // Behind a collapsed group the travel time takes the full width.
-                        let isCollapsed = collapsed.contains(index)
-                        let columnWidth = isCollapsed ? width : width / CGFloat(columnCount(index: index, ranges: layout, columns: columns))
+                        let column = collapsed.contains(index) ? TimelineColumn.full : columns[index]
+                        let columnWidth = column.width(in: width)
                         let attachmentHeight = max(14, height(segment.range.count))
                         // The tappable area is at least 28 pt high and grows away from the event, never over it.
                         let hitHeight = max(28, attachmentHeight)
@@ -203,7 +202,7 @@ struct TimelineCanvas: View {
                                               event.map { event in TravelMenuContext(event: event, model: model) { edit(event) } }
                                           })
                             .frame(width: TimelineGridMetrics.blockWidth(columnWidth), height: hitHeight)
-                            .offset(x: labelWidth + TimelineGridMetrics.labelGap + CGFloat(isCollapsed ? 0 : columns[index]) * columnWidth,
+                            .offset(x: labelWidth + TimelineGridMetrics.labelGap + column.offset(in: width),
                                     y: isReturn ? y(top, shown) : y(top, shown) - hitHeight)
                             // Above the entries: a neighbour with wider columns must not cover the capsule. A selected or moved
                             // entry (zIndex 1 and 2) stays above it.
@@ -217,12 +216,11 @@ struct TimelineCanvas: View {
                 }
                 ForEach(Array(entries.enumerated()).filter { !collapsed.contains($0.offset) }, id: \.element.id) { index, entry in
                     let range = liveRange(entry)
-                    let count = columnCount(index: index, ranges: layout, columns: columns)
-                    let columnWidth = width / CGFloat(count)
+                    let columnWidth = columns[index].width(in: width)
                     let entryHeight = max(TimelineGridMetrics.quarterHourHeight, height(range.count))
-                    entryContent(entry, range: range, columnWidth: columnWidth - 2, entryHeight: entryHeight)
+                    entryContent(entry, range: range, columnWidth: TimelineGridMetrics.blockWidth(columnWidth), entryHeight: entryHeight)
                         .frame(width: TimelineGridMetrics.blockWidth(columnWidth), height: entryHeight)
-                        .offset(x: labelWidth + TimelineGridMetrics.labelGap + CGFloat(columns[index]) * columnWidth, y: y(range.lowerBound, shown))
+                        .offset(x: labelWidth + TimelineGridMetrics.labelGap + columns[index].offset(in: width), y: y(range.lowerBound, shown))
                         .zIndex(session?.id == entry.id ? 2 : (selectedID == entry.id ? 1 : 0))
                 }
                 // Mockup AR1: the added time of a suggested longer day, outlined in blue.
@@ -364,10 +362,10 @@ struct TimelineCanvas: View {
 
     /// The groups of entries (indices) that become one block: they overlap, need more than one column and a column would be
     /// narrower than `minimumColumnWidth`. A group is never made of one entry.
-    private func collapsedGroups(ranges: [Range<Int>], layout: [Range<Int>], columns: [Int], width: CGFloat) -> [[Int]] {
+    private func collapsedGroups(ranges: [Range<Int>], columns: [TimelineColumn], width: CGFloat) -> [[Int]] {
         guard selectingIDs == nil else { return [] }
         return TagwerkCore.overlapGroups(for: ranges).filter { group in
-            let columnCount = group.map { columnCount(index: $0, ranges: layout, columns: columns) }.max() ?? 1
+            let columnCount = group.map { columns[$0].count }.max() ?? 1
             return group.count > 1 && GridCollapse.collapses(columnCount: columnCount, availableWidth: Double(width),
                                                             minimumColumnWidth: Double(minimumColumnWidth))
         }
@@ -378,19 +376,19 @@ struct TimelineCanvas: View {
         let members = group.map { entries[$0] }
         let span = (group.map { ranges[$0].lowerBound }.min() ?? 0)..<(group.map { ranges[$0].upperBound }.max() ?? 0)
         let marks = pageExtras ?? model.currentExtras
-        let styles = members.map { EntryStyle(entry: $0, model: model, extras: pageExtras) }
         let hasDeadline = members.contains { member in
             if case .event(let event, _) = member { return marks.deadlineEventIDs.contains(event.id) }
             return false
         }
         let rows = zip(members, group).map { member, index in
             let style = EntryStyle(entry: member, model: model, extras: pageExtras)
-            return CollapsedGroupRow(entry: member, time: timeText(ranges[index]), title: style.title, suffix: style.suffix,
+            let source = plan.copySources[member.id].map { " · " + $0 } ?? ""
+            return CollapsedGroupRow(entry: member, time: timeText(ranges[index]), title: style.title, suffix: source + style.suffix,
                                      color: style.isFree ? .secondary : style.color, reminderMark: style.reminderMark)
         }
         let groupHeight = max(TimelineGridMetrics.quarterHourHeight, height(span.count))
         return CollapsedGroupBlock(count: members.count, timeText: timeText(span), startText: clock(span.lowerBound),
-                                   endText: clock(span.upperBound), titles: styles.map(\.title), hasDeadline: hasDeadline,
+                                   endText: clock(span.upperBound), titles: rows.map(\.title), hasDeadline: hasDeadline,
                                    isRunning: members.contains { runningRemaining($0) != nil },
                                    height: groupHeight) {
             openGroup = CollapsedGroup(rows: rows)
@@ -429,8 +427,10 @@ struct TimelineCanvas: View {
         let focusInset: CGFloat = focusEvent == nil ? 0 : (narrow ? FocusPlanButton.minimumSize.width : 62)
         ZStack {
             TimelineEntryLabel(title: (trimmed == nil ? "" : "✓ ") + style.title, mark: style.reminderMark, picked: isPicked,
-                               detail: detail, suffix: style.suffix, spokenDetail: spoken + style.suffix,
+                               detail: detail, source: plan.copySources[entry.id], suffix: style.suffix,
+                               spokenDetail: spoken + style.suffix,
                                startTime: trimmed == nil && remaining == nil ? clock(range.lowerBound) : nil,
+                               remainingMinutes: trimmed == nil ? remaining : nil,
                                height: entryHeight, width: max(0, columnWidth - focusInset))
             .padding(.trailing, focusInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -615,11 +615,6 @@ struct TimelineCanvas: View {
         .allowsHitTesting(false)
     }
 
-    private func columnCount(index: Int, ranges: [Range<Int>], columns: [Int]) -> Int {
-        let overlapping = ranges.indices.filter { ranges[$0].overlaps(ranges[index]) }
-        return (overlapping.map { columns[$0] }.max() ?? 0) + 1
-    }
-
     private func hourLines(_ shown: Range<Int>) -> some View {
         let calendar = model.calendar
         let dayStart = plan.day.startDate(in: calendar)
@@ -662,8 +657,7 @@ struct TimelineCanvas: View {
     }
 
     private func clock(_ minutes: Int) -> String {
-        plan.day.startDate(in: model.calendar).addingTimeInterval(TimeInterval(minutes * 60))
-            .formatted(date: .omitted, time: .shortened)
+        DateText.time(elapsedMinutes: minutes, on: plan.day, calendar: model.calendar)
     }
 
     private func timeText(_ range: Range<Int>) -> String {

@@ -97,9 +97,11 @@ struct LeftoverSheet: View {
             }
         } header: {
             Text(LeftoverSheetText.header(count: tasks.count, minutes: neededMinutes))
+                .foregroundStyle(.secondaryText)
         } footer: {
             if next == nil {
                 Text("In den nächsten fünf Tagen ist kein Arbeitstag. Wähle ein Datum unter „Einzeln entscheiden“.")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }
@@ -150,6 +152,7 @@ struct LeftoverSheet: View {
             }
         } header: {
             Text(LeftoverSheetText.header(count: tasks.count, minutes: neededMinutes))
+                .foregroundStyle(.secondaryText)
         }
     }
 

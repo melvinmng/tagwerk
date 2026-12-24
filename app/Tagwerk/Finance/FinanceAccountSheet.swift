@@ -27,7 +27,7 @@ struct FinanceAccountSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $name)
+                    TextField(form: "Name", text: $name)
                         .accessibilityIdentifier(AccessibilityID.Finance.accountName)
                     Picker("Art", selection: $kind) {
                         ForEach(FinanceAccountKind.allCases, id: \.self) { Text(FinanceText.kindName($0)).tag($0) }
@@ -52,7 +52,7 @@ struct FinanceAccountSheet: View {
                 }
 
                 Section {
-                    TextField("Notiz", text: $note, axis: .vertical)
+                    TextField(form: "Notiz", text: $note, axis: .vertical)
                         .lineLimit(1...4)
                         .accessibilityIdentifier(AccessibilityID.Finance.accountNote)
                 } footer: {

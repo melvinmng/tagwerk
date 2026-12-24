@@ -13,6 +13,7 @@ struct TaskListView: View {
     @State private var showsParkedShares = false
     @State private var clipboardMail: ClipboardMail?
     @State private var showsEmptyClipboard = false
+    @State private var readingAnchor = ListReadingAnchor<TaskFilter>()
     @State private var reschedulingItem: TaskItem?
     /// The task whose follow-up date is being moved ("Nachfassen" swipe action).
     @State private var movingFollowUp: TaskItem?
@@ -41,16 +42,35 @@ struct TaskListView: View {
         let waitingHints = model.waitingDetached
         let waitingCount = waitingTasks.count + waitingHints.count
         let waitingExpanded = environment.settings.waitingSectionExpanded
+        let lastRow: AnyHashable? = {
+            if waitingCount > 0 {
+                guard waitingExpanded else { return Self.waitingAnchor }
+                if let mark = waitingHints.last { return mark.taskKey }
+                return waitingTasks.last?.id
+            }
+            if let item = sections.last?.1.last { return item.id }
+            if let mark = followUpHints.last { return mark.taskKey }
+            return followUps.last?.id
+        }()
         NavigationStack(path: Bindable(environment).tasksPath) {
             ScrollViewReader { proxy in
             List(selection: $selection) {
                 if model.availableFilters.count > 2 {
-                    Picker("Filter", selection: $model.filter) {
-                        ForEach(model.availableFilters, id: \.self) { Text($0.title).tag($0) }
+                    Section {
+                        if typeSize.isAccessibilitySize {
+                            FormChoiceRow(title: "Quelle", selection: $model.filter, options: model.availableFilters,
+                                          name: { $0.title })
+                                .accessibilityIdentifier(AccessibilityID.Tasks.sourceFilter)
+                        } else {
+                            Picker("Filter", selection: $model.filter) {
+                                ForEach(model.availableFilters, id: \.self) { Text($0.title).tag($0) }
+                            }
+                            .pickerStyle(.segmented)
+                            .accessibilityIdentifier(AccessibilityID.Tasks.sourceFilter)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
                 }
 
                 if waitingCount > 0 && !isSelecting {
@@ -142,7 +162,8 @@ struct TaskListView: View {
                             row(item, section: section)
                         }
                     } header: {
-                        Text(section.title).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: section.title, style: .subheadline,
+                                          color: UIColor(Color.secondaryText), bold: true)
                     }
                 }
 
@@ -159,10 +180,12 @@ struct TaskListView: View {
                         WaitingSectionHeader(count: waitingCount, isExpanded: waitingExpanded) {
                             withAnimation { environment.settings.waitingSectionExpanded.toggle() }
                         }
+                        .modifier(ListReadingRow(scope: model.filter, rowID: Self.waitingAnchor, anchor: readingAnchor))
                         .id(Self.waitingAnchor)
                     }
                 }
             }
+            .modifier(KeepReadingPosition(scope: model.filter, anchor: readingAnchor, proxy: proxy, lastRow: lastRow))
             // Preserve the list's bottom margin unless a floating undo capsule needs extra clearance.
             .contentMargins(.bottom, environment.undo.notice == nil ? nil : undoClearance, for: .scrollContent)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
@@ -194,7 +217,9 @@ struct TaskListView: View {
             .safeAreaInset(edge: .bottom) { bottomBar }
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
+            .navigationBarTitleDisplayMode(.large)
             .opaqueNavigationBar()
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .navigationDestination(for: TasksDestination.self) { destination in
                 DestinationPage(destination: destination)
             }
@@ -302,32 +327,36 @@ struct TaskListView: View {
     private func detachedRow(_ mark: WaitingMarkValue) -> some View {
         DetachedWaitingRow(mark: mark, today: model.waitingToday, calendar: model.calendar,
                            onRemove: { environment.waiting.removeDetached(mark) })
+            .modifier(ListReadingRow(scope: model.filter, rowID: mark.taskKey, anchor: readingAnchor))
+            .id(mark.taskKey)
+    }
+
+    private func openOrSelect(_ item: TaskItem) {
+        guard !isSelecting else {
+            if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
+            return
+        }
+        openingTaskID = item.id
+        Task {
+            let containers = item.editableFields.contains(.container)
+                ? await model.containers(for: item.id.source) : []
+            guard openingTaskID == item.id else { return }
+            editingContainers = containers
+            editing = item
+        }
     }
 
     private func row(_ item: TaskItem, section: TaskSection, waitingLeads: Bool = false) -> some View {
         TaskRow(item: item, section: section, now: model.now(), calendar: model.calendar, isReadOnly: !isWritable(item),
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
-                waitingLeads: waitingLeads, waitingActions: waitingActions(for: item)) {
+                waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), onOpen: { openOrSelect(item) }) {
             if isWritable(item) { Task { await model.complete(item.id) } } else { showsOfflineInfo = true }
         }
+        .modifier(ListReadingRow(scope: model.filter, rowID: item.id, anchor: readingAnchor))
         .tag(item.id)
         .id(item.id)
         .listRowBackground(model.highlightedTaskID == item.id ? Color.accentColor.opacity(0.25) : nil)
-        .onTapGesture {
-            guard !isSelecting else {
-                if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
-                return
-            }
-            openingTaskID = item.id
-            Task {
-                let containers = item.editableFields.contains(.container)
-                    ? await model.containers(for: item.id.source) : []
-                guard openingTaskID == item.id else { return }
-                editingContainers = containers
-                editing = item
-            }
-        }
         .contextMenu {
             TaskContextMenu(item: item, actions: menuActions(for: item))
         }
@@ -342,9 +371,8 @@ struct TaskListView: View {
         .confirmationDialog("Nachfassen", isPresented: dialogBinding($movingFollowUp, for: item)) {
             WaitingMoveButtons(item: item)
         }
-        .confirmationDialog(WaitingModel.answerQuestion(for: item), isPresented: answerBinding(for: item),
-                            titleVisibility: .visible) {
-            WaitingAnswerButtons(task: item)
+        .sheet(isPresented: answerBinding(for: item)) {
+            WaitingAnswerSheet(task: item)
         }
         .confirmationDialog(Self.deleteQuestion(for: item), isPresented: dialogBinding($deleting, for: item),
                             titleVisibility: .visible) {

@@ -18,10 +18,12 @@ struct EventProbeAlternativesTextTests {
         calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
     }
 
-    private func capacity(busy: [Range<Int>] = []) -> DayCapacity {
-        TagwerkCore.capacity(CapacityInput(hours: WorkHours(startMinutes: 540, endMinutes: 1080), lunchStartMinutes: 720,
-                                           lunchMinutes: 60, bufferMinutes: 0, busyIntervals: busy, untimedPlannedMinutes: 0,
-                                           estimatedCount: 0))
+    private func capacity(freeMinutes: Int) -> DayCapacity {
+        let work = WorkHours(startMinutes: 540, endMinutes: 1020)
+        let busy = 540..<(1020 - freeMinutes)
+        return TagwerkCore.capacity(CapacityInput(hours: work, lunchStartMinutes: 720, lunchMinutes: 0,
+                                                  bufferMinutes: 0, busyIntervals: [busy], untimedPlannedMinutes: 0,
+                                                  estimatedCount: 0))
     }
 
     private func deadline(_ title: String, day: Int, hour: Int? = nil) -> ImportantDeadline {
@@ -35,9 +37,8 @@ struct EventProbeAlternativesTextTests {
             ProbeImpact.DisplacedBlock(
                 block: ProbeBlock(id: "b", taskKey: "t", title: "Bericht", range: 840..<900), overlapMinutes: 60)
         }
-        let busyBefore: [Range<Int>] = []
-        let before = capacity(busy: busyBefore)
-        let after = free.map { capacity(busy: [840..<(840 + (before.freeMinutes - $0.1))]) } ?? before
+        let before = capacity(freeMinutes: free?.0 ?? 480)
+        let after = capacity(freeMinutes: free?.1 ?? 480)
         let entry = ProbeImpact.Day(day: PlanDay(year: 2026, month: 12, day: day), before: before, after: after,
                                     displacedBlocks: displaced)
         let score = ProbeScore(newDeadlineRisks: risks.count, displacedBlockMinutes: blocks * 60, addedOverflowMinutes: overflow)
@@ -105,7 +106,10 @@ struct EventProbeAlternativesTextTests {
 
     @Test func freeTimeChange_namesBeforeAndAfter() {
         let changed = impact(free: (480, 420))
-        #expect(text.freeTimeChange(changed, on: PlanDay(year: 2026, month: 12, day: 17)) == "Frei an dem Tag 8 h → 7 h")
+        let day = PlanDay(year: 2026, month: 12, day: 17)
+        #expect(text.freeTimeChange(changed, on: day) == "Frei an dem Tag 8\u{00a0}h → 7\u{00a0}h")
+        let withMinutes = impact(free: (275, 45))
+        #expect(text.freeTimeChange(withMinutes, on: day) == "Frei an dem Tag 4\u{00a0}h\u{00a0}35 → 45\u{00a0}min")
         #expect(text.freeTimeChange(changed, on: PlanDay(year: 2026, month: 12, day: 1)) == nil)
     }
 

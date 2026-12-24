@@ -122,7 +122,8 @@ struct WeekView: View {
     /// An all-day event: the row of the day list without a time, "Ganztägig" as its detail.
     private func allDayRow(_ event: CalendarEvent, plan: DayPlan) -> some View {
         Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
-            TimelineLine(allDay: event, reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
+            TimelineLine(allDay: event, source: plan.copySources[event.id],
+                         reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
         }
         .foregroundStyle(.primary)
         .contextMenu { eventMenu(event, taskID: plan.links[event.id], deadline: nil) }
@@ -136,7 +137,7 @@ struct WeekView: View {
                 sheetEntry = .event(entry.event, taskID)
             }
         } else {
-            EventEntryRow(model: model, day: plan.day, event: entry.event, marks: marks, trips: entry.trips) {
+            EventEntryRow(model: model, plan: plan, event: entry.event, marks: marks, trips: entry.trips) {
                 sheetEntry = .event(entry.event, nil)
             }
             .contextMenu { eventMenu(entry.event, taskID: nil, deadline: entry.deadline) }

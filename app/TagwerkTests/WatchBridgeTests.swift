@@ -140,13 +140,18 @@ struct WatchBridgeTests {
         let bridge = makeBridge(session: session, executor: executor)
         // The task was completed or deleted on the phone; the watch still shows it.
         let created = try #require(await environment.taskList.create(TaskDraft(title: "Done on the phone", due: today(environment)), in: .local))
-        await environment.taskList.complete(created.id)
+        let completed = try #require(await environment.taskList.complete(created.id))
+        #expect(completed.id == created.id && completed.isCompleted)
+        let phoneOffer = environment.taskList.undoToken
         let (id, payload) = try data(.completeTask(key: created.id.key, version: created.version))
         #expect(await bridge.handle(payload) == .done)
-        #expect(environment.taskList.lastCompleted?.id == created.id)
+        // The notice may have timed out during the background reload. The watch must not create another one.
+        #expect(environment.taskList.undoToken == phoneOffer)
         await wait { !session.contexts.isEmpty }
         let sent = try #require(session.contexts.last.flatMap(WatchSnapshot.decode))
         #expect(sent.appliedActionIDs == [id])
+        #expect(await bridge.handle(try data(.undo(of: id)).1) == .done)
+        #expect(!environment.taskList.items.contains { $0.id == created.id })
         // A malformed key is ignored as well.
         let (_, junk) = try data(.completeTask(key: "no-source", version: "1"))
         #expect(await bridge.handle(junk) == .done)
@@ -165,6 +170,27 @@ struct WatchBridgeTests {
         #expect(await bridge.handle(undo) == .done)
         let reopened = try #require(environment.taskList.items.first { $0.id == created.id })
         #expect(!reopened.isCompleted)
+    }
+
+    @Test func undoAfterPhoneNoticeExpiresDuringTheWriteStillReopensTheTask() async throws {
+        let (environment, services) = try makeEnvironment()
+        let executor = WatchActionExecutor(environment: environment, services: services, loadTimeout: Self.loadTimeout)
+        let bridge = makeBridge(session: FakeWatchSession(), executor: executor)
+        let tasks = environment.taskList
+        let created = try #require(await tasks.create(TaskDraft(title: "Send report", due: today(environment)), in: .local))
+        // Replace the phone notice before complete() returns, independent of host load or a real timer.
+        let previous = tasks.onCompletionChanged
+        let undo = environment.undo
+        tasks.onCompletionChanged = { id, completed in
+            if completed { undo.show(.init(title: "Another action", action: {})) }
+            await previous?(id, completed)
+        }
+        let (actionID, payload) = try data(.completeTask(key: created.id.key, version: created.version))
+        #expect(await bridge.handle(payload) == .done)
+        #expect(!tasks.items.contains { $0.id == created.id })
+        #expect(tasks.lastCompleted == nil)
+        #expect(await bridge.handle(try data(.undo(of: actionID)).1) == .done)
+        #expect(tasks.items.contains { $0.id == created.id && !$0.isCompleted })
     }
 
     @Test func undoAfterApply_reopensTask_evenWhenAnotherTaskWasCompletedLast() async throws {

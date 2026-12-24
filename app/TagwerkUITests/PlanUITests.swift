@@ -100,6 +100,10 @@ final class PlanUITests: UITestCase {
         scrollTo(row)
         row.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
+        let address = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", "Ort", "Hauptstraße 5"
+        )).firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: Self.timeout), "The address must remain associated with its label")
         try Self.exportLayout(app, screen: "Planen › Termin")
         tapButton("Fertig")
         waitUntilGone(app.buttons["Fertig"].firstMatch)
@@ -152,7 +156,14 @@ final class PlanUITests: UITestCase {
         }
         app.buttons["Fahrzeit ändern …"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Fahrzeit"].waitForExistence(timeout: Self.timeout), "The page \"Fahrzeit\" does not open")
+        let automatic = app.buttons["Automatisch"].firstMatch
+        let fixed = app.buttons["Feste Dauer"].firstMatch
+        XCTAssertTrue(automatic.isSelected)
+        XCTAssertGreaterThanOrEqual(fixed.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Fahrzeit")
+        fixed.tap()
+        eventually("A fixed duration should replace automatic travel") { fixed.isSelected && !automatic.isSelected }
+        try Self.exportLayout(app, screen: "Planen › Feste Fahrzeit")
         app.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(app.navigationBars["Fahrzeit"])
     }

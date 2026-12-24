@@ -18,6 +18,14 @@ final class NowMarkerUITests: UITestCase {
         for _ in 0..<4 { dragPage(towardsTop: true) }
         waitUntilScreenIsStable()
         eventually("The grid did not scroll away from the current time") { (self.capsuleOfShownPage()?.frame.midY ?? 0) > half }
+        // The automatic layout correction on tab return must leave a manual position intact.
+        tab("Aufgaben")
+        waitFor("Neue Aufgabe")
+        tab("Planen")
+        waitFor("Nächster Tag")
+        waitUntilScreenIsStable()
+        XCTAssertGreaterThan(capsuleOfShownPage()?.frame.midY ?? 0, half,
+                             "Returning to the tab lost a manual scroll position")
         tapButton("Nächster Tag")
         waitForDayCaption("Morgen")
         tapButton("Heute")

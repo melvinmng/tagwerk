@@ -153,7 +153,7 @@ struct TaskListModelTests {
         let undoing = Task { await model.undoComplete() }
         await waitUntil { local.appliedEdits.count >= 2 }
         gate.open()
-        await completing.value
+        _ = await completing.value
         await undoing.value
 
         #expect(reported == [true, false])

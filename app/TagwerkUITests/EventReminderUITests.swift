@@ -61,8 +61,8 @@ final class EventReminderUITests: UITestCase {
         XCTAssertEqual(rowValue, "Keine", "A new appointment should show no reminder")
         let earlier = app.buttons["Beginn 15 Minuten früher"].firstMatch
         let later = app.buttons["Beginn 15 Minuten später"].firstMatch
-        XCTAssertGreaterThanOrEqual(earlier.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(later.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(earlier.frame.width, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(later.frame.height, Self.minimumTapTarget)
         XCTAssertFalse(earlier.frame.intersects(later.frame))
         try Self.exportLayout(app, screen: "Planen › Termindetails")
         reminderRow.tap()

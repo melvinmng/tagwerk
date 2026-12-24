@@ -13,6 +13,8 @@ struct SourceSelectionView: View {
 
     enum Source { case calendars, reminders, projects }
     var source: Source = .calendars
+    var reloading = false
+    var onReload: (() -> Void)?
 
     @State private var onlyActive = false
 
@@ -24,41 +26,36 @@ struct SourceSelectionView: View {
             if !available.isEmpty {
                 Section {
                     Text("\(active.count) von \(available.count) aktiv").font(.headline)
-                    Picker("Anzeige", selection: $onlyActive) {
-                        Text("Alle").tag(false)
-                        Text("Aktiv").tag(true)
-                    }.pickerStyle(.segmented)
+                    AdaptiveSegments(title: "Anzeige", selection: $onlyActive, options: [false, true]) {
+                        $0 ? Text("Aktiv") : Text("Alle")
+                    }
                     if onlyActive && active.isEmpty {
                         Button("Alle anzeigen") { onlyActive = false }
                     }
                 }
             }
             ForEach(onlyActive ? active : available) { item in
-                Button {
+                FormSelectionRow(title: Text(item.title), color: Color(hex: item.colorHex) ?? .accentColor,
+                                 isSelected: current.contains(item.id)) {
                     toggle(item.id)
-                } label: {
-                    HStack {
-                        Circle().fill(Color(hex: item.colorHex) ?? .accentColor).frame(width: 10, height: 10)
-                        Text(item.title).foregroundStyle(.primary)
-                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        Spacer()
-                        if current.contains(item.id) {
-                            Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
-                        }
-                    }
                 }
-                .accessibilityAddTraits(current.contains(item.id) ? .isSelected : [])
             }
             if !fixed.isEmpty {
                 Section {
                     ForEach(fixed) { item in
                         if let note = lockedIDs[item.id] {
-                            HStack {
-                                Circle().fill(.secondary.opacity(0.5)).frame(width: 10, height: 10)
-                                Text(item.title)
-                                Spacer()
-                                Text(note).font(.subheadline)
+                            HStack(spacing: 10) {
+                                Image(systemName: "lock.fill")
+                                    .font(.caption)
+                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                    .accessibilityHidden(true)
+                                AdaptiveValueRow {
+                                    Text(item.title).fixedSize(horizontal: false, vertical: true)
+                                } value: {
+                                    Text(note).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                                }
                             }
+                            .frame(minHeight: 44)
                             .foregroundStyle(.secondaryText)
                             .accessibilityElement(children: .combine)
                         }
@@ -86,12 +83,32 @@ struct SourceSelectionView: View {
         .navigationTitle(title)
     }
 
-    private func emptySource(_ title: LocalizedStringKey, symbol: String, detail: LocalizedStringResource) -> some View {
+    private func emptySource(_ title: LocalizedStringResource, symbol: String, detail: LocalizedStringResource) -> some View {
         ContentUnavailableView {
-            Label(title, systemImage: symbol)
+            VStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.largeTitle.weight(.medium))
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: String(localized: title), style: .title2, bold: true, alignment: .center)
+                    .accessibilityAddTraits(.isHeader)
+            }
         } description: {
             WrappingTextLabel(text: String(localized: detail), color: UIColor(Color.secondaryText), alignment: .center)
                 .frame(maxWidth: 420)
+        } actions: {
+            if let onReload {
+                if reloading {
+                    ProgressView("Projekte werden geladen …")
+                } else {
+                    Button(action: onReload) {
+                        Label("Erneut laden", systemImage: "arrow.clockwise")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 34)
+                    }
+                    .secondaryFormAction()
+                }
+            }
         }
     }
 
@@ -106,24 +123,40 @@ struct SourceSelectionView: View {
     }
 }
 
-struct CalendarSourcesView: View {
+/// A navigation destination can be created before the settings form reads EventKit.
+/// Observe the collection in the destination so even a direct link sees the loaded sources.
+struct DeviceSourcesView: View {
+    enum Kind { case calendars, deadlineCalendars, reminders }
+
     @Environment(AppEnvironment.self) private var environment
-    @Binding var calendars: [ListInfo]
+    let kind: Kind
+    @Binding var items: [ListInfo]
     @State private var adding = false
 
     var body: some View {
         @Bindable var settings = environment.settings
-        SourceSelectionView(title: "Kalender", items: calendars,
-                            defaultSelection: CalendarSelection.defaultSelected(calendars),
-                            selection: $settings.selectedCalendarIDs)
-            .toolbar {
-                if environment.gateway.calendarAccessState == .fullAccess {
-                    Button("Kalender hinzufügen", systemImage: "plus") { adding = true }
+        switch kind {
+        case .deadlineCalendars:
+            SourceSelectionView(title: "Deadline-Kalender", items: items, defaultSelection: [],
+                                selection: $settings.deadlineCalendarIDs)
+        case .reminders:
+            SourceSelectionView(title: "Erinnerungslisten", items: items, defaultSelection: Set(items.map(\.id)),
+                                selection: $settings.selectedReminderListIDs,
+                                lockedIDs: settings.shoppingListID.map { [$0: "Einkaufsliste"] } ?? [:],
+                                source: .reminders)
+        case .calendars:
+            SourceSelectionView(title: "Kalender", items: items,
+                                defaultSelection: CalendarSelection.defaultSelected(items),
+                                selection: $settings.selectedCalendarIDs)
+                .toolbar {
+                    if environment.gateway.calendarAccessState == .fullAccess {
+                        Button("Kalender hinzufügen", systemImage: "plus") { adding = true }
+                    }
                 }
-            }
-            .sheet(isPresented: $adding) {
-                CalendarCreationSheet { _ in calendars = environment.gateway.calendars() }
-            }
+                .sheet(isPresented: $adding) {
+                    CalendarCreationSheet { _ in items = environment.gateway.calendars() }
+                }
+        }
     }
 }
 
@@ -159,16 +192,14 @@ private struct AddCalendarSheet: View {
                     Text("Kalendername")
                         .font(.subheadline.weight(.medium))
                         .accessibilityHidden(true)
-                    TextField("Kalendername", text: $name, prompt: Text("z. B. Privat"))
+                    TextField("Kalendername", text: $name, prompt: Text("z. B. Privat").foregroundStyle(.secondaryText))
                         .accessibilityLabel("Kalendername")
                 }
                 if accounts.isEmpty {
                     Text("Keine Kalenderquelle verfügbar").foregroundStyle(.secondaryText)
                 } else {
-                    Picker("Konto", selection: $accountID) {
-                        ForEach(accounts) { account in
-                            Text(account.title).tag(Optional(account.id))
-                        }
+                    FormChoiceRow(title: "Konto", selection: $accountID, options: accounts.map { Optional($0.id) }) { id in
+                        accounts.first { $0.id == id }?.title ?? "–"
                     }
                 }
                 if let errorMessage { Text(errorMessage).foregroundStyle(.redText) }

@@ -15,7 +15,7 @@ struct TravelSettingsView: View {
         @Bindable var settings = environment.settings
         Form {
             Section {
-                Toggle("Fahrzeit berücksichtigen", isOn: $settings.travelTimeEnabled)
+                WrappingToggle("Fahrzeit berücksichtigen", isOn: $settings.travelTimeEnabled)
                 NavigationLink("Mehr dazu") { TravelInfoView() }
             } footer: {
                 WrappingTextLabel.footnote("Berechnet von Apple Karten. Tagwerk nutzt deinen Standort nicht.")
@@ -25,18 +25,16 @@ struct TravelSettingsView: View {
                     addressSection(address)
                 }
                 Section {
-                    Picker("Verkehrsmittel", selection: $settings.travelTransport) {
-                        ForEach(TravelTransport.allCases, id: \.self) { transport in
-                            Label(TravelText.name(transport), systemImage: TravelText.symbol(transport)).tag(transport)
-                        }
-                    }
-                    Toggle("Rückweg anzeigen", isOn: $settings.travelShowsReturn)
+                    FormChoiceRow(title: "Verkehrsmittel", selection: $settings.travelTransport, options: TravelTransport.allCases,
+                                  symbol: TravelText.symbol, name: TravelText.name)
+                    WrappingToggle("Rückweg anzeigen", isOn: $settings.travelShowsReturn)
                 } footer: {
                     WrappingTextLabel.footnote("Verkehrsmittel und Start lassen sich je Termin ändern.")
                 }
             }
         }
         .navigationTitle("Fahrzeit")
+        .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
         .onAppear {
             if address == nil {
@@ -75,7 +73,8 @@ struct TravelSettingsView: View {
         if editingAddress || environment.settings.homeAddress?.isEmpty != false {
             Section {
                 HStack {
-                    TextField("Straße, Ort", text: $model.query)
+                    TextField("Straße, Ort", text: $model.query, prompt: Text("Straße, Ort").foregroundStyle(.secondaryText))
+                        .frame(minHeight: 44)
                         .textContentType(.fullStreetAddress)
                         .submitLabel(.search)
                         .focused($addressFocused)
@@ -89,7 +88,7 @@ struct TravelSettingsView: View {
                             searchTask?.cancel()
                             model.cancelSearch()
                         } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText)
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText).minimumTapTarget()
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Suche leeren")

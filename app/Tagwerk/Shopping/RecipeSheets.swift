@@ -94,29 +94,16 @@ struct RecipeConsentView: View {
     let onDecline: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                WrappingTextLabel(text: String(localized: "Um ein Rezept zu lesen oder zu übersetzen, sendet Tagwerk den Rezepttext oder die Fotos und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
-                DisclosurePoint("paperplane", "**Gesendet wird:** der Rezepttext oder die Fotos und die Kategorienamen, oder der Text einer Notiz, die du ausdrücklich als Quelle wählst. Bei einem Link nur der gelesene Text der Seite, nicht die Adresse. Beim Übersetzen der Text der einen Rezept-Notiz, ohne Anhänge.")
-                DisclosurePoint("eye.slash", "**Nicht gesendet werden:** deine Einkaufsliste, Mengen auf der Liste, Aufgaben, Termine, andere Notizen, Daten aus Health. Eine Notiz mit Zutaten und Zubereitung liest Tagwerk auf dem iPhone, und private Notizen stehen nie zur Auswahl.")
-                DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ verlässt nichts das iPhone. Auch ein Link wird erst dann geladen.")
-                ConsentFollowUpPoint()
-                WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
-                VStack(spacing: 10) {
-                    Button(action: onAgree) {
-                        Text("Einverstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
-                    }
-                    .primaryFormAction()
-                    .controlSize(.large)
-                    Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
-                }
-                .padding(.top, 4)
-            }
-            .frame(maxWidth: 620, alignment: .leading)
-            .padding()
+        ConsentPage(title: "Rezepte mit ChatGPT",
+                    agreeTitle: "Einverstanden",
+                    onAgree: onAgree, onDecline: onDecline) {
+            WrappingTextLabel(text: String(localized: "Um ein Rezept zu lesen oder zu übersetzen, sendet Tagwerk den Rezepttext oder die Fotos und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
+            DisclosurePoint("paperplane", "**Gesendet wird:** der Rezepttext oder die Fotos und die Kategorienamen, oder der Text einer Notiz, die du ausdrücklich als Quelle wählst. Bei einem Link nur der gelesene Text der Seite, nicht die Adresse. Beim Übersetzen der Text der einen Rezept-Notiz, ohne Anhänge.")
+            DisclosurePoint("eye.slash", "**Nicht gesendet werden:** deine Einkaufsliste, Mengen auf der Liste, Aufgaben, Termine, andere Notizen, Daten aus Health. Eine Notiz mit Zutaten und Zubereitung liest Tagwerk auf dem iPhone, und private Notizen stehen nie zur Auswahl.")
+            DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ verlässt nichts das iPhone. Auch ein Link wird erst dann geladen.")
+            ConsentFollowUpPoint()
+            WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
         }
-        .interactiveDismissDisabled()
-        .modifier(UITestAppearance())
     }
 }
 
@@ -228,7 +215,7 @@ struct RecipeInputView: View {
 
     private var sources: [Source] { choice != nil || purpose == .shopping ? Source.allCases : [.text, .photo, .link] }
 
-    /// The source is set already (shared item, recipe note): only the buttons stay.
+    /// A shared item or recipe note already determines the source.
     private var hasPresetSource: Bool { !RecipeInputRules.showsSourceInput(hasStart: start != nil, hasChoice: choice != nil) }
 
     private var purposeButtons: [RecipeInputRules.PurposeButton] {
@@ -263,17 +250,14 @@ struct RecipeInputView: View {
                 presetSourceSection
             } else {
                 Section {
-                    Picker("Quelle", selection: $source) {
-                        ForEach(sources) { source in
-                            switch source {
-                            case .text: Text("Text").tag(source)
-                            case .photo: Text("Foto").tag(source)
-                            case .link: Text("Link").tag(source)
-                            case .note: Text("Notiz").tag(source)
-                            }
+                    AdaptiveSegments(title: "Quelle", selection: $source, options: sources) {
+                        switch $0 {
+                        case .text: Text("Text")
+                        case .photo: Text("Foto")
+                        case .link: Text("Link")
+                        case .note: Text("Notiz")
                         }
                     }
-                    .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }
@@ -345,9 +329,15 @@ struct RecipeInputView: View {
                 .listRowInsets(EdgeInsets())
             } else {
                 Button { tapRead(purpose) } label: {
-                    Text("Rezept holen").fontWeight(.semibold).frame(maxWidth: .infinity)
+                    Text("Rezept holen")
+                        .fontWeight(.semibold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                 }
+                .primaryFormAction()
                 .disabled(!canRead || reading != nil)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
         } footer: {
             // Without a line there is no footer at all: an empty stack would be an element without a description for VoiceOver.
@@ -383,16 +373,34 @@ struct RecipeInputView: View {
         }
     }
 
-    /// The line that names the source when it is set already: a shared link, text or photos, or a recipe note.
+    /// Preview only content already on this device. A shared link is never fetched just to draw the sheet.
     private var presetSourceSection: some View {
         Section {
-            HStack(spacing: 12) {
-                Image(systemName: presetSourceSymbol)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: presetSourceSymbol)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: presetSourceText, style: .subheadline, bold: true)
+                }
+                if source == .text, !recipeText.isEmpty {
+                    WrappingTextLabel(text: RecipeInputRules.sharedTextPreview(recipeText),
+                                      identifier: AccessibilityID.Shopping.recipeExcerpt)
+                        .privacySensitive()
+                } else if source == .photo, !photos.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), alignment: .leading)], alignment: .leading) {
+                        ForEach(photos) { photo in
+                            Image(uiImage: photo.image).resizable().scaledToFill()
+                                .frame(width: 68, height: 76)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                    .privacySensitive()
                     .accessibilityHidden(true)
-                WrappingTextLabel(text: presetSourceText)
+                }
             }
+            .padding(.vertical, 4)
         }
     }
 
@@ -516,7 +524,7 @@ struct RecipeInputView: View {
 
     private var linkSection: some View {
         Section {
-            TextField("https://…", text: $linkText)
+            TextField(form: "https://…", text: $linkText)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)

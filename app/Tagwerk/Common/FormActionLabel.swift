@@ -21,7 +21,9 @@ struct FormActionLabel: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 22, height: 22)
                 .frame(width: 26)
                 .foregroundStyle(destructive ? Color.redText : tint)
                 .accessibilityHidden(true)
@@ -38,6 +40,7 @@ extension View {
     /// A fixed corner radius keeps the ends clear of a second line at larger Dynamic Type sizes.
     func primaryFormAction() -> some View {
         buttonStyle(.borderedProminent)
+            .foregroundStyle(Color(.systemBackground))
             .buttonBorderShape(.roundedRectangle(radius: 13))
             .multilineTextAlignment(.center)
     }

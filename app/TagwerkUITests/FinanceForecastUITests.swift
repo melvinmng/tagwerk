@@ -20,6 +20,9 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         let wealth = app.staticTexts[AccessibilityID.Finance.netWorth]
         scrollTo(wealth, maxSwipes: 12)
         XCTAssertTrue(wealth.exists, "The net worth did not show below the forecast summary")
+        XCTAssertLessThan(free.frame.maxY, wealth.frame.minY)
+        let balances = app.buttons[AccessibilityID.Finance.balances].firstMatch
+        XCTAssertTrue(isClearOfBars(balances), "The first action for the accounts is below the fold")
     }
 
     func testRecurringTotalsUseMonthlyEquivalents() {
@@ -36,6 +39,11 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         let chart = element("financeForecast.chart")
         XCTAssertTrue(chart.waitForExistence(timeout: Self.timeout), "The chart is missing")
         XCTAssertTrue(chart.label.contains("Tiefster Monat"), "The chart has no textual summary")
+        let margin = text(beginningWith: "Spanne der Schätzung (")
+        XCTAssertTrue(margin.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(margin.label.contains("±") && margin.label.contains("%"))
+        XCTAssertGreaterThanOrEqual(margin.frame.minY, chart.frame.maxY)
+        XCTAssertLessThanOrEqual(margin.frame.maxY, app.staticTexts["Einmalposten"].firstMatch.frame.minY)
         let table = app.switches["financeForecast.showTable"]
         flip(table)
         let first = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "financeForecast.month.")).firstMatch
@@ -92,7 +100,16 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         add.tap()
         let title = app.textFields["financeRecurring.title"]
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        let adjustment = app.textFields["financeRecurring.adjustment"]
+        XCTAssertTrue(adjustment.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(adjustment.label, "Jährliche Anpassung")
         try AuditAllowlist.audit(app, screen: "Finanzen › Neuer Posten", for: [.textClipped])
+        XCTAssertEqual(app.buttons["Art"].firstMatch.value as? String, "Fixkosten")
+        let cadence = app.buttons["Rhythmus"].firstMatch
+        XCTAssertEqual(cadence.value as? String, "Monatlich")
+        cadence.tap()
+        onScreen(label: "Alle 3 Monate").tap()
+        eventually("The selected cadence is missing") { cadence.value as? String == "Alle 3 Monate" }
         title.tap()
         title.typeText("Versicherung")
         let amount = app.textFields["financeRecurring.amount"]
@@ -109,6 +126,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         saved.tap()
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, "Versicherung")
+        XCTAssertEqual(cadence.value as? String, "Alle 3 Monate")
     }
 
     func testForecastAudit() throws {
@@ -138,7 +156,7 @@ final class FinanceForecastLargeTextUITests: FinanceForecastUITestCase {
         let save = app.buttons["financeGoal.save"]
         let cancel = app.buttons["financeGoal.cancel"]
         XCTAssertTrue(save.isHittable && save.isEnabled && cancel.isHittable)
-        XCTAssertGreaterThanOrEqual(save.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(save.frame.height, Self.minimumTapTarget)
         XCTAssertFalse(save.frame.intersects(cancel.frame))
         try AuditAllowlist.audit(app, screen: "AX5/dark Finanzen › Sparziel ändern", for: [.textClipped])
         cancel.tap()

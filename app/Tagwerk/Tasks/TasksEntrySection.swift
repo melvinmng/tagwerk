@@ -57,13 +57,15 @@ struct TasksEntrySection: View {
     var plugins = false
     var body: some View {
         if plugins {
-            Section("Alltag") {
+            Section {
                 tiles {
                     Button { environment.routines.openStart() } label: { entryLabel(symbol: "sunrise", title: "Tagesstart", tint: .orangeText) }
                     Button { environment.routines.openEvening() } label: { entryLabel(symbol: "moon", title: "Tagesabschluss", tint: .accentColor) }
                 }
+            } header: {
+                Text("Alltag").foregroundStyle(.secondaryText)
             }
-            Section("Organisation") {
+            Section {
                 tiles {
                     notesRow
                     Button {
@@ -76,8 +78,10 @@ struct TasksEntrySection: View {
                     financeRow
                 }
                 if case .suggestion = entryState { shoppingRow }
+            } header: {
+                Text("Organisation").foregroundStyle(.secondaryText)
             }
-            Section("Persönlich") {
+            Section {
                 tiles {
                     friendsRow
                     Button {
@@ -86,6 +90,8 @@ struct TasksEntrySection: View {
                     } label: { entryLabel(symbol: "book.closed", title: "Journal", tint: .probeText) }
                     bibleStudyRow
                 }
+            } header: {
+                Text("Persönlich").foregroundStyle(.secondaryText)
             }
         } else {
             Section { projectProgressRow }

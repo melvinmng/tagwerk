@@ -30,7 +30,7 @@ final class FriendsLargeTextUITests: FriendsUITestCase {
         openContactSheet()
         let kind = app.buttons[AccessibilityID.Friends.contactKind].firstMatch
         XCTAssertTrue(kind.waitForExistence(timeout: Self.timeout), "The large text layout must offer the full contact kind menu")
-        XCTAssertGreaterThanOrEqual(kind.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(kind.frame.height, Self.minimumTapTarget)
         try audit("Kontakt festhalten")
     }
 

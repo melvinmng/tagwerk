@@ -20,7 +20,12 @@ enum EventProbeText {
     /// "1 Frist gefährdet · 1 Block verdrängt · 50 min weniger frei", or "Passt ohne Folgen." Lost free time alone is no
     /// consequence: a draft in a free stretch fits.
     static func summary(_ impact: ProbeImpact) -> String {
-        guard impact.hasConsequences else { return String(localized: "Passt ohne Folgen.") }
+        summaryParts(impact).joined(separator: " · ")
+    }
+
+    /// Keep each consequence independent so accessibility sizes can show one fact at a time.
+    static func summaryParts(_ impact: ProbeImpact) -> [String] {
+        guard impact.hasConsequences else { return [String(localized: "Passt ohne Folgen.")] }
         var parts: [String] = []
         let risks = impact.deadlineRisks.count
         if risks > 0 { parts.append(risks == 1 ? String(localized: "1 Frist gefährdet") : String(localized: "\(risks) Fristen gefährdet")) }
@@ -32,7 +37,7 @@ enum EventProbeText {
         if overflow > 0 { parts.append(String(localized: "\(CapacityText.duration(overflow)) zu viel ohne Uhrzeit")) }
         let lost = impact.score.lostFreeMinutes
         if lost > 0 { parts.append(String(localized: "\(CapacityText.duration(lost)) weniger frei")) }
-        return parts.joined(separator: " · ")
+        return parts
     }
 
     /// The same result as one sentence for VoiceOver and the announcement after every computation: durations in words.

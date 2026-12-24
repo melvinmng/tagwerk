@@ -3,20 +3,39 @@ import SwiftUI
 /// "↪ Unerledigtes verschieben · 3 Aufgaben ›": the row in the capacity card of today and in the evening wrap-up. It
 /// only opens the sheet; nothing changes by looking at it.
 struct LeftoverLine: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let count: Int
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: "arrowshape.turn.up.right").foregroundStyle(Color.accentColor)
-                // Wraps instead of being cut at accessibility text sizes.
-                WrappingTextLabel(text: LeftoverSheetText.lineTitle(count: count), style: .subheadline)
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Unerledigtes verschieben")
+                            .font(.subheadline.weight(.semibold))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            Text(LeftoverSheetText.countLabel(count))
+                                .font(.caption)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        }
+                        .foregroundStyle(.secondaryText)
+                    }
+                } else {
+                    HStack(spacing: 10) {
+                        Image(systemName: "arrowshape.turn.up.right").foregroundStyle(Color.accentColor)
+                        WrappingTextLabel(text: LeftoverSheetText.lineTitle(count: count), style: .subheadline)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
+                    }
+                }
             }
-            // At least the 44 pt of a touch target (the audit measured 18 pt).
-            .frame(minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

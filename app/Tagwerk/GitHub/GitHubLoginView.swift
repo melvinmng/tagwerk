@@ -18,7 +18,19 @@ struct GitHubLoginView: View {
         Group {
             switch model.phase {
             case .idle:
-                loginButton
+                VStack(alignment: .leading, spacing: 12) {
+                    Label {
+                        WrappingTextLabel(text: String(localized: "Issues und Projekte"), style: .headline, bold: true)
+                    } icon: {
+                        Image(systemName: "rectangle.3.group").foregroundStyle(Color.accentColor)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .accessibilityHidden(true)
+                    }
+                    WrappingTextLabel(text: String(localized: "Du erhältst einen Code, den du auf github.com bestätigst. Danach kannst du deine Projekte auswählen."),
+                                      style: .subheadline, color: UIColor(Color.secondaryText))
+                    loginButton
+                }
+                .padding(.vertical, 4)
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
                 loginButton
@@ -59,10 +71,16 @@ struct GitHubLoginView: View {
     @ViewBuilder
     private func codeView(_ code: DeviceCode) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Gib diesen Code auf GitHub ein:").font(.subheadline)
-            Text(code.userCode)
+            WrappingTextLabel(text: String(localized: "Gib diesen Code auf GitHub ein:"), style: .subheadline)
+            Text(verbatim: code.userCode)
                 .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .lineLimit(1).minimumScaleFactor(0.55)
                 .textSelection(.enabled)
+                .speechSpellsOutCharacters()
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 14))
             if copied {
                 Label("Code kopiert", systemImage: "checkmark.circle")
                 Text("Auf GitHub einfügen und bestätigen.")
@@ -70,13 +88,18 @@ struct GitHubLoginView: View {
                     Text("Link konnte nicht geöffnet werden. Öffne diese Adresse im Browser.")
                     Text(verbatim: code.verificationURL.absoluteString).textSelection(.enabled)
                 }
-                Button("GitHub erneut öffnen") { open(code) }.buttonStyle(.bordered)
+                Button("GitHub erneut öffnen") { open(code) }.secondaryFormAction()
                 HStack {
                     ProgressView()
                     Text("Warte auf Bestätigung …").foregroundStyle(.secondaryText)
                 }
             } else {
-                Button("Code kopieren und GitHub öffnen") { open(code) }.buttonStyle(.borderedProminent)
+                Button { open(code) } label: {
+                    Text("Code kopieren und GitHub öffnen").fontWeight(.semibold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                }
+                .primaryFormAction()
             }
             Button("Abbrechen", role: .cancel) { model.cancel() }
                 .buttonStyle(.borderless)

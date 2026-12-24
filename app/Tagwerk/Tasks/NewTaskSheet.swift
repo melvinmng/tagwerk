@@ -2,7 +2,7 @@ import GitHubKit
 import SwiftUI
 import TagwerkCore
 
-/// Creates a local task or a reminder.
+/// Creates a local task, reminder or GitHub issue.
 struct NewTaskSheet: View {
     let model: TaskListModel
     /// Called after the task was created (the thoughts note counts it as derived).
@@ -78,7 +78,12 @@ struct NewTaskSheet: View {
 
     private var gitHub: GitHubTaskProvider? { model.provider(for: .github) as? GitHubTaskProvider }
 
-    private var targets: [TaskSource] { Self.availableTargets(in: model) }
+    /// A project may preselect a source before the list of writable sources finishes loading.
+    /// Keep that selection visible without offering it again after a switch away.
+    private var targets: [TaskSource] {
+        let available = Self.availableTargets(in: model)
+        return available.contains(target) ? available : available + [target]
+    }
 
     /// People offered for the chosen repository: the signed-in user first, also while loading or after a failed load.
     private var assigneeCandidates: [String] {
@@ -126,6 +131,7 @@ struct NewTaskSheet: View {
                         Label(remindersError, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
                     } footer: {
                         Text("Die Aufgabe ist angelegt. Die Erinnerungen kannst du im Editor setzen.")
+                            .foregroundStyle(.secondaryText)
                     }
                 } else if let saveError {
                     Section {
@@ -133,38 +139,52 @@ struct NewTaskSheet: View {
                     }
                 }
                 if targets.count > 1 {
-                    Picker("Anlegen als", selection: $target) {
-                        ForEach(targets, id: \.self) { source in
-                            Text(label(for: source)).tag(source)
-                        }
+                    AdaptiveSegments(title: "Anlegen als", selection: $target, options: targets) {
+                        Text(label(for: $0))
                     }
-                    .pickerStyle(.segmented)
                 }
 
                 Section {
                     if hasPrefilledTitle {
-                        TextField("Titel", text: $title, axis: .vertical)
+                        TextField(form: "Titel", text: $title, axis: .vertical)
+                            .accessibilityLabel("Titel")
+                            .accessibilityIdentifier(AccessibilityID.Tasks.sharedTitle)
                             .lineLimit(1...4)
                             .keyboardDoneButton()
                     } else {
-                        TextField("Titel", text: $title)
+                        TextField(form: "Titel", text: $title)
                     }
                     if target != .github {
-                        TextField("Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                        TextField(form: "Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
                     }
                 }
 
                 if target == .github {
                     Section {
                         if let repository, gitHubError == nil, !editingAssignment {
+                            let people = assigneesChosen ? selectedAssignees : [gitHub?.login].compactMap { $0 }
+                            let details = selectedProjects.map(\.title) + [startStatus].compactMap { $0 } + people
                             Button { editingAssignment = true } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Label(repository, systemImage: "pencil").font(.headline)
-                                    let people = assigneesChosen ? selectedAssignees : [gitHub?.login].compactMap { $0 }
-                                    let details = selectedProjects.map(\.title) + [startStatus].compactMap { $0 } + people
-                                    Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondaryText)
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        WrappingTextLabel(text: repository, style: .headline)
+                                        if !details.isEmpty {
+                                            WrappingTextLabel(text: details.joined(separator: " · "), style: .subheadline,
+                                                              color: UIColor(Color.secondaryText))
+                                        }
+                                    }
+                                    Image(systemName: "pencil")
+                                        .foregroundStyle(.tint)
+                                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                        .accessibilityHidden(true)
                                 }
-                            }.buttonStyle(.borderless)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(repository)
+                            .accessibilityValue(details.formatted(.list(type: .and)))
+                            .accessibilityHint("Zuordnung bearbeiten")
                             .accessibilityIdentifier("task.github.assignment")
                         } else {
                             RepositoryChoiceRow(repositories: catalog?.repositories ?? [], selection: $repository, isLoading: isLoadingCatalog)
@@ -186,9 +206,9 @@ struct NewTaskSheet: View {
                         }
                     } footer: {
                         if let gitHubError {
-                            Text(gitHubError)
+                            Text(gitHubError).foregroundStyle(.secondaryText)
                         } else {
-                            Text(gitHubFooter)
+                            Text(gitHubFooter).foregroundStyle(.secondaryText)
                         }
                     }
                     .task(id: target) { await loadCatalog() }
@@ -209,11 +229,8 @@ struct NewTaskSheet: View {
                 }
 
                 if target == .reminders, !reminderLists.isEmpty {
-                    Picker("Liste", selection: $listID) {
-                        Text("Standard").tag(String?.none)
-                        ForEach(reminderLists, id: \.id) { list in
-                            Text(list.name).tag(Optional(list.id))
-                        }
+                    FormChoiceRow(title: "Liste", selection: $listID, options: [nil] + reminderLists.map { Optional($0.id) }) { id in
+                        reminderLists.first { $0.id == id }?.name ?? String(localized: "Standard")
                     }
                 }
 
@@ -231,6 +248,7 @@ struct NewTaskSheet: View {
                 } footer: {
                     if target == .reminders, recurrence != nil {
                         Text("Wird als Regel in Erinnerungen gespeichert und ist dort ebenfalls sichtbar.")
+                            .foregroundStyle(.secondaryText)
                     } else if target == .local, recurrence != nil {
                         Text("Nur in Tagwerk. Beim Abhaken rückt die Aufgabe auf den nächsten Termin.")
                     }
@@ -241,7 +259,7 @@ struct NewTaskSheet: View {
                 }
                 if target == .github {
                     Section {
-                        TextField("Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                        TextField(form: "Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
                     }
                 }
             }
@@ -349,7 +367,10 @@ struct NewTaskSheet: View {
                                       ? String(localized: "Eigene Erinnerungen werden in der Erinnerungen-App gespeichert. Ruhezeiten gelten dafür nicht.") : nil,
                                   quietContext: quietContext(reminders))
         } label: {
-            LabeledContent("Erinnerungen", value: reminders.list.rowSummary(subject: .task, calendar: model.calendar))
+            LabeledContent("Erinnerungen") {
+                Text(verbatim: reminders.list.rowSummary(subject: .task, calendar: model.calendar))
+                    .foregroundStyle(.secondaryText)
+            }
         }
     }
 }
@@ -468,12 +489,8 @@ struct PriorityPicker: View {
     var choices: [Priority?] = [nil] + Priority.allCases.map { $0 }
 
     var body: some View {
-        Picker(selection: $priority) {
-            ForEach(choices, id: \.self) { value in
-                Text(value?.label ?? "Keine").tag(value)
-            }
-        } label: {
-            WrappingTextLabel(text: String(localized: "Priorität")).fixedSize(horizontal: false, vertical: true)
+        FormChoiceRow(title: "Priorität", selection: $priority, options: choices) { priority in
+            priority?.label ?? String(localized: "Keine")
         }
     }
 }

@@ -69,7 +69,9 @@ public enum NoteHTMLRenderer {
     public enum ColorScheme: Sendable { case system, light, dark }
 
     /// The complete page: CSP, style sheet and the body. `textScale` follows the user's text size (1 is the default).
-    public static func page(body: String, colorScheme: ColorScheme = .system, textScale: Double = 1) -> String {
+    public static func page(body: String, colorScheme: ColorScheme = .system, textScale: Double = 1,
+                            locale: Locale = .current) -> String {
+        let language = locale.language.languageCode?.identifier ?? "und"
         let scale = min(max(textScale, 0.5), 4)
         let scheme: String = switch colorScheme {
         case .system: "light dark"
@@ -78,7 +80,7 @@ public enum NoteHTMLRenderer {
         }
         return """
         <!DOCTYPE html>
-        <html><head><meta charset="utf-8">
+        <html lang="\(HTMLSanitizer.escapeAttribute(language))"><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
@@ -88,8 +90,9 @@ public enum NoteHTMLRenderer {
         html { -webkit-text-size-adjust: 100%; }
         body { margin: 0; padding: 4px 18px 24px; color: var(--text); background: transparent; word-wrap: break-word;
                font: \(String(format: "%.2f", 17 * scale))px/1.45 -apple-system, system-ui, sans-serif; }
-        h1, h2, h3, h4, h5, h6 { line-height: 1.2; margin: 1.1em 0 .4em; }
-        h1 { font-size: 1.41em; font-weight: 700; } h2 { font-size: 1em; font-weight: 600; }
+        h1, h2, h3, h4, h5, h6 { line-height: 1.2; margin: 1.1em 0 .4em; -webkit-hyphens: auto; hyphens: auto; }
+        body > :is(h1, h2, h3, h4, h5, h6):first-child { margin-top: .25em; }
+        h1 { font-size: min(1.41em, 1em + 7px); font-weight: 700; } h2 { font-size: 1em; font-weight: 600; }
         h3, h4, h5, h6 { font-size: 1em; font-weight: 600; }
         p { margin: .5em 0; }
         ul, ol { padding-left: 1.4em; margin: .4em 0; }
@@ -103,8 +106,10 @@ public enum NoteHTMLRenderer {
         a.e.block { display: block; }
         a.e.tail { display: block; min-height: 50vh; }
         a.img { display: inline-block; max-width: 100%; }
-        a.img.paper { display: block; }
-        a.img.paper img { width: 100%; background: #fff; border: 1px solid var(--line); box-sizing: border-box; }
+        /* Let the attachment link receive the long press instead of WebKit dragging the image or selecting a nearby line. */
+        a.img.paper { display: block; -webkit-user-select: none; -webkit-user-drag: none; }
+        a.img.paper img { display: block; width: 100%; background: #fff; border: 1px solid var(--line); box-sizing: border-box;
+                          pointer-events: none; -webkit-user-drag: none; }
         a.task-box { display: inline-flex; min-width:44px; min-height:44px; align-items: center; justify-content: center;
                      vertical-align: top; margin: calc((1.45em - 44px) / 2) calc(.4em + (1.1em - 44px) / 2) calc((1.45em - 44px) / 2) calc((1.1em - 44px) / 2); }
         a.task-box .box { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 1.1em; height: 1.1em;

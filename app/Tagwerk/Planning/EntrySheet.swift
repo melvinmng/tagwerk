@@ -114,7 +114,7 @@ struct EntrySheet: View {
                     change(event, to: range.lowerBound..<max(range.lowerBound + 15, range.upperBound + step))
                 }
             } footer: {
-                if let reason = lockReason(event) { Text(reason) }
+                if let reason = lockReason(event) { Text(reason).foregroundStyle(.secondaryText) }
             }
         }
 
@@ -128,13 +128,14 @@ struct EntrySheet: View {
         }
 
         Section {
-            Picker("Zählt als", selection: Binding(get: { event.isBusy }, set: { busy in setAvailability(event, free: !busy) })) {
-                Text("Belegt").tag(true)
-                Text("Frei").tag(false)
+            AdaptiveSegments(title: "Zählt als",
+                             selection: Binding(get: { event.isBusy }, set: { busy in setAvailability(event, free: !busy) }),
+                             options: [true, false]) {
+                $0 ? Text("Belegt") : Text("Frei")
             }
-            .pickerStyle(.segmented)
         } footer: {
             Text("„Frei“ gilt nur in Tagwerk: Der Termin bleibt im Kalender, zählt aber nicht zur belegten Zeit.")
+                .foregroundStyle(.secondaryText)
         }
 
         deadlineSection(event)
@@ -147,9 +148,9 @@ struct EntrySheet: View {
             preparationTargetSection(event)
         }
 
-        Section("Aufgabe") {
+        Section {
             if let task = model.linkedTask(eventID: event.id) {
-                LabeledContent(task.title, value: originText(event))
+                LabeledContent(task.title) { Text(verbatim: originText(event)).foregroundStyle(.secondaryText) }
                 if let progress = model.sessionProgress[task.id] {
                     // Mockup FS1: planned time against the effort.
                     Text("\(CapacityText.duration(progress.blocked)) von \(CapacityText.duration(progress.estimate)) eingeplant")
@@ -166,6 +167,8 @@ struct EntrySheet: View {
             } else {
                 NavigationLink("Mit Aufgabe verknüpfen …") { TaskLinkPicker(model: model, eventID: event.id) { dismiss() } }
             }
+        } header: {
+            Text("Aufgabe").foregroundStyle(.secondaryText)
         }
 
         if !event.mergedCalendarIDs.isEmpty {
@@ -175,9 +178,10 @@ struct EntrySheet: View {
                     dismiss()
                 }
             } header: {
-                Text("In \(event.mergedCalendarIDs.count + 1) Kalendern")
+                Text("In \(event.mergedCalendarIDs.count + 1) Kalendern").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Zusammengefasst auf deinen Wunsch; gezeigt wird die Kopie mit den meisten Angaben.")
+                    .foregroundStyle(.secondaryText)
             }
         }
 
@@ -353,10 +357,11 @@ struct EntrySheet: View {
                 .tint(.red)
             }
         } header: {
-            Text("Deadline")
+            Text("Deadline").foregroundStyle(.secondaryText)
         } footer: {
             if !model.isInDeadlineCalendar(event) {
                 Text("Gilt nur in Tagwerk. Der Kalender „\(calendarName)“ bleibt unverändert.")
+                    .foregroundStyle(.secondaryText)
             }
         }
         .seriesMarkQuestion(isPresented: $askingMarkSeries, event: event, model: model)
@@ -376,7 +381,7 @@ struct EntrySheet: View {
     /// For an ordinary event: the deadline it prepares for, or "Zu Deadline zuordnen …".
     @ViewBuilder
     private func preparationTargetSection(_ event: CalendarEvent) -> some View {
-        Section("Vorbereitung") {
+        Section {
             if let target = model.preparationTarget(forEventID: event.id) ?? model.deadlineMarks.preparationTarget(for: event) {
                 let text = DeadlineText(calendar: model.calendar)
                 Label(text.preparationMark(target, today: model.today), systemImage: "link")
@@ -394,6 +399,8 @@ struct EntrySheet: View {
             } else {
                 NavigationLink("Zu Deadline zuordnen …") { DeadlinePicker(event: event, model: model) {} }
             }
+        } header: {
+            Text("Vorbereitung").foregroundStyle(.secondaryText)
         }
     }
 
@@ -454,7 +461,7 @@ struct EntrySheet: View {
             ValueStepper("Dauer", value: lunchDuration(range, on: day), in: 15...max(15, 24 * 60 - range.lowerBound), step: 15,
                          kind: .durationMinutes, unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
         } footer: {
-            Text("Änderungen gelten nur für diesen Tag.")
+            Text("Änderungen gelten nur für diesen Tag.").foregroundStyle(.secondaryText)
         }
         Section {
             if model.hasOwnLunch(on: day) {
@@ -508,7 +515,8 @@ struct EntrySheet: View {
             Image(systemName: increasing ? "plus" : "minus")
                 .font(.body.weight(.medium))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(width: 44, height: 44)
+                // Medium sheets scale the content slightly. Keep a full 44 pt hit area on screen.
+                .frame(width: 48, height: 48)
                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
                 .contentShape(Rectangle())
         }
@@ -590,7 +598,10 @@ struct EntrySheet: View {
             Button {
                 Task { await model.duplicateBlock(event); dismiss() }
             } label: {
-                LabeledContent("Duplizieren", value: "\(DateText.time(minutes: target.lowerBound, calendar: model.calendar)) · \(CapacityText.duration(target.count))")
+                LabeledContent("Duplizieren") {
+                    Text(verbatim: "\(DateText.time(minutes: target.lowerBound, calendar: model.calendar)) · \(CapacityText.duration(target.count))")
+                        .foregroundStyle(.secondaryText)
+                }
             }
         } else {
             LabeledContent("Duplizieren", value: String(localized: "kein freier Platz mehr"))
@@ -633,8 +644,10 @@ struct TaskLinkPicker: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .searchable(text: $search, prompt: "Aufgabe suchen")
+        .adaptiveListSearch(text: $search, prompt: Text("Aufgabe suchen"))
         .navigationTitle("Aufgabe wählen")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
     }
 
     private var filtered: [TaskItem] {

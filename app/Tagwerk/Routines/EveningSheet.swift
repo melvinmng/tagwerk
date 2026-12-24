@@ -39,12 +39,12 @@ struct EveningSheet: View {
                                detail: String(localized: "Schlafzeit \(DateText.time(minutes: model.settings.bedtimeMinutes, calendar: model.calendar))"))
                 Section {
                     if let review {
-                        LabeledContent("Aufgaben erledigt", value: String(localized: "\(review.tasksDone) von \(review.tasksTotal)"))
+                        reviewRow("Aufgaben erledigt", done: review.tasksDone, total: review.tasksTotal)
                         if let habits = review.habits {
-                            LabeledContent("Gewohnheiten", value: String(localized: "\(habits.done) von \(habits.total)"))
+                            reviewRow("Gewohnheiten", done: habits.done, total: habits.total)
                         }
                         if let focus = review.focus {
-                            LabeledContent("★ Fokus", value: String(localized: "\(focus.done) von \(focus.total)"))
+                            reviewRow("★ Fokus", done: focus.done, total: focus.total)
                         }
                     } else {
                         ProgressView()
@@ -59,8 +59,14 @@ struct EveningSheet: View {
 
                 Section {
                     if items.isEmpty {
-                        WrappingTextLabel(text: String(localized: "Punkte in den Einstellungen anlegen"),
-                                          color: UIColor(Color.secondaryText))
+                        NavigationLink {
+                            RoutineSettingsView()
+                                .opaqueNavigationBar()
+                                .undoCapsuleHost(.sheet)
+                        } label: {
+                            FormActionLabel("Checkliste einrichten", systemImage: "checklist")
+                        }
+                        .accessibilityIdentifier("evening.setupChecklist")
                     } else {
                         let done = items.filter { value.checkedItemIDs.contains($0.id) }.count
                         VStack(alignment: .leading, spacing: 8) {
@@ -146,7 +152,14 @@ struct EveningSheet: View {
             .opaqueNavigationBar()
             .navigationTitle("Tagesabschluss")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Abschließen") { note.flush(); model.finishEvening(day) } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    RoutineFinishButton {
+                        note.flush()
+                        model.finishEvening(day)
+                    }
+                }
+            }
             .task {
                 // The local numbers show at once; the closed GitHub issues follow when GitHub answered.
                 let local = await model.dayReview(day)
@@ -168,6 +181,19 @@ struct EveningSheet: View {
                 LeftoverSheet(planning: model.planning, taskList: model.taskList) { report in leftoverReport = report }
             }
         }
+    }
+
+    private func reviewRow(_ title: LocalizedStringResource, done: Int, total: Int) -> some View {
+        let count = String(localized: "\(done) von \(total)")
+        return AdaptiveValueRow {
+            WrappingTextLabel(text: String(localized: title))
+        } value: {
+            WrappingTextLabel(text: count, color: UIColor(Color.secondaryText), compact: true, digitWeight: .medium)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(count)
     }
 
     /// "Unerledigt von heute": the way to move what is left, and after a bulk action its result with "Rückgängig". Only for
@@ -286,7 +312,7 @@ struct RoutinesSection: View {
     let day: PlanDay
 
     var body: some View {
-        PairedActionLayout {
+        ActionGridLayout {
             routine("Tagesstart", symbol: "sun.max", detail: model.captureStartDetail(day)) { model.openStart(day) }
             routine("Tagesabschluss", symbol: "bed.double", detail: model.captureEveningDetail(day)) { model.openEvening(day) }
         }

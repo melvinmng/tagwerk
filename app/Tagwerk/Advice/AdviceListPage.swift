@@ -44,12 +44,12 @@ struct AdviceListPage: View {
                 }
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: typeSize.isAccessibilitySize ? Text("Karten suchen") : Text("Titel, Abschnitt oder Quelle"))
-        .toolbarBackground(.visible, for: .navigationBar)
         .overlay {
             if matches.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }
+        .adaptiveListSearch(text: $query, prompt: Text("Titel, Abschnitt oder Quelle"), shortPrompt: true)
+        .opaqueNavigationBar()
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .navigationTitle(Text("Alle \(model.deck.count) Karten"))
         .navigationBarTitleDisplayMode(.inline)
     }

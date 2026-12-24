@@ -126,7 +126,7 @@ struct EventProbeSheet: View {
 
     private var inputSections: some View {
         Section {
-            TextField("Titel", text: Bindable(model).draft.title)
+            TextField(form: "Titel", text: Bindable(model).draft.title)
                 .accessibilityIdentifier(AccessibilityID.EventProbe.title)
                 .id(AccessibilityID.EventProbe.title)
             Toggle("Ganztägig", isOn: allDay).accessibilityIdentifier(AccessibilityID.EventProbe.allDay)
@@ -140,11 +140,11 @@ struct EventProbeSheet: View {
                              unit: "min", buttonStep: 15, display: { CapacityText.duration($0) })
                     .accessibilityIdentifier(AccessibilityID.EventProbe.duration)
             }
-            TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventProbe.location)
+            TextField(form: "Ort", text: location).accessibilityIdentifier(AccessibilityID.EventProbe.location)
             travelRow
         } footer: {
             if case .editing = model.phase {
-                Text("Mit einem Titel rechnet die Probe, was der Termin kostet.")
+                Text("Mit einem Titel rechnet die Probe, was der Termin kostet.").foregroundStyle(.secondaryText)
             }
         }
     }

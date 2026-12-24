@@ -144,7 +144,7 @@ struct OrphanedMarkRow: View {
             }
             WrappingTextLabel(text: text.orphan(orphan, calendarName: model.calendarTitle(orphan.calendarID)),
                               style: .footnote, color: UIColor(Color.secondaryText))
-            PairedActionLayout {
+            ActionGridLayout {
                 Button {
                     if orphan.candidate != nil {
                         Task { await model.adoptCandidate(orphan) }
@@ -188,7 +188,7 @@ private struct MarkReassignSheet: View {
                 Section {
                     WrappingTextLabel(text: orphan.title, style: .headline, identifier: "deadline.original")
                 } header: {
-                    Text("Bisherige Deadline")
+                    Text("Bisherige Deadline").foregroundStyle(.secondaryText)
                 }
                 Section {
                     if items.isEmpty {
@@ -203,12 +203,12 @@ private struct MarkReassignSheet: View {
                             .foregroundStyle(.primary)
                     }
                 } header: {
-                    Text("Neuer Termin")
+                    Text("Neuer Termin").foregroundStyle(.secondaryText)
                 }
             }
             .opaqueNavigationBar()
             .scrollDismissesKeyboard(.interactively)
-            .searchable(text: $search, prompt: "Termin suchen")
+            .adaptiveListSearch(text: $search, prompt: Text("Termin suchen"))
             .navigationTitle("Termin wählen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
@@ -326,11 +326,17 @@ struct PreparationSection: View {
                     }
                 }
             }
-            NavigationLink("Termin zuordnen …") { EventLinkPicker(deadline: deadline, model: model) }
+            NavigationLink {
+                EventLinkPicker(deadline: deadline, model: model)
+            } label: {
+                FormActionLabel("Termin zuordnen", systemImage: "link.badge.plus")
+            }
         } header: {
             Text(DeadlineText(calendar: model.calendar).preparation(summary) ?? String(localized: "Zugeordnete Termine"))
+                .foregroundStyle(.secondaryText)
         } footer: {
             Text("Die Termine bleiben in ihren Kalendern und zählen wie bisher als belegte Zeit.")
+                .foregroundStyle(.secondaryText)
         }
     }
 }
@@ -406,9 +412,10 @@ struct EventLinkPicker: View {
             if items.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }
         .scrollDismissesKeyboard(.interactively)
-        .searchable(text: $search, prompt: "Termin suchen")
+        .adaptiveListSearch(text: $search, prompt: Text("Termin suchen"))
         .navigationTitle("Termin wählen")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .task(id: model.days) { refreshChoices() }
         .confirmationDialog(askingSeries.map { String(localized: "„\($0.title)“ wiederholt sich") } ?? "",
                             isPresented: Binding(get: { askingSeries != nil }, set: { if !$0 { askingSeries = nil } }),
@@ -474,6 +481,8 @@ struct DeadlinePicker: View {
             if deadlines.isEmpty { Text("Keine Deadline nach diesem Termin").foregroundStyle(.secondaryText) }
         }
         .navigationTitle("Deadline wählen")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .task(id: model.days) { deadlines = model.linkableDeadlines(for: event) }
         .confirmationDialog(String(localized: "„\(event.title)“ wiederholt sich"),
                             isPresented: Binding(get: { askingSeries != nil }, set: { if !$0 { askingSeries = nil } }),

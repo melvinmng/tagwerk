@@ -185,7 +185,7 @@ private struct EventProposalFields: View {
         switch editor.kind {
         case .createEvent, .updateEvent:
             Section {
-                TextField("Titel", text: $editor.title, axis: .vertical)
+                TextField(form: "Titel", text: $editor.title, axis: .vertical)
                     .lineLimit(1...4)
                     .keyboardDoneButton()
                     .accessibilityIdentifier("proposal.title")
@@ -205,12 +205,12 @@ private struct EventProposalFields: View {
                 WrappingTextLabel.footnote("Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier.")
             }
             Section {
-                TextField("Ort", text: $editor.location, axis: .vertical)
+                TextField(form: "Ort", text: $editor.location, axis: .vertical)
                     .lineLimit(1...3)
                     .keyboardDoneButton()
-                TextField("Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
+                TextField(form: "Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
             } footer: {
-                if isUpdate { Text("Felder, die du nicht änderst, bleiben unverändert.") }
+                if isUpdate { Text("Felder, die du nicht änderst, bleiben unverändert.").foregroundStyle(.secondaryText) }
             }
         case .timeBlock:
             Section {

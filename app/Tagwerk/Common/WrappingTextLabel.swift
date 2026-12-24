@@ -40,16 +40,13 @@ struct WrappingTextLabel: UIViewRepresentable {
         label.textColor = color
         label.accessibilityIdentifier = identifier
         label.accessibilityLabel = spokenText
-        // The UI test override lives in SwiftUI's environment. UIKit normally inherits the system size.
-        if let size = UITestMode.dynamicTypeSize {
-            let category = UIContentSizeCategory(size)
+        // The host can override the system size for just this view, including in an extension.
+        let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
+        if label.traitCollection.preferredContentSizeCategory != category {
             label.traitOverrides.preferredContentSizeCategory = category
-            label.font = .preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+            label.font = font(compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
         } else {
-            label.font = .preferredFont(forTextStyle: style, compatibleWith: label.traitCollection)
-        }
-        if let digitWeight {
-            label.font = .monospacedDigitSystemFont(ofSize: label.font.pointSize, weight: digitWeight)
+            label.font = font(compatibleWith: label.traitCollection)
         }
         guard let descriptor = label.font.fontDescriptor.withSymbolicTraits(.traitBold) else { return }
         let emphasis = UIFont(descriptor: descriptor, size: 0)
@@ -61,6 +58,15 @@ struct WrappingTextLabel: UIViewRepresentable {
             }
             label.attributedText = NSAttributedString(paragraph)
         }
+    }
+
+    /// Keep the text style's scaling curve when using tabular figures for times and amounts.
+    func font(compatibleWith traits: UITraitCollection) -> UIFont {
+        guard let digitWeight else { return .preferredFont(forTextStyle: style, compatibleWith: traits) }
+        let standard = UITraitCollection(preferredContentSizeCategory: .large)
+        let size = UIFont.preferredFont(forTextStyle: style, compatibleWith: standard).pointSize
+        let digits = UIFont.monospacedDigitSystemFont(ofSize: size, weight: digitWeight)
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: digits, compatibleWith: traits)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {

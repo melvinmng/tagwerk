@@ -61,6 +61,15 @@ struct EventProbeTextTests {
         #expect(ProbeTimeline.visibleMinutes(0..<1440, in: window) == window)
     }
 
+    @Test func hatchingStartsAtTheVisibleEdgeAndLeavesGapsBetweenTripsClear() {
+        let frames = ProbeTimeline.overlapRects(visible: 780..<900, drafts: [880..<960, 730..<800, 800..<830, 600..<700],
+                                                size: CGSize(width: 132, height: 118), hourHeight: 60)
+        #expect(frames == [CGRect(x: 0, y: 0, width: 132, height: 50), CGRect(x: 0, y: 100, width: 132, height: 18)])
+        let pastEdge = ProbeTimeline.overlapRects(visible: 780..<900, drafts: [899..<920],
+                                                  size: CGSize(width: 132, height: 118), hourHeight: 60)
+        #expect(pastEdge.isEmpty)
+    }
+
     // MARK: Summary
 
     @Test func summary_withoutConsequences_saysItFits() {
@@ -73,7 +82,12 @@ struct EventProbeTextTests {
         let block = ProbeBlock(id: "b", taskKey: "t", title: "Pretest", range: 840..<900)
         var dayImpact = ProbeImpact.Day(day: day, before: capacity(), after: capacity(busy: [840..<900]))
         dayImpact.displacedBlocks = [.init(block: block, overlapMinutes: 60)]
-        let text = EventProbeText.summary(impact(score: score, consequences: true, days: [dayImpact], risks: [risk("Klausur")]))
+        let result = impact(score: score, consequences: true, days: [dayImpact], risks: [risk("Klausur")])
+        let text = EventProbeText.summary(result)
+        let parts = EventProbeText.summaryParts(result)
+        #expect(parts.count == 4)
+        #expect(parts.first == "1 Frist gefährdet")
+        #expect(parts.joined(separator: " · ") == text)
         #expect(text.contains("1 Frist gefährdet"))
         #expect(text.contains("1 Block verdrängt"))
         #expect(text.contains("2 Termine überschnitten"))

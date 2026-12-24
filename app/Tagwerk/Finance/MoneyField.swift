@@ -11,6 +11,7 @@ struct MoneyField: View {
     var allowsNegative = false
     /// What an empty field shows; "0,00" without a value.
     var prompt: String?
+    var showsCurrencyWithPrompt = true
     var identifier: String
     var locale: Locale = .current
 
@@ -73,7 +74,7 @@ struct MoneyField: View {
 
     private var field: some View {
         HStack(spacing: 4) {
-            TextField(text: $text, prompt: Text(verbatim: prompt ?? "0,00")) { title }
+            TextField(text: $text, prompt: Text(verbatim: prompt ?? "0,00").foregroundStyle(.secondaryText)) { title }
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
@@ -81,7 +82,9 @@ struct MoneyField: View {
                 .focused($isFocused)
                 .keyboardDoneButton(focus: $isFocused)
                 .accessibilityIdentifier(identifier)
-            Text(verbatim: "€").foregroundStyle(.secondaryText).accessibilityHidden(true)
+            if showsCurrencyWithPrompt || isFocused || !text.isEmpty {
+                Text(verbatim: "€").foregroundStyle(.secondaryText).accessibilityHidden(true)
+            }
         }
     }
 

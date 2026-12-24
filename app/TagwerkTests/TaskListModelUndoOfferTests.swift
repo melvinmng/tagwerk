@@ -31,7 +31,8 @@ struct TaskListModelUndoOfferTests {
         #expect(model.lastCompleted == nil)
 
         gate.open()
-        await completion.value
+        let written = await completion.value
+        #expect(written?.id == id)
         #expect(model.lastCompleted?.id == id)
         #expect(model.undoToken == offers[0].token)
         #expect(!model.items.contains { $0.id == id })
@@ -47,8 +48,9 @@ struct TaskListModelUndoOfferTests {
         model.onUndoWithdrawn = { withdrawn.append($0) }
         model.onCompletionFailed = { failed.append($0) }
 
-        await model.complete(id)
+        let result = await model.complete(id)
 
+        #expect(result == nil)
         #expect(model.items.contains { $0.id == id })
         #expect(model.lastCompleted == nil)
         #expect(withdrawn == offers.map(\.token))
@@ -69,7 +71,7 @@ struct TaskListModelUndoOfferTests {
         #expect(provider.appliedEdits.count == 1)
 
         gate.open()
-        await completion.value
+        _ = await completion.value
         await undo.value
 
         #expect(provider.appliedEdits.count == 2)
@@ -98,8 +100,9 @@ struct TaskListModelUndoOfferTests {
         await gate.waitUntilEntered()
         model.expireUndo(token: offers[0].token)
         gate.open()
-        await completion.value
+        let written = await completion.value
 
+        #expect(written?.id == id && written?.isCompleted == true)
         #expect(model.lastCompleted == nil)
         #expect(!model.items.contains { $0.id == id })
     }

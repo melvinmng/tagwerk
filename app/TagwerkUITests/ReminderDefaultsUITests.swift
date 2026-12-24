@@ -6,7 +6,7 @@ class ReminderDefaultsScreensCase: UITestCase {
     /// Settings › Standard-Erinnerungen, reached over the settings search with a keyword of the page (so the keyword is covered too).
     func openReminderDefaults(file: StaticString = #filePath, line: UInt = #line) {
         tab("Einstellungen", file: file, line: line)
-        let field = app.searchFields.firstMatch
+        let field = adaptiveListSearchField
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field", file: file, line: line)
         field.tap()
         field.typeText("Zeitblöcke\n")

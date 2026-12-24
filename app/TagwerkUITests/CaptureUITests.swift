@@ -4,8 +4,9 @@ final class CaptureUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] {
-        let large = name.contains("NutrientCard") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
-        return Self.morningClockArguments + large
+        let large = name.contains("NutrientCard") || name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        let history = name.contains("WeightAndBodyFat") ? ["-TagwerkUITestWeightHistory"] : []
+        return Self.morningClockArguments + large + history
     }
 
     /// The budget line of the day head, one element: "Noch etwa 1.480 Kilokalorien: Ziel 2.300, plus 260 aktiv, minus etwa 1.340 gegessen".
@@ -76,6 +77,19 @@ final class CaptureUITests: UITestCase {
         eventually("The water value did not return to \(before)") { waterValue == before }
     }
 
+    func testLargeTextDrinkSheetShowsTheFullAmount() throws {
+        tab("Erfassen")
+        let drink = app.buttons["Trinken"].firstMatch
+        scrollClearOfTabBar(drink).tap()
+        let add = app.buttons["250 ml hinzufügen"].firstMatch
+        scrollTo(add)
+        XCTAssertTrue(add.isHittable && add.isEnabled)
+        XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(add.frame.minX, 0)
+        XCTAssertLessThanOrEqual(add.frame.maxX, app.frame.width)
+        try AuditAllowlist.audit(app, screen: "AX3/dark Erfassen › Trinken", for: [.textClipped, .contrast])
+    }
+
     /// Deleting a drink in the sheet "Trinken" shows the capsule inside the sheet (it covers the capsule of the tab), and "Rückgängig"
     /// brings the entry back. The demo data holds two drinks of the day.
     func testDrinkSheet_deleteOffersUndoInsideTheSheet() throws {
@@ -85,6 +99,10 @@ final class CaptureUITests: UITestCase {
         let rows = app.buttons.matching(NSPredicate(format: "label MATCHES %@", #"[0-9]{1,2}[:.][0-9]{2}, [0-9]+ ml"#))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: Self.timeout), "The drinks are not listed in the sheet")
         let before = rows.count
+        let add = app.buttons["250 ml hinzufügen"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
+        XCTAssertGreaterThanOrEqual(add.frame.width, app.frame.width * 0.6)
+        XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Erfassen › Trinken")
         XCTAssertGreaterThan(before, 0)
         rows.firstMatch.swipeLeft()
@@ -185,22 +203,34 @@ final class CaptureUITests: UITestCase {
         let toggle = app.buttons["nutrientCard.toggle"].firstMatch
         dragUpUntilHittable(toggle)
         guard toggle.exists && toggle.isHittable else { return XCTFail("Missing nutrient disclosure") }
-        let target = app.frame.height * 0.32
-        for _ in 0..<2 where abs(toggle.frame.midY - target) > 40 {
-            dragPageSlowly(by: target - toggle.frame.midY)
-            waitUntilScreenIsStable()
-        }
         let initialLabel = toggle.label
         XCTAssertTrue(["Mehr", "Weniger"].contains(initialLabel))
         let alternate = initialLabel == "Mehr" ? "Weniger" : "Mehr"
         let carbs = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Kohlenhydrate'")).firstMatch
         for label in [initialLabel, alternate] {
             eventually("Nutrient card did not reach \(label)") { toggle.exists && toggle.label == label }
+            let target = app.frame.height * 0.32
+            for _ in 0..<2 where abs(toggle.frame.midY - target) > 40 {
+                dragPageSlowly(by: target - toggle.frame.midY)
+                waitUntilScreenIsStable()
+            }
             waitUntilScreenIsStable()
             XCTAssertTrue(isClearOfBars(toggle))
-            XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(toggle.frame.height, Self.minimumTapTarget)
             XCTAssertTrue(carbs.exists && carbs.isHittable)
             try AuditAllowlist.audit(app, screen: "Erfassen › Nährwertkarte › \(label)", for: [.textClipped])
+            // The audit can leave the list on either side of the card. Search back as far as the quick
+            // actions before scanning forward again. Neighbouring days can have off-screen copies.
+            if !toggle.exists {
+                let quickActions = app.buttons.matching(identifier: AccessibilityID.Capture.quickWeight)
+                for _ in 0..<20 {
+                    if toggle.exists || quickActions.allElementsBoundByIndex.contains(where: { $0.isHittable }) { break }
+                    dragPage(towardsTop: true, inUpperHalf: true)
+                    waitUntilScreenIsStable()
+                }
+            }
+            dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Nutrient disclosure")
+            XCTAssertEqual(toggle.label, label)
             toggle.tap()
         }
         eventually("Nutrient disclosure did not return to its initial state") { toggle.label == initialLabel }
@@ -229,7 +259,7 @@ final class CaptureUITests: UITestCase {
         try openWeightHistory(fromEmptyReview: true)
         let add = app.buttons["trend.firstWeight"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
-        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Erfassen › Gewicht › Erste Messung")
         add.tap()
         XCTAssertTrue(app.buttons[AccessibilityID.Capture.weightSave].firstMatch.waitForExistence(timeout: Self.timeout))
@@ -261,7 +291,28 @@ final class CaptureUITests: UITestCase {
         let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Letzte Messung vom'")).firstMatch
         XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["trend.firstWeight"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.Trend.weightChart].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Kennzahlen"].exists)
         try Self.exportLayout(app, screen: "Erfassen › Gewicht › Einzelmessung")
+    }
+
+    func testWeightAndBodyFatKeepTheirOwnChartAndUnit() throws {
+        tab("Erfassen")
+        captureButton("Verlauf und Ziele").tap()
+        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout))
+        let weight = app.descendants(matching: .any)[AccessibilityID.Trend.weightRow].firstMatch
+        scrollTo(weight)
+        weight.tap()
+        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
+        let chart = app.descendants(matching: .any)[AccessibilityID.Trend.weightChart].firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(chart.label, "Gewicht")
+        let bodyFat = app.descendants(matching: .any)[AccessibilityID.Trend.bodyFatChart].firstMatch
+        scrollTo(bodyFat)
+        XCTAssertEqual(bodyFat.label, "Körperfett")
+        XCTAssertTrue((bodyFat.value as? String)?.contains("%") == true)
+        XCTAssertGreaterThan(bodyFat.frame.minY, chart.frame.maxY)
+        try AuditAllowlist.audit(app, screen: "Erfassen › Gewicht und Körperfett", for: [.textClipped])
     }
 
     private func openWeightHistory(fromEmptyReview: Bool) throws {

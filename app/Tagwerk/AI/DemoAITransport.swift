@@ -94,10 +94,16 @@ final class DemoAITransport: AIHTTPTransport {
                     event(["type": "response.completed", "response": [:]])]
         }
         let arguments = #"{"title":"Demo-Aufgabe","due":null,"priority":"P3","minutes":30,"notes":null,"source":"local","repository":null,"project_ids":null,"assignees":null}"#
-        return [event(["type": "response.output_text.delta", "delta": "Ich schlage vor, dafür eine Aufgabe anzulegen."]),
-                event(["type": "response.output_item.done", "item": ["type": "function_call", "call_id": "demo-\(UUID().uuidString)",
-                                                                    "name": "create_task", "arguments": arguments]]),
-                event(["type": "response.completed", "response": [:]])]
+        let batch = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestTwoProposals")
+        let message = batch ? "Ich schlage zwei Aufgaben vor." : "Ich schlage vor, dafür eine Aufgabe anzulegen."
+        var events = [event(["type": "response.output_text.delta", "delta": message])]
+        let tasks = batch ? [arguments, arguments.replacingOccurrences(of: "Demo-Aufgabe", with: "Termin abstimmen")] : [arguments]
+        for task in tasks {
+            events.append(event(["type": "response.output_item.done", "item": ["type": "function_call",
+                                "call_id": "demo-\(UUID().uuidString)", "name": "create_task", "arguments": task]]))
+        }
+        events.append(event(["type": "response.completed", "response": [:]]))
+        return events
     }
 
     /// A schema-valid plan for the tasks and days in the request. The first answer contains one block

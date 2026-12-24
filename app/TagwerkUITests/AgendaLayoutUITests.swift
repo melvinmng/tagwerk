@@ -45,7 +45,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         let month = app.buttons["Monatsansicht ›"].firstMatch
         XCTAssertTrue(month.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Heute"].firstMatch.isHittable)
-        XCTAssertGreaterThanOrEqual(month.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(month.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Datum wählen")
         month.tap()
         XCTAssertTrue(app.buttons["planning.assistant.month"].firstMatch.waitForExistence(timeout: Self.timeout))
@@ -61,7 +61,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
             (scopes.frame.maxY, drawer.exists ? drawer.frame.minY : tabs.frame.minY)
         }) else { return }
         XCTAssertTrue(event.label.contains("Ganztägig"))
-        XCTAssertGreaterThanOrEqual(event.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(event.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Monatsdetails")
         event.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout))
@@ -85,8 +85,17 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
                 return
             }
             waitUntilScreenIsStable()
+            if !prefix.isEmpty {
+                let scopes = ["Tag", "Woche", "Monat"].map { app.buttons[$0].firstMatch }
+                XCTAssertTrue(scopes.allSatisfy { $0.isHittable && $0.frame.height >= 44 && $0.frame.width >= 44 })
+                XCTAssertEqual(scopes.filter { $0.isSelected }.map { $0.label }, [label])
+                for (left, right) in zip(scopes, scopes.dropFirst()) {
+                    XCTAssertLessThanOrEqual(left.frame.maxX, right.frame.minX)
+                    XCTAssertEqual(left.frame.midY, right.frame.midY, accuracy: 1)
+                }
+            }
             XCTAssertEqual(control.label, "\(label) mit KI planen")
-            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, Self.minimumTapTarget)
             try AuditAllowlist.audit(app, screen: "\(prefix)Planen › \(label)", for: [.textClipped])
         }
     }

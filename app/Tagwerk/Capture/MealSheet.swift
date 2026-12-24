@@ -125,7 +125,6 @@ struct MealSheet: View {
                 }
             }
         }
-        .modifier(UITestAppearance())
     }
 
     // MARK: Input
@@ -142,12 +141,16 @@ struct MealSheet: View {
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                         : AnyLayout(HStackLayout(spacing: 8))
                     layout {
-                        TextField(photo == nil ? "Was hast du gegessen?" : "Hinweis, z. B. „halbe Portion“", text: $text, axis: .vertical)
-                            .focused($textFocused)
-                            .keyboardDoneButton(focus: $textFocused)
-                            .lineLimit(1...4)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .disabled(phase == .estimating)
+                        let prompt: LocalizedStringResource = photo == nil
+                            ? "Was hast du gegessen?" : "Hinweis, z. B. „halbe Portion“"
+                        WrappingFieldPrompt(prompt, isEmpty: text.isEmpty) {
+                            TextField("", text: $text, axis: .vertical)
+                                .focused($textFocused)
+                                .keyboardDoneButton(focus: $textFocused)
+                                .lineLimit(1...4)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .disabled(phase == .estimating)
+                        }
                         HStack(spacing: 6) {
                             if isSignedIn || typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                             if environment.settings.voiceInputEnabled, let voice, phase != .estimating {
@@ -186,6 +189,7 @@ struct MealSheet: View {
             } footer: {
                 if photo != nil {
                     Text("Das Foto wird verkleinert und ohne Ortsangabe gesendet und nicht in Tagwerk gespeichert.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
 
@@ -259,11 +263,9 @@ struct MealSheet: View {
     @ViewBuilder
     private var listSections: some View {
         Section {
-            Picker("Quelle", selection: $listMode) {
-                Text("Zuletzt").tag(ListMode.recent)
-                Text("Meine Lebensmittel").tag(ListMode.foods)
+            AdaptiveSegments(title: "Quelle", selection: $listMode, options: ListMode.allCases) {
+                $0 == .recent ? Text("Zuletzt") : Text("Meine Lebensmittel")
             }
-            .pickerStyle(.segmented)
             .labelsHidden()
             .accessibilityIdentifier("meal.listMode")
         }
@@ -318,9 +320,9 @@ struct MealSheet: View {
                 }
             }
         } header: {
-            Text("Zuletzt und häufig")
+            Text("Zuletzt und häufig").foregroundStyle(.secondaryText)
             if !suggestions.isEmpty {
-                Text("Tippe zum Anpassen auf die Zeile. „Jetzt“ speichert sofort.")
+                Text("Tippe zum Anpassen auf die Zeile. „Jetzt“ speichert sofort.").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -330,11 +332,11 @@ struct MealSheet: View {
     private var editForm: some View {
         Form {
             Section {
-                TextField("Name der Mahlzeit", text: $draft.title)
+                TextField(form: "Name der Mahlzeit", text: $draft.title)
                 Picker("Mahlzeit", selection: $draft.kind) {
                     ForEach(MealKind.allCases, id: \.self) { Text($0.displayName).tag($0) }
                 }
-                DatePicker("Zeit", selection: $draft.date, in: ...Date())
+                DatePicker("Zeit", selection: $draft.date, in: ...model.currentDate)
             }
 
             if draft.isManualSingle {
@@ -404,9 +406,10 @@ struct MealSheet: View {
             numberRow("Fett", unit: "g", value: $draft.manualFat)
             furtherNutrients
         } header: {
-            Text("Werte")
+            Text("Werte").foregroundStyle(.secondaryText)
         } footer: {
             Text("Nur Kalorien sind nötig. Leere Felder sind unbekannt und werden nicht nach Health geschrieben.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -465,7 +468,7 @@ struct MealSheet: View {
                 Text(further.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondaryText)
             }
         } header: {
-            Text(draft.origin == .estimated ? "Schätzung von ChatGPT" : "Werte")
+            Text(draft.origin == .estimated ? "Schätzung von ChatGPT" : "Werte").foregroundStyle(.secondaryText)
         }
     }
 
@@ -524,9 +527,10 @@ struct MealSheet: View {
                                                                     protein: 0, carbs: 0, fat: 0))
             }
         } header: {
-            Text("Posten")
+            Text("Posten").foregroundStyle(.secondaryText)
         } footer: {
             Text("Schätzung, keine Messung. Passe Mengen und Werte an, bevor du sicherst. Tippe auf einen Posten, um seine Werte zu ändern; wische, um ihn zu entfernen.")
+                .foregroundStyle(.secondaryText)
         }
         .disabled(followUp.isSending)
     }
@@ -850,8 +854,12 @@ struct MealItemEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $name)
-                    TextField("Menge, z. B. „2 Stück“", text: $amount)
+                    WrappingFieldPrompt("Name", isEmpty: name.isEmpty) {
+                        TextField("", text: $name)
+                    }
+                    WrappingFieldPrompt("Menge, z. B. „2 Stück“", isEmpty: amount.isEmpty) {
+                        TextField("", text: $amount)
+                    }
                 }
                 Section {
                     row("Kalorien", "kcal", $kcal)
@@ -875,6 +883,7 @@ struct MealItemEditor: View {
                     }
                 } footer: {
                     Text("Werte je Menge ×1. Eigene Werte gelten als genau und stehen ohne „~“. Ein leeres Feld ist unbekannt, nicht 0.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -917,7 +926,7 @@ struct DecimalField: View {
     }
 
     var body: some View {
-        TextField("–", text: $text)
+        TextField(form: "–", text: $text)
             .keyboardType(.decimalPad)
             .keyboardDoneButton()
             .multilineTextAlignment(.trailing)

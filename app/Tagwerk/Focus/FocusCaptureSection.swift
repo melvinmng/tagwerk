@@ -34,10 +34,12 @@ struct FocusCaptureSection: View {
             NavigationLink {
                 FocusCollectionView()
             } label: {
-                LabeledContent("Sammlung", value: FocusTimerText.collectionSummary(summary))
+                LabeledContent("Sammlung") {
+                    Text(verbatim: FocusTimerText.collectionSummary(summary)).foregroundStyle(.secondaryText)
+                }
             }
         } header: {
-            Text("Fokus-Timer")
+            Text("Fokus-Timer").foregroundStyle(.secondaryText)
         }
     }
 

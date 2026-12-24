@@ -13,6 +13,8 @@ struct PluginHome: View {
             // The final tile must scroll above a notice carried over from another tab.
             .undoCapsuleHost(.sheet)
             .navigationTitle("Plugins")
+            .opaqueNavigationBar()
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SearchButton() } }
             .navigationDestination(for: TasksDestination.self) { DestinationPage(destination: $0) }
             .task { await environment.shopping.reload() }

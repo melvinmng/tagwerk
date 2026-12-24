@@ -11,45 +11,27 @@ struct ShoppingSortConsentSheet: View {
     let onDecline: () -> Void
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    switch purpose {
-                    case .sort:
-                        WrappingTextLabel(text: String(localized: "Zum Sortieren sendet Tagwerk die Namen deiner offenen Artikel und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
-                        DisclosurePoint("paperplane", "**Gesendet wird:** Artikelnamen und Kategorienamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
-                        DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
-                        DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Sortieren“ verlässt nichts das iPhone.")
-                    case .translate:
-                        WrappingTextLabel(text: String(localized: "Zum Übersetzen sendet Tagwerk die Namen deiner offenen Artikel und die Zielsprache an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
-                        DisclosurePoint("paperplane", "**Gesendet wird:** Artikelnamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
-                        DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
-                        DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Übersetzen“ verlässt nichts das iPhone.")
-                    }
-                    ConsentFollowUpPoint()
-                    WrappingTextLabel.footnote(purpose == .sort
-                         ? "Die Einwilligung gilt auch für „Artikel übersetzen“; dabei gehen die Namen deiner Artikel und die Zielsprache an ChatGPT, ohne Kategorien."
-                         : "Die Einwilligung gilt auch für „Mit ChatGPT sortieren“; dabei gehen zusätzlich die Namen deiner Kategorien mit.")
-                    WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
-                    VStack(spacing: 10) {
-                        Button(action: onAgree) {
-                            Text(purpose == .sort ? "Einverstanden und sortieren" : "Einverstanden und übersetzen")
-                                .fontWeight(.semibold).frame(maxWidth: .infinity)
-                        }
-                        .primaryFormAction()
-                        .controlSize(.large)
-                        Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
-                    }
-                    .padding(.top, 4)
-                }
-                .frame(maxWidth: 620, alignment: .leading)
-                .padding()
+        ConsentPage(title: purpose == .sort ? "Mit ChatGPT sortieren" : "Mit ChatGPT übersetzen",
+                    agreeTitle: purpose == .sort ? "Einverstanden und sortieren" : "Einverstanden und übersetzen",
+                    onAgree: onAgree, onDecline: onDecline) {
+            switch purpose {
+            case .sort:
+                WrappingTextLabel(text: String(localized: "Zum Sortieren sendet Tagwerk die Namen deiner offenen Artikel und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
+                DisclosurePoint("paperplane", "**Gesendet wird:** Artikelnamen und Kategorienamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
+                DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
+                DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Sortieren“ verlässt nichts das iPhone.")
+            case .translate:
+                WrappingTextLabel(text: String(localized: "Zum Übersetzen sendet Tagwerk die Namen deiner offenen Artikel und die Zielsprache an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
+                DisclosurePoint("paperplane", "**Gesendet wird:** Artikelnamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
+                DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
+                DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Übersetzen“ verlässt nichts das iPhone.")
             }
-            .navigationTitle(purpose == .sort ? "Mit ChatGPT sortieren" : "Mit ChatGPT übersetzen")
-            .navigationBarTitleDisplayMode(.inline)
+            ConsentFollowUpPoint()
+            WrappingTextLabel.footnote(purpose == .sort
+                 ? "Die Einwilligung gilt auch für „Artikel übersetzen“; dabei gehen die Namen deiner Artikel und die Zielsprache an ChatGPT, ohne Kategorien."
+                 : "Die Einwilligung gilt auch für „Mit ChatGPT sortieren“; dabei gehen zusätzlich die Namen deiner Kategorien mit.")
+            WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
         }
-        .presentationDetents([.large])
-        .interactiveDismissDisabled()
     }
 }
 
@@ -69,7 +51,7 @@ struct ShoppingSortResultSheet: View {
                     Text("ChatGPT schlägt keine andere Einteilung vor.").foregroundStyle(.secondaryText)
                 }
                 if !draft.newCategories.isEmpty {
-                    Section("Neue Kategorien") {
+                    Section {
                         ForEach(draft.newCategories, id: \.self) { name in
                             checkRow(isOn: !draft.deselectedCategories.contains(name)) {
                                 WrappingTextLabel(text: String(localized: "Neue Kategorie „\(name)“ anlegen"))
@@ -77,10 +59,12 @@ struct ShoppingSortResultSheet: View {
                                 draft.toggleCategory(name)
                             }
                         }
+                    } header: {
+                        Text("Neue Kategorien").foregroundStyle(.secondaryText)
                     }
                 }
                 if !draft.changes.isEmpty {
-                    Section("Änderungen") {
+                    Section {
                         ForEach(draft.changes) { change in
                             let categoryOff = draft.deselectedCategories.contains(change.toCategory)
                             VStack(alignment: .leading, spacing: 4) {
@@ -110,6 +94,8 @@ struct ShoppingSortResultSheet: View {
                                 }
                             }
                         }
+                    } header: {
+                        Text("Änderungen").foregroundStyle(.secondaryText)
                     }
                 }
                 if draft.hasFollowUp { followUpSection }
@@ -120,7 +106,11 @@ struct ShoppingSortResultSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if draft.changes.isEmpty { SheetToolbarButton(.close, action: onDiscard) }
-                    else { Button("Verwerfen", action: onDiscard) }
+                    else {
+                        Button("Verwerfen", systemImage: "xmark", action: onDiscard)
+                            .labelStyle(.iconOnly)
+                            .accessibilityShowsLargeContentViewer()
+                    }
                 }
                 if !draft.changes.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {

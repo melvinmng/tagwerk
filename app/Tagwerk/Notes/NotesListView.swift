@@ -123,8 +123,7 @@ struct NotesListView: View {
                 }
             }
             if notes.isEmpty, morningEntries.isEmpty {
-                Text(emptyText)
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: emptyText, color: UIColor(Color.secondaryText), alignment: .center)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .listRowBackground(Color.clear)
                 if let target = notionImportTarget {
@@ -170,7 +169,10 @@ struct NotesListView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(editMode.isEditing ? Self.selectionTitle(selection.count) : title)
         .navigationBarBackButtonHidden(editMode.isEditing)
-        .searchable(text: $searchText, prompt: "Notizen durchsuchen")
+        .adaptiveListSearch(text: $searchText, prompt: searchPrompt)
+        .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .automatic)
+        .opaqueNavigationBar()
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .environment(\.editMode, $editMode)
         .toolbar {
             if editMode.isEditing {
@@ -256,7 +258,7 @@ struct NotesListView: View {
     @ViewBuilder private var bibleStudySection: some View {
         Section {
             Button { isStartingBibleStudy = true } label: {
-                Label("Bible Study starten", systemImage: "book.pages").foregroundStyle(.tint)
+                FormActionLabel("Bible Study starten", systemImage: "book.pages")
             }
             .buttonStyle(.plain)
             readingPlanRow
@@ -289,10 +291,13 @@ struct NotesListView: View {
             if existing == nil { isCreatingReadingPlan = true } else { environment.pluginPath.append(.readingPlan) }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Label(title, systemImage: "list.bullet.rectangle").foregroundStyle(.tint)
-                if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText) }
+                FormActionLabel(verbatim: title, systemImage: "list.bullet.rectangle")
+                if let subtitle {
+                    WrappingTextLabel(text: subtitle, style: .subheadline, color: UIColor(Color.secondaryText))
+                        .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : 38)
+                }
             }
-            .frame(minHeight: 44, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -368,10 +373,28 @@ struct NotesListView: View {
         return isJournal ? .journal : isBibleStudy ? .bibleStudy : nil
     }
 
+    private var searchPrompt: Text {
+        switch folderRole {
+        case .recipes: Text("Rezepte durchsuchen")
+        case .journal: Text("Tagebuch durchsuchen")
+        default: Text("Notizen durchsuchen")
+        }
+    }
+
     private var emptyText: String {
-        if !searchText.isEmpty { return String(localized: "Keine Notizen gefunden.") }
-        return isTrash ? String(localized: "Keine gelöschten Notizen.")
-                       : String(localized: "Noch keine Notizen. Schreib oder diktiere unten die erste.")
+        if !searchText.isEmpty {
+            return folderRole == .recipes ? String(localized: "Keine Rezepte gefunden.") : String(localized: "Keine Notizen gefunden.")
+        }
+        if isTrash { return String(localized: "Keine gelöschten Notizen.") }
+        if editMode.isEditing { return String(localized: "Noch keine Einträge") }
+        switch folderRole {
+        case .recipes: return String(localized: "Hier findest du deine gespeicherten Rezepte.")
+        case .morningRoutine: return String(localized: "Hier siehst du deine Morgennotizen und wofür du dankbar bist.")
+        case .eveningRoutine: return String(localized: "Hier erscheinen deine Gedanken aus dem Tagesabschluss.")
+        case .dreamLog: return String(localized: "Hier erscheinen die Träume, die du im Tagesstart festhältst.")
+        case .journal, .bibleStudy: return String(localized: "Noch keine Einträge")
+        case .brainDump, nil: return String(localized: "Noch keine Notizen. Schreib oder diktiere unten die erste.")
+        }
     }
 
     // MARK: Cards
@@ -529,6 +552,15 @@ struct NotesListView: View {
 
     // MARK: Quick capture
 
+    /// The top action opens a template or session. Quick capture always creates a free note.
+    private var capturePrompt: LocalizedStringResource {
+        switch folderRole {
+        case .journal, .recipes: "Notiz ohne Vorlage"
+        case .bibleStudy: "Notiz ohne Sitzung"
+        default: "Neue Notiz"
+        }
+    }
+
     private var captureBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let voice { VoiceNoticeRow(voice: voice) }
@@ -536,7 +568,7 @@ struct NotesListView: View {
                 VoiceRecordingBar(voice: voice)
             } else {
                 HStack(alignment: .bottom, spacing: 4) {
-                    WrappingFieldPrompt("Neue Notiz", isEmpty: draft.isEmpty) {
+                    WrappingFieldPrompt(capturePrompt, isEmpty: draft.isEmpty) {
                         TextField("", text: $draft, axis: .vertical)
                             .lineLimit(1...5)
                             .padding(.vertical, 8)

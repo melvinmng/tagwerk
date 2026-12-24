@@ -107,8 +107,10 @@ final class ShareInboxModel {
             var notice = UndoCenter.Notice(title: snapshot.title) { [weak self, weak undo] in
                 if let undo { self?.restore(snapshot, undo: undo) }
             }
-            notice.caption = "Speichern fehlgeschlagen. Bitte erneut versuchen."
+            notice.caption = "Speichern fehlgeschlagen"
+            notice.symbol = "exclamationmark.triangle"
             notice.actionTitle = "Erneut versuchen"
+            notice.actionSymbol = "arrow.clockwise"
             notice.actionHint = "Gelöschten Eintrag wiederherstellen"
             notice.onExpire = { inbox.remove(snapshot.id) }
             undo.show(notice)

@@ -61,7 +61,7 @@ struct WaitingPlanningSection: View {
 
     var body: some View {
         if model.showsPlanning {
-            Section("Planung") {
+            Section {
                 if let planned = model.plannedDaysText {
                     Label(planned, systemImage: "calendar.badge.minus")
                         .accessibilityIdentifier(AccessibilityID.Waiting.sheetPlanning)
@@ -70,6 +70,8 @@ struct WaitingPlanningSection: View {
                     Toggle(blocks, isOn: $model.deleteFutureBlocks)
                         .accessibilityIdentifier(AccessibilityID.Waiting.sheetFutureBlocks)
                 }
+            } header: {
+                Text("Planung").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -236,8 +238,8 @@ private struct WaitingPresentations: ViewModifier {
             .sheet(item: Bindable(waiting).moveDateRequest) { task in
                 moveDateSheet(for: task)
             }
-            .confirmationDialog(answerTitle, isPresented: answerIsPresented, titleVisibility: .visible) {
-                if let task = waiting.answerPrompt?.task { WaitingAnswerButtons(task: task) }
+            .sheet(isPresented: answerIsPresented) {
+                if let task = waiting.answerPrompt?.task { WaitingAnswerSheet(task: task) }
             }
     }
 
@@ -247,11 +249,6 @@ private struct WaitingPresentations: ViewModifier {
             let day = PlanDay(date: date, calendar: calendar)
             Task { await environment.waiting.moveFollowUp(task, to: day) }
         }
-    }
-
-    private var answerTitle: String {
-        guard let task = environment.waiting.answerPrompt?.task else { return "" }
-        return WaitingModel.answerQuestion(for: task)
     }
 
     private var answerIsPresented: Binding<Bool> {
