@@ -5,10 +5,11 @@ import TagwerkCore
 struct FinanceHeadlineAmount: View {
     let cents: Int
     var identifier: String?
+    var prominent = true
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            figure(.largeTitle).fixedSize()
+            if prominent { figure(.largeTitle).fixedSize() }
             figure(.title2).fixedSize()
             figure(.headline).fixedSize(horizontal: false, vertical: true)
         }

@@ -297,7 +297,8 @@ struct NoteField: View {
             }
         } footer: {
             if isDreamLog {
-                Text("Bleibt auf diesem iPhone, geht nie an ChatGPT.").foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Bleibt auf diesem iPhone, geht nie an ChatGPT.")
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         if let card = model.changeCard { changeCard(card) }

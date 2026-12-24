@@ -20,6 +20,9 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         let wealth = app.staticTexts[AccessibilityID.Finance.netWorth]
         scrollTo(wealth, maxSwipes: 12)
         XCTAssertTrue(wealth.exists, "The net worth did not show below the forecast summary")
+        XCTAssertLessThan(free.frame.maxY, wealth.frame.minY)
+        let balances = app.buttons[AccessibilityID.Finance.balances].firstMatch
+        XCTAssertTrue(isClearOfBars(balances), "The first action for the accounts is below the fold")
     }
 
     func testRecurringTotalsUseMonthlyEquivalents() {

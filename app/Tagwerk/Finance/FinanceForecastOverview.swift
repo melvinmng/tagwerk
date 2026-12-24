@@ -4,6 +4,7 @@ import TagwerkFinance
 struct FinanceForecastOverviewHead: View {
     let model: FinanceModel
     let snapshot: FinanceForecastSnapshot
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let free = snapshot.freeUntilMonthEnd
@@ -15,6 +16,8 @@ struct FinanceForecastOverviewHead: View {
                 breakdown("Abzug für fällige Posten", value: FinanceText.forecastAmount(free.due))
                 breakdown("Puffer", value: FinanceText.forecastAmount(free.buffer))
             }
+            .frame(minHeight: 44)
+            .accessibilityElement(children: .combine)
             if !upcoming.isEmpty {
                 Text("Erwartete Einnahmen")
                     .font(.subheadline.weight(.semibold))
@@ -33,10 +36,17 @@ struct FinanceForecastOverviewHead: View {
                 }
             }
             if let last = snapshot.forecast.months.last {
-                Text("Schätzung in 12 Monaten: \(FinanceText.forecastAmount(last.middle, estimate: true))")
-                    .font(.subheadline.weight(.medium))
-                    .padding(.top, 4)
-                FinanceForecastSparkline(forecast: snapshot.forecast)
+                let stack = typeSize >= .xxLarge
+                let layout = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                    : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    WrappingTextLabel(text: String(localized: "Schätzung in 12 Monaten: \(FinanceText.forecastAmount(last.middle, estimate: true))"),
+                                      style: .subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    FinanceForecastSparkline(forecast: snapshot)
+                        .frame(width: stack ? nil : 96)
+                }
+                .padding(.top, 4)
             }
         }
         .padding(.vertical, 4)
@@ -48,11 +58,7 @@ struct FinanceForecastOverviewHead: View {
         } value: {
             WrappingTextLabel(text: value, style: .subheadline, compact: true, digitWeight: .regular)
         }
-        .frame(minHeight: 44)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(value)
-        .accessibilityAddTraits(.isStaticText)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func upcomingIncome() -> [(title: String, amount: String, date: String)] {
