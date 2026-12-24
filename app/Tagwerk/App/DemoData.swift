@@ -460,13 +460,16 @@ enum DemoData {
         try? context.save()
     }
 
-    /// Two local tasks completed earlier this week, so the weekly review shows "Erledigt".
+    /// Recent completed tasks for the weekly review.
     private static func seedCompletedTasks(_ environment: AppEnvironment) {
         let context = environment.modelContainer.mainContext
-        for (title, daysAgo) in [("Bibliotheksbuch zurückgeben", 1), ("Rechnung ablegen", 2)] {
+        let samples = UITestMode.isSparseLogRequested
+            ? [("Rechnung ablegen", 0)]
+            : [("Bibliotheksbuch zurückgeben", 1), ("Rechnung ablegen", 2)]
+        for (title, daysAgo) in samples {
             let task = LocalTask(title: title)
             task.isCompleted = true
-            task.completedAt = Date.now.addingTimeInterval(TimeInterval(-daysAgo * 86_400))
+            task.completedAt = Calendar.tagwerk.date(byAdding: .day, value: -daysAgo, to: UITestMode.now())
             context.insert(task)
         }
         try? context.save()
@@ -500,6 +503,13 @@ enum DemoData {
         try context.delete(model: WorkoutRecord.self)
         try context.delete(model: PendingHealthDeletion.self)
         try context.save()
+        if UITestMode.isSparseLogRequested {
+            environment.settings.drinkPresets = [330, 500, 800]
+            environment.settings.bedtimeMinutes = 23 * 60 + 30
+            environment.settings.siriTipWaterDone = true
+            environment.routineStore.adoptSuggestion()
+            return
+        }
         let calendar = Calendar.tagwerk
         let now = UITestMode.now()
         let today = calendar.startOfDay(for: now)

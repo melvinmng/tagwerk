@@ -81,6 +81,9 @@ enum UITestMode {
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
 
+    /// A week with one completed task and Health steps but no food, drinks or workouts.
+    static var isSparseLogRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestSparseLog") }
+
     /// Show the ready preview without starting a real sensor or microphone.
     static var isChallengeReady: Bool { isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestChallengeReady") }
 

@@ -144,6 +144,15 @@ struct CaptureWeightTests {
         #expect(QuickEntryLayout.columns(for: .accessibility5) == 1)
     }
 
+    @Test func quickEntry_fitsTheLongestLocalizedLabelBeforeLayingOutARow() {
+        let labels: [CGFloat] = [46, 44, 71, 58]
+        #expect(ActionGridLayout.columns(width: 308, gap: 8, idealWidths: labels, maximumColumns: 4) == 4)
+        #expect(ActionGridLayout.columns(width: 307, gap: 8, idealWidths: labels, maximumColumns: 4) == 2)
+        #expect(ActionGridLayout.columns(width: 309, gap: 8, idealWidths: labels, maximumColumns: 2) == 2)
+        #expect(ActionGridLayout.columns(width: 309, gap: 8, idealWidths: labels, maximumColumns: 1) == 1)
+        #expect(ActionGridLayout.columns(width: 260, gap: 8, idealWidths: [82, 82, 92], maximumColumns: 3) == 1)
+    }
+
     @Test func morningRow_hiddenWhenSwitchedOff_andOnOtherDays() {
         let today = PlanDay(year: 2026, month: 11, day: 18)
         #expect(MorningSheet.showsWeightRow(enabled: true, day: today, today: today))

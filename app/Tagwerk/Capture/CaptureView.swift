@@ -60,6 +60,7 @@ struct CaptureView: View {
             .opaqueNavigationBar()
             .scrollEdgeEffectStyle(.hard, for: .top)
             .navigationTitle("Erfassen")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showsReview = true } label: {
@@ -136,9 +137,8 @@ struct CaptureView: View {
                 Section {
                     quickEntry
                 } footer: {
-                    if !data.hasEntries {
-                        Text(data.day == model.today ? "Noch nichts erfasst. Tippe oben auf Essen, Trinken oder Training."
-                                                     : "An diesem Tag ist nichts erfasst.")
+                    if !data.hasEntries, data.figures.totals.foreign == nil, latestWeight(on: data.day) == nil {
+                        Text(data.day == model.today ? "Noch keine Einträge" : "An diesem Tag ist nichts erfasst.")
                             .foregroundStyle(.secondaryText)
                     }
                 }
@@ -196,8 +196,10 @@ struct CaptureView: View {
                 workoutSection(data)
                 FocusCaptureSection()
             }
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 12, for: .scrollContent)
         }
-        // A page opens at its top, with the large title: every day is a new list, so no scroll position carries over.
+        // Give each day a fresh list so the previous scroll position cannot carry over.
         .id(data.day)
     }
 
@@ -222,9 +224,8 @@ struct CaptureView: View {
 
     private var quickEntry: some View {
         VStack(spacing: 10) {
-            // At the largest sizes each action gets the full width and shows its icon beside the label.
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: QuickEntryLayout.columns(for: dynamicTypeSize)),
-                      spacing: 8) {
+            // Text size sets an upper bound. The longest translated label decides how many tiles fit.
+            ActionGridLayout(maximumColumns: QuickEntryLayout.columns(for: dynamicTypeSize)) {
                 quickButton("Essen", symbol: "fork.knife") { sheet = .newMeal() }
                 quickButton("Trinken", symbol: "drop.fill") { sheet = .drinks }
                 quickButton("Training", symbol: "figure.run") { sheet = .newWorkout() }
@@ -235,18 +236,21 @@ struct CaptureView: View {
             if SiriTipPolicy.isVisible(done: model.settings.siriTipWaterDone) {
                 SiriTip(intent: LogWaterIntent(), isDone: siriTipDone)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
-                                     count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
+            ActionGridLayout(maximumColumns: dynamicTypeSize.isAccessibilitySize ? 1 : 3) {
                 // By index: two portions may be equal, so the amount is no identity.
                 ForEach(Array(model.settings.drinkPresets.enumerated()), id: \.offset) { _, amount in
                     Button {
                         Task { await model.addWater(amount) }
                     } label: {
-                        Text("+ \(amount) ml")
-                            .font(.subheadline.weight(.medium)).monospacedDigit()
-                            .foregroundStyle(.probeText)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Color.probeText.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                        HStack(spacing: 4) {
+                            Image(systemName: "drop.fill").font(.caption).accessibilityHidden(true)
+                            Text("+ \(amount) ml").font(.subheadline.weight(.medium)).monospacedDigit()
+                        }
+                        .foregroundStyle(.probeText)
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+                        .background(Color.probeText.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(amount) Milliliter Wasser erfassen")
@@ -269,10 +273,11 @@ struct CaptureView: View {
             layout {
                 Image(systemName: symbol).font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
                 Text(title).font(.subheadline.weight(.semibold))
-                    .minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.horizontal, 4)
             .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 60)
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity)
             .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
             .contentShape(Rectangle())
         }
@@ -282,12 +287,15 @@ struct CaptureView: View {
     // MARK: Sections
 
     /// Compare entry times on the displayed day, excluding imports that have no editor.
+    private func latestWeight(on day: PlanDay) -> WeightMeasurement? {
+        let start = day.startDate(in: model.calendar)
+        let end = day.adding(days: 1, calendar: model.calendar).startDate(in: model.calendar)
+        return model.weights.ownMeasurements(in: DateInterval(start: start, end: end)).last
+    }
+
     @ViewBuilder
     private func recentEntry(_ data: CaptureDay) -> some View {
-        let start = data.day.startDate(in: model.calendar)
-        let end = data.day.adding(days: 1, calendar: model.calendar).startDate(in: model.calendar)
-        let weight = model.weights.ownMeasurements(in: DateInterval(start: start, end: end)).last
-        if let (date, title, editor) = latestEntry(data, weight: weight) {
+        if let (date, title, editor) = latestEntry(data, weight: latestWeight(on: data.day)) {
             Button { sheet = editor } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {

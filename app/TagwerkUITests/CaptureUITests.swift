@@ -4,6 +4,10 @@ final class CaptureUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] {
+        if name.contains("EnglishDarkLog") {
+            return ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-TagwerkUITestDark",
+                    "-TagwerkUITestSparseLog", "-TagwerkUITestNow", "2026-12-24T18:55"]
+        }
         let large = name.contains("NutrientCard") || name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let history = name.contains("WeightAndBodyFat") ? ["-TagwerkUITestWeightHistory"] : []
         return Self.morningClockArguments + large + history
@@ -236,12 +240,82 @@ final class CaptureUITests: UITestCase {
         eventually("Nutrient disclosure did not return to its initial state") { toggle.label == initialLabel }
     }
 
+    func testEnglishDarkLogWithoutIntakeKeepsActionsAlignedAndShowsRecordedSteps() throws {
+        tab("Log")
+        XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        let actions = ["Food", "Drink", "Workout", "Weight"].map { onScreen(label: $0).frame }
+        for frame in actions {
+            XCTAssertEqual(frame.height, actions[0].height, accuracy: 1)
+            XCTAssertEqual(frame.width, actions[0].width, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(frame.height, Self.minimumTapTarget)
+            XCTAssertLessThan(frame.height, 76, "A quick action wrapped onto a second line")
+        }
+        for (first, next) in zip(actions, actions.dropFirst()) {
+            XCTAssertFalse(first.intersects(next))
+        }
+        let amounts = [330, 500, 800].map { onScreen(label: "Log \($0) milliliters of water").frame }
+        for frame in amounts {
+            XCTAssertGreaterThanOrEqual(frame.minY, actions[3].maxY)
+            XCTAssertGreaterThanOrEqual(frame.height, Self.minimumTapTarget)
+            XCTAssertEqual(frame.midY, amounts[0].midY, accuracy: 1)
+        }
+        let morning = captureButton("Morning start")
+        let evening = captureButton("Evening wrap-up")
+        XCTAssertFalse(morning.frame.intersects(evening.frame))
+        XCTAssertTrue(evening.label.contains("Checklist 0 of 5"), evening.label)
+        if morning.frame.maxX <= evening.frame.minX {
+            XCTAssertEqual(morning.frame.minY, evening.frame.minY, accuracy: 1)
+            XCTAssertEqual(morning.frame.height, evening.frame.height, accuracy: 1)
+        } else {
+            XCTAssertEqual(morning.frame.width, evening.frame.width, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(evening.frame.minY, morning.frame.maxY)
+        }
+        try AuditAllowlist.audit(app, screen: "English dark Log", for: [.textClipped])
+
+        onScreen(label: "Weekly review").tap()
+        XCTAssertTrue(app.navigationBars["Weekly review"].waitForExistence(timeout: Self.timeout))
+        let all = app.descendants(matching: .any)
+        let hint = all.matching(NSPredicate(format: "label == %@", "No meals, drinks or workouts logged.")).firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout))
+        let completed = all.matching(NSPredicate(format: "label CONTAINS %@", "1 task")).firstMatch
+        XCTAssertTrue(completed.exists)
+        XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
+        XCTAssertFalse(app.staticTexts["Calories"].exists)
+        XCTAssertFalse(app.staticTexts["No workouts"].exists)
+        let reflection = onScreen(label: "Reflect on this week")
+        XCTAssertGreaterThanOrEqual(reflection.frame.height, Self.minimumTapTarget)
+        let steps = app.staticTexts[AccessibilityID.WeekReview.steps].firstMatch
+        XCTAssertTrue(steps.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(steps.label.filter(\.isNumber).contains("6500"), steps.label)
+        XCTAssertGreaterThanOrEqual(steps.frame.minY, reflection.frame.maxY)
+        XCTAssertTrue(all[AccessibilityID.WeekReview.stepChart].exists)
+        try AuditAllowlist.audit(app, screen: "English dark Weekly review", for: [.textClipped])
+
+        onScreen(label: "Previous week").tap()
+        eventually("The empty week kept the current week's steps") {
+            steps.exists && steps.label == "No steps from Health"
+        }
+        waitUntilScreenIsStable()
+        XCTAssertFalse(all[AccessibilityID.WeekReview.stepChart].exists)
+        XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
+        XCTAssertTrue(reflection.isHittable)
+        try Self.exportLayout(app, screen: "English dark Weekly review without data")
+    }
+
     func testWeeklyStepsShowTheConnectedDailyAverage() throws {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick").tap()
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        let calories = app.descendants(matching: .any)[AccessibilityID.WeekReview.calorieChart].firstMatch
+        scrollTo(calories)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Erfassen › Wochenrückblick › Kalorien")
         let steps = app.staticTexts[AccessibilityID.WeekReview.steps].firstMatch
-        scrollTo(steps, maxSwipes: 18)
+        let chart = app.descendants(matching: .any)[AccessibilityID.WeekReview.stepChart].firstMatch
+        dragUntilClearOfBars(chart, towardsTopWhileAbsent: false, what: "Weekly step chart")
+        XCTAssertTrue(steps.exists)
+        XCTAssertGreaterThanOrEqual(chart.frame.minY, steps.frame.maxY)
         waitUntilScreenIsStable()
         try Self.exportLayout(app, screen: "Erfassen › Wochenrückblick › Schritte")
         XCTAssertTrue(steps.label.contains("pro Tag"), "Missing step average: \(steps.label)")

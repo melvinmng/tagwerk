@@ -49,44 +49,14 @@ struct WeekReviewView: View {
                     header
                 }
                 if let review = model.review {
-                    if model.isWeekEmpty {
-                        Section {
-                            Text("In dieser Woche wurde nichts erfasst.").foregroundStyle(.secondaryText)
-                            summaryLine(String(localized: "\(review.completedTasks) Aufgaben"), icon: "checkmark.circle.fill")
-                        }
-                    } else {
-                        Section {
-                            let goal = review.goals.workoutMinutesPerWeek
-                            VStack(alignment: .leading, spacing: 10) {
-                                summaryLine(String(localized: "Training"), icon: "figure.run", style: .headline)
-                                Text(IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount,
-                                                               goal: goal)).font(.title2.bold())
-                                if goal > 0 {
-                                    // The text above already includes both numbers.
-                                    ProgressView(value: Double(min(review.workoutMinutes, goal)), total: Double(goal))
-                                        .tint(.teal)
-                                        .accessibilityHidden(true)
-                                }
-                            }.listRowBackground(Color.teal.opacity(0.1))
-                            summaryLine(Self.waterText(review), icon: "drop.fill")
-                            summaryLine(String(localized: "\(review.completedTasks) Aufgaben"), icon: "checkmark.circle.fill")
-                        } header: { header("Wochenbilanz", review) } footer: {
-                            Text(WeekReviewModel.completedFooter(model.gitHub)).foregroundStyle(.secondaryText)
-                        }
-                    }
-                    Button {
-                        withAnimation { proxy.scrollTo("week.reflection", anchor: .top) }
-                    } label: {
-                        summaryLine(String(localized: "Woche reflektieren"), icon: "square.and.pencil", color: UIColor(Color.accentColor))
-                            .frame(minHeight: 44)
-                    }
+                    summary(review, proxy: proxy)
+                    if review.daysWithMeals > 0 { caloriesSection(review) }
+                    // Steps can be the only recorded values in a week.
+                    if model.showsSteps { stepsSection(review) }
                     if !model.isWeekEmpty {
-                        caloriesSection(review)
                         weightSection(review)
                         nutrientsSection(review)
                     }
-                    // Health can supply steps even in a week without any manual entries.
-                    if model.showsSteps { stepsSection(review) }
                 }
                 GoalPlanningEntries(offer: .reviewOnly,
                                     note: model.goalAge.map { IntakeFormat.goalsSince($0, calendar: model.calendar) })
@@ -94,15 +64,81 @@ struct WeekReviewView: View {
                 // Phase 7: also in a week without any entry.
                 WeekReflectionSections(model: model)
             }
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 12, for: .scrollContent)
         }
         .scrollDismissesKeyboard(.interactively)
     }
 
-    private func summaryLine(_ title: String, icon: String, style: UIFont.TextStyle = .body, color: UIColor = .label) -> some View {
+    private func summary(_ review: WeekReview, proxy: ScrollViewProxy) -> some View {
+        Section {
+            summaryMetric("Erledigt", icon: "checkmark.circle.fill",
+                          value: String(localized: "\(review.completedTasks) Aufgaben"),
+                          detail: WeekReviewModel.completedFooter(model.gitHub))
+            if review.workoutMinutes == 0 && review.daysWithWater == 0 && review.daysWithMeals == 0 {
+                summaryHint(String(localized: "Keine Mahlzeiten, Getränke oder Trainings erfasst."), icon: "list.bullet")
+            } else {
+                if review.workoutMinutes > 0 {
+                    let goal = review.goals.workoutMinutesPerWeek
+                    let duration = IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount, goal: goal)
+                    summaryMetric("Training", icon: "figure.run", value: duration,
+                                  progress: goal > 0 ? min(1, Double(review.workoutMinutes) / Double(goal)) : nil)
+                } else {
+                    summaryHint(IntakeFormat.weekTraining(minutes: 0, count: 0, goal: 0), icon: "figure.run")
+                }
+                if review.daysWithWater > 0 {
+                    summaryMetric("Wasser", icon: "drop.fill", value: Self.waterText(review))
+                } else {
+                    summaryHint(Self.waterText(review), icon: "drop.fill")
+                }
+                if review.daysWithMeals == 0 {
+                    summaryHint(String(localized: "Keine Mahlzeiten erfasst"), icon: "fork.knife")
+                }
+            }
+            Button {
+                withAnimation { proxy.scrollTo("week.reflection", anchor: .top) }
+            } label: {
+                Label {
+                    WrappingTextLabel(text: String(localized: "Woche reflektieren"), color: UIColor(Color.accentColor))
+                } icon: {
+                    Image(systemName: "square.and.pencil")
+                }
+                .frame(minHeight: 44)
+            }
+            .accessibilityLabel("Woche reflektieren")
+        } header: {
+            header(review.isCurrentWeek ? "Bisherige Wochenbilanz" : "Wochenbilanz")
+        }
+    }
+
+    private func summaryMetric(_ title: LocalizedStringResource, icon: String, value: String,
+                               detail: String? = nil, progress: Double? = nil) -> some View {
         Label {
-            WrappingTextLabel(text: title, style: style, color: color)
+            VStack(alignment: .leading, spacing: 5) {
+                AdaptiveValueRow {
+                    WrappingTextLabel(text: String(localized: title), style: .subheadline, bold: true)
+                } value: {
+                    WrappingTextLabel(text: value, style: .subheadline, compact: true)
+                }
+                if let detail {
+                    WrappingTextLabel(text: detail, style: .footnote, color: UIColor(Color.secondaryText))
+                }
+                if let progress {
+                    ProgressView(value: progress).tint(.teal).accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, 3)
         } icon: {
             Image(systemName: icon)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func summaryHint(_ text: String, icon: String) -> some View {
+        Label {
+            WrappingTextLabel(text: text, style: .subheadline, color: UIColor(Color.secondaryText))
+        } icon: {
+            Image(systemName: icon).foregroundStyle(.secondaryText)
         }
     }
 
@@ -139,16 +175,10 @@ struct WeekReviewView: View {
         }
     }
 
-    private func header(_ title: LocalizedStringResource, _ review: WeekReview) -> some View {
-        AdaptiveValueRow {
-            WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
-        } value: {
-            if review.isCurrentWeek {
-                WrappingTextLabel(text: String(localized: "bisher"), style: .caption1, color: UIColor(Color.secondaryText), compact: true)
-            }
-        }
-        .textCase(nil)
-        .accessibilityAddTraits(.isHeader)
+    private func header(_ title: LocalizedStringResource) -> some View {
+        WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+            .textCase(nil)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func dayCount(_ count: Int) -> String { String(localized: "\(count) Tagen") }
@@ -156,9 +186,7 @@ struct WeekReviewView: View {
     @ViewBuilder
     private func caloriesSection(_ review: WeekReview) -> some View {
         Section {
-            if review.daysWithMeals == 0 {
-                Text("Keine Mahlzeiten erfasst").foregroundStyle(.secondaryText)
-            } else if let average = review.averageKcal {
+            if let average = review.averageKcal {
                 Text("Ø \(IntakeFormat.kcalNumber(average, estimated: review.hasEstimate)) kcal an \(dayCount(review.daysWithMeals))")
                 Text(IntakeFormat.weekBudgetDays(within: review.daysWithinBudget, of: review.daysWithMeals))
                 if let budget = review.averageBudgetKcal {
@@ -179,7 +207,9 @@ struct WeekReviewView: View {
                      })
                 .frame(height: 140)
                 .padding(.vertical, 4)
-        } header: { header("Kalorien", review) } footer: {
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.WeekReview.calorieChart)
+        } header: { header("Kalorien") } footer: {
             Text("Das Ziel jedes Tages ist sein Grundziel plus die angerechnete Aktivität; die Striche zeigen es je Tag.").foregroundStyle(.secondaryText)
         }
     }
@@ -200,7 +230,7 @@ struct WeekReviewView: View {
                     NutrientAmountLabel(title: nutrient.displayName, value: Self.nutrientText(nutrient, review: review))
                         .accessibilityElement(children: .combine)
                 }
-            } header: { header("Nährwerte", review) } footer: {
+            } header: { header("Nährwerte") } footer: {
                 Text("Tagesmittel aus den Tagen, an denen der Wert bekannt ist. Mahlzeiten ohne Angabe fehlen in der Summe, das Mittel liegt dann eher zu niedrig.").foregroundStyle(.secondaryText)
             }
         }
@@ -274,8 +304,10 @@ struct WeekReviewView: View {
                     Text("Verlauf und Ziele öffnen")
                 }
                 .accessibilityIdentifier(AccessibilityID.WeekReview.trendLink)
-            } header: { header("Gewicht", review) } footer: {
-                Text("7-Tage-Mittel am Ende der Woche; der Trend vergleicht mit dem Stand vier Wochen davor. Eigene Einträge und, wenn erlaubt, Messungen aus Health.").foregroundStyle(.secondaryText)
+            } header: { header("Gewicht") } footer: {
+                if figures.measurementCount > 0 || figures.mean != nil {
+                    Text("7-Tage-Mittel am Ende der Woche; der Trend vergleicht mit dem Stand vier Wochen davor. Eigene Einträge und, wenn erlaubt, Messungen aus Health.").foregroundStyle(.secondaryText)
+                }
             }
         }
     }
@@ -286,18 +318,22 @@ struct WeekReviewView: View {
             Text(IntakeFormat.weekSteps(average: review.averageSteps, goalDays: review.stepGoalDays,
                                         elapsedDays: review.days.filter { !$0.isFuture }.count, goal: review.goals.stepsPerDay))
                 .accessibilityIdentifier(AccessibilityID.WeekReview.steps)
-            GoalBars(days: review.days, values: review.days.map { $0.steps.map(Double.init) },
-                     goals: review.days.map { Double($0.goalSteps) }, calendar: model.calendar,
-                     color: { _, _ in .indigo },
-                     label: { day, name in
-                         guard let steps = day.steps else {
-                             return day.isFuture ? name : String(localized: "\(name), keine Schritte")
-                         }
-                         return String(localized: "\(name), \(IntakeFormat.steps(steps)) Schritte")
-                     })
-                .frame(height: 100)
-                .padding(.vertical, 4)
-        } header: { header("Schritte", review) } footer: {
+            if review.daysWithSteps > 0 {
+                GoalBars(days: review.days, values: review.days.map { $0.steps.map(Double.init) },
+                         goals: review.days.map { Double($0.goalSteps) }, calendar: model.calendar,
+                         color: { _, _ in .indigo },
+                         label: { day, name in
+                             guard let steps = day.steps else {
+                                 return day.isFuture ? name : String(localized: "\(name), keine Schritte")
+                             }
+                             return String(localized: "\(name), \(IntakeFormat.steps(steps)) Schritte")
+                         })
+                    .frame(height: 100)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AccessibilityID.WeekReview.stepChart)
+            }
+        } header: { header("Schritte") } footer: {
             Text("Schritte kommen aus Health (iPhone und Apple Watch, von Health zusammengeführt).").foregroundStyle(.secondaryText)
         }
     }
@@ -328,32 +364,35 @@ private struct GoalBars: View {
         let highest = values.compactMap { $0 }.max() ?? 0
         let highestGoal = goals.max() ?? 0
         let top = max(highestGoal * 1.2, highest * (highestGoal > 0 ? 1 : 1.1), 1)
-        GeometryReader { geometry in
-            let barArea = geometry.size.height - 18
-            ZStack(alignment: .bottomLeading) {
-                HStack(alignment: .bottom, spacing: 8) {
-                    ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                        VStack(spacing: 4) {
-                            ZStack(alignment: .bottom) {
-                                bar(values[index], index: index, isFuture: day.isFuture, height: barArea, top: top)
-                                    .frame(maxHeight: barArea, alignment: .bottom)
-                                // The goal of this day: a mark across the bar, so a goal that changes within the week stays readable.
-                                if goals[index] > 0 {
-                                    Rectangle()
-                                        .fill(Color.secondary.opacity(0.6))
-                                        .frame(height: 1)
-                                        .offset(y: -barArea * min(1, goals[index] / top))
-                                        .accessibilityHidden(true)
-                                }
+        let names = weekdays
+        let fullNames = longWeekdays
+        HStack(spacing: 8) {
+            ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+                VStack(spacing: 4) {
+                    // Reserve the actual height of the labels before measuring the bars.
+                    GeometryReader { geometry in
+                        let height = geometry.size.height
+                        ZStack(alignment: .bottom) {
+                            bar(values[index], index: index, isFuture: day.isFuture, height: height, top: top)
+                            if goals[index] > 0 {
+                                Rectangle()
+                                    .fill(Color.secondaryText)
+                                    .frame(height: 1)
+                                    .offset(y: -height * min(1, goals[index] / top))
+                                    .accessibilityHidden(true)
                             }
-                            .frame(height: barArea, alignment: .bottom)
-                            Text(weekdays[index]).font(.caption2).foregroundStyle(.secondaryText)
                         }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(label(day, longWeekdays[index]))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     }
+                    Text(names[index])
+                        .font(.caption2).foregroundStyle(.secondaryText)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityShowsLargeContentViewer { Text(fullNames[index]) }
                 }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label(day, fullNames[index]))
             }
         }
     }

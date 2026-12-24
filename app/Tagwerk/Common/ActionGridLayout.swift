@@ -4,11 +4,12 @@ import SwiftUI
 /// A pair stacks if either label is too wide. Four choices can also form two complete rows.
 struct ActionGridLayout: Layout {
     var gap: CGFloat = 8
+    var maximumColumns: Int = .max
 
-    static func columns(width: CGFloat, gap: CGFloat, idealWidths: [CGFloat]) -> Int {
+    static func columns(width: CGFloat, gap: CGFloat, idealWidths: [CGFloat], maximumColumns: Int = .max) -> Int {
         let count = idealWidths.count
         guard count > 1, let largest = idealWidths.max() else { return 1 }
-        for columns in stride(from: count, through: 2, by: -1) where count.isMultiple(of: columns) {
+        for columns in stride(from: min(count, maximumColumns), through: 2, by: -1) where count.isMultiple(of: columns) {
             let available = (width - CGFloat(columns - 1) * gap) / CGFloat(columns)
             if largest <= available { return columns }
         }
@@ -19,7 +20,7 @@ struct ActionGridLayout: Layout {
         let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
         let natural = (widths.max() ?? 0) * CGFloat(widths.count) + CGFloat(max(0, widths.count - 1)) * gap
         let available = max(0, width.flatMap { $0.isFinite ? $0 : nil } ?? natural)
-        let columns = Self.columns(width: available, gap: gap, idealWidths: widths)
+        let columns = Self.columns(width: available, gap: gap, idealWidths: widths, maximumColumns: maximumColumns)
         let column = (available - CGFloat(columns - 1) * gap) / CGFloat(columns)
         let proposal = ProposedViewSize(width: column, height: nil)
         var frames: [CGRect] = []

@@ -11113,6 +11113,16 @@
         }
       }
     },
+    "Bisherige Wochenbilanz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week so far"
+          }
+        }
+      }
+    },
     "Bitte Wecker in den iOS-Einstellungen erlauben.": {
       "localizations": {
         "en": {
@@ -25475,6 +25485,16 @@
         }
       }
     },
+    "Keine Mahlzeiten, Getränke oder Trainings erfasst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No meals, drinks or workouts logged."
+          }
+        }
+      }
+    },
     "Keine Messungen in diesem Zeitraum.": {
       "localizations": {
         "en": {
@@ -30919,6 +30939,7 @@
       }
     },
     "Noch nichts erfasst. Tippe oben auf Essen, Trinken oder Training.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -45726,6 +45747,7 @@
       }
     },
     "bisher": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
