@@ -55,7 +55,9 @@ struct FormChoiceLabel: View {
 
     var body: some View {
         AdaptiveValueRow {
-            WrappingTextLabel(text: title)
+            Text(verbatim: title)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
         } value: {
             HStack(spacing: 5) {
                 if loading { ProgressView().controlSize(.small).accessibilityHidden(true) }
@@ -65,7 +67,9 @@ struct FormChoiceLabel: View {
                         .foregroundStyle(.secondaryText)
                         .accessibilityHidden(true)
                 }
-                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+                Text(verbatim: value)
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption.weight(.medium))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -73,6 +77,11 @@ struct FormChoiceLabel: View {
                     .accessibilityHidden(true)
             }
         }
+        // Keep the entire label native to the menu. Embedded UIKit labels
+        // can consume a tap in the middle of the row without opening it.
+        .font(.body)
+        .lineLimit(nil)
+        .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }
