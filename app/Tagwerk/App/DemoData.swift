@@ -595,11 +595,11 @@ enum DemoData {
             try store.saveCalendar(item, commit: false)
             return item
         }
-        let work = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Calendar" : "Demo Termine"), for: .event, color: CGColor(srgbRed: 0.2, green: 0.5, blue: 1, alpha: 1))
-        let copy = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Shared" : "Demo Freigabe"), for: .event, color: CGColor(srgbRed: 0.6, green: 0.4, blue: 1, alpha: 1))
-        let uni = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "University" : "Demo Uni"), for: .event, color: CGColor(srgbRed: 0.4, green: 0.8, blue: 0.3, alpha: 1))
+        let work = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Calendar" : "Termine"), for: .event, color: CGColor(srgbRed: 0.2, green: 0.5, blue: 1, alpha: 1))
+        let copy = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Shared" : "Freigabe"), for: .event, color: CGColor(srgbRed: 0.6, green: 0.4, blue: 1, alpha: 1))
+        let uni = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "University" : "Uni"), for: .event, color: CGColor(srgbRed: 0.4, green: 0.8, blue: 0.3, alpha: 1))
         let plan = try makeCalendar(planCalendarTitle, for: .event, color: CGColor(srgbRed: 0.18, green: 0.72, blue: 0.63, alpha: 1))
-        let list = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Tasks" : "Demo Aufgaben"), for: .reminder, color: CGColor(srgbRed: 1, green: 0.3, blue: 0.3, alpha: 1))
+        let list = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Tasks" : "Aufgaben"), for: .reminder, color: CGColor(srgbRed: 1, green: 0.3, blue: 0.3, alpha: 1))
         let shoppingList = UITestMode.isActive
             ? try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Shopping" : "Demo Einkauf"), for: .reminder, color: CGColor(srgbRed: 0.95, green: 0.6, blue: 0.1, alpha: 1))
             : nil
