@@ -213,13 +213,12 @@ private struct CaptureSettingsForm: View {
             }
 
             Section {
-                Toggle("In Planen anzeigen", isOn: $settings.showsIntakeInPlan)
                 Toggle("Ernährung im Widget zeigen", isOn: $settings.widgetShowsNutrition)
             } header: {
                 Text("Anzeige")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("„In Planen anzeigen“ zeigt Kalorien, Wasser und Schritte von heute unter dem Datum im Tab „Planen“, sobald du etwas erfasst hast. Ist „Ernährung im Widget zeigen“ aus, stehen die Werte und die Schritte nicht im Widget. Auf dem Sperrbildschirm erscheinen sie nie.")
+                Text("Kalorien, Wasser und Schritte erscheinen nur bei aktivierter Option im Widget und nie auf dem Sperrbildschirm.")
                     .foregroundStyle(.secondaryText)
             }
         }

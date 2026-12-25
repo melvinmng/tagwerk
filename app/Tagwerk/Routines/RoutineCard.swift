@@ -1,8 +1,7 @@
 import SwiftUI
 import TagwerkCore
 
-/// The one new element above the timeline of "Planen" (mockups GA1, GF1): the morning card or today's focus.
-/// It exists only in the day view of today and never shows both states.
+/// Only unfinished focus tasks belong in the plan. Routines open from their own entries.
 struct RoutineCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let model: RoutinesModel
@@ -10,53 +9,9 @@ struct RoutineCard: View {
     let plan: DayPlan?
 
     var body: some View {
-        switch model.card {
-        case .morning(let overview):
-            morning(overview)
-        case .focus(let marks, let done, let total):
+        if case let .focus(marks, done, total) = model.card {
             focus(marks, done: done, total: total)
-        case nil:
-            EmptyView()
         }
-    }
-
-    private func morning(_ overview: String) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: "sun.max.fill")
-                    .foregroundStyle(.orange)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    WrappingTextLabel(text: String(localized: "Tagesstart"), style: .subheadline, bold: true)
-                    if !overview.isEmpty {
-                        WrappingTextLabel(text: overview, style: .footnote, color: UIColor(Color.secondaryText))
-                    }
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 4) {
-                Button("Starten") { model.openStart() }
-                    .buttonStyle(.borderedProminent)
-                    .fixedSize(horizontal: true, vertical: false)
-                Button { model.dismissMorningCard() } label: {
-                    Image(systemName: "xmark")
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondaryText)
-                .accessibilityLabel("Heute ausblenden")
-            }
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .padding(.vertical, 8)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-        .task(id: model.cardOverviewInputs) { await model.refreshCardOverview() }
     }
 
     private func focus(_ marks: [FocusMark], done: Int, total: Int) -> some View {

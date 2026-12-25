@@ -18904,6 +18904,16 @@
         }
       }
     },
+    "Fokus heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today’s focus"
+          }
+        }
+      }
+    },
     "Fokus heute · %lld von %lld": {
       "localizations": {
         "de": {
@@ -24709,6 +24719,16 @@
         }
       }
     },
+    "Kalorien, Wasser und Schritte erscheinen nur bei aktivierter Option im Widget und nie auf dem Sperrbildschirm.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calories, water and steps appear in the widget only when enabled and never on the Lock Screen."
+          }
+        }
+      }
+    },
     "Kalorien: %@ kcal": {
       "extractionState": "stale",
       "localizations": {
@@ -29010,12 +29030,12 @@
         }
       }
     },
-    "Mitteilungen sind für Tagwerk nicht erlaubt. Ohne Erlaubnis erinnert nur die Zeile in „Planen“.": {
+    "Mitteilungen sind für Tagwerk nicht erlaubt.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notifications are not allowed for Tagwerk. Without permission only the row in Plan reminds you."
+            "value": "Notifications are not allowed for Tagwerk."
           }
         }
       }
@@ -31825,16 +31845,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next day"
-          }
-        }
-      }
-    },
-    "Nächster Termin": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next event"
           }
         }
       }
@@ -38168,16 +38178,6 @@
         }
       }
     },
-    "Tagesübersicht": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Day overview"
-          }
-        }
-      }
-    },
     "Tagwerk": {
       "shouldTranslate": false
     },
@@ -43628,12 +43628,12 @@
         }
       }
     },
-    "Zeigt die Karte „Tagesstart“ bzw. „Fokus heute“ und abends die Zeile „Tagesabschluss“ im Tab „Planen“.": {
+    "Zeigt offene Fokusaufgaben im heutigen Tagesplan.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows the “Morning start” or “Today’s focus” card and, in the evening, the “Evening wrap-up” row in the Plan tab."
+            "value": "Shows unfinished focus tasks in today’s plan."
           }
         }
       }
@@ -48496,16 +48496,6 @@
         }
       }
     },
-    "Öffnet den Tagesabschluss": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens the evening wrap-up"
-          }
-        }
-      }
-    },
     "Öffnet den Tagesstart dieses Tages zum Ändern.": {
       "localizations": {
         "en": {
@@ -49268,16 +49258,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "“Today” sets the task for today; then you can drag it onto the grid."
-          }
-        }
-      }
-    },
-    "„In Planen anzeigen“ zeigt Kalorien, Wasser und Schritte von heute unter dem Datum im Tab „Planen“, sobald du etwas erfasst hast. Ist „Ernährung im Widget zeigen“ aus, stehen die Werte und die Schritte nicht im Widget. Auf dem Sperrbildschirm erscheinen sie nie.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“Show in Plan” shows today’s calories, water and steps under the date in the “Plan” tab as soon as you’ve logged something. If “Show nutrition in widget” is off, the values and steps aren’t in the widget. They never appear on the Lock Screen."
           }
         }
       }

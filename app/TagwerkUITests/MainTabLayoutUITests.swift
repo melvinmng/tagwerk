@@ -42,6 +42,11 @@ final class MainTabLayoutUITests: UITestCase {
             XCTAssertTrue(control.isHittable)
             XCTAssertGreaterThanOrEqual(control.frame.minX, 0)
             XCTAssertLessThanOrEqual(control.frame.maxX, app.frame.maxX)
+            if title == "Erfassen" {
+                let assistant = bar.buttons["Assistent"].firstMatch
+                XCTAssertTrue(assistant.isHittable)
+                XCTAssertLessThanOrEqual(control.frame.maxX, assistant.frame.minX)
+            }
             try Self.exportLayout(app, screen: prefix + title)
             if title == "Aufgaben" {
                 for label in ["Auswählen", "Suchen", "Neue Aufgabe", "Assistent"] {

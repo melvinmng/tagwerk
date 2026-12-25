@@ -224,33 +224,6 @@ struct PlanControlRow: View {
     }
 }
 
-/// Nutrition and habit progress on the current day.
-struct PlanIntakeLine: View {
-    let line: String
-    let hasIntake: Bool
-    @Environment(AppEnvironment.self) private var environment
-
-    var body: some View {
-        Button { environment.router.open(.capture) } label: {
-            HStack(spacing: 10) {
-                if hasIntake { Image(systemName: "flame.fill").foregroundStyle(.orange) }
-                Text(line).monospacedDigit().multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondaryText)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
-            .frame(minHeight: 44)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Öffnet Erfassen")
-    }
-}
-
 /// Measurements for the title of the plan header (PL16b).
 enum PlanHeaderMetrics {
     /// Width that the three trailing bar buttons, the chevron of the title, the gaps and the margins take. Measured on the

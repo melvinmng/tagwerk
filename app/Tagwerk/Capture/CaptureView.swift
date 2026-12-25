@@ -68,6 +68,7 @@ struct CaptureView: View {
                     }
                     .accessibilityLabel("Wochenrückblick")
                 }
+                AssistantToolbarItems { .capture }
             }
             .sensoryFeedback(.selection, trigger: model.day)
             // Swiping forward on today: a firm tap instead of silence (there is no later day).
@@ -81,7 +82,6 @@ struct CaptureView: View {
             .navigationDestination(isPresented: $showsHabitList) {
                 HabitListView(model: environment.habits)
             }
-            .assistantToolbarButton { .capture }
             .task {
                 await model.reload()
                 await environment.habits.reload(day: model.day)

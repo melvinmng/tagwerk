@@ -108,10 +108,7 @@ struct WakeList: View {
         let follow = store.nextFollowUp(after: now)
         let regular = entries.first?.fire
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
-        // A series may ring today as well. Attach the shortcut only to the same occurrence.
-        let inlineTomorrow = store.next(on: tomorrow).flatMap { plan, fire in
-            entries.first { $0.id == plan.id && $0.fire == fire }?.id
-        }
+        let tomorrowPlan = store.next(on: tomorrow)?.0
         return List {
             if let warning = store.warning {
                 Section {
@@ -162,50 +159,38 @@ struct WakeList: View {
                                     }
                                     .disabled(store.busy)
                                 }
+                                if tomorrowPlan?.id == plan.id {
+                                    Button("Nur morgen ändern", systemImage: "calendar.badge.clock") {
+                                        tomorrowDraft = plan.editingOccurrence(on: tomorrow)
+                                    }
+                                }
                                 deleteAlarm(plan)
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) { deleteAlarm(plan) }
-                        if inlineTomorrow == plan.id {
-                            Button {
-                                tomorrowDraft = plan.editingOccurrence(on: tomorrow)
-                            } label: {
-                                FormActionLabel("Nur morgen ändern", systemImage: "calendar.badge.clock")
-                            }
-                            .accessibilityIdentifier("wake.tomorrow")
-                        }
                     }
                 }
             }
-            Section {
-                if !selecting {
-                    if entries.isEmpty {
-                        Button { draft = WakePlan() } label: {
-                            DaylightHeader(title: String(localized: "Neuer Wecker"),
-                                           detail: String(localized: "Uhrzeit, Wiederholung und Challenges"))
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Neuer Wecker")
-                        .accessibilityHint("Uhrzeit, Wiederholung und Challenges")
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                    } else {
-                        Button { draft = WakePlan() } label: {
-                            Label {
-                                WrappingTextLabel(text: String(localized: "Neuer Wecker"), color: UIColor(Color.accentColor))
-                            } icon: { Image(systemName: "plus") }
-                        }
-                        .accessibilityLabel("Neuer Wecker")
+            if entries.isEmpty {
+                Section {
+                    Button { draft = WakePlan() } label: {
+                        DaylightHeader(title: String(localized: "Neuer Wecker"),
+                                       detail: String(localized: "Uhrzeit, Wiederholung und Challenges"))
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Neuer Wecker")
+                    .accessibilityHint("Uhrzeit, Wiederholung und Challenges")
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
-            } footer: {
-                if selecting {
+            }
+            if selecting {
+                Section {
                     Text("Pro Wecker wird nur der nächste Alarm übersprungen. Einmalige Wecker werden ausgeschaltet.")
                         .foregroundStyle(.secondaryText)
                 }
             }
             if !selecting {
-                if inlineTomorrow == nil { TomorrowAlarm(day: tomorrow) }
                 NavigationLink { SleepView() } label: {
                     Label {
                         WrappingTextLabel(text: String(localized: "Schlaf & Geräusche"))
@@ -240,7 +225,18 @@ struct WakeList: View {
                     if entries.first?.fire != nil {
                         Button("Auswählen") { selecting = true }
                     }
-                    AddToolbarButton(title: "Neuer Wecker", identifier: "wake.add") { draft = WakePlan() }
+                    Menu {
+                        Button {
+                            tomorrowDraft = tomorrowPlan?.editingOccurrence(on: tomorrow) ?? WakePlan(date: tomorrow)
+                        } label: {
+                            Label(tomorrowPlan == nil ? "Wecker für morgen" : "Nur morgen ändern", systemImage: "calendar.badge.clock")
+                        }
+                    } label: {
+                        Label("Neuer Wecker", systemImage: "plus")
+                    } primaryAction: {
+                        draft = WakePlan()
+                    }
+                    .accessibilityIdentifier("wake.add")
                 }
             }
         }

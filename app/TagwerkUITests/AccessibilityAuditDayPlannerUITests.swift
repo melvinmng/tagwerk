@@ -97,15 +97,9 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             XCTAssertTrue(undoButton.isHittable)
         }
         try audit("Planen › Tag, angewendet")
-        if extraLaunchArguments.contains("accessibility5") {
-            // At maximum size the confirmation and the next appointment need
-            // separate viewports. Inspect the time and title together.
-            let next = app.buttons[AccessibilityID.DayPlanner.nextEvent].firstMatch
-            guard revealForTap(next) else { return }
-            positionPlannerAction(next, nearBottom: true)
-            XCTAssertTrue(next.label.contains("Nächster Termin") && next.label.contains("9:00"), next.label)
-            try audit("Planen › Nächster Termin nach Übernahme")
-        }
+        XCTAssertFalse(app.buttons[AccessibilityID.DayPlanner.nextEvent].firstMatch.exists)
+        XCTAssertFalse(app.buttons["planning.day.overview"].firstMatch.exists)
+        try Self.exportLayout(app, screen: "Planen › Tag nach Übernahme")
     }
 }
 

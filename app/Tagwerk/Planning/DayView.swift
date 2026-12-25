@@ -30,8 +30,6 @@ struct DayView: View {
     /// Bumped every minute so the list places the "now" row anew.
     @State private var nowTick = 0
     @State private var readingAnchor = ListReadingAnchor<PlanDay>()
-    @State private var overviewDay: PlanDay?
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -121,35 +119,6 @@ struct DayView: View {
         let today = model.scope == .day && plan.day == model.today
         CapacityCard(model: model, plan: plan) { editingHours = true }
         if today {
-            TimelineView(.everyMinute) { _ in
-                let current = model.now()
-                if let event = (plan.events + plan.blocks).filter({ !$0.isAllDay && !$0.isCancelled && $0.start >= current })
-                    .min(by: { $0.start < $1.start }) {
-                    Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
-                        let layout = typeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                            : AnyLayout(HStackLayout(spacing: 12))
-                        layout {
-                            Text(DateText.time(event.start, calendar: model.calendar))
-                                .font(.title3.bold()).monospacedDigit()
-                                .fixedSize(horizontal: true, vertical: false)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Nächster Termin").font(.caption.weight(.medium)).foregroundStyle(.secondaryText)
-                                Text(event.title).font(.headline).multilineTextAlignment(.leading)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                CalendarCopyCaption(source: plan.copySources[event.id])
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                            if !typeSize.isAccessibilitySize {
-                                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondaryText)
-                            }
-                        }
-                        .padding(12)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier(AccessibilityID.DayPlanner.nextEvent)
-                }
-            }
             RoutineCard(model: environment.routines, plan: plan)
         }
         DeadlineCard(model: model, actions: deadlineActions, day: plan.day)
@@ -185,46 +154,7 @@ struct DayView: View {
         DeadlineSuggestionCard(model: model)
         if today {
             DayRoutineLinks(model: model, plan: plan)
-            overview(for: plan.day)
-        }
-    }
-
-    /// Keep the disclosure out of the timeline when all optional rows are absent.
-    @ViewBuilder private func overview(for day: PlanDay) -> some View {
-        let intake = environment.capture.planHeaderLine
-        let status = PlanHeaderText.statusLine(intake: intake, habits: environment.habits.todayCounter)
-        let hasAdvice = environment.advice.showsPlanRow && environment.advice.todayCard != nil
-        let expanded = overviewDay == day
-        if status != nil || environment.routines.showsWeekPlanningCard || hasAdvice {
-            Button {
-                overviewDay = expanded ? nil : day
-            } label: {
-                HStack(spacing: 10) {
-                    if !typeSize.isAccessibilitySize {
-                        Image(systemName: "square.grid.2x2").foregroundStyle(.secondaryText)
-                            .accessibilityHidden(true)
-                    }
-                    WrappingTextLabel(text: String(localized: "Tagesübersicht"), style: .subheadline, bold: true)
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.caption.bold()).foregroundStyle(.secondaryText)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .accessibilityHidden(true)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Tagesübersicht")
-            .accessibilityIdentifier("planning.day.overview")
-            .accessibilityValue(expanded ? Text("Aufgeklappt") : Text("Eingeklappt"))
-            if expanded {
-                if let status { PlanIntakeLine(line: status, hasIntake: intake != nil) }
-                WeekPlanningCard(model: environment.routines)
-                AdviceRow(model: environment.advice)
-            }
+            AdviceRow(model: environment.advice)
         }
     }
 
@@ -460,33 +390,20 @@ private struct DayRoutineLinks: View {
 
     var body: some View {
         let leftovers = model.showsLeftoverLine(overbooked: plan.capacity.untimedMinutes > plan.capacity.freeMinutes)
-        let wrapUp = environment.routines.eveningLine != nil
-        if model.eveningEntry != nil || leftovers || wrapUp {
+        if model.eveningEntry != nil || leftovers {
             VStack(alignment: .leading, spacing: 6) {
                 if let entry = model.eveningEntry {
                     eveningLine(entry)
-                    if leftovers || wrapUp { Divider() }
+                    if leftovers { Divider() }
                 }
                 if leftovers {
                     LeftoverLine(count: model.openFromToday.count) { environment.routines.openLeftover() }
-                    if wrapUp { Divider() }
                 }
-                if wrapUp { wrapUpLine }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         }
-    }
-
-    private var wrapUpLine: some View {
-        let routines = environment.routines
-        let isDone = routines.eveningLine?.isDone == true
-        return shortcut(title: String(localized: "Tagesabschluss"), detail: routines.captureEveningDetail(routines.eveningDay),
-                        icon: isDone ? "checkmark.circle.fill" : "bed.double", tint: isDone ? .green : .accentColor) {
-            routines.openEvening()
-        }
-        .accessibilityHint("Öffnet den Tagesabschluss")
     }
 
     /// The shortcut only shows the next planning day. A separate action starts planning.

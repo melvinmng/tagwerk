@@ -213,7 +213,10 @@ final class WakeUITests: UITestCase {
         let alarm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
         XCTAssertTrue(alarm.waitForExistence(timeout: Self.timeout))
         alarm.tap()
-        tapButton("wake.tomorrow")
+        let add = app.navigationBars.buttons["wake.add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        add.press(forDuration: 1.0)
+        tapButton("Wecker für morgen")
         let editor = app.navigationBars["Nur morgen"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
         editor.buttons["Sichern"].firstMatch.tap()
@@ -225,16 +228,14 @@ final class WakeUITests: UITestCase {
         XCTAssertLessThanOrEqual(countdown.frame.maxY, verified.frame.minY)
         let next = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "in 1 Tag")).firstMatch
         XCTAssertTrue(next.exists)
-        let shortcuts = app.buttons.matching(identifier: "wake.tomorrow")
-        XCTAssertEqual(shortcuts.count, 1)
-        let edit = shortcuts.firstMatch
-        XCTAssertEqual(edit.label, "Nur morgen ändern")
-        XCTAssertLessThanOrEqual(next.frame.maxY, edit.frame.minY)
-        XCTAssertTrue(edit.isHittable)
-        let add = app.navigationBars.buttons["wake.add"].firstMatch
+        XCTAssertFalse(app.buttons["wake.tomorrow"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Nur morgen ändern"].firstMatch.exists)
+        XCTAssertFalse(app.cells.buttons["Neuer Wecker"].firstMatch.exists)
         XCTAssertTrue(add.isHittable)
+        try Self.exportLayout(app, screen: "Wecker › Geplante Wecker")
         try AuditAllowlist.audit(app, screen: "Wecker › Bei iOS angemeldet", for: [.textClipped])
-        edit.tap()
+        next.press(forDuration: 1.0)
+        tapButton("Nur morgen ändern")
         XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
         editor.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(editor)
