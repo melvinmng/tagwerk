@@ -452,7 +452,7 @@ enum DemoData {
     /// stage 2). Local tasks are not wiped, so it is created only once.
     private static func seedRecurringLocalTask(_ environment: AppEnvironment) {
         let context = environment.modelContainer.mainContext
-        let title = "Pflanzen gießen"
+        let title = (ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Water plants" : "Pflanzen gießen")
         let existing = FetchDescriptor<LocalTask>(predicate: #Predicate { $0.title == title })
         guard ((try? context.fetchCount(existing)) ?? 0) == 0 else { return }
         let today = PlanDay(date: .now, calendar: environment.planning.calendar)
@@ -478,22 +478,22 @@ enum DemoData {
         try? context.save()
     }
 
-    /// Tomorrow: "Pretest vorbereiten" with a 60-minute block at 14:00, a 30-minute block of the recurring
-    /// "Training" at 07:00 and "Einkaufen" planned without time.
+    /// Tomorrow: (ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Prepare the pilot study" : "Pretest vorbereiten") with a 60-minute block at 14:00, a 30-minute block of the recurring
+    /// (ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Workout" : "Training") at 07:00 and (ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Groceries" : "Einkaufen") planned without time.
     private static func planSamples(_ environment: AppEnvironment) async {
         let planning = environment.planning
         let tomorrow = planning.today.adding(days: 1, calendar: planning.calendar)
         let items = environment.taskList.items
-        if UITestMode.probeScenario == nil, let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
+        if UITestMode.probeScenario == nil, let pretest = items.first(where: { $0.title == (ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Prepare the pilot study" : "Pretest vorbereiten") }) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(14 * 3600)
             await planning.createBlock(for: pretest, start: start, minutes: 60)
         }
-        // A block of the recurring "Training", to try the save question after changing its rule.
-        if let training = items.first(where: { $0.title == "Training" }) {
+        // A block of the recurring (ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Workout" : "Training"), to try the save question after changing its rule.
+        if let training = items.first(where: { $0.title == (ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Workout" : "Training") }) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(7 * 3600)
             await planning.createBlock(for: training, start: start, minutes: 30)
         }
-        if let shopping = items.first(where: { $0.title == "Einkaufen" }) {
+        if let shopping = items.first(where: { $0.title == (ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Groceries" : "Einkaufen") }) {
             await planning.assign(shopping.id, to: tomorrow)
         }
     }
@@ -595,13 +595,13 @@ enum DemoData {
             try store.saveCalendar(item, commit: false)
             return item
         }
-        let work = try makeCalendar("Demo Termine", for: .event, color: CGColor(srgbRed: 0.2, green: 0.5, blue: 1, alpha: 1))
-        let copy = try makeCalendar("Demo Freigabe", for: .event, color: CGColor(srgbRed: 0.6, green: 0.4, blue: 1, alpha: 1))
-        let uni = try makeCalendar("Demo Uni", for: .event, color: CGColor(srgbRed: 0.4, green: 0.8, blue: 0.3, alpha: 1))
+        let work = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Calendar" : "Demo Termine"), for: .event, color: CGColor(srgbRed: 0.2, green: 0.5, blue: 1, alpha: 1))
+        let copy = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Shared" : "Demo Freigabe"), for: .event, color: CGColor(srgbRed: 0.6, green: 0.4, blue: 1, alpha: 1))
+        let uni = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "University" : "Demo Uni"), for: .event, color: CGColor(srgbRed: 0.4, green: 0.8, blue: 0.3, alpha: 1))
         let plan = try makeCalendar(planCalendarTitle, for: .event, color: CGColor(srgbRed: 0.18, green: 0.72, blue: 0.63, alpha: 1))
-        let list = try makeCalendar("Demo Aufgaben", for: .reminder, color: CGColor(srgbRed: 1, green: 0.3, blue: 0.3, alpha: 1))
+        let list = try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Tasks" : "Demo Aufgaben"), for: .reminder, color: CGColor(srgbRed: 1, green: 0.3, blue: 0.3, alpha: 1))
         let shoppingList = UITestMode.isActive
-            ? try makeCalendar("Demo Einkauf", for: .reminder, color: CGColor(srgbRed: 0.95, green: 0.6, blue: 0.1, alpha: 1))
+            ? try makeCalendar((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Shopping" : "Demo Einkauf"), for: .reminder, color: CGColor(srgbRed: 0.95, green: 0.6, blue: 0.1, alpha: 1))
             : nil
 
         func event(_ title: String, _ calendarItem: EKCalendar, _ start: Date, _ end: Date, allDay: Bool = false,
@@ -626,8 +626,8 @@ enum DemoData {
         // The same meeting in two calendars reproduces duplicate rows.
         if !plannerDay {
             try event("Seminar", work, at(0, 10), at(0, 12, 30), location: "Universität, Unter den Linden 6, Berlin")
-            try event("Seminar", copy, at(0, 10), at(0, 12, 30))
-            try event("Sprechstunde", work, at(0, 15), at(0, 16), location: "Praxis Dr. Muster, Hauptstraße 5, Berlin")
+            try event((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Lunch" : "Mittagessen"), copy, at(0, 13), at(0, 14))
+            try event((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Office hours" : "Sprechstunde"), work, at(0, 15), at(0, 16), location: "Praxis Dr. Muster, Hauptstraße 5, Berlin")
         }
         if UITestMode.isFriendsCalendarRequested {
             try event("Bouldern mit Tim", work, at(-7, 15), at(-7, 17))
@@ -646,10 +646,10 @@ enum DemoData {
             }
         }
         if !plannerDay || ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPlannerAllDay") {
-            try event("Projektwoche", work, at(0, 0), at(1, 0), allDay: true)
+            try event((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Project week" : "Projektwoche"), work, at(0, 0), at(1, 0), allDay: true)
         }
         if !plannerDay {
-            try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
+            try event("Workshop", uni, at(0, 17), at(0, 18))
         }
         if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda") {
             try event("Übergabe für die nächste Schicht im Empfangsbereich", work, at(0, 16), at(0, 16, 15))
@@ -660,13 +660,13 @@ enum DemoData {
             try event("Freier Tag", work, at(0, 0), at(1, 0), allDay: true)
             try event("Aktionstag des Teams für die Vorbereitung der Abschlussveranstaltung", work, at(0, 0), at(1, 0), allDay: true)
         }
-        try event("Klausur Statistik", uni, at(3, 10), at(3, 12))
-        try event("Abgabe Hausarbeit", uni, at(40, 0), at(41, 0), allDay: true)
-        try event("Teamtreffen", work, at(1, 9, 30), at(1, 11), location: "Zoom")
+        try event((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Statistics exam" : "Klausur Statistik"), uni, at(3, 10), at(3, 12))
+        try event((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Paper due" : "Abgabe Hausarbeit"), uni, at(40, 0), at(41, 0), allDay: true)
+        try event((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Team meeting" : "Teamtreffen"), work, at(1, 9, 30), at(1, 11), location: "Zoom")
         // A deadline whose notification fires about two minutes after the start (checks banner and tap).
         let soon = UITestMode.now().addingTimeInterval(TimeInterval((leadTimeMinutes + 3) * 60))
         let soonStart = calendar.date(bySetting: .second, value: 0, of: soon) ?? soon
-        if !plannerDay { try event("Abgabe Kurzbericht", uni, soonStart, soonStart.addingTimeInterval(30 * 60)) }
+        if !plannerDay { try event("Team-Meeting", work, at(0, 8), at(0, 9)) }
         let sport = EKEvent(eventStore: store)
         sport.calendar = work
         sport.title = "Sport"
@@ -688,8 +688,8 @@ enum DemoData {
         }
         // The planner fixture has exactly six candidates. Daily repeats also qualify for planning.
         if !plannerDay {
-            try reminder("Training", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
-            try reminder("Karteikarten", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
+            try reminder((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Workout" : "Training"), due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
+            try reminder((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Flashcards" : "Karteikarten"), due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
         }
         // The rules added with the recurrence editor: the n-th weekday of the month and yearly.
         // Days 29 to 31 are a fifth weekday, which Tagwerk does not offer; the day of the month is used then.
@@ -699,17 +699,17 @@ enum DemoData {
             ? [EKRecurrenceDayOfWeek(EKWeekday(rawValue: calendar.component(.weekday, from: monthlyDue)) ?? .monday,
                                      weekNumber: (dayOfMonth - 1) / 7 + 1)]
             : nil
-        try reminder("Nebenkosten ablesen", due: 2, recurrence: EKRecurrenceRule(
+        try reminder((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Read meters" : "Nebenkosten ablesen"), due: 2, recurrence: EKRecurrenceRule(
             recurrenceWith: .monthly, interval: 1, daysOfTheWeek: weekdayOfMonth,
             daysOfTheMonth: weekdayOfMonth == nil ? [NSNumber(value: dayOfMonth)] : nil, monthsOfTheYear: nil,
             weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: EKRecurrenceEnd(occurrenceCount: 12)))
-        try reminder("Versicherung prüfen", due: 5, recurrence: EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil))
-        let pretest = try reminder("Pretest vorbereiten", due: 1, priority: 1)
+        try reminder((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Check insurance" : "Versicherung prüfen"), due: 5, recurrence: EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil))
+        let pretest = try reminder((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Prepare the pilot study" : "Pretest vorbereiten"), due: 1, priority: 1)
         if !plannerDay {
-            try reminder("Bericht überarbeiten", due: -2, priority: 5)
-            try reminder("Literatur sichten", due: 0)
+            try reminder((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Revise report" : "Bericht überarbeiten"), due: -2, priority: 5)
+            try reminder((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Review reading list" : "Literatur sichten"), due: 0)
         }
-        try reminder("Einkaufen", due: nil)
+        try reminder((ProcessInfo.processInfo.arguments.contains("-StoreEnglish") ? "Groceries" : "Einkaufen"), due: nil)
         try store.commit()
         if UITestMode.probeScenario != nil {
             // Use the committed reminder ID before the first provider reload. A concurrent reload
