@@ -131,6 +131,25 @@ struct WakePlan: Identifiable, Codable, Equatable {
     var exception: Exception?
     var skippedDays: [Date]?
 
+    /// The date picker displays today for earlier dates without updating its binding.
+    /// Keep the draft on that same day even if only the time wheel is changed.
+    func editingDraft(now: Date, calendar: Calendar = .current) -> WakePlan {
+        guard weekdays.isEmpty else { return self }
+        var draft = self
+        draft.date = max(date, calendar.startOfDay(for: now))
+        return draft
+    }
+
+    /// A copy starts with the regular schedule, without skips or one-off overrides.
+    func duplicate() -> WakePlan {
+        var copy = WakePlan(title: title, enabled: enabled, time: time, weekdays: weekdays, date: date, options: options)
+        for index in copy.options.steps.indices {
+            copy.options.steps[index].id = UUID()
+        }
+        copy.options.verificationStep?.id = UUID()
+        return copy
+    }
+
     func settingEnabled(_ value: Bool, now: Date, calendar: Calendar = .current) -> WakePlan {
         var result = self
         result.enabled = value

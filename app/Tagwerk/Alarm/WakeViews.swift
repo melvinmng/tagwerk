@@ -153,6 +153,9 @@ struct WakeList: View {
                     } else {
                         alarmRow(plan, fire: fire, now: now)
                             .contextMenu {
+                                Button("Duplizieren", systemImage: "plus.square.on.square") {
+                                    draft = plan.duplicate()
+                                }
                                 if let fire {
                                     Button("Nächsten Alarm überspringen", systemImage: "forward.end") {
                                         skip([plan.id: fire])
@@ -419,9 +422,12 @@ struct WakeEditor: View {
     @State private var issue: String?
     private let store = WakeStore.shared
     init(plan: WakePlan, once: Bool = false) {
-        _plan = State(initialValue: plan)
+        _plan = State(initialValue: once ? plan : plan.editingDraft(now: .now))
         self.once = once
     }
+
+    private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
+
     private var time: Binding<Date> {
         Binding(get: { WakePlan.at(plan.time, on: plan.date) }, set: {
             plan.time = Calendar.current.component(.hour, from: $0) * 60 + Calendar.current.component(.minute, from: $0)
@@ -435,7 +441,7 @@ struct WakeEditor: View {
                 missions
                 check
                 sound
-                if !once && store.plans.contains(where: { $0.id == plan.id }) {
+                if !once && isSaved {
                     Button("Wecker löschen", role: .destructive) { deleting = true }
                         .confirmationDialog("Wecker löschen?", isPresented: $deleting) {
                             Button("Löschen", role: .destructive) {
@@ -457,7 +463,7 @@ struct WakeEditor: View {
                 }
                 Button("OK", role: .cancel) {}
             } message: { Text(issue ?? "") }
-            .navigationTitle(once ? Text("Nur morgen") : Text("Wecker"))
+            .navigationTitle(once ? Text("Nur morgen") : isSaved ? Text("Wecker") : Text("Neuer Wecker"))
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
             .toolbar {
@@ -480,6 +486,9 @@ struct WakeEditor: View {
             .fullScreenCover(item: $preview) { WakeMission(run: $0).modifier(UITestAppearance()) }
         }
         .undoCapsuleHost(.sheet)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            if !once { plan = plan.editingDraft(now: .now) }
+        }
         .onDisappear {
             if let stepUndoID { environment.undo.dismiss(stepUndoID) }
         }
@@ -560,9 +569,7 @@ struct WakeEditor: View {
         if let special = plan.exception, !days.contains(Calendar.current.component(.weekday, from: special.date)) {
             plan.exception = nil
         }
-        if days.isEmpty && plan.date < Calendar.current.startOfDay(for: .now) {
-            plan.date = .now
-        }
+        plan = plan.editingDraft(now: .now)
     }
 
     private var missions: some View {
