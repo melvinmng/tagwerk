@@ -35,7 +35,7 @@ struct GoalDataBuilderTests {
                                  calendar: calendar, now: { noon })
         let profile = BodyProfileStore(settings: settings, health: health, calendar: calendar, now: { noon })
         return GoalDataBuilder(intake: intake, budgets: budgets, weights: WeightStore(intake: intake, health: health, calendar: calendar),
-                               health: health, bodyProfile: profile, goals: goals, calendar: calendar, now: { noon })
+                               bodyProfile: profile, goals: goals, calendar: calendar, now: { noon })
     }
 
     private func meal(kcal: Double, daysAgo: Int) {
@@ -57,26 +57,26 @@ struct GoalDataBuilderTests {
         #expect(nutrition?.proteinGrams == 100)
     }
 
-    @Test func builder_bodyGroup_usesResolvedProfile() async {
+    @Test func builder_bodyGroup_keepsHealthOverridesLocal() async {
         settings.typedBodyValues = BodyProfileValues(heightCm: 170, birthYear: 1985, sex: .female)
         health.bodyProfileValue = HealthBodyProfile(heightCm: 181, birthYear: nil, sex: nil)
         health.setGroupAccess(.asked, for: .bodyProfile)
         let session = await makeBuilder().build(periodDays: 28)
         let body = session.package.body
-        #expect(body?.heightCm == 181, "Health wins where it delivers")
+        #expect(body?.heightCm == 170, "Only the typed value may leave the device")
         #expect(body?.ageYears == 41 && body?.sex == .female, "the typed fields fill the rest")
         #expect(session.guardInput.body == BodyProfileValues(heightCm: 181, birthYear: 1985, sex: .female))
     }
 
-    @Test func builder_activityFromHealthOnlyOnDaysThatHaveASum() async {
+    @Test func builder_healthActivityIsOnlyUsedForLocalChecks() async {
         health.setGroupAccess(.asked, for: .activeEnergy)
         health.activeEnergy = [DailyActiveEnergy(start: today.adding(days: -1, calendar: calendar).startDate(in: calendar), kilocalories: 400),
                                DailyActiveEnergy(start: today.adding(days: -2, calendar: calendar).startDate(in: calendar), kilocalories: 600)]
         health.currentStepsAccess = .asked
         health.steps = [DailySteps(start: today.adding(days: -1, calendar: calendar).startDate(in: calendar), count: 8000)]
         let session = await makeBuilder().build(periodDays: 28)
-        #expect(session.package.activity?.activeKcal == 500, "the days without a sum are no zeros")
-        #expect(session.package.activity?.steps == 8000)
+        #expect(session.package.activity?.activeKcal == nil)
+        #expect(session.package.activity?.steps == nil)
         #expect(session.guardInput.meanActiveKcal == 500)
     }
 

@@ -12,7 +12,7 @@ struct GoalConsentSheet: View {
                     agreeTitle: "Einverstanden und weiter",
                     onAgree: onAgree, onDecline: onDecline, agreeID: AccessibilityID.GoalPlanning.consentAgree) {
             WrappingTextLabel(text: String(localized: "Zum Planen deiner Ziele sendet Tagwerk Angaben über deinen Körper und deine Ernährung an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
-            DisclosurePoint("paperplane", "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Durchschnittswerte enthalten auch Einträge anderer Apps aus Health, wenn du sie mitzählen lässt.")
+            DisclosurePoint("paperplane", "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Das Datenpaket enthält nur Tagwerk-Einträge. Werte aus Apple Health bleiben auf dem Gerät.")
             DisclosurePoint("heart.slash", "**Nicht gesendet werden** einzelne Mahlzeiten, Fotos, Notizen, Aufgaben und Termine.")
             DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Ziele planen“ verlässt nichts davon das iPhone.")
             DisclosurePoint("cross.case", "**Keine medizinische Beratung:** Vorschläge sind Schätzungen. Bei Erkrankungen, Schwangerschaft oder Essstörungen sprich mit einer Ärztin oder einem Arzt.")

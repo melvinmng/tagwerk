@@ -443,7 +443,7 @@ final class AppEnvironment {
                                   now: { UITestMode.now() }, waitsForPrefetch: waitsForPrefetch)
         // An adopted goal plan reaches the head of "Erfassen" and the widget at once, not with the next reload.
         assistant.goalTools?.onAdopted = { [capture] in Task { await capture.reload() } }
-        let goalData = GoalDataBuilder(intake: intake, budgets: budgets, weights: capture.weights, health: healthStore,
+        let goalData = GoalDataBuilder(intake: intake, budgets: budgets, weights: capture.weights,
                                        bodyProfile: bodyProfile, goals: goals, calendar: .tagwerk, now: Date.init)
         self.goalPlanning = GoalPlanningFlow(settings: settings, builder: goalData, assistant: assistant, isSignedIn: { ai.isSignedIn })
         self.routineStore = RoutineStore(context: context)

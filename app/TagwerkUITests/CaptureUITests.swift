@@ -144,7 +144,7 @@ final class CaptureUITests: UITestCase {
         scrollTo(settings)
         settings.tap()
         XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mit ChatGPT fortfahren"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     func testMealSheet_furtherNutrients_expandAndSave() {

@@ -11,6 +11,8 @@ struct AISettingsView: View {
 
     private var ai: AIEnvironment { environment.ai }
 
+    @State private var askingForPlanConsent = false
+
     var body: some View {
         Form {
             accountSection
@@ -40,6 +42,11 @@ struct AISettingsView: View {
             #endif
         }
         .scrollDismissesKeyboard(.interactively)
+        .modifier(PlanConsent(presented: $askingForPlanConsent) {
+            guard await signIn?.signIn() == true else { return false }
+            await loadModels(force: false)
+            return true
+        })
         .navigationTitle("KI")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -65,6 +72,7 @@ struct AISettingsView: View {
                     .foregroundStyle(ai.isSignedIn ? Color.greenText : Color.secondaryText)
             }
             if ai.isSignedIn {
+                PlanUsageLink()
                 Button("Abmelden", role: .destructive) {
                     Task { await ai.signOut() }
                 }
@@ -76,10 +84,8 @@ struct AISettingsView: View {
                         Text("Anmeldung läuft …").foregroundStyle(.secondaryText)
                     }
                 } else {
-                    Button("Mit ChatGPT anmelden") {
-                        Task {
-                            if await signIn?.signIn() == true { await loadModels(force: false) }
-                        }
+                    Button("Mit ChatGPT fortfahren") {
+                        askingForPlanConsent = true
                     }
                 }
             }

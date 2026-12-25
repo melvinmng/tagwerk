@@ -718,7 +718,7 @@
   "Minimal": "Minimal",
   "Mit Apple Health verbinden": "Connect to Apple Health",
   "Mit Aufgabe verknüpfen …": "Link to task …",
-  "Mit ChatGPT anmelden": "Sign in with ChatGPT",
+  "Mit ChatGPT fortfahren": "Continue with ChatGPT",
   "Mit ChatGPT besprechen": "Discuss with ChatGPT",
   "Mit ChatGPT planen: in Einstellungen › KI anmelden": "Plan with ChatGPT: sign in under Settings › AI",
   "Mit GitHub anmelden": "Sign in with GitHub",
@@ -2750,7 +2750,7 @@
   "Hinweis: Getränke von etwa %@ bis %@ l am Tag gelten als Richtwert.": "Note: drinks of about %@ to %@ l a day are the reference.",
   "mit der mittleren Aktivenergie der letzten %lld Tage gerechnet": "calculated with the mean active energy of the last %lld days",
   "ohne Aktivitätsdaten aus Health mit dem Faktor %@ gerechnet": "calculated without activity data from Health, with the factor %@",
-  "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Durchschnittswerte enthalten auch Einträge anderer Apps aus Health, wenn du sie mitzählen lässt.": "**What is sent** is only what you select before each conversation: height, age, sex, weight, averages of the last weeks and your current goals. Averages also include entries of other apps from Health if you let them count.",
+  "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Das Datenpaket enthält nur Tagwerk-Einträge. Werte aus Apple Health bleiben auf dem Gerät.": "**What is sent** is only what you select before each conversation: height, age, sex, weight, averages of the last weeks and your current goals. The data package includes only Tagwerk entries. Apple Health readings stay on your device.",
   "**Keine medizinische Beratung:** Vorschläge sind Schätzungen. Bei Erkrankungen, Schwangerschaft oder Essstörungen sprich mit einer Ärztin oder einem Arzt.": "**No medical advice:** Proposals are estimates. In case of illness, pregnancy or eating disorders, talk to a doctor.",
   "**Nicht gesendet werden** einzelne Mahlzeiten, Fotos, Notizen, Aufgaben und Termine.": "**What is not sent** are single meals, photos, notes, tasks and events.",
   "**Nur auf dein Tippen:** Ohne „Ziele planen“ verlässt nichts davon das iPhone.": "**Only when you tap:** Without “Plan goals”, none of this leaves the iPhone.",
@@ -4820,5 +4820,13 @@
   "Mitteilungen sind für Tagwerk nicht erlaubt.": "Notifications are not allowed for Tagwerk.",
   "Zeigt offene Fokusaufgaben im heutigen Tagesplan.": "Shows unfinished focus tasks in today’s plan.",
   "Kalorien, Wasser und Schritte erscheinen nur bei aktivierter Option im Widget und nie auf dem Sperrbildschirm.": "Calories, water and steps appear in the widget only when enabled and never on the Lock Screen.",
-  "Fokus heute": "Today’s focus"
+  "Fokus heute": "Today’s focus",
+  "Lizenzen und Datenquellen": "Licenses and data sources",
+  "Lizenzhinweise nicht verfügbar.": "License notices unavailable.",
+  "Daten mit OpenAI teilen?": "Share data with OpenAI?",
+  "Zustimmen und anmelden": "Agree and sign in",
+  "Dein ChatGPT-Tarif": "Your ChatGPT plan",
+  "ChatGPT-Tarif · Nutzung verwalten": "ChatGPT plan · Manage usage",
+  "Tagwerk sendet für KI-Funktionen Nachrichten, Aufgaben, Kalenderdaten und Einkaufslisten an OpenAI. GitHub-Inhalte und Benutzernamen können dazugehören. Teile nur Daten, die du weitergeben darfst. Du kannst die Freigabe durch Abmelden beenden.": "For AI features, Tagwerk sends messages, tasks, calendar data and shopping lists to OpenAI. This can include GitHub content and usernames. Only share data you have permission to disclose. Sign out to withdraw permission.",
+  "KI-Anfragen in Tagwerk nutzen deinen ChatGPT-Tarif. In den ChatGPT-Einstellungen kannst du deinen Verbrauch verwalten.": "AI requests in Tagwerk use your ChatGPT plan. You can manage usage in ChatGPT settings."
 }

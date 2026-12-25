@@ -116,6 +116,17 @@ struct SettingsView: View {
                         Label("Datenschutzerklärung", systemImage: "hand.raised")
                     }
                 }
+                NavigationLink("Lizenzen und Datenquellen") {
+                    ScrollView {
+                        Text(verbatim: ThirdPartyNotices.text)
+                            .font(.footnote)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                    }
+                    .navigationTitle("Lizenzen und Datenquellen")
+                    .navigationBarTitleDisplayMode(.inline)
+                }
                 Button("Einrichtung erneut starten") { environment.restartSetup() }
                     .id(SettingsAnchor.setup)
             }

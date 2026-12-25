@@ -14,13 +14,25 @@ struct KeychainChatGPTCredentialStore: ChatGPTCredentialStore {
         self.secureStore = secureStore
     }
 
+    // A pre-consent session cannot authorize sharing after an upgrade.
+    private struct AuthorizedSession: Codable {
+        let consentVersion: Int
+        let tokens: ChatGPTTokens
+    }
+
     func loadTokens() throws -> ChatGPTTokens? {
         guard let json = try secureStore.string(for: Self.tokensAccount) else { return nil }
-        return try JSONDecoder().decode(ChatGPTTokens.self, from: Data(json.utf8))
+        let data = Data(json.utf8)
+        if let session = try? JSONDecoder().decode(AuthorizedSession.self, from: data) {
+            return session.consentVersion == 1 ? session.tokens : nil
+        }
+        // Check the previous format without granting access to its tokens.
+        _ = try JSONDecoder().decode(ChatGPTTokens.self, from: data)
+        return nil
     }
 
     func saveTokens(_ tokens: ChatGPTTokens) throws {
-        let data = try JSONEncoder().encode(tokens)
+        let data = try JSONEncoder().encode(AuthorizedSession(consentVersion: 1, tokens: tokens))
         try secureStore.set(String(decoding: data, as: UTF8.self), for: Self.tokensAccount)
     }
 

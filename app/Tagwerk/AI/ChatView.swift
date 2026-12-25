@@ -27,6 +27,8 @@ struct ChatView: View {
 
     private var conversation: Conversation? { assistant.conversation }
 
+    @State private var askingForPlanConsent = false
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -44,6 +46,11 @@ struct ChatView: View {
             .presentationDetents(voiceModeRunning ? [.medium, .large] : [.large], selection: $detent)
             .presentationBackgroundInteraction(voiceModeRunning ? .enabled(upThrough: .medium) : .disabled)
             .navigationTitle("ChatGPT")
+            .modifier(PlanConsent(presented: $askingForPlanConsent) {
+                let account = ChatGPTSignInModel(ai: environment.ai)
+                signIn = account
+                return await account.signIn()
+            })
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 setUpVoice()
@@ -104,11 +111,9 @@ struct ChatView: View {
                 ProgressView("Anmeldung läuft …")
             } else {
                 Button {
-                    let account = ChatGPTSignInModel(ai: environment.ai)
-                    signIn = account
-                    Task { _ = await account.signIn() }
+                    askingForPlanConsent = true
                 } label: {
-                    Text("Mit ChatGPT anmelden")
+                    Text("Mit ChatGPT fortfahren")
                         .font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 34)

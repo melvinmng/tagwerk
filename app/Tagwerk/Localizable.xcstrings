@@ -4737,12 +4737,12 @@
         }
       }
     },
-    "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Durchschnittswerte enthalten auch Einträge anderer Apps aus Health, wenn du sie mitzählen lässt.": {
+    "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Das Datenpaket enthält nur Tagwerk-Einträge. Werte aus Apple Health bleiben auf dem Gerät.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**What is sent** is only what you select before each conversation: height, age, sex, weight, averages of the last weeks and your current goals. Averages also include entries of other apps from Health if you let them count."
+            "value": "**What is sent** is only what you select before each conversation: height, age, sex, weight, averages of the last weeks and your current goals. The data package includes only Tagwerk entries. Apple Health readings stay on your device."
           }
         }
       }
@@ -11767,6 +11767,16 @@
         }
       }
     },
+    "ChatGPT-Tarif · Nutzung verwalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT plan · Manage usage"
+          }
+        }
+      }
+    },
     "Chatverlauf mit dem Assistenten": {
       "localizations": {
         "en": {
@@ -12576,6 +12586,16 @@
         }
       }
     },
+    "Daten mit OpenAI teilen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share data with OpenAI?"
+          }
+        }
+      }
+    },
     "Daten und Freigaben": {
       "localizations": {
         "en": {
@@ -12933,6 +12953,16 @@
     },
     "Debug": {
       "shouldTranslate": false
+    },
+    "Dein ChatGPT-Tarif": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your ChatGPT plan"
+          }
+        }
+      }
     },
     "Dein Entwurf": {
       "localizations": {
@@ -24518,6 +24548,16 @@
         }
       }
     },
+    "KI-Anfragen in Tagwerk nutzen deinen ChatGPT-Tarif. In den ChatGPT-Einstellungen kannst du deinen Verbrauch verwalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI requests in Tagwerk use your ChatGPT plan. You can manage usage in ChatGPT settings."
+          }
+        }
+      }
+    },
     "KI-Wochenplan erstellen": {
       "extractionState": "stale",
       "localizations": {
@@ -27548,6 +27588,26 @@
         }
       }
     },
+    "Lizenzen und Datenquellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licenses and data sources"
+          }
+        }
+      }
+    },
+    "Lizenzhinweise nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "License notices unavailable."
+          }
+        }
+      }
+    },
     "Lokal": {
       "localizations": {
         "en": {
@@ -28533,22 +28593,22 @@
         }
       }
     },
-    "Mit ChatGPT anmelden": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in with ChatGPT"
-          }
-        }
-      }
-    },
     "Mit ChatGPT besprechen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Discuss with ChatGPT"
+          }
+        }
+      }
+    },
+    "Mit ChatGPT fortfahren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue with ChatGPT"
           }
         }
       }
@@ -38444,6 +38504,16 @@
         }
       }
     },
+    "Tagwerk sendet für KI-Funktionen Nachrichten, Aufgaben, Kalenderdaten und Einkaufslisten an OpenAI. GitHub-Inhalte und Benutzernamen können dazugehören. Teile nur Daten, die du weitergeben darfst. Du kannst die Freigabe durch Abmelden beenden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For AI features, Tagwerk sends messages, tasks, calendar data and shopping lists to OpenAI. This can include GitHub content and usernames. Only share data you have permission to disclose. Sign out to withdraw permission."
+          }
+        }
+      }
+    },
     "Tagwerk speichert Mahlzeiten, Wasser, Trainings, Gewicht und Größe zusätzlich in Health und liest Schritte, aktive Energie, Gewicht sowie Trainings der Apple Watch und anderer Apps. iOS fragt einmal nach allem. Deine Einträge bleiben auch ohne Health in Tagwerk.": {
       "localizations": {
         "en": {
@@ -45210,6 +45280,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Merged at your request; the copy with the most details is shown."
+          }
+        }
+      }
+    },
+    "Zustimmen und anmelden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree and sign in"
           }
         }
       }

@@ -29,7 +29,7 @@ struct AIStatusMessage: Equatable {
     }
 }
 
-/// Runs "Mit ChatGPT anmelden" for the settings page and the setup step.
+/// Runs "Mit ChatGPT fortfahren" for the settings page and the setup step.
 @MainActor
 @Observable
 final class ChatGPTSignInModel {

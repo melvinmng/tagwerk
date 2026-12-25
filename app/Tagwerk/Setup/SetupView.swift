@@ -21,6 +21,8 @@ struct SetupView: View {
         self.onFinish = onFinish
     }
 
+    @State private var askingForPlanConsent = false
+
     var body: some View {
         NavigationStack {
             List {
@@ -43,8 +45,8 @@ struct SetupView: View {
                                     Text("Anmeldung läuft …").foregroundStyle(.secondaryText)
                                 }
                             } else {
-                                primaryAction("Mit ChatGPT anmelden") {
-                                    Task { if await chatGPTSignIn.signIn() { model.markSignedIn() } }
+                                primaryAction("Mit ChatGPT fortfahren") {
+                                    askingForPlanConsent = true
                                 }
                             }
                         } else if step == .planCalendar {
@@ -81,6 +83,11 @@ struct SetupView: View {
             .opaqueNavigationBar()
         }
         .interactiveDismissDisabled()
+        .modifier(PlanConsent(presented: $askingForPlanConsent) {
+            guard await chatGPTSignIn.signIn() else { return false }
+            model.markSignedIn()
+            return true
+        })
         .task {
             // The keychain is read after the setup appeared; an existing sign-in marks step 5 as done.
             if await chatGPTSignIn.isSignedIn() { model.noteChatGPTSignedIn() }

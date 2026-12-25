@@ -48,6 +48,10 @@ final class BodyProfileStore {
     }
 
     /// The values of the three fields with their sources. A field the user edited wins over Health.
+    var manualProfile: BodyProfile {
+        BodyProfile.resolved(health: BodyProfileValues(), typed: settings.typedBodyValues)
+    }
+
     var profile: BodyProfile {
         BodyProfile.resolved(health: settings.healthBodyValues, typed: settings.typedBodyValues, overridden: settings.bodyOverrides)
     }

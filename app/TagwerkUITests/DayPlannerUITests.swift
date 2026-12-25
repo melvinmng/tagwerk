@@ -135,7 +135,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         try Self.exportLayout(app, screen: "Planen › Anmeldung")
         link.tap()
         XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mit ChatGPT fortfahren"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     /// AT-15: the preview names its origin, the summary, the warning and the left-out task; the reasons are in the labels of the blocks.

@@ -37,7 +37,7 @@ struct GoalPlanningFlowTests {
                                  calendar: calendar, now: { noon })
         let profile = BodyProfileStore(settings: settings, health: health, calendar: calendar, now: { noon })
         return GoalDataBuilder(intake: intake, budgets: budgets, weights: WeightStore(intake: intake, health: health, calendar: calendar),
-                               health: health, bodyProfile: profile, goals: goals, calendar: calendar, now: { noon })
+                               bodyProfile: profile, goals: goals, calendar: calendar, now: { noon })
     }
 
     private func meal(kcal: Double, daysAgo: Int) {

@@ -10,6 +10,13 @@ struct KeychainChatGPTCredentialStoreTests {
     let tokens = ChatGPTTokens(accessToken: "at_test", refreshToken: "rt_test", idToken: nil,
                                expiresAt: Date(timeIntervalSince1970: 100), clientID: "oaiapp_test", accountID: nil)
 
+    @Test func previousSessionRequiresConsent() throws {
+        defer { try? store.deleteTokens() }
+        let raw = String(decoding: try JSONEncoder().encode(tokens), as: UTF8.self)
+        try secureStore.set(raw, for: KeychainChatGPTCredentialStore.tokensAccount)
+        #expect(try store.loadTokens() == nil)
+    }
+
     @Test func tokens_areOneKeychainEntry() throws {
         defer { try? store.deleteTokens() }
         try store.saveTokens(tokens)
