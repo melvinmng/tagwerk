@@ -86,9 +86,9 @@ class UITestCase: XCTestCase {
 
     /// Starts a fresh app process and waits for the marker the demo data sets when it is done. `extraArguments` come after
     /// `extraLaunchArguments`, e.g. `-TagwerkUITestScreen settings.siri` to open a screen directly.
-    func launchApp(extraArguments: [String] = []) {
+    func launchApp(extraArguments: [String] = [], language: String = "de") {
         let app = XCUIApplication()
-        app.launchArguments = ["-TagwerkUITest", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + extraLaunchArguments + extraArguments
+        app.launchArguments = ["-TagwerkUITest", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US"] + extraLaunchArguments + extraArguments
         self.app = app
         let ready = app.descendants(matching: .any)[AccessibilityID.App.demoReady]
         // A start that works shows the marker within seconds: the launch call returns when the app is idle, and the 53 launches of the
