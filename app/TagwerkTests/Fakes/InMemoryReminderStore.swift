@@ -152,6 +152,16 @@ final class InMemoryReminderStore: ReminderStore {
         records[id] = record
     }
 
+    func restoreDeleted(_ record: ReminderRecord) throws {
+        guard listInfos.contains(where: { $0.id == record.listID }) else { throw TaskWriteError.notFound }
+        createCount += 1
+        var restored = record
+        restored.id = "new-\(createCount)"
+        restored.createdAt = now()
+        restored.lastModified = now()
+        records[restored.id] = restored
+    }
+
     func delete(id: String) throws {
         if failingDeleteIDs.contains(id) { throw TaskWriteError.failed("delete failed") }
         guard records.removeValue(forKey: id) != nil else { throw TaskWriteError.notFound }

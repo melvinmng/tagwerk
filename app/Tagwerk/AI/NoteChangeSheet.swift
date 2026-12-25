@@ -31,10 +31,9 @@ struct NoteChangeSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if case .update = detail {
-                    Picker("Ansicht", selection: $view) {
-                        ForEach(Perspective.allCases) { Text($0.label).tag($0) }
+                    AdaptiveSegments(title: "Ansicht", selection: $view, options: Perspective.allCases, pinned: true) {
+                        Text($0.label)
                     }
-                    .pickerStyle(.segmented)
                     .padding([.horizontal, .top])
                 }
                 ScrollView {
@@ -47,7 +46,7 @@ struct NoteChangeSheet: View {
             .navigationTitle(card.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { dismiss() } }
             }
         }
         .presentationDetents([.large])
@@ -88,7 +87,7 @@ struct NoteChangeSheet: View {
                     ForEach(run, id: \.self) { index in
                         let line = lines[index]
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(symbol(line.kind)).font(.body.monospaced()).frame(width: 16)
+                            Text(symbol(line.kind)).font(.body.monospaced()).frame(minWidth: 16)
                             Text(line.text.isEmpty ? " " : line.text)
                         }
                         .foregroundStyle(color(line.kind))
@@ -137,8 +136,8 @@ struct NoteChangeSheet: View {
     private func color(_ kind: NoteDiff.Line.Kind) -> Color {
         switch kind {
         case .same: .primary
-        case .added: .green
-        case .removed: .red
+        case .added: .greenText
+        case .removed: .redText
         }
     }
 
@@ -159,21 +158,22 @@ struct NoteChangeSheet: View {
     }
 
     private var buttons: some View {
-        HStack {
-            Button("Verwerfen") {
+        ActionGridLayout {
+            Button {
                 dismiss()
                 onDecline()
+            } label: {
+                Text("Verwerfen").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            Spacer()
+            .secondaryFormAction()
             Button(role: card.isDestructive ? .destructive : nil) {
                 dismiss()
                 onConfirm()
             } label: {
-                Text(card.confirmTitle ?? String(localized: "Bestätigen"))
+                Text(card.confirmTitle ?? String(localized: "Bestätigen")).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(card.isDestructive ? .red : nil)
+            .primaryFormAction()
+            .tint(card.isDestructive ? Color.redText : nil)
         }
         .padding()
         .background(.bar)

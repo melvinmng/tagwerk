@@ -32,14 +32,8 @@ struct BibleStudyStartSheet: View {
             .navigationTitle("Bible Study starten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                // The same answer as "Heute nicht" of the reminder: today's reminder goes and does not come back (#306).
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Heute nicht") {
-                        Task { await environment.skipBibleStudyToday() }
-                        dismiss()
-                    }
-                    .accessibilityIdentifier("bibleStudy.skipToday")
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
             }
             .onAppear {
@@ -51,18 +45,16 @@ struct BibleStudyStartSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation(requiresFullHeight: true)
     }
 
     private func form(_ model: BibleStudyStartModel) -> some View {
         let selected = usesPlan ? model : (customModel ?? model)
         return Form {
             if model.planOffer != nil {
-                Picker("Quelle", selection: $usesPlan) {
-                    Text("Leseplan").tag(true)
-                    Text("Eigene Stelle").tag(false)
+                AdaptiveSegments(title: "Quelle", selection: $usesPlan, options: [true, false]) {
+                    $0 ? Text("Leseplan") : Text("Eigene Stelle")
                 }
-                .pickerStyle(.segmented)
                 .onChange(of: usesPlan) { _, _ in openWheel = nil }
             }
             if usesPlan && model.planOffer != nil {
@@ -80,13 +72,25 @@ struct BibleStudyStartSheet: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { start(selected) } label: {
-                Text(selected.startTitle).frame(maxWidth: .infinity, minHeight: 44)
+            VStack(spacing: 4) {
+                Button { start(selected) } label: {
+                    BibleSessionStartLabel(place: selected.startPlace)
+                }
+                .primaryFormAction()
+                .tint(Color.primary)
+                .accessibilityLabel(selected.startTitle)
+                .accessibilityIdentifier("bibleStudy.start")
+                // Skip today's reminder only on explicit request. Closing the sheet leaves it intact.
+                Button {
+                    Task { await environment.skipBibleStudyToday() }
+                    dismiss()
+                } label: {
+                    Text("Heute nicht").frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("bibleStudy.skipToday")
             }
-            .buttonStyle(.borderedProminent)
-            .padding(.horizontal, 16).padding(.vertical, 8)
-            .background(.bar)
-            .accessibilityIdentifier("bibleStudy.start")
+            .padding(.horizontal, 16).padding(.top, 8)
+            .background(Color(.systemGroupedBackground))
         }
     }
 
@@ -96,11 +100,11 @@ struct BibleStudyStartSheet: View {
             chips(model)
             if let notice = model.finishedNotice { Text(notice).font(.footnote).foregroundStyle(.secondaryText) }
         } header: {
-            Text("Buch")
+            Text("Buch").foregroundStyle(.secondaryText)
         }
         Section {
             if model.usesFreeText {
-                TextField("Stelle, z. B. 3,21–31", text: Bindable(model).freeText)
+                TextField(form: "Stelle, z. B. 3,21–31", text: Bindable(model).freeText)
                     .autocorrectionDisabled()
                     .frame(minHeight: 44)
             } else {
@@ -110,9 +114,9 @@ struct BibleStudyStartSheet: View {
             Button(model.usesFreeText ? "Räder zeigen" : "Stelle frei eingeben") { model.usesFreeText.toggle() }
                 .frame(minHeight: 44, alignment: .leading)
         } header: {
-            Text("Stelle")
+            Text("Stelle").foregroundStyle(.secondaryText)
         } footer: {
-            Text("Geht nie an ChatGPT.")
+            Text("Geht nie an ChatGPT.").foregroundStyle(.secondaryText)
         }
     }
 
@@ -131,9 +135,12 @@ struct BibleStudyStartSheet: View {
                         if let passage = model.planPassage { Text(passage).font(.title3.weight(.semibold)) }
                         if let status = model.planStatusLine { Text(status).font(.footnote).foregroundStyle(.secondaryText) }
                     }
-                    Spacer()
+                    Spacer(minLength: 0)
                     if model.isPlanSelected {
-                        Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
+                        Image(systemName: "checkmark.circle.fill")
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .foregroundStyle(Color.accentColor)
+                            .accessibilityHidden(true)
                     } else {
                         Text("Übernehmen").foregroundStyle(.tint)
                     }
@@ -148,8 +155,6 @@ struct BibleStudyStartSheet: View {
             .accessibilityHint(model.isPlanSelected ? "" : String(localized: "Übernehmen"))
             .accessibilityAddTraits(model.isPlanSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityIdentifier("readingPlan.start.card")
-        } header: {
-            Text("Leseplan")
         }
     }
 
@@ -176,7 +181,7 @@ struct BibleStudyStartSheet: View {
                 .onChange(of: model.book, initial: true) { _, book in reader.scrollTo(book.id, anchor: .center) }
             }
             Button { isPickingBook = true } label: {
-                Label("Anderes …", systemImage: "books.vertical").frame(minHeight: 44)
+                FormActionLabel("Anderes …", systemImage: "books.vertical")
             }
             .buttonStyle(.borderless)
         }
@@ -221,8 +226,9 @@ struct BibleStudyStartSheet: View {
             .tint(.primary)
             .accessibilityIdentifier("bibleStudy.from")
             if openWheel == .from {
-                wheels(model, selection: model.from, chapters: 1...max(model.chapterCount, 1),
-                       verses: { 1...max(model.verseCount(chapter: $0), 1) }) { model.setFrom(chapter: $0, verse: $1) }
+                BibleReferenceWheels(chapter: model.from.chapter, verse: model.from.verse,
+                                     chapters: 1...max(model.chapterCount, 1),
+                                     verses: { 1...max(model.verseCount(chapter: $0), 1) }) { model.setFrom(chapter: $0, verse: $1) }
             }
         }
     }
@@ -243,29 +249,18 @@ struct BibleStudyStartSheet: View {
             .tint(.primary)
             .accessibilityIdentifier("bibleStudy.to")
             if openWheel == .to {
-                wheels(model, selection: model.to ?? model.from, chapters: model.from.chapter...max(model.chapterCount, model.from.chapter),
-                       verses: { chapter in (chapter == model.from.chapter ? model.from.verse : 1)...max(model.verseCount(chapter: chapter), 1) }) {
+                let selection = model.to ?? model.from
+                BibleReferenceWheels(chapter: selection.chapter, verse: selection.verse,
+                                     chapters: model.from.chapter...max(model.chapterCount, model.from.chapter),
+                                     verses: { chapter in
+                                         (chapter == model.from.chapter ? model.from.verse : 1)...max(model.verseCount(chapter: chapter), 1)
+                                     }) {
                     model.setTo(chapter: $0, verse: $1)
                 }
                 Button("Offen lassen") { model.openEnd(); openWheel = nil }
                     .frame(minHeight: 44)
             }
         }
-    }
-
-    private func wheels(_ model: BibleStudyStartModel, selection: BibleReference, chapters: ClosedRange<Int>,
-                        verses: @escaping (Int) -> ClosedRange<Int>, set: @escaping (Int, Int) -> Void) -> some View {
-        HStack(spacing: 0) {
-            Picker("Kapitel", selection: Binding(get: { selection.chapter }, set: { set($0, selection.verse) })) {
-                ForEach(chapters, id: \.self) { Text("\($0)").tag($0) }
-            }
-            .pickerStyle(.wheel)
-            Picker("Vers", selection: Binding(get: { selection.verse }, set: { set(selection.chapter, $0) })) {
-                ForEach(verses(selection.chapter), id: \.self) { Text("\($0)").tag($0) }
-            }
-            .pickerStyle(.wheel)
-        }
-        .frame(height: 120)
     }
 
     // MARK: Start
@@ -280,5 +275,19 @@ struct BibleStudyStartSheet: View {
     /// "19.11.2026", fixed so the section titles of a note read alike whatever the language was when they were written.
     static func dateText(_ day: PlanDay) -> String {
         BibleStudyTemplate.dateText(day)
+    }
+}
+
+/// Keep the action and the passage together without letting long free-form passages fill the sheet.
+struct BibleSessionStartLabel: View {
+    let place: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        WrappingTextLabel(text: String(localized: "Sitzung starten · \(place)"),
+                          style: typeSize.isAccessibilitySize ? .subheadline : .headline,
+                          color: .systemBackground, bold: true, lineLimit: 3, alignment: .center)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .allowsHitTesting(false)
     }
 }

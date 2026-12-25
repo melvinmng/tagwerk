@@ -9,6 +9,7 @@ struct FocusStartSheet: View {
     }
 
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     let request: FocusTimerModel.StartRequest
     @State private var selection: Selection
     @State private var customMinutes: Int
@@ -49,45 +50,93 @@ struct FocusStartSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
                     header
-                    VStack(alignment: .leading, spacing: 12) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 10)], alignment: .leading, spacing: 10) {
-                            ForEach(FocusStart.presets, id: \.self) { minutes in
-                                capsule(String(localized: "\(minutes) min"), isSelected: selection == .preset(minutes)) { selection = .preset(minutes) }
-                            }
-                            if let blockMinutes {
-                                capsule(String(localized: "Bis Blockende · \(blockMinutes) min"), isSelected: selection == .blockEnd) { selection = .blockEnd }
-                            }
-                            capsule(String(localized: "Andere …"), isSelected: selection == .other) { selection = .other }
-                        }
-                        .disabled(usesPomodoro)
-                        .opacity(usesPomodoro ? 0.4 : 1)
-                        if selection == .other && !usesPomodoro {
-                            ValueStepper("Dauer", value: $customMinutes, in: FocusTimerSettings.workRange, step: 5, kind: .durationMinutes,
-                                         unit: "min", display: ValueStepper.minutesText)
-                        }
+                    Toggle("Pomodoro", isOn: $usesPomodoro)
+                        .accessibilityIdentifier(AccessibilityID.Focus.pomodoro)
+                    if usesPomodoro {
+                        rounds
+                    } else {
+                        duration
                     }
-                    Toggle(String(localized: "Pomodoro (\(FocusTimerText.pomodoroSummary(base)))"), isOn: $usesPomodoro)
-                    Button(action: start) {
-                        Label("Starten", systemImage: "play.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
                     NavigationLink { FocusSettingsView() } label: {
-                        Text("Fokus-Einstellungen").frame(maxWidth: .infinity)
+                        HStack(spacing: 8) {
+                            FormActionLabel("Fokus-Einstellungen", systemImage: "slider.horizontal.3")
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondaryText)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
                     }
                 }
                 .padding()
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button(action: start) {
+                    Label("Starten", systemImage: "play.fill").frame(maxWidth: .infinity)
+                }
+                .primaryFormAction()
+                .controlSize(.large)
+                .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
             .navigationTitle("Fokus starten")
+            .opaqueNavigationBar(Color(.systemBackground))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Schließen") { environment.focus.pendingStart = nil } }
+                ToolbarItem(placement: .topBarLeading) {
+                    SheetToolbarButton(.close) { environment.focus.pendingStart = nil }
+                }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
+    }
+
+    private var rounds: some View {
+        let columns = Array(repeating: GridItem(.flexible(), alignment: .leading), count: typeSize >= .xxLarge ? 1 : 2)
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+            metric("Runden", base.rounds.formatted())
+            metric("Fokus", String(localized: "\(base.workMinutes) min"))
+            if base.rounds > 1 {
+                metric("Kurze Pause", String(localized: "\(base.shortBreakMinutes) min"))
+            }
+            metric("Lange Pause", String(localized: "\(base.longBreakMinutes) min"))
+        }
+        .padding(12)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func metric(_ title: LocalizedStringResource, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondaryText)
+            Text(value).font(.headline).monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var duration: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ActionGridLayout {
+                ForEach(FocusStart.presets, id: \.self) { minutes in
+                    capsule(String(localized: "\(minutes) min"), isSelected: selection == .preset(minutes)) { selection = .preset(minutes) }
+                        .accessibilityIdentifier(AccessibilityID.Focus.presetDuration(minutes))
+                }
+            }
+            ActionGridLayout {
+                if let blockMinutes {
+                    capsule(String(localized: "Bis Blockende · \(blockMinutes) min"), isSelected: selection == .blockEnd) { selection = .blockEnd }
+                }
+                capsule(String(localized: "Andere …"), isSelected: selection == .other) { selection = .other }
+                    .accessibilityIdentifier(AccessibilityID.Focus.customDuration)
+            }
+            if selection == .other {
+                ValueStepper("Dauer", value: $customMinutes, in: FocusTimerSettings.workRange, step: 5, kind: .durationMinutes,
+                             unit: "min", display: ValueStepper.minutesText)
+            }
+        }
     }
 
     private var header: some View {
@@ -106,13 +155,17 @@ struct FocusStartSheet: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 6)
                 .padding(.vertical, 9)
-                .frame(minHeight: 44)
-                .background(Capsule().fill(isSelected ? Color.accentColor : Color(.secondarySystemFill)))
-                .foregroundStyle(isSelected ? Color.white : Color.primary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(.primary)
+                .background(isSelected ? Color.accentColor.opacity(0.14) : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 16))
+                .overlay {
+                    if isSelected { RoundedRectangle(cornerRadius: 16).strokeBorder(.tint, lineWidth: 2) }
+                }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

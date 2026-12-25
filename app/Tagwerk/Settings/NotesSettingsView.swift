@@ -10,13 +10,11 @@ struct NotesSettingsView: View {
         @Bindable var settings = environment.settings
         Form {
             Section {
-                Picker("Sortieren nach", selection: $settings.noteSortOrder) {
-                    ForEach(NoteSortOrder.allCases, id: \.self) { Text(Self.sortName($0)).tag($0) }
-                }
-                Picker("Richtung", selection: $settings.noteSortAscending) {
+                FormChoiceRow(title: "Sortieren nach", selection: $settings.noteSortOrder,
+                              options: NoteSortOrder.allCases, name: Self.sortName)
+                FormChoiceRow(title: "Richtung", selection: $settings.noteSortAscending, options: [false, true]) { ascending in
                     let names = NotesListView.directionNames(for: settings.noteSortOrder)
-                    Text(names.standard).tag(false)
-                    Text(names.reversed).tag(true)
+                    return ascending ? names.reversed : names.standard
                 }
                 Toggle("Nach Datum gruppieren", isOn: $settings.noteGroupsByDate)
                     .disabled(settings.noteSortOrder == .title)
@@ -69,7 +67,9 @@ struct NotesSettingsView: View {
             NavigationLink {
                 LockedNotesView()
             } label: {
-                LabeledContent("Gesperrte Notizen", value: "\(environment.notes.lockedCount)")
+                LabeledContent("Gesperrte Notizen") {
+                    Text(verbatim: "\(environment.notes.lockedCount)").foregroundStyle(.secondaryText)
+                }
             }
             .accessibilityIdentifier("notes.lock.list")
         } header: {

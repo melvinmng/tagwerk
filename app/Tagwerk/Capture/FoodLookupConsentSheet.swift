@@ -39,70 +39,43 @@ struct FoodLookupConsentSheet: View {
     @FocusState private var contactFocused: Bool
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Für die Online-Suche sendet Tagwerk dein Suchwort oder einen Strichcode an Open Food Facts, eine offene Lebensmitteldatenbank von Freiwilligen (openfoodfacts.org), ohne Konto.")
-                    point("paperplane", "**Gesendet wird:** das Suchwort oder der Strichcode, technisch unvermeidbar deine IP-Adresse, der Name der App mit ihrer Version und, wenn du unten eine einträgst, deine Kontaktadresse, sonst der Link zum Projekt von Tagwerk.")
-                    point("eye.slash", "**Nicht gesendet werden:** Mengen, Mahlzeiten, Ziele, Gewicht, Daten aus Health und ein Konto.")
-                    point("hand.tap", "**Nur auf dein Tippen:** Gesucht wird erst, wenn du „Online suchen“ tippst oder einen Strichcode scannst, nie beim Tippen im Suchfeld.")
-                    point("exclamationmark.circle", "**Wer sucht, verrät, was er isst oder kaufen will.** Open Food Facts speichert IP-Adressen und Protokolle bis zu 3 Jahre. Die Daten stammen von Freiwilligen und können fehlen oder falsch sein.")
+        ConsentPage(title: "Open Food Facts",
+                    agreeTitle: startsSearch ? "Einverstanden und suchen" : "Einverstanden",
+                    onAgree: {
+                        guard let model else { return }
+                        model.agree(settings: environment.settings)
+                        onAgree()
+                    }, onDecline: onDecline, canAgree: model?.canAgree == true, agreeID: AccessibilityID.FoodLookup.agreeButton) {
+            WrappingTextLabel(text: String(localized: "Für die Online-Suche sendet Tagwerk dein Suchwort oder einen Strichcode an Open Food Facts, eine offene Lebensmitteldatenbank von Freiwilligen (openfoodfacts.org), ohne Konto."))
+            DisclosurePoint("paperplane", "**Gesendet wird:** das Suchwort oder der Strichcode, technisch unvermeidbar deine IP-Adresse, der Name der App mit ihrer Version und, wenn du unten eine einträgst, deine Kontaktadresse, sonst der Link zum Projekt von Tagwerk.")
+            DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, Mahlzeiten, Ziele, Gewicht, Daten aus Health und ein Konto.")
+            DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Gesucht wird erst, wenn du „Online suchen“ tippst oder einen Strichcode scannst, nie beim Tippen im Suchfeld.")
+            DisclosurePoint("exclamationmark.circle", "**Wer sucht, verrät, was er isst oder kaufen will.** Open Food Facts speichert IP-Adressen und Protokolle bis zu 3 Jahre. Die Daten stammen von Freiwilligen und können fehlen oder falsch sein.")
 
-                    if let model {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Kontaktadresse für Open Food Facts (optional)").font(.subheadline).fontWeight(.semibold)
-                            TextField("E-Mail-Adresse", text: Bindable(model).contact)
-                                .textFieldStyle(.roundedBorder)
-                                .keyboardType(.emailAddress)
-                                .textContentType(nil)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .focused($contactFocused)
-                                .submitLabel(.done)
-                                .onSubmit { contactFocused = false }
-                                .accessibilityIdentifier(AccessibilityID.FoodLookup.contactField)
-                            if model.showsInvalidHint {
-                                Text("Das ist keine gültige E-Mail-Adresse.").font(.footnote).foregroundStyle(.orangeText)
-                            }
-                            Text("Open Food Facts bittet jede App, sich in jeder Anfrage zu nennen, damit der Betreiber sich bei Problemen melden kann. Das geht ohne Adresse: Dann nennt Tagwerk den Link zu seinem Projekt (github.com/melvinmng/tagwerk). Eine eingetragene Adresse sieht der Betreiber bei jeder Anfrage. Tagwerk trägt selbst keine Adresse ein und übernimmt keine aus dem Gerät oder aus einem Konto; du kannst eine eigene Adresse für diesen Zweck wählen.")
-                                .font(.footnote).foregroundStyle(.secondaryText)
-                        }
-                        VStack(spacing: 10) {
-                            Button {
-                                model.agree(settings: environment.settings)
-                                onAgree()
-                            } label: {
-                                Text(startsSearch ? "Einverstanden und suchen" : "Einverstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
-                            .disabled(!model.canAgree)
-                            .accessibilityIdentifier(AccessibilityID.FoodLookup.agreeButton)
-                            Button("Nicht jetzt", action: onDecline)
-                        }
-                        .padding(.top, 4)
+            WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Erfassen“ widerrufen.")
+            if let model {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Kontaktadresse für Open Food Facts (optional)").font(.subheadline).fontWeight(.semibold)
+                    TextField(form: "E-Mail-Adresse", text: Bindable(model).contact)
+                        .textFieldStyle(.roundedBorder)
+                        .keyboardType(.emailAddress)
+                        .textContentType(nil)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($contactFocused)
+                        .submitLabel(.done)
+                        .onSubmit { contactFocused = false }
+                        .accessibilityIdentifier(AccessibilityID.FoodLookup.contactField)
+                    if model.showsInvalidHint {
+                        Text("Das ist keine gültige E-Mail-Adresse.").font(.footnote).foregroundStyle(.orangeText)
                     }
-                    Text("Du kannst das in den Einstellungen unter „Erfassen“ widerrufen.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity)
+                    WrappingTextLabel.footnote("Open Food Facts bittet jede App, sich in jeder Anfrage zu nennen, damit der Betreiber sich bei Problemen melden kann. Das geht ohne Adresse: Dann nennt Tagwerk den Link zu seinem Projekt (github.com/melvinmng/tagwerk). Eine eingetragene Adresse sieht der Betreiber bei jeder Anfrage. Tagwerk trägt selbst keine Adresse ein und übernimmt keine aus dem Gerät oder aus einem Konto; du kannst eine eigene Adresse für diesen Zweck wählen.")
                 }
-                .padding()
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Online-Suche in Open Food Facts")
-            .navigationBarTitleDisplayMode(.inline)
-            .onAppear {
-                if model == nil { model = FoodLookupConsentModel(settings: environment.settings) }
             }
         }
-        .presentationDetents([.large])
-        .interactiveDismissDisabled()
-    }
-
-    private func point(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 24)
-            Text(text)
+        .presentationBackground(Color(.systemGroupedBackground))
+        .onAppear {
+            if model == nil { model = FoodLookupConsentModel(settings: environment.settings) }
         }
     }
 }
@@ -119,7 +92,7 @@ struct FoodLookupContactField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            TextField("Kontaktadresse", text: $text)
+            TextField(form: "Kontaktadresse", text: $text)
                 .keyboardType(.emailAddress)
                 .textContentType(nil)
                 .textInputAutocapitalization(.never)

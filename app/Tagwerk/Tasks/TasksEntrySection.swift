@@ -57,13 +57,15 @@ struct TasksEntrySection: View {
     var plugins = false
     var body: some View {
         if plugins {
-            Section("Alltag") {
+            Section {
                 tiles {
-                    Button { environment.routines.openStart() } label: { Label("Tagesstart", systemImage: "sunrise") }
-                    Button { environment.routines.openEvening() } label: { Label("Tagesabschluss", systemImage: "moon") }
+                    Button { environment.routines.openStart() } label: { entryLabel(symbol: "sunrise", title: "Tagesstart", tint: .orangeText) }
+                    Button { environment.routines.openEvening() } label: { entryLabel(symbol: "moon", title: "Tagesabschluss", tint: .accentColor) }
                 }
+            } header: {
+                Text("Alltag").foregroundStyle(.secondaryText)
             }
-            Section("Organisation") {
+            Section {
                 tiles {
                     notesRow
                     Button {
@@ -71,21 +73,25 @@ struct TasksEntrySection: View {
                         if let folder = environment.notes.folder(role: .recipes) {
                             environment.pluginPath.append(.notesFolder(.folder(folder.id)))
                         }
-                    } label: { Label("Rezepte", systemImage: "fork.knife") }
+                    } label: { entryLabel(symbol: "fork.knife", title: "Rezepte", tint: .orangeText) }
                     if case .suggestion = entryState { EmptyView() } else { shoppingRow }
                     financeRow
                 }
                 if case .suggestion = entryState { shoppingRow }
+            } header: {
+                Text("Organisation").foregroundStyle(.secondaryText)
             }
-            Section("Persönlich") {
+            Section {
                 tiles {
                     friendsRow
                     Button {
                         let folder = environment.notes.ensureJournalFolder()
                         environment.pluginPath.append(.notesFolder(.folder(folder.id)))
-                    } label: { Label("Journal", systemImage: "book.closed") }
+                    } label: { entryLabel(symbol: "book.closed", title: "Journal", tint: .probeText) }
                     bibleStudyRow
                 }
+            } header: {
+                Text("Persönlich").foregroundStyle(.secondaryText)
             }
         } else {
             Section { projectProgressRow }
@@ -93,7 +99,10 @@ struct TasksEntrySection: View {
     }
 
     private func tiles<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 290 : 145), spacing: 10)], spacing: 10) {
+        let columns = typeSize >= .xxLarge
+            ? [GridItem(.flexible())]
+            : [GridItem(.adaptive(minimum: 145), spacing: 10)]
+        return LazyVGrid(columns: columns, spacing: 10) {
             content()
         }
         .buttonStyle(PluginTile())
@@ -121,13 +130,13 @@ struct TasksEntrySection: View {
             } label: {
                 entryLabel(symbol: "cart", title: "Einkaufsliste einrichten",
                            subtitle: previousListMissing ? String(localized: "Die bisherige Liste gibt es nicht mehr.") : nil,
-                           trailing: nil)
+                           trailing: previousListMissing ? String(localized: "Liste fehlt") : nil)
             }
         case .list(let subtitle, let openCount):
             Button {
                 environment.pluginPath.append(.shopping)
             } label: {
-                entryLabel(symbol: "cart", title: "Einkaufsliste", subtitle: subtitle,
+                entryLabel(symbol: "cart", title: "Einkaufsliste", tint: .greenText, subtitle: subtitle,
                            trailing: openCount > 0 ? String(localized: "\(openCount) offen") : nil)
             }
         }
@@ -161,9 +170,9 @@ struct TasksEntrySection: View {
             environment.pluginPath.append(.notes)
         } label: {
             let notes = environment.notes
-            entryLabel(symbol: "note.text", title: "Notizen",
+            entryLabel(symbol: "note.text", title: "Notizen", tint: .orangeText,
                        subtitle: NotesListView.entrySubtitle(latest: notes.latest, now: .now, calendar: environment.planning.calendar),
-                       trailing: notes.count > 0 ? "\(notes.count)" : nil)
+                       trailing: notes.count > 0 ? "\(notes.count)" : nil, isCount: true)
         }
     }
 
@@ -173,7 +182,8 @@ struct TasksEntrySection: View {
             environment.pluginPath.append(.friends)
         } label: {
             let friends = environment.friends
-            entryLabel(symbol: "person.2", title: "Freunde", subtitle: friends.entrySubtitle, trailing: friends.entryCount)
+            entryLabel(symbol: "person.2", title: "Freunde", tint: .probeText, subtitle: friends.entrySubtitle,
+                       trailing: FriendText.waitingText(count: friends.redCount))
         }
         .accessibilityLabel("Freunde")
         .accessibilityValue(environment.friends.entryValue)
@@ -188,7 +198,7 @@ struct TasksEntrySection: View {
             Button {
                 environment.pluginPath.append(.finance(.overview))
             } label: {
-                entryLabel(symbol: "eurosign.circle", title: "Finanzen", subtitle: subtitle, trailing: nil)
+                entryLabel(symbol: "eurosign.circle", title: "Finanzen", tint: .greenText, trailing: subtitle)
             }
             .accessibilityLabel("Finanzen")
             .accessibilityValue(subtitle)
@@ -206,7 +216,9 @@ struct TasksEntrySection: View {
             Button {
                 if let running { environment.openBibleSessionNote(running) } else { environment.router.open(.bibleStudyStart) }
             } label: {
-                entryLabel(symbol: "book.pages", title: "Bible Study", subtitle: bibleStudySubtitle(running: running, store: notes), trailing: nil)
+                entryLabel(symbol: "book.pages", title: "Bible Study", tint: .accentColor,
+                           subtitle: bibleStudySubtitle(running: running, store: notes),
+                           trailing: running == nil ? nil : String(localized: "Fortsetzen"))
             }
             .accessibilityIdentifier("tasks.bibleStudy")
         }
@@ -225,21 +237,61 @@ struct TasksEntrySection: View {
         return String(localized: "Zuletzt: \(NotesListView.sessionTitle(last))")
     }
 
-    private func entryLabel(symbol: String, title: LocalizedStringKey, subtitle: String?, trailing: String?) -> some View {
-        Label(title, systemImage: symbol)
-            .accessibilityValue([subtitle, trailing].compactMap { $0 }.joined(separator: ", "))
+    /// Counts can be shown at a glance. Personal names and the last note stay out of the visible tile.
+    private func entryLabel(symbol: String, title: LocalizedStringKey, tint: Color = .accentColor,
+                            subtitle: String? = nil, trailing: String? = nil, isCount: Bool = false) -> some View {
+        let isRow = typeSize >= .xxLarge
+        let layout = isRow
+            ? AnyLayout(HStackLayout(spacing: 10))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+        return layout {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.medium))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(tint)
+                    .frame(width: isRow ? 40 : 33, height: isRow ? 40 : 33)
+                    .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                if let trailing, !isRow {
+                    Spacer(minLength: 0)
+                    tileStatus(trailing, isCount: isCount).multilineTextAlignment(.trailing)
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).fixedSize(horizontal: false, vertical: true)
+                if let trailing, isRow && !isCount {
+                    tileStatus(trailing, isCount: false)
+                }
+            }
+            if let trailing, isRow && isCount {
+                Spacer(minLength: 0)
+                tileStatus(trailing, isCount: true).fixedSize()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue([subtitle, trailing].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    private func tileStatus(_ text: String, isCount: Bool) -> some View {
+        Text(text)
+            .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, isCount ? 7 : 0)
+            .padding(.vertical, isCount ? 3 : 0)
+            .background(Color.secondary.opacity(isCount ? 0.1 : 0), in: Capsule())
     }
 
     private func suggestionCard(listID: String, title: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Liste „\(title)“ als Einkaufsliste verwenden?", systemImage: "cart").font(.headline)
             Text(Self.suggestionText(openCount: suggestedOpenCount)).font(.subheadline).foregroundStyle(.secondaryText)
-            HStack {
+            WrappingRowLayout(spacing: 8) {
                 Button("Verwenden") { Task { await environment.setShoppingList(listID) } }
                     .buttonStyle(.borderedProminent)
                 Button("Andere Liste …") { environment.pluginPath.append(.shoppingSettings) }
                     .buttonStyle(.bordered)
-                Spacer()
                 Button("Nicht jetzt") { environment.settings.shoppingSuggestionDismissed = true }
                     .buttonStyle(.borderless)
             }
@@ -267,8 +319,8 @@ private struct PluginTile: ButtonStyle {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
             .multilineTextAlignment(.leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())

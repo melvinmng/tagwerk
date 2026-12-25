@@ -44,10 +44,11 @@ class BibleStudyUITestCase: UITestCase {
 @MainActor
 final class BibleStudyUITests: BibleStudyUITestCase {
     /// BV3a: the sheet offers the verse after the last session and names where it comes from.
-    func testStartSheetSuggestsNextVerse() {
+    func testStartSheetSuggestsNextVerse() throws {
         openStartSheet()
         let start = app.buttons["bibleStudy.start"]
         XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The start button is missing")
+        try Self.exportLayout(app, screen: "Bible Study › Start")
         XCTAssertEqual(start.label, "Sitzung starten · Römer 4,1")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Kapitel 3 ist gelesen")).firstMatch.exists,
                       "The hint about the last session is missing")
@@ -88,12 +89,17 @@ final class BibleStudyUITests: BibleStudyUITestCase {
     // MARK: Running session (BS1b, BV2b)
 
     /// BV2b: "Abschließen" opens the wheels; confirming completes the session, completes the heading and the bar goes.
-    func testSessionBarCompletesWithChosenEnd() {
+    func testSessionBarCompletesWithChosenEnd() throws {
         startSuggestedSession()
+        try Self.exportLayout(app, screen: "Bible Study › Sitzung")
         tapButton("bibleSession.complete")
         let confirm = app.buttons["bibleSession.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question \"Bis wohin gelesen?\" did not open")
         XCTAssertTrue(confirm.label.hasPrefix("Abschließen · 4,1–"), "The button names the offered end: \(confirm.label)")
+        let collapse = app.buttons["bibleSession.complete"].firstMatch
+        XCTAssertEqual(collapse.label, "Einklappen")
+        XCTAssertFalse(collapse.frame.intersects(confirm.frame))
+        try Self.exportLayout(app, screen: "Bible Study › Abschließen")
         confirm.tap()
         XCTAssertTrue(app.staticTexts["Sitzung abgeschlossen ✓"].waitForExistence(timeout: Self.timeout), "The bar did not confirm the end")
         waitUntilGone(app.buttons["bibleSession.complete"])
@@ -138,7 +144,7 @@ final class BibleStudyUITests: BibleStudyUITestCase {
     }
 
     /// "Abschließen" in the folder list asks the same question.
-    func testCompleteFromFolderList() {
+    func testCompleteFromFolderList() throws {
         startSuggestedSession()
         leaveNote()
         let complete = app.buttons["Abschließen"].firstMatch
@@ -146,6 +152,9 @@ final class BibleStudyUITests: BibleStudyUITestCase {
         complete.tap()
         let confirm = app.buttons["bibleSession.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question \"Bis wohin gelesen?\" did not open")
+        XCTAssertEqual(app.pickerWheels.count, 2)
+        XCTAssertTrue(confirm.isHittable)
+        try Self.exportLayout(app, screen: "Bible Study › Kapitel und Vers")
         confirm.tap()
         waitUntilGone(app.staticTexts["Sitzung läuft"])
     }

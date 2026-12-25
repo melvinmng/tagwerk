@@ -2,6 +2,36 @@ import RemindersKit
 import SwiftUI
 import TagwerkCore
 
+enum DayPanelLayout {
+    static func listHeight(viewport: CGFloat, header: CGFloat) -> CGFloat {
+        min(max(0, viewport - header - 16), max(160, viewport * 0.45))
+    }
+
+    /// During a drag only the header stays on screen. Use the same free space
+    /// for the scroll viewport and its initial position, also at large text sizes.
+    static func bottomInset(viewport: CGFloat, controls: CGFloat, hiddenBody: CGFloat) -> CGFloat {
+        min(max(0, controls - hiddenBody), max(0, viewport - 1))
+    }
+
+    /// Only adjust the initial alignment when its top edge would split a decision.
+    /// Reveal a nearby heading, otherwise start immediately below the card so
+    /// large text never pushes the current time out of the visible schedule.
+    static func openingOffset(ideal: CGFloat, viewport: CGFloat, suggestions: [CGRect]) -> CGFloat {
+        guard let card = suggestions.first(where: { $0.minY < ideal && ideal < $0.maxY }) else { return ideal }
+        let hidden = ideal - card.minY
+        let visible = card.maxY - ideal
+        if hidden <= min(visible, viewport / 10) { return max(0, card.minY) }
+        return card.maxY
+    }
+}
+
+private enum SuggestionFrames: PreferenceKey {
+    static let defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+        value.append(contentsOf: nextValue())
+    }
+}
+
 /// The day in the hour grid (design §13.15): its own scroll view, the "Ohne Uhrzeit" bar to drag tasks onto a
 /// time (D1), "Frei" selection (F1), merge suggestions (M1) and the lunch bar (L1).
 struct DayGridScreen<Summary: View, Header: View>: View {
@@ -43,6 +73,16 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var scrollFrame: CGRect = .zero
     @State private var panelHeaderMinY: CGFloat = .greatestFiniteMagnitude
     @State private var panelBodyHeight: CGFloat = 0
+    @State private var panelTitleHeight: CGFloat = 52
+    @State private var controlsHeight: CGFloat = 0
+
+    private var bottomInset: CGFloat {
+        DayPanelLayout.bottomInset(viewport: scrollFrame.height, controls: controlsHeight,
+                                   hiddenBody: taskDrag != nil && panelExpanded ? panelBodyHeight : 0)
+    }
+
+    private var visibleHeight: CGFloat { scrollFrame.height - bottomInset }
+
     @State private var scrollPosition = ScrollPosition()
     /// Where the grid is and how far it can go, in the coordinates of `scrollTo(y:)` (the content offset starts below the top inset).
     @State private var scrollExtent = TaskGripDrag.EdgeScrollExtent()
@@ -56,6 +96,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     /// The day whose grid is being aligned to the current time, until `nowAlignmentEnds` or the first touch scroll.
     /// The content above the grid can still grow while it loads, so the alignment repeats in that window only.
     @State private var canvasTopInContent: CGFloat = 0
+    @State private var suggestionFrames: [CGRect] = []
     /// The day this screen showed when it first appeared: only that day is aligned to the current time, and only
     /// when it is today. Paging to another day never scrolls.
     @State private var openedDay: PlanDay?
@@ -72,15 +113,32 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 summary()
-                ForEach(daySuggestions) { suggestion in mergeCard(suggestion) }
+                ForEach(daySuggestions) { suggestion in
+                    mergeCard(suggestion)
+                        .background {
+                            GeometryReader { geometry in
+                                Color.clear.preference(key: SuggestionFrames.self,
+                                                       value: [geometry.frame(in: .named("gridContent"))])
+                            }
+                        }
+                }
                 HStack {
                     timelineHeader()
                     Button {
                         selection = selection == nil ? [] : nil
                     } label: {
-                        (selection == nil ? Text("Auswählen") : Text("Fertig")).touchTargetLabel()
+                        if typeSize.isAccessibilitySize {
+                            let title: LocalizedStringKey = selection == nil ? "Auswählen" : "Fertig"
+                            Label(title, systemImage: selection == nil ? "checkmark.circle" : "checkmark.circle.fill")
+                                .labelStyle(.iconOnly)
+                                .font(.body.weight(.medium))
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .touchTargetLabel()
+                                .accessibilityShowsLargeContentViewer()
+                        } else {
+                            (selection == nil ? Text("Auswählen") : Text("Fertig")).touchTargetLabel()
+                        }
                     }
-                    .touchTargetInset(vertical: 13)
                     .font(.subheadline)
                 }
                 canvas
@@ -89,6 +147,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             }
             .padding(.horizontal)
             .coordinateSpace(.named("gridContent"))
+            .onPreferenceChange(SuggestionFrames.self) { suggestionFrames = $0 }
         }
         .scrollPosition($scrollPosition)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, offset in
@@ -102,7 +161,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             if isPreview, let offset { scrollPosition.scrollTo(y: offset) }
         }
         .onScrollPhaseChange { _, phase in if phase == .interacting { userScrolled = true } }
-        .contentMargins(.bottom, 80, for: .scrollContent)  // room for the collapsed panel
+        // The fixed controls must sit outside the scroll view. A content margin
+        // alone allows focused text and the scroll indicator to slide behind them.
+        .contentMargins(.bottom, max(12, 80 - bottomInset), for: .scrollContent)
+        .padding(.bottom, bottomInset)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { scrollFrame = $0 }
         .scrollDisabled(isDragging || taskDrag != nil)
         .onChange(of: isDragging || taskDrag != nil) { _, locked in isLocked.wrappedValue = locked }
@@ -113,9 +175,18 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
         }
-        .task(id: OpenKey(day: plan.day, canvasTop: Int(canvasTopInContent.rounded()), isMeasured: canvasFrame.height > 0 && scrollFrame.height > 0,
-                          viewport: Int(scrollFrame.height.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
+        .onAppear {
+            // A tab can reappear with a different safe area and more content above the grid.
+            // Reapply only the automatic position. A drag belongs to the reader.
+            guard !isPreview, !userScrolled, nowAlignedDay == plan.day, plan.day == model.today else { return }
+            nowAlignmentEnds = Date.now.addingTimeInterval(3)
+            scrollToNowOnOpening()
+        }
+        .task(id: OpenKey(day: plan.day, canvasTop: Int(canvasTopInContent.rounded()), suggestions: suggestionFrames,
+                          isMeasured: canvasFrame.height > 0 && visibleHeight > 0,
+                          viewport: Int(visibleHeight.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
             scrollToNowOnOpening()
         }
         .task(id: edgeScroll) {
@@ -164,6 +235,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let day: PlanDay
         /// Grid top in the scroll content, rounded: changes when the content above it grows.
         let canvasTop: Int
+        let suggestions: [CGRect]
         let isMeasured: Bool
         /// Height of the visible grid, rounded: the target is a third of it, so a change of it while aligning aligns again.
         /// Without it "Heute" aligned to a stale height when the bar re-laid out after the title width was measured (PL16b).
@@ -179,7 +251,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private func scrollToNowOnOpening() {
         guard !isPreview else { return }
         takeOverAlignmentRequests()
-        guard canvasFrame.height > 0, scrollFrame.height > 0 else { return }
+        guard canvasFrame.height > 0, visibleHeight > 0, taskDrag == nil, !isDragging else { return }
         if scrollToOpeningPosition() { return }
         if openedDay == nil { openedDay = plan.day }
         guard NowMarker.alignsOnOpening(openedDay: openedDay, shownDay: plan.day, today: model.today),
@@ -194,8 +266,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         guard NowMarker.position(nowMinutes: minutes, shown: shown) != nil else { return }
         let target = NowMarker.scrollTarget(nowMinutes: minutes, shown: shown, hourHeight: Double(TimelineCanvas.hourHeight),
                                             inset: Double(TimelineCanvas.lineInset), canvasTop: Double(canvasTopInContent),
-                                            viewportHeight: Double(scrollFrame.height))
-        scrollPosition.scrollTo(y: CGFloat(target))
+                                            viewportHeight: Double(visibleHeight))
+        scrollPosition.scrollTo(y: DayPanelLayout.openingOffset(ideal: CGFloat(target), viewport: visibleHeight,
+                                                               suggestions: suggestionFrames))
     }
 
     /// "Heute" and the return after a longer absence align to "now" as when the day was opened (PL4b); a jump to
@@ -237,8 +310,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         guard NowMarker.position(nowMinutes: minutes, shown: shown) != nil else { return true }
         let target = NowMarker.scrollTarget(nowMinutes: minutes, shown: shown, hourHeight: Double(TimelineCanvas.hourHeight),
                                             inset: Double(TimelineCanvas.lineInset), canvasTop: Double(canvasTopInContent),
-                                            viewportHeight: Double(scrollFrame.height))
-        scrollPosition.scrollTo(y: CGFloat(target))
+                                            viewportHeight: Double(visibleHeight))
+        scrollPosition.scrollTo(y: DayPanelLayout.openingOffset(ideal: CGFloat(target), viewport: visibleHeight,
+                                                               suggestions: suggestionFrames))
         return true
     }
 
@@ -302,6 +376,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private var leftovers: [TaskItem] { model.leftovers(on: plan.day).filter { !toScheduleIDs.contains($0.id) } }
     private var commitTitle: String { DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar) }
 
+    /// The fixed bar must leave space to scroll the tasks, even in a short landscape window.
+    private var compactPanel: Bool {
+        typeSize.isAccessibilitySize || (scrollFrame.height > 0 && scrollFrame.height < 360)
+    }
+
     /// "Noch einzuplanen", planned tasks, "Von heute übrig", tasks due on the day and "Überfällig"; rows drag by
     /// their grip onto the grid.
     @ViewBuilder
@@ -312,11 +391,16 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             let dragging = taskDrag != nil
             VStack(spacing: 0) {
                 panelHeader(planned)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelTitleHeight = $0 }
                 if panelExpanded {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 2) {
+                            if compactPanel {
+                                WrappingRowLayout(spacing: 8) { panelDetails(planned) }
+                                    .padding(.top, 8)
+                            }
                             panelSection(String(localized: "Noch einzuplanen"), toSchedule, commit: nil)
-                            panelSection(String(localized: "Ohne Uhrzeit"), planned, commit: nil)
+                            panelSection(String(localized: "Geplant ohne Uhrzeit"), planned, commit: nil)
                             leftoverSection
                             panelSection(DayWaitingText.followUpTitle, followUps, commit: .assign,
                                          identifier: AccessibilityID.PlanWaiting.followUp, showsFollowUpMenu: true)
@@ -334,7 +418,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                         .padding(.bottom, 8)
                     }
                     .scrollDisabled(dragging)
-                    .frame(maxHeight: max(160, scrollFrame.height * 0.45))
+                    .frame(maxHeight: DayPanelLayout.listHeight(viewport: scrollFrame.height, header: panelTitleHeight))
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelBodyHeight = $0 }
                     .opacity(dragging ? 0 : 1)
@@ -357,50 +441,77 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     }
 
     private func panelHeader(_ planned: [TaskItem]) -> some View {
-        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(ProjectBoardFlowLayout(spacing: 6))
-        return Button {
+        Button {
             withAnimation(.snappy) { panelExpanded.toggle() }
         } label: {
             HStack(spacing: 6) {
-                layout {
-                    panelHeaderLabels(count: planned.count, minutes: minutes)
+                WrappingRowLayout(spacing: 8) {
+                    Text("Ohne Uhrzeit")
+                        .font(typeSize.isAccessibilitySize ? .footnote.weight(.semibold) : .subheadline.weight(.semibold))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    if compactPanel {
+                        if !overdueToday.isEmpty {
+                            overdueCount
+                        } else if !followUps.isEmpty {
+                            followUpCount
+                        } else if !planned.isEmpty {
+                            Text(planned.count.formatted()).font(.caption).foregroundStyle(.secondaryText)
+                        } else if !openToday.isEmpty {
+                            dueCount
+                        }
+                    } else {
+                        panelDetails(planned)
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Image(systemName: panelExpanded ? "chevron.down" : "chevron.up").foregroundStyle(.secondaryText)
+                Image(systemName: panelExpanded ? "chevron.down" : "chevron.up")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(.secondaryText)
             }
             .padding(.horizontal, 14)
+            .padding(.vertical, 6)
             .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("planning.day.untimed")
+        .accessibilityValue(panelExpanded ? Text("Aufgeklappt") : Text("Eingeklappt"))
         .accessibilityHint(panelExpanded ? "Liste einklappen" : "Liste aufklappen")
     }
 
+    private var dueCount: some View {
+        Text("\(openToday.count) fällig").font(.caption).foregroundStyle(.secondaryText)
+    }
+
+    private var overdueCount: some View {
+        Text("\(overdueToday.count) überfällig").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+    }
+
+    private var followUpCount: some View {
+        Text(DayWaitingText.panelSummary(count: followUps.count)).font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+    }
+
     @ViewBuilder
-    private func panelHeaderLabels(count: Int, minutes: Int) -> some View {
+    private func panelDetails(_ planned: [TaskItem]) -> some View {
+        let count = planned.count
+        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
+        if count > 0 {
+            Text(minutes > 0 ? "\(count) · \(CapacityText.duration(minutes))" : "\(count)")
+                .font(.subheadline.monospacedDigit()).foregroundStyle(.secondaryText)
+        }
         if !toSchedule.isEmpty {
             let rest = toSchedule.compactMap { model.sessionProgress[$0.id]?.remaining }.reduce(0, +)
             Text("Rest \(CapacityText.duration(rest))").font(.subheadline.weight(.semibold)).foregroundStyle(.greenText)
         }
-        Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
-        Text(toSchedule.isEmpty ? "\(count) · \(CapacityText.duration(minutes))" : "\(count)")
-            .font(.subheadline).foregroundStyle(.secondaryText)
-        if !openToday.isEmpty {
-            Text(toSchedule.isEmpty ? "+\(openToday.count) offen" : "+\(openToday.count)").font(.caption).foregroundStyle(.secondaryText)
+        if !openToday.isEmpty && (!compactPanel || !overdueToday.isEmpty || !followUps.isEmpty || !planned.isEmpty) {
+            dueCount
         }
-        if !followUps.isEmpty {
-            Text(DayWaitingText.panelSummary(count: followUps.count)).font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
-        }
+        if !followUps.isEmpty && (!compactPanel || !overdueToday.isEmpty) { followUpCount }
         if !leftovers.isEmpty {
             Text("\(leftovers.count) von heute").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
         }
-        if !overdueToday.isEmpty {
-            Text("\(overdueToday.count) überfällig").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
-        }
+        if !overdueToday.isEmpty && !compactPanel { overdueCount }
     }
 
     /// What the row button does: commit the task to the shown day, or move it there with its blocks (leftovers).
@@ -424,9 +535,12 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private var leftoverSection: some View {
         let tasks = leftovers
         if !tasks.isEmpty {
-            HStack {
-                Text("Von heute übrig").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
-                Spacer()
+            let layout = typeSize >= .xxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout())
+            layout {
+                Text("Von heute übrig").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
+                if typeSize < .xxLarge { Spacer(minLength: 0) }
                 Button(DayPanelText.moveAllTitle(day: plan.day, today: model.today, calendar: model.calendar)) {
                     let day = plan.day
                     Task { await model.moveTasks(tasks.map(\.id), to: day) }
@@ -482,7 +596,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                             }
                         }
                     }
-                    .buttonStyle(.bordered).controlSize(largeText ? .regular : .small)
+                    .buttonStyle(.bordered).tint(.primary).controlSize(largeText ? .regular : .small)
                 }
                 if showsFollowUpMenu { FollowUpActionsMenu(task: task) }
                 grip(task)
@@ -499,7 +613,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             // Mockup FS1: what is planned against the effort.
             parts.append(String(localized: "\(CapacityText.duration(progress.blocked)) von \(CapacityText.duration(progress.estimate)) eingeplant"))
         } else if let recurring = model.recurringItem(for: task, on: plan.day) {
-            parts.append(recurring.minutes > 0 ? String(localized: "↻ \(CapacityText.duration(recurring.minutes)) reserviert") : "↻")
+            parts.append(recurring.minutes > 0 ? String(localized: "↻ \(CapacityText.duration(recurring.minutes)) reserviert")
+                         : String(localized: "Wiederkehrend"))
         } else {
             parts.append(CapacityText.duration(model.suggestedBlockMinutes(for: task)))
         }
@@ -594,15 +709,14 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             Text(events.isEmpty ? "Termine antippen, um sie auszuwählen"
                  : "\(events.count) ausgewählt · „Frei“ gibt \(CapacityText.duration(model.freedMinutes(of: events, in: plan))) frei")
                 .font(.subheadline)
-            HStack {
+            WrappingRowLayout(spacing: 8) {
                 Button("Alle Termine") { selection = Set(plan.events.filter { !$0.isAllDay }.map(\.id)) }
-                Spacer()
                 Button("Belegt") { askOrApplyFree(free: false) }.buttonStyle(.bordered).disabled(events.isEmpty)
                 Button("Auf Frei setzen") { askOrApplyFree(free: true) }.buttonStyle(.borderedProminent).disabled(events.isEmpty)
             }
         }
         .padding(12)
-        .background(.bar, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func askOrApplyFree(free: Bool) {
@@ -624,24 +738,25 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     // MARK: Lunch bar (L1) and merge suggestions (M1)
 
     private var lunchBar: some View {
-        HStack {
+        VStack(alignment: .leading, spacing: 6) {
             let range = changedLunch ?? model.lunch(on: plan.day)
             Text(DayPanelText.lunchLine(range, day: plan.day, today: model.today, calendar: model.calendar))
                 .font(.subheadline)
-            Spacer()
-            Button("Für alle Tage") {
-                Task { await model.applyLunchToAllDays(from: plan.day) }
-                withAnimation { lunchChanged = false }
+            WrappingRowLayout(spacing: 8) {
+                Button("Für alle Tage") {
+                    Task { await model.applyLunchToAllDays(from: plan.day) }
+                    withAnimation { lunchChanged = false }
+                }
+                .buttonStyle(.bordered)
+                Button("Widerrufen") {
+                    Task { await model.resetLunch(on: plan.day) }
+                    withAnimation { lunchChanged = false }
+                }
+                .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.bordered)
-            Button("Widerrufen") {
-                Task { await model.resetLunch(on: plan.day) }
-                withAnimation { lunchChanged = false }
-            }
-            .buttonStyle(.borderedProminent)
         }
         .padding(10)
-        .background(.bar, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         .task(id: lunchChanged) {
             guard lunchChanged else { return }
             try? await Task.sleep(for: .seconds(8))
@@ -656,27 +771,44 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private func mergeCard(_ suggestion: MergeSuggestion) -> some View {
         let kept = (plan.events + plan.blocks).first { $0.id == suggestion.keptID }
-        let calendarName = model.calendarTitle(suggestion.placeholderCalendarID) ?? "Kalender"
+        let calendarName = model.calendarTitle(suggestion.placeholderCalendarID) ?? String(localized: "Kalender")
         return VStack(alignment: .leading, spacing: 8) {
-            Label("Derselbe Termin?", systemImage: "rectangle.on.rectangle").font(.subheadline.weight(.semibold))
-            Text("„\(suggestion.placeholderTitle)“ aus „\(calendarName)“ liegt zur selben Zeit wie „\(kept?.title ?? "")“.")
-                .font(.subheadline).foregroundStyle(.secondaryText)
+            Label("Derselbe Termin?", systemImage: "rectangle.on.rectangle")
+                .font(.subheadline.weight(.semibold))
+                .accessibilityIdentifier("plan.merge.question")
+            if let kept, kept.title == suggestion.placeholderTitle,
+               let other = model.calendarTitle(kept.calendarID), other != calendarName {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: kept.title).font(.headline)
+                    Text(verbatim: [calendarName, other].joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                Text("„\(suggestion.placeholderTitle)“ aus „\(calendarName)“ liegt zur selben Zeit wie „\(kept?.title ?? "")“.")
+                    .font(.subheadline).foregroundStyle(.secondaryText)
+            }
             Toggle("Künftig immer bei „\(suggestion.placeholderTitle)“ aus „\(calendarName)“",
                    isOn: Binding(get: { alwaysMerge.contains(suggestion.id) },
                                  set: { on in if on { alwaysMerge.insert(suggestion.id) } else { alwaysMerge.remove(suggestion.id) } }))
                 .font(.caption)
-            HStack {
-                Button("Getrennt lassen") {
+            ActionGridLayout {
+                Button {
                     Task { await model.decideMerge(suggestion, merge: false, always: alwaysMerge.contains(suggestion.id)) }
+                } label: {
+                    Text("Getrennt lassen").frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .buttonStyle(.bordered)
-                Button("Zusammenfassen") {
+                Button {
                     Task { await model.decideMerge(suggestion, merge: true, always: alwaysMerge.contains(suggestion.id)) }
+                } label: {
+                    Text("Zusammenfassen").frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
             }
+            .font(.subheadline.weight(.medium))
         }
         .padding(12)
-        .background(Color.purple.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 }

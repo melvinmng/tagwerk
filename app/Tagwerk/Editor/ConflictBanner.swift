@@ -11,47 +11,66 @@ struct ConflictBanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Auf \(sourceName) geändert").font(.headline)
-                    Text(changes.isEmpty ? String(localized: "Seit dem Öffnen wurde die Aufgabe geändert.")
-                                         : String(localized: "Seit dem Öffnen wurden \(changes.count) Felder geändert."))
-                        .font(.subheadline).foregroundStyle(.secondaryText)
-                }
-            } icon: {
-                Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.orange)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .foregroundStyle(.orangeText).accessibilityHidden(true)
+                WrappingTextLabel(text: String(localized: "Auf \(sourceName) geändert"), style: .headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($headerFocused)
             }
-            .accessibilityFocused($headerFocused)
+            WrappingTextLabel(text: changes.isEmpty ? String(localized: "Seit dem Öffnen wurde die Aufgabe geändert.")
+                               : String(localized: "Seit dem Öffnen wurden \(changes.count) Felder geändert."),
+                              style: .subheadline, color: UIColor(Color.secondaryText))
 
             ForEach(changes) { change in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        if change.mine != nil {
+                            Image(systemName: "exclamationmark.triangle")
+                                .foregroundStyle(.orangeText).accessibilityHidden(true)
+                        }
+                        WrappingTextLabel(text: change.field, style: .headline)
+                    }
                     if let mine = change.mine {
-                        Label(change.field, systemImage: "exclamationmark.triangle").font(.headline)
-                        Text(sourceName).font(.caption).foregroundStyle(.secondaryText)
-                        Text(change.after)
-                        Text("Dein Entwurf").font(.caption).foregroundStyle(.secondaryText)
-                        Text(mine).bold()
-                        DisclosureGroup("Ursprünglicher Wert") { Text(change.before) }
+                        version(sourceName, value: change.after)
+                        version(String(localized: "Dein Entwurf"), value: mine, draft: true)
+                        DisclosureGroup {
+                            WrappingTextLabel(text: change.before, style: .subheadline)
+                        } label: {
+                            WrappingTextLabel(text: String(localized: "Ursprünglicher Wert"), style: .subheadline)
+                                .frame(minHeight: 44)
+                        }
                     } else {
-                        LabeledContent(change.field, value: change.after)
-                        Text(change.before).strikethrough().foregroundStyle(.secondaryText)
+                        Text(change.before).font(.subheadline).strikethrough().foregroundStyle(.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                        WrappingTextLabel(text: change.after, style: .subheadline, bold: true)
                     }
                 }
-                .font(.subheadline)
+                .padding(12)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityElement(children: .contain)
             }
 
             if changes.contains(where: { $0.mine != nil }) {
-                Label("Deine Werte ersetzen die markierten Felder auf \(sourceName).", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orangeText).font(.subheadline)
-                Button("Meine Werte übernehmen", action: onSaveAnyway).buttonStyle(.bordered)
+                WrappingTextLabel(text: String(localized: "Deine Werte ersetzen die markierten Felder auf \(sourceName)."),
+                                  style: .subheadline, color: UIColor(Color.orangeText))
+                Button(action: onSaveAnyway) {
+                    actionTitle("Meine Werte übernehmen")
+                }
+                .secondaryFormAction()
             } else {
-                Text("Nur deine Änderungen werden gesichert.").font(.footnote)
-                Button("Änderungen sichern", action: onSaveAnyway).buttonStyle(.borderedProminent)
+                WrappingTextLabel.footnote("Nur deine Änderungen werden gesichert.")
+                Button(action: onSaveAnyway) {
+                    actionTitle("Änderungen sichern", prominent: true)
+                }
+                .primaryFormAction()
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Neu laden verwirft deinen Entwurf.").font(.footnote).foregroundStyle(.secondaryText)
-                Button("Neu laden", action: onReload).buttonStyle(.bordered)
+            VStack(alignment: .leading, spacing: 6) {
+                WrappingTextLabel.footnote("Neu laden verwirft deinen Entwurf.")
+                Button(action: onReload) {
+                    actionTitle("Neu laden")
+                }
+                .secondaryFormAction()
             }
         }
         .padding(14)
@@ -60,5 +79,20 @@ struct ConflictBanner: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Konflikt")
         .onAppear { headerFocused = true }
+    }
+
+    private func version(_ origin: String, value: String, draft: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            WrappingTextLabel(text: origin, style: .caption1, color: UIColor(Color.secondaryText))
+            WrappingTextLabel(text: value, style: .subheadline, bold: draft)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func actionTitle(_ title: LocalizedStringResource, prominent: Bool = false) -> some View {
+        WrappingTextLabel(text: String(localized: title), color: prominent ? .systemBackground : .label, bold: true,
+                          alignment: .center)
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .accessibilityLabel(Text(title))
     }
 }

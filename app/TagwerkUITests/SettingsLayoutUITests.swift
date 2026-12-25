@@ -1,0 +1,188 @@
+import XCTest
+
+/// The settings index, the launch route and these tests all use the same destinations.
+/// A fresh process per page avoids carrying search, sheet or navigation state into the next audit.
+class SettingsLayoutTestCase: UITestCase {
+    override var launchesInSetUp: Bool { false }
+
+    func inspect(_ page: SettingsDestination) throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(page.rawValue)"])
+        let title = String(localized: page.title)
+        let bar = app.navigationBars[title].firstMatch
+        guard bar.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing settings page \(page.rawValue) with title \(title)")
+            return
+        }
+        if page == .aiVoice { waitUntilGone(app.staticTexts["…"].firstMatch) }
+        switch page {
+        case .deadlineCalendars, .calendars, .reminderLists:
+            let source = page == .reminderLists ? "Demo Aufgaben" : "Demo Uni"
+            let item = app.buttons[source].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "Direct navigation did not load the source list")
+        default: break
+        }
+        eventually("The back control is not reachable on \(page.rawValue)") { bar.buttons.firstMatch.isHittable }
+        try AuditAllowlist.audit(app, screen: "Einstellungen › \(title)", for: [.textClipped])
+    }
+}
+
+final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testWorkSchedule() throws { try inspect(.workSchedule) }
+    func testDeadlineCalendars() throws {
+        try inspect(.deadlineCalendars)
+        let calendar = app.buttons["Demo Uni"].firstMatch
+        guard calendar.exists else { return XCTFail("Missing deadline calendar after resizing") }
+        XCTAssertTrue(calendar.isSelected)
+        _ = scrollClearOfTabBar(calendar)
+        calendar.tap()
+        eventually("The calendar is still selected") { !calendar.isSelected }
+        calendar.tap()
+        eventually("The deadline calendar was not restored") { calendar.isSelected }
+    }
+    func testTravel() throws { try inspect(.travel) }
+    func testMergeRules() throws { try inspect(.mergeRules) }
+    func testCalendarDiagnostics() throws {
+        try inspect(.calendarDiagnostics)
+        let summary = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                                                            "Demo Uni", "Deadline-Kalender")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(summary.label.contains("wird gelesen"))
+
+        let identifiers = app.buttons["calendarDiagnostics.identifiers"].firstMatch
+        scrollClearOfTabBar(identifiers).tap()
+        let details = app.navigationBars["Termin-IDs"]
+        guard details.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing event identifiers") }
+        let local = app.descendants(matching: .any)["calendarDiagnostics.id"].firstMatch
+        let external = app.descendants(matching: .any)["calendarDiagnostics.externalID"].firstMatch
+        for code in [local, external] {
+            guard code.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing identifier text") }
+            let content = code.value as? String ?? code.label
+            XCTAssertFalse(content.isEmpty)
+            XCTAssertFalse(content.contains("…"))
+            XCTAssertGreaterThan(code.frame.height, 0)
+        }
+        XCTAssertLessThanOrEqual(local.frame.maxY, external.frame.minY)
+        try AuditAllowlist.audit(app, screen: "Einstellungen › Termin-IDs", for: [.textClipped])
+    }
+    func testDayPlanner() throws { try inspect(.dayPlanner) }
+}
+
+final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testAccessRowsAtLargeText() throws {
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
+        tab("Einstellungen")
+        let disclosure = app.buttons["Quellen und Zugriff"].firstMatch
+        scrollClearOfTabBar(disclosure).tap()
+        eventually("The access section did not open") { disclosure.value as? String == "Aufgeklappt" }
+        let health = app.descendants(matching: .any).matching(identifier: AccessibilityID.SettingsAccess.health).firstMatch
+        _ = scrollClearOfTabBar(health, maxSwipes: 18)
+        try AuditAllowlist.audit(app, screen: "AX3/dark Einstellungen › Zugriff", for: [.textClipped])
+    }
+
+    func testCalendars() throws { try inspect(.calendars) }
+    func testReminderLists() throws {
+        try inspect(.reminderLists)
+        let list = app.buttons["Demo Aufgaben"].firstMatch
+        let previous = list.isSelected
+        XCTAssertGreaterThanOrEqual(list.frame.height, Self.minimumTapTarget)
+        list.tap()
+        eventually("The reminder source did not toggle") { list.isSelected != previous }
+        list.tap()
+        eventually("The reminder source did not return to its original state") { list.isSelected == previous }
+        XCTAssertFalse(app.buttons["Demo Einkauf"].exists, "The shopping source cannot be toggled as a task list")
+    }
+    func testGithubProjects() throws {
+        try inspect(.githubProjects)
+        XCTAssertTrue(app.buttons["Mit GitHub anmelden"].firstMatch.isHittable)
+    }
+    func testShopping() throws { try inspect(.shopping) }
+    func testLanguages() throws {
+        try inspect(.languages)
+        let appLanguage = app.buttons["App-Sprache"].firstMatch
+        XCTAssertEqual(appLanguage.value as? String, "Deutsch")
+        let answer = app.buttons["Sprachchat-Antwort"].firstMatch
+        scrollClearOfTabBar(answer).tap()
+        let english = app.buttons["English"].firstMatch
+        guard english.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing English language choice") }
+        english.tap()
+        eventually("The chosen language did not appear in the row") { answer.value as? String == "English" }
+        try Self.exportLayout(app, screen: "Einstellungen › Sprachauswahl")
+    }
+    func testBackup() throws { try inspect(.backup) }
+
+    func testBackupActionsAndRetentionAtLargestSize() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.backup", "-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"])
+        guard app.navigationBars["Datensicherung"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing backup settings")
+        }
+        let restore = app.buttons["Wiederherstellen"].firstMatch
+        dragUntilClearOfBars(restore, towardsTopWhileAbsent: false, what: "Restore")
+        XCTAssertGreaterThanOrEqual(restore.frame.height, Self.minimumTapTarget)
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "AX5/dark Datensicherung › Aktionen", for: [.textClipped])
+
+        let copies = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sicherheitskopien'")).firstMatch
+        dragUntilClearOfBars(copies, towardsTopWhileAbsent: false, what: "Safety copies")
+        copies.tap()
+        guard app.navigationBars["Sicherheitskopien"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing safety copies")
+        }
+        let contents = app.descendants(matching: .any)["backup.copies.contents"].firstMatch
+        let retention = app.descendants(matching: .any)["backup.copies.retention"].firstMatch
+        dragUpUntilHittable(contents)
+        XCTAssertTrue(contents.exists && contents.label.contains("Bible Study"))
+        try AuditAllowlist.audit(app, screen: "AX5/dark Sicherheitskopien › Inhalt", for: [.textClipped])
+        dragUntilClearOfBars(retention, towardsTopWhileAbsent: false, what: "Retention policy")
+        XCTAssertLessThanOrEqual(contents.frame.maxY, retention.frame.minY)
+        XCTAssertGreaterThan(retention.frame.height, 44)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "AX5/dark Sicherheitskopien › Aufbewahrung")
+    }
+}
+
+final class ModuleSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testCapture() throws { try inspect(.capture) }
+    func testRoutines() throws { try inspect(.routines) }
+    func testBibleStudy() throws { try inspect(.bibleStudy) }
+    func testHabits() throws {
+        try inspect(.habits)
+        let choices = app.buttons["Gewohnheiten auswählen"].firstMatch
+        XCTAssertTrue(choices.isHittable)
+        choices.tap()
+        XCTAssertTrue(app.navigationBars["Gewohnheiten auswählen"].waitForExistence(timeout: Self.timeout))
+    }
+    func testNotes() throws { try inspect(.notes) }
+    func testFriends() throws { try inspect(.friends) }
+    func testFinance() throws { try inspect(.finance) }
+}
+
+final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testAi() throws { try inspect(.ai) }
+    func testAiVoice() throws { try inspect(.aiVoice) }
+
+    func testVoicePermissionUsesTheAppLanguage() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.aiVoice.rawValue)",
+                                   "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
+        XCTAssertTrue(app.navigationBars["Voice input and read-aloud"].waitForExistence(timeout: Self.timeout))
+        // The simulator may already have granted or denied access. Opening settings must never request it.
+        let states = ["Allowed", "Not allowed · Open Settings", "You’ll be asked the first time you speak"]
+        let predicate = NSCompoundPredicate(orPredicateWithSubpredicates: states.map {
+            NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", $0, $0)
+        })
+        let status = app.descendants(matching: .any).matching(predicate).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: Self.timeout), "The microphone status is missing or untranslated")
+        waitUntilGone(app.staticTexts["…"].firstMatch)
+        try AuditAllowlist.audit(app, screen: "Settings › Voice input and read-aloud", for: [.textClipped])
+    }
+
+    func testAiPrivacy() throws {
+        try inspect(.aiPrivacy)
+        let example = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "„Mit KI planen“")).firstMatch
+        scrollTo(example)
+        XCTAssertTrue(example.exists, "The notice must refer to the planning action that contacts the assistant")
+    }
+    func testSiri() throws { try inspect(.siri) }
+    func testFocus() throws { try inspect(.focus) }
+    func testReminderDefaults() throws { try inspect(.reminderDefaults) }
+    func testQuietHours() throws { try inspect(.quietHours) }
+}

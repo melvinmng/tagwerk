@@ -6,7 +6,7 @@ class ReminderDefaultsScreensCase: UITestCase {
     /// Settings › Standard-Erinnerungen, reached over the settings search with a keyword of the page (so the keyword is covered too).
     func openReminderDefaults(file: StaticString = #filePath, line: UInt = #line) {
         tab("Einstellungen", file: file, line: line)
-        let field = app.searchFields.firstMatch
+        let field = adaptiveListSearchField
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field", file: file, line: line)
         field.tap()
         field.typeText("Zeitblöcke\n")
@@ -23,6 +23,34 @@ class ReminderDefaultsScreensCase: UITestCase {
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row Zeitblöcke is missing", file: file, line: line)
         scrollTo(row, file: file, line: line)
         return row
+    }
+
+    /// Time blocks go straight to a reminder list. Calendar events also have the timed/all-day choice and a restore section.
+    func inspectEventDefaults(prefix: String) throws {
+        app.navigationBars["Zeitblöcke"].buttons.firstMatch.tap()
+        guard app.navigationBars["Standard-Erinnerungen"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Could not return from the time block reminders")
+        }
+        onScreen(label: "Kalendertermine.*", matching: true).tap()
+        guard app.navigationBars["Kalendertermine"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing the event default reminder page")
+        }
+        _ = onScreen(label: "Mit Uhrzeit.*", matching: true)
+        let path = prefix + "Einstellungen › Standard-Erinnerungen › Kalendertermine"
+        try AuditAllowlist.audit(app, screen: path, for: [.textClipped, .contrast])
+        onScreen(label: "Ganztägig.*", matching: true).tap()
+        guard app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing the all-day reminder list")
+        }
+        try AuditAllowlist.audit(app, screen: path + " › Ganztägig", for: [.textClipped, .contrast])
+        let custom = app.buttons["Eigene …"].firstMatch
+        scrollTo(custom)
+        custom.tap()
+        guard app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing the custom all-day reminder editor")
+        }
+        XCTAssertTrue(app.navigationBars.buttons["Hinzufügen"].firstMatch.isHittable)
+        try AuditAllowlist.audit(app, screen: path + " › Eigene Erinnerung", for: [.textClipped, .contrast])
     }
 }
 
@@ -110,6 +138,7 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         timeBlocksRow().tap()
         XCTAssertTrue(app.navigationBars["Zeitblöcke"].waitForExistence(timeout: Self.timeout))
         try audit("Einstellungen › Standard-Erinnerungen › Zeitblöcke")
+        try inspectEventDefaults(prefix: "")
     }
 }
 
@@ -129,5 +158,6 @@ final class ReminderDefaultsLargeTextUITests: ReminderDefaultsScreensCase {
         timeBlocksRow().tap()
         XCTAssertTrue(app.navigationBars["Zeitblöcke"].waitForExistence(timeout: Self.timeout))
         try audit("Einstellungen › Standard-Erinnerungen › Zeitblöcke")
+        try inspectEventDefaults(prefix: "AX5/dark ")
     }
 }

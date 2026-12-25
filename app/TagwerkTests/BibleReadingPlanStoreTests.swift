@@ -211,6 +211,35 @@ struct BibleReadingPlanStoreTests {
         #expect(store.sessions().count == 1 && store.bibleNote(bookKey: "45") != nil)
     }
 
+    @Test func undoPlanDeletionRestoresReadingPositionAndNotifiesReminders() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let record = try createRomansPlan(weekdays: [2, 4, 6])
+        store.markReadingPlanRead(record, throughSection: 3)
+        let before = try #require(store.readingPlanOffer(today: today, calendar: calendar))
+        var changes = 0
+        store.onBibleStudyChanged = { changes += 1 }
+        store.deleteReadingPlan(record, undo: undo)
+        #expect(store.readingPlans().isEmpty)
+        #expect(undo.notice != nil)
+        undo.perform()
+        #expect(store.readingPlanOffer(today: today, calendar: calendar) == before)
+        #expect(store.readingPlans().count == 1)
+        #expect(changes == 2)
+    }
+
+    @Test func creatingAnotherPlanRetiresOnlyTheDeletedPlansUndo() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        store.deleteReadingPlan(try createRomansPlan(), undo: undo)
+        let replacement = try createRomansPlan(amount: 2)
+        #expect(undo.notice == nil)
+        undo.perform()
+        #expect(store.readingPlans().map { $0.id } == [replacement.id])
+        store.deleteReadingPlan(replacement, undo: undo)
+        undo.showDeletion("Other") {}
+        try createRomansPlan(amount: 3)
+        #expect(undo.notice?.title == "Other")
+    }
+
     @Test func offer_namesNextSectionStatusAndEnd() throws {
         let record = try createRomansPlan()
         store.markReadingPlanRead(record, throughSection: 7)

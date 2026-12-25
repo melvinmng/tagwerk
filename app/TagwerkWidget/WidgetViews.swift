@@ -110,10 +110,15 @@ struct NextUpView: View {
                     Text("ALS NÄCHSTES").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                 }
                 if let first = entries.first {
-                    Text(WidgetContent.span(first)).font(.subheadline.weight(.semibold).monospacedDigit())
-                        // "10:30 AM–12:00 PM" is much wider than "10:30–12:00"; it shrinks instead of wrapping.
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .foregroundStyle(Color(hex: first.colorHex) ?? .accentColor)
+                    HStack(spacing: 5) {
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(Color(hex: first.colorHex) ?? .accentColor)
+                            .frame(width: 3, height: 14)
+                            .accessibilityHidden(true)
+                        Text(WidgetContent.span(first)).font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.primary)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
                     Text(first.title).font(.headline).lineLimit(2).privacySensitive()
                 }
                 if entries.count > 1 {
@@ -123,7 +128,7 @@ struct NextUpView: View {
             }
             Spacer(minLength: 0)
             if let footer = WidgetContent.deadlineFooter(content.deadlines), !isStale(content) {
-                Text(footer).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                Text(footer).font(.caption2.weight(.semibold)).foregroundStyle(.orangeText)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -230,7 +235,7 @@ struct TodayView: View {
                     }
                     Spacer(minLength: 0)
                     if !showsCounter, let footer = WidgetContent.deadlineFooter(content.deadlines) {
-                        Text(footer).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                        Text(footer).font(.caption2.weight(.semibold)).foregroundStyle(.orangeText)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -240,7 +245,7 @@ struct TodayView: View {
             }
             if showsCounter, let footer = WidgetContent.deadlineFooter(content.deadlines) {
                 Link(destination: AppRoute.planToday.url) {
-                    Text(footer).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                    Text(footer).font(.caption2.weight(.semibold)).foregroundStyle(.orangeText)
                 }
             }
         }

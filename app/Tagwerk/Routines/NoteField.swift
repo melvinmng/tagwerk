@@ -217,6 +217,7 @@ struct NoteField: View {
     @Bindable var session: NoteFieldSession
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var flushID = UUID()
     @FocusState private var followUpFocused: Bool
     @FocusState private var writing: Bool
@@ -234,9 +235,11 @@ struct NoteField: View {
             : ("Brain Dump", NotesFoldersView.symbol(for: .brainDump), .brainDump)
     }
 
-    /// The text that stands in the empty field.
-    private static func placeholder(for kind: NoteKind) -> LocalizedStringKey {
-        kind == .dream ? "Was hast du geträumt?" : "Schreib auf, was in deinen Kopf kommt. Sortier deine Gedanken."
+    /// The collapsed morning field shares its line with the microphone.
+    private var placeholder: LocalizedStringKey {
+        if compact && typeSize >= .xxLarge { return isDreamLog ? "Dein Traum" : "Gedanken" }
+        if isDreamLog { return "Was hast du geträumt?" }
+        return compact ? "Deine Gedanken" : "Schreib auf, was in deinen Kopf kommt. Sortier deine Gedanken."
     }
 
     var body: some View {
@@ -278,17 +281,24 @@ struct NoteField: View {
                 model.flush()
             }
         } header: {
-            HStack {
-                let label = Self.headerLabel(for: model.kind)
-                FolderSectionHeader(title: label.title, symbol: label.symbol, role: label.role)
-                Spacer()
+            let header = Self.headerLabel(for: model.kind)
+            let layout = typeSize >= .xxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                FolderSectionHeader(title: header.title, symbol: header.symbol, role: header.role)
                 if model.offersGuidingQuestions {
-                    Button("Leitfragen einfügen") { model.insertGuidingQuestions() }.textCase(nil)
+                    if typeSize < .xxLarge { Spacer(minLength: 0) }
+                    Button("Leitfragen einfügen") { model.insertGuidingQuestions() }
+                        .textCase(nil)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         } footer: {
             if isDreamLog {
-                Text("Bleibt auf diesem iPhone, geht nie an ChatGPT.").foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Bleibt auf diesem iPhone, geht nie an ChatGPT.")
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         if let card = model.changeCard { changeCard(card) }
@@ -303,7 +313,8 @@ struct NoteField: View {
                 // placeholder is a second element for VoiceOver and for the accessibility audit, which reports it as clipped and as
                 // not scaling with the text size; `accessibilityHidden` did not remove it from the tree.
                 TextField(isDreamLog ? "Was hast du geträumt?" : "Brain Dump", text: Bindable(model).text,
-                          selection: Bindable(model).selection, prompt: Text(Self.placeholder(for: model.kind)), axis: .vertical)
+                          selection: Bindable(model).selection, prompt: Text(placeholder).foregroundStyle(.secondaryText),
+                          axis: .vertical)
                     .focused($writing)
                     .lineLimit((compact ? 1 : 5)...)
                     .keyboardDoneButton()
@@ -399,7 +410,7 @@ struct NoteField: View {
         return Section {
             FollowUpBar(availability: availability, state: suggestions.followUpState, place: .notes,
                         quickReplies: NoteSuggestionModel.quickReplies, placeholder: "Zu den Vorschlägen etwas sagen …",
-                        footer: Text("Senden gibt diese Notiz, die offenen Vorschläge mit deinen Änderungen und deine Nachricht an ChatGPT."),
+                        footer: "Senden gibt diese Notiz, die offenen Vorschläge mit deinen Änderungen und deine Nachricht an ChatGPT.",
                         isFocused: $followUpFocused, onSend: { reviseSuggestions($0) },
                         onRetry: { reviseSuggestions(suggestions.followUpLastMessage) }) {
                 if !suggestions.followUpReply.isEmpty {
@@ -408,7 +419,7 @@ struct NoteField: View {
                 }
             }
         } header: {
-            if availability != .hidden { Label("Mit ChatGPT besprechen", systemImage: "sparkles").foregroundStyle(.secondaryText) }
+            if availability != .hidden { AssistantDiscussionHeading() }
         }
     }
 
@@ -548,8 +559,11 @@ struct FolderSectionHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).foregroundStyle(NoteFolderTint.color(for: role)).accessibilityHidden(true)
+            Image(systemName: symbol).foregroundStyle(NoteFolderTint.color(for: role))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
             Text(title).foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

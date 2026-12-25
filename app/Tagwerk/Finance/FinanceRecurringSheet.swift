@@ -3,6 +3,7 @@ import TagwerkCore
 
 struct FinanceRecurringSheet: View {
     let recordID: UUID?
+    let onAdded: (UUID) -> Void
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
@@ -42,32 +43,31 @@ struct FinanceRecurringSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: $draft.title).accessibilityIdentifier("financeRecurring.title")
-                    Picker("Art", selection: $draft.direction) {
-                        ForEach(FinanceItemDirection.allCases, id: \.self) { direction in
-                            Text(verbatim: direction.forecastTitle).tag(direction)
-                        }
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier("financeRecurring.title")
+                    FormChoiceRow(title: "Art", selection: $draft.direction, options: FinanceItemDirection.allCases) {
+                        $0.forecastTitle
                     }
                     MoneyField(title: Text("Betrag"), text: $amount, identifier: "financeRecurring.amount")
-                    Picker("Kategorie", selection: $draft.category) {
-                        ForEach(FinanceCategory.allCases, id: \.self) { category in
-                            Text(verbatim: category.title).tag(category)
-                        }
+                    FormChoiceRow(title: "Kategorie", selection: $draft.category, options: FinanceCategory.allCases) {
+                        $0.title
                     }
                     if draft.direction == .saving {
-                        Picker("Für Sparziel", selection: $draft.goalID) {
-                            Text("Kein Sparziel").tag(nil as UUID?)
-                            ForEach(model.store.goals(), id: \.id) { goal in Text(verbatim: goal.title).tag(Optional(goal.id)) }
+                        let goals = model.store.goals()
+                        FormChoiceRow(title: "Für Sparziel", selection: $draft.goalID,
+                                      options: [nil] + goals.map { Optional($0.id) }) { id in
+                            goals.first { $0.id == id }?.title ?? String(localized: "Kein Sparziel")
                         }
                     }
                 }
                 Section {
-                    Picker("Rhythmus", selection: $cadence) {
-                        Text("Monatlich").tag(1)
-                        Text("Alle 3 Monate").tag(3)
-                        Text("Alle 6 Monate").tag(6)
-                        Text("Jährlich").tag(12)
-                        Text("Anderer Rhythmus").tag(0)
+                    FormChoiceRow(title: "Rhythmus", selection: $cadence, options: [1, 3, 6, 12, 0]) { months in
+                        switch months {
+                        case 1: String(localized: "Monatlich")
+                        case 3: String(localized: "Alle 3 Monate")
+                        case 6: String(localized: "Alle 6 Monate")
+                        case 12: String(localized: "Jährlich")
+                        default: String(localized: "Anderer Rhythmus")
+                        }
                     }
                     if cadence == 0 {
                         ValueStepper("Intervall", value: $draft.intervalMonths, in: 1...24) { String(localized: "Alle \($0) Monate") }
@@ -85,16 +85,17 @@ struct FinanceRecurringSheet: View {
                     if hasCancellation {
                         DatePicker("Kündbar bis", selection: $cancellation, displayedComponents: .date)
                     }
-                    TextField("Anpassung je Jahr in %", text: $adjustment)
-                        .keyboardType(.numbersAndPunctuation)
-                    if !adjustment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && adjustmentBasisPoints == nil {
+                    PercentField(title: Text("Jährliche Anpassung"), text: $adjustment,
+                                 identifier: "financeRecurring.adjustment", allowsNegative: true)
+                    if !adjustment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                       !PercentField.isInvalid(adjustment), adjustmentBasisPoints == nil {
                         Text("Gib eine Anpassung von −100 % bis 100 % mit bis zu zwei Nachkommastellen ein.")
                             .foregroundStyle(.redText)
                     }
                 }
                 Section {
                     Toggle("Pausieren", isOn: $paused)
-                    TextField("Notiz", text: $draft.note, axis: .vertical)
+                    TextField(form: "Notiz", text: $draft.note, axis: .vertical)
                 }
                 if let recordID, let record = model.store.recurring().first(where: { $0.id == recordID }) {
                     FinanceCancellationTaskAction(record: record)
@@ -154,6 +155,7 @@ struct FinanceRecurringSheet: View {
         } else {
             let item = store.addRecurring(draft)
             if paused { store.setPaused(item.id, true) }
+            onAdded(item.id)
         }
         dismiss()
     }

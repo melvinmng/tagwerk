@@ -102,7 +102,7 @@ struct NotesListView: View {
             if isJournal, !editMode.isEditing {
                 Section {
                     Button { writeToday() } label: {
-                        Label("Heute schreiben", systemImage: "square.and.pencil").foregroundStyle(.tint)
+                        FormActionLabel("Heute schreiben", systemImage: "square.and.pencil")
                     }
                     .buttonStyle(.plain)
                 }
@@ -113,24 +113,23 @@ struct NotesListView: View {
             if folderRole == .recipes, !editMode.isEditing {
                 Section {
                     Button { newRecipe() } label: {
-                        Label("Neues Rezept", systemImage: "square.and.pencil").foregroundStyle(.tint)
+                        FormActionLabel("Neues Rezept", systemImage: "square.and.pencil")
                     }
                     .buttonStyle(.plain)
                     Button { isCreatingRecipe = true } label: {
-                        Label("Rezept mit ChatGPT anlegen", systemImage: "sparkles").foregroundStyle(.tint)
+                        FormActionLabel("Rezept mit ChatGPT anlegen", systemImage: "sparkles", tint: .assistantAccent)
                     }
                     .buttonStyle(.plain)
                 }
             }
             if notes.isEmpty, morningEntries.isEmpty {
-                Text(emptyText)
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: emptyText, color: UIColor(Color.secondaryText), alignment: .center)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .listRowBackground(Color.clear)
                 if let target = notionImportTarget {
                     Section {
                         Button { importTarget = target } label: {
-                            Label("Aus Notion importieren", systemImage: "square.and.arrow.down").foregroundStyle(.tint)
+                            FormActionLabel("Aus Notion importieren", systemImage: "square.and.arrow.down")
                         }
                         .buttonStyle(.plain)
                     }
@@ -152,19 +151,28 @@ struct NotesListView: View {
                     }
                 } header: {
                     if let group = section.group {
-                        Text(Self.groupTitle(group, calendar: environment.planning.calendar)).textCase(nil)
+                        let order = (isJournal || isBibleStudy) ? settings.noteSortOrder : nil
+                        let heading = Self.groupTitle(group, calendar: environment.planning.calendar, order: order)
+                        WrappingTextLabel(text: heading, style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+                            .accessibilityAddTraits(.isHeader)
                     } else if isTrash, !notes.isEmpty {
                         Text(Self.trashHeader).textCase(nil)
                     }
                 } footer: {
-                    if !isTrash, section.id == sections.last?.id { Text(Self.listFootnote) }
+                    if !isTrash, section.id == sections.last?.id {
+                        WrappingTextLabel(text: Self.listFootnote(scope: scope, privateFolderIDs: privateFolderIDs),
+                                          style: .footnote, color: UIColor(Color.secondaryText))
+                    }
                 }
             }
         }
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(editMode.isEditing ? Self.selectionTitle(selection.count) : title)
         .navigationBarBackButtonHidden(editMode.isEditing)
-        .searchable(text: $searchText, prompt: "Notizen durchsuchen")
+        .adaptiveListSearch(text: $searchText, prompt: searchPrompt)
+        .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .automatic)
+        .opaqueNavigationBar()
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .environment(\.editMode, $editMode)
         .toolbar {
             if editMode.isEditing {
@@ -190,6 +198,7 @@ struct NotesListView: View {
         }
         // The notes chat from this list; not in "Zuletzt gelöscht" and not in a private folder.
         .noteAssistantEntry(NoteAssistantEntry.Target(scope: scope), store: store)
+        .undoCapsuleHost(.sheet)
         .safeAreaInset(edge: .bottom) {
             if allowsCapture, !editMode.isEditing { captureBar }
             if editMode.isEditing && !isTrash && !selection.isEmpty {
@@ -249,7 +258,7 @@ struct NotesListView: View {
     @ViewBuilder private var bibleStudySection: some View {
         Section {
             Button { isStartingBibleStudy = true } label: {
-                Label("Bible Study starten", systemImage: "book.pages").foregroundStyle(.tint)
+                FormActionLabel("Bible Study starten", systemImage: "book.pages")
             }
             .buttonStyle(.plain)
             readingPlanRow
@@ -282,10 +291,13 @@ struct NotesListView: View {
             if existing == nil { isCreatingReadingPlan = true } else { environment.pluginPath.append(.readingPlan) }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Label(title, systemImage: "list.bullet.rectangle").foregroundStyle(.tint)
-                if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText) }
+                FormActionLabel(verbatim: title, systemImage: "list.bullet.rectangle")
+                if let subtitle {
+                    WrappingTextLabel(text: subtitle, style: .subheadline, color: UIColor(Color.secondaryText))
+                        .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : 38)
+                }
             }
-            .frame(minHeight: 44, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -361,10 +373,28 @@ struct NotesListView: View {
         return isJournal ? .journal : isBibleStudy ? .bibleStudy : nil
     }
 
+    private var searchPrompt: Text {
+        switch folderRole {
+        case .recipes: Text("Rezepte durchsuchen")
+        case .journal: Text("Tagebuch durchsuchen")
+        default: Text("Notizen durchsuchen")
+        }
+    }
+
     private var emptyText: String {
-        if !searchText.isEmpty { return String(localized: "Keine Notizen gefunden.") }
-        return isTrash ? String(localized: "Keine gelöschten Notizen.")
-                       : String(localized: "Noch keine Notizen. Schreib oder diktiere unten die erste.")
+        if !searchText.isEmpty {
+            return folderRole == .recipes ? String(localized: "Keine Rezepte gefunden.") : String(localized: "Keine Notizen gefunden.")
+        }
+        if isTrash { return String(localized: "Keine gelöschten Notizen.") }
+        if editMode.isEditing { return String(localized: "Noch keine Einträge") }
+        switch folderRole {
+        case .recipes: return String(localized: "Hier findest du deine gespeicherten Rezepte.")
+        case .morningRoutine: return String(localized: "Hier siehst du deine Morgennotizen und wofür du dankbar bist.")
+        case .eveningRoutine: return String(localized: "Hier erscheinen deine Gedanken aus dem Tagesabschluss.")
+        case .dreamLog: return String(localized: "Hier erscheinen die Träume, die du im Tagesstart festhältst.")
+        case .journal, .bibleStudy: return String(localized: "Noch keine Einträge")
+        case .brainDump, nil: return String(localized: "Noch keine Notizen. Schreib oder diktiere unten die erste.")
+        }
     }
 
     // MARK: Cards
@@ -383,7 +413,7 @@ struct NotesListView: View {
         let preview = isConcealed ? Self.lockedPreview()
             : isJournalEntry ? JournalTemplate.contentLines(note.text).prefix(2).joined(separator: "\n")
             : isRoutineEntry ? Self.routinePreview(note, gratitude: gratitude(of: note))
-            : NoteText.preview(note.text)
+            : Self.notePreview(note.text, isRecipeFolder: folderRole == .recipes)
         return Button {
             // In selection mode the list itself toggles the row; a tap must not also open the note.
             guard !editMode.isEditing, !isTrash else { return }
@@ -392,9 +422,7 @@ struct NotesListView: View {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                        Spacer(minLength: 4)
+                        WrappingTextLabel(text: title, bold: true, lineLimit: dynamicTypeSize.isAccessibilitySize ? 0 : 2)
                         // The open lock marks a locked note that is unlocked (or whose protection is off) right now.
                         if note.isLocked, !isConcealed {
                             Image(systemName: "lock.open").font(.footnote).foregroundStyle(.secondaryText).accessibilityHidden(true)
@@ -413,10 +441,10 @@ struct NotesListView: View {
                     if isConcealed {
                         Label(preview, systemImage: "lock.fill").font(.subheadline).foregroundStyle(.secondaryText)
                     } else if !preview.isEmpty {
-                        Text(preview).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                        WrappingTextLabel(text: preview, style: .subheadline, color: UIColor(Color.secondaryText),
+                                          lineLimit: dynamicTypeSize.isAccessibilitySize ? 0 : 3)
                     }
-                    Text(footerText(for: note))
-                        .font(.caption).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: footerText(for: note), style: .caption1, color: UIColor(Color.secondaryText))
                 }
                 if let imageID = attachmentInfo.firstImageID, let thumbnail = store.attachments?.thumbnail(for: imageID) {
                     Image(uiImage: thumbnail).resizable().scaledToFill().frame(width: 48, height: 48)
@@ -436,7 +464,7 @@ struct NotesListView: View {
                 Button { lock.afterUnlock(whenConcealed: isConcealed) { deletingForGood = [note.id] } } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
             } else {
                 // The trash is the way back, so deleting does not ask; a hidden note asks the device owner first (rule 7).
-                Button { lock.afterUnlock(whenConcealed: isConcealed) { store.trash(note.id) } } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
+                Button { lock.afterUnlock(whenConcealed: isConcealed) { store.trash(note.id, undo: environment.undo) } } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
                 if note.kind == .free {
                     Button { lock.afterUnlock(whenConcealed: isConcealed) { movingNoteIDs = [note.id] } } label: { Label("Bewegen", systemImage: "folder") }.tint(.indigo)
                 }
@@ -470,7 +498,7 @@ struct NotesListView: View {
                 if !isConcealed {
                     ShareLink(item: note.text) { Label("Teilen", systemImage: "square.and.arrow.up") }
                 }
-                Button(role: .destructive) { lock.afterUnlock(whenConcealed: isConcealed) { store.trash(note.id) } } label: { Label("Löschen", systemImage: "trash") }
+                Button(role: .destructive) { lock.afterUnlock(whenConcealed: isConcealed) { store.trash(note.id, undo: environment.undo) } } label: { Label("Löschen", systemImage: "trash") }
             }
         }
     }
@@ -524,6 +552,15 @@ struct NotesListView: View {
 
     // MARK: Quick capture
 
+    /// The top action opens a template or session. Quick capture always creates a free note.
+    private var capturePrompt: LocalizedStringResource {
+        switch folderRole {
+        case .journal, .recipes: "Notiz ohne Vorlage"
+        case .bibleStudy: "Notiz ohne Sitzung"
+        default: "Neue Notiz"
+        }
+    }
+
     private var captureBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let voice { VoiceNoticeRow(voice: voice) }
@@ -531,9 +568,11 @@ struct NotesListView: View {
                 VoiceRecordingBar(voice: voice)
             } else {
                 HStack(alignment: .bottom, spacing: 4) {
-                    TextField("Neue Notiz", text: $draft, axis: .vertical)
-                        .lineLimit(1...5)
-                        .padding(.vertical, 10)
+                    WrappingFieldPrompt(capturePrompt, isEmpty: draft.isEmpty) {
+                        TextField("", text: $draft, axis: .vertical)
+                            .lineLimit(1...5)
+                            .padding(.vertical, 8)
+                    }
                     if environment.settings.voiceInputEnabled, let voice {
                         VoiceMicrophoneButton(voice: voice, isEnabled: true,
                                               language: environment.settings.dictationLanguage(at: .notes))
@@ -543,19 +582,20 @@ struct NotesListView: View {
                             save(draft, dictated: draftWasDictated)
                         } label: {
                             Image(systemName: "arrow.up.circle.fill").font(.title)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .touchTargetLabel()
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(Color.accentColor)
-                        .frame(minHeight: 44)
                         .accessibilityLabel("Notiz sichern")
                     }
                 }
                 .padding(.leading, 14).padding(.trailing, 6)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22))
+                .background(Color.secondaryText.opacity(0.10), in: RoundedRectangle(cornerRadius: 22))
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(.bar)
+        .background(Color(uiColor: .systemGroupedBackground))
         .keepsKeyboardOnTap()
         .onChange(of: draft) { _, newValue in
             if newValue.isEmpty { draftWasDictated = false }
@@ -610,35 +650,57 @@ struct NotesListView: View {
 // MARK: Texts
 
 extension NotesListView {
-    /// Under the list. A thought note can go to ChatGPT, but only by a tap on "Vorschläge holen" with the consent
-    /// of the routine settings (phase 7); an own note only when the user picks it as the source of "Rezept hinzufügen".
-    static var listFootnote: String {
-        String(localized: "Notizen liegen nur auf diesem iPhone. An ChatGPT geht eine Brain-Dump-Notiz nur, wenn du bei ihr auf „Vorschläge holen“ tippst, und eine Notiz nur, wenn du sie bei „Rezept hinzufügen“ als Quelle wählst.")
+    static func listFootnote(scope: NotesScope, privateFolderIDs: Set<UUID>) -> String {
+        if case .folder(let id) = scope, privateFolderIDs.contains(id) {
+            return String(localized: "Notizen in diesem privaten Ordner werden nicht an ChatGPT gesendet.")
+        }
+        return String(localized: "Nur mit „Notizen mit ChatGPT“ kann der Assistent auf Notizen zugreifen. Du kannst einzelne Inhalte auch für Vorschläge, Rezepte oder Übersetzungen freigeben. Private Ordner bleiben ausgeschlossen.")
+    }
+
+    /// Structured recipes would otherwise show the heading "Ingredients" in place of a preview.
+    /// This is called only after checking whether the note is concealed.
+    static func notePreview(_ text: String, isRecipeFolder: Bool) -> String {
+        guard isRecipeFolder, let recipe = RecipeNote.parse(text) else { return NoteText.preview(text) }
+        var parts: [String] = []
+        if let count = recipe.servings {
+            parts.append(count == 1 ? String(localized: "1 Portion") : String(localized: "\(count) Portionen"))
+        }
+        let count = recipe.ingredients.count
+        parts.append(count == 1 ? String(localized: "1 Zutat") : String(localized: "\(count) Zutaten"))
+        let steps = recipe.steps.count
+        if steps > 0 {
+            parts.append(steps == 1 ? String(localized: "1 Schritt") : String(localized: "\(steps) Schritte"))
+        }
+        return parts.joined(separator: " · ")
     }
 
     /// Own notes: when they were changed last ("heute 08:12", "Dienstag" within the last six days, "12. Nov."),
     /// with "· diktiert" for dictated ones. Thought notes: their origin and day ("Tagesabschluss · 18.11.").
     static func footer(for note: NoteRecord, now: Date, calendar: Calendar) -> String {
+        let header = editorHeading(for: note, now: now, calendar: calendar)
+        return note.kind == .free ? header.detail : "\(header.title) · \(header.detail)"
+    }
+
+    /// Keep the origin and date separate in the editor toolbar, while the list still shows a single line.
+    static func editorHeading(for note: NoteRecord, now: Date, calendar: Calendar) -> (title: String, detail: String) {
         switch note.kind {
         case .free:
             let date = relativeDate(note.updatedAt, now: now, calendar: calendar)
-            return note.wasDictated ? String(localized: "\(date) · diktiert") : date
-        case .journal:
+            return (String(localized: "Notiz"), note.wasDictated ? String(localized: "\(date) · diktiert") : date)
+        case .journal, .dream:
             let day = note.dayKey.flatMap(NoteDayKey.day) ?? PlanDay(date: note.createdAt, calendar: calendar)
-            return String(localized: "Tagebuch") + " · " + DateText.numericDay(day, calendar: calendar)
+            let title = note.kind == .journal ? String(localized: "Tagebuch") : String(localized: "Dream Log")
+            return (title, DateText.numericDay(day, calendar: calendar))
         case .bibleStudy:
-            return String(localized: "Bible Study") + " · " + relativeDate(note.updatedAt, now: now, calendar: calendar)
-        case .dream:
-            let day = note.dayKey.flatMap(NoteDayKey.day) ?? PlanDay(date: note.createdAt, calendar: calendar)
-            return String(localized: "Dream Log") + " · " + DateText.numericDay(day, calendar: calendar)
+            return (String(localized: "Bible Study"), relativeDate(note.updatedAt, now: now, calendar: calendar))
         case .morning, .evening:
             let origin = note.kind == .morning ? String(localized: "Tagesstart") : String(localized: "Tagesabschluss")
             let day = note.dayKey.flatMap(NoteDayKey.day) ?? PlanDay(date: note.createdAt, calendar: calendar)
-            let text = "\(origin) · \(DateText.numericDay(day, calendar: calendar))"
+            let date = DateText.numericDay(day, calendar: calendar)
             switch note.derivedActionCount {
-            case ...0: return text
-            case 1: return text + " · " + String(localized: "1 Aufgabe daraus")
-            default: return text + " · " + String(localized: "\(note.derivedActionCount) Aufgaben daraus")
+            case ...0: return (origin, date)
+            case 1: return (origin, date + " · " + String(localized: "1 Aufgabe daraus"))
+            default: return (origin, date + " · " + String(localized: "\(note.derivedActionCount) Aufgaben daraus"))
             }
         }
     }

@@ -23,7 +23,7 @@ struct BudgetHead: View {
         let equation = IntakeFormat.budgetEquation(budget)
         VStack(alignment: .leading, spacing: 8) {
             Button(action: onShowActive) {
-                line(terms(equation))
+                line(terms(equation)).frame(minHeight: 44).contentShape(Rectangle())
             }
             // Borderless: only the line reacts, not the whole summary row.
             .buttonStyle(.borderless)
@@ -65,21 +65,25 @@ struct BudgetHead: View {
             HStack(spacing: 2) {
                 Text(term.label).font(.caption).foregroundStyle(.secondaryText)
                 if term.opensBreakdown {
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.secondaryText)
                 }
             }
             Text(term.value)
                 .font(.title3.weight(.semibold)).monospacedDigit()
                 .foregroundStyle(term.isOver ? Color.orangeText : Color.primary)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .fixedSize()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func row(_ term: Term) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        let stacked = typeSize >= .accessibility2
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        return layout {
             Text(term.label).font(.subheadline).foregroundStyle(.secondaryText)
-            Spacer()
+            if !stacked { Spacer(minLength: 0) }
             Text(term.value).font(.title3.weight(.semibold)).monospacedDigit()
                 .foregroundStyle(term.isOver ? Color.orangeText : Color.primary)
         }

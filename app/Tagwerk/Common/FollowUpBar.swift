@@ -29,9 +29,9 @@ struct FollowUpBar<Exchange: View>: View {
     var state: FollowUpState = .ready
     let place: DictationPlace
     let quickReplies: [String]
-    let placeholder: LocalizedStringKey
+    let placeholder: LocalizedStringResource
     /// The note under the bar: what "Senden" sends, in the words of the function. `nil` when the caller shows its own.
-    var footer: Text? = nil
+    var footer: LocalizedStringResource? = nil
     var scope: FollowUpScope? = nil
     var isFocused: FocusState<Bool>.Binding
     /// Recording hides the decision bar of the surrounding screen like typing does (mockup SP6b).
@@ -42,6 +42,7 @@ struct FollowUpBar<Exchange: View>: View {
     var onRetry: (() -> Void)? = nil
     @ViewBuilder var exchange: () -> Exchange
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var text = ""
     @State private var voice: VoiceInputModel?
 
@@ -53,7 +54,7 @@ struct FollowUpBar<Exchange: View>: View {
             statusRow
             if let voice { VoiceNoticeRow(voice: voice) }
             if let voice, voice.isRecording {
-                VoiceRecordingBar(voice: voice, compact: true, canSend: availability == .available && !isSending, tint: .purple)
+                VoiceRecordingBar(voice: voice, compact: true, canSend: availability == .available && !isSending, tint: .assistantAccent)
                     .onAppear { isRecording.wrappedValue = true }
                     .onDisappear {
                         isRecording.wrappedValue = false
@@ -67,7 +68,7 @@ struct FollowUpBar<Exchange: View>: View {
             }
             if let footer {
                 // The named tone: the hierarchical `.secondary` fails the contrast audit in dark mode at the largest text size.
-                footer.font(.footnote).foregroundStyle(Color.secondaryText)
+                WrappingTextLabel.footnote(footer)
             }
         }
     }
@@ -97,52 +98,70 @@ struct FollowUpBar<Exchange: View>: View {
 
     private func scopeChip(_ scope: FollowUpScope) -> some View {
         HStack(spacing: 4) {
-            Text(scope.label).font(.caption.weight(.semibold))
+            WrappingTextLabel(text: scope.label, style: .caption1, color: UIColor(Color.assistantAccent), compact: true, bold: true)
             Button(action: scope.onClear) {
                 Image(systemName: "xmark.circle.fill")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Bezug entfernen")
         }
-        .foregroundStyle(.purpleText)
-        .padding(.horizontal, 10).padding(.vertical, 4)
-        .background(Color.purple.opacity(0.15), in: Capsule())
+        .foregroundStyle(.assistantAccent)
+        .padding(.leading, 12)
+        .background(Color.assistantAccent.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var quickReplyRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(quickReplies, id: \.self) { reply in
-                    Button(reply) { send(reply) }
-                        .buttonStyle(FollowUpChipButtonStyle())
-                        .disabled(!FollowUpAvailability.canSend(availability, text: reply, isSending: isSending))
-                }
+        WrappingRowLayout(spacing: 6) {
+            ForEach(quickReplies, id: \.self) { reply in
+                Button(reply) { send(reply) }
+                    .buttonStyle(FollowUpChipButtonStyle())
+                    .disabled(!FollowUpAvailability.canSend(availability, text: reply, isSending: isSending))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .keepsKeyboardOnTap()
     }
 
     private var inputRow: some View {
-        HStack(spacing: 8) {
-            TextField(placeholder, text: $text)
-                .focused(isFocused)
-                .submitLabel(.send)
-                .onSubmit { send(text) }
-                .disabled(availability != .available)
-            if environment.settings.voiceInputEnabled, let voice {
-                VoiceMicrophoneButton(voice: voice, isEnabled: environment.ai.isSignedIn && availability == .available,
-                                      language: environment.settings.dictationLanguage(at: place))
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
+            WrappingFieldPrompt(placeholder, isEmpty: text.isEmpty) {
+                TextField("", text: $text)
+                    .accessibilityIdentifier("followUp.message")
+                    .focused(isFocused)
+                    .submitLabel(.send)
+                    .onSubmit { send(text) }
+                    .disabled(availability != .available)
             }
-            Button {
-                send(text)
-            } label: {
-                Image(systemName: "arrow.up.circle.fill").font(.title2)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color.secondaryText.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+            HStack(spacing: 0) {
+                if environment.settings.voiceInputEnabled, let voice {
+                    VoiceMicrophoneButton(voice: voice, isEnabled: environment.ai.isSignedIn && availability == .available,
+                                          language: environment.settings.dictationLanguage(at: place))
+                }
+                Button {
+                    send(text)
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.title2)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.assistantAccent)
+                .disabled(!FollowUpAvailability.canSend(availability, text: text, isSending: isSending))
+                .accessibilityLabel("Senden")
+                .accessibilityIdentifier("followUp.send")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.purple)
-            .disabled(!FollowUpAvailability.canSend(availability, text: text, isSending: isSending))
-            .accessibilityLabel("Senden")
         }
         .keepsKeyboardOnTap()
         .onAppear { prepareVoice() }
@@ -171,19 +190,22 @@ struct FollowUpBar<Exchange: View>: View {
     }
 }
 
-/// The quick-reply chip of the follow-up bar: text in `purpleText` on a 15 % tint of the system purple. The system style
-/// `.bordered` with `.tint(.purple)` draws the text in the system purple, which is too light on its own tint in the light appearance.
+/// Quick replies use the assistant ink on a light wash of the same colour.
 private struct FollowUpChipButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.purpleText)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 34)
-            .background(Color.purple.opacity(0.15), in: Capsule())
+            .foregroundStyle(.assistantAccent)
+            .font(.subheadline.weight(.medium))
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .background(Color.assistantAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
             .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
     }
 }
 
@@ -197,7 +219,7 @@ struct FollowUpAnswerRow: View {
         VStack(alignment: .leading, spacing: 6) {
             if let mark { ProposalMarkLabel(mark: mark) }
             if !reply.isEmpty {
-                Text("„\(reply)“").font(.caption).foregroundStyle(.purpleText)
+                Text("„\(reply)“").font(.caption).foregroundStyle(.assistantAccent)
             }
             if let onUndo {
                 Button("Rückgängig", action: onUndo).buttonStyle(.borderless).font(.caption)

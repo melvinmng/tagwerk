@@ -23,42 +23,46 @@ struct HabitSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") {
-                    TextField("Name", text: $name)
+                Section {
+                    TextField(form: "Name", text: $name)
                         .onChange(of: name) { _, value in
                             if value.count > HabitRules.nameLimit { name = String(value.prefix(HabitRules.nameLimit)) }
                         }
+                } header: {
+                    Text("Name").foregroundStyle(.secondaryText)
                 }
                 Section {
                     ValueStepper("Tage pro Woche", value: $daysPerWeek, in: 1...7) { "\($0)" }
                     DatePicker("Zählt ab", selection: $start, in: startRange, displayedComponents: .date)
                 } footer: {
                     Text("7 bedeutet täglich. Quote: erfüllte Tage ÷ Zieltage, höchstens 100 %. Serie bei weniger als 7: Wochen in Folge mit erreichtem Ziel.")
+                        .foregroundStyle(.secondaryText)
                 }
                 Section {
                     let taken = model.takenSources(excluding: habit?.id)
                     ForEach(sources, id: \.self) { candidate in
-                        Button { source = candidate } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(HabitText.sourceTitle(candidate))
-                                    if let subtitle = HabitText.sourceSubtitle(candidate) {
-                                        Text(subtitle).font(.footnote).foregroundStyle(.secondaryText)
-                                    }
+                        let title = HabitText.sourceTitle(candidate)
+                        let subtitle = HabitText.sourceSubtitle(candidate)
+                        FormSelectionButton(isSelected: source == candidate, action: { source = candidate }) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(title).fixedSize(horizontal: false, vertical: true)
+                                if let subtitle {
+                                    Text(subtitle).font(.footnote).foregroundStyle(.secondaryText)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
-                                Spacer()
-                                if source == candidate { Image(systemName: "checkmark") }
                             }
+                            .multilineTextAlignment(.leading)
                         }
-                        .tint(.primary)
+                        .accessibilityLabel(title)
+                        .accessibilityValue(subtitle ?? "")
                         .disabled(taken.contains(candidate))
                     }
                 } header: {
-                    Text("Erfüllt durch")
+                    Text("Erfüllt durch").foregroundStyle(.secondaryText)
                 } footer: {
-                    Text(HabitText.sourceFooter)
+                    Text(HabitText.sourceFooter).foregroundStyle(.secondaryText)
                 }
-                Section("Symbol") {
+                Section {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 8) {
                         ForEach(HabitText.symbols, id: \.self) { candidate in
                             Button { symbol = candidate } label: {
@@ -72,6 +76,8 @@ struct HabitSheet: View {
                             .accessibilityAddTraits(symbol == candidate ? .isSelected : [])
                         }
                     }
+                } header: {
+                    Text("Symbol").foregroundStyle(.secondaryText)
                 }
                 if habit != nil {
                     Section {
@@ -79,10 +85,12 @@ struct HabitSheet: View {
                         Button("Gewohnheit löschen", role: .destructive) { confirmsDeletion = true }
                     } footer: {
                         Text("Pausierte Tage zählen weder in die Quote noch brechen sie eine Serie.")
+                            .foregroundStyle(.secondaryText)
                     }
                 } else if !model.canAddHabit {
                     Section {} footer: {
                         Text("Höchstens \(HabitRules.maximumActive) aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
             }
@@ -90,8 +98,8 @@ struct HabitSheet: View {
             .navigationTitle(habit == nil ? "Neue Gewohnheit" : "Gewohnheit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig", action: save).disabled(!canSave) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done, action: save).disabled(!canSave) }
             }
             .confirmationDialog("Gewohnheit löschen?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {

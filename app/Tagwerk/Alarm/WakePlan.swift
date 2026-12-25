@@ -62,6 +62,26 @@ struct WakeStep: Identifiable, Codable, Equatable {
     }
 }
 
+enum WakeSound: Int, CaseIterable {
+    case rising = 0, dawn = 1, system = 2
+
+    var title: String {
+        switch self {
+        case .rising: String(localized: "Ansteigend")
+        case .dawn: String(localized: "Morgenlicht")
+        case .system: String(localized: "iOS-Standard")
+        }
+    }
+
+    var resource: String? {
+        switch self {
+        case .rising: "Rise"
+        case .dawn: "Dawn"
+        case .system: nil
+        }
+    }
+}
+
 struct WakeOptions: Codable, Equatable {
     var steps: [WakeStep] = []
     var random = false
@@ -70,9 +90,10 @@ struct WakeOptions: Codable, Equatable {
     var verify = false
     var delay = 5
     var verificationStep: WakeStep?
-    var boost = false
+    var boost = true
     var volume = 0.65
-    var sound = 0
+    var sound = WakeSound.rising.rawValue
+    var tone: WakeSound { WakeSound(rawValue: sound) ?? .system }
 
     var ready: Bool {
         steps.allSatisfy(\.ready) && (!verify || verificationStep?.ready != false)
@@ -96,6 +117,12 @@ struct WakeOptions: Codable, Equatable {
 struct WakePlan: Identifiable, Codable, Equatable {
     var id = UUID()
     var title = String(localized: "Wecker")
+
+    var customTitle: String? {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name == String(localized: "Wecker") ? nil : name
+    }
+
     var enabled = true
     var time = 420
     var weekdays: Set<Int> = []
@@ -161,7 +188,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
     func occurrence(on day: Date, calendar: Calendar = .current) -> Date? {
         guard enabled else { return nil }
         if !weekdays.isEmpty, skippedDays?.contains(where: { calendar.isDate($0, inSameDayAs: day) }) == true { return nil }
-        if let exception, calendar.isDate(exception.date, inSameDayAs: day) { return exception.date }
+        if !weekdays.isEmpty, let exception, calendar.isDate(exception.date, inSameDayAs: day) { return exception.date }
         let applies = weekdays.isEmpty ? calendar.isDate(date, inSameDayAs: day) : weekdays.contains(calendar.component(.weekday, from: day))
         return applies ? Self.at(time, on: day, calendar: calendar) : nil
     }
@@ -181,7 +208,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
     func editingOccurrence(on day: Date) -> WakePlan {
         var draft = self
         draft.date = day
-        if let exception, Calendar.current.isDate(exception.date, inSameDayAs: day) {
+        if !weekdays.isEmpty, let exception, Calendar.current.isDate(exception.date, inSameDayAs: day) {
             draft.time = Calendar.current.component(.hour, from: exception.date) * 60 + Calendar.current.component(.minute, from: exception.date)
             draft.options = exception.options
         }
@@ -234,15 +261,50 @@ extension WakeStep {
         case .shake: return String(localized: "\(motionGoal)-mal schütteln")
         case .memory, .colors: return String(localized: "\(difficulty + 1) Felder")
         case .beat: return String(localized: "\(difficulty)-mal „Hallo“")
-        case .photo, .code, .hunt: return "\(captureGoal) × \(kind.name)"
+        case .photo, .code, .hunt: return String(localized: "\(captureGoal) × \(kind.name)")
         case .math: return difficulty < 4 ? String(localized: "Addition") : String(localized: "Multiplikation")
         case .symbol: return String(localized: "Plus oder Minus")
         case .typing: return phrase
         }
     }
 
+    /// Both the fixed example in the editor and each random puzzle use these operands.
+    func calculation(left: Int, right: Int) -> (prompt: String, answer: String) {
+        let first = left + (difficulty - 1) * 13
+        if difficulty < 4 {
+            let second = right * difficulty
+            return ("\(first) + \(second)", String(first + second))
+        }
+        return ("\(first) × \(right)", String(first * right))
+    }
+
+    func missingSign(left: Int, right: Int, plus: Bool) -> String {
+        let first = left + (difficulty - 1) * 13
+        let second = right * difficulty
+        return String(localized: "\(first)  ?  \(second) = \(plus ? first + second : first - second)")
+    }
+
+    var challengeExample: String? {
+        switch kind {
+        case .math:
+            let question = calculation(left: 6, right: 7).prompt
+            return String(localized: "Beispiel · \(question) = ?")
+        case .symbol:
+            let question = missingSign(left: 6, right: 7, plus: true)
+            return String(localized: "Beispiel · \(question)")
+        case .memory: return String(localized: "Merke dir die markierten Felder.")
+        case .colors: return String(localized: "Finde die goldenen Felder.")
+        default: return nil
+        }
+    }
+
     var phrase: String {
-        ["Guten Morgen", "Heute starte ich wach", "Der Tag beginnt mit Licht", "Ich nehme mir heute Zeit für mich",
-         "Mit einem klaren Kopf beginne ich diesen neuen Tag"][difficulty - 1]
+        switch difficulty {
+        case 1: String(localized: "Guten Morgen")
+        case 2: String(localized: "Heute starte ich wach")
+        case 3: String(localized: "Der Tag beginnt mit Licht")
+        case 4: String(localized: "Ich nehme mir heute Zeit für mich")
+        default: String(localized: "Mit einem klaren Kopf beginne ich diesen neuen Tag")
+        }
     }
 }

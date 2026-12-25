@@ -66,41 +66,59 @@ struct ShareNoteSheet: View {
                 if destination == nil {
                     Section {
                         TextEditor(text: $text)
+                            .accessibilityLabel("Notiz")
                             .frame(minHeight: 160)
                             .keyboardDoneButton()
                     }
                 } else if saveFailed || checkpointFailed {
-                    Label("Speichern fehlgeschlagen. Bitte erneut versuchen.", systemImage: "exclamationmark.triangle")
+                    status("Speichern fehlgeschlagen. Bitte erneut versuchen.",
+                           symbol: "exclamationmark.triangle.fill", tint: .orangeText)
+                } else if unavailable {
+                    status("Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch.",
+                           symbol: "lock.fill", tint: .orangeText)
                 } else {
-                    Label("Notiz gesichert", systemImage: "checkmark.circle")
-                    if unavailable {
-                        Text("Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch.")
-                    }
+                    status("Notiz gesichert", symbol: "checkmark.circle.fill", tint: .greenText)
                 }
                 if !remaining.isEmpty {
                     Section {
                         ForEach(remaining, id: \.relativePath) { file in
-                            Label(file.name, systemImage: UTType(file.typeIdentifier)?.conforms(to: .image) == true ? "photo" : "doc")
+                            HStack(alignment: .top, spacing: 12) {
+                                let isImage = UTType(file.typeIdentifier)?.conforms(to: .image) == true
+                                Image(systemName: isImage ? "photo" : "doc")
+                                    .foregroundStyle(.tint)
+                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    WrappingTextLabel(text: file.name)
+                                    Text(file.byteCount.formatted(.byteCount(style: .file)))
+                                        .font(.footnote).foregroundStyle(.secondaryText)
+                                }
+                            }
+                            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                            .accessibilityElement(children: .combine)
                         }
                     } header: {
-                        if destination == nil { Text("Anhänge") }
-                        else { Text("Fehlende Anhänge") }
+                        if destination == nil { Text("Anhänge").foregroundStyle(.secondaryText) }
+                        else { Text("Fehlende Anhänge").foregroundStyle(.secondaryText) }
                     }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(destination == nil ? Text("Neue Notiz") : Text("Anhänge"))
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if destination == nil { Button("Abbrechen") { dismiss() } }
+                    if destination == nil { SheetToolbarButton(.cancel) { dismiss() } }
                     else { Button("Später") { dismiss() }.disabled(checkpointFailed || saveFailed) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if destination == nil {
-                        Button("Sichern") { save() }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        SheetToolbarButton(.save) { save() }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     } else {
-                        Button("Erneut versuchen") { save() }
+                        Button("Erneut versuchen", systemImage: "arrow.clockwise") { save() }
+                            .labelStyle(.iconOnly)
+                            .accessibilityShowsLargeContentViewer()
                     }
                 }
                 ToolbarItem(placement: .bottomBar) {
@@ -111,6 +129,16 @@ struct ShareNoteSheet: View {
                 }
             }
             .interactiveDismissDisabled(checkpointFailed || saveFailed)
+        }
+    }
+
+    private func status(_ text: LocalizedStringResource, symbol: String, tint: Color) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(tint)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
+            WrappingTextLabel(text: String(localized: text), bold: true)
         }
     }
 

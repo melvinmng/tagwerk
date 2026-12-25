@@ -13,7 +13,14 @@ struct BudgetBreakdownSheet: View {
             List {
                 Section {
                     LabeledContent("Aktiv gesamt") {
-                        Text(kcal(breakdown.totalKcal)).monospacedDigit()
+                        Text(kcal(breakdown.totalKcal)).monospacedDigit().foregroundStyle(.secondaryText)
+                    }
+                    LabeledContent("Anteil") {
+                        Text(breakdown.creditPercent == 0 ? String(localized: "aus") : "\(breakdown.creditPercent) %").monospacedDigit()
+                            .foregroundStyle(.secondaryText)
+                    }
+                    LabeledContent("Angerechnet") {
+                        Text(kcal(Double(breakdown.creditedKcal))).font(.headline).monospacedDigit().foregroundStyle(.primary)
                     }
                     if !breakdown.isFromHealth {
                         Text(breakdown.gapKcal > 0
@@ -21,12 +28,16 @@ struct BudgetBreakdownSheet: View {
                              : "Health liefert keine Aktivität. Ohne Erlaubnis oder ohne Daten bleibt dieser Wert leer.")
                             .font(.subheadline).foregroundStyle(.secondaryText)
                     }
+                } footer: {
+                    Text("Die Aktivität ist ein Schätzwert deiner Geräte. Den Anteil, der dein Tagesbudget erhöht, änderst du unter Einstellungen › Erfassen.")
+                        .foregroundStyle(.secondaryText)
                 }
                 if !breakdown.workouts.isEmpty {
-                    Section("Trainings") {
+                    Section {
                         ForEach(breakdown.workouts) { workout in
                             LabeledContent {
                                 Text(kcal(workout.kilocalories ?? 0)).monospacedDigit()
+                                    .foregroundStyle(.secondaryText)
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(workout.displayName)
@@ -34,37 +45,36 @@ struct BudgetBreakdownSheet: View {
                                 }
                             }
                         }
+                    } header: {
+                        Text("Trainings").foregroundStyle(.secondaryText)
                     }
                 }
                 if breakdown.everydayKcal != nil || breakdown.gapKcal > 0 {
                     Section {
                         if let everyday = breakdown.everydayKcal {
-                            LabeledContent("Alltag") { Text(kcal(everyday)).monospacedDigit() }
+                            LabeledContent("Alltag") {
+                                Text(kcal(everyday)).monospacedDigit().foregroundStyle(.secondaryText)
+                            }
                         }
                         if breakdown.gapKcal > 0 {
-                            LabeledContent("Eigene Trainings, noch nicht in Health") { Text(kcal(breakdown.gapKcal)).monospacedDigit() }
+                            LabeledContent("Eigene Trainings, noch nicht in Health") {
+                                Text(kcal(breakdown.gapKcal)).monospacedDigit().foregroundStyle(.secondaryText)
+                            }
                         }
                     } footer: {
                         Text("Alltag ist der Rest der Aktivität aus Health ohne die Trainings oben.")
+                            .foregroundStyle(.secondaryText)
                     }
-                }
-                Section {
-                    LabeledContent("Anteil") {
-                        Text(breakdown.creditPercent == 0 ? String(localized: "aus") : "\(breakdown.creditPercent) %").monospacedDigit()
-                    }
-                    LabeledContent("Angerechnet") { Text(kcal(Double(breakdown.creditedKcal))).monospacedDigit().fontWeight(.semibold) }
-                } footer: {
-                    Text("Die Aktivität ist ein Schätzwert deiner Geräte. Den Anteil, der dein Tagesbudget erhöht, änderst du unter Einstellungen › Erfassen.")
                 }
             }
             .navigationTitle(title(for: data.day))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
         }
         .accessibilityIdentifier(AccessibilityID.Capture.breakdown)
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private func title(for day: PlanDay) -> String {

@@ -4,30 +4,40 @@ import TagwerkCore
 /// "Wochenplanung" in "Planen" on the planning day (RO15b): an entry next to the card "Tagesstart", in the same pattern. The two
 /// other entries (the weekly review and the wrap-up of a Sunday) stay.
 struct WeekPlanningCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: RoutinesModel
 
     var body: some View {
         if model.showsWeekPlanningCard {
-            HStack(spacing: 10) {
-                Image(systemName: "calendar.badge.checkmark").foregroundStyle(Color.accentColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Wochenplanung").font(.footnote.weight(.semibold))
-                    Text(Self.subtitle(today: model.today, calendar: model.calendar)).font(.footnote).foregroundStyle(.secondaryText)
+            let layout = typeSize >= .xxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Wochenplanung").font(.subheadline.weight(.semibold))
+                        Text(Self.subtitle(today: model.today, calendar: model.calendar))
+                            .font(.footnote).foregroundStyle(.secondaryText)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "calendar.badge.checkmark").foregroundStyle(.tint)
                 }
-                // Two lines instead of cutting the text off.
-                .lineLimit(3)
-                Spacer(minLength: 4)
-                Button("Starten") { model.openWeek() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                Button { model.hideWeekPlanningCardToday() } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityLabel("Heute ausblenden")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 4) {
+                    Button("Starten") { model.openWeek() }
+                        .buttonStyle(.borderedProminent)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Button { model.hideWeekPlanningCardToday() } label: { Image(systemName: "xmark").minimumTapTarget() }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityLabel("Heute ausblenden")
+                }
             }
-            .padding(.horizontal, 12)
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
             .padding(.vertical, 8)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         }
     }
 

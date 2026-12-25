@@ -11,6 +11,7 @@ struct BibleSessionAccessoryBar: View {
     let onOpen: () -> Void
     let onComplete: () -> Void
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -20,19 +21,31 @@ struct BibleSessionAccessoryBar: View {
         let hint = String(localized: "seit \(since) · tippen zum Weiterschreiben")
         let isCompact = placement == .inline
         HStack(spacing: 10) {
-            Image(systemName: "book.pages").font(.body.weight(.semibold)).foregroundStyle(.tint).frame(width: 26)
+            Image(systemName: "book.pages").font(.body.weight(.semibold)).foregroundStyle(.tint).frame(minWidth: 26)
             if isCompact {
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Text(hint).font(.caption).foregroundStyle(.secondaryText).lineLimit(1)
+                    if !typeSize.isAccessibilitySize {
+                        Text("seit \(since)").font(.caption).foregroundStyle(.secondaryText).lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 8)
-                Button("Abschließen", action: onComplete)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .accessibilityHidden(true)
+                Button(action: onComplete) {
+                    if typeSize >= .xxLarge {
+                        Image(systemName: "checkmark.circle.fill").minimumTapTarget()
+                    } else {
+                        Text("Abschließen").font(.subheadline.weight(.semibold))
+                            .fixedSize().padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(Color.accentColor.opacity(0.12), in: Capsule())
+                            .minimumTapTarget()
+                    }
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Abschließen")
+                .accessibilityShowsLargeContentViewer()
+                .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 14)

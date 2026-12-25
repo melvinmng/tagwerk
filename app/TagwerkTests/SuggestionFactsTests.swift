@@ -24,6 +24,26 @@ struct SuggestionFactsTests {
         SuggestionFacts(suggestion: suggestion, task: task, effort: effort, blocked: blocked, today: today, now: now, calendar: calendar)
     }
 
+    @Test func placementNamesTheSlotAndIncludesTheDayOnlyInMixedResults() throws {
+        let locale = Locale(identifier: "de_DE")
+        var suggestion = block()
+        func placement(includeDay: Bool) -> String? {
+            SuggestionText.placement(suggestion, includeDay: includeDay, calendar: calendar, locale: locale)
+        }
+        #expect(placement(includeDay: false) == "18:00–18:45")
+        let withDay = try #require(placement(includeDay: true))
+        #expect(withDay.contains("18. Nov.") && withDay.hasSuffix(" · 18:00–18:45"))
+        suggestion.startMinutes = 23 * 60 + 15
+        #expect(placement(includeDay: false) == "23:15–00:00")
+        suggestion.kind = .assignment
+        suggestion.startMinutes = nil
+        suggestion.minutes = nil
+        #expect(placement(includeDay: false) == nil)
+        #expect(placement(includeDay: true)?.contains("18. Nov.") == true)
+        suggestion.kind = .move
+        #expect(placement(includeDay: true) == nil)
+    }
+
     @Test func priority_p1Red_p2Orange_restNeutral() {
         #expect(facts(block(), task(priority: .p1)).priority == SuggestionFacts.Mark(text: "P1", urgency: .high))
         #expect(facts(block(), task(priority: .p2)).priority == SuggestionFacts.Mark(text: "P2", urgency: .medium))

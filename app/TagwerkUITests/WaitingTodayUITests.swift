@@ -156,7 +156,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(app.staticTexts["Rückruf Steuerberater"].firstMatch.exists, "The planned task is gone from the page")
     }
 
-    func testDayGridPanelNamesTheFollowUps() {
+    func testDayGridPanelNamesTheFollowUps() throws {
         waitFor("Sprechstunde")
         alignDayGridToNow()
         let header = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2 nachfassen")).firstMatch
@@ -166,6 +166,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(app.staticTexts["Angebot Druckerei prüfen"].firstMatch.exists)
         XCTAssertTrue(hintLine.exists, "The hint line is not in the panel")
         XCTAssertTrue(hintLine.label.hasPrefix("3 wartende Aufgaben ruhen"), "The hint says: \(hintLine.label)")
+        try Self.exportLayout(app, screen: "Planen › Ohne Uhrzeit › Nachfassen")
     }
 
     func testDormantTasksAreMissingInTheUnplannedDrawer() {
@@ -187,7 +188,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
     /// Opens the hit of the settings search for `query` that starts with `title`; the list shows the row of the hit.
     private func openSettingsHit(_ query: String, title: String) {
         tab("Einstellungen")
-        let field = app.searchFields.firstMatch
+        let field = adaptiveListSearchField
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field")
         field.tap()
         field.typeText(query)
@@ -284,7 +285,7 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
     func testAuditDayListFollowUpLargestTextAndDark() throws {
         showDayList()
         let nextDay = app.buttons["Nächster Tag"].firstMatch
-        let scopes = app.segmentedControls.firstMatch
+        let scopes = app.buttons["Tag"].firstMatch
         let controlRowBottom = max(nextDay.frame.maxY, scopes.frame.maxY)
         scrollThroughList(to: followUpHeader)
         waitUntilScreenIsStable()
@@ -297,9 +298,10 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
         }
         XCTAssertTrue(followUpHeader.isHittable && followUpHeader.frame.minY >= controlRowBottom)
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste)", for: [.textClipped, .contrast])
-        scrollToEndOfList()
+        // The badge follows this section. After an audit the list can also be back
+        // at its beginning. Find the row directly, even on days with extra events.
         let waitingBadge = app.staticTexts["wartet auf Kanzlei Brandt"].firstMatch
-        dragUntilClearOfBars(waitingBadge, towardsTopWhileAbsent: true, what: "The waiting badge")
+        dragUntilClearOfBars(waitingBadge, towardsTopWhileAbsent: false, what: "The waiting badge")
         let title = app.staticTexts["Vertrag zurückschicken"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
         // The tall title precedes the badge. Keep both within the visible list, below the day switch.
@@ -311,7 +313,7 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
         }
         // When the waiting task is last, the large multiline footer straddles the tab bar.
         // Show the preceding task alongside the waiting task in this layout.
-        let footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "„Heute“ legt")).firstMatch
+        let footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Tippe auf „Heute“")).firstMatch
         let bottom = app.tabBars.firstMatch.frame.minY
         if footer.exists, footer.frame.minY < bottom, footer.frame.maxY > bottom {
             dragPageSlowly(by: bottom - 16 - waitingBadge.frame.maxY)

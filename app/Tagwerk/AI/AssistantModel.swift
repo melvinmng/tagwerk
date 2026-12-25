@@ -822,7 +822,6 @@ final class AssistantModel {
     /// The instructions of the chat "Ziele planen": an own block instead of the app functions. They state the rules once more; the limits
     /// themselves are enforced in code.
     func goalInstructions() -> String {
-        let current = now()
         let today = planning.today
         return """
         Du bist der Assistent für die Zielplanung in der App Tagwerk. Antworte knapp in der Sprache der letzten Nachricht des Nutzers \

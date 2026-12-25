@@ -3,7 +3,11 @@ import XCTest
 final class RoutineUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    override var extraLaunchArguments: [String] {
+        // Sunday's planner reviews the current week. Use Thursday to exercise the empty previous week every day.
+        if name.contains("WeeklyPlanning") { return Self.morningClockArguments + ["-TagwerkUITestWeekday", "5"] }
+        return Self.morningClockArguments
+    }
 
     // The deep links `tagwerk://routine/start` and `tagwerk://routine/evening` are covered by the AppRoute unit tests;
     // the system confirmation of a custom URL scheme makes them unreliable in a UI test, so the sheets open from the
@@ -26,7 +30,7 @@ final class RoutineUITests: UITestCase {
     }
 
     /// RO3: journal and Bible Study sit in one section "Zeit mit Gott" in the evening wrap-up.
-    func testEveningShowsTimeWithGodWithState() {
+    func testEveningShowsTimeWithGodWithState() throws {
         tab("Erfassen")
         captureButton("Tagesabschluss").tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open")
@@ -34,6 +38,12 @@ final class RoutineUITests: UITestCase {
         scrollTo(heading)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagebuch schreiben")).firstMatch.exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bible Study starten")).firstMatch.exists)
+        let alarm = app.buttons["wake.tomorrow"].firstMatch
+        scrollTo(alarm)
+        let tomorrow = app.staticTexts["routine.tomorrow"].firstMatch
+        scrollTo(tomorrow)
+        XCTAssertLessThanOrEqual(alarm.frame.maxY, tomorrow.frame.minY)
+        try Self.exportLayout(app, screen: "Tagesabschluss › Morgen")
     }
 
     /// RO3: with the place set to "In beiden", the morning start offers Bible Study, and no journal row.
@@ -129,7 +139,7 @@ final class RoutineUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Belastet mich etwas?"].firstMatch.exists)
     }
 
-    func testWeeklyPlanningHasOneForwardAction() {
+    func testWeeklyPlanningHasOneForwardAction() throws {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick", matching: true).tap()
         let start = app.buttons["Wochenplanung starten"].firstMatch
@@ -140,8 +150,22 @@ final class RoutineUITests: UITestCase {
             app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         }
         XCTAssertTrue(step("Schritt 1 von 5").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(step("Keine Mahlzeiten, Getränke oder Trainings erfasst.").waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(step("Kein Training").exists)
+        XCTAssertFalse(step("Kein Wasser erfasst").exists)
+        try Self.exportLayout(app, screen: "Wochenplanung › Schritt 1")
         XCTAssertFalse(app.buttons["Überspringen"].exists)
         tapButton("Weiter")
         XCTAssertTrue(step("Schritt 2 von 5 · danach: Fälligkeiten der neuen Woche").waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wochenplanung › Schritt 2")
+        for number in 3...5 {
+            tapButton("Weiter")
+            XCTAssertTrue(step("Schritt \(number) von 5").waitForExistence(timeout: Self.timeout))
+            try Self.exportLayout(app, screen: "Wochenplanung › Schritt \(number)")
+        }
+        XCTAssertFalse(app.buttons["Weiter"].exists)
+        XCTAssertTrue(app.buttons["Fertig"].isHittable)
+        tapButton("Zurück")
+        XCTAssertTrue(step("Schritt 4 von 5").waitForExistence(timeout: Self.timeout))
     }
 }

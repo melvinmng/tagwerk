@@ -16,30 +16,32 @@
 # WaitingToday and the changed PR weights use the measured test times from runs 49396508410 and 49396528638.
 AccessibilityAuditDayListLargeTextUITests 235
 AccessibilityAuditAdviceUITests 160
-AccessibilityAuditDayListUITests 190
-AccessibilityAuditDayPlannerUITests 200
+AccessibilityAuditDayListUITests 370
+AccessibilityAuditDayPlannerUITests 300
 AccessibilityAuditEveningUITests 130
-AccessibilityAuditLargeTextUITests 520
+AccessibilityAuditLargeTextUITests 570
 AccessibilityAuditRecipesUITests 1040
 AccessibilityAuditTaskLoadLargeTextUITests 200
-AccessibilityAuditTaskLoadUITests 200
+# Include a separate editor launch and resize pass (run 51552850810).
+AccessibilityAuditTaskLoadUITests 310
 AccessibilityAuditUITests 765
 # AdviceLawUITests took 60.9 seconds in run 49939377741.
 AdviceLawUITests 61
 AdviceUITests 280
-DayPlannerUITests 300
+DayPlannerUITests 515
 DayWaitingPreviewUITests 45
+AssistantBatchLayoutUITests 70
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
 AssistantCardUITests 75
 AssistantReviseAllUITests 70
-BackupUITests 125
+BackupUITests 145
 BibleReadingPlanLargeTextUITests 250
-BibleReadingPlanProgressUITests 805
+BibleReadingPlanProgressUITests 590
 BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
-CaptureUITests 470
+CaptureUITests 755
 EventReminderUITests 800
 FoodLookupUITests 410
 GitHubProjectPickerUITests 55
@@ -51,29 +53,29 @@ KeyboardDismissalUITests 75
 NoteEditorUITests 395
 NoteInsertUITests 795
 NoteLockDeniedUITests 200
-NoteLockUITests 300
+NoteLockUITests 440
 NotesUITests 240
 NowMarkerUITests 50
 PagedNeighboursAccessibilityUITests 180
-PlanUITests 260
+PlanUITests 355
 ProjectBoardGitHubUITests 290
 ProjectBoardUITests 660
 ProjectProgressPageUITests 530
 ProjectProgressUITests 400
 ReminderDefaultsUITests 215
-RoutineUITests 400
-SearchUITests 170
+RoutineUITests 435
+SearchUITests 245
 SettingsNavigationUITests 150
 ShoppingTranslateUITests 165
-ShoppingUITests 210
+ShoppingUITests 295
 TaskFlowUITests 345
 TaskLoadUITests 375
 UndoCapsuleUITests 330
-VoiceChoiceUITests 35
+VoiceChoiceUITests 110
 EventReminderMarkUITests 330
 # nightly-only classes (full set only)
 AccessibilityAuditAdviceLargeTextUITests 240
-AccessibilityAuditDayPlannerLargeTextUITests 200
+AccessibilityAuditDayPlannerLargeTextUITests 280
 AccessibilityAuditEveningLargeTextUITests 190
 AccessibilityAuditRecipesLargeTextUITests 715
 PlanHeaderLayoutUITests 245
@@ -82,32 +84,57 @@ ReminderDefaultsLargeTextUITests 70
 TravelContrastUITests 35
 DayGridDragUITests 120
 FriendsUITests 475
-FriendsManageUITests 870
+FriendsManageUITests 1005
 FriendsMorningUITests 450
 FriendsLargeTextUITests 400
 FriendsMorningLargeTextUITests 160
-EventProbeUITests 600
-EventProbeLargeTextUITests 390
-EventProbeAlternativesUITests 250
+EventProbeUITests 1445
+EventProbeLargeTextUITests 580
+EventProbeAlternativesUITests 895
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
 FriendsCalendarUITests 245
 FriendsCalendarLargeTextUITests 75
-WaitingListUITests 1190
+WaitingListUITests 1270
 WaitingManageUITests 740
 WaitingLargeTextUITests 420
 WaitingTodayUITests 1050
 WaitingTodayLargeTextUITests 230
 FinanceUITests 200
 FinanceLockUITests 250
-FinanceAccountsUITests 700
-FinanceSettingsLockUITests 150
+FinanceAccountsUITests 780
+FinanceSettingsLockUITests 75
 FinanceLargeTextUITests 250
-FinanceCalculatorUITests 450
-FinanceCalculatorLargeTextUITests 300
+FinanceCalculatorUITests 485
+FinanceCalculatorLargeTextUITests 120
 FinanceForecastUITests 400
 FinanceForecastLargeTextUITests 250
-FinanceTasksUITests 150
+FinanceTasksUITests 295
 
-# Three offline alarm flows, estimated from local runs and the editor on GitHub Actions.
-WakeUITests 165
+# Includes the tone picker, the schedule confirmation and the stop-intent handoff.
+WakeHandoffUITests 245
+WakeUITests 705
+
+# Current layout, alarm and audit weights use the sum of median per-test watchdog times from the complete
+# runs 51250176786 and 51325921930 and focused selections. Recent alarm and layout samples include
+# 51426185112, 51428386206, 51434914325, 51435565050, 51435603079, 51435754351.
+# A failed or new test uses its measured duration or a typical method in the same class. Lower an
+# existing estimate only when each current method passed in at least two measurements.
+AgendaLayoutUITests 305
+AgendaToolsLayoutUITests 1035
+CaptureToolsLayoutUITests 520
+ImportLayoutUITests 610
+MainTabLayoutUITests 145
+ModuleSettingsLayoutUITests 305
+ModuleToolsLayoutUITests 860
+# Ready and unavailable states for steps and speech. The two previews took 65 s and 55 s in 51474971188.
+PhysicalChallengeLayoutUITests 740
+PlanningChoicesUITests 200
+PlanningSettingsLayoutUITests 230
+PluginLayoutUITests 685
+PreferenceSettingsLayoutUITests 355
+PrivacyLayoutUITests 755
+ProposalLayoutUITests 425
+PuzzleLayoutUITests 390
+SetupLayoutUITests 130
+SourceSettingsLayoutUITests 390

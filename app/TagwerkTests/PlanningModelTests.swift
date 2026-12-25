@@ -1321,7 +1321,7 @@ struct PlanningModelTests {
         await gate.waitUntilEntered()
         await model.reload()
         gate.open()
-        await completing.value
+        _ = await completing.value
         #expect(planStore.assignment(for: id("Fahrrad")) == nil)
 
         await taskList.undoComplete()
@@ -2212,6 +2212,32 @@ struct PlanningModelTests {
         await model.unmarkDeadline(exam)
         #expect(calendarStore.storedEvents == before)
         #expect(model.lastError == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func unmarkUndoRestoresTheFlagAndPreparationsWithoutEditingTheCalendar() async throws {
+        useTimetable()
+        let exam = timetableEvent("exam", "Klausur Statistik", start: at(27, 10))
+        let lecture = timetableEvent("lecture|1", "Vorlesung", start: at(23, 8), recurring: true)
+        calendarStore.storedEvents = [exam, lecture]
+        let model = await model()
+        await model.markDeadline(exam, series: false)
+        let deadline = try #require(model.upcomingDeadlines.first)
+        await model.linkPreparation(lecture, to: deadline, series: true)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let (completed, signal) = AsyncStream<Void>.makeStream()
+        await model.unmarkDeadline(exam, undo: undo) { signal.finish() }
+        #expect(!model.isMarkedDeadline(exam))
+        #expect(model.preparationLinkCount(forDeadlineEvent: exam) == 0)
+        let notice = try #require(undo.notice)
+        #expect(notice.title == exam.title)
+        undo.perform()
+        // The notice restores the detached data immediately and refreshes the agenda asynchronously.
+        for await _ in completed {}
+        #expect(model.isMarkedDeadline(exam))
+        #expect(model.preparationLinkCount(forDeadlineEvent: exam) == 1)
+        #expect(model.upcomingDeadlines.contains { $0.eventID == exam.id })
+        #expect(calendarStore.storedEvents == [exam, lecture])
+        #expect(undo.notice == nil)
     }
 
     @Test func movedMarkedEventIsFollowed() async throws {

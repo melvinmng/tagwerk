@@ -25,9 +25,9 @@ struct RecipeNoteSaveSheet: View {
         NavigationStack {
             RecipeInputView(purpose: .saveOnly, model: nil) { recipe, _, _, reviser in result = Found(recipe: recipe, reviser: reviser) }
                 .navigationTitle("Rezept anlegen")
-                .modifier(LargeTitleAtAccessibilitySizes())
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 }
                 .navigationDestination(item: $result) { found in
                     RecipeNoteSaveView(result: found.recipe, reviser: found.reviser, store: store) { id in
@@ -38,19 +38,7 @@ struct RecipeNoteSaveSheet: View {
                     }
                 }
         }
-        .presentationDetents([.large])
-        // A sheet does not take the forced text size of the UI test mode from the window; no effect outside that mode.
-        .modifier(UITestAppearance())
-    }
-}
-
-/// The inline title of a navigation bar is cut at accessibility text sizes; the large title wraps. Read where the view is
-/// shown (not in the sheet itself), so the forced size of the UI test mode counts too.
-private struct LargeTitleAtAccessibilitySizes: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    func body(content: Content) -> some View {
-        content.navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .large : .inline)
+        .formSheetPresentation(requiresFullHeight: true)
     }
 }
 
@@ -95,9 +83,9 @@ struct RecipeNoteSaveView: View {
             Section {
                 if dynamicTypeSize.isAccessibilitySize {
                     // A single line cuts a long title at accessibility sizes.
-                    TextField("Titel", text: $title, axis: .vertical).lineLimit(1...5)
+                    TextField(form: "Titel", text: $title, axis: .vertical).lineLimit(1...5)
                 } else {
-                    TextField("Titel", text: $title)
+                    TextField(form: "Titel", text: $title)
                 }
             } header: {
                 Text("Titel")
@@ -122,7 +110,7 @@ struct RecipeNoteSaveView: View {
                     place: .notes,
                     quickReplies: [String(localized: "Ohne Gewürze"), String(localized: "Mengen runden"), String(localized: "Fehlt etwas?")],
                     placeholder: "Zum Rezept etwas sagen …",
-                    footer: Text("Senden gibt das Rezept (Text, Fotos oder der gelesene Text der Seite), die Zutaten mit deinen Änderungen und deine Nachricht an ChatGPT."),
+                    footer: "Senden gibt das Rezept (Text, Fotos oder der gelesene Text der Seite), die Zutaten mit deinen Änderungen und deine Nachricht an ChatGPT.",
                     focusLabel: { String(localized: "Zu: \($0.candidate.listName)") }, onSend: { message in Task { await draft.send(message) } })
             }
             if !draft.result.steps.isEmpty {
@@ -152,7 +140,7 @@ struct RecipeNoteSaveView: View {
             Button(action: save) {
                 Text("Rezept speichern").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .controlSize(.large)
             .disabled(!Self.canSave(title: title) || isSaving)
             .padding()

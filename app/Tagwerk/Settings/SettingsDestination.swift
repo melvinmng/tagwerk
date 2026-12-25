@@ -2,10 +2,10 @@ import Foundation
 
 /// Pages pushed onto the navigation stack of the "Einstellungen" tab. Every page of the settings has a case, so that something other
 /// than a tap on its row can open it: the settings search, the global search and the UI test mode (`UITestScreen`) set the path.
-enum SettingsDestination: Hashable, CaseIterable {
+enum SettingsDestination: String, Hashable, CaseIterable {
     case languages
     case ai
-    case aiVoice
+    case aiVoice = "ai.voice"
     case aiPrivacy
     case capture
     case shopping

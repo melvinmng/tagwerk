@@ -8,6 +8,17 @@ struct FinanceTextTests {
     let calendar = testCalendar()
     let german = Locale(identifier: "de_DE")
 
+    @Test func axisAmount_distinguishesSmallBalancesAndUsesCompactUnitsForLargeValues() {
+        let ticks: [Int64] = [-12_500, 0, 12_500, 25_000, 100_000, 150_000, 100_000_000]
+        let labels = ticks.map { FinanceText.axisAmount($0, locale: german) }
+        #expect(Set(labels).count == ticks.count)
+        #expect(labels[0].hasPrefix("−125"))
+        #expect(labels[2].hasPrefix("125"))
+        #expect(labels[5].contains("1,5"))
+        #expect(FinanceText.axisAmount(156, locale: german).contains("1,56"))
+        #expect(!labels[6].contains("1.000.000"))
+    }
+
     // MARK: Entry row
 
     @Test func entrySubtitle_neverShowsAnAmount() {
@@ -70,6 +81,13 @@ struct FinanceTextTests {
         let empty = FinanceText.accountSpoken(name: "Bausparer", kind: .savings, balance: nil, balanceDay: nil, calendar: calendar,
                                               locale: german)
         #expect(empty == "Bausparer, Noch kein Stand")
+    }
+
+    @MainActor @Test func detailTitlesMoveIntoThePageBeforeTheyCompeteWithToolbarButtons() {
+        let short = DetailNavigationTitle.requiredWidth(for: "Girokonto")
+        let long = DetailNavigationTitle.requiredWidth(for: "Gemeinsame Rücklagen für das nächste Studienjahr")
+        #expect(short <= 320)
+        #expect(long > 430)
     }
 
     @Test func accountDetail_namesNonLiquidAndDate() {

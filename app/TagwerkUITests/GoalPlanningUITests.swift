@@ -24,7 +24,7 @@ final class GoalPlanningUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout), "The trends page did not open")
     }
 
-    func testPlanGoals_consentThenDataSheetThenChat() {
+    func testPlanGoals_consentThenDataSheetThenChat() throws {
         openTrendsPage()
         visibleButton(AccessibilityID.GoalPlanning.planEntry).tap()
 
@@ -34,10 +34,14 @@ final class GoalPlanningUITests: UITestCase {
         let begin = app.buttons[AccessibilityID.GoalPlanning.begin].firstMatch
         XCTAssertTrue(begin.waitForExistence(timeout: Self.timeout), "The data sheet did not appear after the consent")
         XCTAssertTrue(app.switches[AccessibilityID.GoalPlanning.groupSwitch("nutrition")].firstMatch.exists, "The group Ernährung has no switch")
+        try Self.exportLayout(app, screen: "Erfassen › Auswahl der Zieldaten")
         begin.tap()
 
         // The chat opens when the sheet has left; the context chip names it.
         waitFor("Kontext: Ziele planen", timeout: 20)
+        let welcome = waitFor("chat.introduction")
+        XCTAssertEqual(welcome.label, "Was möchtest du erreichen?")
+        try Self.exportLayout(app, screen: "Erfassen › Ziele im Chat")
     }
 
     func testPlanGoals_secondTime_skipsTheConsent() {

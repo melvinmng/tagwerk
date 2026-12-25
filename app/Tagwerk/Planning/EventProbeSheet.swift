@@ -72,6 +72,7 @@ struct EventProbeSheet: View {
             }
             .navigationTitle("Terminprobe")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 if !isUnavailable {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -97,14 +98,17 @@ struct EventProbeSheet: View {
         // Present from the stable sheet root. Form sections can be recycled while scrolling.
         .sheet(isPresented: $editingDetails) {
             EventEditSheet(model: planning, draft: model.draft) { model.draft = $0 }
+                .formSheetPresentation(requiresFullHeight: true)
         }
         .sheet(isPresented: $comparing) {
             if let result, case .found(let places, _, _) = result.alternatives {
                 ProbeCompareSheet(model: model, result: result, places: places)
+                    .formSheetPresentation(requiresFullHeight: true)
             }
         }
         .sheet(isPresented: confirmBinding) {
             ProbeConfirmSheet(model: model, result: result, calendar: calendar, onBack: leaveConfirmation, onWrite: write)
+                .formSheetPresentation(requiresFullHeight: true)
         }
     }
 
@@ -122,7 +126,7 @@ struct EventProbeSheet: View {
 
     private var inputSections: some View {
         Section {
-            TextField("Titel", text: Bindable(model).draft.title)
+            TextField(form: "Titel", text: Bindable(model).draft.title)
                 .accessibilityIdentifier(AccessibilityID.EventProbe.title)
                 .id(AccessibilityID.EventProbe.title)
             Toggle("Ganztägig", isOn: allDay).accessibilityIdentifier(AccessibilityID.EventProbe.allDay)
@@ -136,11 +140,11 @@ struct EventProbeSheet: View {
                              unit: "min", buttonStep: 15, display: { CapacityText.duration($0) })
                     .accessibilityIdentifier(AccessibilityID.EventProbe.duration)
             }
-            TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventProbe.location)
+            TextField(form: "Ort", text: location).accessibilityIdentifier(AccessibilityID.EventProbe.location)
             travelRow
         } footer: {
             if case .editing = model.phase {
-                Text("Mit einem Titel rechnet die Probe, was der Termin kostet.")
+                Text("Mit einem Titel rechnet die Probe, was der Termin kostet.").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -256,9 +260,13 @@ struct EventProbeSheet: View {
                 model.requestAccept()
                 confirming = true
             } label: {
-                Text("Übernehmen …").frame(maxWidth: .infinity, minHeight: 44)
+                Text("Übernehmen …")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .tint(Color.primary)
             .foregroundStyle(Color(.systemBackground))
             .disabled(!canAccept)

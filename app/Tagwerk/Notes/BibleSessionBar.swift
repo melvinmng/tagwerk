@@ -11,6 +11,7 @@ struct BibleSessionBar: View {
     let saveText: () -> Void
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var asking: BibleSessionEndModel?
     @State private var showsDone = false
     /// The learned reminder time offered once after a completed session (BS8, BE3b).
@@ -42,20 +43,35 @@ struct BibleSessionBar: View {
     }
 
     private func running(_ model: BibleSessionEndModel) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        let expanded = asking?.sessionID == model.sessionID
+        return VStack(alignment: .leading, spacing: 8) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 Label(model.runningTitle, systemImage: "book.pages")
                     .font(.subheadline.weight(.semibold))
-                Spacer()
-                Button("Abschließen") {
-                    if model.asksForEnd { asking = asking?.sessionID == model.sessionID ? nil : model } else { complete(model) }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    if model.asksForEnd { asking = expanded ? nil : model } else { complete(model) }
+                } label: {
+                    if expanded {
+                        Label("Einklappen", systemImage: "chevron.up").labelStyle(.iconOnly)
+                    } else {
+                        Text("Abschließen")
+                    }
                 }
                 .buttonStyle(.bordered)
                 .frame(minHeight: 44)
+                .layoutPriority(1)
                 .accessibilityIdentifier("bibleSession.complete")
             }
-            if asking?.sessionID == model.sessionID {
-                BibleSessionEndForm(model: model) { complete(model) }
+            if expanded {
+                ViewThatFits(in: .vertical) {
+                    BibleSessionEndForm(model: model) { complete(model) }.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { BibleSessionEndForm(model: model) { complete(model) } }
+                }
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
@@ -88,7 +104,7 @@ struct BibleSessionBar: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Erinnerung", systemImage: "bell").font(.subheadline.weight(.semibold))
             Text(BibleStudySuggestionText.card(item, locale: locale)).font(.subheadline)
-            HStack(spacing: 8) {
+            WrappingRowLayout(spacing: 8) {
                 Button("Nicht jetzt") {
                     environment.snoozeBibleStudySuggestion()
                     suggestion = nil
@@ -126,23 +142,14 @@ struct BibleSessionEndForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Bis wohin gelesen?").font(.subheadline).foregroundStyle(.secondaryText)
-            HStack(spacing: 0) {
-                Picker("Kapitel", selection: Binding(get: { model.end?.chapter ?? 1 },
-                                                     set: { model.setEnd(chapter: $0, verse: model.end?.verse ?? 1) })) {
-                    ForEach(model.chapterRange, id: \.self) { Text("\($0)").tag($0) }
-                }
-                .pickerStyle(.wheel)
-                Picker("Vers", selection: Binding(get: { model.end?.verse ?? 1 },
-                                                  set: { model.setEnd(chapter: model.end?.chapter ?? 1, verse: $0) })) {
-                    ForEach(model.verseRange(chapter: model.end?.chapter ?? 1), id: \.self) { Text("\($0)").tag($0) }
-                }
-                .pickerStyle(.wheel)
+            BibleReferenceWheels(chapter: model.end?.chapter ?? 1, verse: model.end?.verse ?? 1,
+                                 chapters: model.chapterRange, verses: { model.verseRange(chapter: $0) }) {
+                model.setEnd(chapter: $0, verse: $1)
             }
-            .frame(height: 120)
             Button(action: onConfirm) {
                 Text(model.confirmTitle).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .accessibilityIdentifier("bibleSession.confirm")
         }
     }
@@ -150,23 +157,31 @@ struct BibleSessionEndForm: View {
 
 /// "Abschließen" in the folder list: the same question as in the note, as a sheet.
 struct BibleSessionEndSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: BibleSessionEndModel
     let onCompleted: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            BibleSessionEndForm(model: model) {
-                model.complete()
-                dismiss()
-                onCompleted()
+            ScrollView {
+                BibleSessionEndForm(model: model) {
+                    model.complete()
+                    dismiss()
+                    onCompleted()
+                }
+                .padding(16)
             }
-            .padding(16)
-            .frame(maxHeight: .infinity, alignment: .top)
+            .scrollBounceBehavior(.basedOnSize)
             .navigationTitle(model.runningTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
+                }
+            }
         }
-        .presentationDetents([.height(360)])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(380), .large])
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 }

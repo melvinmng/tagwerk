@@ -59,6 +59,7 @@
       }
     },
     "%@ %@ am %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -148,6 +149,16 @@
         }
       }
     },
+    "%@ (Standard)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (default)"
+          }
+        }
+      }
+    },
     "%@ (nicht mehr dir)": {
       "localizations": {
         "en": {
@@ -192,6 +203,7 @@
       }
     },
     "%@ 15 Minuten früher oder kürzer": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -202,6 +214,7 @@
       }
     },
     "%@ 15 Minuten später oder länger": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -241,6 +254,16 @@
         }
       }
     },
+    "%@ Fokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of focus"
+          }
+        }
+      }
+    },
     "%@ Jahre": {
       "localizations": {
         "en": {
@@ -257,6 +280,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ carbs"
+          }
+        }
+      }
+    },
+    "%@ Mio. €": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "€%@m"
           }
         }
       }
@@ -473,6 +506,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ free of %2$@"
+          }
+        }
+      }
+    },
+    "%@ frei · zuvor %@ überbucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ free · previously %2$@ overbooked"
           }
         }
       }
@@ -886,16 +929,25 @@
         }
       }
     },
-    "%@ s%@ · Überbuchung vorher %lld min": {
+    "%@ s": {
       "localizations": {
-        "de": {
+        "en": {
           "stringUnit": {
-            "state": "new",
-            "value": "%1$@ s%2$@ · Überbuchung vorher %3$lld min"
+            "state": "translated",
+            "value": "%@ s"
           }
         }
-      },
-      "shouldTranslate": false
+      }
+    },
+    "%@ s · mit Nachfrage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ s · with follow-up"
+          }
+        }
+      }
     },
     "%@ sichern": {
       "localizations": {
@@ -1181,16 +1233,15 @@
         }
       }
     },
-    "%@ · %@ · %@": {
+    "%@ · %@ · noch nichts im Kalender": {
       "localizations": {
-        "de": {
+        "en": {
           "stringUnit": {
-            "state": "new",
-            "value": "%1$@ · %2$@ · %3$@"
+            "state": "translated",
+            "value": "%1$@ · %2$@ · nothing in the calendar yet"
           }
         }
-      },
-      "shouldTranslate": false
+      }
     },
     "%@ · %lld mit, %lld ohne Schätzung": {
       "localizations": {
@@ -1224,6 +1275,16 @@
         }
       }
     },
+    "%@ · Erinnerungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Reminders"
+          }
+        }
+      }
+    },
     "%@ · Fahrzeit %lld min je Weg": {
       "localizations": {
         "en": {
@@ -1246,6 +1307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · %2$@ left"
+          }
+        }
+      }
+    },
+    "%@ · Uhrzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Time"
           }
         }
       }
@@ -1453,6 +1524,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ overlap with the draft."
+          }
+        }
+      }
+    },
+    "%@%@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@%2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@%2$@"
           }
         }
       }
@@ -1779,6 +1866,16 @@
         }
       }
     },
+    "%lld Artikel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld items"
+          }
+        }
+      }
+    },
     "%lld Artikel aus dem Rezept hinzugefügt.": {
       "localizations": {
         "en": {
@@ -1969,7 +2066,7 @@
         }
       }
     },
-    "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ mehr als frei": {
+    "%lld Aufgabe(n) ohne Uhrzeit · %@ – passt heute noch": {
       "localizations": {
         "de": {
           "variations": {
@@ -1977,13 +2074,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – %@ mehr als frei"
+                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – passt heute noch"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – %@ mehr als frei"
+                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – passen heute noch"
                 }
               }
             }
@@ -1995,53 +2092,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld task without a time · %@ – %@ more than free"
+                  "value": "%lld task without a time · %@ – fits today"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld tasks without a time · %@ – %@ more than free"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ mehr als noch frei": {
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – %@ mehr als noch frei"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – %@ mehr als noch frei"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld task without a time · %@ – %@ more than still free"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld tasks without a time · %@ – %@ more than still free"
+                  "value": "%lld tasks without a time · %@ – fit today"
                 }
               }
             }
@@ -2075,53 +2132,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld task without a time · %@ – fits into the free time"
+                  "value": "%lld task without a time · %@ – fits in the day"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld tasks without a time · %@ – fit into the free time"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld Aufgabe(n) ohne Uhrzeit · %@ – passt in die noch freie Zeit": {
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – passt in die noch freie Zeit"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – passen in die noch freie Zeit"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld task without a time · %@ – fits into the time still free"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld tasks without a time · %@ – fit into the time still free"
+                  "value": "%lld tasks without a time · %@ – fit in the day"
                 }
               }
             }
@@ -2179,17 +2196,6 @@
         }
       }
     },
-    "%lld Aufgaben gesendet, %lld gekürzt · %lld min frei · %lld Zeichen": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$lld Aufgaben gesendet, %2$lld gekürzt · %3$lld min frei · %4$lld Zeichen"
-          }
-        }
-      },
-      "shouldTranslate": false
-    },
     "%lld Aufgaben löschen?": {
       "localizations": {
         "de": {
@@ -2226,6 +2232,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Aufgaben nicht eingeplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tasks not scheduled"
           }
         }
       }
@@ -2307,6 +2323,16 @@
         }
       }
     },
+    "%lld Blöcke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocks"
+          }
+        }
+      }
+    },
     "%lld Blöcke verdrängt": {
       "localizations": {
         "en": {
@@ -2328,6 +2354,7 @@
       }
     },
     "%lld Blöcke · %@ · noch nichts im Kalender": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2673,6 +2700,16 @@
         }
       }
     },
+    "%lld Notizen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld notes"
+          }
+        }
+      }
+    },
     "%lld Notizen kommen nach „Zuletzt gelöscht“.": {
       "localizations": {
         "en": {
@@ -2743,6 +2780,16 @@
         }
       }
     },
+    "%lld Portionen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld servings"
+          }
+        }
+      }
+    },
     "%lld Posten · %@ Fixkosten je Monat": {
       "localizations": {
         "en": {
@@ -2799,6 +2846,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Schritte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld steps"
           }
         }
       }
@@ -3193,6 +3250,16 @@
         }
       }
     },
+    "%lld Warnungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld warnings"
+          }
+        }
+      }
+    },
     "%lld Zeilen": {
       "localizations": {
         "de": {
@@ -3283,6 +3350,16 @@
         }
       }
     },
+    "%lld Zutaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ingredients"
+          }
+        }
+      }
+    },
     "%lld aktualisiert": {
       "localizations": {
         "en": {
@@ -3356,6 +3433,7 @@
       }
     },
     "%lld davon ohne Aufwand mit Standarddauer gerechnet": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3463,6 +3541,16 @@
         }
       }
     },
+    "%lld fällig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld due"
+          }
+        }
+      }
+    },
     "%lld fällig in diesem Zeitraum": {
       "localizations": {
         "en": {
@@ -3526,6 +3614,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld grown · %2$lld wilted"
+          }
+        }
+      }
+    },
+    "%lld gezeigt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld shown"
           }
         }
       }
@@ -3669,6 +3767,7 @@
       }
     },
     "%lld min vorher": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3700,6 +3799,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld min · Pomodoro off"
+          }
+        }
+      }
+    },
+    "%lld mit Standarddauer berechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default duration used for %lld"
           }
         }
       }
@@ -3926,6 +4035,16 @@
         }
       }
     },
+    "%lld per „Zusammenfassen“ ausgeblendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hidden by “Merge”"
+          }
+        }
+      }
+    },
     "%lld s": {
       "localizations": {
         "en": {
@@ -4025,6 +4144,7 @@
       }
     },
     "%lld von %lld Artikeln · %@": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4118,6 +4238,26 @@
         }
       }
     },
+    "%lld von %lld ausgewählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld selected"
+          }
+        }
+      }
+    },
+    "%lld von %lld ausgewählt · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld selected · %3$@"
+          }
+        }
+      }
+    },
     "%lld von %lld bisher": {
       "localizations": {
         "de": {
@@ -4206,6 +4346,16 @@
         }
       }
     },
+    "%lld warten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld waiting"
+          }
+        }
+      }
+    },
     "%lld wartende Aufgaben ruhen": {
       "localizations": {
         "en": {
@@ -4266,6 +4416,16 @@
         }
       }
     },
+    "%lld weitere Personen zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %lld more people"
+          }
+        }
+      }
+    },
     "%lld weitere bis %@": {
       "localizations": {
         "de": {
@@ -4293,6 +4453,7 @@
       }
     },
     "%lld weitere zeigen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4388,6 +4549,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld zusammengefasst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld merged"
           }
         }
       }
@@ -5061,6 +5232,7 @@
       }
     },
     "+%lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5071,6 +5243,7 @@
       }
     },
     "+%lld offen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5130,6 +5303,16 @@
         }
       }
     },
+    "1 Aufgabe nicht eingeplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 task not scheduled"
+          }
+        }
+      }
+    },
     "1 Aufgabe ohne Uhrzeit passt nicht mehr in den Tag.": {
       "localizations": {
         "en": {
@@ -5140,12 +5323,32 @@
         }
       }
     },
+    "1 Aufgabe passt nicht (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 task doesn’t fit (%@)"
+          }
+        }
+      }
+    },
     "1 Aufgabe passt nicht: %@ (%@)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "1 task doesn’t fit: %@ (%@)"
+          }
+        }
+      }
+    },
+    "1 Block": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 block"
           }
         }
       }
@@ -5290,12 +5493,32 @@
         }
       }
     },
+    "1 Portion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 serving"
+          }
+        }
+      }
+    },
     "1 Posten · %@ Fixkosten je Monat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "1 item · %@ monthly fixed costs"
+          }
+        }
+      }
+    },
+    "1 Schritt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 step"
           }
         }
       }
@@ -5390,6 +5613,16 @@
         }
       }
     },
+    "1 Warnung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 warning"
+          }
+        }
+      }
+    },
     "1 Zeitblock verdrängt": {
       "localizations": {
         "en": {
@@ -5400,12 +5633,32 @@
         }
       }
     },
+    "1 Zutat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ingredient"
+          }
+        }
+      }
+    },
     "1 eigene Erinnerung": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "1 custom reminder"
+          }
+        }
+      }
+    },
+    "1 erledigten Artikel entfernen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove 1 completed item?"
           }
         }
       }
@@ -5440,6 +5693,16 @@
         }
       }
     },
+    "1 wartet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 waiting"
+          }
+        }
+      }
+    },
     "1 weitere Person wartet in „Freunde“.": {
       "localizations": {
         "en": {
@@ -5450,7 +5713,18 @@
         }
       }
     },
+    "1 weitere Person zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show 1 more person"
+          }
+        }
+      }
+    },
     "1 weitere zeigen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5476,6 +5750,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 · Choose export"
+          }
+        }
+      }
+    },
+    "1 Änderung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 change"
           }
         }
       }
@@ -5556,6 +5840,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "5 calculators · 1 saved calculation"
+          }
+        }
+      }
+    },
+    "5 s Ruhe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 s quiet"
           }
         }
       }
@@ -5743,6 +6037,7 @@
       }
     },
     "Abend-Checkliste · Schlafzeit %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5893,6 +6188,16 @@
         }
       }
     },
+    "Abo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscription"
+          }
+        }
+      }
+    },
     "Abonnement": {
       "localizations": {
         "en": {
@@ -5967,6 +6272,7 @@
       "shouldTranslate": false
     },
     "Abstand": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6016,12 +6322,33 @@
         }
       }
     },
+    "Abwechslung bestimmt, wie stark der Planer nach der Fokuszeit leichtere Aufgaben bevorzugt. Wenn es zeitlich nötig ist, können anspruchsvolle Aufgaben aufeinanderfolgen.": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variety controls how strongly the planner favors lighter tasks after a focus period. Demanding tasks can still follow one another when time is tight."
+          }
+        }
+      }
+    },
     "Abweichendes Jahr hinzufügen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Add a year with a different amount"
+          }
+        }
+      }
+    },
+    "Abzug für fällige Posten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due items deducted"
           }
         }
       }
@@ -6998,6 +7325,16 @@
         }
       }
     },
+    "Als Deadline %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown as deadlines %lld"
+          }
+        }
+      }
+    },
     "Als Deadline markieren": {
       "localizations": {
         "en": {
@@ -7054,6 +7391,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show as list"
+          }
+        }
+      }
+    },
+    "Als Notiz mit Dateien": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as note with files"
           }
         }
       }
@@ -7848,6 +8195,7 @@
       }
     },
     "Anpassung je Jahr in %": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8027,6 +8375,16 @@
         }
       }
     },
+    "Ansteigend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rising"
+          }
+        }
+      }
+    },
     "Anteil": {
       "localizations": {
         "en": {
@@ -8088,6 +8446,7 @@
       }
     },
     "Antwort zu „%@“ erhalten. Wie geht es weiter?": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8108,6 +8467,7 @@
       }
     },
     "Antworten sind freiwillig und werden beim Verlassen gespeichert.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8328,12 +8688,33 @@
         }
       }
     },
+    "Arbeitszeit vorbei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working hours over"
+          }
+        }
+      }
+    },
     "Arbeitszeit vorbei · ganzer Tag %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Working hours over · whole day %@"
+          }
+        }
+      }
+    },
+    "Arbeitszeit, Tagesplaner und Pausen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working hours, day planner and breaks"
           }
         }
       }
@@ -8394,6 +8775,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add Item to Shopping List"
+          }
+        }
+      }
+    },
+    "Artikel eingeben und auf Plus tippen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an item and tap the plus button."
           }
         }
       }
@@ -8474,6 +8865,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Also save as a recipe note"
+          }
+        }
+      }
+    },
+    "Audio unterbrochen. Der Wecker bleibt aktiv.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio interrupted. The alarm is still active."
           }
         }
       }
@@ -8618,6 +9019,16 @@
         }
       }
     },
+    "Auf dem iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On iPhone"
+          }
+        }
+      }
+    },
     "Auf dem iPhone %lld, in der Sicherung %lld": {
       "localizations": {
         "en": {
@@ -8648,6 +9059,16 @@
         }
       }
     },
+    "Auf diesem iPhone bleiben die Kopien, bis du sie löschst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copies on this iPhone stay here until you delete them."
+          }
+        }
+      }
+    },
     "Auf einen Tag einplanen": {
       "localizations": {
         "en": {
@@ -8664,6 +9085,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move to tomorrow"
+          }
+        }
+      }
+    },
+    "Aufbewahrung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention"
           }
         }
       }
@@ -9686,6 +10117,16 @@
         }
       }
     },
+    "Bearbeitet · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edited · %@"
+          }
+        }
+      }
+    },
     "Bedarf bis zur Frist %@ · frei %@ (vorher %@)": {
       "localizations": {
         "en": {
@@ -9728,6 +10169,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start"
+          }
+        }
+      }
+    },
+    "Beginn 15 Minuten früher": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move start 15 minutes earlier"
+          }
+        }
+      }
+    },
+    "Beginn 15 Minuten später": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move start 15 minutes later"
           }
         }
       }
@@ -9873,12 +10334,33 @@
         }
       }
     },
+    "Bei doppelten Terminen fragt Tagwerk, ob du sie zusammenfassen möchtest. Mit „Künftig immer“ speicherst du deine Wahl hier.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For duplicate events, Tagwerk asks if you want to merge them. Choose “Always” to save your decision here."
+          }
+        }
+      }
+    },
     "Bei gleichem Zins bleibt nach 600 Monaten eine Restschuld.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "A balance remains after 600 months at the same interest rate."
+          }
+        }
+      }
+    },
+    "Bei iOS geprüft um %@": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked with iOS at %@"
           }
         }
       }
@@ -10000,6 +10482,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "While you type the address, your input goes to Apple Maps."
+          }
+        }
+      }
+    },
+    "Beim nächsten Öffnen in Tagwerk prüfen und speichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review and save the next time you open Tagwerk."
+          }
+        }
+      }
+    },
+    "Beispiel · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example · %@"
+          }
+        }
+      }
+    },
+    "Beispiel · %@ = ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example · %@ = ?"
           }
         }
       }
@@ -10210,6 +10722,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bed"
+          }
+        }
+      }
+    },
+    "Bewahre das Passwort sicher auf. Tagwerk kennt es nicht und kann es nicht zurücksetzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep your password in a safe place. Tagwerk does not know it and cannot reset it."
           }
         }
       }
@@ -10495,6 +11017,16 @@
         }
       }
     },
+    "Bis zu %lld Zeichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld characters"
+          }
+        }
+      }
+    },
     "Bis zum nächsten Tag ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
       "localizations": {
         "en": {
@@ -10567,6 +11099,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Previously: %@"
+          }
+        }
+      }
+    },
+    "Bisherige Deadline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous deadline"
+          }
+        }
+      }
+    },
+    "Bisherige Wochenbilanz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week so far"
           }
         }
       }
@@ -10934,6 +11486,7 @@
       }
     },
     "Buch suchen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11014,6 +11567,7 @@
       }
     },
     "Challenges in der App": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11143,6 +11697,16 @@
         }
       }
     },
+    "ChatGPT schlägt Ziele anhand deiner freigegebenen Daten vor. Tagwerk prüft jeden Vorschlag. Du bestätigst jedes Ziel einzeln.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT suggests goals based on the data you shared. Tagwerk checks each suggestion. You confirm each goal separately."
+          }
+        }
+      }
+    },
     "ChatGPT schlägt keine andere Einteilung vor.": {
       "localizations": {
         "en": {
@@ -11235,6 +11799,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checklist %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Checkliste einrichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up checklist"
           }
         }
       }
@@ -11558,6 +12132,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The due date isn’t an occurrence of this rule."
+          }
+        }
+      }
+    },
+    "Das Gewicht schwankt von Tag zu Tag. Der Mittelwert zeigt den Verlauf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weight varies from day to day. The average shows the trend."
           }
         }
       }
@@ -11972,6 +12556,16 @@
         }
       }
     },
+    "Dateien werden nur bei Notizen und Rezepten übernommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files are only kept with notes and recipes."
+          }
+        }
+      }
+    },
     "Daten ersetzen": {
       "localizations": {
         "en": {
@@ -12103,6 +12697,7 @@
       }
     },
     "Dauer gesucht": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12128,6 +12723,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change duration or travel time"
+          }
+        }
+      }
+    },
+    "Dauer um 15 Minuten kürzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorten duration by 15 minutes"
+          }
+        }
+      }
+    },
+    "Dauer um 15 Minuten verlängern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extend duration by 15 minutes"
           }
         }
       }
@@ -12264,6 +12879,16 @@
         }
       }
     },
+    "Deadline-Markierung entfernt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline flag removed"
+          }
+        }
+      }
+    },
     "Deadline-Termine": {
       "localizations": {
         "en": {
@@ -12329,12 +12954,42 @@
         }
       }
     },
+    "Dein Traum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your dream"
+          }
+        }
+      }
+    },
     "Dein erster Baustein": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Your first block"
+          }
+        }
+      }
+    },
+    "Deine Einträge zu Essen, Trinken und Training sind in diesem Chat nicht verfügbar. Änderungen bestätigst du vor der Übernahme.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This chat has no access to your meal, drink or workout entries. You confirm changes before they take effect."
+          }
+        }
+      }
+    },
+    "Deine Gedanken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your thoughts"
           }
         }
       }
@@ -12415,6 +13070,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The item is no longer on the list."
+          }
+        }
+      }
+    },
+    "Der Artikel verschwindet auch aus Apple Erinnerungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The item will also be removed from Apple Reminders."
           }
         }
       }
@@ -12635,6 +13300,7 @@
       }
     },
     "Der Planer wechselt anspruchsvolle und leichte Aufgaben ab, wenn Zeiten und Fristen es erlauben. Die Fokuslänge sagt, wie lange Anspruchsvolles am Stück sein darf, bevor es Punkte kostet. Zwei anspruchsvolle Aufgaben hintereinander bleiben immer erlaubt.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12731,6 +13397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The search text needs at least two characters."
+          }
+        }
+      }
+    },
+    "Der Tag beginnt mit Licht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The day begins with light"
           }
         }
       }
@@ -12882,6 +13558,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio is converted to text on your iPhone. Tagwerk only carries out changes once you confirm them."
+          }
+        }
+      }
+    },
+    "Der Ton wird in vier Stufen schneller und kräftiger. Die Lautstärke auf dem Sperrbildschirm regelt iOS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tone gets faster and stronger in four stages. iOS controls the volume on the Lock Screen."
           }
         }
       }
@@ -13569,6 +14255,16 @@
         }
       }
     },
+    "Die Kategorie gilt für alle Artikel mit dem Namen „%@“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The category applies to all items named “%@”."
+          }
+        }
+      }
+    },
     "Die Kategorie gilt für jeden Artikel mit diesem Namen.": {
       "localizations": {
         "en": {
@@ -13641,6 +14337,7 @@
       }
     },
     "Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13838,6 +14535,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This planning no longer exists."
+          }
+        }
+      }
+    },
+    "Die Prognose beruht auf deinen Posten. Die Spanne ist eine Schätzung, kein statistisches Maß. Sie wächst, weil sich Abweichungen von Monat zu Monat summieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The forecast is based on your entries. The range is an estimate, not a statistical measure. It widens as differences add up from month to month."
           }
         }
       }
@@ -14407,6 +15114,26 @@
         }
       }
     },
+    "Die letzten %lld Kopien bleiben bis zu %lld Tage im Sicherungsordner.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most recent %1$lld copies stay in the backup folder for up to %2$lld days."
+          }
+        }
+      }
+    },
+    "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original shopping list is no longer selected or available."
+          }
+        }
+      }
+    },
     "Die Übersetzung passt nicht zur Liste. Versuch es noch einmal.": {
       "localizations": {
         "en": {
@@ -14628,7 +15355,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This week · week %lld"
+            "value": "Current · Week %lld"
           }
         }
       }
@@ -15016,6 +15743,16 @@
         }
       }
     },
+    "Du erhältst einen Code, den du auf github.com bestätigst. Danach kannst du deine Projekte auswählen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll get a code to confirm on github.com. Then you can choose your projects."
+          }
+        }
+      }
+    },
     "Du hast %@ gewählt": {
       "extractionState": "stale",
       "localizations": {
@@ -15023,6 +15760,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You chose %@"
+          }
+        }
+      }
+    },
+    "Du kannst auch Änderungen vorschlagen lassen. Jede Änderung bestätigst du einzeln.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can also ask for suggested edits. You confirm each change separately."
           }
         }
       }
@@ -15107,6 +15854,26 @@
         }
       }
     },
+    "Du sendest den Vorschlag mit deinen Änderungen an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll send the suggestion and your changes to ChatGPT."
+          }
+        }
+      }
+    },
+    "Du sendest die offenen Vorschläge mit deinen Änderungen an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll send the pending suggestions and your changes to ChatGPT."
+          }
+        }
+      }
+    },
     "Du statt Sie": {
       "localizations": {
         "en": {
@@ -15154,6 +15921,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duplicated"
+          }
+        }
+      }
+    },
+    "Durchgänge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rounds"
           }
         }
       }
@@ -15799,6 +16576,16 @@
         }
       }
     },
+    "Einklappen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse"
+          }
+        }
+      }
+    },
     "Einladung": {
       "localizations": {
         "en": {
@@ -15845,6 +16632,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "One-time"
+          }
+        }
+      }
+    },
+    "Einmalig · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One time · %@"
           }
         }
       }
@@ -16310,6 +17107,16 @@
         }
       }
     },
+    "Endzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End time"
+          }
+        }
+      }
+    },
     "Enge Freunde": {
       "localizations": {
         "en": {
@@ -16426,6 +17233,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Removes the mark again"
+          }
+        }
+      }
+    },
+    "Entfernt die Kopie aus dem Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes the copy from the calendar"
           }
         }
       }
@@ -16683,6 +17500,16 @@
         }
       }
     },
+    "Erinnerungen und Ruhezeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders and quiet hours"
+          }
+        }
+      }
+    },
     "Erinnerungen und lokale Aufgaben": {
       "localizations": {
         "en": {
@@ -16858,6 +17685,7 @@
       }
     },
     "Erlaube den Zugriff unter „Zugriff“.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16883,6 +17711,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow"
+          }
+        }
+      }
+    },
+    "Erlaubt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed"
           }
         }
       }
@@ -17057,6 +17895,16 @@
         }
       }
     },
+    "Erneut prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        }
+      }
+    },
     "Erneut scannen": {
       "localizations": {
         "en": {
@@ -17123,6 +17971,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reached"
+          }
+        }
+      }
+    },
+    "Ersatzalarm aufgehoben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup alarm cancelled"
           }
         }
       }
@@ -17197,6 +18055,16 @@
         }
       }
     },
+    "Erstellt · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created · %@"
+          }
+        }
+      }
+    },
     "Ersten Wecker einrichten": {
       "localizations": {
         "en": {
@@ -17243,6 +18111,16 @@
         }
       }
     },
+    "Erwartete Einnahmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expected income"
+          }
+        }
+      }
+    },
     "Erweitert": {
       "localizations": {
         "en": {
@@ -17269,6 +18147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "It stays a suggestion until you accept it."
+          }
+        }
+      }
+    },
+    "Es gab nichts zum Sichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There was nothing to save."
           }
         }
       }
@@ -17403,7 +18291,18 @@
         }
       }
     },
+    "Etikett mit ChatGPT lesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read label with ChatGPT"
+          }
+        }
+      }
+    },
     "Etikett von ChatGPT lesen lassen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18363,7 +19262,18 @@
         }
       }
     },
+    "Frag nach deinem Tag oder deinen Aufgaben. Tagwerk übernimmt Änderungen erst, wenn du sie bestätigst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask about your day or your tasks. Tagwerk only makes changes after you confirm them."
+          }
+        }
+      }
+    },
     "Frag nach deinem Tag, deinen Aufgaben oder bitte um Änderungen. Änderungen führt Tagwerk erst aus, wenn du sie bestätigst.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18374,6 +19284,7 @@
       }
     },
     "Frag nach deinen Notizen oder bitte um Änderungen. Jede Änderung bestätigst du einzeln.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18495,6 +19406,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Permissions"
+          }
+        }
+      }
+    },
+    "Freiwillig. Beim Verlassen speichert Tagwerk deine Antworten nur auf diesem iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answers are optional. When you leave this step, Tagwerk saves them only on this iPhone."
           }
         }
       }
@@ -18965,6 +19886,7 @@
       }
     },
     "Füge die Zutatenliste oder das ganze Rezept ein. Es werden höchstens %lld Zeichen gelesen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19065,6 +19987,7 @@
       }
     },
     "Für alle Artikel „%@“": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19130,6 +20053,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invisible to the AI"
+          }
+        }
+      }
+    },
+    "Für die KI-Planung anmelden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to plan with AI"
           }
         }
       }
@@ -19399,6 +20332,16 @@
         }
       }
     },
+    "Ganzer Tag: %@ frei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full day: %@ free"
+          }
+        }
+      }
+    },
     "Ganzes Buch": {
       "localizations": {
         "en": {
@@ -19529,8 +20472,17 @@
         }
       }
     },
+    "Geburtstage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birthdays"
+          }
+        }
+      }
+    },
     "Gedanken": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19904,6 +20856,7 @@
       }
     },
     "Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -20006,6 +20959,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear the whole list? %lld items will be deleted."
+          }
+        }
+      }
+    },
+    "Gesamte Liste leeren? 1 Artikel wird gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the entire list? 1 item will be deleted."
           }
         }
       }
@@ -20192,6 +21155,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Protected with the device passcode"
+          }
+        }
+      }
+    },
+    "Gesendet %lld · Ausgelassen %lld · %lld Zeichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent %1$lld · Omitted %2$lld · %3$lld characters"
           }
         }
       }
@@ -20639,6 +21612,16 @@
         }
       }
     },
+    "Gewohnheiten auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose habits"
+          }
+        }
+      }
+    },
     "Gewohnheiten bearbeiten": {
       "localizations": {
         "en": {
@@ -20787,6 +21770,7 @@
       }
     },
     "Gib unten zum Beispiel „1 l Milch“ ein und tippe auf Plus.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -21460,6 +22444,16 @@
         }
       }
     },
+    "Halte das iPhone gut fest. Lass zwischen den Bewegungen eine kurze Pause.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold your iPhone firmly. Pause briefly between shakes."
+          }
+        }
+      }
+    },
     "Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still.": {
       "localizations": {
         "en": {
@@ -21741,6 +22735,16 @@
         }
       }
     },
+    "Heute starte ich wach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I am awake and ready"
+          }
+        }
+      }
+    },
     "Heute telefoniert": {
       "localizations": {
         "en": {
@@ -21803,6 +22807,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meals you’ve logged before appear here."
+          }
+        }
+      }
+    },
+    "Hier erscheinen deine Gedanken aus dem Tagesabschluss.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your evening reflections appear here."
+          }
+        }
+      }
+    },
+    "Hier erscheinen die Träume, die du im Tagesstart festhältst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dreams you record during your morning routine appear here."
+          }
+        }
+      }
+    },
+    "Hier findest du deine gespeicherten Rezepte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your saved recipes appear here."
+          }
+        }
+      }
+    },
+    "Hier siehst du deine Morgennotizen und wofür du dankbar bist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your morning reflections and gratitude entries appear here."
           }
         }
       }
@@ -22158,12 +23202,32 @@
         }
       }
     },
+    "Ich nehme mir heute Zeit für mich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I will make time for myself today"
+          }
+        }
+      }
+    },
     "Im %@ kann der Puffer unterschritten werden (≈ geschätzt).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The balance may fall below the buffer in %@ (≈ estimated)."
+          }
+        }
+      }
+    },
+    "Im Chat anpassen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revise in chat…"
           }
         }
       }
@@ -22593,6 +23657,7 @@
       }
     },
     "In 12 Monaten etwa %@ ≈ geschätzt": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -22712,6 +23777,36 @@
         }
       }
     },
+    "In Tagwerk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Tagwerk"
+          }
+        }
+      }
+    },
+    "In Tagwerk sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Tagwerk"
+          }
+        }
+      }
+    },
+    "In Tagwerk vorgemerkt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued in Tagwerk"
+          }
+        }
+      }
+    },
     "In allen Bereichen suchen": {
       "localizations": {
         "en": {
@@ -22824,6 +23919,16 @@
         }
       }
     },
+    "In der App wählst du die Dauer vor dem Start. Siri, Kontrollzentrum und Kurzbefehle verwenden immer die Werte von oben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the app, you choose the duration before starting. Siri, Control Center and Shortcuts always use the values above."
+          }
+        }
+      }
+    },
     "In der Auswahl erledigt.": {
       "localizations": {
         "en": {
@@ -22925,6 +24030,7 @@
       }
     },
     "In dieser Woche wurde nichts erfasst.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -23121,6 +24227,16 @@
         }
       }
     },
+    "Issues und Projekte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issues and projects"
+          }
+        }
+      }
+    },
     "Jahr": {
       "localizations": {
         "en": {
@@ -23181,6 +24297,16 @@
         }
       }
     },
+    "Je mehr Abwechslung du wählst, desto eher folgt nach der Fokuszeit eine leichtere Aufgabe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The more variety you choose, the more likely a lighter task will follow a focus period."
+          }
+        }
+      }
+    },
     "Jede Fokus-Sitzung ab einer Minute ergibt einen Baustein.": {
       "localizations": {
         "en": {
@@ -23197,6 +24323,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Every line needs a text and must not contain a line break."
+          }
+        }
+      }
+    },
+    "Jede Zeile wird ein Artikel.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each line becomes an item."
           }
         }
       }
@@ -23332,6 +24468,16 @@
         }
       }
     },
+    "Jährliche Anpassung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual adjustment"
+          }
+        }
+      }
+    },
     "KI": {
       "localizations": {
         "en": {
@@ -23348,6 +24494,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI, shopping, translate"
+          }
+        }
+      }
+    },
+    "KI, Erfassen, Routinen und Plugins": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI, logging, routines and plugins"
           }
         }
       }
@@ -23419,6 +24575,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create “Tagwerk” calendar"
+          }
+        }
+      }
+    },
+    "Kalender, Listen, GitHub und Berechtigungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendars, lists, GitHub and permissions"
           }
         }
       }
@@ -24209,6 +25375,16 @@
         }
       }
     },
+    "Keine Erinnerungslisten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No reminder lists"
+          }
+        }
+      }
+    },
     "Keine Fahrzeit für diesen Termin": {
       "localizations": {
         "en": {
@@ -24236,6 +25412,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing is due in the new week."
+          }
+        }
+      }
+    },
+    "Keine GitHub-Projekte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No GitHub projects"
+          }
+        }
+      }
+    },
+    "Keine Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No calendars"
           }
         }
       }
@@ -24286,6 +25482,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No meals logged"
+          }
+        }
+      }
+    },
+    "Keine Mahlzeiten, Getränke oder Trainings erfasst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No meals, drinks or workouts logged."
           }
         }
       }
@@ -24366,6 +25572,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No rules"
+          }
+        }
+      }
+    },
+    "Keine Rezepte gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recipes found."
           }
         }
       }
@@ -24660,6 +25876,16 @@
         }
       }
     },
+    "Keine offenen Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No open tasks"
+          }
+        }
+      }
+    },
     "Keine offenen Aufgaben zum Planen.": {
       "localizations": {
         "en": {
@@ -24676,6 +25902,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "No suitable alternative in this proposal."
+          }
+        }
+      }
+    },
+    "Keine passenden Termine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching events"
+          }
+        }
+      }
+    },
+    "Keine ungeplanten Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unplanned tasks"
           }
         }
       }
@@ -24782,11 +26028,22 @@
       }
     },
     "Klingelt einmal nach dem Abschalten oder nach der letzten Challenge.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Rings once after dismissal or the last challenge."
+          }
+        }
+      }
+    },
+    "Klingelt nach „Ich bin wach“ oder der letzten Challenge noch einmal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rings again after you tap “I'm awake” or complete the last challenge."
           }
         }
       }
@@ -25260,7 +26517,18 @@
         }
       }
     },
+    "Kopfzeile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Header"
+          }
+        }
+      }
+    },
     "Kopfzeile ⌄": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -25888,6 +27156,16 @@
         }
       }
     },
+    "Letzte Messung vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest measurement on %@"
+          }
+        }
+      }
+    },
     "Letzte Sicherung": {
       "extractionState": "stale",
       "localizations": {
@@ -26156,6 +27434,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Collapse list"
+          }
+        }
+      }
+    },
+    "Liste fehlt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List missing"
           }
         }
       }
@@ -26471,6 +27759,7 @@
       }
     },
     "Mahlzeiten von ChatGPT schätzen lassen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -26486,6 +27775,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meals, recipes and shopping list"
+          }
+        }
+      }
+    },
+    "Mail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail"
           }
         }
       }
@@ -26506,6 +27805,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mail to task"
+          }
+        }
+      }
+    },
+    "Mail zusammenfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarise email"
           }
         }
       }
@@ -26626,6 +27935,16 @@
         }
       }
     },
+    "Markierung und Zuordnungen wiederherstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the flag and linked events"
+          }
+        }
+      }
+    },
     "Maximal": {
       "localizations": {
         "en": {
@@ -26642,6 +27961,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep the units"
+          }
+        }
+      }
+    },
+    "Medienlautstärke auf null. Bitte lauter stellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media volume is at zero. Turn it up to hear the alarm."
           }
         }
       }
@@ -27073,7 +28402,18 @@
         }
       }
     },
+    "Mindestens %lld Zeichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least %lld characters"
+          }
+        }
+      }
+    },
     "Mindestens %lld Zeichen. Notiere das Passwort an einem sicheren Ort: Tagwerk kennt es nicht und kann es nicht zurücksetzen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -27163,6 +28503,16 @@
         }
       }
     },
+    "Mit ChatGPT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With ChatGPT"
+          }
+        }
+      }
+    },
     "Mit ChatGPT anmelden": {
       "localizations": {
         "en": {
@@ -27184,11 +28534,22 @@
       }
     },
     "Mit ChatGPT planen: in Einstellungen › KI anmelden": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Plan with ChatGPT: sign in under Settings › AI"
+          }
+        }
+      }
+    },
+    "Mit ChatGPT schätzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimate with ChatGPT"
           }
         }
       }
@@ -27363,6 +28724,16 @@
         }
       }
     },
+    "Mit KI planen · %lld von heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan with AI · %lld from today"
+          }
+        }
+      }
+    },
     "Mit Optic ID schützen": {
       "localizations": {
         "en": {
@@ -27510,6 +28881,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "With a title, the probe calculates what the event costs."
+          }
+        }
+      }
+    },
+    "Mit einem klaren Kopf beginne ich diesen neuen Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I am starting this new day with a clear mind"
           }
         }
       }
@@ -27780,6 +29161,16 @@
         }
       }
     },
+    "Monat mit KI planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan month with AI"
+          }
+        }
+      }
+    },
     "Monat planen": {
       "localizations": {
         "en": {
@@ -27941,6 +29332,7 @@
       }
     },
     "Morgen planen mit %lld von heute": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -28061,6 +29453,16 @@
         }
       }
     },
+    "Nach einem Treffen oder Telefonat erinnert dich Tagwerk nach dem gewählten Zeitraum erneut. Für Nachrichten gilt ein Viertel dieser Zeit. Du kannst den Abstand für jede Person einzeln ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After a meeting or call, Tagwerk reminds you again after the selected interval. For messages, it uses a quarter of that time. You can adjust the interval for each person."
+          }
+        }
+      }
+    },
     "Nach hinten gestellt, damit eine Aufgabe mit höherem Rang noch Platz findet.": {
       "localizations": {
         "en": {
@@ -28107,6 +29509,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moved to “%@”, issue reopened"
+          }
+        }
+      }
+    },
+    "Nach „Stopp“ auf dem Sperrbildschirm bestätigst du in der App oder löst die Challenge. Leiserstellen pausiert den Ton für 5 Sekunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After tapping Stop on the Lock Screen, confirm in the app or finish the challenge. Lowering the volume pauses the tone for 5 seconds."
           }
         }
       }
@@ -28422,6 +29834,7 @@
       }
     },
     "Neue Artikel kommen auf Deutsch.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -28432,6 +29845,7 @@
       }
     },
     "Neue Artikel kommen auf Englisch.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -28872,6 +30286,16 @@
         }
       }
     },
+    "Nicht erlaubt · Einstellungen öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not allowed · Open Settings"
+          }
+        }
+      }
+    },
     "Nicht erlaubt · Health öffnen": {
       "localizations": {
         "en": {
@@ -29040,6 +30464,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not supported"
+          }
+        }
+      }
+    },
+    "Nicht übernommene Dateien: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files excluded: %lld"
           }
         }
       }
@@ -29241,6 +30675,36 @@
         }
       }
     },
+    "Noch %lld goldene Felder antippen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap %lld more gold tiles"
+          }
+        }
+      }
+    },
+    "Noch ein Feld antippen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap one more tile"
+          }
+        }
+      }
+    },
+    "Noch ein goldenes Feld antippen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap one more gold tile"
+          }
+        }
+      }
+    },
     "Noch einmal versuchen": {
       "localizations": {
         "en": {
@@ -29262,6 +30726,7 @@
       }
     },
     "Noch erwartet: %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -29475,6 +30940,7 @@
       }
     },
     "Noch nichts erfasst. Tippe oben auf Essen, Trinken oder Training.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -29595,12 +31061,42 @@
         }
       }
     },
+    "Notiz mit ChatGPT auswerten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyze note with ChatGPT"
+          }
+        }
+      }
+    },
     "Notiz nicht gefunden.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Note not found."
+          }
+        }
+      }
+    },
+    "Notiz ohne Sitzung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note outside a session"
+          }
+        }
+      }
+    },
+    "Notiz ohne Vorlage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note without a template"
           }
         }
       }
@@ -29737,7 +31233,18 @@
         }
       }
     },
+    "Notizen in diesem privaten Ordner werden nicht an ChatGPT gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes in this private folder are never sent to ChatGPT."
+          }
+        }
+      }
+    },
     "Notizen liegen nur auf diesem iPhone. An ChatGPT geht eine Brain-Dump-Notiz nur, wenn du bei ihr auf „Vorschläge holen“ tippst, und eine Notiz nur, wenn du sie bei „Rezept hinzufügen“ als Quelle wählst.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -29789,6 +31296,7 @@
       }
     },
     "Notizen von ChatGPT auswerten lassen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30045,6 +31553,16 @@
         }
       }
     },
+    "Nur die ersten %lld Zeichen werden gelesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the first %lld characters will be read."
+          }
+        }
+      }
+    },
     "Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.": {
       "localizations": {
         "en": {
@@ -30148,12 +31666,32 @@
         }
       }
     },
+    "Nur mit „Notizen mit ChatGPT“ kann der Assistent auf Notizen zugreifen. Du kannst einzelne Inhalte auch für Vorschläge, Rezepte oder Übersetzungen freigeben. Private Ordner bleiben ausgeschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant can access notes only when “Notes with ChatGPT” is enabled. You can also share specific content for suggestions, recipes or translations. Private folders are always excluded."
+          }
+        }
+      }
+    },
     "Nur morgen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Tomorrow only"
+          }
+        }
+      }
+    },
+    "Nur morgen ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit tomorrow only"
           }
         }
       }
@@ -30169,6 +31707,7 @@
       }
     },
     "Nutze „Einplanen“ unten oder im Menü einer Aufgabe.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30179,6 +31718,7 @@
       }
     },
     "Nutze „Heute“ unten oder „Einplanen“ im Menü einer Aufgabe.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30189,6 +31729,7 @@
       }
     },
     "Nutze „Morgen“ unten oder „Einplanen“ im Menü einer Aufgabe.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30334,6 +31875,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nutrients"
+          }
+        }
+      }
+    },
+    "Nährwerte eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter nutrition values"
           }
         }
       }
@@ -30538,6 +32089,16 @@
         }
       }
     },
+    "Ohne Dateien sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save without files"
+          }
+        }
+      }
+    },
     "Ohne Datum wird die Frist entfernt.": {
       "localizations": {
         "en": {
@@ -30624,6 +32185,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "An internet connection is required to estimate task demand with AI."
+          }
+        }
+      }
+    },
+    "Ohne Medienlautstärke testen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try with muted media"
           }
         }
       }
@@ -30785,7 +32356,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No time"
+            "value": "No time set"
           }
         }
       }
@@ -30860,6 +32431,16 @@
         }
       }
     },
+    "Online-Sprachdienste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online voice services"
+          }
+        }
+      }
+    },
     "Online-Suche": {
       "localizations": {
         "en": {
@@ -30897,6 +32478,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Online results open on GitHub. To edit an issue in Tagwerk it must be assigned to you and belong to a project."
+          }
+        }
+      }
+    },
+    "Open Food Facts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Food Facts"
           }
         }
       }
@@ -30973,12 +32564,11 @@
       }
     },
     "Ordner": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folders"
+            "value": "Folder"
           }
         }
       }
@@ -31321,6 +32911,16 @@
         }
       }
     },
+    "Pause · %lld s": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused · %lld s"
+          }
+        }
+      }
+    },
     "Pause überspringen": {
       "localizations": {
         "en": {
@@ -31483,7 +33083,18 @@
         }
       }
     },
+    "Plan angewendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan applied"
+          }
+        }
+      }
+    },
     "Plan angewendet · %@ · %lld Blöcke": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -31700,7 +33311,6 @@
       }
     },
     "Pomodoro": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -31711,6 +33321,7 @@
       }
     },
     "Pomodoro (%@)": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -32041,6 +33652,16 @@
         }
       }
     },
+    "Projekte werden geladen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading projects…"
+          }
+        }
+      }
+    },
     "Projektfortschritt": {
       "localizations": {
         "en": {
@@ -32087,12 +33708,52 @@
         }
       }
     },
+    "Prüfe den Kalenderzugriff und deine Kalender in der Kalender-App.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check calendar access and your calendars in the Calendar app."
+          }
+        }
+      }
+    },
+    "Prüfe den Zugriff auf Erinnerungen und deine Listen in der Erinnerungen-App.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Reminders access and your lists in the Reminders app."
+          }
+        }
+      }
+    },
     "Prüfe die Beträge, Prozentsätze und die Laufzeit.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Check the amounts, percentages, and term."
+          }
+        }
+      }
+    },
+    "Prüfe die GitHub-Anmeldung und die Freigabe deiner Projekte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your GitHub sign-in and project permissions."
+          }
+        }
+      }
+    },
+    "Prüfe in den iOS-Einstellungen unter „Töne & Haptik“ den Regler „Klingelton und Hinweise“. In der Challenge gilt die Medienlautstärke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In iOS Settings, check Ringtone and Alerts under Sounds & Haptics. Challenges use the media volume."
           }
         }
       }
@@ -32182,6 +33843,7 @@
       }
     },
     "Punkte in den Einstellungen anlegen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -32192,6 +33854,7 @@
       }
     },
     "Punkte sind einzelne Messungen, die Linie ist der Mittelwert der letzten sieben Tage, gestrichelt das Zielgewicht. Das Gewicht schwankt von Tag zu Tag stärker, als es sich durch Fett verändert; der Mittelwert zeigt den Verlauf.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -32388,6 +34051,7 @@
       }
     },
     "Rate gesucht": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -32817,6 +34481,26 @@
         }
       }
     },
+    "Rezepte durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search recipes"
+          }
+        }
+      }
+    },
+    "Rezepte mit ChatGPT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipes with ChatGPT"
+          }
+        }
+      }
+    },
     "Rezepte mit ChatGPT lesen": {
       "extractionState": "stale",
       "localizations": {
@@ -33084,6 +34768,7 @@
       }
     },
     "Rückblick · %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -33174,6 +34859,7 @@
       }
     },
     "Sag, was du erreichen willst. Der Assistent liest die Daten, die du freigegeben hast, und schlägt Ziele als Karten vor. Tagwerk rechnet jeden Vorschlag gegen; übernommen wird erst, wenn du bestätigst.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -33410,6 +35096,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Write down what comes to mind. Sort your thoughts."
+          }
+        }
+      }
+    },
+    "Schreibgeschützt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-only"
           }
         }
       }
@@ -33654,6 +35350,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimate %@"
+          }
+        }
+      }
+    },
+    "Schätzung in 12 Monaten: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12-month estimate: %@"
           }
         }
       }
@@ -33941,6 +35647,7 @@
       }
     },
     "Senden gibt die offenen Vorschläge mit deinen Änderungen an ChatGPT; es legt sie überarbeitet neu vor.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -34374,6 +36081,7 @@
       }
     },
     "So lange hält ein Treffen oder Telefonat die Person ruhig. Eine Nachricht hält ein Viertel davon. Für einzelne Personen lässt sich ein eigener Rhythmus einstellen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -34516,7 +36224,6 @@
       }
     },
     "Sortieren": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -34586,12 +36293,33 @@
         }
       }
     },
+    "Spalte %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Column %lld"
+          }
+        }
+      }
+    },
     "Spalte %lld ⌄": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Column %lld ⌄"
+          }
+        }
+      }
+    },
+    "Spalte hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add column"
           }
         }
       }
@@ -34712,6 +36440,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Savings goals"
+          }
+        }
+      }
+    },
+    "Speichern fehlgeschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save"
           }
         }
       }
@@ -34955,6 +36693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Language pack missing. It downloads once you’re online."
+          }
+        }
+      }
+    },
+    "Sprachpakete und Berechtigungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language packs and permissions"
           }
         }
       }
@@ -35215,6 +36963,16 @@
         }
       }
     },
+    "Standard-Checkliste einfügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert default checklist"
+          }
+        }
+      }
+    },
     "Standard-Erinnerungen": {
       "localizations": {
         "en": {
@@ -35306,6 +37064,16 @@
         }
       }
     },
+    "Startdatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start date"
+          }
+        }
+      }
+    },
     "Starten": {
       "localizations": {
         "en": {
@@ -35356,12 +37124,32 @@
         }
       }
     },
+    "Startlautstärke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting volume"
+          }
+        }
+      }
+    },
     "Startwerte, Rechtsstand 2026": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Default values as of 2026"
+          }
+        }
+      }
+    },
+    "Startzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start time"
           }
         }
       }
@@ -35496,6 +37284,16 @@
         }
       }
     },
+    "Stelle einen zweiten Wecker mit ein paar Minuten Abstand. Bei gleichzeitigem Start entscheidet iOS, welcher Wecker klingelt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set a backup alarm a few minutes apart. If alarms start at the same time, iOS decides which one rings."
+          }
+        }
+      }
+    },
     "Stelle frei eingeben": {
       "localizations": {
         "en": {
@@ -35567,6 +37365,16 @@
         }
       }
     },
+    "Stellt den Plan vor der Übernahme wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the plan from before you applied the suggestions"
+          }
+        }
+      }
+    },
     "Stellt den Vermerk wieder her": {
       "localizations": {
         "en": {
@@ -35593,6 +37401,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restores the old names"
+          }
+        }
+      }
+    },
+    "Stellt die gelöschten Daten wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the deleted data"
+          }
+        }
+      }
+    },
+    "Stellt verworfene Vorschläge wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores discarded suggestions"
           }
         }
       }
@@ -35773,6 +37601,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Barcode number"
+          }
+        }
+      }
+    },
+    "Stufe %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Level %lld"
           }
         }
       }
@@ -36089,6 +37927,16 @@
         }
       }
     },
+    "Tagebuch durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search journal"
+          }
+        }
+      }
+    },
     "Tagebuch geschrieben": {
       "localizations": {
         "en": {
@@ -36300,11 +38148,22 @@
       }
     },
     "Tagesstart · %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Morning start · %@"
+          }
+        }
+      }
+    },
+    "Tageszuordnungen %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day assignments %lld"
           }
         }
       }
@@ -36524,7 +38383,18 @@
         }
       }
     },
+    "Tagwerk ruft die KI nur auf, wenn du sie selbst startest, zum Beispiel mit „Mit KI planen“ oder einer Nachricht an den Assistenten. Im Hintergrund geschieht das nie, und Tagwerk fragt nicht bei jedem Aufruf erneut nach.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk only calls the AI when you start it yourself, for example with “Plan with AI” or a message to the assistant. It never does so in the background, and Tagwerk doesn’t ask again on every call."
+          }
+        }
+      }
+    },
     "Tagwerk ruft die KI nur auf, wenn du sie selbst startest, zum Beispiel mit „Tag planen“ oder einer Nachricht an den Assistenten. Im Hintergrund geschieht das nie, und Tagwerk fragt nicht bei jedem Aufruf erneut nach.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -36613,6 +38483,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk shows your reminders together with your other tasks and can edit them."
+          }
+        }
+      }
+    },
+    "Tagwerk zeigt dir die Mail und schlägt eine Aufgabe vor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk shows you the mail and suggests a task."
           }
         }
       }
@@ -36932,6 +38812,16 @@
         }
       }
     },
+    "Termin zuordnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link event"
+          }
+        }
+      }
+    },
     "Termin zuordnen …": {
       "localizations": {
         "en": {
@@ -36948,6 +38838,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change event"
+          }
+        }
+      }
+    },
+    "Termin-IDs": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event IDs"
           }
         }
       }
@@ -36983,7 +38883,14 @@
       }
     },
     "Termine der nächsten 7 Tage. „Zusammengefasst“: gleicher Termin wird über die Kopie aus einem anderen Kalender gezeigt.": {
-      "shouldTranslate": false
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events in the next 7 days. A merged event is shown once, using the copy from another calendar."
+          }
+        }
+      }
     },
     "Termine ganztägig": {
       "extractionState": "stale",
@@ -37117,6 +39024,16 @@
         }
       }
     },
+    "Test ohne Ton": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silent preview"
+          }
+        }
+      }
+    },
     "Text": {
       "localizations": {
         "en": {
@@ -37183,6 +39100,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Share text"
+          }
+        }
+      }
+    },
+    "Text und Link gehen mit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text and link are included."
+          }
+        }
+      }
+    },
+    "Text und Link gehen mit. In Tagwerk wählst du, ob die Zutaten auf die Einkaufsliste kommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text and link are included. In Tagwerk you choose whether the ingredients go on the shopping list."
           }
         }
       }
@@ -37277,6 +39214,59 @@
         }
       }
     },
+    "Tippe auf „Einplanen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Schedule”, then drag the task to a free slot in the timeline."
+          }
+        }
+      }
+    },
+    "Tippe auf „Heute“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Today”, then drag the task to a free slot in the timeline."
+          }
+        }
+      }
+    },
+    "Tippe auf „Morgen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Tomorrow”, then drag the task to a free slot in the timeline."
+          }
+        }
+      }
+    },
+    "Tippe im Aufgabenmenü unter „Einplanen“ auf „Heute“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the task menu, tap “Today” under “Schedule”."
+          }
+        }
+      }
+    },
+    "Tippe im Aufgabenmenü unter „Einplanen“ auf „Morgen“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the task menu, tap “Tomorrow” under “Schedule”."
+          }
+        }
+      }
+    },
     "Tippe unter „Fokusfilter“ auf „Filter hinzufügen“ und wähle „Tagwerk“.": {
       "localizations": {
         "en": {
@@ -37323,6 +39313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap to log a meeting today. Press and hold: called or wrote."
+          }
+        }
+      }
+    },
+    "Tippen zeigt einen Vorschlag. Du bestätigst vor dem Eintragen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to preview. Confirm to add it to your plan."
           }
         }
       }
@@ -37397,6 +39397,56 @@
         }
       }
     },
+    "Ton an": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound on"
+          }
+        }
+      }
+    },
+    "Ton in %lld s": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound in %lld s"
+          }
+        }
+      }
+    },
+    "Ton nicht verfügbar. Erneuter Versuch läuft.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound unavailable. Retrying."
+          }
+        }
+      }
+    },
+    "Ton stumm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muted"
+          }
+        }
+      }
+    },
+    "Tonstufe %lld von 4": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Level %lld of 4"
+          }
+        }
+      }
+    },
     "Trage deine Konten mit ihrem Stand ein, dann zeigt Tagwerk dein Vermögen.": {
       "localizations": {
         "en": {
@@ -37422,7 +39472,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Training this week"
+            "value": "Workouts this week"
           }
         }
       }
@@ -37519,7 +39569,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Training · week"
+            "value": "Workouts this week"
           }
         }
       }
@@ -37802,6 +39852,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose time"
+          }
+        }
+      }
+    },
+    "Uhrzeit, Wiederholung und Challenges": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time, repeat and challenges"
           }
         }
       }
@@ -38474,6 +40534,36 @@
         }
       }
     },
+    "Verschiebt die Aufgabe und ihre Zeitblöcke zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moves the task and its time blocks back"
+          }
+        }
+      }
+    },
+    "Verschiebt die Aufgaben und ihre Zeitblöcke zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moves the tasks and their time blocks back"
+          }
+        }
+      }
+    },
+    "Verschiebungen %lld · Verlängerungen %lld · P1 ergänzt %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moves %1$lld · Extensions %2$lld · P1 added %3$lld"
+          }
+        }
+      }
+    },
     "Verschlüsselt nicht: Datenbank und Sicherung enthalten gesperrte Notizen im Klartext.": {
       "localizations": {
         "en": {
@@ -38856,6 +40946,7 @@
       }
     },
     "Vor dem Start erscheint ein Blatt, in dem du die Dauer wählst. Siri, das Kontrollzentrum und Kurzbefehle starten immer ohne Blatt mit den Werten von oben.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -38875,7 +40966,28 @@
         }
       }
     },
+    "Vor dem Wiederherstellen sichert Tagwerk den aktuellen Stand. Die Kopie enthält immer Tagebuch und Bible Study.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before restoring, Tagwerk saves a copy of the current data. It always includes your journal and Bible Study."
+          }
+        }
+      }
+    },
+    "Vor der Schlafzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before bedtime"
+          }
+        }
+      }
+    },
     "Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Die letzten %lld bleiben, höchstens %lld Tage. Sie enthalten immer auch Tagebuch und Bible Study.": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -38892,6 +41004,7 @@
       }
     },
     "Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Sie bleiben, bis du sie löschst, und enthalten immer auch Tagebuch und Bible Study.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -38959,6 +41072,7 @@
       }
     },
     "Vorbereitung · %@ geplant": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39009,6 +41123,7 @@
       }
     },
     "Vorgeschlagene Änderung · noch nicht ausgeführt": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39159,6 +41274,17 @@
         }
       }
     },
+    "Vorschau · %lld/4": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview · %lld/4"
+          }
+        }
+      }
+    },
     "Vorschlag": {
       "localizations": {
         "en": {
@@ -39245,12 +41371,33 @@
         }
       }
     },
+    "Vorschlag mit %lld Blöcken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal with %lld blocks"
+          }
+        }
+      }
+    },
     "Vorschlag mit %lld Blöcken, %lld Warnungen, %lld Aufgaben nicht eingeplant": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Proposal with %lld blocks, %lld warnings, %lld tasks not scheduled"
+          }
+        }
+      }
+    },
+    "Vorschlag mit 1 Block": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal with 1 block"
           }
         }
       }
@@ -39317,6 +41464,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suggestion · day off · %@"
+          }
+        }
+      }
+    },
+    "Vorschlag · noch nicht ausgeführt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion · not yet applied"
           }
         }
       }
@@ -39427,23 +41584,22 @@
         }
       }
     },
-    "Vorschläge: %lld Blöcke, %lld Tage, %lld verschieben, %lld länger, %lld P1 ergänzt": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Vorschläge: %1$lld Blöcke, %2$lld Tage, %3$lld verschieben, %4$lld länger, %5$lld P1 ergänzt"
-          }
-        }
-      },
-      "shouldTranslate": false
-    },
     "Vorzeichen wechseln": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Switch sign"
+          }
+        }
+      }
+    },
+    "Vorzeitig beendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ended early"
           }
         }
       }
@@ -39699,6 +41855,36 @@
         }
       }
     },
+    "Was möchtest du erreichen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What would you like to achieve?"
+          }
+        }
+      }
+    },
+    "Was möchtest du in deinen Notizen finden?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What would you like to find in your notes?"
+          }
+        }
+      }
+    },
+    "Was möchtest du planen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What would you like to plan?"
+          }
+        }
+      }
+    },
     "Was passiert": {
       "localizations": {
         "en": {
@@ -39862,6 +42048,16 @@
         }
       }
     },
+    "Wecker aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarm active"
+          }
+        }
+      }
+    },
     "Wecker beenden": {
       "localizations": {
         "en": {
@@ -39883,6 +42079,7 @@
       }
     },
     "Wecker hinzufügen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39948,6 +42145,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open alarm"
+          }
+        }
+      }
+    },
+    "Weckton in der App": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-app alarm sound"
+          }
+        }
+      }
+    },
+    "Weckzeiten mit iOS abgeglichen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarm times checked with iOS · %@"
           }
         }
       }
@@ -40111,6 +42328,16 @@
         }
       }
     },
+    "Weitere Repositories (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other repositories (%@)"
+          }
+        }
+      }
+    },
     "Weitere Stimmen laden": {
       "extractionState": "stale",
       "localizations": {
@@ -40268,6 +42495,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show less"
+          }
+        }
+      }
+    },
+    "Wenn Tagwerk ausgeblendet oder durch eine eigene iOS-App-Sperre geschützt ist, kann der Wecker trotz bestätigter Weckzeit ausbleiben. Die normale Bildschirmsperre ist davon unabhängig.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you hide Tagwerk or lock the app in iOS, an alarm may stay silent even after iOS confirms its time. Locking the screen is fine."
+          }
+        }
+      }
+    },
+    "Wenn der Wecker stumm bleibt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If the alarm stays silent"
           }
         }
       }
@@ -40455,6 +42702,16 @@
         }
       }
     },
+    "Wie geht es weiter?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's next?"
+          }
+        }
+      }
+    },
     "Wie gesprochen": {
       "localizations": {
         "en": {
@@ -40628,6 +42885,7 @@
       }
     },
     "Wiederholungen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -40729,6 +42987,16 @@
         }
       }
     },
+    "Wird aus Notion angehängt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appended from Notion"
+          }
+        }
+      }
+    },
     "Wird aus der Sicherung ersetzt": {
       "localizations": {
         "en": {
@@ -40770,6 +43038,16 @@
         }
       }
     },
+    "Wird beim ersten Sprechen gefragt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll be asked the first time you speak"
+          }
+        }
+      }
+    },
     "Wird beim ersten Sprechen geladen": {
       "localizations": {
         "en": {
@@ -40786,6 +43064,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading …"
+          }
+        }
+      }
+    },
+    "Wird gelesen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading …"
           }
         }
       }
@@ -40831,6 +43119,16 @@
         }
       }
     },
+    "Wische nach rechts, um eine Notiz wiederherzustellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe right to restore a note."
+          }
+        }
+      }
+    },
     "Wische über einen Stand, um ihn zu löschen.": {
       "localizations": {
         "en": {
@@ -40861,6 +43159,16 @@
         }
       }
     },
+    "Wobei brauchst du Hilfe?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What would you like help with?"
+          }
+        }
+      }
+    },
     "Woche": {
       "localizations": {
         "en": {
@@ -40872,7 +43180,6 @@
       }
     },
     "Woche ab %@": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -40926,6 +43233,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Week from %1$@: %2$lld done, %3$lld new, %4$lld open at the end"
+          }
+        }
+      }
+    },
+    "Woche mit KI planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan week with AI"
           }
         }
       }
@@ -41181,6 +43498,16 @@
         }
       }
     },
+    "Wähle im Aufgabenmenü unter „Einplanen“ den gewünschten Tag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a day under “Schedule” in the task menu."
+          }
+        }
+      }
+    },
     "Wähle mindestens einen Lesetag.": {
       "localizations": {
         "en": {
@@ -41247,6 +43574,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Z to A"
+          }
+        }
+      }
+    },
+    "Z. B. Tasche packen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E.g. pack my bag"
           }
         }
       }
@@ -41321,7 +43658,18 @@
         }
       }
     },
+    "Zeile %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Row %lld"
+          }
+        }
+      }
+    },
     "Zeile %lld ⌄": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -41353,6 +43701,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Insert row above"
+          }
+        }
+      }
+    },
+    "Zeile hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add row"
           }
         }
       }
@@ -41561,6 +43919,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time blocks"
+          }
+        }
+      }
+    },
+    "Zeitblöcke %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time blocks %lld"
           }
         }
       }
@@ -42071,6 +44439,16 @@
         }
       }
     },
+    "Zugeordnete Termine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked events"
+          }
+        }
+      }
+    },
     "Zugewiesen": {
       "localizations": {
         "en": {
@@ -42525,7 +44903,18 @@
         }
       }
     },
+    "Zum Tag in „Planen“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show day in “Plan”"
+          }
+        }
+      }
+    },
     "Zum Tag in „Planen“ ›": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -42611,6 +45000,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "To translate, Tagwerk sends the names of your open items and the target language to ChatGPT (OpenAI), through the account you are signed in with."
+          }
+        }
+      }
+    },
+    "Zuordnung bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit assignment"
           }
         }
       }
@@ -42888,6 +45287,16 @@
         }
       }
     },
+    "Zutatenliste oder ganzes Rezept einfügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the ingredients or the entire recipe"
+          }
+        }
+      }
+    },
     "Zuweisen geht nur bei GitHub-Issues.": {
       "localizations": {
         "en": {
@@ -42989,6 +45398,7 @@
       }
     },
     "ab %@ bis %@ · ganzer Tag %@": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -43015,6 +45425,7 @@
       }
     },
     "ab jetzt · %@ bis %@ · ganzer Tag %@": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -43337,6 +45748,7 @@
       }
     },
     "bisher": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -43891,6 +46303,16 @@
         }
       }
     },
+    "heute %@ zu viel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "over by %@ today"
+          }
+        }
+      }
+    },
     "heute dran": {
       "localizations": {
         "en": {
@@ -43941,6 +46363,26 @@
         }
       }
     },
+    "iOS hat den Wecker nicht bestätigt. Bitte erneut prüfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS hasn’t confirmed this alarm. Check again."
+          }
+        }
+      }
+    },
+    "iOS konnte den Ersatzalarm nicht bestätigen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS couldn’t confirm the backup alarm."
+          }
+        }
+      }
+    },
     "iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.": {
       "localizations": {
         "en": {
@@ -43957,6 +46399,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open iOS settings"
+          }
+        }
+      }
+    },
+    "iOS-Standard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS default"
           }
         }
       }
@@ -44271,6 +46723,16 @@
         }
       }
     },
+    "kg/Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kg/week"
+          }
+        }
+      }
+    },
     "kommt %@": {
       "localizations": {
         "en": {
@@ -44297,6 +46759,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "l"
+          }
+        }
+      }
+    },
+    "lokal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "local"
           }
         }
       }
@@ -44553,6 +47025,7 @@
       }
     },
     "nach fälligen Posten (%@) und Puffer (%@)": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -44643,7 +47116,14 @@
       }
     },
     "nicht ausgewählt": {
-      "shouldTranslate": false
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not selected"
+          }
+        }
+      }
     },
     "nicht eingetragen": {
       "localizations": {
@@ -44816,6 +47296,7 @@
       }
     },
     "nächste Fälligkeit: %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -44988,6 +47469,7 @@
       }
     },
     "prüfen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -45147,7 +47629,18 @@
         }
       }
     },
+    "sonstiger": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "other"
+          }
+        }
+      }
+    },
     "strukturiert": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -45537,7 +48030,14 @@
       }
     },
     "wird gelesen": {
-      "shouldTranslate": false
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Included"
+          }
+        }
+      }
     },
     "wird immer zusammengefasst": {
       "localizations": {
@@ -45595,6 +48095,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "e.g. don’t schedule emails after 6 PM"
+          }
+        }
+      }
+    },
+    "z. B. Privat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Personal"
           }
         }
       }
@@ -45956,6 +48466,16 @@
         }
       }
     },
+    "Öffnet das Ergebnis der Planung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the planning results"
+          }
+        }
+      }
+    },
     "Öffnet das Issue auf GitHub": {
       "localizations": {
         "en": {
@@ -46058,6 +48578,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opens the shopping list."
+          }
+        }
+      }
+    },
+    "Öffnet die KI-Einstellungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens AI settings."
           }
         }
       }
@@ -46538,6 +49068,16 @@
         }
       }
     },
+    "„%@“ abhaken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark “%@” complete"
+          }
+        }
+      }
+    },
     "„%@“ allein verlangt %lld min bei einer Fokuslänge von %lld min.": {
       "localizations": {
         "en": {
@@ -46680,7 +49220,18 @@
         }
       }
     },
+    "„Einplanen“ antippen, dann die Aufgabe in eine Lücke ziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Schedule”, then drag the task into a free slot."
+          }
+        }
+      }
+    },
     "„Einplanen“ legt die Aufgabe für diesen Tag fest; dann lässt sie sich ins Raster ziehen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -46700,7 +49251,18 @@
         }
       }
     },
+    "„Heute“ antippen, dann die Aufgabe in eine Lücke ziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Today”, then drag the task into a free slot."
+          }
+        }
+      }
+    },
     "„Heute“ legt die Aufgabe für heute fest; dann lässt sie sich ins Raster ziehen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -46720,7 +49282,18 @@
         }
       }
     },
+    "„Morgen“ antippen, dann die Aufgabe in eine Lücke ziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Tomorrow”, then drag the task into a free slot."
+          }
+        }
+      }
+    },
     "„Morgen“ legt die Aufgabe für morgen fest; dann lässt sie sich ins Raster ziehen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -46881,6 +49454,7 @@
       }
     },
     "■ Fokus · ⬚ Vorzeitig beendet": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

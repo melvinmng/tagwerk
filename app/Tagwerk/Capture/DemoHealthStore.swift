@@ -28,16 +28,18 @@ final class DemoHealthStore: HealthStoring, @unchecked Sendable {
     func requestStepsAuthorization() async throws { lock.withLock { stepsAsked = true } }
 
     func dailySteps(in interval: DateInterval, calendar: Calendar) async throws -> [DailySteps] {
-        let today = calendar.startOfDay(for: .now)
-        let demo = [(0, 6412), (-1, 8240), (-2, 5750)].compactMap { offset, count -> DailySteps? in
+        let today = calendar.startOfDay(for: UITestMode.now())
+        let samples = UITestMode.isSparseLogRequested ? [(0, 6500)] : [(0, 6412), (-1, 8240), (-2, 5750)]
+        let demo = samples.compactMap { offset, count -> DailySteps? in
             guard let start = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
             return DailySteps(start: start, count: count)
         }
         return demo.filter { interval.contains($0.start) && $0.start < interval.end }
     }
     func dailyActiveEnergy(in interval: DateInterval, calendar: Calendar) async throws -> [DailyActiveEnergy] {
-        let today = calendar.startOfDay(for: .now)
-        let demo = [(0, 520.0), (-1, 610.0), (-2, 430.0)].compactMap { offset, kcal -> DailyActiveEnergy? in
+        let today = calendar.startOfDay(for: UITestMode.now())
+        let samples = UITestMode.isSparseLogRequested ? [(0, 20.0)] : [(0, 520.0), (-1, 610.0), (-2, 430.0)]
+        let demo = samples.compactMap { offset, kcal -> DailyActiveEnergy? in
             guard let start = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
             return DailyActiveEnergy(start: start, kilocalories: kcal)
         }
@@ -54,7 +56,8 @@ final class DemoHealthStore: HealthStoring, @unchecked Sendable {
     func deleteEntry(id: UUID, kind: HealthEntryKind) async throws -> Bool { true }
 
     func foreignWorkouts(in interval: DateInterval) async throws -> [ForeignWorkout] {
-        let start = Calendar.tagwerk.startOfDay(for: .now).addingTimeInterval(7 * 3600 + 5 * 60)
+        guard !UITestMode.isSparseLogRequested else { return [] }
+        let start = Calendar.tagwerk.startOfDay(for: UITestMode.now()).addingTimeInterval(7 * 3600 + 5 * 60)
         let run = ForeignWorkout(id: UUID(uuidString: "6D3A1C2E-0000-4000-8000-000000000001")!, activityName: "Laufen",
                                  activity: .running, start: start, end: start.addingTimeInterval(32 * 60), kilocalories: 310,
                                  sourceName: "Apple Watch")

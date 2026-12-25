@@ -46,6 +46,7 @@ enum ShoppingInput {
 /// The field at the bottom of the shopping page: type or dictate one or several items.
 /// Several items and dictated text are shown as chips first; nothing dictated is saved without a tap.
 struct ShoppingInputBar: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     let model: ShoppingModel
     /// The line above the field: what was added, or the text of a write error.
@@ -80,7 +81,7 @@ struct ShoppingInputBar: View {
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(.bar)
+        .background(Color(.systemGroupedBackground))
         .keepsKeyboardOnTap()
         .onChange(of: text) { _, newValue in
             removed = []
@@ -102,9 +103,15 @@ struct ShoppingInputBar: View {
                     Button {
                         removed.insert(item)
                     } label: {
-                        Text(ShoppingInput.chipTitle(item)).font(.subheadline)
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(Color.accentColor.opacity(0.15), in: Capsule())
+                        HStack(spacing: 6) {
+                            Text(ShoppingInput.chipTitle(item))
+                            Image(systemName: "xmark").font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondaryText).accessibilityHidden(true)
+                        }
+                        .font(.subheadline)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                        .minimumTapTarget()
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Entfernt den Artikel aus der Eingabe")
@@ -114,34 +121,54 @@ struct ShoppingInputBar: View {
     }
 
     private var field: some View {
-        HStack(spacing: 4) {
-            TextField("Artikel hinzufügen", text: $text, prompt: model.openItems.isEmpty && model.completedItems.isEmpty
-                      ? Text("z. B. 1 l Milch") : Text("Artikel hinzufügen"))
-                .accessibilityLabel("Artikel hinzufügen")
-                .focused($isFocused)
-                .submitLabel(.done)
-                .onSubmit(submit)
-            // The language of the list is also the language of new items from recipes and the assistant, so the mark stays when
-            // the microphone is off.
-            LanguageChip(language: shoppingLanguage, style: .short, label: ShoppingInput.chipLabel(shoppingLanguage)) {
-                environment.settings.toggleShoppingLanguage()
+        let stacked = typeSize >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
+            ZStack(alignment: .leading) {
+                if text.isEmpty {
+                    let placeholder = typeSize.isAccessibilitySize ? String(localized: "Artikel")
+                        : model.openItems.isEmpty && model.completedItems.isEmpty
+                            ? String(localized: "z. B. 1 l Milch") : String(localized: "Artikel hinzufügen")
+                    WrappingTextLabel(text: placeholder, color: UIColor(Color.secondaryText))
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                }
+                TextField("", text: $text)
+                    .accessibilityLabel("Artikel hinzufügen")
+                    .focused($isFocused)
+                    .submitLabel(.done)
+                    .onSubmit(submit)
+                    .frame(minHeight: 44)
             }
-            if environment.settings.voiceInputEnabled, let voice {
-                VoiceMicrophoneButton(voice: voice, isEnabled: !isAdding,
-                                      language: environment.settings.dictationLanguage(at: .shopping))
-            }
-            if !items.isEmpty {
+            HStack(spacing: 4) {
+                // The language of the list is also the language of new items from recipes and the assistant, so the mark stays when
+                // the microphone is off.
+                LanguageChip(language: shoppingLanguage, style: .short, label: ShoppingInput.chipLabel(shoppingLanguage)) {
+                    environment.settings.toggleShoppingLanguage()
+                }
+                if environment.settings.voiceInputEnabled, let voice {
+                    VoiceMicrophoneButton(voice: voice, isEnabled: !isAdding,
+                                          language: environment.settings.dictationLanguage(at: .shopping))
+                }
+                if stacked { Spacer(minLength: 0) }
                 Button(action: submit) {
-                    Image(systemName: "plus.circle.fill").font(.title)
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .touchTargetLabel()
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
-                .disabled(isAdding)
+                .foregroundStyle(items.isEmpty || isAdding ? Color.secondaryText : Color.accentColor)
+                .disabled(items.isEmpty || isAdding)
                 .accessibilityLabel("Hinzufügen")
+                .accessibilityIdentifier("shopping.add")
             }
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 44)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22))
+        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 22))
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 22))
     }
 
     private func prepareVoice() {

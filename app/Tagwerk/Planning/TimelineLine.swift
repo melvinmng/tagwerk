@@ -4,7 +4,7 @@ import TagwerkCore
 /// One entry of a day as a list row: time, colour bar, title and a detail line, with an optional accessory under the
 /// detail. The day list and the week view use this row, so both read the same.
 struct TimelineLine<Accessory: View>: View {
-    /// The clock time of the entry; empty for an all-day event (the column stays, so titles line up).
+    /// All-day events use the full row. Timed entries share a time column at standard sizes.
     let time: String
     let title: String
     let detail: String
@@ -34,19 +34,35 @@ struct TimelineLine<Accessory: View>: View {
     private var stacksTime: Bool { typeSize.isAccessibilitySize && !time.isEmpty }
 
     private var timeText: some View {
-        Text(time).font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
+        WrappingTextLabel(text: time, style: .caption1, color: UIColor(Color.secondaryText), compact: true, digitWeight: .regular)
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            if !stacksTime { timeText.frame(width: timeColumnWidth, alignment: .leading) }
-            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: isRunning ? 6 : 4)
+        // Keep the same time label when moving it above the event. Replacing the label
+        // during a size change loses its accessibility focus in a scrolled list.
+        let layout = stacksTime
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        let stripe: CGFloat = isRunning ? 6 : 4
+        let leading = stacksTime || time.isEmpty ? 0 : timeColumnWidth + 10
+        layout {
+            if !time.isEmpty {
+                timeText
+                    .frame(width: stacksTime ? nil : timeColumnWidth, alignment: .leading)
+                    .padding(.leading, stacksTime ? stripe + 10 : 0)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                if stacksTime { timeText }
-                Text(title)
+                WrappingTextLabel(text: title)
                 detailLine
                 accessory
             }
+            .padding(.leading, stripe + 10)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 2).fill(color)
+                .frame(width: stripe).padding(.leading, leading)
         }
         .accessibilityElement(children: .combine)
     }
@@ -55,7 +71,7 @@ struct TimelineLine<Accessory: View>: View {
     /// first line. The row is one element for VoiceOver, so the text of the bell ("1 Erinnerung") is read after the detail.
     private var detailLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(detail)
+            WrappingTextLabel(text: detail, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
             if let reminderMark {
                 Text(verbatim: "·").accessibilityHidden(true)
                 EventReminderMarkView(mark: reminderMark, showsCount: true)
@@ -67,17 +83,17 @@ struct TimelineLine<Accessory: View>: View {
 }
 
 extension TimelineLine where Accessory == EmptyView {
-    init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil) {
-        self.init(time: time.formatted(date: .omitted, time: .shortened), title: title, detail: detail, color: color,
-                  isRunning: isRunning, reminderMark: reminderMark) { EmptyView() }
+    /// Share the same full-width title and availability detail in both period views and while paging.
+    init(allDay event: CalendarEvent, source: String? = nil, reminderMark: EventReminderMark? = nil) {
+        var detail = event.isBusy ? [String(localized: "Ganztägig")] : [String(localized: "Ganztägig"), String(localized: "Frei")]
+        if let source { detail.append(source) }
+        self.init(time: "", title: event.title, detail: detail.joined(separator: " · "),
+                  color: event.isBusy ? .blue : .gray, reminderMark: reminderMark) { EmptyView() }
     }
-}
 
-extension TimelineLine {
-    init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil,
-         @ViewBuilder accessory: () -> Accessory) {
-        self.init(time: time.formatted(date: .omitted, time: .shortened), title: title, detail: detail, color: color,
-                  isRunning: isRunning, reminderMark: reminderMark, accessory: accessory)
+    init(time: String, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil) {
+        self.init(time: time, title: title, detail: detail, color: color,
+                  isRunning: isRunning, reminderMark: reminderMark) { EmptyView() }
     }
 }
 
@@ -102,14 +118,14 @@ struct TimelineTrips: View {
     }
 
     private func clock(_ minutes: Int) -> String {
-        day.startDate(in: calendar).addingTimeInterval(TimeInterval(minutes * 60)).formatted(date: .omitted, time: .shortened)
+        DateText.time(elapsedMinutes: minutes, on: day, calendar: calendar)
     }
 }
 
 /// An event as a row of the day list and the week: button to its sheet, with the marks of deadlines and preparation.
 struct EventEntryRow: View {
     let model: PlanningModel
-    let day: PlanDay
+    let plan: DayPlan
     let event: CalendarEvent
     let marks: DayPageExtras
     /// The trips shown under the event (week); the day list has rows of their own for them.
@@ -118,13 +134,14 @@ struct EventEntryRow: View {
 
     var body: some View {
         let isDeadline = marks.deadlineEventIDs.contains(event.id)
-        let remaining = model.runningRemaining(of: event, on: day)
+        let remaining = model.runningRemaining(of: event, on: plan.day)
         Button(action: onOpen) {
-            TimelineLine(time: event.start, title: (isDeadline ? "⚑ " : "") + event.title,
+            TimelineLine(time: DateText.time(event.start, calendar: model.calendar), title: (isDeadline ? "⚑ " : "") + event.title,
                          detail: detail(remaining: remaining),
                          color: isDeadline ? .red : (event.isBusy ? .blue : .gray), isRunning: remaining != nil,
                          reminderMark: model.reminderMark(for: event, taskID: nil)) {
-                TimelineTrips(trips: trips, transport: model.settings.travelTransport, day: day, calendar: model.calendar)
+                CalendarCopyCaption(source: plan.copySources[event.id])
+                TimelineTrips(trips: trips, transport: model.settings.travelTransport, day: plan.day, calendar: model.calendar)
             }
         }
         .foregroundStyle(.primary)
@@ -133,7 +150,7 @@ struct EventEntryRow: View {
     private func detail(remaining: Int?) -> String {
         // A running entry shows what is left instead of its end (PL3c).
         var parts = [remaining.map { NowText.runningDetail(remainingMinutes: $0) }
-            ?? String(localized: "bis \(event.end.formatted(date: .omitted, time: .shortened))")]
+            ?? String(localized: "bis \(DateText.time(event.end, calendar: model.calendar))")]
         if !event.isBusy { parts.append(String(localized: "Frei")) }
         if !event.mergedCalendarIDs.isEmpty { parts.append(String(localized: "\(event.mergedCalendarIDs.count + 1) Kalender")) }
         let text = DeadlineText(calendar: model.calendar)
@@ -162,12 +179,13 @@ struct BlockEntryRow: View {
         let trimmed = marks.trimmedBlocks[event.id]
         HStack(spacing: 8) {
             Button(action: onOpen) {
-                TimelineLine(time: event.start,
+                TimelineLine(time: DateText.time(event.start, calendar: model.calendar),
                              title: (trimmed != nil ? "✓ " : "")
                                  + (plan.day == model.today && model.focusTaskIDs.contains(taskID) ? "★ " : "") + event.title,
                              detail: trimmed.map { FocusTimerText.trimDetail($0) } ?? runningOrPlannedDetail(remaining: remaining),
                              color: .green, isRunning: remaining != nil,
                              reminderMark: model.reminderMark(for: event, taskID: taskID)) {
+                    CalendarCopyCaption(source: plan.copySources[event.id])
                     TimelineTrips(trips: trips, transport: model.settings.travelTransport, day: plan.day, calendar: model.calendar)
                 }
             }
@@ -181,5 +199,19 @@ struct BlockEntryRow: View {
         (remaining.map { NowText.runningDetail(remainingMinutes: $0) }
             ?? CapacityText.duration(Int(event.end.timeIntervalSince(event.start) / 60))) + " · "
             + (model.canEditAsBlock(event) ? String(localized: "Zeitblock") : String(localized: "verknüpft"))
+    }
+}
+
+struct CalendarCopyCaption: View {
+    let source: String?
+
+    var body: some View {
+        if let source {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: "calendar").font(.caption).foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: source, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+            }
+        }
     }
 }

@@ -33,7 +33,7 @@ struct FinanceForecastPage: View {
                         legend(margin: snapshot.input.marginPercent)
                     }
                 } footer: {
-                    WrappingTextLabel(text: String(localized: "Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert."), style: .footnote)
+                    WrappingTextLabel.footnote("Die Prognose beruht auf deinen Posten. Die Spanne ist eine Schätzung, kein statistisches Maß. Sie wächst, weil sich Abweichungen von Monat zu Monat summieren.")
                 }
 
                 if showTable { FinanceForecastTable(months: snapshot.forecast.months, calendar: model.calendar) }
@@ -80,31 +80,18 @@ struct FinanceForecastPage: View {
                 sheet = PlannedSheet(recordID: record.id)
             } label: {
                 let signedCents = record.direction == .income ? record.amountCents : -record.amountCents
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ViewThatFits(in: .horizontal) {
-                            HStack {
-                                Text(verbatim: record.title).font(.headline).fixedSize()
-                                Spacer()
-                                Text(verbatim: FinanceText.amount(signedCents)).monospacedDigit().fixedSize()
-                            }
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: record.title).font(.headline)
-                                Text(verbatim: FinanceText.amount(signedCents)).monospacedDigit()
-                            }
-                        }
-                        if let day = FinanceDay(key: record.dayKey) {
-                            Text(verbatim: FinanceText.fullDate(day, calendar: model.calendar))
-                                .font(.footnote).foregroundStyle(.secondaryText)
-                        }
+                VStack(alignment: .leading, spacing: 4) {
+                    FinanceEntryHeading(title: record.title, amount: FinanceText.amount(signedCents))
+                    if let day = FinanceDay(key: record.dayKey) {
+                        WrappingTextLabel(text: FinanceText.fullDate(day, calendar: model.calendar),
+                                          style: .subheadline, compact: true)
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "pencil").accessibilityHidden(true)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("financeForecast.edit.\(record.title)")
             Toggle("Mitrechnen", isOn: Binding(get: { record.isIncluded }, set: { model.store.setIncluded(record.id, $0) }))
                 .accessibilityIdentifier("financeForecast.include.\(record.title)")
         }
@@ -115,19 +102,11 @@ struct FinanceForecastPage: View {
 
     private func legend(margin: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            legendItem(String(localized: "Gerechnet aus Posten"), symbol: "line.diagonal")
-            legendItem(String(localized: "Spanne der Schätzung (±\((Decimal(margin) / 100).formatted(.percent)))"), symbol: "rectangle.fill")
-            legendItem(String(localized: "Einmalposten"), symbol: "diamond.fill")
-            legendItem(String(localized: "Puffer"), symbol: "minus")
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondaryText)
-    }
-
-    private func legendItem(_ text: String, symbol: String) -> some View {
-        HStack(alignment: .top) {
-            Image(systemName: symbol).accessibilityHidden(true)
-            WrappingTextLabel(text: text, style: .footnote)
+            let percent = (Decimal(margin) / 100).formatted(.percent)
+            ChartLegendEntry(String(localized: "Gerechnet aus Posten"), mark: .line, style: .footnote)
+            ChartLegendEntry(String(localized: "Spanne der Schätzung (±\(percent))"), mark: .band, style: .footnote)
+            ChartLegendEntry(String(localized: "Einmalposten"), mark: .diamond, style: .footnote)
+            ChartLegendEntry(String(localized: "Puffer"), mark: .dashedLine, style: .footnote)
         }
     }
 }
@@ -145,18 +124,28 @@ struct FinanceForecastTable: View {
                 amount("Sparen", month.savings)
                 amount("Einmalposten", month.plannedNet)
                 amount("Variable Ausgaben (≈ geschätzt)", month.variable)
-                LabeledContent("Mitte (≈ geschätzt)", value: FinanceText.forecastAmount(month.middle))
-                LabeledContent {
-                    Text("\(FinanceText.forecastAmount(month.lower)) bis \(FinanceText.forecastAmount(month.upper))")
-                } label: { Text("Spanne der Schätzung") }
+                amount("Mitte (≈ geschätzt)", month.middle)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Spanne der Schätzung").font(.subheadline).foregroundStyle(.secondaryText)
+                    let lower = FinanceText.forecastAmount(month.lower)
+                    let upper = FinanceText.forecastAmount(month.upper)
+                    WrappingTextLabel(text: String(localized: "\(lower) bis \(upper)"), digitWeight: .medium)
+                }
+                .accessibilityElement(children: .combine)
             } header: {
                 Text(verbatim: FinanceText.monthName(month.month, calendar: calendar))
                     .accessibilityIdentifier("financeForecast.month.\(index + 1)")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }
 
     private func amount(_ label: LocalizedStringKey, _ amount: Money) -> some View {
-        LabeledContent { Text(verbatim: FinanceText.forecastAmount(amount)) } label: { Text(label) }
+        AdaptiveValueRow {
+            Text(label).foregroundStyle(.secondaryText)
+        } value: {
+            WrappingTextLabel(text: FinanceText.forecastAmount(amount), compact: true, digitWeight: .regular)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

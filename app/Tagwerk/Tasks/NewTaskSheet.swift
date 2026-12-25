@@ -2,7 +2,7 @@ import GitHubKit
 import SwiftUI
 import TagwerkCore
 
-/// Creates a local task or a reminder.
+/// Creates a local task, reminder or GitHub issue.
 struct NewTaskSheet: View {
     let model: TaskListModel
     /// Called after the task was created (the thoughts note counts it as derived).
@@ -17,6 +17,7 @@ struct NewTaskSheet: View {
 
     /// The project the task is created for (#348): the sheet opens with its source and fills what the project determines.
     private let destination: NewTaskDestination?
+    private let hasPrefilledTitle: Bool
 
     /// `prefilledTitle` only fills the title; source and the other fields stay as in any new task. Shared content and mails
     /// also fill the notes (the link goes on its own last line) and the due date; a date without a time sets no time.
@@ -27,6 +28,7 @@ struct NewTaskSheet: View {
         self.onCreated = onCreated
         self.onDiscard = onDiscard
         self.destination = destination
+        hasPrefilledTitle = prefilledTitle?.isEmpty == false
         _title = State(initialValue: prefilledTitle ?? "")
         _notes = State(initialValue: NewTaskPrefill.notes(text: prefilledNotes, url: prefilledURL) ?? "")
         let dueFields = NewTaskPrefill.dueFields(prefilledDue, calendar: model.calendar, fallback: Date())
@@ -76,7 +78,12 @@ struct NewTaskSheet: View {
 
     private var gitHub: GitHubTaskProvider? { model.provider(for: .github) as? GitHubTaskProvider }
 
-    private var targets: [TaskSource] { Self.availableTargets(in: model) }
+    /// A project may preselect a source before the list of writable sources finishes loading.
+    /// Keep that selection visible without offering it again after a switch away.
+    private var targets: [TaskSource] {
+        let available = Self.availableTargets(in: model)
+        return available.contains(target) ? available : available + [target]
+    }
 
     /// People offered for the chosen repository: the signed-in user first, also while loading or after a failed load.
     private var assigneeCandidates: [String] {
@@ -124,6 +131,7 @@ struct NewTaskSheet: View {
                         Label(remindersError, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
                     } footer: {
                         Text("Die Aufgabe ist angelegt. Die Erinnerungen kannst du im Editor setzen.")
+                            .foregroundStyle(.secondaryText)
                     }
                 } else if let saveError {
                     Section {
@@ -131,32 +139,52 @@ struct NewTaskSheet: View {
                     }
                 }
                 if targets.count > 1 {
-                    Picker("Anlegen als", selection: $target) {
-                        ForEach(targets, id: \.self) { source in
-                            Text(label(for: source)).tag(source)
-                        }
+                    AdaptiveSegments(title: "Anlegen als", selection: $target, options: targets) {
+                        Text(label(for: $0))
                     }
-                    .pickerStyle(.segmented)
                 }
 
                 Section {
-                    TextField("Titel", text: $title)
+                    if hasPrefilledTitle {
+                        TextField(form: "Titel", text: $title, axis: .vertical)
+                            .accessibilityLabel("Titel")
+                            .accessibilityIdentifier(AccessibilityID.Tasks.sharedTitle)
+                            .lineLimit(1...4)
+                            .keyboardDoneButton()
+                    } else {
+                        TextField(form: "Titel", text: $title)
+                    }
                     if target != .github {
-                        TextField("Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                        TextField(form: "Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
                     }
                 }
 
                 if target == .github {
                     Section {
                         if let repository, gitHubError == nil, !editingAssignment {
+                            let people = assigneesChosen ? selectedAssignees : [gitHub?.login].compactMap { $0 }
+                            let details = selectedProjects.map(\.title) + [startStatus].compactMap { $0 } + people
                             Button { editingAssignment = true } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Label(repository, systemImage: "pencil").font(.headline)
-                                    let people = assigneesChosen ? selectedAssignees : [gitHub?.login].compactMap { $0 }
-                                    let details = selectedProjects.map(\.title) + [startStatus].compactMap { $0 } + people
-                                    Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondaryText)
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        WrappingTextLabel(text: repository, style: .headline)
+                                        if !details.isEmpty {
+                                            WrappingTextLabel(text: details.joined(separator: " · "), style: .subheadline,
+                                                              color: UIColor(Color.secondaryText))
+                                        }
+                                    }
+                                    Image(systemName: "pencil")
+                                        .foregroundStyle(.tint)
+                                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                        .accessibilityHidden(true)
                                 }
-                            }.buttonStyle(.borderless)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(repository)
+                            .accessibilityValue(details.formatted(.list(type: .and)))
+                            .accessibilityHint("Zuordnung bearbeiten")
                             .accessibilityIdentifier("task.github.assignment")
                         } else {
                             RepositoryChoiceRow(repositories: catalog?.repositories ?? [], selection: $repository, isLoading: isLoadingCatalog)
@@ -178,9 +206,9 @@ struct NewTaskSheet: View {
                         }
                     } footer: {
                         if let gitHubError {
-                            Text(gitHubError)
+                            Text(gitHubError).foregroundStyle(.secondaryText)
                         } else {
-                            Text(gitHubFooter)
+                            Text(gitHubFooter).foregroundStyle(.secondaryText)
                         }
                     }
                     .task(id: target) { await loadCatalog() }
@@ -201,11 +229,8 @@ struct NewTaskSheet: View {
                 }
 
                 if target == .reminders, !reminderLists.isEmpty {
-                    Picker("Liste", selection: $listID) {
-                        Text("Standard").tag(String?.none)
-                        ForEach(reminderLists, id: \.id) { list in
-                            Text(list.name).tag(Optional(list.id))
-                        }
+                    FormChoiceRow(title: "Liste", selection: $listID, options: [nil] + reminderLists.map { Optional($0.id) }) { id in
+                        reminderLists.first { $0.id == id }?.name ?? String(localized: "Standard")
                     }
                 }
 
@@ -213,8 +238,7 @@ struct NewTaskSheet: View {
                     Toggle("Fällig", isOn: $hasDue.animation())
                     if hasDue {
                         if target != .github { Toggle("Uhrzeit", isOn: $hasTime) }
-                        DatePicker("Datum", selection: $dueDate,
-                                   displayedComponents: hasTime ? [.date, .hourAndMinute] : [.date])
+                        FormDateTimePicker(title: "Datum", selection: $dueDate, includesTime: hasTime)
                             .environment(\.calendar, model.calendar)
                             .environment(\.timeZone, model.calendar.timeZone)
                     }
@@ -224,6 +248,7 @@ struct NewTaskSheet: View {
                 } footer: {
                     if target == .reminders, recurrence != nil {
                         Text("Wird als Regel in Erinnerungen gespeichert und ist dort ebenfalls sichtbar.")
+                            .foregroundStyle(.secondaryText)
                     } else if target == .local, recurrence != nil {
                         Text("Nur in Tagwerk. Beim Abhaken rückt die Aufgabe auf den nächsten Termin.")
                     }
@@ -234,7 +259,7 @@ struct NewTaskSheet: View {
                 }
                 if target == .github {
                     Section {
-                        TextField("Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                        TextField(form: "Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
                     }
                 }
             }
@@ -243,13 +268,13 @@ struct NewTaskSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if remindersError != nil {
-                        Button("Fertig") { dismiss() }
+                        SheetToolbarButton(.done) { dismiss() }
                     } else {
-                        Button("Hinzufügen") { Task { await save() } }
+                        SheetToolbarButton(.add) { Task { await save() } }
                             .disabled(!canSave)
                     }
                 }
@@ -342,7 +367,10 @@ struct NewTaskSheet: View {
                                       ? String(localized: "Eigene Erinnerungen werden in der Erinnerungen-App gespeichert. Ruhezeiten gelten dafür nicht.") : nil,
                                   quietContext: quietContext(reminders))
         } label: {
-            LabeledContent("Erinnerungen", value: reminders.list.rowSummary(subject: .task, calendar: model.calendar))
+            LabeledContent("Erinnerungen") {
+                Text(verbatim: reminders.list.rowSummary(subject: .task, calendar: model.calendar))
+                    .foregroundStyle(.secondaryText)
+            }
         }
     }
 }
@@ -366,22 +394,32 @@ extension NewTaskSheet {
                     }
                 )
             } label: {
-                LabeledContent {
-                    Text(RecurrenceAvailability.draftRecurrence(recurrence, target: target, due: DueDate(year: dueDay.year, month: dueDay.month, day: dueDay.day))
-                        .map { RecurrenceText.summary($0, calendar: model.calendar) } ?? String(localized: "Nie"))
-                } label: {
-                    Label("Wiederholen", systemImage: "repeat")
-                }
+                let due = DueDate(year: dueDay.year, month: dueDay.month, day: dueDay.day)
+                let summary = RecurrenceAvailability.draftRecurrence(recurrence, target: target, due: due)
+                    .map { RecurrenceText.summary($0, calendar: model.calendar) } ?? String(localized: "Nie")
+                recurrenceLabel(value: summary, available: true)
             }
         case .unavailable(let reason):
-            LabeledContent {
-                Text(reason)
-            } label: {
-                Label("Wiederholen", systemImage: "repeat")
-            }
-            .foregroundStyle(.secondaryText)
-            .accessibilityHint(reason)
+            recurrenceLabel(value: reason, available: false)
         }
+    }
+
+    private func recurrenceLabel(value: String, available: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "repeat")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(available ? Color.accentColor : Color.secondaryText)
+                .accessibilityHidden(true)
+            AdaptiveValueRow {
+                WrappingTextLabel(text: String(localized: "Wiederholen"),
+                                  color: available ? .label : UIColor(Color.secondaryText))
+            } value: {
+                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Wiederholen")
+        .accessibilityValue(value)
     }
 
     private func label(for source: TaskSource) -> String {
@@ -451,12 +489,8 @@ struct PriorityPicker: View {
     var choices: [Priority?] = [nil] + Priority.allCases.map { $0 }
 
     var body: some View {
-        Picker(selection: $priority) {
-            ForEach(choices, id: \.self) { value in
-                Text(value?.label ?? "Keine").tag(value)
-            }
-        } label: {
-            WrappingTextLabel(text: String(localized: "Priorität")).fixedSize(horizontal: false, vertical: true)
+        FormChoiceRow(title: "Priorität", selection: $priority, options: choices) { priority in
+            priority?.label ?? String(localized: "Keine")
         }
     }
 }

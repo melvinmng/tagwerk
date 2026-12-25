@@ -106,6 +106,47 @@ struct HomeAddressModelTests {
         #expect(counter.reloads == 1)
     }
 
+    @Test(.timeLimit(.minutes(1))) func undoRestoresCoordinatesAndReloadsWithoutSendingTheAddressAgain() async {
+        settings.homeAddress = "Musterstraße 1, Berlin"
+        settings.homeLatitude = 52.52
+        settings.homeLongitude = 13.405
+        let (reloads, reporter) = AsyncStream<Void>.makeStream()
+        defer { reporter.finish() }
+        var events = reloads.makeAsyncIterator()
+        let model = HomeAddressModel(settings: settings, suggester: suggester,
+                                     lookUp: { _ in throw TravelTimeError.addressNotFound },
+                                     reload: { reporter.yield(()) })
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        await model.clear(undo: undo)
+        #expect(settings.homeAddress == nil)
+        #expect(undo.notice?.title.contains("Berlin") == false)
+        _ = await events.next()
+        undo.perform()
+        #expect(settings.homeLatitude == 52.52 && settings.homeLongitude == 13.405)
+        #expect(model.query == settings.homeAddress)
+        #expect(model.status == .saved("Musterstraße 1, Berlin"))
+        await model.queryChanged()
+        #expect(suggester.calls.isEmpty)
+        _ = await events.next()
+        #expect(settings.homeAddress == "Musterstraße 1, Berlin")
+    }
+
+    @Test func typingAReplacementRetiresOnlyTheMatchingRemoval() async {
+        settings.homeAddress = "Musterstraße 1, Berlin"
+        let model = model()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        await model.clear(undo: undo)
+        model.query = "M"
+        await model.queryChanged()
+        #expect(undo.notice == nil)
+        undo.perform()
+        #expect(settings.homeAddress == nil && model.query == "M")
+        undo.showDeletion("Other") {}
+        model.query = "Mu"
+        await model.queryChanged()
+        #expect(undo.notice?.title == "Other")
+    }
+
     @Test func noSuggestions_offersTheTypedCheck() async {
         let model = model(lookUp: { text in
             PlaceLookup(latitude: 48.1, longitude: 11.5, description: "\(text), Deutschland")

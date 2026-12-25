@@ -29,6 +29,7 @@ struct VoiceMicrophoneButton: View {
         } label: {
             Image(systemName: isEnabled ? "mic" : "mic.slash")
                 .font(.body)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(isEnabled ? Color.secondaryText : Color.secondaryText.opacity(0.5))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -78,6 +79,7 @@ struct VoiceRecordingBar: View {
                     Spacer(minLength: 0)
                     Button { voice.cancel() } label: {
                         Image(systemName: "xmark").font(.body.weight(.semibold))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -85,7 +87,7 @@ struct VoiceRecordingBar: View {
                     Button { voice.finish() } label: {
                         ViewThatFits(in: .horizontal) {
                             Label("Fertig", systemImage: "stop.fill").font(.subheadline.weight(.semibold)).fixedSize()
-                            Image(systemName: "stop.fill")
+                            Image(systemName: "stop.fill").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         }.frame(minWidth: 32, minHeight: 32)
                     }
                     .buttonStyle(.bordered)
@@ -116,8 +118,9 @@ struct VoiceRecordingBar: View {
                 Text(compact || !canSend ? "Sprich jetzt …" : "Sprich jetzt, nichts wird gesendet, bevor du ↑ tippst.")
                     .foregroundStyle(.secondaryText)
             } else {
-                Text(typed) + Text(machine.volatileText.isEmpty ? "" : (typed.isEmpty ? "" : " ") + machine.volatileText)
-                    .foregroundStyle(.secondaryText)
+                let space = typed.isEmpty || machine.volatileText.isEmpty ? "" : " "
+                let provisional = Text(verbatim: space + machine.volatileText).foregroundStyle(.secondaryText)
+                Text("\(typed)\(provisional)")
             }
         }
         .lineLimit(compact ? 2 : 5)
@@ -253,12 +256,14 @@ struct ReadAloudButton: View {
             output.toggle(id: id, text: text, fallback: environment.settings.contentLanguages.readAloudFallback())
         } label: {
             Label(playing ? "Liest vor · Stopp" : "Vorlesen", systemImage: playing ? "stop.fill" : "speaker.wave.2")
-                .font(.caption)
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(.thinMaterial, in: Capsule())
+                .font(.caption.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 13))
+                .minimumTapTarget()
         }
         .buttonStyle(.plain)
-        .foregroundStyle(playing ? Color.accentColor : Color.secondaryText)
+        .foregroundStyle(playing ? Color.assistantAccent : Color.secondaryText)
         .accessibilityLabel(playing ? "Vorlesen stoppen" : "Vorlesen")
     }
 }
@@ -315,9 +320,11 @@ struct CopyAnswerButton: View {
             }
         } label: {
             Label(copied ? "Kopiert" : "Kopieren", systemImage: copied ? "checkmark" : "doc.on.doc")
-                .font(.caption)
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(.thinMaterial, in: Capsule())
+                .font(.caption.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 13))
+                .minimumTapTarget()
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondaryText)

@@ -67,8 +67,14 @@ extension NoteStore {
         guard !sections.isEmpty else { return nil }
         let record = BibleReadingPlanRecord(book: book.key, unit: unit, amount: amount, startDayKey: startDay.dayKey, createdAt: now())
         record.apply(BibleReadingPlan(book: book.number, sections: sections, weekdays: weekdays, anchorDay: startDay))
+        let previous = revision
         context.insert(record)
         saveReadingPlans()
+        if revision != previous {
+            // A new plan replaces the previous one in the overview. Never revive two running plans.
+            dismissReadingPlanUndo?()
+            dismissReadingPlanUndo = nil
+        }
         return record
     }
 
@@ -120,9 +126,23 @@ extension NoteStore {
     }
 
     /// Deletes the plan only; sessions and notes stay (LP12).
-    func deleteReadingPlan(_ record: BibleReadingPlanRecord) {
+    func deleteReadingPlan(_ record: BibleReadingPlanRecord, undo: UndoCenter? = nil) {
+        let snapshot = BibleReadingPlanBackup(record)
+        let previous = revision
         context.delete(record)
         saveReadingPlans()
+        guard revision != previous, let undo else { return }
+        undo.showDeletion(String(localized: "Leseplan")) { [weak self] in
+            guard let self else { return }
+            dismissReadingPlanUndo = nil
+            guard !readingPlans().contains(where: { $0.id == snapshot.id }),
+                  snapshot.closedAt != nil || activeReadingPlan == nil else { return }
+            context.insert(snapshot.makeRecord())
+            saveReadingPlans()
+        }
+        if let id = undo.notice?.id {
+            dismissReadingPlanUndo = { [weak undo] in undo?.dismiss(id) }
+        }
     }
 
     /// Moves the running plan on after a completed session (LP7): the plan must be of the same book and the session must have

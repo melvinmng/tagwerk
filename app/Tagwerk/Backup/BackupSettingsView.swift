@@ -37,6 +37,7 @@ struct BackupSettingsView: View {
             automaticSection(service)
             safetyCopySection(service)
         }
+        .opaqueNavigationBar()
         .navigationTitle("Datensicherung")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $isShowingEncryption) { BackupEncryptionView() }
@@ -108,17 +109,16 @@ struct BackupSettingsView: View {
     private func actionsSection(_ service: BackupService) -> some View {
         Section {
             NavigationLink { BackupEncryptionView() } label: {
-                LabeledContent("Mit Passwort verschlüsseln",
-                               value: environment.settings.backupEncryptionEnabled ? String(localized: "Ein") : String(localized: "Aus"))
-            }
-            Button { makeBackup(service) } label: { Label("Jetzt sichern", systemImage: "square.and.arrow.up") }
-            Button { isChoosingFile = true } label: {
-                Label {
-                    WrappingTextLabel(text: String(localized: "Wiederherstellen"), color: UIColor(Color.accentColor))
-                } icon: {
-                    Image(systemName: "arrow.counterclockwise")
+                LabeledContent("Mit Passwort verschlüsseln") {
+                    Text(verbatim: environment.settings.backupEncryptionEnabled ? String(localized: "Ein") : String(localized: "Aus"))
+                        .foregroundStyle(.secondaryText)
                 }
-                .frame(minHeight: 44)
+            }
+            Button { makeBackup(service) } label: {
+                FormActionLabel("Jetzt sichern", systemImage: "square.and.arrow.up")
+            }
+            Button { isChoosingFile = true } label: {
+                FormActionLabel("Wiederherstellen", systemImage: "arrow.counterclockwise")
             }
         }
     }
@@ -134,15 +134,17 @@ struct BackupSettingsView: View {
                 }
             }
             Button { isChoosingFolder = true } label: {
-                LabeledContent("Sicherungsordner", value: service.folderName ?? String(localized: "Nicht gewählt"))
+                LabeledContent("Sicherungsordner") {
+                    Text(verbatim: service.folderName ?? String(localized: "Nicht gewählt"))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             .tint(.primary)
         } header: {
             Text("Automatisch")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            Text("Andere Dateien im Ordner rührt Tagwerk nicht an. Gelöscht werden nur ältere Dateien mit dem Namen „Tagwerk-Sicherung-…“.")
-                .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Andere Dateien im Ordner rührt Tagwerk nicht an. Gelöscht werden nur ältere Dateien mit dem Namen „Tagwerk-Sicherung-…“.")
         }
     }
 
@@ -151,19 +153,21 @@ struct BackupSettingsView: View {
         return Section {
             WrappingToggle("Tagebuch und Bible Study einschließen", isOn: $settings.backupIncludesPrivateNotes)
             if environment.notes.lockedCount > 0 {
-                LabeledContent("Gesperrte Notizen · \(environment.notes.lockedCount)",
-                               value: Self.lockedNotesValue(encrypted: settings.backupEncryptionEnabled))
+                LabeledContent("Gesperrte Notizen · \(environment.notes.lockedCount)") {
+                    Text(verbatim: Self.lockedNotesValue(encrypted: settings.backupEncryptionEnabled))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink { BackupCoverageView() } label: { Text("Was wird gesichert?") }
             if let text = Self.attachmentsText(service.attachmentSummary) {
-                LabeledContent("Anhänge in Notizen", value: text)
+                LabeledContent("Anhänge in Notizen") { Text(verbatim: text).foregroundStyle(.secondaryText) }
             }
         } header: {
             Text("Inhalt")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            Text(contentFooter(encrypted: settings.backupEncryptionEnabled))
-                .foregroundStyle(.secondaryText)
+            WrappingTextLabel(text: contentFooter(encrypted: settings.backupEncryptionEnabled),
+                              style: .footnote, color: UIColor(Color.secondaryText))
         }
     }
 
@@ -181,14 +185,15 @@ struct BackupSettingsView: View {
             NavigationLink {
                 SafetyCopiesView(onRestore: { data in safetyCopyToOpen = data })
             } label: {
-                LabeledContent("Sicherheitskopien", value: safetyCopyCount.map { "\($0)" } ?? "")
+                LabeledContent("Sicherheitskopien") {
+                    Text(verbatim: safetyCopyCount.map { "\($0)" } ?? "").foregroundStyle(.secondaryText)
+                }
             }
         } header: {
             Text("Vor dem Wiederherstellen")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            Text("Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Sie liegt verborgen im Sicherungsordner, sonst nur auf diesem iPhone.")
-                .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Sie liegt verborgen im Sicherungsordner, sonst nur auf diesem iPhone.")
         }
     }
 

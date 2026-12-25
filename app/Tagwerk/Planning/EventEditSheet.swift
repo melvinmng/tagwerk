@@ -45,6 +45,7 @@ struct EventEditSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var addingCalendar = false
     @State private var expanded: Field?
+    @Environment(\.dynamicTypeSize) private var typeSize
     private enum Field { case startDay, startTime, endDay, endTime }
     @State private var draft: EventDraft
     @State private var askingSpan = false
@@ -92,12 +93,9 @@ struct EventEditSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: $draft.title).accessibilityIdentifier(AccessibilityID.EventEdit.title)
-                    TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
-                    Toggle(isOn: $draft.isAllDay) {
-                        WrappingTextLabel(text: String(localized: "Ganztägig"), compact: true)
-                    }
-                    .accessibilityLabel("Ganztägig")
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier(AccessibilityID.EventEdit.title)
+                    TextField(form: "Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
+                    WrappingToggle("Ganztägig", isOn: $draft.isAllDay)
                     eventDate("Beginn", selection: start, isStart: true)
                     eventDate("Ende", selection: $draft.end, isStart: false)
                     if existing == nil && applyToProbe == nil {
@@ -108,7 +106,17 @@ struct EventEditSheet: View {
                     }
                 } footer: {
                     if !draft.isAllDay {
-                        WrappingTextLabel(text: model.fitText(start: draft.start, end: draft.end, excluding: existing?.id), style: .footnote)
+                        let overlap = model.overlap(start: draft.start, end: draft.end, excluding: existing?.id)
+                        let tone = overlap == .none ? Color.greenText : Color.orangeText
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: overlap == .none ? "checkmark.circle" : "exclamationmark.triangle.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(tone)
+                                .accessibilityHidden(true)
+                            WrappingTextLabel(text: overlap.fitText, style: .subheadline, color: UIColor(tone),
+                                              bold: overlap != .none)
+                        }
+                        .padding(.top, 4)
                     }
                 }
                 if applyToProbe == nil {
@@ -116,11 +124,12 @@ struct EventEditSheet: View {
                         Button("Wiederholung und Teilnehmende …") { openSystemEditor() }
                     } footer: {
                         Text("Wiederholung, Teilnehmende und Hinweise stellst du in Apples Termin-Editor ein.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
                 Section {
-                    Picker("Kalender", selection: $draft.calendarID) {
-                        ForEach(model.writableCalendars) { calendar in Text(calendar.title).tag(calendar.id) }
+                    FormChoiceRow(title: "Kalender", selection: $draft.calendarID, options: model.writableCalendars.map(\.id)) { id in
+                        model.writableCalendars.first { $0.id == id }?.title ?? String(localized: "Keine")
                     }
                     if environment.gateway.calendarAccessState == .fullAccess {
                         WrappingActionButton(title: String(localized: "Kalender hinzufügen")) { addingCalendar = true }
@@ -132,7 +141,7 @@ struct EventEditSheet: View {
                     WrappingTextLabel(text: String(localized: "Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier."), style: .footnote)
                 }
                 Section {
-                    TextField("Notiz", text: notes, axis: .vertical).lineLimit(2...6).keyboardDoneButton()
+                    TextField(form: "Notiz", text: notes, axis: .vertical).lineLimit(2...6).keyboardDoneButton()
                 } header: {
                     WrappingTextLabel(text: String(localized: "Notiz"), style: .headline).accessibilityAddTraits(.isHeader)
                 }
@@ -143,30 +152,30 @@ struct EventEditSheet: View {
                     WrappingTextLabel(text: String(localized: "Hinweise im Kalender"), style: .headline).accessibilityAddTraits(.isHeader)
                 } footer: {
                     Text("iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: draft.isAllDay) { _, allDay in changeAllDay(to: allDay) }
             .navigationTitle(applyToProbe != nil ? "Details" : (existing == nil ? "Neuer Termin" : "Termin bearbeiten"))
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if let applyToProbe {
-                        Button("Übernehmen", systemImage: "checkmark") {
+                        SheetToolbarButton(.apply) {
                             draft.alarms = alarmsToWrite()
                             applyToProbe(draft)
                             dismiss()
                         }
-                        .labelStyle(.iconOnly)
                         .disabled(!draft.hasValidRange)
                     } else {
-                        Button("Sichern", systemImage: "checkmark") {
+                        SheetToolbarButton(.save) {
                             if existing?.isRecurring == true { askingSpan = true } else { save(span: .thisEvent) }
                         }
-                        .labelStyle(.iconOnly)
                         .disabled(!canSave)
                     }
                 }
@@ -207,17 +216,34 @@ struct EventEditSheet: View {
         let time: Field = isStart ? .startTime : .endTime
         let earliest = isStart ? Date.distantPast : draft.start
         return VStack(alignment: .leading) {
-            LabeledContent(title) {
-                Button(selection.wrappedValue.formatted(date: .abbreviated, time: .omitted)) {
-                    expanded = expanded == day ? nil : day
-                }
-                if !draft.isAllDay {
-                    Button(selection.wrappedValue.formatted(date: .omitted, time: .shortened)) {
-                        expanded = expanded == time ? nil : time
+            AdaptiveValueRow {
+                Text(title).fixedSize(horizontal: false, vertical: true)
+            } value: {
+                WrappingRowLayout(spacing: 6) {
+                    let date = selection.wrappedValue.formatted(date: typeSize >= .xxLarge ? .numeric : .abbreviated, time: .omitted)
+                    Button {
+                        expanded = expanded == day ? nil : day
+                    } label: {
+                        Text(date).frame(minHeight: 32)
+                    }
+                    .accessibilityLabel(isStart ? Text("Startdatum") : Text("Enddatum"))
+                    .accessibilityValue(date)
+                    .accessibilityIdentifier(isStart ? AccessibilityID.EventEdit.startDate : AccessibilityID.EventEdit.endDate)
+                    if !draft.isAllDay {
+                        let clock = selection.wrappedValue.formatted(date: .omitted, time: .shortened)
+                        Button {
+                            expanded = expanded == time ? nil : time
+                        } label: {
+                            Text(clock).frame(minHeight: 32)
+                        }
+                        .accessibilityLabel(isStart ? Text("Startzeit") : Text("Endzeit"))
+                        .accessibilityValue(clock)
+                        .accessibilityIdentifier(isStart ? AccessibilityID.EventEdit.startTime : AccessibilityID.EventEdit.endTime)
                     }
                 }
+                .font(.subheadline.monospacedDigit())
+                .buttonStyle(.bordered)
             }
-            .buttonStyle(.bordered)
             if expanded == day {
                 DatePicker(title, selection: selection, in: earliest..., displayedComponents: .date)
                     .datePickerStyle(.graphical)

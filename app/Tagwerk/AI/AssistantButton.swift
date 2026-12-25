@@ -1,25 +1,30 @@
 import SwiftUI
 
-/// The assistant button (mockup AK2): in every tab top right, outermost, its own purple glass circle of
-/// 44 pt, never inside the ＋ capsule. Opens the chat with the context of that tab.
+/// The same glass control for contextual chat and the separate notes consent flow.
+struct AssistantControl: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "sparkles")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.assistantAccent)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel("Assistent")
+    }
+}
+
 struct AssistantButton: View {
     @Environment(AppEnvironment.self) private var environment
     let context: () -> AssistantModel.Context
 
     var body: some View {
-        Button {
-            environment.assistant.open(context: context())
-        } label: {
-            Image(systemName: "sparkles")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(.purple.opacity(0.75)).interactive(), in: .circle)
-        .contentShape(Circle())
-        .accessibilityLabel("Assistent")
-        .accessibilityHint("Öffnet ChatGPT mit dem Kontext dieses Bildschirms")
+        AssistantControl { environment.assistant.open(context: context()) }
+            .accessibilityHint("Öffnet ChatGPT mit dem Kontext dieses Bildschirms")
     }
 }
 

@@ -9,35 +9,29 @@ struct FinanceCalculatorsPage: View {
         let saved = store.calculations()
 
         List {
-            Section("Rechner") {
+            Section {
                 ForEach(FinanceCalculationKind.allCases, id: \.self) { kind in
                     Button { open(kind) } label: {
-                        Label { Text(verbatim: kind.title) } icon: { Image(systemName: kind.symbol) }
+                        FormActionLabel(verbatim: kind.title, systemImage: kind.symbol)
                     }
                     .accessibilityIdentifier("financeCalculator.open.\(kind.rawValue)")
                 }
             }
 
-            Section("Gespeichert") {
+            Section {
                 if saved.isEmpty {
                     Text("Noch keine gespeicherten Rechnungen").foregroundStyle(.secondaryText)
                 }
                 ForEach(saved, id: \.id) { calculation in
                     Button { open(calculation.kind, saved: calculation.id) } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: calculation.title).font(.headline)
-                            ViewThatFits(in: .horizontal) {
-                                HStack {
-                                    Text(verbatim: calculation.kind.title).fixedSize()
-                                    Spacer()
-                                    Text(calculation.createdAt, format: .dateTime.day().month().year()).fixedSize()
-                                }
-                                VStack(alignment: .leading) {
-                                    Text(verbatim: calculation.kind.title)
-                                    Text(calculation.createdAt, format: .dateTime.day().month().year())
-                                }
+                            WrappingTextLabel(text: calculation.title, style: .headline)
+                            AdaptiveValueRow {
+                                WrappingTextLabel(text: calculation.kind.title, style: .footnote, color: UIColor(Color.secondaryText))
+                            } value: {
+                                Text(calculation.createdAt, format: .dateTime.day().month().year())
+                                    .font(.footnote).foregroundStyle(.secondaryText)
                             }
-                            .font(.footnote).foregroundStyle(.secondaryText)
                         }
                     }
                     .swipeActions {
@@ -46,6 +40,8 @@ struct FinanceCalculatorsPage: View {
                         }
                     }
                 }
+            } header: {
+                Text("Gespeichert").foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Rechner")

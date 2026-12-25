@@ -11,6 +11,11 @@ enum RepositoryChoice {
         var all: [String]
         /// Number of all repositories, whatever the query.
         var total: Int
+
+        /// The recent section already offers these choices, including the current checkmark.
+        var remaining: [String] {
+            recent.isEmpty ? all : all.filter { !recent.contains($0) }
+        }
     }
 
     struct Parts: Equatable {
@@ -51,19 +56,7 @@ struct RepositoryChoiceRow: View {
         Button {
             isPickerShown = true
         } label: {
-            LabeledContent {
-                HStack(spacing: 4) {
-                    if isLoading, repositories.isEmpty {
-                        ProgressView().controlSize(.small)
-                    }
-                    Text(valueText).multilineTextAlignment(.trailing)
-                    Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
-                }
-                .foregroundStyle(.secondaryText)
-            } label: {
-                Text("Repository").foregroundStyle(.primary)
-            }
-            .contentShape(Rectangle())
+            FormChoiceLabel(title: String(localized: "Repository"), value: valueText, loading: isLoading && repositories.isEmpty)
         }
         .buttonStyle(.plain)
         .disabled(repositories.isEmpty)
@@ -99,61 +92,69 @@ struct RepositoryPickerSheet: View {
 
     var body: some View {
         let sections = RepositoryChoice.sections(repositories: repositories, recent: recent, query: query)
+        let remaining = sections.remaining
         NavigationStack {
             List {
                 if !sections.recent.isEmpty {
                     Section {
-                        ForEach(sections.recent, id: \.self) { row($0) }
+                        ForEach(sections.recent, id: \.self) { row($0, isRecent: true) }
                     } header: {
                         Text("Zuletzt verwendet").foregroundStyle(.secondaryText)
                     }
                 }
-                if !sections.all.isEmpty {
+                if !remaining.isEmpty {
                     Section {
-                        ForEach(sections.all, id: \.self) { row($0) }
+                        ForEach(remaining, id: \.self) { row($0) }
                     } header: {
-                        Text("Alle Repositories (\(RepositoryChoice.countText(shown: sections.all.count, total: sections.total)))")
-                            .foregroundStyle(.secondaryText)
+                        let count = RepositoryChoice.countText(shown: remaining.count, total: sections.total)
+                        if sections.recent.isEmpty {
+                            Text("Alle Repositories (\(count))").foregroundStyle(.secondaryText)
+                        } else {
+                            Text("Weitere Repositories (\(count))").foregroundStyle(.secondaryText)
+                        }
                     }
                 }
             }
             .overlay {
                 if sections.all.isEmpty { ContentUnavailableView.search(text: query) }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Repository suchen")
+            .adaptiveListSearch(text: $query, prompt: Text("Repository suchen"))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .navigationTitle("Repository wählen")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
             }
         }
-        .presentationDetents([.large])
+        .formSheetPresentation(requiresFullHeight: true)
     }
 
-    private func row(_ repository: String) -> some View {
+    private func row(_ repository: String, isRecent: Bool = false) -> some View {
         let parts = RepositoryChoice.parts(of: repository)
-        return Button {
+        return FormSelectionButton(isSelected: repository == selected, action: {
             onSelect(repository)
             dismiss()
-        } label: {
-            HStack {
+        }) {
+            if isRecent {
+                HStack(spacing: 10) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .foregroundStyle(.secondaryText)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: repository)
+                }
+            } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(parts.name)
+                    WrappingTextLabel(text: parts.name, bold: true)
                     if let owner = parts.owner {
-                        Text(owner).font(.caption).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: owner, style: .caption1, color: UIColor(Color.secondaryText))
                     }
                 }
-                Spacer()
-                if repository == selected { Image(systemName: "checkmark").accessibilityHidden(true) }
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         }
-        .tint(.primary)
         .accessibilityLabel(repository)
-        .accessibilityAddTraits(repository == selected ? .isSelected : [])
     }
 }
 
@@ -174,26 +175,8 @@ struct ProjectChoiceRow: View {
         Button {
             isPickerShown = true
         } label: {
-            LabeledContent {
-                HStack(spacing: 4) {
-                    if projects.isEmpty {
-                        Text("Keine Projekte")
-                    } else if selectedTitles.count == 2 {
-                        ViewThatFits(in: .horizontal) {
-                            Text(ProjectSelection.value(titles: selectedTitles))
-                            Text("\(2) Projekte")
-                        }
-                    } else {
-                        Text(ProjectSelection.value(titles: selectedTitles))
-                    }
-                    Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
-                }
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(.secondaryText)
-            } label: {
-                Text("Projekte").foregroundStyle(.primary)
-            }
-            .contentShape(Rectangle())
+            FormChoiceLabel(title: String(localized: "Projekte"),
+                            value: projects.isEmpty ? String(localized: "Keine Projekte") : ProjectSelection.value(titles: selectedTitles))
         }
         .buttonStyle(.plain)
         .disabled(projects.isEmpty)
@@ -237,22 +220,15 @@ struct ProjectPickerSheet: View {
             List {
                 if query.isEmpty {
                     Section {
-                        Button {
-                            draft = []
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Kein Projekt")
-                                    Text("Das Issue erscheint nur auf GitHub.").font(.caption).foregroundStyle(.secondaryText)
-                                }
-                                Spacer()
-                                if draft.isEmpty { Image(systemName: "checkmark").accessibilityHidden(true) }
+                        FormSelectionButton(isSelected: draft.isEmpty, action: { draft = [] }) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                WrappingTextLabel(text: String(localized: "Kein Projekt"))
+                                WrappingTextLabel(text: String(localized: "Das Issue erscheint nur auf GitHub."),
+                                                  style: .caption1, color: UIColor(Color.secondaryText))
                             }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
                         }
-                        .tint(.primary)
-                        .accessibilityAddTraits(draft.isEmpty ? .isSelected : [])
+                        .accessibilityLabel("Kein Projekt")
+                        .accessibilityValue("Das Issue erscheint nur auf GitHub.")
                     }
                 }
                 if !sections.linked.isEmpty {
@@ -277,44 +253,40 @@ struct ProjectPickerSheet: View {
             .overlay {
                 if sections.linked.isEmpty, sections.others.isEmpty { ContentUnavailableView.search(text: query) }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Projekt suchen")
+            .adaptiveListSearch(text: $query, prompt: Text("Projekt suchen"))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .navigationTitle(draft.isEmpty ? String(localized: "Projekte") : String(localized: "Projekte (\(draft.count))"))
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") {
+                    SheetToolbarButton(.done) {
                         onDone(draft)
                         dismiss()
                     }
                 }
             }
         }
-        .presentationDetents([.large])
+        .formSheetPresentation(requiresFullHeight: true)
     }
 
     private func row(_ project: ProjectInfo) -> some View {
         let isSelected = draft.contains(project.id)
         let stages = GitHubMapping.statusOptions(in: project)
-        return Button {
+        return FormSelectionButton(isSelected: isSelected, action: {
             draft = ProjectSelection.toggled(project.id, in: draft)
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(project.title)
-                    if !stages.isEmpty {
-                        Text("Status: \(stages.joined(separator: ", "))").font(.caption).foregroundStyle(.secondaryText)
-                    }
+        }) {
+            VStack(alignment: .leading, spacing: 2) {
+                WrappingTextLabel(text: project.title, bold: true)
+                if !stages.isEmpty {
+                    WrappingTextLabel(text: String(localized: "Status: \(stages.joined(separator: ", "))"),
+                                      style: .caption1, color: UIColor(Color.secondaryText))
                 }
-                Spacer()
-                if isSelected { Image(systemName: "checkmark").accessibilityHidden(true) }
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         }
-        .tint(.primary)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityLabel(project.title)
+        .accessibilityValue(stages.isEmpty ? "" : String(localized: "Status: \(stages.joined(separator: ", "))"))
     }
 }

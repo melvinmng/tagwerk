@@ -7,6 +7,9 @@ import TagwerkCore
 struct AIPlanBar: View {
     @Environment(AppEnvironment.self) private var environment
     let scope: PlanScope
+    /// Neighbour pages render before the model adopts their date.
+    var displayedDay: PlanDay?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsResult = false
     /// The planning whose suggestions are talked about at once (task E2).
     @State private var discussedBatch: UUID?
@@ -34,27 +37,51 @@ struct AIPlanBar: View {
                 content
             }
             .font(.subheadline)
-            .sheet(isPresented: $showsResult) { PlanResultSheet(scope: scope) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(isPeriodPanel ? 12 : 0)
+            .background(isPeriodPanel ? Color(.secondarySystemGroupedBackground) : .clear,
+                        in: RoundedRectangle(cornerRadius: 16))
+            .sheet(isPresented: $showsResult) { PlanResultSheet(scope: scope).modifier(UITestAppearance()) }
             .sheet(item: Binding(get: { discussedBatch.map(DiscussedBatch.init) }, set: { discussedBatch = $0?.id })) { batch in
-                PlanBatchConversationSheet(batchID: batch.id)
+                PlanBatchConversationSheet(batchID: batch.id).modifier(UITestAppearance())
             }
         }
+    }
+
+    /// The idle period action is its own surface. Only messages and multi-row results need a panel.
+    private var isPeriodPanel: Bool {
+        scope != .day && environment.ai.isSignedIn && (planner.state != .idle || planner.notice != nil || !batches.isEmpty)
+    }
+
+    private var statusLayout: AnyLayout {
+        typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
     }
 
     @ViewBuilder
     private var content: some View {
         if !environment.ai.isSignedIn {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                WrappingTextLabel(text: String(localized: "Mit ChatGPT planen: in Einstellungen › KI anmelden"),
-                                  style: .subheadline, color: UIColor(named: "TextSecondary") ?? .label)
+            Button {
+                environment.openSettings(.ai)
+            } label: {
+                PlanningChoiceLabel(title: String(localized: "Für die KI-Planung anmelden"),
+                                    symbol: "sparkles", ink: .assistantAccent)
             }
+            .buttonStyle(PlanningChoiceStyle(tone: .assistant))
+            .accessibilityLabel("Für die KI-Planung anmelden")
+            .accessibilityHint("Öffnet die KI-Einstellungen.")
+            .accessibilityIdentifier("planning.signIn")
         } else if planner.isPlanning {
-            HStack(spacing: 8) {
-                ProgressView()
-                Text(Self.progressText(scope)).foregroundStyle(.secondaryText)
-                Spacer()
-                Button("Abbrechen") { planner.cancel() }
+            statusLayout {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(Self.progressText(scope)).foregroundStyle(.secondaryText)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button { planner.cancel() } label: {
+                    Text("Abbrechen").frame(minHeight: 44)
+                }
             }
         } else {
             if case .failed(let message) = planner.state {
@@ -105,23 +132,37 @@ struct AIPlanBar: View {
                         .map { $0.estimateMinutes ?? planning.defaultTaskMinutes }
                 }.reduce(0, +)
                 Label("\(moves.count) verschieben · \(CapacityText.duration(relieved)) entlastet", systemImage: "arrow.uturn.right")
-                    .foregroundStyle(.purpleText)
+                    .foregroundStyle(.assistantAccent)
             }
         }
-        HStack {
+        statusLayout {
             if suggestions.isEmpty {
-                Label("Keine Vorschläge", systemImage: "sparkles").foregroundStyle(.secondaryText)
+                Label("Keine Vorschläge", systemImage: "sparkles")
+                    .foregroundStyle(.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Label {
-                    Text(suggestionText)
-                } icon: {
-                    Image(systemName: "sparkles")
+                Button { showsResult = true } label: {
+                    HStack(spacing: 8) {
+                        Label(suggestionText, systemImage: "sparkles")
+                            .fontWeight(.semibold)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(.purpleText)
+                .buttonStyle(.plain)
+                .foregroundStyle(.assistantAccent)
+                .accessibilityLabel(suggestionText)
+                .accessibilityHint("Öffnet das Ergebnis der Planung")
+                .accessibilityIdentifier("planning.results")
             }
-            Spacer()
-            Button("Verwerfen") { Task { await planner.dismissAll(scope: scope) } }
-                .foregroundStyle(.secondaryText)
+            Button {
+                Task { await planner.dismissAll(scope: scope) }
+            } label: {
+                Text("Verwerfen").frame(minHeight: 44)
+            }
+            .foregroundStyle(.secondaryText)
         }
         if unscheduledCount + riskCount > 0 {
             Button {
@@ -132,6 +173,8 @@ struct AIPlanBar: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -142,37 +185,36 @@ struct AIPlanBar: View {
         if suggestions.contains(where: { $0.kind == .dayChange }) {
             Text("„Alle übernehmen“ übernimmt zuerst die längere Arbeitszeit.").font(.caption).foregroundStyle(.secondaryText)
         }
-        HStack(spacing: 10) {
-            if !suggestions.isEmpty {
-                Button {
-                    Task { await planner.acceptAll(scope: scope) }
-                } label: {
-                    Label("Alle übernehmen (\(suggestions.count))", systemImage: "sparkles")
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.purple)
+        if !suggestions.isEmpty {
+            Button {
+                Task { await planner.acceptAll(scope: scope) }
+            } label: {
+                Label("Alle übernehmen (\(suggestions.count))", systemImage: "checkmark")
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .primaryFormAction()
+            ActionGridLayout {
                 Button("Neu planen") { start() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(PlanningChoiceStyle())
                 if let batch = batches.max(by: { $0.createdAt < $1.createdAt }) {
                     Button("Alle Vorschläge besprechen") { discussedBatch = batch.id }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(PlanningChoiceStyle(tone: .assistant))
                 }
-            } else if retry {
-                Button("Erneut versuchen") { Task { await planner.retry() } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.purple)
-            } else {
-                Button {
-                    start()
-                } label: {
-                    Label(DayPanelText.planTitle(scope: scope, day: planning.anchor, today: planning.today,
-                                                 leftCount: planning.leftovers(on: planning.anchor).count,
-                                                 calendar: planning.calendar),
-                          systemImage: "sparkles")
-                }
-                .buttonStyle(.bordered)
-                .tint(.purple)
             }
+        } else if retry {
+            Button("Erneut versuchen") { Task { await planner.retry() } }
+                .buttonStyle(.borderedProminent)
+        } else {
+            let day = displayedDay ?? planning.anchor
+            let title = DayPanelText.planTitle(scope: scope, day: day, today: planning.today,
+                                               leftCount: planning.leftovers(on: day).count,
+                                               calendar: planning.calendar)
+            Button(action: start) {
+                PlanningChoiceLabel(title: title, symbol: "sparkles", ink: .assistantAccent)
+            }
+            .buttonStyle(PlanningChoiceStyle(tone: .assistant))
+            .accessibilityLabel(title)
+            .accessibilityIdentifier("planning.assistant.\(scope.rawValue)")
         }
     }
 
@@ -203,11 +245,11 @@ struct AIPlanBar: View {
     }
 
     /// The button that starts planning: a whole sentence per scope, so that translations can inflect it.
-    static func planTitle(_ scope: PlanScope) -> String {
+    nonisolated static func planTitle(_ scope: PlanScope) -> String {
         switch scope {
         case .day: String(localized: "Mit KI planen")
-        case .week: String(localized: "Woche planen")
-        case .month: String(localized: "Monat planen")
+        case .week: String(localized: "Woche mit KI planen")
+        case .month: String(localized: "Monat mit KI planen")
         }
     }
 
@@ -238,45 +280,47 @@ struct PlanResultSheet: View {
             List {
                 let suggestions = batches.flatMap(\.suggestions)
                 if !suggestions.isEmpty {
-                    Section("Vorschläge") {
+                    Section {
                         ForEach(suggestions) { suggestion in
                             SuggestionRow(suggestion: suggestion, onOpen: { path.append(suggestion) }, reasonLines: 3)
                                 .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
                         }
+                    } header: {
+                        Text("Vorschläge").foregroundStyle(.secondaryText)
                     }
                 }
                 let unscheduled = batches.flatMap(\.unscheduled)
                 if !unscheduled.isEmpty {
-                    Section("Nicht eingeplant") {
+                    Section {
                         ForEach(unscheduled, id: \.taskKey) { entry in
-                            Button { open(entry) } label: { UnscheduledRow(entry: entry) }
-                                .buttonStyle(.plain)
+                            UnscheduledRow(entry: entry) { editing = $0 }
                         }
+                    } header: {
+                        Text("Nicht eingeplant").foregroundStyle(.secondaryText)
                     }
                 }
                 let risks = batches.flatMap(\.risks)
                 if !risks.isEmpty {
-                    Section("Risiken") {
+                    Section {
                         ForEach(risks, id: \.self) { risk in
                             Label(risk, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
                         }
+                    } header: {
+                        Text("Risiken").foregroundStyle(.secondaryText)
                     }
                 }
             }
             .navigationTitle("Ergebnis der Planung")
+            .opaqueNavigationBar()
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: PlanSuggestion.self) { suggestion in
                 SuggestionDetail(suggestion: suggestion, onDone: { path.removeAll() })
             }
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
         }
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }
-    }
-
-    private func open(_ entry: UnscheduledTask) {
-        editing = environment.planning.taskList.items.first { $0.id.key == entry.taskKey }
     }
 }
 
@@ -284,19 +328,32 @@ struct PlanResultSheet: View {
 struct UnscheduledRow: View {
     @Environment(AppEnvironment.self) private var environment
     let entry: UnscheduledTask
+    var onOpen: ((TaskItem) -> Void)? = nil
 
     var body: some View {
+        if let onOpen, let task = environment.planning.taskList.items.first(where: { $0.id.key == entry.taskKey }) {
+            Button { onOpen(task) } label: { content(opensTask: true) }
+                .buttonStyle(.plain)
+        } else {
+            content(opensTask: false)
+        }
+    }
+
+    private func content(opensTask: Bool) -> some View {
         let facts = environment.planning.facts(for: entry)
-        HStack {
+        return HStack {
             VStack(alignment: .leading, spacing: 3) {
                 WrappingTextLabel(text: entry.title, style: .headline)
                 let details = [facts.priority?.text, facts.moveTarget?.text, facts.due?.text, facts.effort].compactMap { $0 }
                 if !details.isEmpty {
-                    WrappingTextLabel(text: details.joined(separator: " · "), style: .caption1)
+                    WrappingTextLabel(text: details.joined(separator: " · "), style: .subheadline)
                 }
-                WrappingTextLabel(text: entry.reason, style: .caption1, color: UIColor(named: "TextSecondary") ?? .label)
+                WrappingTextLabel(text: entry.reason, style: .subheadline, color: UIColor(Color.secondaryText))
             }
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if opensTask {
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText).accessibilityHidden(true)
+            }
         }
         .contentShape(Rectangle())
     }
@@ -358,6 +415,29 @@ enum SuggestionText {
         return planning.suggestionBatches.contains { $0.suggestions.contains { $0.id == change } }
     }
 
+    /// Lists group suggestions by day. The result sheet mixes days, so it needs the date as well as the actual slot.
+    static func placement(_ suggestion: PlanSuggestion, includeDay: Bool, calendar: Calendar, locale: Locale = .current) -> String? {
+        guard suggestion.kind == .block || suggestion.kind == .assignment else { return nil }
+        var parts: [String] = []
+        if includeDay {
+            let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+                .weekday(.abbreviated).day().month(.abbreviated)
+            parts.append(suggestion.day.startDate(in: calendar).formatted(style))
+        }
+        if let times = times(suggestion, calendar: calendar, locale: locale) {
+            parts.append("\(times.from)–\(times.to)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private static func times(_ suggestion: PlanSuggestion, calendar: Calendar, locale: Locale = .current) -> (from: String, to: String)? {
+        guard let start = suggestion.startMinutes else { return nil }
+        let end = suggestion.kind == .dayChange ? suggestion.endMinutes : suggestion.minutes.map { start + $0 }
+        guard let end else { return nil }
+        return (DateText.time(minutes: start, calendar: calendar, locale: locale),
+                DateText.time(minutes: end == 24 * 60 ? 0 : end, calendar: calendar, locale: locale))
+    }
+
     /// Head line of the sheet: "Vorschlag · Mi 18. Nov. · 18:00 bis 18:45", "von Mi 18. nach Fr 20.".
     static func sheetWhen(_ suggestion: PlanSuggestion, calendar: Calendar) -> String {
         let date = suggestion.day.startDate(in: calendar).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
@@ -367,19 +447,9 @@ enum SuggestionText {
             guard let from = suggestion.fromDay else { return String(localized: "nach \(to)") }
             let origin = SuggestionFacts.weekdayDay(from, calendar: calendar)
             return String(localized: "von \(origin) nach \(to)")
-        case .dayChange:
-            guard let start = suggestion.startMinutes, let end = suggestion.endMinutes else {
-                return String(localized: "Vorschlag · \(date)")
-            }
-            let from = DateText.time(minutes: start, calendar: calendar), to = DateText.time(minutes: end, calendar: calendar)
-            return String(localized: "Vorschlag · \(date) · \(from) bis \(to)")
-        case .block, .assignment:
-            guard let start = suggestion.startMinutes, let minutes = suggestion.minutes else {
-                return String(localized: "Vorschlag · \(date)")
-            }
-            let from = DateText.time(minutes: start, calendar: calendar)
-            let to = DateText.time(minutes: start + minutes, calendar: calendar)
-            return String(localized: "Vorschlag · \(date) · \(from) bis \(to)")
+        case .dayChange, .block, .assignment:
+            guard let times = times(suggestion, calendar: calendar) else { return String(localized: "Vorschlag · \(date)") }
+            return String(localized: "Vorschlag · \(date) · \(times.from) bis \(times.to)")
         }
     }
 

@@ -102,7 +102,7 @@ struct DrawingCanvasView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") {
+                        SheetToolbarButton(.cancel) {
                             if model.hasChanges { isConfirmingDiscard = true } else { onCancel() }
                         }
                     }
@@ -113,7 +113,7 @@ struct DrawingCanvasView: View {
                             .disabled(!model.canRedo).accessibilityLabel("Wiederholen")
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Fertig") { onDone(model.canvas.drawing) }
+                        SheetToolbarButton(.done) { onDone(model.canvas.drawing) }
                             .accessibilityIdentifier(AccessibilityID.NoteEditor.drawingDone)
                     }
                 }

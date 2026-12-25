@@ -11,6 +11,20 @@ struct WrappingTextLabel: UIViewRepresentable {
     var compact = false
     var bold = false
     var lineLimit = 0
+    var alignment: NSTextAlignment = .natural
+    var richText: AttributedString?
+    var digitWeight: UIFont.Weight?
+    var spokenText: String?
+
+    /// Preserve emphasized phrases, including their translated position, when a paragraph wraps.
+    static func paragraph(_ resource: LocalizedStringResource) -> Self {
+        let paragraph = AttributedString(localized: resource)
+        return Self(text: String(paragraph.characters), richText: paragraph)
+    }
+
+    static func footnote(_ text: LocalizedStringResource) -> Self {
+        Self(text: String(localized: text), style: .footnote, color: UIColor(Color.secondaryText))
+    }
 
     func makeUIView(context: Context) -> UILabel {
         let label = UILabel()
@@ -20,21 +34,39 @@ struct WrappingTextLabel: UIViewRepresentable {
 
     func updateUIView(_ label: UILabel, context: Context) {
         label.numberOfLines = lineLimit
+        label.textAlignment = alignment
         label.lineBreakMode = lineLimit == 0 ? .byWordWrapping : .byTruncatingTail
         label.text = text
         label.textColor = color
         label.accessibilityIdentifier = identifier
-        // The UI test override lives in SwiftUI's environment. UIKit normally inherits the system size.
-        if let size = UITestMode.dynamicTypeSize {
-            let category = UIContentSizeCategory(size)
+        label.accessibilityLabel = spokenText
+        // The host can override the system size for just this view, including in an extension.
+        let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
+        if label.traitCollection.preferredContentSizeCategory != category {
             label.traitOverrides.preferredContentSizeCategory = category
-            label.font = .preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+            label.font = font(compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
         } else {
-            label.font = .preferredFont(forTextStyle: style, compatibleWith: label.traitCollection)
+            label.font = font(compatibleWith: label.traitCollection)
         }
-        if bold, let descriptor = label.font.fontDescriptor.withSymbolicTraits(.traitBold) {
-            label.font = UIFont(descriptor: descriptor, size: 0)
+        guard let descriptor = label.font.fontDescriptor.withSymbolicTraits(.traitBold) else { return }
+        let emphasis = UIFont(descriptor: descriptor, size: 0)
+        if bold { label.font = emphasis }
+        if var paragraph = richText {
+            paragraph.uiKit.font = label.font
+            for run in paragraph.runs where run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
+                paragraph[run.range].uiKit.font = emphasis
+            }
+            label.attributedText = NSAttributedString(paragraph)
         }
+    }
+
+    /// Keep the text style's scaling curve when using tabular figures for times and amounts.
+    func font(compatibleWith traits: UITraitCollection) -> UIFont {
+        guard let digitWeight else { return .preferredFont(forTextStyle: style, compatibleWith: traits) }
+        let standard = UITraitCollection(preferredContentSizeCategory: .large)
+        let size = UIFont.preferredFont(forTextStyle: style, compatibleWith: standard).pointSize
+        let digits = UIFont.monospacedDigitSystemFont(ofSize: size, weight: digitWeight)
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: digits, compatibleWith: traits)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {

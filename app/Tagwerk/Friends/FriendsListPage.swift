@@ -7,6 +7,7 @@ import UIKit
 struct FriendsListPage: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var suggestions: [FriendEventSuggestion] = []
     @State private var displayedScope: FriendCalendarSuggestions.Scope?
     @State private var showsSuggestions = false
@@ -39,6 +40,8 @@ struct FriendsListPage: View {
             }
         }
         .navigationTitle("Freunde")
+        .opaqueNavigationBar()
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -56,6 +59,7 @@ struct FriendsListPage: View {
             ContactSearchSheet(onFinish: finishPicking) {
                 ContactPickerView(onFinish: finishPicking)
             }
+            .modifier(UITestAppearance())
         }
         .sheet(isPresented: $showsAddSheet) {
             FriendAddSheet(onSave: { given, family, circle in
@@ -65,6 +69,7 @@ struct FriendsListPage: View {
         }
         .sheet(item: $contactTarget) { target in
             FriendContactSheet(friendID: target.id, today: environment.friends.today)
+                .modifier(UITestAppearance())
         }
         .sheet(item: $importDraft) { draft in
             FriendImportSheet(picked: draft.picked, onConfirm: { circle in confirmImport(draft, circle: circle) },
@@ -83,15 +88,15 @@ struct FriendsListPage: View {
                     ForEach(showsAllNow ? sections.now : model.visibleNow) { row($0, model: model) }
                     if !showsAllNow, model.hiddenNowCount > 0 {
                         Button { withAnimation { showsAllNow = true } } label: {
-                            Text(model.hiddenNowCount == 1 ? String(localized: "1 weitere zeigen")
-                                 : String(localized: "\(model.hiddenNowCount) weitere zeigen"))
-                                .font(.body)
-                                .fixedSize(horizontal: false, vertical: true)
+                            let count = model.hiddenNowCount
+                            let label = count == 1 ? String(localized: "1 weitere Person zeigen")
+                                : String(localized: "\(count) weitere Personen zeigen")
+                            FormActionLabel(verbatim: label, systemImage: "chevron.down")
                         }
                         .accessibilityIdentifier(AccessibilityID.Friends.showMore)
                     }
                 } header: {
-                    Text("Jetzt melden").foregroundStyle(.secondaryText)
+                    sectionHeading("Jetzt melden")
                 }
             }
             section("Bald", sections.soon, model: model)
@@ -126,17 +131,24 @@ struct FriendsListPage: View {
                 friends.first { $0.id == suggestion.friendID }?.displayName
             }
             Section {
+                let reviewTitle = String(localized: "Treffen prüfen · \(suggestions.count)")
                 Button { showsSuggestions.toggle() } label: {
-                    HStack {
+                    HStack(spacing: 10) {
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "calendar").foregroundStyle(.tint).accessibilityHidden(true)
+                        }
                         VStack(alignment: .leading, spacing: 4) {
-                            Label("Treffen prüfen · \(suggestions.count)", systemImage: "calendar")
+                            WrappingTextLabel(text: reviewTitle, style: .headline)
                             if !showsSuggestions && !names.isEmpty {
-                                Text(names.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondaryText)
+                                WrappingTextLabel(text: names.joined(separator: " · "), style: .subheadline,
+                                                  color: UIColor(Color.secondaryText))
                             }
                         }
-                        Spacer()
                         Image(systemName: showsSuggestions ? "chevron.up" : "chevron.down")
+                            .font(.caption.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
                     }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("friends.reviewMeetings")
                 .accessibilityValue(showsSuggestions ? Text("Geöffnet") : Text("Geschlossen"))
@@ -156,7 +168,7 @@ struct FriendsListPage: View {
                         .listRowSeparator(.hidden)
                 }
             } header: {
-                Text("Aus deinem Kalender").foregroundStyle(.secondaryText)
+                sectionHeading("Aus deinem Kalender")
             }
         }
     }
@@ -202,12 +214,17 @@ struct FriendsListPage: View {
         }
     }
 
-    @ViewBuilder private func section(_ title: LocalizedStringKey, _ entries: [FriendLampEntry], model: FriendsModel) -> some View {
+    private func sectionHeading(_ title: LocalizedStringResource) -> some View {
+        WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private func section(_ title: LocalizedStringResource, _ entries: [FriendLampEntry], model: FriendsModel) -> some View {
         if !entries.isEmpty {
             Section {
                 ForEach(entries) { row($0, model: model) }
             } header: {
-                Text(title).foregroundStyle(.secondaryText)
+                sectionHeading(title)
             }
         }
     }

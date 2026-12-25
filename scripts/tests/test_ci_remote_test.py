@@ -354,6 +354,22 @@ class FlowFixture(GitFixture):
 
 
 class FlowTests(FlowFixture):
+    def test_waitBudgetCoversFullShardsAndHonorsExplicitTimeouts(self):
+        for args, minutes in [(["--full"], 300), (["--full", "--timeout", "45"], 45),
+                              (["ShortUITests"], 150), (["--attach", "77"], 150)]:
+            with self.subTest(args=args), mock.patch.object(remote, "wait_and_print", return_value=remote.EXIT_PASSED) as wait:
+                status, output = self.run_main(*args)
+                self.assertEqual(status, remote.EXIT_PASSED, output)
+                wait.assert_called_once()
+                self.assertEqual(wait.call_args.args[1], minutes)
+
+    def test_screenshotsRequestUsesTheManualWorkflow(self):
+        code, output = self.run_main("--full", "--screenshots", "--no-wait")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        dispatch = next(call for call in self.read_state()["calls"] if call[:2] == ["workflow", "run"])
+        self.assertIn("screenshots=true", dispatch)
+        self.assertEqual(self.run_main("ShortUITests", "--screenshots", "--where", "local")[0], remote.EXIT_USAGE)
+
     def test_aPassingSelectionRun_dispatchesWithTheTokenAndPrintsTheResult(self):
         (Path(self.directory.name) / "out").mkdir()
         state = self.read_state()
@@ -364,6 +380,7 @@ class FlowTests(FlowFixture):
         state = self.read_state()
         dispatch = next(call for call in state["calls"] if call[:2] == ["workflow", "run"])
         self.assertIn("selection=ShortUITests", dispatch)
+        self.assertNotIn("screenshots=true", dispatch)
         self.assertIn("repeat=4", dispatch)
         self.assertIn("fast=auto", dispatch)
         self.assertIn(f"token={state['token']}", dispatch)

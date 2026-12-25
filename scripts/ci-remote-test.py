@@ -9,16 +9,17 @@ prints the result of every job, the report of a repetition series and the failed
 
 Usage:
   scripts/ci-remote-test.py [options] Class[/testMethod] ...     run a selection of UI tests (several entries are fine)
-  scripts/ci-remote-test.py [options] --full                     run the full UI test set (about an hour per shard)
+  scripts/ci-remote-test.py [options] --full                     run the full UI test set across four shards
   scripts/ci-remote-test.py --attach RUN_ID                      wait for a run that was started before, then print the result
 
 Options:
   --repeat N           repeat the selection N times, spread over up to 4 macOS jobs, no retry (default 1)
   --collect            audit collect mode for the repetitions: the audits do not fail, the report lists the findings
   --collect-all        like --collect and also the findings that the allowlist accepts (for allowlist maintenance)
+  --screenshots        save demo screens of layout audits as layout-screens-* artifacts on GitHub (two days)
   --fast yes|no|auto   run the fast job (package and app unit tests) as well; auto: no for a selection, yes for --full
   --no-wait            dispatch, print the run id and the URL, do not wait (continue with --attach RUN_ID)
-  --timeout MINUTES    longest wait for the run to finish (default 150)
+  --timeout MINUTES    longest wait for the run to finish (default 300 with --full, otherwise 150)
   --out DIR            folder for the downloaded report (default: a new folder below the temporary folder)
   --dry-run            check everything and print the dispatch command, start nothing
   --allow-dirty        do not warn about uncommitted changes (they are not part of a run in any case)
@@ -501,9 +502,10 @@ def build_parser():
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--collect", action="store_true")
     parser.add_argument("--collect-all", action="store_true")
+    parser.add_argument("--screenshots", action="store_true")
     parser.add_argument("--fast", choices=["yes", "no", "auto"], default="auto")
     parser.add_argument("--no-wait", action="store_true")
-    parser.add_argument("--timeout", type=int, default=150)
+    parser.add_argument("--timeout", type=int, help="Minutes to wait (default 300 with --full, otherwise 150)")
     parser.add_argument("--out")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--allow-dirty", action="store_true")
@@ -537,6 +539,8 @@ def run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir
     """The GitHub path: dispatch, find the run, wait, print the result. Returns the exit code."""
     token = new_token()
     fields = dispatch_arguments(selection, arguments.repeat, arguments.fast, collect, token)
+    if arguments.screenshots:
+        fields["screenshots"] = "true"
     print(f"Branch {branch} at {head_sha[:10]}: {plan.get('reason', '')}")
     if arguments.dry_run:
         print("Dry run, dispatching: gh workflow run", WORKFLOW_FILE, "--ref", branch, *[f"-f {name}={value!r}" for name, value in fields.items()])
@@ -589,6 +593,9 @@ def decide_where(arguments, selection, plan, settings, override, branch_note=Non
 
 def main(argv):
     arguments = build_parser().parse_args(argv)
+    if arguments.timeout is None:
+        # A complete UI shard can use up to 250 minutes after waiting for a runner.
+        arguments.timeout = 300 if arguments.full else 150
     out_dir = Path(arguments.out) if arguments.out else Path(tempfile.mkdtemp(prefix="tagwerk-ci-"))
 
     if arguments.attach:
@@ -597,6 +604,11 @@ def main(argv):
     if arguments.where not in ("auto", "github", "local"):
         print(f"TAGWERK_CI_WHERE={arguments.where!r} is not valid (auto, github or local).", file=sys.stderr)
         return EXIT_USAGE
+    if arguments.screenshots:
+        if arguments.where == "local":
+            print("--screenshots requires GitHub Actions.", file=sys.stderr)
+            return EXIT_USAGE
+        arguments.where = "github"
     selection = normalize_selection(arguments.tests)
     explain_only = arguments.explain and not selection and not arguments.full
     if bool(selection) == arguments.full and not explain_only:

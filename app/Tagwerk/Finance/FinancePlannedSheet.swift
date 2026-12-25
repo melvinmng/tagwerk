@@ -20,26 +20,33 @@ struct FinancePlannedSheet: View {
         let model = environment.finance
         NavigationStack {
             Form {
-                TextField("Titel", text: $draft.title).accessibilityIdentifier("financePlanned.title")
-                Picker("Art", selection: $draft.direction) {
-                    Text("Einnahme").tag(FinanceItemDirection.income)
-                    Text("Ausgabe").tag(FinanceItemDirection.expense)
-                }
-                MoneyField(title: Text("Betrag"), text: $amount, identifier: "financePlanned.amount")
-                DatePicker("Datum", selection: $date, displayedComponents: .date)
-                Toggle("In Prognose einbeziehen", isOn: $draft.isIncluded)
-                if !draft.isIncluded {
-                    Text("Nicht berücksichtigt").foregroundStyle(.secondaryText)
-                } else if let cents = MoneyField.cents(from: amount, allowsNegative: false), cents > 0 {
-                    let sign = draft.direction == .expense ? "−" : "+"
-                    LabeledContent {
-                        Text(verbatim: sign + FinanceText.amount(cents)).bold().monospacedDigit()
-                    } label: {
-                        Text(date, style: .date)
+                Section {
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier("financePlanned.title")
+                    FormChoiceRow(title: "Art", selection: $draft.direction, options: [.income, .expense]) {
+                        $0 == .income ? String(localized: "Einnahme") : String(localized: "Ausgabe")
                     }
-                    .listRowBackground(Color.accentColor.opacity(0.10))
+                    MoneyField(title: Text("Betrag"), text: $amount, identifier: "financePlanned.amount")
+                    DatePicker("Datum", selection: $date, displayedComponents: .date)
                 }
-                TextField("Notiz", text: $draft.note, axis: .vertical)
+                Section {
+                    Toggle("In Prognose einbeziehen", isOn: $draft.isIncluded)
+                    if !draft.isIncluded {
+                        Text("Nicht berücksichtigt").foregroundStyle(.secondaryText)
+                    } else if let cents = MoneyField.cents(from: amount, allowsNegative: false), cents > 0 {
+                        let sign = draft.direction == .expense ? "−" : "+"
+                        AdaptiveValueRow {
+                            Text(date, style: .date)
+                        } value: {
+                            Text(verbatim: sign + FinanceText.amount(cents)).bold().monospacedDigit()
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("financePlanned.summary")
+                        .listRowBackground(Color.accentColor.opacity(0.10))
+                    }
+                }
+                Section {
+                    TextField(form: "Notiz", text: $draft.note, axis: .vertical)
+                }
             }
             .environment(\.calendar, model.calendar)
             .scrollDismissesKeyboard(.interactively)

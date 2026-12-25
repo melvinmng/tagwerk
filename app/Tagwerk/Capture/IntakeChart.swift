@@ -9,6 +9,7 @@ struct IntakeChart: View {
     let period: TrendPeriod
     let calendar: Calendar
     let summary: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private func date(_ day: PlanDay) -> Date { day.startDate(in: calendar) }
     private var unit: Calendar.Component { period == .year ? .month : .day }
@@ -35,19 +36,34 @@ struct IntakeChart: View {
                 }
             }
         }
-        .chartForegroundStyleScale([Kind.eaten: Color.green, Kind.over: Color.orange, Kind.budget: Color.secondary])
+        .chartForegroundStyleScale([Kind.eaten: Color.green, Kind.over: Color.orange, Kind.budget: Color.secondaryText])
         .chartXAxis {
             switch period {
-            case .week: AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.short)) }
-            case .month: AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.day().month(.defaultDigits))
-            }
-            case .year: AxisMarks(values: .stride(by: .month, count: 2)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) }
+            case .week:
+                AxisMarks(values: .stride(by: .day)) { _ in
+                    AxisValueLabel(format: .dateTime.weekday(.short), collisionResolution: .greedy(minimumSpacing: 5))
+                        .foregroundStyle(Color.secondaryText)
+                }
+            case .month:
+                AxisMarks(values: .stride(by: .day, count: 7)) { _ in
+                    AxisGridLine()
+                    AxisValueLabel(format: .dateTime.day().month(.defaultDigits), collisionResolution: .greedy(minimumSpacing: 5))
+                        .foregroundStyle(Color.secondaryText)
+                }
+            case .year:
+                AxisMarks(values: .stride(by: .month, count: 2)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.abbreviated), collisionResolution: .greedy(minimumSpacing: 5))
+                        .foregroundStyle(Color.secondaryText)
+                }
             }
         }
+        .readableValueAxis()
         .environment(\.calendar, calendar)
-        .frame(height: 180)
+        .chartWithLegend(plotHeight: typeSize.isAccessibilitySize ? 208 : 156) {
+            ChartLegendEntry(Kind.eaten, mark: .bar(.green))
+            ChartLegendEntry(Kind.over, mark: .bar(.orange))
+            ChartLegendEntry(Kind.budget, mark: .dashedLine)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Kalorien")
         .accessibilityValue(summary)

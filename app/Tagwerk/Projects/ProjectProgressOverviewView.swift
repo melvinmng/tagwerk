@@ -37,13 +37,19 @@ struct ProjectProgressOverviewView: View {
                 emptyState
             } else {
                 Section {
-                    Picker("Quelle", selection: $filter) {
-                        ForEach(ProjectSourceFilter.allCases) { Text($0.title).tag($0) }
+                    if typeSize.isAccessibilitySize {
+                        FormChoiceRow(title: "Quelle", selection: $filter, options: ProjectSourceFilter.allCases,
+                                      name: { String(localized: $0.title) })
+                            .accessibilityIdentifier(AccessibilityID.ProjectProgress.sourceFilter)
+                    } else {
+                        Picker("Quelle", selection: $filter) {
+                            ForEach(ProjectSourceFilter.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier(AccessibilityID.ProjectProgress.sourceFilter)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier(AccessibilityID.ProjectProgress.sourceFilter)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
                 }
                 if rows.contains(where: { $0.summary != nil }) { headerSection(rows) }
                 rowSection(title: "Zuletzt bewegt", rows: sorted(rows.filter { isActive($0) }))
@@ -56,6 +62,8 @@ struct ProjectProgressOverviewView: View {
             }
         }
         .navigationTitle("Projektfortschritt")
+        .navigationBarTitleDisplayMode(typeSize >= .xxLarge ? .inline : .automatic)
+        .toolbarBackground(.visible, for: .navigationBar)
         .refreshable { await store.loadAll(force: true) }
         .task { await store.loadAll() }
     }
@@ -90,25 +98,13 @@ struct ProjectProgressOverviewView: View {
         let counts = ProjectProgress.counts(facts: loaded, since: since, until: now.addingTimeInterval(1))
         let resting = rows.filter { $0.summary.map { ProjectProgressTexts.isResting($0.trend) } ?? false }.count
         return Section {
-            HStack(alignment: .top, spacing: 12) {
-                figure(counts.completed, "Erledigt (7 Tage)")
-                figure(counts.created, "Neu (7 Tage)")
-                figure(resting, "Ruhend")
-            }
-            .accessibilityElement(children: .combine)
+            ProjectFigures(completed: counts.completed, created: counts.created, resting: resting)
+                .accessibilityElement(children: .combine)
         }
-    }
-
-    private func figure(_ value: Int, _ title: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(value)").font(.title2.weight(.semibold)).monospacedDigit()
-            Text(title).font(.caption).foregroundStyle(.secondaryText)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
-    private func rowSection(title: LocalizedStringKey, rows: [Row]) -> some View {
+    private func rowSection(title: LocalizedStringResource, rows: [Row]) -> some View {
         if !rows.isEmpty {
             Section {
                 ForEach(rows) { row in
@@ -124,17 +120,16 @@ struct ProjectProgressOverviewView: View {
     private func rowLabel(_ row: Row) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(row.reference.title).font(.body.weight(.semibold))
-            Label(ProjectProgressTexts.sourceLabel(row.reference.kind), systemImage: ProjectProgressTexts.sourceSymbol(row.reference.kind))
-                .font(.caption).foregroundStyle(.secondaryText)
+            let source = ProjectProgressTexts.sourceLabel(row.reference.kind)
+            if source != row.reference.title {
+                ProjectIndicator(title: source, symbol: ProjectProgressTexts.sourceSymbol(row.reference.kind), style: .caption1)
+            }
             if let summary = row.summary {
                 Text(ProjectProgressTexts.countsText(summary)).font(.subheadline)
                 ProgressView(value: summary.completedShare).accessibilityHidden(true)
-                HStack {
-                    Label(ProjectProgressTexts.trendText(summary.trend), systemImage: ProjectProgressTexts.trendSymbol(summary.trend))
-                        .font(.subheadline)
-                        .foregroundStyle(ProjectProgressTexts.isResting(summary.trend) ? Color.orangeText : Color.primary)
-                    if !typeSize.isAccessibilitySize { Spacer() }
-                }
+                ProjectIndicator(title: ProjectProgressTexts.trendText(summary.trend),
+                                 symbol: ProjectProgressTexts.trendSymbol(summary.trend),
+                                 color: ProjectProgressTexts.isResting(summary.trend) ? .orangeText : .primary)
                 Text(ProjectProgressTexts.movementText(summary.lastMovement, now: now, calendar: calendar))
                     .font(.caption).foregroundStyle(.secondaryText)
                 if case .failed(let failure, _) = row.state {
@@ -196,9 +191,10 @@ struct ProjectProgressOverviewView: View {
 /// The title of a section of the project progress in the primary text colour: the grey of the system header only nearly reaches the
 /// contrast the audit asks for.
 struct ProgressSectionHeader: View {
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
 
     var body: some View {
-        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).textCase(nil)
+        WrappingTextLabel(text: String(localized: title), style: .subheadline, bold: true)
+            .accessibilityAddTraits(.isHeader)
     }
 }

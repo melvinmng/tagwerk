@@ -11,6 +11,17 @@ struct TableEditorModelTests {
         return TableEditorModel(table: MarkdownTable(header: header, rows: Array(body)))
     }
 
+    @Test func lineBreakAdvancesOnceWithoutChangingTheCell() {
+        let model = model()
+        model.editCell("H\n1", row: 0, column: 0)
+        model.advance(from: 0, column: 0)
+        #expect(model.focus == (0, 1))
+        #expect(model.text(row: 0, column: 0) == "H1")
+        model.editCell("price\nper\r\nunit", row: 0, column: 1)
+        #expect(model.text(row: 0, column: 1) == "price per unit")
+        #expect(model.focus == (0, 1))
+    }
+
     @Test func advance_movesThroughCellsAndAddsRow() {
         let model = model(columns: 2, rows: 1)
         #expect(model.focus == (0, 0))
@@ -25,6 +36,52 @@ struct TableEditorModelTests {
         model.advance()
         #expect(model.focus == (2, 0))
         #expect(model.table.rows.count == 2 && model.table.rows[1] == ["", ""])
+    }
+
+    @Test func rowUndoRestoresTheCursorAndPreservesLaterEdits() {
+        let model = model()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.focus = (1, 1)
+        model.deleteRow(undo: undo)
+        #expect(model.table.rows == [["r2c1", "r2c2"]])
+        model.setText("Edited", row: 1, column: 0)
+        model.addRow()
+        undo.perform()
+        #expect(model.table.rows == [["r1c1", "r1c2"], ["Edited", "r2c2"], ["", ""]])
+        #expect(model.focus == (1, 1))
+    }
+
+    @Test func columnUndoRestoresAlignmentAndLeavesAppendedRowsIntact() {
+        let model = model()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.focus = (1, 0)
+        model.setAlignment(.right)
+        model.deleteColumn(undo: undo)
+        #expect(model.table.header == ["H2"])
+        model.addRow()
+        model.setText("New", row: 3, column: 0)
+        undo.perform()
+        #expect(model.table.header == ["H1", "H2"])
+        #expect(model.alignmentOfFocusedColumn == .right)
+        #expect(model.table.rows == [["r1c1", "r1c2"], ["r2c1", "r2c2"], ["", "New"]])
+        #expect(model.focus == (1, 0))
+    }
+
+    @Test func tableUndoIsScopedToTheCurrentStructureAndSheet() {
+        let model = model()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.deleteColumn(undo: undo)
+        #expect(undo.notice != nil)
+        model.addColumn()
+        #expect(undo.notice == nil)
+        model.deleteColumn(undo: undo)
+        model.finishRemoval()
+        #expect(undo.notice == nil)
+        model.focus = (1, 0)
+        model.deleteRow(undo: undo)
+        undo.showDeletion("Other") {}
+        model.finishRemoval()
+        #expect(undo.notice?.title == "Other")
     }
 
     @Test func canDeleteRow_falseOnHeader() {
@@ -101,5 +158,11 @@ struct TableEditorModelTests {
         #expect(TableEditorSheet.columnWidth(columns: 3, available: 392) == 120)
         #expect(TableEditorSheet.columnWidth(columns: 8, available: 392) == TableEditorSheet.minimumColumnWidth)
         #expect(TableEditorSheet.columnWidth(columns: 1, available: 0) == TableEditorSheet.minimumColumnWidth)
+    }
+
+    @Test func largeTextColumnWidth_growsUpToOneCompleteColumn() {
+        #expect(TableEditorSheet.columnWidth(columns: 3, available: 392, scaledMinimum: 180) == 180)
+        #expect(TableEditorSheet.columnWidth(columns: 8, available: 320, scaledMinimum: 400) == 288)
+        #expect(TableEditorSheet.columnWidth(columns: 8, available: 320, scaledMinimum: 72) == 96)
     }
 }

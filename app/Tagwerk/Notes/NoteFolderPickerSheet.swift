@@ -46,17 +46,22 @@ struct NoteFolderPickerSheet: View {
                         reason: reason(node.id, infos: infos))
                 }
             }
-            .searchable(text: $query, prompt: "Ordner oder Pfad")
             .overlay {
                 if !search.isEmpty && matches.isEmpty && !root.localizedStandardContains(search) {
                     ContentUnavailableView.search(text: search)
                 }
             }
+            .adaptiveListSearch(text: $query, prompt: Text("Ordner oder Pfad"))
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .opaqueNavigationBar()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
+                }
+            }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation(requiresFullHeight: nodes.count > 5)
     }
 
     static func path(_ folder: NoteFolderInfo, in folders: [UUID: NoteFolderInfo]) -> String {
@@ -98,13 +103,19 @@ struct NoteFolderPickerSheet: View {
                     if let reason { Text(reason).font(.footnote) }
                 }
                 Spacer()
-                if id == currentFolderID { Image(systemName: "checkmark").foregroundStyle(.secondaryText) }
+                if id == currentFolderID {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.leading, CGFloat(depth - 1) * 18)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(reason == nil ? Color.primary : Color.secondaryText)
+        .accessibilityAddTraits(id == currentFolderID ? .isSelected : [])
         .disabled(reason != nil)
     }
 }

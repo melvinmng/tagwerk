@@ -26,7 +26,7 @@ struct WeightSheet: View {
         let start = existing?.kilograms ?? latest?.kilograms ?? WeightRules.startKilograms
         prefilled = start
         _kilograms = State(initialValue: start)
-        _date = State(initialValue: existing?.date ?? model.weightEntryDate)
+        _date = State(initialValue: existing?.date ?? model.currentDate)
         _tracksBodyFat = State(initialValue: existing?.bodyFatPercent != nil)
         _bodyFat = State(initialValue: existing?.bodyFatPercent ?? latest?.bodyFatPercent ?? 20)
     }
@@ -46,8 +46,7 @@ struct WeightSheet: View {
                     .padding(.vertical, 8)
                     .listRowBackground(Color.teal.opacity(0.10))
                     .accessibilityIdentifier(AccessibilityID.Capture.weightField)
-                    DatePicker("Zeitpunkt", selection: $date, in: ...Date.now.addingTimeInterval(60),
-                               displayedComponents: [.date, .hourAndMinute])
+                    FormDateTimePicker(title: "Zeitpunkt", selection: $date, latest: model.currentDate.addingTimeInterval(60))
                     if model.settings.bodyFatEnabled {
                         Toggle("Körperfett", isOn: $tracksBodyFat)
                         if tracksBodyFat {
@@ -59,14 +58,19 @@ struct WeightSheet: View {
                     }
                 } footer: {
                     Text("Für den Verlauf zählt die früheste Messung des Tages. Weitere Messungen am selben Tag bleiben in der Liste.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Gewicht")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("\(WeightFormat.kilograms(kilograms)) sichern", action: save).accessibilityIdentifier(AccessibilityID.Capture.weightSave)
+                    Button("\(WeightFormat.kilograms(kilograms)) sichern", systemImage: "checkmark", action: save)
+                        .labelStyle(.iconOnly)
+                        .accessibilityIdentifier(AccessibilityID.Capture.weightSave)
                 }
             }
             .task {
@@ -76,7 +80,7 @@ struct WeightSheet: View {
                 if kilograms == prefilled { kilograms = known }
             }
         }
-        .presentationDetents([.medium])
+        .formSheetPresentation(requiresFullHeight: model.settings.bodyFatEnabled)
     }
 
     private func save() {

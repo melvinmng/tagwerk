@@ -37,7 +37,7 @@ private struct TaskRow: View {
                 Image(systemName: isCompleting ? "checkmark.circle.fill" : (task.isDeadline ? "flag" : "circle"))
                     .foregroundStyle(isCompleting ? Color.green : Color.accentColor)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(task.title).lineLimit(2)
+                    Text(task.title).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     if task.hasTime, let due = task.due {
                         Text(DateText.time(due, calendar: .watch)).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                     }

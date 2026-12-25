@@ -159,7 +159,8 @@ extension UITestCase {
     /// page keeps 120 pt: with half the screen its large rows at AX5 counted as well, and in both attempts of UI shard 2 of run 48524299425
     /// the status history could no longer be reached by scrolling afterwards.
     /// Pass the lower edge of any controls below the navigation bar when they also cover the scrolling content.
-    func scrollPageClearOfBarEdges(tallestElement: CGFloat = 120, topOverlayBottom: CGFloat? = nil) {
+    func scrollPageClearOfBarEdges(tallestElement: CGFloat = 120, topOverlayBottom: CGFloat? = nil,
+                                   keepingVisible anchor: XCUIElement? = nil) {
         let screen = app.windows.firstMatch.frame
         let top = max(app.navigationBars.firstMatch.frame.maxY, topOverlayBottom ?? screen.minY)
         let topOverlay = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: top - screen.minY)
@@ -173,6 +174,14 @@ extension UITestCase {
             // The same element at the same place after a step: the list did not follow, so it stands at its end.
             if let previous, abs(previous.minY - covered.minY) < 1, abs(previous.height - covered.height) < 1 { towardsEnd.toggle() }
             previous = covered
+            if let anchor {
+                // Inertia after a short flick can move the list by several full rows.
+                let room = towardsEnd ? anchor.frame.minY - top : tabBar.minY - anchor.frame.maxY
+                guard room > 8 else { return }
+                dragPageSlowly(by: min(24, room - 4) * (towardsEnd ? -1 : 1))
+                waitUntilScreenIsStable()
+                continue
+            }
             let (from, to): (CGFloat, CGFloat) = towardsEnd ? (0.7, 0.66) : (0.66, 0.7)
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
@@ -269,6 +278,12 @@ extension UITestCase {
         boardRow.tap()
         XCTAssertTrue(app.navigationBars["Board"].waitForExistence(timeout: Self.timeout), "The board did not open")
         waitUntilScreenIsStable()
+        let retry = app.buttons[AccessibilityID.ProjectProgress.retry].firstMatch
+        if retry.exists {
+            XCTAssertGreaterThanOrEqual(retry.frame.width, 43.5)
+            XCTAssertGreaterThanOrEqual(retry.frame.height, 43.5)
+            XCTAssertEqual(retry.label, "Erneut laden")
+        }
         try audit("Projekt-Board")
         chooseBoardColumn("option:O_done", pickerEntry: "Done (4)")
         waitUntilScreenIsStable()

@@ -8,8 +8,24 @@ import XCTest
 class UITestCase: XCTestCase {
     private(set) var app: XCUIApplication!
 
+    /// Optional manual CI artifact. Never capture a live account, another app or system UI.
+    static func exportLayout(_ app: XCUIApplication, screen: String) throws {
+        guard let path = ProcessInfo.processInfo.environment["TAGWERK_LAYOUT_DIR"], !path.isEmpty,
+              app.launchArguments.contains("-TagwerkUITest"), app.state == .runningForeground else { return }
+        let directory = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        let name = screen.components(separatedBy: allowed.inverted).filter { !$0.isEmpty }.joined(separator: "-")
+        let file = directory.appendingPathComponent("\(name.prefix(72))-\(UUID().uuidString.prefix(8)).png")
+        try app.screenshot().pngRepresentation.write(to: file, options: .atomic)
+    }
+
     /// Default wait for an element that the app shows after some work.
     static let timeout: TimeInterval = 10
+
+    /// Snapshot coordinates can subtract to 43.99999999999997 for an exact 44-point target.
+    /// Only tolerate floating-point noise, far less than a single physical pixel.
+    static let minimumTapTarget: CGFloat = 44 - 0.001
 
     /// Pins the time of day of the app to the morning (the date stays today's; see `UITestMode.now`). Tests that depend on the
     /// time (the hour grid scrolls to "now", a new time block starts at the next full hour) use it, so they give the same result
@@ -156,6 +172,13 @@ class UITestCase: XCTestCase {
         return found ?? query.matching(identifier: label).firstMatch
     }
 
+    var adaptiveListSearchField: XCUIElement {
+        if app.launchArguments.contains(where: { $0.hasPrefix("accessibility") }) {
+            return app.descendants(matching: .any)[AccessibilityID.Common.listSearch].firstMatch
+        }
+        return app.searchFields.firstMatch
+    }
+
     /// Scrolls a list or form up until the element exists and is hittable.
     func scrollTo(_ element: XCUIElement, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) {
         var swipes = 0
@@ -178,15 +201,23 @@ class UITestCase: XCTestCase {
     /// Scrolls a list row until it lies completely above the floating tab bar, then returns its centre as a coordinate. An element
     /// that is only `isHittable` can still sit half behind the tab bar; XCUITest then picks a hit point in the visible part, which for a
     /// task row is the completion circle at its leading edge, so a tap meant to open the row completed the task (nightly of 30.11.).
-    func scrollClearOfTabBar(_ row: XCUIElement, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) -> XCUICoordinate {
-        let tabBarTop = app.tabBars.firstMatch.frame.minY
+    /// With a persistent footer, leave room above its first label for the top padding.
+    func scrollClearOfTabBar(_ row: XCUIElement, above footer: XCUIElement? = nil, maxSwipes: Int = 8,
+                             file: StaticString = #filePath, line: UInt = #line) -> XCUICoordinate {
+        let bottom: CGFloat
+        if let footer {
+            XCTAssertTrue(footer.waitForExistence(timeout: Self.timeout), "Missing list footer", file: file, line: line)
+            bottom = footer.frame.minY - 16
+        } else {
+            bottom = app.tabBars.firstMatch.frame.minY
+        }
         var swipes = 0
-        while !(row.exists && row.isHittable && row.frame.maxY < tabBarTop), swipes < maxSwipes {
-            dragPage(towardsTop: false)
+        while !(row.exists && row.isHittable && row.frame.maxY < bottom), swipes < maxSwipes {
+            dragPage(towardsTop: false, inUpperHalf: footer != nil)
             swipes += 1
         }
-        XCTAssertTrue(row.exists && row.isHittable && row.frame.maxY < tabBarTop,
-                      "\(row) is not reachable above the tab bar by scrolling", file: file, line: line)
+        XCTAssertTrue(row.exists && row.isHittable && row.frame.maxY < bottom,
+                      "\(row) is not reachable above the bottom controls by scrolling", file: file, line: line)
         return row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     }
 
@@ -427,7 +458,7 @@ extension UITestCase {
     func openShoppingList(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Einkaufsliste")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "Shopping list entry missing", file: file, line: line)
+        scrollClearOfNotice(entry, file: file, line: line)
         entry.tap()
         XCTAssertTrue(app.textFields["Artikel hinzufügen"].waitForExistence(timeout: Self.timeout),
                       "Shopping list did not open", file: file, line: line)
@@ -454,27 +485,63 @@ extension UITestCase {
                       "Freunde": "Routinen und Module", "Finanzen": "Routinen und Module"]
         if let group = groups[title] {
             let disclosure = app.buttons[group].firstMatch
-            if disclosure.waitForExistence(timeout: Self.timeout), disclosure.value as? String != "Aufgeklappt" {
+            // At larger text sizes the form loads the module group only after scrolling to it.
+            if !(row.exists && row.isHittable) && !(disclosure.exists && disclosure.value as? String == "Aufgeklappt") {
+                scrollClearOfNotice(disclosure, file: file, line: line)
                 disclosure.tap()
                 waitUntilScreenIsStable()
             }
         }
-        var steps = 0
-        while !(row.exists && row.isHittable), steps < 20 {
-            let list = app.collectionViews.firstMatch
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
-            steps += 1
-        }
-        XCTAssertTrue(row.exists && row.isHittable, "Settings row \(title) is not reachable by scrolling", file: file, line: line)
+        scrollClearOfNotice(row, file: file, line: line)
         row.tap()
+    }
+
+    /// The floating notice can survive navigation. Make the whole row visible before tapping when it is present.
+    func scrollClearOfNotice(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let undo = app.buttons["Rückgängig"].firstMatch
+        func reachable() -> Bool {
+            guard row.exists && row.isHittable else { return false }
+            // A notice from the previous tab can cover the centre even if a sliver of the row is hittable.
+            return !undo.exists || row.frame.maxY <= undo.frame.minY - 8
+        }
+        for _ in 0..<20 {
+            if reachable() { break }
+            dragPage(towardsTop: false, inUpperHalf: true)
+            waitUntilScreenIsStable(file: file, line: line)
+        }
+        guard reachable() else {
+            return XCTFail("Row \(row) is not reachable above the undo notice", file: file, line: line)
+        }
+    }
+
+    /// The accessibility frame may include text behind a fixed bar. Audit the entire control after scrolling it into view.
+    func reveal(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line,
+                bounds: () -> (CGFloat, CGFloat)) -> Bool {
+        guard target.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing control: \(target)", file: file, line: line)
+            return false
+        }
+        for step in 0...16 {
+            let (upperEdge, lowerEdge) = bounds()
+            let top = upperEdge + 8
+            let bottom = lowerEdge - 8
+            let frame = target.frame
+            if frame.minY >= top, frame.maxY <= bottom, target.isHittable { return true }
+            guard step < 16 else {
+                XCTFail("Control \(frame) not reachable between \(top) and \(bottom)", file: file, line: line)
+                return false
+            }
+            dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
+            waitUntilScreenIsStable()
+        }
+        return false
     }
 
     /// Plugins › Notizen.
     func openNotes(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "Notes entry missing", file: file, line: line)
+        scrollClearOfNotice(entry, file: file, line: line)
         entry.tap()
         XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout), "Notes did not open", file: file, line: line)
     }

@@ -130,6 +130,7 @@ struct FoodPickerSection: View {
             onlineSearchRow
         } footer: {
             Text("Tippe auf ein Lebensmittel und gib die Menge ein. Wische nach links, um es zu bearbeiten oder zu löschen.")
+                .foregroundStyle(.secondaryText)
         }
     }
 }
@@ -191,19 +192,13 @@ struct FoodAmountSheet: View {
                         Text(food.name)
                         Text(food.summary()).font(.caption).foregroundStyle(.secondaryText)
                     }
-                    HStack {
-                        Text("Menge")
-                        Spacer()
-                        DecimalField(value: $amount).accessibilityLabel("Menge")
-                            .accessibilityIdentifier(AccessibilityID.Food.amountField)
-                        Text(verbatim: food.reference.amountUnit).foregroundStyle(.secondaryText)
-                            .frame(width: 44, alignment: .leading)
-                    }
+                    NutritionValueRow(title: Text("Menge"), unit: food.reference.amountUnit, value: $amount,
+                                      identifier: AccessibilityID.Food.amountField)
                 } footer: {
                     if let item {
-                        Text(IntakeFormat.kcal(item.kcal, estimated: false))
+                        Text(IntakeFormat.kcal(item.kcal, estimated: false)).foregroundStyle(.secondaryText)
                     } else {
-                        Text("Gib eine Menge größer als 0 ein.")
+                        Text("Gib eine Menge größer als 0 ein.").foregroundStyle(.secondaryText)
                     }
                 }
                 if food.hasGaps {
@@ -217,9 +212,9 @@ struct FoodAmountSheet: View {
             .navigationTitle("Menge")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Hinzufügen") {
+                    SheetToolbarButton(.add) {
                         if let item { onAdd(item) }
                     }
                     .disabled(item == nil)
@@ -227,7 +222,7 @@ struct FoodAmountSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 }
 
@@ -249,7 +244,7 @@ struct FoodPickerSheet: View {
             Form {
                 Section {
                     HStack {
-                        TextField("Suchen: Lebensmittel", text: $query)
+                        TextField(form: "Suchen: Lebensmittel", text: $query)
                             .accessibilityIdentifier(AccessibilityID.Food.searchField)
                         // A shortcut to the row "Strichcode scannen" below; the row is the one VoiceOver reads, so the icon is hidden from it.
                         Button { coordinator.startScanning() } label: {
@@ -266,7 +261,7 @@ struct FoodPickerSheet: View {
             .navigationTitle("Meine Lebensmittel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { dismiss() } }
             }
             .foodSheets(coordinator)
         }

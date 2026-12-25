@@ -4,6 +4,7 @@ import TagwerkCore
 /// "Als Nächstes" large, below it the next entries of the day.
 struct TodayView: View {
     @Environment(WatchStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -23,11 +24,17 @@ struct TodayView: View {
                     SnapshotHint(snapshot: snapshot)
                 } else {
                     Text(text.caption).font(.footnote).foregroundStyle(.secondary)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: text.symbolName).foregroundStyle(.tint)
-                        if let time = text.time { Text(time).font(.headline).monospacedDigit() }
+                    let layout = typeSize >= .xLarge
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+                    layout {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Image(systemName: text.symbolName).foregroundStyle(.tint)
+                            if let time = text.time { Text(time).font(.headline).monospacedDigit().layoutPriority(1) }
+                        }
                         if let suffix = text.suffix { Text(suffix).font(.footnote).foregroundStyle(.secondary) }
                     }
+                    .accessibilityElement(children: .combine)
                     if let title = text.title {
                         Text(title).font(.title3).fixedSize(horizontal: false, vertical: true)
                     }
@@ -35,10 +42,10 @@ struct TodayView: View {
                     if !entries.isEmpty {
                         Divider()
                         ForEach(entries) { entry in
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            layout {
                                 Text(DateText.time(entry.start, calendar: calendar)).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                                     .fixedSize(horizontal: true, vertical: false)
-                                Text(entry.title).font(.footnote).lineLimit(2)
+                                Text(entry.title).font(.footnote).fixedSize(horizontal: false, vertical: true)
                             }
                             .accessibilityElement(children: .combine)
                         }

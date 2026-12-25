@@ -27,7 +27,7 @@ final class WeekReviewModel {
         var targetKg: Double?
     }
     private var loadedWeight: WeekWeight?
-    /// How long the stored goals of the shown week have held; `nil` while only the single goals of the settings stand in.
+    /// Age of a plan already in effect during the selected week. A fallback has no start date to display.
     private(set) var goalAge: GoalAge?
     /// The weight of the shown week; `nil` without a weight store and until Health answered. Figures of another week than the one
     /// on screen are never returned, so a page change does not flash the figures of the week that was left.
@@ -185,7 +185,12 @@ final class WeekReviewModel {
                                      workoutMinutesPerWeek: goalPlan.workoutMinutesPerWeek, stepsPerDay: goalPlan.stepsPerDay,
                                      proteinGrams: goalPlan.proteinGrams, fiberGrams: goalPlan.fiberGrams,
                                      sugarLimitGrams: goalPlan.sugarLimitGrams)
-        goalAge = budgets.storedPlan(on: goalDay).map { GoalAge.make(validFrom: $0.validFrom, on: goalDay, calendar: calendar) }
+        // The budget uses the earliest plan for dates before it started. Its start date would be in the future here.
+        if let plan = budgets.storedPlan(on: goalDay), plan.validFrom <= goalDay {
+            goalAge = GoalAge.make(validFrom: plan.validFrom, on: goalDay, calendar: calendar)
+        } else {
+            goalAge = nil
+        }
         showsSteps = stepsAsked
         loadHabitSummaries(for: requested)
         /// `completedDates` are the completions of reminders, local tasks and (once they arrived) closed GitHub issues.

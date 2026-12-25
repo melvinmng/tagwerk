@@ -911,9 +911,11 @@ if [[ -n "${TAGWERK_ONLY_UI_TESTS:-}" ]]; then
 else
   ( cd "$SCRIPT_DIR" && TAGWERK_WATCH=1 xcodegen --quiet ) || stage_failed
   remove_embedded_resource_bundles "$DERIVED/Build/Products" "*-watchsimulator"
+  # In Xcode 27.2 the widget's preview and debug dylib linkers write the same per-architecture
+  # dependency_info.dat in parallel (run 51648154919). Link the executable directly for this build.
   run_xcodebuild_watched "$CURRENT_STAGE: build" "$LOG_DIR/watch-build.log" truncate build \
       -project "$SCRIPT_DIR/Tagwerk.xcodeproj" -scheme TagwerkWatch -destination 'generic/platform=watchOS Simulator' \
-      -derivedDataPath "$DERIVED" || {
+      -derivedDataPath "$DERIVED" ENABLE_DEBUG_DYLIB=NO || {
     FAILED_PHASE="build"
     grep -E "error:" "$LOG_DIR/watch-build.log" | sort -u | tail -n 30 >&2 || true
     echo "Full log: $LOG_DIR/watch-build.log" >&2

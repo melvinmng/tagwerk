@@ -71,15 +71,16 @@ struct QuietHoursSettingsView: View {
                 NavigationLink {
                     FocusFilterGuideView()
                 } label: {
-                    LabeledContent("Bei iOS-Fokus zurückhalten",
-                                   value: settings.focusQuietSince == nil ? String(localized: "Einrichten") : String(localized: "Aktiv"))
+                    LabeledContent("Bei iOS-Fokus zurückhalten") {
+                        Text(verbatim: settings.focusQuietSince == nil ? String(localized: "Einrichten") : String(localized: "Aktiv"))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             } header: {
                 Text("Fokus-Filter")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Hält Mitteilungen auch während eines iOS-Fokus zurück, zum Beispiel „Arbeiten“.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Hält Mitteilungen auch während eines iOS-Fokus zurück, zum Beispiel „Arbeiten“.")
             }
         }
         .navigationTitle("Ruhezeiten")

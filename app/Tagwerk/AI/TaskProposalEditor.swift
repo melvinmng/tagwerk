@@ -195,13 +195,13 @@ private struct TaskProposalFields: View {
                 priorityRow
                 effortRows
             } footer: {
-                if editor.kind == .update { Text("Felder, die du nicht änderst, bleiben unverändert.") }
+                if editor.kind == .update { WrappingTextLabel.footnote("Felder, die du nicht änderst, bleiben unverändert.") }
             }
         case .reschedule:
             Section {
                 dueRows
             } footer: {
-                Text("Ohne Datum wird die Frist entfernt.")
+                Text("Ohne Datum wird die Frist entfernt.").foregroundStyle(.secondaryText)
             }
         case .assignToDay:
             Section {
@@ -214,29 +214,32 @@ private struct TaskProposalFields: View {
 
     private var textSection: some View {
         Section {
-            TextField("Titel", text: $editor.title)
-            TextField("Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
+            TextField(form: "Titel", text: $editor.title, axis: .vertical)
+                .lineLimit(1...4)
+                .keyboardDoneButton()
+                .accessibilityIdentifier("proposal.title")
+            TextField(form: "Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
         }
     }
 
     // MARK: Due date
 
-    private var dueLabel: LocalizedStringKey { editor.kind == .update ? "Frist ändern" : "Fällig" }
+    private var dueLabel: LocalizedStringResource { editor.kind == .update ? "Frist ändern" : "Fällig" }
 
     @ViewBuilder
     private var dueRows: some View {
-        Toggle(dueLabel, isOn: Binding(
+        WrappingToggle(dueLabel, isOn: Binding(
             get: { editor.due != nil },
             set: { isOn in
                 editor.due = isOn ? ProposalDue(day: PlanDay(date: editor.context.now(), calendar: calendar), minutes: nil) : nil
             }))
         if let due = editor.due {
             if editor.supportsDueTime {
-                Toggle("Uhrzeit", isOn: Binding(
+                WrappingToggle("Uhrzeit", isOn: Binding(
                     get: { due.minutes != nil },
                     set: { isOn in editor.due?.minutes = isOn ? 9 * 60 : nil }))
             }
-            DatePicker("Datum", selection: dueBinding, displayedComponents: due.minutes != nil ? [.date, .hourAndMinute] : [.date])
+            FormDateTimePicker(title: "Datum", selection: dueBinding, includesTime: due.minutes != nil)
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, calendar.timeZone)
         }
@@ -264,22 +267,21 @@ private struct TaskProposalFields: View {
     // MARK: Priority and effort
 
     private var priorityRow: some View {
-        Picker("Priorität", selection: $editor.priority) {
-            ForEach(editor.priorityChoices, id: \.self) { value in
-                Text(value?.label ?? (editor.kind == .update ? String(localized: "Unverändert") : String(localized: "Keine"))).tag(value)
-            }
+        FormChoiceRow(title: "Priorität", selection: $editor.priority, options: editor.priorityChoices) { value in
+            value?.label ?? (editor.kind == .update ? String(localized: "Unverändert") : String(localized: "Keine"))
         }
     }
 
     @ViewBuilder
     private var effortRows: some View {
-        let label: LocalizedStringKey = editor.kind == .update ? "Aufwand ändern" : "Aufwand"
-        Toggle(label, isOn: Binding(
+        let label: LocalizedStringResource = editor.kind == .update ? "Aufwand ändern" : "Aufwand"
+        WrappingToggle(label, isOn: Binding(
             get: { editor.minutes != nil },
             set: { editor.minutes = $0 ? 30 : nil }))
         if editor.minutes != nil {
             ValueStepper("Aufwand", value: Binding(get: { editor.minutes ?? 30 }, set: { editor.minutes = $0 }),
                          in: 5...960, step: 5, kind: .durationMinutes, display: { CapacityText.duration($0) })
+                .belowNamedSwitch()
         }
     }
 }
@@ -297,7 +299,7 @@ private struct TaskProposalTargetSection: View {
                                  selection: Binding(get: { model.assignees }, set: { model.choose($0) }),
                                  isEnabled: model.repository != nil, showsDefaultMe: !model.assigneesChosen)
         } footer: {
-            Text("Ohne Projekt erscheint das Issue nicht in deinen Aufgaben.")
+            Text("Ohne Projekt erscheint das Issue nicht in deinen Aufgaben.").foregroundStyle(.secondaryText)
         }
     }
 }

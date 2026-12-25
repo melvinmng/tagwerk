@@ -19,7 +19,7 @@ final class TravelContrastUITests: UITestCase {
     /// buttons and over its column. Once the screen has settled the grid has narrow columns (the seminar and its copy, the call, the deadline,
     /// the break: 78 pt each), and the capsule is wider than one column, so it may reach into the next one; before the settle wait of the
     /// UI test mode the seminar had a column of its own and the capsule fitted into it.
-    func testAttachmentSitsAboveItsEventInTheGrid() {
+    func testAttachmentSitsAboveItsEventInTheGrid() throws {
         let capsule = capsules.firstMatch
         XCTAssertTrue(capsule.waitForExistence(timeout: Self.timeout), "No capsule on screen")
         let seminarButtons = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Seminar"))
@@ -32,5 +32,6 @@ final class TravelContrastUITests: UITestCase {
         let below = seminarFrames.filter { frame.maxY <= $0.minY + 2 && $0.minY - frame.maxY < 30
             && frame.minX < $0.maxX && frame.maxX > $0.minX }
         XCTAssertFalse(below.isEmpty, "No seminar sits right below the capsule \(frame): \(seminarFrames)")
+        try Self.exportLayout(app, screen: "Planen › Fahrzeit im Raster")
     }
 }

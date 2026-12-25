@@ -17,6 +17,24 @@ struct EventProbeTextTests {
     private var day: PlanDay { PlanDay(date: Date(timeIntervalSince1970: 1_797_000_000), calendar: calendar) }
     private let hours = WorkHours(startMinutes: 540, endMinutes: 1080)
 
+    @Test func eventScheduleKeepsTheLastOccupiedDayAcrossTheSpringClockChange() throws {
+        let sunday = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 29)))
+        let monday = try #require(calendar.date(byAdding: .day, value: 1, to: sunday))
+        let tuesday = try #require(calendar.date(byAdding: .day, value: 1, to: monday))
+        let single = EventScheduleText(start: sunday, end: monday, allDay: true, calendar: calendar)
+        #expect(single.date.contains("29."))
+        #expect(!single.date.contains("30."))
+        #expect(single.time == "Ganztägig")
+        let weekend = EventScheduleText(start: sunday, end: tuesday, allDay: true, calendar: calendar)
+        #expect(weekend.date.contains("29.") && weekend.date.contains("30."))
+        #expect(!weekend.date.contains("31."))
+        let overnight = EventScheduleText(start: monday.addingTimeInterval(-3600), end: monday, allDay: false, calendar: calendar)
+        #expect(overnight.date.contains("29.") && overnight.date.contains("23:00"))
+        #expect(overnight.time.contains("30.") && overnight.time.contains("00:00"))
+        let morning = EventScheduleText(start: monday, end: monday.addingTimeInterval(3600), allDay: false, calendar: calendar)
+        #expect(morning.time == "00:00–01:00")
+    }
+
     private func capacity(busy: [Range<Int>] = []) -> DayCapacity {
         TagwerkCore.capacity(CapacityInput(hours: hours, lunchStartMinutes: 720, lunchMinutes: 60, bufferMinutes: 10,
                                            busyIntervals: busy, untimedPlannedMinutes: 0, estimatedCount: 0))
@@ -43,6 +61,15 @@ struct EventProbeTextTests {
         #expect(ProbeTimeline.visibleMinutes(0..<1440, in: window) == window)
     }
 
+    @Test func hatchingStartsAtTheVisibleEdgeAndLeavesGapsBetweenTripsClear() {
+        let frames = ProbeTimeline.overlapRects(visible: 780..<900, drafts: [880..<960, 730..<800, 800..<830, 600..<700],
+                                                size: CGSize(width: 132, height: 118), hourHeight: 60)
+        #expect(frames == [CGRect(x: 0, y: 0, width: 132, height: 50), CGRect(x: 0, y: 100, width: 132, height: 18)])
+        let pastEdge = ProbeTimeline.overlapRects(visible: 780..<900, drafts: [899..<920],
+                                                  size: CGSize(width: 132, height: 118), hourHeight: 60)
+        #expect(pastEdge.isEmpty)
+    }
+
     // MARK: Summary
 
     @Test func summary_withoutConsequences_saysItFits() {
@@ -55,7 +82,12 @@ struct EventProbeTextTests {
         let block = ProbeBlock(id: "b", taskKey: "t", title: "Pretest", range: 840..<900)
         var dayImpact = ProbeImpact.Day(day: day, before: capacity(), after: capacity(busy: [840..<900]))
         dayImpact.displacedBlocks = [.init(block: block, overlapMinutes: 60)]
-        let text = EventProbeText.summary(impact(score: score, consequences: true, days: [dayImpact], risks: [risk("Klausur")]))
+        let result = impact(score: score, consequences: true, days: [dayImpact], risks: [risk("Klausur")])
+        let text = EventProbeText.summary(result)
+        let parts = EventProbeText.summaryParts(result)
+        #expect(parts.count == 4)
+        #expect(parts.first == "1 Frist gefährdet")
+        #expect(parts.joined(separator: " · ") == text)
         #expect(text.contains("1 Frist gefährdet"))
         #expect(text.contains("1 Block verdrängt"))
         #expect(text.contains("2 Termine überschnitten"))

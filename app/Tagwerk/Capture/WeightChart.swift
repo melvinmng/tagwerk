@@ -8,9 +8,9 @@ struct WeightChart: View {
     let measurements: [WeightMeasurement]
     let meanLine: [(day: PlanDay, kilograms: Double)]
     let targets: [TargetSegment]
-    let period: WeightPeriod
     let calendar: Calendar
     let summary: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private func date(_ day: PlanDay) -> Date { day.startDate(in: calendar) }
 
@@ -19,7 +19,7 @@ struct WeightChart: View {
             ForEach(measurements) { measurement in
                 PointMark(x: .value("Zeit", measurement.date), y: .value("Gewicht", measurement.kilograms))
                     .symbolSize(28)
-                    .foregroundStyle(Color.secondary.opacity(0.6)) // system-colour: chart point, not text
+                    .foregroundStyle(Color.secondaryText)
             }
             ForEach(Array(meanLine.enumerated()), id: \.offset) { _, point in
                 LineMark(x: .value("Zeit", date(point.day).addingTimeInterval(12 * 3600)), y: .value("7-Tage-Mittel", point.kilograms),
@@ -36,24 +36,23 @@ struct WeightChart: View {
             }
         }
         .chartYScale(domain: .automatic(includesZero: false))
-        .chartXAxis {
-            switch period {
-            case .week: AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.short)) }
-            case .month: AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.day().month(.defaultDigits))
-            }
-            case .threeMonths, .year: AxisMarks(values: .stride(by: .month)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.month(.abbreviated))
-            }
-            }
-        }
+        .measurementAxis(dates: chartDates, calendar: calendar)
+        .readableValueAxis()
         .environment(\.calendar, calendar)
-        .frame(height: 200)
+        .chartWithLegend(plotHeight: typeSize.isAccessibilitySize ? 230 : 190) {
+            if !measurements.isEmpty { ChartLegendEntry(String(localized: "Messungen"), mark: .point) }
+            if meanLine.count > 1 { ChartLegendEntry(String(localized: "7-Tage-Mittel"), mark: .line) }
+            if !targets.isEmpty { ChartLegendEntry(String(localized: "Zielgewicht"), mark: .target) }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Gewicht")
         .accessibilityValue(summary)
+        .accessibilityIdentifier(AccessibilityID.Trend.weightChart)
+    }
+
+    private var chartDates: [Date] {
+        let boundaries = targets.flatMap { [date($0.first), date($0.last.adding(days: 1, calendar: calendar))] }
+        return measurements.map(\.date) + meanLine.map { date($0.day) } + boundaries
     }
 }
 
@@ -65,20 +64,37 @@ struct BodyFatChart: View {
 
     var body: some View {
         let points = measurements.compactMap { measurement in measurement.bodyFatPercent.map { (measurement.date, $0) } }
-        Chart {
-            ForEach(Array(points.enumerated()), id: \.offset) { _, point in
-                LineMark(x: .value("Zeit", point.0), y: .value("Körperfett", point.1))
-                    .foregroundStyle(Color.orange)
-                PointMark(x: .value("Zeit", point.0), y: .value("Körperfett", point.1))
-                    .symbolSize(24)
-                    .foregroundStyle(Color.orange)
+        let lastValue = points.last.map { WeightFormat.bodyFat($0.1) } ?? ""
+        let date = points.last.map { DateText.numericDate(PlanDay(date: $0.0, calendar: calendar), calendar: calendar) }
+        VStack(alignment: .leading, spacing: 10) {
+            AdaptiveValueRow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Körperfett").font(.headline)
+                    if let date { Text(date).font(.caption).foregroundStyle(.secondaryText) }
+                }
+            } value: {
+                Text(lastValue).font(.headline).monospacedDigit()
+            }
+            if points.count > 1 {
+                Chart {
+                    ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+                        LineMark(x: .value("Zeit", point.0), y: .value("Körperfett", point.1))
+                            .foregroundStyle(Color.orangeText)
+                        PointMark(x: .value("Zeit", point.0), y: .value("Körperfett", point.1))
+                            .symbolSize(24)
+                            .foregroundStyle(Color.orangeText)
+                    }
+                }
+                .chartYScale(domain: .automatic(includesZero: false))
+                .measurementAxis(dates: points.map { $0.0 }, calendar: calendar)
+                .readableValueAxis()
+                .environment(\.calendar, calendar)
+                .frame(height: 145)
             }
         }
-        .chartYScale(domain: .automatic(includesZero: false))
-        .environment(\.calendar, calendar)
-        .frame(height: 110)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Körperfett")
-        .accessibilityValue(points.last.map { WeightFormat.bodyFat($0.1) } ?? "")
+        .accessibilityValue([lastValue, date].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityIdentifier(AccessibilityID.Trend.bodyFatChart)
     }
 }

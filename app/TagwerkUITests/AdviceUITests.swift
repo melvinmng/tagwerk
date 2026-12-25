@@ -74,7 +74,7 @@ final class AdviceUITests: UITestCase {
 
     /// The row opens the card as a sheet; "Antwort zeigen" turns it; the catalog lists all parts with today's card marked;
     /// after "Fertig" the row says "angesehen". The row also stands fully between the navigation bar and the tab bar.
-    func testRowOpensCardFlipsAndListsAllCards() {
+    func testRowOpensCardFlipsAndListsAllCards() throws {
         let row = onScreenElement(AccessibilityID.Advice.row, revealingByScrollingUp: true)
         let navigationBar = app.navigationBars.firstMatch
         XCTAssertGreaterThanOrEqual(row.frame.minY, navigationBar.frame.maxY, "The row lies under the navigation bar")
@@ -93,6 +93,7 @@ final class AdviceUITests: UITestCase {
         element(AccessibilityID.Advice.allCards).tap()
         let firstPart = element(AccessibilityID.Advice.part(1))
         XCTAssertTrue(firstPart.waitForExistence(timeout: Self.timeout), "The list of all cards did not open")
+        try Self.exportLayout(app, screen: "Rat des Tages › Alle Karten")
         // The four Carnegie parts: each heading shows while the list is dragged down.
         for part in 1...4 { scrollTo(element(AccessibilityID.Advice.part(part))) }
         // Today's card can lie in any part, and the list builds its rows lazily: look for the mark down the list, then up again.
@@ -134,12 +135,15 @@ final class AdviceUITests: UITestCase {
 
         tab("Einstellungen")
         openSettingsRow("Routinen")
+        waitUntilScreenIsStable()
         let mainSwitch = app.switches[AccessibilityID.Advice.enabled]
-        scrollTo(mainSwitch, maxSwipes: 14)
-        XCTAssertTrue(app.switches[AccessibilityID.Advice.showsInMorning].exists, "The place switch for the morning start is missing")
-        XCTAssertTrue(app.switches[AccessibilityID.Advice.showsInPlan].exists, "The place switch for Planen is missing")
-        // The element covers the whole row; a tap in its middle hits the label, which does not switch. The switch sits at the trailing edge.
-        mainSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let planSwitch = app.switches[AccessibilityID.Advice.showsInPlan]
+        // The form creates these rows lazily. Reveal the last one before checking the whole group.
+        _ = scrollClearOfTabBar(planSwitch, maxSwipes: 14)
+        waitUntilScreenIsStable()
+        XCTAssertTrue(app.switches[AccessibilityID.Advice.showsInMorning].isHittable, "The morning switch is missing")
+        XCTAssertTrue(planSwitch.isHittable, "The place switch for Planen is missing")
+        tapSettingsSwitch(mainSwitch)
         waitUntilGone(app.switches[AccessibilityID.Advice.showsInMorning])
         XCTAssertFalse(app.switches[AccessibilityID.Advice.showsInPlan].exists, "The place switches stay after the main switch went off")
     }

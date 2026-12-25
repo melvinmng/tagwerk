@@ -23,14 +23,16 @@ final class NoteEditorUITests: UITestCase {
 
     private var editorText: String? { app.textViews.firstMatch.value as? String }
 
-    func testTapOnLineOpensEditorThere() {
+    func testTapOnLineOpensEditorThere() throws {
         openDemoNote()
         let second = pageText("Gliederung überarbeiten")
         XCTAssertTrue(second.waitForExistence(timeout: 3 * Self.timeout), "The page does not show the second line")
         XCTAssertFalse(app.buttons["Fertig"].exists, "The page is already in the writing mode")
+        try Self.exportLayout(app, screen: "Notizen › Leseansicht")
         second.tap()
         XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: Self.timeout), "A tap on the text did not start writing")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout), "The keyboard did not come up")
+        try Self.exportLayout(app, screen: "Notizen › Schreiben")
         app.typeText("X")
         let expected = "Ideen Hausarbeit\nGliederung überarbeitenX\nZwei weitere Quellen suchen"
         eventually("The X is not at the end of the tapped line: \(editorText ?? "nil")") { editorText == expected }

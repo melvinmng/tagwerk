@@ -1,11 +1,70 @@
 import XCTest
 
 final class SearchUITests: UITestCase {
-    func testSearchFindsTaskAndOpensIt() {
+    override var extraLaunchArguments: [String] {
+        name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+    }
+
+    func testLargeTextKeepsTheFirstHitVisibleBelowFilters() throws {
+        openSearch(typing: "Karteikarten\n")
+        let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        eventually("No result fits below the large filters") { hit.exists && hit.isHittable }
+        let query = app.textFields["Suchen"].firstMatch
+        XCTAssertEqual(query.value as? String, "Karteikarten")
+        XCTAssertGreaterThan(query.frame.width, app.frame.width / 2, "The cancel button squeezed out the query")
+        let cancel = app.buttons["Abbrechen"].firstMatch
+        XCTAssertTrue(cancel.isHittable)
+        XCTAssertLessThanOrEqual(query.frame.maxX, cancel.frame.minX)
+        let filter = app.buttons["Alle"].firstMatch
+        XCTAssertTrue(filter.isHittable)
+        XCTAssertGreaterThanOrEqual(filter.frame.height, 43.5)
+        XCTAssertLessThan(filter.frame.height, app.frame.height / 8)
+        let last = app.buttons["Aufgaben"].firstMatch
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThanOrEqual(last.frame.maxX, app.frame.maxX - 8, "The last search filter runs off the screen")
+        XCTAssertGreaterThan(hit.frame.midY, filter.frame.maxY)
+        try Self.exportLayout(app, screen: "AX3-dark-Suche-Treffer")
+        hit.tap()
+        let editor = app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch
+        guard editor.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Activating a task result must open the editor without completing the task")
+        }
+        XCTAssertEqual(editor.value as? String, "Karteikarten")
+        XCTAssertFalse(app.buttons["Rückgängig"].firstMatch.exists)
+        try Self.exportLayout(app, screen: "AX3-dark-Suche-Aufgabe geöffnet")
+    }
+
+    func testLargeTextCircleCompletesOnlyTheTaskAndUndoRestoresIt() throws {
+        openSearch(typing: "Karteikarten\n")
+        let row = app.buttons[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        eventually("The task did not appear") { row.exists && row.isHittable }
+        waitUntilScreenIsStable()
+        let circle = app.buttons[AccessibilityID.Tasks.completion("Karteikarten")].firstMatch
+        guard circle.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing completion control") }
+        XCTAssertFalse(row.frame.intersects(circle.frame), "Opening and completing share an activation point")
+        XCTAssertGreaterThanOrEqual(circle.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(circle.frame.width, Self.minimumTapTarget)
+        circle.tap()
+        let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
+        guard undo.waitForExistence(timeout: Self.timeout) else { return XCTFail("No undo after tapping the circle") }
+        XCTAssertFalse(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.exists)
+        undo.tap()
+        eventually("The task did not return to today") {
+            row.exists && row.label.contains("heute") && !undo.exists
+        }
+        try Self.exportLayout(app, screen: "AX3/dark Suche › Kreis und Rückgängig")
+    }
+
+    func testSearchFindsTaskAndOpensIt() throws {
         // The magnifier of "Planen"; "Karteikarten" is a task of the demo data.
         openSearch(typing: "Karteikarten")
         let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 20), "The task is not among the hits")
+        let keyboard = app.keyboards.firstMatch
+        eventually("The filter bar or the keyboard hides the first search result") {
+            hit.isHittable && (!keyboard.exists || hit.frame.midY < keyboard.frame.minY)
+        }
+        try Self.exportLayout(app, screen: "Suche › Treffer")
         hit.tap()
         // The editor sheet opens with the title of the task.
         let title = app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch
@@ -29,7 +88,28 @@ final class SearchUITests: UITestCase {
     }
 
     func testStartFocusFromSearchHit() {
-        openSearch(typing: "Karteikarten")
+        openFocusFromSearch(largeText: false)
+    }
+
+    func testLargeTextFocusControlsRemainDistinctAfterPausing() throws {
+        openFocusFromSearch(largeText: true)
+        let stop = app.buttons[AccessibilityID.Focus.stop].firstMatch
+        let pause = app.buttons[AccessibilityID.Focus.pause].firstMatch
+        let done = app.buttons[AccessibilityID.Focus.done].firstMatch
+        scrollTo(pause)
+        XCTAssertEqual(pause.label, "Pausieren")
+        pause.tap()
+        eventually("The paused timer did not expose Resume") { pause.label == "Fortsetzen" }
+        scrollTo(done)
+        XCTAssertTrue(stop.exists && pause.exists && done.exists)
+        XCTAssertLessThanOrEqual(stop.frame.maxY, pause.frame.minY)
+        XCTAssertLessThanOrEqual(pause.frame.maxY, done.frame.minY)
+        XCTAssertGreaterThanOrEqual(pause.frame.height, Self.minimumTapTarget)
+        try AuditAllowlist.audit(app, screen: "AX3/dark Fokus › Pause", for: [.textClipped])
+    }
+
+    private func openFocusFromSearch(largeText: Bool) {
+        openSearch(typing: largeText ? "Karteikarten\n" : "Karteikarten")
         let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 20), "The task is not among the hits")
         hit.press(forDuration: 1.0)

@@ -185,17 +185,8 @@ struct AssigneeSelectionRow: View {
                 }
             }
         } label: {
-            LabeledContent {
-                HStack(spacing: 4) {
-                    Text(showsDefaultMe ? String(localized: "Ich") : AssigneeSelection.value(selected: selected, me: me))
-                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(.secondaryText)
-            } label: {
-                Text("Zugewiesen").foregroundStyle(.primary)
-            }
-            .contentShape(Rectangle())
+            FormChoiceLabel(title: String(localized: "Zugewiesen"),
+                            value: showsDefaultMe ? String(localized: "Ich") : AssigneeSelection.value(selected: selected, me: me))
         }
         .menuActionDismissBehavior(.disabled)
         .disabled(!isEnabled)

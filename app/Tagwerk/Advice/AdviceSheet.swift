@@ -6,22 +6,18 @@ import TagwerkCore
 struct AdviceSheet: View {
     let model: AdviceModel
     @Environment(\.dismiss) private var dismiss
-    @State private var isFlipped = false
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    if let card = model.currentCard {
-                        AdviceCardView(card: card, model: model, isFlipped: $isFlipped, onShowAnswer: { model.markSeen() })
-                    } else {
-                        Text("Die Karten konnten nicht geladen werden.").foregroundStyle(.secondaryText)
-                    }
+            Group {
+                if let card = model.currentCard {
+                    AdviceReadingView(card: card, model: model, onShowAnswer: { model.markSeen() })
+                } else {
+                    Text("Die Karten konnten nicht geladen werden.").foregroundStyle(.secondaryText)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
             }
             .navigationTitle("Rat des Tages")
+            .opaqueNavigationBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -33,7 +29,7 @@ struct AdviceSheet: View {
                     .accessibilityIdentifier(AccessibilityID.Advice.allCards)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+                    SheetToolbarButton(.done) { dismiss() }
                 }
             }
         }

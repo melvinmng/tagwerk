@@ -5,7 +5,6 @@ import TagwerkCore
 /// weekdays, like the alarms of the clock app.
 struct BibleStudySettingsView: View {
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
     @State private var editing: BibleStudyReminderTime?
     @State private var isAdding = false
@@ -15,21 +14,26 @@ struct BibleStudySettingsView: View {
         let times = settings.bibleStudyReminderTimes
         Form {
             Section {
-                Picker("Bible Study anbieten", selection: $settings.bibleStudyOffer) {
-                    Text("Im Tagesabschluss").tag(BibleStudyOffer.evening)
-                    Text("Im Tagesstart").tag(BibleStudyOffer.morning)
-                    Text("In beiden").tag(BibleStudyOffer.both)
-                    Text("Nirgends").tag(BibleStudyOffer.never)
+                FormChoiceRow(title: "Bible Study anbieten", selection: $settings.bibleStudyOffer,
+                              options: BibleStudyOffer.allCases) { offer in
+                    switch offer {
+                    case .evening: String(localized: "Im Tagesabschluss")
+                    case .morning: String(localized: "Im Tagesstart")
+                    case .both: String(localized: "In beiden")
+                    case .never: String(localized: "Nirgends")
+                    }
                 }
             } footer: {
                 Text("Wo die Zeile „Bible Study starten“ in den Routinen steht. Das Tagebuch steht im Tagesabschluss.")
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
                 Toggle("Erinnerung", isOn: reminderBinding)
-                if settings.bibleStudyReminderEnabled, environment.routineNotifications.authorization != .authorized { notificationHint }
+                if settings.bibleStudyReminderEnabled, environment.routineNotifications.authorization != .authorized { RoutineNotificationHint() }
             } footer: {
                 Text("Übernommene Zeiten ändern sich nicht von selbst. Entfällt an Tagen mit abgeschlossener Sitzung. Tagwerk plant die Erinnerung für die nächsten 3 Tage und füllt sie nach, sobald du die App öffnest.")
+                    .foregroundStyle(.secondaryText)
             }
 
             suggestionSection
@@ -52,18 +56,20 @@ struct BibleStudySettingsView: View {
                         .frame(minHeight: 44, alignment: .leading)
                         .disabled(times.flatMap(\.weekdays).count >= 7)
                 } header: {
-                    Text("Zeiten")
+                    Text("Zeiten").foregroundStyle(.secondaryText)
                 }
 
                 Section {
                     Toggle("Stelle in der Mitteilung zeigen", isOn: $settings.bibleStudyReminderShowsPassage)
                 } footer: {
                     Text("Die Mitteilung nennt Buch und nächsten Vers, zum Beispiel „Weiter in Römer ab 3,27“. Mit einem Leseplan nennt sie dessen nächsten Abschnitt. Sie steht auch auf dem Sperrbildschirm. Ausgeschaltet heißt es nur „Zeit für Bible Study.“")
+                        .foregroundStyle(.secondaryText)
                 }
             }
 
         }
         .navigationTitle("Bible Study")
+        .opaqueNavigationBar()
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { time in
             BibleStudyTimeSheet(time: time, isNew: false)
@@ -86,7 +92,7 @@ struct BibleStudySettingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(BibleStudySuggestionText.title(suggestion, locale: locale)).font(.body.weight(.semibold))
                         Text(BibleStudySuggestionText.reason(suggestion, locale: locale)).font(.footnote).foregroundStyle(.secondaryText)
-                        HStack(spacing: 8) {
+                        WrappingRowLayout(spacing: 8) {
                             Button("Nicht jetzt") { environment.snoozeBibleStudySuggestion() }
                                 .buttonStyle(.bordered)
                                 .frame(minHeight: 44)
@@ -99,7 +105,7 @@ struct BibleStudySettingsView: View {
                     .padding(.vertical, 4)
                 }
             } header: {
-                Text("Vorschlag aus deinen Sitzungen")
+                Text("Vorschlag aus deinen Sitzungen").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -118,23 +124,25 @@ struct BibleStudySettingsView: View {
             }
         })
     }
+}
 
-    @ViewBuilder
-    private var notificationHint: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Mitteilungen sind für Tagwerk nicht erlaubt. Ohne Erlaubnis erinnert nur die Zeile in „Planen“.", systemImage: "bell.slash")
-                .font(.footnote).foregroundStyle(.secondaryText)
-            Button(environment.routineNotifications.authorization == .notDetermined ? "Mitteilungen erlauben" : "Mitteilungen in den Einstellungen") {
-                if environment.routineNotifications.authorization == .notDetermined {
-                    Task {
-                        await environment.notifications.requestAuthorization()
-                        await environment.routineNotifications.reschedule()
-                    }
-                } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                    openURL(url)
-                }
-            }
-            .frame(minHeight: 44, alignment: .leading)
+extension AppSettings {
+    /// Restore the saved time, not unsaved changes in the picker. Later weekday assignments keep their place.
+    @MainActor
+    func removeBibleStudyTime(_ id: UUID, undo: UndoCenter, locale: Locale) {
+        var times = bibleStudyReminderTimes
+        guard let index = times.firstIndex(where: { $0.id == id }) else { return }
+        let removed = times.remove(at: index)
+        bibleStudyReminderTimes = times
+        undo.showDeletion(BibleStudyReminderTimes.summary(removed, locale: locale)) { [weak self] in
+            guard let self else { return }
+            var current = bibleStudyReminderTimes
+            guard !current.contains(where: { $0.id == id }) else { return }
+            var restored = removed
+            restored.weekdays.subtract(BibleStudyReminderTimes.takenWeekdays(for: removed, in: current))
+            guard !restored.weekdays.isEmpty else { return }
+            current.insert(restored, at: min(index, current.count))
+            bibleStudyReminderTimes = current
         }
     }
 }
@@ -177,14 +185,14 @@ struct BibleStudyTimeSheet: View {
                 Section {
                     weekdayButtons(taken: taken)
                 } header: {
-                    Text("An diesen Tagen")
+                    Text("An diesen Tagen").foregroundStyle(.secondaryText)
                 } footer: {
-                    if let note = BibleStudyReminderText.takenNote(taken: taken, others: others, own: time, locale: locale) { Text(note) }
+                    if let note = BibleStudyReminderText.takenNote(taken: taken, others: others, own: time, locale: locale) { Text(note).foregroundStyle(.secondaryText) }
                 }
                 if !isNew {
                     Section {
                         Button("Zeit löschen", role: .destructive) {
-                            environment.settings.bibleStudyReminderTimes = others.filter { $0.id != time.id }
+                            environment.settings.removeBibleStudyTime(time.id, undo: environment.undo, locale: locale)
                             dismiss()
                         }
                         .frame(minHeight: 44, alignment: .leading)
@@ -194,9 +202,9 @@ struct BibleStudyTimeSheet: View {
             .navigationTitle("Zeit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") {
+                    SheetToolbarButton(.done) {
                         environment.settings.bibleStudyReminderTimes = BibleStudyReminderTimes.saving(time, into: others)
                         if takesOverDays {
                             environment.settings.bibleStudyReminderEnabled = true
@@ -215,24 +223,9 @@ struct BibleStudyTimeSheet: View {
     }
 
     private func weekdayButtons(taken: Set<Int>) -> some View {
-        let names = BibleStudyReminderTimes.weekdayNames(Set(1...7), locale: locale)
-        return HStack(spacing: 4) {
-            ForEach(Array(BibleStudyReminderTimes.weekdaysFromMonday.enumerated()), id: \.element) { index, weekday in
-                let isTaken = taken.contains(weekday)
-                let isOn = time.weekdays.contains(weekday) && !isTaken
-                Button {
-                    if isOn { time.weekdays.remove(weekday) } else { time.weekdays.insert(weekday) }
-                } label: {
-                    Text(names[index])
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(isOn ? Color.accentColor.opacity(0.25) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-                }
-                .buttonStyle(.plain)
-                .disabled(isTaken)
-                .foregroundStyle(isTaken ? Color.secondaryText : Color.primary)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
-            }
+        WeekdayStrip(calendar: WeekdayStrip.mondayFirst, selected: time.weekdays.subtracting(taken),
+                     unavailable: taken, identifierPrefix: "bibleStudy.reminder.weekday") { weekday in
+            if time.weekdays.contains(weekday) { time.weekdays.remove(weekday) } else { time.weekdays.insert(weekday) }
         }
     }
 }

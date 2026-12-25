@@ -34,7 +34,7 @@ struct FriendMorningSection: View {
         let model = environment.friends
         let row = suggestion.row
         return Section {
-            FriendRow(data: row, showsChevron: false, showsFullHistory: true)
+            FriendRow(data: row, showsChevron: false)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(row.accessibilityLabel)
                 .accessibilityValue(row.history)
@@ -65,13 +65,13 @@ struct FriendMorningSection: View {
             } label: {
                 Text("Als Aufgabe übernehmen").multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .disabled(isAdopting)
             .accessibilityIdentifier(AccessibilityID.Friends.morningAdopt)
             Button { model.postpone(id) } label: {
                 Text("Später").frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.bordered)
+            .secondaryFormAction()
             .accessibilityIdentifier(AccessibilityID.Friends.morningLater)
         }
     }

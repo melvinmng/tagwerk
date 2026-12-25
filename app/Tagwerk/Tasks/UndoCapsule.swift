@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Confirmation after an action (mockup 1A, UNDO-6 G1): the glass sits on the capsule only; the button inside is a tinted
-/// button with a hit area of at least 44 pt, so it never depends on nested glass. The button's ring shows the remaining time.
+/// A solid surface keeps the notice legible over scrolling content. The button has a target
+/// of at least 44 pt and its ring shows the time that remains.
 /// The button undoes the action by default; a notice may give it another title, symbol and hint (e.g. "Auf GitHub öffnen").
 struct UndoCapsuleContent: View {
     let title: String
@@ -9,7 +9,7 @@ struct UndoCapsuleContent: View {
     var symbol = "checkmark.circle.fill"
     var actionTitle: LocalizedStringResource = "Rückgängig"
     var actionSymbol = "arrow.uturn.backward"
-    var actionHint: LocalizedStringResource = "Markiert die Aufgabe wieder als offen"
+    let actionHint: LocalizedStringResource
     /// `false` hides the button: a plain confirmation that cannot be undone.
     var showsAction = true
     /// Total time of the countdown in seconds.
@@ -20,11 +20,12 @@ struct UndoCapsuleContent: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption) private var ringSize: CGFloat = 26
     @State private var remaining: CGFloat = 1
 
     var body: some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize {
+            if dynamicTypeSize >= .xxLarge {
                 VStack(alignment: .leading, spacing: 10) {
                     label
                     if showsAction { actionButton }
@@ -41,7 +42,13 @@ struct UndoCapsuleContent: View {
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .padding(.vertical, 8)
-        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24)
+                .strokeBorder(Color(uiColor: .separator), lineWidth: 0.5)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
         .padding(.horizontal)
         .padding(.bottom, 4)
         .onAppear(perform: startRing)
@@ -64,8 +71,10 @@ struct UndoCapsuleContent: View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.title2)
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.black, .green)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(symbol == "checkmark.circle.fill" ? Color.greenText : Color.primary)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(caption).font(.caption).foregroundStyle(.secondaryText)
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
@@ -85,12 +94,17 @@ struct UndoCapsuleContent: View {
                         .rotationEffect(.degrees(-90))
                     Image(systemName: actionSymbol).font(.caption.weight(.bold))
                 }
-                .frame(width: 26, height: 26)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: min(ringSize, 36), height: min(ringSize, 36))
                 .accessibilityHidden(true)
-                Text(actionTitle).fontWeight(.semibold)
+                ViewThatFits(in: .horizontal) {
+                    Text(actionTitle).font(.body.weight(.semibold)).fixedSize()
+                    Text(actionTitle).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .buttonStyle(UndoCapsuleButtonStyle())
+        .layoutPriority(1)
         .accessibilityHint(Text(actionHint))
     }
 }
@@ -104,6 +118,7 @@ struct UndoCapsuleButtonStyle: ButtonStyle {
             .foregroundStyle(.primary)
             .padding(.horizontal, 14)
             .frame(minHeight: Self.minimumHeight)
+            .padding(.vertical, 3)
             .background(Color.accentColor.opacity(configuration.isPressed ? 0.30 : 0.18), in: .capsule)
             .contentShape(.capsule)
     }
@@ -132,6 +147,10 @@ enum UndoCapsuleMetrics {
 enum UndoCapsulePlacement: Equatable {
     case tabLevel(accessoryVisible: Bool)
     case sheet
+    /// Place the notice and a persistent action bar in the same bottom inset.
+    case aboveFooter
+    /// Reserve the whole footer outside a sheet's navigation stack, including at the largest text sizes.
+    case belowNavigation
 }
 
 /// Draws the notice of the `UndoCenter` if this surface is the topmost host. A sheet that stays open after "Erledigt" hangs it on
@@ -158,8 +177,24 @@ private struct UndoCapsuleHost: ViewModifier {
                 capsule.padding(.bottom, UndoCapsuleMetrics.bottomInset(accessoryVisible: accessoryVisible))
             }
         case .sheet:
-            content.safeAreaInset(edge: .bottom, spacing: 0) { capsule }
+            content.safeAreaInset(edge: .bottom, spacing: 0) { insetCapsule }
+        case .aboveFooter:
+            VStack(spacing: 0) {
+                insetCapsule
+                content
+            }
+        case .belowNavigation:
+            VStack(spacing: 0) {
+                content.frame(maxHeight: .infinity)
+                insetCapsule
+            }
         }
+    }
+
+    private var insetCapsule: some View {
+        capsule
+            .padding(.top, visibleNotice == nil ? 0 : 6)
+            .background(visibleNotice == nil ? Color.clear : Color(.systemGroupedBackground))
     }
 
     @ViewBuilder private var capsule: some View {

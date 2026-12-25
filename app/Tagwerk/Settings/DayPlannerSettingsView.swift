@@ -36,27 +36,22 @@ struct DayPlannerSettingsView: View {
         Form {
             Section {
                 varietyPicker
-                Picker("Fokuslänge", selection: focusMinutes) {
-                    ForEach(Self.choices(Self.focusChoices, including: environment.settings.dayPlannerRules.focusMinutes), id: \.self) {
-                        Text(Self.minutesText($0)).tag($0)
-                    }
-                }
-                .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsFocus)
+                FormChoiceRow(title: "Fokuslänge", selection: focusMinutes,
+                              options: Self.choices(Self.focusChoices, including: focusMinutes.wrappedValue),
+                              name: Self.minutesText)
+                    .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsFocus)
             } footer: {
-                Text("Der Planer wechselt anspruchsvolle und leichte Aufgaben ab, wenn Zeiten und Fristen es erlauben. Die Fokuslänge sagt, wie lange Anspruchsvolles am Stück sein darf, bevor es Punkte kostet. Zwei anspruchsvolle Aufgaben hintereinander bleiben immer erlaubt.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Je mehr Abwechslung du wählst, desto eher folgt nach der Fokuszeit eine leichtere Aufgabe.")
             }
             Section {
-                Picker("Pause nach einer Fokusstrecke", selection: recoveryMinutes) {
-                    ForEach(Self.choices(Self.recoveryChoices, including: environment.settings.dayPlannerRules.recoveryMinutes), id: \.self) {
-                        Text(Self.recoveryText($0)).tag($0)
-                    }
-                }
-                .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsRecovery)
+                FormChoiceRow(title: "Pause nach einer Fokusstrecke", selection: recoveryMinutes,
+                              options: Self.choices(Self.recoveryChoices, including: recoveryMinutes.wrappedValue),
+                              name: Self.recoveryText)
+                    .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsRecovery)
             } header: {
                 Text("Erholung").foregroundStyle(.secondaryText)
             } footer: {
-                Text("Die Pause bleibt als freie Zeit stehen.").foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Die Pause bleibt als freie Zeit stehen.")
             }
             movementSection
             if environment.ai.isSignedIn {
@@ -64,25 +59,21 @@ struct DayPlannerSettingsView: View {
                     Toggle("Fehlenden Anspruch von der KI schätzen lassen", isOn: aiLoadRating)
                     if environment.settings.aiLoadRatingEnabled { TaskLoadEstimateButton() }
                 } footer: {
-                    Text("Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.")
                 }
             }
             Section {
                 ForEach(lists, id: \.id) { list in
-                    Picker(list.name, selection: loadDefault(of: list.id)) {
-                        ForEach(TaskLoadText.choices, id: \.self) { Text(TaskLoadText.choiceName($0)).tag($0) }
-                    }
-                    .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsListDefault(list.id))
+                    FormChoiceRow(verbatim: list.name, selection: loadDefault(of: list.id), options: TaskLoadText.choices,
+                                  name: TaskLoadText.choiceName)
+                        .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsListDefault(list.id))
                 }
             } header: {
                 Text("Standard-Anspruch je Liste").foregroundStyle(.secondaryText)
             } footer: {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Gilt für Aufgaben ohne eigene Angabe. Eine Angabe an der Aufgabe geht immer vor.")
-                        .foregroundStyle(.secondaryText)
-                    Text("Der Tagesplaner rechnet nur, wenn du auf „Tag planen“ tippst. Er braucht weder Netz noch KI.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Gilt für Aufgaben ohne eigene Angabe. Eine Angabe an der Aufgabe geht immer vor.")
+                    WrappingTextLabel.footnote("Der Tagesplaner rechnet nur, wenn du auf „Tag planen“ tippst. Er braucht weder Netz noch KI.")
                 }
             }
         }
@@ -94,7 +85,7 @@ struct DayPlannerSettingsView: View {
 
     @ViewBuilder private var varietyPicker: some View {
         if typeSize.isAccessibilitySize {
-            Picker("Abwechslung", selection: variety) { varietyOptions }
+            FormChoiceRow(title: "Abwechslung", selection: variety, options: Variety.allCases, name: Self.varietyName)
                 .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsVariety)
         } else {
             VStack(alignment: .leading, spacing: 8) {
@@ -120,12 +111,10 @@ struct DayPlannerSettingsView: View {
             Toggle("Bewegungsblock", isOn: rulesBinding(\.movement.isEnabled))
                 .accessibilityIdentifier("dayPlanner.movement")
             if rule.isEnabled {
-                Picker("Dauer", selection: rulesBinding(\.movement.durationMinutes)) {
-                    ForEach(Self.choices(Array(stride(from: 15, through: 90, by: 5)), including: rule.durationMinutes), id: \.self) {
-                        Text(Self.minutesText($0)).tag($0)
-                    }
-                }
-                .accessibilityIdentifier("dayPlanner.movement.duration")
+                FormChoiceRow(title: "Dauer", selection: rulesBinding(\.movement.durationMinutes),
+                              options: Self.choices(Array(stride(from: 15, through: 90, by: 5)), including: rule.durationMinutes),
+                              name: Self.minutesText)
+                    .accessibilityIdentifier("dayPlanner.movement.duration")
                 DatePicker("Frühester Beginn", selection: movementTime(\.movement.windowStartMinutes), displayedComponents: .hourAndMinute)
                     .accessibilityIdentifier("dayPlanner.movement.start")
                 DatePicker("Spätestes Ende", selection: movementTime(\.movement.windowEndMinutes), displayedComponents: .hourAndMinute)
@@ -140,7 +129,7 @@ struct DayPlannerSettingsView: View {
                 }
             }
         } footer: {
-            Text("Der Tagesplaner schlägt Bewegung vor, wenn nach den Aufgaben noch Platz ist.").foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Der Tagesplaner schlägt Bewegung vor, wenn nach den Aufgaben noch Platz ist.")
         }
     }
 

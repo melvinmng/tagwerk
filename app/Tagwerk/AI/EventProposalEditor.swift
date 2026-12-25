@@ -185,26 +185,32 @@ private struct EventProposalFields: View {
         switch editor.kind {
         case .createEvent, .updateEvent:
             Section {
-                TextField("Titel", text: $editor.title)
-                if editor.kind == .createEvent { Toggle("Ganztägig", isOn: Binding(get: { editor.allDay }, set: { editor.setAllDay($0) })) }
+                TextField(form: "Titel", text: $editor.title, axis: .vertical)
+                    .lineLimit(1...4)
+                    .keyboardDoneButton()
+                    .accessibilityIdentifier("proposal.title")
+                if editor.kind == .createEvent { WrappingToggle("Ganztägig", isOn: Binding(get: { editor.allDay }, set: { editor.setAllDay($0) })) }
                 momentRows(title: "Beginn", changeTitle: "Beginn ändern", moment: $editor.start, fallback: 9 * 60)
                 momentRows(title: "Ende", changeTitle: "Ende ändern", moment: $editor.end, fallback: 10 * 60)
             } footer: {
                 if !editor.orderIsValid { Text("Das Ende liegt nicht nach dem Beginn.").foregroundStyle(.redText) }
             }
             Section {
-                Picker("Kalender", selection: $editor.calendarID) {
-                    Text(isUpdate ? "Unverändert" : "Standard").tag(String?.none)
-                    ForEach(editor.calendars) { Text($0.title).tag(Optional($0.id)) }
+                FormChoiceRow(title: "Kalender", selection: $editor.calendarID,
+                              options: [nil] + editor.calendars.map { Optional($0.id) }) { choice in
+                    guard let choice else { return isUpdate ? String(localized: "Unverändert") : String(localized: "Standard") }
+                    return editor.calendars.first { $0.id == choice }?.title ?? choice
                 }
             } footer: {
-                Text("Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier.")
+                WrappingTextLabel.footnote("Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier.")
             }
             Section {
-                TextField("Ort", text: $editor.location)
-                TextField("Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
+                TextField(form: "Ort", text: $editor.location, axis: .vertical)
+                    .lineLimit(1...3)
+                    .keyboardDoneButton()
+                TextField(form: "Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
             } footer: {
-                if isUpdate { Text("Felder, die du nicht änderst, bleiben unverändert.") }
+                if isUpdate { Text("Felder, die du nicht änderst, bleiben unverändert.").foregroundStyle(.secondaryText) }
             }
         case .timeBlock:
             Section {
@@ -218,9 +224,9 @@ private struct EventProposalFields: View {
 
     /// A start or end: always shown for a new event, behind a switch for a change (`nil` leaves it as it is).
     @ViewBuilder
-    private func momentRows(title: LocalizedStringKey, changeTitle: LocalizedStringKey, moment: Binding<ProposalDue?>, fallback: Int) -> some View {
+    private func momentRows(title: LocalizedStringResource, changeTitle: LocalizedStringResource, moment: Binding<ProposalDue?>, fallback: Int) -> some View {
         if isUpdate {
-            Toggle(changeTitle, isOn: Binding(
+            WrappingToggle(changeTitle, isOn: Binding(
                 get: { moment.wrappedValue != nil },
                 set: { isOn in
                     moment.wrappedValue = isOn ? ProposalDue(day: PlanDay(date: editor.context.now(), calendar: calendar),

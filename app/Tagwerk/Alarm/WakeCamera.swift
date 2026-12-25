@@ -69,6 +69,7 @@ struct WakeCamera: UIViewControllerRepresentable {
 
 struct WakeCaptureButton: View {
     let title: String
+    var onNightBackground = false
     let capture: (Data) async -> Bool
     @Environment(\.openURL) private var openURL
     @State private var camera = false
@@ -86,8 +87,10 @@ struct WakeCaptureButton: View {
                     message = ""
                     camera = true
                 }
-            } label: { Label(title, systemImage: "camera") }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            } label: {
+                WakeActionLabel(title: title, symbol: "camera", ink: onNightBackground ? Daylight.ink : Color(.systemBackground))
+            }
+            .primaryFormAction().controlSize(.large)
             .disabled(busy)
             .fullScreenCover(isPresented: $camera) {
                 WakeCamera { bytes in

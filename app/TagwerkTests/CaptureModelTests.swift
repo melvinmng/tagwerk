@@ -40,6 +40,17 @@ struct CaptureModelTests {
                             now: { clock.now }, waitsForHealth: true)
     }
 
+    @Test func entryPickerAndDefaultWorkoutUseTheSameClock() {
+        let model = make()
+        for hour in [0, 9, 23] {
+            clock.now = calendar.startOfDay(for: now).addingTimeInterval(Double(hour * 3600 + 30 * 60))
+            let start = model.entryDate.addingTimeInterval(-45 * 60)
+            #expect(model.currentDate == clock.now)
+            #expect(start <= model.currentDate)
+            #expect(start.addingTimeInterval(45 * 60) == model.currentDate)
+        }
+    }
+
     /// A model with stored goal plans and stored Health values, like the app builds it.
     func makeWithBudget(_ health: FakeHealthStore, plans: [GoalPlan] = []) -> CaptureModel {
         let clock = self.clock
@@ -443,18 +454,18 @@ struct CaptureModelTests {
         #expect(model.intake.waterMilliliters == 250)
     }
 
-    @Test func repeatMeal_usesNow_kindByTime_copiesItems() async {
+    @Test func repeatMeal_usesNow_kindByTime_copiesItems() async throws {
         let breakfast = meal("Müsli", at: now.addingTimeInterval(-86_400 - 5 * 3600))
         store.addMeal(breakfast, estimatedAt: nil)
         let model = make()
         await model.reload()
         await model.repeatMeal(breakfast)
-        let copy = try? #require(model.meals.first)
-        #expect(copy?.id != breakfast.id)
-        #expect(copy?.date == now)
-        #expect(copy?.kind == .lunch)
-        #expect(copy?.items == breakfast.items)
-        #expect(copy?.origin == .estimated)
+        let copy = try #require(model.meals.first)
+        #expect(copy.id != breakfast.id)
+        #expect(copy.date == now)
+        #expect(copy.kind == .lunch)
+        #expect(copy.items == breakfast.items)
+        #expect(copy.origin == .estimated)
         #expect(model.undo?.text == "Müsli erfasst")
     }
 
@@ -670,15 +681,15 @@ struct CaptureModelTests {
         #expect(CaptureModel.summaryRows(steps: false, training: false) == [[.water]])
     }
 
-    @Test func pastDay_readsThatWeek() async {
+    @Test func pastDay_readsThatWeek() async throws {
         let health = FakeHealthStore()
         let model = make(health)
         await model.reload()
         await model.goBack(days: 7)
-        let interval = try? #require(health.foreignReads.last)
+        let interval = try #require(health.foreignReads.last)
         // Week of Wednesday 11 Nov: Monday 9 Nov to Monday 16 Nov.
-        #expect(interval?.start == PlanDay(year: 2026, month: 11, day: 9).startDate(in: calendar))
-        #expect(interval?.end == PlanDay(year: 2026, month: 11, day: 16).startDate(in: calendar))
+        #expect(interval.start == PlanDay(year: 2026, month: 11, day: 9).startDate(in: calendar))
+        #expect(interval.end == PlanDay(year: 2026, month: 11, day: 16).startDate(in: calendar))
     }
 
     @Test func cannotGoPastToday() async {

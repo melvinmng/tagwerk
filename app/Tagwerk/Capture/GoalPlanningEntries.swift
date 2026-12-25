@@ -22,7 +22,7 @@ struct GoalPlanningEntries: View {
                 Button {
                     Task { await flow.start(.plan) }
                 } label: {
-                    Label("Ziele planen", systemImage: "sparkles")
+                    FormActionLabel("Ziele planen", systemImage: "sparkles", tint: .assistantAccent)
                 }
                 .disabled(!isSignedIn || flow.isPreparing)
                 .accessibilityIdentifier(AccessibilityID.GoalPlanning.planEntry)
@@ -31,18 +31,20 @@ struct GoalPlanningEntries: View {
                 Button {
                     Task { await flow.start(.review) }
                 } label: {
-                    Label("Fortschritt besprechen", systemImage: "chart.line.uptrend.xyaxis")
+                    FormActionLabel("Fortschritt besprechen", systemImage: "chart.line.uptrend.xyaxis", tint: .assistantAccent)
                 }
                 .disabled(!isSignedIn || flow.isPreparing)
                 .accessibilityIdentifier(AccessibilityID.GoalPlanning.reviewEntry)
             }
         } footer: {
-            if let note { Text(note) }
+            if let note { Text(note).foregroundStyle(.secondaryText) }
             if isSignedIn {
                 Text("Du wählst vor jedem Gespräch aus, was an ChatGPT geht. Es geht nichts weg, bevor du das Gespräch beginnst. Tagwerk gibt keine medizinische Beratung.")
+                    .foregroundStyle(.secondaryText)
             } else {
                 Text("Melde dich unter Einstellungen › KI bei ChatGPT an, um Ziele planen zu lassen.")
                     .accessibilityIdentifier(AccessibilityID.GoalPlanning.signInHint)
+                    .foregroundStyle(.secondaryText)
             }
         }
     }

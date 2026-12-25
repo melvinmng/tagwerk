@@ -136,10 +136,21 @@ struct CaptureWeightTests {
 
     // MARK: Layout and row
 
-    @Test func quickEntry_fourButtonsWrapIntoTwoRowsAtLargeText() {
+    @Test func quickEntry_handsEachActionAFullRowAtTheLargestSizes() {
         #expect(QuickEntryLayout.columns(for: .large) == 4)
         #expect(QuickEntryLayout.columns(for: .xLarge) == 2)
-        #expect(QuickEntryLayout.columns(for: .accessibility5) == 2)
+        #expect(QuickEntryLayout.columns(for: .accessibility2) == 2)
+        #expect(QuickEntryLayout.columns(for: .accessibility3) == 1)
+        #expect(QuickEntryLayout.columns(for: .accessibility5) == 1)
+    }
+
+    @Test func quickEntry_fitsTheLongestLocalizedLabelBeforeLayingOutARow() {
+        let labels: [CGFloat] = [46, 44, 71, 58]
+        #expect(ActionGridLayout.columns(width: 308, gap: 8, idealWidths: labels, maximumColumns: 4) == 4)
+        #expect(ActionGridLayout.columns(width: 307, gap: 8, idealWidths: labels, maximumColumns: 4) == 2)
+        #expect(ActionGridLayout.columns(width: 309, gap: 8, idealWidths: labels, maximumColumns: 2) == 2)
+        #expect(ActionGridLayout.columns(width: 309, gap: 8, idealWidths: labels, maximumColumns: 1) == 1)
+        #expect(ActionGridLayout.columns(width: 260, gap: 8, idealWidths: [82, 82, 92], maximumColumns: 3) == 1)
     }
 
     @Test func morningRow_hiddenWhenSwitchedOff_andOnOtherDays() {

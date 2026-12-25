@@ -15,6 +15,13 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         return head.label
     }
 
+    /// Accounts are lazy rows below the month forecast, whose height depends on upcoming income.
+    private func visibleAccount(_ name: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let row = element(AccessibilityID.Finance.accountRow(name))
+        dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: name, file: file, line: line)
+        return row
+    }
+
     private func openAccountSheet() {
         let add = app.buttons[AccessibilityID.Finance.addAccount]
         scrollTo(add, maxSwipes: 16)
@@ -31,23 +38,18 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         openFinance()
         XCTAssertTrue(netWorthLabel().hasPrefix("21.850"), "The net worth is not 21.850,18 €: \(netWorthLabel())")
         XCTAssertTrue(text(beginningWith: "Stände vom").waitForExistence(timeout: Self.timeout), "The day of the balances is missing")
-        for name in ["Girokonto", "Tagesgeld", "Depot"] {
-            XCTAssertTrue(element(AccessibilityID.Finance.accountRow(name)).waitForExistence(timeout: Self.timeout), "The account \(name) is missing")
-        }
-        let girokonto = element(AccessibilityID.Finance.accountRow("Girokonto")).label
+        XCTAssertFalse(element(AccessibilityID.Finance.staleHint).exists, "The notice about old balances shows for fresh balances")
+        let girokonto = visibleAccount("Girokonto").label
         XCTAssertTrue(girokonto.hasPrefix("Girokonto, 2.340,18"), "The row of the Girokonto does not read the amount: \(girokonto)")
-        let depot = element(AccessibilityID.Finance.accountRow("Depot")).label
+        _ = visibleAccount("Tagesgeld")
+        let depot = visibleAccount("Depot").label
         XCTAssertTrue(depot.hasPrefix("Depot, 14.210,00"), "The row of the Depot does not read the amount: \(depot)")
         // A debt is spoken with its words, not only with a sign.
-        let debtRow = element(AccessibilityID.Finance.accountRow("Studienkredit"))
-        scrollTo(debtRow)
-        let debt = debtRow.label
+        let debt = visibleAccount("Studienkredit").label
         XCTAssertTrue(debt.hasPrefix("Studienkredit, Schulden, minus 3.200,00"), "The debt is not spoken as one: \(debt)")
-        // Fresh balances: no notice.
-        XCTAssertFalse(element(AccessibilityID.Finance.staleHint).exists, "The notice about old balances shows for fresh balances")
     }
 
-    func testAddAccountWithFirstBalance() {
+    func testAddAccountWithFirstBalance() throws {
         openFinance()
         let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
@@ -62,7 +64,41 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         eventually("The net worth does not include the new balance") { self.netWorthLabel().hasPrefix("23.084") }
         let row = element(AccessibilityID.Finance.accountRow("Bausparer"))
         scrollTo(row, maxSwipes: 16)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Finanzen › Konto hinzugefügt")
         XCTAssertTrue(row.label.hasPrefix("Bausparer, 1.234,56"), "The row does not read the first balance: \(row.label)")
+    }
+
+    func testLongAccountNameAndFullSwipeOnItsOnlyBalance() throws {
+        openFinance()
+        let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
+        guard add.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing add account action") }
+        add.tap()
+        let name = "Gemeinsame Reisekasse und Reserven im Praxissemester"
+        let field = app.textFields[AccessibilityID.Finance.accountName].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        enter(name, into: field)
+        enter("1200", into: app.textFields[AccessibilityID.Finance.accountFirstBalance])
+        app.buttons[AccessibilityID.Finance.accountSave].tap()
+        waitUntilGone(field)
+        let account = element(AccessibilityID.Finance.accountRow(name))
+        _ = scrollClearOfTabBar(account, maxSwipes: 18)
+        account.tap()
+        let heading = element("financeHistory.name")
+        guard heading.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing full account heading") }
+        XCTAssertEqual(heading.label, name)
+        XCTAssertGreaterThan(heading.frame.height, 30)
+        let balances = historyRows()
+        eventually("Missing or repeated balance") { balances.count == 1 }
+        try AuditAllowlist.audit(app, screen: "Finanzen › Langer Kontoname", for: [.textClipped])
+        fullSwipeLeft(balances.firstMatch)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        eventually("A full swipe must remove only the balance and offer undo") {
+            balances.count == 0 && heading.exists && undo.exists && undo.isHittable
+        }
+        try Self.exportLayout(app, screen: "Finanzen › Letzter Stand gelöscht")
+        undo.tap()
+        eventually("The last balance should be restored") { balances.count == 1 && balances.firstMatch.label.contains("1.200") }
     }
 
     func testInvalidAmountIsRejectedWithText() {
@@ -130,24 +166,25 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         let dayBefore = before.label
         recordBalances([("Girokonto", "2198,40"), ("Depot", "14455,00")])
         eventually("The net worth does not follow the new balances: \(netWorthLabel())") { self.netWorthLabel().hasPrefix("21.953") }
-        // The two empty fields keep their last balance, and every account carries the new day.
-        XCTAssertTrue(element(AccessibilityID.Finance.accountRow("Girokonto")).label.hasPrefix("Girokonto, 2.198,40"), "The Girokonto was not updated")
-        XCTAssertTrue(element(AccessibilityID.Finance.accountRow("Depot")).label.hasPrefix("Depot, 14.455,00"), "The Depot was not updated")
-        XCTAssertTrue(element(AccessibilityID.Finance.accountRow("Tagesgeld")).label.hasPrefix("Tagesgeld, 8.500,00"), "The Tagesgeld changed")
         eventually("\"Stände vom\" does not name today") {
             let label = self.text(beginningWith: "Stände vom").label
             return label != dayBefore && label.hasPrefix("Stände vom")
         }
+        // Read each row in list order while it is actually on screen.
+        XCTAssertTrue(visibleAccount("Girokonto").label.hasPrefix("Girokonto, 2.198,40"), "The Girokonto was not updated")
+        XCTAssertTrue(visibleAccount("Tagesgeld").label.hasPrefix("Tagesgeld, 8.500,00"), "The Tagesgeld changed")
+        XCTAssertTrue(visibleAccount("Depot").label.hasPrefix("Depot, 14.455,00"), "The Depot was not updated")
     }
 
-    func testHistoryShowsBalancesAndUndoRestoresADeletedOne() {
+    func testHistoryShowsBalancesAndUndoRestoresADeletedOne() throws {
         openFinance()
         recordBalances([("Girokonto", "2198,40")])
-        let row = element(AccessibilityID.Finance.accountRow("Girokonto"))
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The account is missing")
-        row.tap()
+        visibleAccount("Girokonto").tap()
         XCTAssertTrue(app.navigationBars["Girokonto"].waitForExistence(timeout: Self.timeout), "The history did not open")
         eventually("The history does not show both balances: \(historyRows().count)") { self.historyRows().count == 2 }
+        waitUntilScreenIsStable()
+        XCTAssertGreaterThan(historyRows().firstMatch.frame.height, historyRows().element(boundBy: 1).frame.height)
+        try Self.exportLayout(app, screen: "Finanzen › Neuer und vorheriger Stand")
         // The newest balance is the first row; a swipe deletes it.
         historyRows().firstMatch.swipeLeft()
         let delete = app.buttons["Löschen"].firstMatch
@@ -162,9 +199,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
 
     func testArchivedAccountLeavesTheOverview() {
         openFinance()
-        let row = element(AccessibilityID.Finance.accountRow("Depot"))
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The account is missing")
-        row.tap()
+        visibleAccount("Depot").tap()
         XCTAssertTrue(app.navigationBars["Depot"].waitForExistence(timeout: Self.timeout), "The history did not open")
         app.buttons["Mehr"].tap()
         let archive = app.buttons[AccessibilityID.Finance.historyArchive]
@@ -178,9 +213,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
 
     func testDeleteAccountRemovesItWithItsBalances() {
         openFinance()
-        let debtRow = element(AccessibilityID.Finance.accountRow("Studienkredit"))
-        scrollTo(debtRow)
-        debtRow.tap()
+        visibleAccount("Studienkredit").tap()
         XCTAssertTrue(app.navigationBars["Studienkredit"].waitForExistence(timeout: Self.timeout), "The history did not open")
         app.buttons["Mehr"].tap()
         app.buttons[AccessibilityID.Finance.historyDelete].tap()

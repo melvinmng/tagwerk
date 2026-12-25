@@ -38,28 +38,34 @@ private struct Night: Identifiable, Codable {
     var snores: Int?
 }
 
-@MainActor @Observable private final class SleepSession {
+@MainActor @Observable final class SleepSession {
     static let shared = SleepSession()
     var start: Date?
-    var nights: [Night] = UserDefaults.standard.data(forKey: "wake.nights").flatMap { try? JSONDecoder().decode([Night].self, from: $0) } ?? [] {
+    fileprivate var nights: [Night] = UserDefaults.standard.data(forKey: "wake.nights").flatMap { try? JSONDecoder().decode([Night].self, from: $0) } ?? [] {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(nights), forKey: "wake.nights") }
     }
     var error: String?
     var recording = false
     var sound = false
-    var busy = false
+    private var pendingStart: UUID?
+    var busy: Bool { pendingStart != nil }
+    private var ownsAudio = false
     private var player: AVAudioPlayer?
     private var engine: AVAudioEngine?
     private var analyzer: SnoreAnalyzer?
 
-    func begin() async {
+    func begin(requestPermission: @MainActor () async -> Bool = { await AVAudioApplication.requestRecordPermission() }) async {
         guard start == nil, !busy else { return }
-        busy = true
-        defer { busy = false }
+        let request = UUID()
+        pendingStart = request
+        defer { if pendingStart == request { pendingStart = nil } }
         error = nil
         do {
             if recording {
-                guard await AVAudioApplication.requestRecordPermission() else {
+                let permitted = await requestPermission()
+                // An alarm may have ended this session while the permission prompt was open.
+                guard pendingStart == request, !Task.isCancelled else { return }
+                guard permitted else {
                     error = String(localized: "Mikrofon nicht verfügbar.")
                     return
                 }
@@ -69,6 +75,7 @@ private struct Night: Identifiable, Codable {
                 if recording { try audio.setCategory(.playAndRecord, options: [.defaultToSpeaker]) }
                 else { try audio.setCategory(.playback) }
                 try audio.setActive(true)
+                ownsAudio = true
             }
             if recording {
                 let engine = AVAudioEngine()
@@ -95,10 +102,14 @@ private struct Night: Identifiable, Codable {
     }
 
     func stop() {
+        pendingStart = nil
         engine?.stop()
         engine?.inputNode.removeTap(onBus: 0)
         player?.stop()
-        if engine != nil || player != nil { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        if ownsAudio, SystemVoiceAudioSession.shared.currentMode?.isAlarm != true {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        ownsAudio = false
         if let start {
             nights.insert(Night(start: start, end: .now, snores: analyzer?.count), at: 0)
         }
@@ -135,8 +146,18 @@ struct SleepView: View {
                     Button("Aufzeichnung beenden") { session.stop() }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                 } else {
-                    Toggle(isOn: $session.sound) { Label("Regenrauschen", systemImage: "cloud.rain") }
-                    Toggle(isOn: $session.recording) { Label("Schnarchen erkennen", systemImage: "waveform") }
+                    Toggle(isOn: $session.sound) {
+                        Label {
+                            WrappingTextLabel(text: String(localized: "Regenrauschen"))
+                        } icon: { Image(systemName: "cloud.rain") }
+                    }
+                    .accessibilityLabel("Regenrauschen")
+                    Toggle(isOn: $session.recording) {
+                        Label {
+                            WrappingTextLabel(text: String(localized: "Schnarchen erkennen"))
+                        } icon: { Image(systemName: "waveform") }
+                    }
+                    .accessibilityLabel("Schnarchen erkennen")
                     if let error = session.error {
                         Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
                         if session.recording && AVAudioApplication.shared.recordPermission == .denied {
@@ -145,19 +166,27 @@ struct SleepView: View {
                             }
                         }
                     }
-                    Button { Task { await session.begin() } } label: {
+                    Button {
+                        Task {
+                            guard WakeStore.shared.active == nil else { return }
+                            await session.begin()
+                        }
+                    } label: {
                         HStack {
                             if session.busy { ProgressView() }
                             Text("Schlafzeit starten")
                         }.frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent).controlSize(.large)
+                    }.primaryFormAction().controlSize(.large)
                 }
             } footer: {
-                Text("Misst die Zeit bis zum Beenden. Geräusche werden lokal ausgewertet. Es werden keine Tonaufnahmen gespeichert.")
+                WrappingTextLabel(
+                    text: String(localized: "Misst die Zeit bis zum Beenden. Geräusche werden lokal ausgewertet. Es werden keine Tonaufnahmen gespeichert."),
+                    style: .footnote, color: UIColor(Color.secondaryText)
+                )
             }
             .disabled(session.busy)
             if !session.nights.isEmpty {
-                Section("Verlauf") {
+                Section {
                     ForEach(session.nights) { night in
                         nightRow(night, scale: scale)
                     }.onDelete { offsets in
@@ -165,6 +194,8 @@ struct SleepView: View {
                         environment.undo.removeRows(offsets, from: $session.nights,
                                                     title: session.nights[index].start.formatted(date: .abbreviated, time: .shortened))
                     }
+                } header: {
+                    Text("Verlauf").foregroundStyle(.secondaryText)
                 }
             }
         }

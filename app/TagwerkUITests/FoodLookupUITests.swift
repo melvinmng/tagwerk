@@ -7,7 +7,7 @@ final class FoodLookupUITests: UITestCase {
 
     /// Typing does not search; the tap asks for the consent and the contact address first; after "Einverstanden und suchen" the hits
     /// show, and a hit is taken over as an own food.
-    func testOnlineSearch_consentFirst_thenResults() {
+    func testOnlineSearch_consentFirst_thenResults() throws {
         tab("Erfassen")
         onScreen(label: "Essen").tap()
         selectSegment("Meine Lebensmittel")
@@ -41,10 +41,14 @@ final class FoodLookupUITests: UITestCase {
         let hit = app.descendants(matching: .any).matching(identifier: AccessibilityID.FoodLookup.results)
             .matching(NSPredicate(format: "label CONTAINS 'Demo Skyr natur'")).firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The hits did not show")
+        try Self.exportLayout(app, screen: "Lebensmittel › Online suchen")
         hit.tap()
+        XCTAssertTrue(app.navigationBars["Produkt"].waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Lebensmittel › Produkt")
         tapButton(AccessibilityID.FoodLookup.saveFood)
         // The edit sheet holds the product with its values; saving makes it an own food.
         XCTAssertTrue(app.textFields["Kalorien"].firstMatch.waitForExistence(timeout: Self.timeout), "The food form did not open")
+        try Self.exportLayout(app, screen: "Lebensmittel › Bearbeiten")
         tapButton(AccessibilityID.Food.saveButton)
 
         let food = app.buttons.matching(identifier: AccessibilityID.Food.row)
@@ -129,6 +133,22 @@ final class FoodLookupUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Das ist kein gültiger Strichcode."].firstMatch.waitForExistence(timeout: Self.timeout),
                       "The hint for a wrong number is missing")
         XCTAssertFalse(app.buttons[AccessibilityID.FoodLookup.agreeButton].firstMatch.exists, "The consent showed for an invalid code")
+    }
+
+    func testBarcodeClosingTheDisclosureDoesNotGrantConsent() {
+        openBarcodeSheet()
+        submitBarcode(Self.unknownBarcode)
+        let close = app.buttons["consent.close"].firstMatch
+        guard close.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing close action") }
+        XCTAssertTrue(close.isHittable)
+        close.tap()
+        let create = app.buttons[AccessibilityID.FoodLookup.scanCreateFood].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.FoodLookup.results].exists)
+        waitUntilGone(close)
+        tapButton(AccessibilityID.FoodLookup.scanAgain)
+        submitBarcode(Self.knownBarcode)
+        XCTAssertTrue(close.waitForExistence(timeout: Self.timeout), "Closing the disclosure must not grant access for the next scan")
     }
 
     /// A food that carries the code is found without the consent and without a connection: the amount sheet opens straight away.

@@ -11,9 +11,13 @@ struct FocusCaptureSection: View {
             if let session = focus.session {
                 Button { focus.isPresented = true } label: {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
-                        HStack {
-                            Label(session.title.isEmpty ? String(localized: "Fokus läuft") : session.title, systemImage: "timer")
-                            Spacer()
+                        AdaptiveValueRow {
+                            Label {
+                                WrappingTextLabel(text: session.title.isEmpty ? String(localized: "Fokus läuft") : session.title)
+                            } icon: {
+                                Image(systemName: "timer").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            }
+                        } value: {
                             if let snapshot = focus.snapshot(at: context.date) {
                                 Text(snapshot.phase == .finished ? FocusTimerText.phaseName(.finished) : FocusTimerText.clock(snapshot.remainingSeconds))
                                     .monospacedDigit().foregroundStyle(.secondaryText)
@@ -24,16 +28,18 @@ struct FocusCaptureSection: View {
                 .foregroundStyle(.primary)
             } else {
                 Button { Task { await focus.requestStart(task: nil, block: nil) } } label: {
-                    Label("Frei starten", systemImage: "timer")
+                    FormActionLabel("Frei starten", systemImage: "timer")
                 }
             }
             NavigationLink {
                 FocusCollectionView()
             } label: {
-                LabeledContent("Sammlung", value: FocusTimerText.collectionSummary(summary))
+                LabeledContent("Sammlung") {
+                    Text(verbatim: FocusTimerText.collectionSummary(summary)).foregroundStyle(.secondaryText)
+                }
             }
         } header: {
-            Text("Fokus-Timer")
+            Text("Fokus-Timer").foregroundStyle(.secondaryText)
         }
     }
 

@@ -86,9 +86,8 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # Time budget (run 47409781710, UI shard 1, pull request 370): a shard whose calls were each within their limits still used up the
 # 85 minutes of the test step (a boot of 182 s, tests and retries on a runner at a load of 300 to 540), the step was cut off without
 # diagnostics, the steps after it ran on a runner that the simulator left behind starved, "Write job summary" hung for 10 minutes and
-# the job limit ended the job without logs. Now TAGWERK_RUN_BUDGET_SECONDS (UI job: 100 minutes for a pull request, 110 for nightly and
-# manual runs, 40 for the build of a merge) limits every xcodebuild call to what is left of the budget, so the watchdog stops a slow
-# shard with its diagnostics before the step limit, and the failed tests are only retried when 10 minutes are left. The step that
+# the job limit ended the job without logs. TAGWERK_RUN_BUDGET_SECONDS limits every xcodebuild call to the remaining
+# time, so the watchdog can save diagnostics before the step limit. Retries need at least 10 minutes left. The step that
 # stops leftover processes and packs the logs runs right after the test step (limit 5 minutes), before the summary (limit 3 minutes).
 # Artifacts: after the test step, "Stop leftover processes and pack the logs" stops what a timeout or a cancel left running
 # (xcodebuild, runner, sampler; they kept writing while the artifact was zipped, which broke the upload of a hung run) and packs
@@ -111,36 +110,16 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # Durations and the timeouts derived from them (runner xcode-27 with 3 cores and 7 GB RAM):
 #   fast  37 min in total (first run, cold build): packages 4.5 + 5.4 + 5.0 + 3.7 + 6.5 min (almost only compiling), app scheme
 #         about 10 min -> job 55 min, test step 45 min
-#   ui    before the split one job needed 60 to 100 minutes with a warm cache (pull request set: 88 tests, 4619 s of test time in
-#         run 45193805665, build 76 s; the 100 minutes were a hang). With UI_SHARD_COUNT = 4 each shard runs about 2430 s of tests
-#         (about 40 min, see scripts/ui-test-shards.py plan 4 --set pr; run 46013173609 measured about 9700 s in total) after its
-#         own build (76 s warm, about 34 min cold). Three shards (about 3230 s each since the audits report every finding and the
-#         project pages grew) reached the 3600 s watchdog limit; two shards (about 2950 s each in run 45456069245) had already come
-#         too close to it on a slow runner, where the simulator boot alone took close to 5 minutes. The weights of December 2026
-#         (ui-test-durations.txt, medians of 16 shard jobs) give about 2770 s per shard for the pull request set and about 3090 s for
-#         the full set; one shard needed up to 1.3 times that (run 47447529556: full set above 3600 s, run 47442168754: pull request
-#         set above 3600 s), so the 3600 s limit ended shards that were not hanging
-#         -> pull request: job 115 min, test step 105 min; nightly and manual: job 125 min, test step 115 min; a cold run (34 + 39 min)
-#            fits. Until December 10 the limits were 95/85 min (pull request, budget 4800 s) and 105/95 min (budget 5400 s). The
-#            plan has grown to about 3355 s per shard for the pull request set and 3755 s for the full set, and shard 1 of the pull
-#            request set ran 1.24 times its plan behind simulator boots of 507 and 604 s at a load of 370 (runs 48415225224 and
-#            48433311481): the first ran out of budget 32 s after its last test had passed, the second six tests before the end.
-#            Budget = 1.24 x plan + build (300 s) + boot (600 s), rounded up, gave 5400 s and 6000 s. That left no room for the
-#            retry of a failed test: shard 3 of run 48472803458 (load 326 to 386, boot 592 s) had an audit time out and 459 s left,
-#            and the nightly run 48330882058 had 552 s left, both below the 600 s a retry needs. Now
-#            Budget = 1.24 x plan + build (300 s) + boot (600 s) + retry (600 s), rounded up to 5700 s and 6300 s; the step limit is
-#            the budget plus 5 minutes, the job limit 10 minutes more. The reading plan (#239) added three classes measured at
-#            249, 630 and 247 s (run 48382765378); the heaviest shard is now planned at 3610 s for the pull request set and 4060 s
-#            for the full set (scripts/ui-test-shards.py plan 4), so the same formula originally gave 6000 s and 6600 s.
-#            PR run 49396508410 hit the 6000 s script budget in two shards. The updated PR shard plan peaks at 5300 s,
-#            so 1.24 × 5300 s + 300 s build + 600 s boot + 600 s retry rounds up to 8100 s.
-#            With the combined planning and finance changes the heaviest shards are 6235 s (PR) and 7335 s (full).
-#            The same calculation gives budgets of 9300 s and 10800 s respectively. Selection runs retain their 6600 s budget.
+#   ui    scripts/ui-test-shards.py plan 4 --set pr / --set full peaks at 7665 / 10470 s with the layout coverage.
+#         The complete run 51250176786 reached its previous limit before the final test had finished. A loaded runner
+#         took 1.24 times the plan after a boot of up to 604 s (runs 48415225224 and 48433311481). Keep a full retry
+#         window too: 459 s and 552 s remaining in 48472803458 and 48330882058 were insufficient.
+#         Budget = 1.24 × heaviest shard + 300 s build + 600 s boot + 600 s retry, rounded up to 300 s.
+#         PR 11100 s, full 14700 s. Selections keep 6600 s, the cache build 2400 s. The step gets 5 extra minutes,
+#         the job a further 10 to pack and upload diagnostics. Neither the silence limits nor the retry count change.
 #   scripts  about 1 minute of tests plus the runner start -> job 15 min
-# The job limit is 10 minutes above the step limit, so the artifact upload and the cache save still run when the test step hits
-# its limit. The watchdog run time limits are set here below the step limits (UI test call: PR 9000 s, full 10500 s, selection 6300 s;
-# build or other call 2700 s, fast job 1800 s). They are off by default for local runs. A cold UI run (build up to 2700 s plus tests)
-# can reach the step limit before a single call reaches its own limit; the silence limits still apply there. A run with a warm cache needs well below these limits; they must also fit a cold run.
+# For UI tests the watchdog caps each call at the script budget minus 300 s. Other calls get at most 2700 s
+# in the UI job and 1800 s in the fast job. Silence limits also apply when a cold build consumes most of the budget.
 # No secrets are used: everything runs in the iOS Simulator without code signing, with demo data only.
 
 on:
@@ -169,6 +148,10 @@ on:
         type: choice
         options: ["none", "collect", "collect-all"]
         default: "none"
+      screenshots:
+        description: "Save the demo screens of the layout and accessibility audits for visual inspection"
+        type: boolean
+        default: false
       token:
         description: "Request token of the helper script for agents (part of the run name); leave empty when starting a run by hand"
         type: string
@@ -516,9 +499,9 @@ jobs:
     # The matrix context does not exist at job level, so a skipped UI test run skips all shard jobs; the gate "Tests (ui)" reports it.
     if: ${{ needs.changes.outputs.run_ui == 'true' }}
     runs-on: xcode-27
-    # Limits from the measured runs, see the header. Nightly and manual runs keep a separate budget. The build-only
+    # Limits from the measured runs, see the header. Full suites and manual selections have separate budgets. The build-only
     # run after a merge has no test time, so its limit only has to cover a cold build.
-    timeout-minutes: ${{ github.event_name == 'push' && 55 || github.event_name == 'pull_request' && 170 || needs.changes.outputs.ui_mode == 'repeat' && 125 || 195 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 55 || github.event_name == 'pull_request' && 200 || needs.changes.outputs.ui_mode == 'repeat' && 125 || 260 }}
     env:
       TZ: Europe/Berlin
       TEST_RUNNER_TZ: Europe/Berlin
@@ -576,7 +559,7 @@ jobs:
       - name: ${{ github.event_name == 'push' && 'Build stages, no tests (ui)' || format('Run test stages (ui shard {0}/{1})', matrix.shard, needs.changes.outputs.ui_shard_total) }}
         id: tests
         # Limits the test step below the job timeout, so the artifact upload still runs when the tests hang.
-        timeout-minutes: ${{ github.event_name == 'push' && 45 || github.event_name == 'pull_request' && 160 || needs.changes.outputs.ui_mode == 'repeat' && 115 || 185 }}
+        timeout-minutes: ${{ github.event_name == 'push' && 45 || github.event_name == 'pull_request' && 190 || needs.changes.outputs.ui_mode == 'repeat' && 115 || 250 }}
         env:
           # ui = UI test scheme (app and UI test runner). With TAGWERK_BUILD_ONLY (job environment) it is built, not tested.
           TAGWERK_ONLY_UI_TESTS: "1"
@@ -589,19 +572,17 @@ jobs:
           # repetition series never retries (TAGWERK_UI_REPEAT ignores this setting).
           TAGWERK_UI_TEST_SET: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
           TAGWERK_UI_TEST_RETRIES: "1"
+          TEST_RUNNER_TAGWERK_LAYOUT_DIR: ${{ github.event_name == 'workflow_dispatch' && inputs.screenshots && format('{0}/tagwerk-layout', runner.temp) || '' }}
           TAGWERK_TEST_LOG_DIR: ${{ runner.temp }}/tagwerk-test-logs
           TAGWERK_TEST_RESULTS_DIR: ${{ runner.temp }}/tagwerk-test-results
-          # Watchdog limits per xcodebuild call (see the header): a UI test call needs about 60 minutes per shard of the pull request
-          # set and 68 minutes per shard of the full set (weights of ui-test-durations.txt) and up to 1.3 times that on a loaded
-          # runner, a cold build 34. The test call limit is the step limit minus 600 s for the build, the simulator boot (up to
-          # 400 s) and the access grants, so a call that hits it ends before the step does and the logs are still packed.
+          # Limit each UI test call to the script budget minus 300 s, or the remaining budget if lower.
           TAGWERK_UI_SILENCE_SECONDS: "600"
-          TAGWERK_UI_MAX_SECONDS: ${{ github.event_name == 'pull_request' && '9000' || needs.changes.outputs.ui_mode == 'repeat' && '6300' || '10500' }}
+          TAGWERK_UI_MAX_SECONDS: ${{ github.event_name == 'pull_request' && '10800' || needs.changes.outputs.ui_mode == 'repeat' && '6300' || '14400' }}
           TAGWERK_STAGE_SILENCE_SECONDS: "900"
           TAGWERK_STAGE_MAX_SECONDS: "2700"
           # Time budget of the whole script, 5 minutes below the limit of this step: the calls get what is left of it as their time limit,
           # so a slow shard ends with diagnostics, logs and result bundles instead of being cut off by the step (see test-all.sh).
-          TAGWERK_RUN_BUDGET_SECONDS: ${{ github.event_name == 'push' && '2400' || github.event_name == 'pull_request' && '9300' || needs.changes.outputs.ui_mode == 'repeat' && '6600' || '10800' }}
+          TAGWERK_RUN_BUDGET_SECONDS: ${{ github.event_name == 'push' && '2400' || github.event_name == 'pull_request' && '11100' || needs.changes.outputs.ui_mode == 'repeat' && '6600' || '14700' }}
         run: app/test-all.sh
 
       # First step after the tests, before anything else reads the runner: a test step that hit its limit leaves the simulator and the
@@ -700,6 +681,16 @@ jobs:
               fi
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload demo screens of the layout audits
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.screenshots }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: layout-screens-${{ matrix.shard }}
+          path: ${{ runner.temp }}/tagwerk-layout/*.png
+          compression-level: 0
+          if-no-files-found: warn
+          retention-days: 2
 
       - name: Upload test logs and result bundles
         # Also for a green job in which a test passed only on the retry: the retry hides the failure message, and without the

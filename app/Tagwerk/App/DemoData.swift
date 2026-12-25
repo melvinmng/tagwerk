@@ -13,7 +13,7 @@ import UIKit
 @MainActor
 enum DemoData {
     static let launchArgument = "-TagwerkDemoData"
-    /// Adds three appointments at the same time today (13:30–14:30), for the block that collapses overlapping entries.
+    /// Consecutive groups of simultaneous appointments, first an hour and then a quarter hour.
     static let overlapArgument = "-TagwerkDemoOverlap"
     private static let prefix = "Demo "
     private static let planCalendarTitle = "Demo Tagwerk"
@@ -73,11 +73,18 @@ enum DemoData {
             await environment.taskList.reload()
             if UITestMode.isPlannerDayRequested { await seedPlannerDay(environment) }
             await planSamples(environment)
+            if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
+                UITestLayoutSheet.seedSuggestions(environment.planning, withUnscheduled: page == .planResult)
+            }
             await environment.planning.reload()
             try seedIntake(environment)
             await environment.capture.reload()
             seedCompletedTasks(environment)
             seedNotes(environment)
+            if case .layout(.morningGratitude) = UITestMode.screen {
+                environment.routines.setGratitude(["An early walk before the rest of the city woke up",
+                                                   "Breakfast with friends", "A quiet evening"], on: environment.planning.today)
+            }
             if UITestMode.isFriendsRequested { seedFriends(environment) }
             if UITestMode.isFinanceRequested {
                 seedFinance(environment)
@@ -453,13 +460,16 @@ enum DemoData {
         try? context.save()
     }
 
-    /// Two local tasks completed earlier this week, so the weekly review shows "Erledigt".
+    /// Recent completed tasks for the weekly review.
     private static func seedCompletedTasks(_ environment: AppEnvironment) {
         let context = environment.modelContainer.mainContext
-        for (title, daysAgo) in [("Bibliotheksbuch zurückgeben", 1), ("Rechnung ablegen", 2)] {
+        let samples = UITestMode.isSparseLogRequested
+            ? [("Rechnung ablegen", 0)]
+            : [("Bibliotheksbuch zurückgeben", 1), ("Rechnung ablegen", 2)]
+        for (title, daysAgo) in samples {
             let task = LocalTask(title: title)
             task.isCompleted = true
-            task.completedAt = Date.now.addingTimeInterval(TimeInterval(-daysAgo * 86_400))
+            task.completedAt = Calendar.tagwerk.date(byAdding: .day, value: -daysAgo, to: UITestMode.now())
             context.insert(task)
         }
         try? context.save()
@@ -493,6 +503,13 @@ enum DemoData {
         try context.delete(model: WorkoutRecord.self)
         try context.delete(model: PendingHealthDeletion.self)
         try context.save()
+        if UITestMode.isSparseLogRequested {
+            environment.settings.drinkPresets = [330, 500, 800]
+            environment.settings.bedtimeMinutes = 23 * 60 + 30
+            environment.settings.siriTipWaterDone = true
+            environment.routineStore.adoptSuggestion()
+            return
+        }
         let calendar = Calendar.tagwerk
         let now = UITestMode.now()
         let today = calendar.startOfDay(for: now)
@@ -504,6 +521,15 @@ enum DemoData {
                      protein: protein, carbs: carbs, fat: fat, isEstimated: true)
         }
         let intake = environment.intake
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestWeightHistory") {
+            environment.settings.bodyFatEnabled = true
+            for offset in -5...0 {
+                guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+                let measurement = WeightValue(id: UUID(), date: day.addingTimeInterval(7 * 3600),
+                                              kilograms: 72 - Double(offset) * 0.1, bodyFatPercent: 18 - Double(offset) * 0.2)
+                intake.addWeight(measurement)
+            }
+        }
         let rolls = [estimated("Brötchen", "2 Stück", 300, protein: 10, carbs: 56, fat: 2),
                      estimated("Käse", "2 Scheiben", 180, protein: 12, carbs: 0, fat: 14)]
         let oats = [estimated("Haferflocken", "60 g", 225, protein: 8, carbs: 36, fat: 4),
@@ -612,10 +638,22 @@ enum DemoData {
             for title in ["Projektbesprechung", "Zahnarzt Kontrolle", "Anruf Steuerberater"] {
                 try event(title, work, at(0, 13, 30), at(0, 14, 30))
             }
+            for title in ["Rücksprache", "Angebot prüfen", "Buchung bestätigen"] {
+                try event(title, work, at(0, 14, 30), at(0, 14, 45))
+            }
         }
         if !plannerDay {
             try event("Projektwoche", work, at(0, 0), at(1, 0), allDay: true)
             try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
+        }
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda") {
+            try event("Übergabe für die nächste Schicht im Empfangsbereich", work, at(0, 16), at(0, 16, 15))
+            try event("Rückruf beim Team", work, at(0, 16, 15), at(0, 16, 45))
+            try event("Abstimmung zum Jahresabschluss mit dem gesamten Projektteam", uni, at(0, 17), at(0, 18))
+            try event("Rückmeldung zum Entwurf", uni, at(1, 13), at(1, 14))
+            try event("Gemeinsame Empfehlung für die nächsten beiden Projektphasen festlegen", uni, at(13, 9), at(13, 10))
+            try event("Freier Tag", work, at(0, 0), at(1, 0), allDay: true)
+            try event("Aktionstag des Teams für die Vorbereitung der Abschlussveranstaltung", work, at(0, 0), at(1, 0), allDay: true)
         }
         try event("Klausur Statistik", uni, at(3, 10), at(3, 12))
         try event("Abgabe Hausarbeit", uni, at(40, 0), at(41, 0), allDay: true)

@@ -41,6 +41,13 @@ final class FakeDeviceOwnerAuthenticator: DeviceOwnerAuthenticating, @unchecked 
 
 @MainActor
 struct NoteLockTests {
+    @Test func protectionSymbolsMatchTheDevice() {
+        #expect(DeviceBiometry.faceID.protectionSymbol == "faceid")
+        #expect(DeviceBiometry.touchID.protectionSymbol == "touchid")
+        #expect(DeviceBiometry.opticID.protectionSymbol == "eye")
+        #expect(DeviceBiometry.none.protectionSymbol == "lock")
+    }
+
     let container: ModelContainer
     let settings: AppSettings
     let authenticator = FakeDeviceOwnerAuthenticator()

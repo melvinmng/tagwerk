@@ -77,8 +77,10 @@ extension FinanceText {
         if item.isPaused {
             pieces.append(String(localized: "pausiert"))
         } else if let next = FinanceRecurrence.next(of: item, after: today) {
-            let date = fullDate(next.day, calendar: calendar)
-            pieces.append(String(localized: "nächste Fälligkeit: \(date)"))
+            let day = PlanDay(year: next.day.year, month: next.day.month, day: next.day.day)
+            let date = day.startDate(in: calendar)
+                .formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated).year())
+            pieces.append(String(localized: "fällig \(date)"))
         }
         if let adjustment = item.adjustBasisPointsPerYear, adjustment != 0 {
             let formatted = (Decimal(adjustment) / 10_000).formatted(.percent.precision(.fractionLength(0...2)))

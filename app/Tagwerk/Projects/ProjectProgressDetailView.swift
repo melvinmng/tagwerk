@@ -7,6 +7,8 @@ struct ProjectProgressDetailView: View {
     let reference: ProjectProgressReference
 
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showsProjectHeading = false
     @State private var choice = ProjectPeriodChoice.fourWeeks
     @State private var customStart = Calendar.tagwerk.date(byAdding: .weekOfYear, value: -8, to: UITestMode.now()) ?? UITestMode.now()
     @State private var customEnd = UITestMode.now()
@@ -56,6 +58,11 @@ struct ProjectProgressDetailView: View {
         let state = store.state(of: reference)
         ScrollViewReader { proxy in
             List {
+                if showsProjectHeading {
+                    WrappingTextLabel(text: reference.title, style: .title3, bold: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .listRowBackground(Color.clear)
+                }
                 if let load = state.load {
                     content(load, state: state, proxy: proxy)
                 } else if case .failed(let failure, _) = state {
@@ -67,9 +74,10 @@ struct ProjectProgressDetailView: View {
                     Section { ProgressView("Wird geladen …") }
                 }
             }
+            .listSectionSpacing(.compact)
         }
-        .navigationTitle(reference.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
+        .modifier(DetailNavigationTitle(name: reference.title, fallback: "Projektfortschritt", showsHeading: $showsProjectHeading))
         .refreshable { await store.load(reference, force: true) }
         .task { await store.load(reference) }
         .task(id: timeLoad) { readTime() }
@@ -100,8 +108,7 @@ struct ProjectProgressDetailView: View {
     }
 
     private var retryButton: some View {
-        Button("Erneut laden") { Task { await store.load(reference, force: true) } }
-            .accessibilityIdentifier(AccessibilityID.ProjectProgress.retry)
+        ProjectReloadButton { Task { await store.load(reference, force: true) } }
     }
 
     // MARK: Content
@@ -132,38 +139,42 @@ struct ProjectProgressDetailView: View {
 
     private func headerSection(_ summary: ProjectSummary, range: ProjectRange, proxy: ScrollViewProxy) -> some View {
         Section {
-            VStack(alignment: .leading, spacing: 10) {
-                Label(ProjectProgressTexts.sourceLabel(reference.kind), systemImage: ProjectProgressTexts.sourceSymbol(reference.kind))
-                    .font(.subheadline).foregroundStyle(.secondaryText)
-                HStack(alignment: .top, spacing: 12) {
-                    figure(summary.periodCompleted, "Erledigt")
-                    figure(summary.periodCreated, "Neu")
+            let source = ProjectProgressTexts.sourceLabel(reference.kind)
+            let movement = ProjectProgressTexts.movementText(summary.lastMovement, now: now, calendar: calendar)
+            let periodSummary = ProjectProgressTexts.periodSentence(summary, periodName: choice.periodName(range: range, calendar: calendar))
+            VStack(alignment: .leading, spacing: 8) {
+                if source != reference.title {
+                    ProjectIndicator(title: source, symbol: ProjectProgressTexts.sourceSymbol(reference.kind))
                 }
-                Label(ProjectProgressTexts.trendText(summary.trend), systemImage: ProjectProgressTexts.trendSymbol(summary.trend))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(ProjectProgressTexts.isResting(summary.trend) ? Color.orangeText : Color.primary)
-                Text(ProjectProgressTexts.periodSentence(summary, periodName: choice.periodName(range: range, calendar: calendar)))
-                    .font(.subheadline).foregroundStyle(.secondaryText)
-                Text(ProjectProgressTexts.movementText(summary.lastMovement, now: now, calendar: calendar))
-                    .font(.caption).foregroundStyle(.secondaryText)
+                ProjectFigures(completed: summary.periodCompleted, created: summary.periodCreated)
+                ProjectIndicator(title: ProjectProgressTexts.trendText(summary.trend),
+                                 symbol: ProjectProgressTexts.trendSymbol(summary.trend),
+                                 color: ProjectProgressTexts.isResting(summary.trend) ? .orangeText : .primary, bold: true)
+                WrappingTextLabel(text: movement, style: .caption1, color: UIColor(Color.secondaryText))
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([source, periodSummary, ProjectProgressTexts.trendText(summary.trend), movement].joined(separator: ", "))
             .accessibilityIdentifier(AccessibilityID.ProjectProgress.figures)
             if summary.open > 0 {
                 Button {
                     withAnimation { proxy.scrollTo("project.open", anchor: .top) }
                 } label: {
-                    HStack {
-                        Text("Aktuell offen").foregroundStyle(.primary)
-                        Spacer()
-                        Text(summary.open, format: .number).bold()
-                        Image(systemName: "arrow.down")
+                    HStack(spacing: 8) {
+                        AdaptiveValueRow {
+                            WrappingTextLabel(text: String(localized: "Aktuell offen"))
+                        } value: {
+                            WrappingTextLabel(text: summary.open.formatted(), compact: true, bold: true)
+                        }
+                        Image(systemName: "arrow.down").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                     .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .accessibilityLabel("Aktuell offen")
+                .accessibilityValue(summary.open.formatted())
                 .accessibilityIdentifier("project.showOpen")
             } else {
-                LabeledContent("Aktuell offen", value: "0")
+                LabeledContent("Aktuell offen") { Text(verbatim: "0").foregroundStyle(.secondaryText) }
             }
             // Outside the combined element of the figures: it is a link of its own.
             if let load = store.facts(of: reference) { ProjectBoardEntryRow(reference: reference, load: load) }
@@ -173,20 +184,19 @@ struct ProjectProgressDetailView: View {
         }
     }
 
-    private func figure(_ value: Int, _ title: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(value)").font(.title2.weight(.semibold)).monospacedDigit()
-            Text(title).font(.caption).foregroundStyle(.secondaryText)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private func periodSection(_ range: ProjectRange) -> some View {
         Section {
-            Picker("Zeitraum", selection: $choice) {
-                ForEach(ProjectPeriodChoice.allCases) { Text($0.title).tag($0) }
+            Group {
+                if typeSize.isAccessibilitySize {
+                    FormChoiceRow(title: "Zeitraum", selection: $choice, options: ProjectPeriodChoice.allCases,
+                                  name: { String(localized: $0.title) })
+                } else {
+                    Picker("Zeitraum", selection: $choice) {
+                        ForEach(ProjectPeriodChoice.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
             }
-            .pickerStyle(.segmented)
             .accessibilityIdentifier(AccessibilityID.ProjectProgress.periodPicker)
             .onChange(of: choice) { shownEvents = Self.eventPageSize }
             if choice == .custom {
@@ -243,18 +253,28 @@ struct ProjectProgressDetailView: View {
     }
 
     /// One line of the time section; a single element, title as label and the time as value.
-    private func timeRow(_ name: String, _ title: LocalizedStringKey, _ value: String) -> some View {
-        valueRow(id: AccessibilityID.ProjectProgress.timeRow(name), Text(title), value)
+    private func timeRow(_ name: String, _ title: LocalizedStringResource, _ value: String) -> some View {
+        valueRow(id: AccessibilityID.ProjectProgress.timeRow(name), String(localized: title), value)
     }
 
     /// A line with a title and a value, one element for VoiceOver. The value is in the primary colour: the secondary grey on the grouped
     /// background is reported by the contrast audit.
-    private func valueRow(id: String, _ title: Text, _ value: String) -> some View {
-        LabeledContent { Text(value).foregroundStyle(.primary) } label: { title }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(title)
-            .accessibilityValue(value)
-            .accessibilityIdentifier(id)
+    private func valueRow(id: String, _ title: String, _ value: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                WrappingTextLabel(text: title, compact: true).fixedSize()
+                Spacer(minLength: 0)
+                WrappingTextLabel(text: value, compact: true).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                WrappingTextLabel(text: title)
+                WrappingTextLabel(text: value, style: .subheadline, bold: true)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
+        .accessibilityIdentifier(id)
     }
 
     // MARK: Status history
@@ -289,18 +309,30 @@ struct ProjectProgressDetailView: View {
                 Text("Im Zeitraum wurde keine Änderung aus Tagwerk protokolliert.").foregroundStyle(.secondaryText)
                     .accessibilityIdentifier(AccessibilityID.ProjectProgress.statusEmpty)
             } else {
-                if history.statusChanges > 0 { valueRow(id: AccessibilityID.ProjectProgress.statusRow("changes"), Text("Statuswechsel"), "\(history.statusChanges)") }
+                if history.statusChanges > 0 {
+                    valueRow(id: AccessibilityID.ProjectProgress.statusRow("changes"), String(localized: "Statuswechsel"),
+                             "\(history.statusChanges)")
+                }
                 ForEach(history.transitions.prefix(Self.groupLimit)) { transition in
                     valueRow(id: AccessibilityID.ProjectProgress.statusRow("transition.\(transition.from)>\(transition.to)"),
-                             Text(verbatim: ProjectProgressTexts.transitionText(transition)), "\(transition.count)×")
+                             ProjectProgressTexts.transitionText(transition), "\(transition.count)×")
                 }
                 ForEach(history.durations.prefix(Self.groupLimit)) { duration in
-                    valueRow(id: AccessibilityID.ProjectProgress.statusRow("duration.\(duration.status)"), Text(verbatim: duration.status),
+                    valueRow(id: AccessibilityID.ProjectProgress.statusRow("duration.\(duration.status)"), duration.status,
                              ProjectProgressTexts.statusDurationText(duration.seconds))
                 }
-                if history.reopenCount > 0 { valueRow(id: AccessibilityID.ProjectProgress.statusRow("reopened"), Text("Wieder geöffnet"), "\(history.reopenCount)") }
-                if history.dueDateChanges > 0 { valueRow(id: AccessibilityID.ProjectProgress.statusRow("dueDates"), Text("Frist verschoben"), "\(history.dueDateChanges)") }
-                if history.planDayChanges > 0 { valueRow(id: AccessibilityID.ProjectProgress.statusRow("planDays"), Text("Arbeitstag verschoben"), "\(history.planDayChanges)") }
+                if history.reopenCount > 0 {
+                    valueRow(id: AccessibilityID.ProjectProgress.statusRow("reopened"), String(localized: "Wieder geöffnet"),
+                             "\(history.reopenCount)")
+                }
+                if history.dueDateChanges > 0 {
+                    valueRow(id: AccessibilityID.ProjectProgress.statusRow("dueDates"), String(localized: "Frist verschoben"),
+                             "\(history.dueDateChanges)")
+                }
+                if history.planDayChanges > 0 {
+                    valueRow(id: AccessibilityID.ProjectProgress.statusRow("planDays"), String(localized: "Arbeitstag verschoben"),
+                             "\(history.planDayChanges)")
+                }
             }
         }
     }
@@ -312,7 +344,8 @@ struct ProjectProgressDetailView: View {
         let today = PlanDay(date: now, calendar: calendar)
         let groups = ProjectProgress.openGroups(facts: facts, today: today, calendar: calendar)
         if !groups.isEmpty {
-            Text("Offene Aufgaben").font(.headline).accessibilityAddTraits(.isHeader)
+            WrappingTextLabel(text: String(localized: "Offene Aufgaben"), style: .headline)
+                .accessibilityAddTraits(.isHeader)
                 .listRowBackground(Color.clear).id("project.open")
             group("blocked", "Blockiert", groups.blocked)
             group("blockers", "Blockiert andere", groups.blockers)
@@ -323,7 +356,7 @@ struct ProjectProgressDetailView: View {
     }
 
     @ViewBuilder
-    private func group(_ id: String, _ title: LocalizedStringKey, _ items: [ProjectItemFact]) -> some View {
+    private func group(_ id: String, _ title: LocalizedStringResource, _ items: [ProjectItemFact]) -> some View {
         if !items.isEmpty {
             let expanded = expandedGroups.contains(id)
             Section {

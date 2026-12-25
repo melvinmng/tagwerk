@@ -25,7 +25,7 @@ struct WeekReflectionSections: View {
                 .accessibilityElement(children: .combine)
             }
         } header: {
-            Text("Gewohnheiten")
+            Text("Gewohnheiten").foregroundStyle(.secondaryText)
         }
 
         WeekReflectionFields(reflection: $model.reflection)
@@ -57,7 +57,7 @@ struct WeekReflectionSections: View {
             }
             .tint(.primary)
         } header: {
-            Text("Neue Woche planen")
+            Text("Neue Woche planen").foregroundStyle(.secondaryText)
         }
     }
 
@@ -71,6 +71,7 @@ struct WeekReflectionSections: View {
 /// The "Reflexion" section: the three questions of the original weekly template. Also used by the guided weekly planning.
 struct WeekReflectionFields: View {
     @Binding var reflection: WeekReflection
+    var inPlanning = false
 
     var body: some View {
         Section {
@@ -78,9 +79,13 @@ struct WeekReflectionFields: View {
             question("Belastet mich etwas?", text: $reflection.burdens)
             question("Wie laufen meine Ziele, Projekte und Tasks?", text: $reflection.goalsProgress)
         } header: {
-            Text("Reflexion")
+            if !inPlanning { Text("Reflexion").foregroundStyle(.secondaryText) }
         } footer: {
-            Text("Alle Felder sind freiwillig. Die Reflexion liegt nur auf diesem iPhone.")
+            if inPlanning {
+                WrappingTextLabel.footnote("Freiwillig. Beim Verlassen speichert Tagwerk deine Antworten nur auf diesem iPhone.")
+            } else {
+                WrappingTextLabel.footnote("Alle Felder sind freiwillig. Die Reflexion liegt nur auf diesem iPhone.")
+            }
         }
     }
 }
@@ -91,7 +96,7 @@ extension WeekReflectionFields {
     private func question(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.subheadline.weight(.semibold))
-            TextField("Antwort", text: text, axis: .vertical).lineLimit(2...8).keyboardDoneButton()
+            TextField(form: "Antwort", text: text, axis: .vertical).lineLimit(2...8).keyboardDoneButton()
                 .accessibilityLabel(title)
         }
     }

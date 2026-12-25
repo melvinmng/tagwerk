@@ -1,6 +1,6 @@
 import XCTest
 
-/// Audit in the largest text size (AX5) and in dark mode, on the four core screens only (the audit is slow).
+/// Audit in the largest text size (AX5) and in dark mode, with fresh launches for the scanner and project pages.
 /// Checked: clipped text and contrast. The Dynamic Type check is left to the default-size audit: it switches the system text
 /// size itself, so with the size forced inside the app it would report every text as unsupported.
 final class AccessibilityAuditLargeTextUITests: UITestCase {
@@ -47,10 +47,25 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         openShoppingList()
+        let instruction = app.staticTexts["Artikel eingeben und auf Plus tippen."].firstMatch
+        XCTAssertTrue(instruction.waitForExistence(timeout: Self.timeout))
+        XCTAssertLessThan(instruction.frame.maxY, app.textFields["Artikel hinzufügen"].firstMatch.frame.minY,
+                          "The input bar covers the empty list guidance")
+        let source = app.staticTexts["shopping.source"].firstMatch
+        XCTAssertTrue(source.isHittable)
+        XCTAssertLessThanOrEqual(source.frame.maxY, app.textFields["Artikel hinzufügen"].firstMatch.frame.minY + 1)
+        let plus = app.buttons["shopping.add"].firstMatch
+        XCTAssertTrue(plus.exists && !plus.isEnabled)
+        XCTAssertGreaterThanOrEqual(plus.frame.height, Self.minimumTapTarget)
+        XCTAssertLessThanOrEqual(plus.frame.maxY, app.tabBars.firstMatch.frame.minY + 1)
         try audit("Einkaufsliste")
+    }
 
+    func testAuditMealAndBarcodeLargestTextAndDark() throws {
         try auditBarcodeScan(audit)
+    }
 
+    func testAuditProjectProgressLargestTextAndDark() throws {
         try auditProjectProgress(audit)
     }
 }

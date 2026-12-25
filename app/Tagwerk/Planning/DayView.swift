@@ -29,8 +29,9 @@ struct DayView: View {
     @State private var previewOffset: CGFloat = 0
     /// Bumped every minute so the list places the "now" row anew.
     @State private var nowTick = 0
-    @State private var expandedDay: PlanDay?
+    @State private var readingAnchor = ListReadingAnchor<PlanDay>()
     @State private var overviewDay: PlanDay?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -65,7 +66,7 @@ struct DayView: View {
         .sheet(item: $linkingToDeadline) { event in DeadlinePickerSheet(event: event, model: model) }
         .seriesMarkQuestion(isPresented: Binding(get: { markingSeries != nil }, set: { if !$0 { markingSeries = nil } }),
                             event: markingSeries, model: model)
-        .unmarkConfirmation(event: $unmarking, model: model)
+        .unmarkConfirmation(event: $unmarking, model: model, undo: environment.undo)
         .sheet(isPresented: $editingHours) {
             if let plan = model.days.first {
                 DayOverrideSheet(day: plan.day, calendar: model.calendar, current: model.workHours(on: plan.day)) { value in
@@ -118,60 +119,109 @@ struct DayView: View {
     @ViewBuilder
     private func summary(_ plan: DayPlan) -> some View {
         let today = model.scope == .day && plan.day == model.today
-        DeadlineCard(model: model, actions: deadlineActions)
+        CapacityCard(model: model, plan: plan) { editingHours = true }
         if today {
             TimelineView(.everyMinute) { _ in
                 let current = model.now()
                 if let event = (plan.events + plan.blocks).filter({ !$0.isAllDay && !$0.isCancelled && $0.start >= current })
                     .min(by: { $0.start < $1.start }) {
                     Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Nächster Termin").font(.caption.bold()).foregroundStyle(.secondaryText)
-                            Text(event.start, style: .time).font(.title.bold()).monospacedDigit()
-                            Text(event.title).font(.headline).multilineTextAlignment(.leading)
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
-                            .background(Color.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
-                    }.buttonStyle(.plain)
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                            : AnyLayout(HStackLayout(spacing: 12))
+                        layout {
+                            Text(DateText.time(event.start, calendar: model.calendar))
+                                .font(.title3.bold()).monospacedDigit()
+                                .fixedSize(horizontal: true, vertical: false)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Nächster Termin").font(.caption.weight(.medium)).foregroundStyle(.secondaryText)
+                                Text(event.title).font(.headline).multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                CalendarCopyCaption(source: plan.copySources[event.id])
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            if !typeSize.isAccessibilitySize {
+                                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondaryText)
+                            }
+                        }
+                        .padding(12)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.DayPlanner.nextEvent)
                 }
             }
             RoutineCard(model: environment.routines, plan: plan)
         }
+        DeadlineCard(model: model, actions: deadlineActions, day: plan.day)
         let events = model.allDayEvents(for: plan)
         if !events.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                LabeledContent("Ganztägig", value: String(events.count)).font(.subheadline.bold())
-                ForEach(events.prefix(expandedDay == plan.day ? events.count : 2)) { event in
+            DaySummaryGroup(identifier: AccessibilityID.DayPlanner.allDay, title: "Ganztägig", icon: "calendar", day: plan.day,
+                            count: events.count, previewCount: min(2, events.count)) { count in
+                ForEach(events.prefix(count)) { event in
                     Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
-                        HStack {
-                            Text(event.title).multilineTextAlignment(.leading)
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Image(systemName: event.isBusy ? "circle.fill" : "circle")
+                                .font(.caption2).foregroundStyle(event.isBusy ? Color.blue : Color.secondaryText)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 3) {
+                                WrappingTextLabel(text: event.title)
+                                CalendarCopyCaption(source: plan.copySources[event.id])
+                            }
+                            Spacer(minLength: 0)
                             if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
                                 EventReminderMarkView(mark: mark)
                             }
-                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }.buttonStyle(.plain).contextMenu { eventMenu(event, taskID: plan.links[event.id]) }
-                }
-                if events.count > 2 {
-                    Button(expandedDay == plan.day ? String(localized: "Weniger") : String(localized: "Alle anzeigen")) {
-                        expandedDay = expandedDay == plan.day ? nil : plan.day
-                    }.buttonStyle(.borderless)
+                            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondaryText)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { eventMenu(event, taskID: plan.links[event.id]) }
                 }
             }
         }
         DeadlineSuggestionCard(model: model)
-        CapacityCard(model: model, plan: plan) { editingHours = true }
         if today {
-            Button {
-                overviewDay = overviewDay == plan.day ? nil : plan.day
-            } label: {
-                Label("Tagesübersicht", systemImage: overviewDay == plan.day ? "chevron.up" : "chevron.down")
-                    .frame(minHeight: 44)
-            }.buttonStyle(.borderless)
-                .accessibilityIdentifier("planning.day.overview")
-                .accessibilityValue(overviewDay == plan.day ? Text("Aufgeklappt") : Text("Eingeklappt"))
+            DayRoutineLinks(model: model, plan: plan)
+            overview(for: plan.day)
         }
-        if !today || overviewDay == plan.day {
-            PlanIntakeLine(model: model, day: plan.day)
-            if today {
+    }
+
+    /// Keep the disclosure out of the timeline when all optional rows are absent.
+    @ViewBuilder private func overview(for day: PlanDay) -> some View {
+        let intake = environment.capture.planHeaderLine
+        let status = PlanHeaderText.statusLine(intake: intake, habits: environment.habits.todayCounter)
+        let hasAdvice = environment.advice.showsPlanRow && environment.advice.todayCard != nil
+        let expanded = overviewDay == day
+        if status != nil || environment.routines.showsWeekPlanningCard || hasAdvice {
+            Button {
+                overviewDay = expanded ? nil : day
+            } label: {
+                HStack(spacing: 10) {
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "square.grid.2x2").foregroundStyle(.secondaryText)
+                            .accessibilityHidden(true)
+                    }
+                    WrappingTextLabel(text: String(localized: "Tagesübersicht"), style: .subheadline, bold: true)
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.caption.bold()).foregroundStyle(.secondaryText)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Tagesübersicht")
+            .accessibilityIdentifier("planning.day.overview")
+            .accessibilityValue(expanded ? Text("Aufgeklappt") : Text("Eingeklappt"))
+            if expanded {
+                if let status { PlanIntakeLine(line: status, hasIntake: intake != nil) }
                 WeekPlanningCard(model: environment.routines)
                 AdviceRow(model: environment.advice)
             }
@@ -189,10 +239,12 @@ struct DayView: View {
                 model.showsHourGrid = showsGrid
             } label: {
                 Image(systemName: showsGrid ? "list.bullet" : "calendar.day.timeline.left")
+                    .font(.body.weight(.medium))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .touchTargetLabel()
             }
-            .touchTargetInset(horizontal: 11, vertical: 14)
             .accessibilityLabel(showsGrid ? "Als Liste zeigen" : "Als Stundenraster zeigen")
+            .accessibilityShowsLargeContentViewer()
         }
     }
 
@@ -219,17 +271,31 @@ struct DayView: View {
         let rows = model.timelineWithGaps(for: plan)
         return List {
             Section {
-                summary(plan)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                // Keep the summary together as in the grid. A text-size change must resize
+                // the later cards even when the first one grows beyond the viewport.
+                VStack(alignment: .leading, spacing: 12) {
+                    summary(plan)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .buttonStyle(.borderless)
+                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             Section {
                 let nowIndex = nowTick >= 0 ? model.nowRowIndex(in: rows, on: plan.day) : nil
                 if rows.isEmpty { Text("Keine Termine").foregroundStyle(.secondaryText) }
-                ForEach(rows.prefix(nowIndex ?? rows.count)) { row in timelineRow(row, plan: plan, marks: marks) }
+                ForEach(rows.prefix(nowIndex ?? rows.count)) { row in
+                    timelineRow(row, plan: plan, marks: marks)
+                        .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
+                        .id(row.id)
+                }
                 NowRowSlot(model: model, day: plan.day, isShown: nowIndex != nil)
-                ForEach(rows.dropFirst(nowIndex ?? rows.count)) { row in timelineRow(row, plan: plan, marks: marks) }
+                ForEach(rows.dropFirst(nowIndex ?? rows.count)) { row in
+                    timelineRow(row, plan: plan, marks: marks)
+                        .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
+                        .id(row.id)
+                }
                 // Open AI suggestions in list mode (mockup W3).
                 ForEach(plan.suggestions.filter { $0.kind == .block }.sorted { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }) { suggestion in
                     SuggestionRow(suggestion: suggestion)
@@ -241,7 +307,11 @@ struct DayView: View {
             TaskSections(model: model, plan: plan, onOpenTask: onOpenTask, onEditRecurring: onEditRecurring,
                          menuActions: plannedActions)
         }
-        .modifier(NowListBehavior(model: model, day: plan.day, tick: $nowTick, isEnabled: !isPreview,
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .contentMargins(.bottom, 28, for: .scrollContent)
+        .modifier(NowListBehavior(model: model, day: plan.day, tick: $nowTick, readingAnchor: readingAnchor,
+                                  isEnabled: !isPreview,
                                   openingRowID: rows.first.map { AnyHashable($0.id) }))
     }
 
@@ -249,7 +319,7 @@ struct DayView: View {
     private func timelineRow(_ row: TimelineRow, plan: DayPlan, marks: DayPageExtras) -> some View {
         switch row {
         case .event(let event):
-            EventEntryRow(model: model, day: plan.day, event: event, marks: marks) { sheetEntry = .event(event, nil) }
+            EventEntryRow(model: model, plan: plan, event: event, marks: marks) { sheetEntry = .event(event, nil) }
                 .contextMenu { eventMenu(event, taskID: nil) }
         case .block(let event, let taskID):
             BlockEntryRow(model: model, plan: plan, event: event, taskID: taskID, marks: marks) {
@@ -258,12 +328,13 @@ struct DayView: View {
         case .lunch(let start, let minutes):
             let remaining = model.runningRemaining(range: start..<(start + minutes), on: plan.day)
             Button { sheetEntry = .lunch(day: plan.day, range: start..<(start + minutes)) } label: {
-                TimelineLine(time: plan.day.startDate(in: model.calendar).addingTimeInterval(TimeInterval(start * 60)),
+                TimelineLine(time: clock(start, on: plan.day),
                              title: String(localized: "Mittagspause"),
                              detail: remaining.map { NowText.runningDetail(remainingMinutes: $0) } ?? CapacityText.duration(minutes),
                              color: .gray, isRunning: remaining != nil)
             }
             .foregroundStyle(.primary)
+            .accessibilityIdentifier("planning.list.lunch")
         case .travel(let segment):
             TravelRow(segment: segment, transport: segment.transport ?? model.settings.travelTransport,
                       time: clock(segment.range.lowerBound, on: plan.day),
@@ -286,13 +357,12 @@ struct DayView: View {
     }
 
     private func clock(_ minutes: Int, on day: PlanDay) -> String {
-        day.startDate(in: model.calendar).addingTimeInterval(TimeInterval(minutes * 60)).formatted(date: .omitted, time: .shortened)
+        DateText.time(elapsedMinutes: minutes, on: day, calendar: model.calendar)
     }
 }
 
 /// Remaining time today (B1) or the day's capacity; opens the working hours of the day.
 struct CapacityCard: View {
-    @Environment(AppEnvironment.self) private var environment
     let model: PlanningModel
     let plan: DayPlan
     let onEdit: () -> Void
@@ -301,74 +371,12 @@ struct CapacityCard: View {
         VStack(alignment: .leading, spacing: 10) {
             details
             if !plan.isPast && !plan.capacity.isDayOff {
-                Divider()
                 DayPlanBar(plan: plan)
-                Divider()
-                AIPlanBar(scope: .day)
-            }
-            if plan.day == model.today, let entry = model.eveningEntry {
-                Divider()
-                eveningLine(entry)
-            }
-            if plan.day == model.today, model.showsLeftoverLine(overbooked: plan.capacity.untimedMinutes > plan.capacity.freeMinutes) {
-                Divider()
-                LeftoverLine(count: model.openFromToday.count) { environment.routines.openLeftover() }
-            }
-            if plan.day == model.today, environment.routines.eveningLine != nil {
-                Divider()
-                wrapUpLine
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(12)
-        // A solid fill instead of a material: the audit measures text on a material against whatever scrolls behind it.
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-    }
-
-    /// "🛏 Tagesabschluss · Schlafzeit 23:00 · Checkliste 0 von 3 ›", independent of "Morgen planen"; after "Abschließen"
-    /// with a checkmark. Opens the sheet; nothing is written by looking at it.
-    private var wrapUpLine: some View {
-        let routines = environment.routines
-        let isDone = routines.eveningLine?.isDone == true
-        return Button {
-            routines.openEvening()
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "bed.double")
-                    .foregroundStyle(isDone ? Color.green : Color.accentColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Tagesabschluss").font(.subheadline.weight(.semibold))
-                    Text(routines.captureEveningDetail(routines.eveningDay)).font(.caption).foregroundStyle(.secondaryText)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Öffnet den Tagesabschluss")
-    }
-
-    /// "☾ Morgen planen · Do. 19. Nov. · 3 h 15 frei · 2 von heute übrig" (MP2): a tap only shows that day;
-    /// nothing is sent.
-    private func eveningLine(_ entry: PlanningModel.EveningEntry) -> some View {
-        Button {
-            model.jump(to: entry.day)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "moon.stars").foregroundStyle(Color.accentColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(DayPanelText.eveningTitle(day: entry.day, today: model.today, calendar: model.calendar))
-                        .font(.subheadline.weight(.semibold))
-                    Text(DayPanelText.eveningDetail(day: entry.day, freeMinutes: entry.freeMinutes, leftCount: entry.leftCount,
-                                                    calendar: model.calendar))
-                        .font(.caption).foregroundStyle(.secondaryText)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// Suggested minutes of the day, counted apart until accepted (mockup V1).
@@ -376,22 +384,39 @@ struct CapacityCard: View {
 
     private var details: some View {
         Button(action: onEdit) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    WrappingTextLabel(text: plan.isPast ? String(localized: "Vergangen") : CapacityText.remaining(plan.capacity),
-                                      style: .headline)
-                    Image(systemName: "slider.horizontal.3").foregroundStyle(.secondaryText)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        WrappingTextLabel(text: plan.isPast ? String(localized: "Vergangen") : CapacityText.remaining(plan.capacity),
+                                          style: .title2, bold: true)
+                        if let hours = model.workHours(on: plan.day), !plan.capacity.isDayOff {
+                            WrappingTextLabel(text: workWindow(hours), style: .subheadline, color: UIColor(Color.secondaryText))
+                        }
+                    }
+                    Image(systemName: "slider.horizontal.3")
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.secondaryText)
+                        .frame(width: 36, height: 36)
+                        .background(.quaternary, in: Circle())
+                        .accessibilityHidden(true)
                 }
-                if plan.capacity.remainingMinutes != nil, let hours = model.workHours(on: plan.day) {
-                    WrappingTextLabel(text: remainingDetail(hours), style: .caption1, color: UIColor(Color.secondaryText))
-                }
-                CapacityBar(capacity: plan.capacity)
-                if !plan.isPast, let explanation = CapacityText.explanation(plan.capacity, hours: model.workHours(on: plan.day), clock: clock) {
-                    WrappingTextLabel(text: explanation, style: .caption1, color: UIColor(Color.secondaryText))
-                }
-                if !plan.isPast, let hint = CapacityText.untimedHint(plan.capacity) {
-                    WrappingTextLabel(text: hint, style: .caption1,
-                                      color: UIColor(plan.capacity.untimedOverflowMinutes > 0 ? Color.redText : Color.secondaryText))
+                DayCapacityBreakdown(capacity: plan.capacity)
+                if !plan.isPast, let hint = CapacityText.untimedDetails(plan.capacity) {
+                    WrappingRowLayout(spacing: 6) {
+                        WrappingTextLabel(text: hint.workload, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+                        if let overflow = hint.overflow {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Image(systemName: "exclamationmark.triangle")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.redText)
+                                    .accessibilityHidden(true)
+                                WrappingTextLabel(text: overflow, style: .caption1, color: UIColor(Color.redText),
+                                                  compact: true, bold: true)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(hint.spoken)
                     if let note = CapacityText.estimateNote(plan.capacity) {
                         WrappingTextLabel(text: note, style: .caption1, color: UIColor(Color.secondaryText))
                     }
@@ -401,9 +426,9 @@ struct CapacityCard: View {
                     let freeAfter = CapacityText.duration(PlanningModel.freeAfterAccepting(
                         free: plan.capacity.remainingMinutes ?? plan.capacity.freeMinutes, suggestions: plan.suggestions))
                     HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "sparkles").font(.caption).foregroundStyle(.purpleText).accessibilityHidden(true)
+                        Image(systemName: "clock").font(.caption).foregroundStyle(.secondaryText).accessibilityHidden(true)
                         WrappingTextLabel(text: String(localized: "\(suggested) vorgeschlagen · nach dem Übernehmen \(freeAfter) frei"),
-                                          style: .caption1, color: UIColor(named: "TextPurple") ?? .label)
+                                          style: .caption1, color: UIColor(Color.secondaryText))
                     }
                 }
             }
@@ -414,23 +439,91 @@ struct CapacityCard: View {
         .accessibilityHint("Arbeitszeit an diesem Tag ändern")
     }
 
-    /// "ab jetzt · 13:20 bis 18:00 · ganzer Tag …", or "Arbeitszeit vorbei" after the end of work.
-    private func remainingDetail(_ hours: WorkHours) -> String {
-        let current = model.now()
-        let nowMinutes = Int(current.timeIntervalSince(plan.day.startDate(in: model.calendar)) / 60)
-        let elapsedStart = plan.day.elapsedMinutes(forWallMinutes: hours.startMinutes, calendar: model.calendar)
-        let elapsedEnd = plan.day.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: model.calendar)
-        let summary = CapacityText.summary(plan.capacity)
-        let end = clock(hours.endMinutes)
-        if nowMinutes >= elapsedEnd { return String(localized: "Arbeitszeit vorbei · ganzer Tag \(summary)") }
-        if nowMinutes > elapsedStart {
-            return String(localized: "ab jetzt · \(DateText.time(current, calendar: model.calendar)) bis \(end) · ganzer Tag \(summary)")
-        }
-        return String(localized: "ab \(clock(hours.startMinutes)) bis \(end) · ganzer Tag \(summary)")
+    private func workWindow(_ hours: WorkHours) -> String {
+        let elapsed = Int(model.now().timeIntervalSince(plan.day.startDate(in: model.calendar)) / 60)
+        let end = plan.day.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: model.calendar)
+        return CapacityText.workWindow(plan.capacity, hours: hours,
+                                       isAfterWork: plan.capacity.remainingMinutes != nil && elapsed >= end, clock: clock)
     }
 
     private func clock(_ minutes: Int) -> String {
         DateText.time(minutes: minutes, calendar: model.calendar)
+    }
+}
+
+/// Keep the evening shortcuts together, separate from the two ways of proposing a day plan.
+private struct DayRoutineLinks: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let model: PlanningModel
+    let plan: DayPlan
+
+    var body: some View {
+        let leftovers = model.showsLeftoverLine(overbooked: plan.capacity.untimedMinutes > plan.capacity.freeMinutes)
+        let wrapUp = environment.routines.eveningLine != nil
+        if model.eveningEntry != nil || leftovers || wrapUp {
+            VStack(alignment: .leading, spacing: 6) {
+                if let entry = model.eveningEntry {
+                    eveningLine(entry)
+                    if leftovers || wrapUp { Divider() }
+                }
+                if leftovers {
+                    LeftoverLine(count: model.openFromToday.count) { environment.routines.openLeftover() }
+                    if wrapUp { Divider() }
+                }
+                if wrapUp { wrapUpLine }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private var wrapUpLine: some View {
+        let routines = environment.routines
+        let isDone = routines.eveningLine?.isDone == true
+        return shortcut(title: String(localized: "Tagesabschluss"), detail: routines.captureEveningDetail(routines.eveningDay),
+                        icon: isDone ? "checkmark.circle.fill" : "bed.double", tint: isDone ? .green : .accentColor) {
+            routines.openEvening()
+        }
+        .accessibilityHint("Öffnet den Tagesabschluss")
+    }
+
+    /// The shortcut only shows the next planning day. A separate action starts planning.
+    private func eveningLine(_ entry: PlanningModel.EveningEntry) -> some View {
+        let title = DayPanelText.eveningTitle(day: entry.day, today: model.today, calendar: model.calendar)
+        let detail = DayPanelText.eveningDetail(day: entry.day, freeMinutes: entry.freeMinutes, leftCount: entry.leftCount,
+                                               calendar: model.calendar)
+        return shortcut(title: title, detail: detail, icon: "moon.stars") {
+            model.jump(to: entry.day)
+        }
+        .accessibilityIdentifier(AccessibilityID.DayPlanner.tomorrow)
+    }
+
+    private func shortcut(title: String, detail: String, icon: String, tint: Color = .accentColor,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: icon).foregroundStyle(tint).accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.weight(.semibold))
+                    Text(detail).font(.caption).foregroundStyle(.secondaryText)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondaryText)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -448,11 +541,12 @@ struct TaskSections: View {
 
     var body: some View {
         let today = model.today
-        if showsPlanned {
+        // The due section already explains how to commit the first task.
+        if showsPlanned && (!plan.assigned.isEmpty || plan.openToday.isEmpty) {
             Section {
                 if plan.assigned.isEmpty {
-                    Text(DayPanelText.emptyPlannedHint(day: plan.day, today: today, calendar: model.calendar))
-                        .font(.subheadline).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: DayPanelText.emptyPlannedHint(day: plan.day, today: today, calendar: model.calendar),
+                                      style: .subheadline, color: UIColor(Color.secondaryText))
                 }
                 ForEach(plan.assigned) { task in taskRow(task, isPastDue: plan.isPastDue.contains(task.id)) }
             } header: {
@@ -465,9 +559,13 @@ struct TaskSections: View {
             Section {
                 ForEach(leftovers) { task in commitRow(task, moves: true) }
             } header: {
-                HStack {
+                let stacked = typeSize >= .xxLarge
+                let layout = stacked
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout())
+                layout {
                     Text("Von heute übrig").foregroundStyle(.secondaryText)
-                    Spacer()
+                    if !stacked { Spacer(minLength: 0) }
                     Button(DayPanelText.moveAllTitle(day: plan.day, today: today, calendar: model.calendar)) {
                         let day = plan.day
                         Task { await model.moveTasks(leftovers.map(\.id), to: day) }
@@ -484,16 +582,19 @@ struct TaskSections: View {
             Section {
                 ForEach(plan.openToday) { task in commitRow(task) }
             } header: {
-                Text(DayPanelText.dueSectionTitle(day: plan.day, today: today, calendar: model.calendar)).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: DayPanelText.dueSectionTitle(day: plan.day, today: today, calendar: model.calendar),
+                                  style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
             } footer: {
-                Text(DayPanelText.commitFooter(day: plan.day, today: today, calendar: model.calendar)).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: DayPanelText.commitFooter(day: plan.day, today: today, calendar: model.calendar),
+                                  style: .footnote, color: UIColor(Color.secondaryText))
             }
         }
         if model.showsOverdue(on: plan.day), !model.overdue.isEmpty {
             Section {
                 ForEach(model.overdue) { task in commitRow(task, overdue: true) }
             } header: {
-                Text("Überfällig").foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Überfällig"), style: .subheadline,
+                                  color: UIColor(Color.secondaryText), bold: true)
             }
         }
         if plan.day == today, model.dormantCount > 0 {
@@ -525,38 +626,41 @@ struct TaskSections: View {
     /// button ("Heute", "Morgen", "Einplanen"); leftovers from today move with their blocks (`moves`).
     private func commitRow(_ task: TaskItem, overdue: Bool = false, moves: Bool = false) -> some View {
         let recurring = model.recurringItem(for: task, on: plan.day)
-        // At accessibility sizes the button moves under the texts and the texts may use any number of lines: next to each other, the
-        // title would be squeezed to a few characters per line and cut off.
-        let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-        let details = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
-        return layout {
+        let title = DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar)
+        return AdaptiveValueRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text((recurring != nil ? "↻ " : "") + (isFocus(task.id) ? "★ " : "") + task.title).lineLimit(isLarge ? nil : 2)
-                details {
+                WrappingTextLabel(text: (recurring != nil ? "↻ " : "") + (isFocus(task.id) ? "★ " : "") + task.title)
+                WrappingRowLayout(spacing: 6) {
                     if let recurring, recurring.minutes > 0 {
                         Text("\(CapacityText.duration(recurring.minutes)) reserviert")
-                    } else {
-                        Text(EstimateHours.text(minutes: task.estimateMinutes))
+                    } else if let minutes = task.estimateMinutes {
+                        Text(EstimateHours.text(minutes: minutes))
                     }
                     if overdue, let due = task.due {
-                        Text("fällig \(DueText.text(due, now: model.now(), calendar: model.calendar))").foregroundStyle(.redText)
+                        let date = DueText.text(due, now: model.now(), calendar: model.calendar)
+                        WrappingTextLabel(text: String(localized: "fällig \(date)"), style: .footnote,
+                                          color: UIColor(Color.redText), compact: true, bold: true)
                     } else if overdue, let planned = model.planStore.assignment(for: task.id) {
-                        Text("geplant \(planned.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))")
-                            .foregroundStyle(.orangeText)
+                        let date = planned.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month())
+                        WrappingTextLabel(text: String(localized: "geplant \(date)"), style: .footnote,
+                                          color: UIColor(Color.orangeText), compact: true, bold: true)
                     }
                     if let note = waitingNote(for: task) { Label(note, systemImage: "hourglass") }
                 }
                 .font(.caption).foregroundStyle(.secondaryText)
             }
-            if !isLarge { Spacer() }
-            Button(DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar)) {
+        } value: {
+            Button {
                 let day = plan.day
                 Task {
                     if moves { await model.moveTask(task.id, to: day) } else { await model.commitToShownDay(task.id) }
                 }
+            } label: {
+                WrappingTextLabel(text: title, compact: true)
+                    .frame(minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.bordered).tint(.primary)
+            .accessibilityLabel(title)
         }
         .contentShape(Rectangle())
         .onTapGesture { onOpenTask(task.id) }
@@ -567,16 +671,28 @@ struct TaskSections: View {
 /// A free stretch in the timeline; tasks can be dropped on it (mockup C2).
 private struct GapLine: View {
     let text: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .caption) private var timeColumnWidth: CGFloat = 48
 
     var body: some View {
         HStack(spacing: 10) {
-            Color.clear.frame(width: 48)
-            RoundedRectangle(cornerRadius: 2).strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).frame(width: 4)
-            Text(text).font(.caption).foregroundStyle(.secondaryText)
-            Spacer()
-            Image(systemName: "plus.circle").font(.caption).foregroundStyle(.tertiary)
+            WrappingTextLabel(text: text, style: .caption1, color: UIColor(Color.secondaryText))
+                .padding(.leading, 14)
+            Image(systemName: "plus.circle.dashed")
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
         }
-        .frame(minHeight: 24)
+        .frame(minHeight: 28)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 2)
+                .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3]))
+                .frame(width: 4)
+        }
+        .padding(.leading, typeSize.isAccessibilitySize ? 0 : timeColumnWidth + 10)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "\(text), Aufgabe hier ablegen"))
     }
 }
@@ -591,8 +707,8 @@ struct PlannedTaskRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text((isFocus ? "★ " : "") + task.title).lineLimit(2)
-                HStack(spacing: 6) {
+                Text((isFocus ? "★ " : "") + task.title).fixedSize(horizontal: false, vertical: true)
+                WrappingRowLayout(spacing: 6) {
                     Text(EstimateHours.text(minutes: task.estimateMinutes))
                     if isPastDue { Label("nach Fälligkeit", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orangeText) }
                 }

@@ -5,6 +5,7 @@ import TagwerkCore
 struct DrinkSheet: View {
     let model: CaptureModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var amount = 250
     @State private var time = Date()
     @State private var editing: DrinkValue?
@@ -15,30 +16,46 @@ struct DrinkSheet: View {
             Form {
                 Section {
                     let total = model.intake.waterMilliliters + amount
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("\(IntakeFormat.liters(model.intake.waterMilliliters)) + \(amount) ml", systemImage: "drop.fill")
-                        Text("\(IntakeFormat.liters(total)) danach").font(.largeTitle.bold()).monospacedDigit()
-                        Image(systemName: "water.waves").font(.largeTitle).accessibilityHidden(true)
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(IntakeFormat.liters(model.intake.waterMilliliters)) + \(amount) ml")
+                                .font(.subheadline).foregroundStyle(.secondaryText)
+                            Text("\(IntakeFormat.liters(total)) danach").font(.title2.bold()).monospacedDigit()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "drop.fill").font(.title2)
+                                .foregroundStyle(.tint).frame(width: 44, height: 44)
+                                .background(Color.blue.opacity(0.12), in: Circle()).accessibilityHidden(true)
+                        }
                     }
-                    .foregroundStyle(.blue).listRowBackground(Color.blue.opacity(0.10))
+                    .padding(.vertical, 4)
+                    .listRowBackground(Color.blue.opacity(0.09))
                     ValueStepper("Andere Menge", value: $amount, in: 50...2000, step: 50, unit: "ml") { "\($0) ml" }
                     DatePicker("Zeit", selection: $time, displayedComponents: .hourAndMinute)
-                    Button("\(amount) ml hinzufügen") {
+                    Button {
                         let amount = amount
                         let date = dateOnDay(time)
                         Task { await model.addWater(amount, at: date) }
                         dismiss()
-                    }.buttonStyle(.borderedProminent).controlSize(.large)
+                    } label: {
+                        Text("\(amount) ml hinzufügen")
+                            .fontWeight(.semibold)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .primaryFormAction()
                 } footer: {
                     Text("Die Knöpfe im Tab erfassen sofort. Getränke mit Kalorien trägst du unter „Essen“ ein.")
+                        .foregroundStyle(.secondaryText)
                 }
                 if !model.drinks.isEmpty {
                     Section {
                         ForEach(model.drinks) { drink in
                             Button { editing = drink } label: {
-                                HStack {
+                                AdaptiveValueRow {
                                     Text(CaptureText.time(drink.date, calendar: model.calendar))
-                                    Spacer()
+                                } value: {
                                     Text("\(drink.milliliters) ml").monospacedDigit().foregroundStyle(.secondaryText)
                                 }
                             }
@@ -51,15 +68,17 @@ struct DrinkSheet: View {
                         }
                     } header: {
                         Text("Wasser · \(IntakeFormat.liters(model.intake.waterMilliliters))")
+                            .foregroundStyle(.secondaryText)
                     } footer: {
-                        Text("Wische einen Eintrag nach links, um ihn zu löschen.")
+                        Text("Wische einen Eintrag nach links, um ihn zu löschen.").foregroundStyle(.secondaryText)
                     }
                 }
             }
             .navigationTitle("Trinken")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
             .onAppear { time = model.entryDate }
             .sheet(item: $editing) { drink in
@@ -68,7 +87,8 @@ struct DrinkSheet: View {
         }
         // Deleting here must be undoable here: the capsule of the tab is hidden behind this sheet.
         .undoCapsuleHost(.sheet)
-        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large], selection: $detent)
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 
     /// The chosen clock time on the shown day.
@@ -95,16 +115,17 @@ struct DrinkEditSheet: View {
             }
             .navigationTitle("Wasser")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    SheetToolbarButton(.save) {
                         onSave(drink)
                         dismiss()
                     }
                 }
             }
         }
-        .presentationDetents([.medium])
+        .formSheetPresentation()
     }
 }

@@ -42,15 +42,7 @@ struct WeekPagePreview: View {
                 }
                 ForEach(plans) { plan in
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(plan.day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day()))
-                                .font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text(CapacityText.summaryWithUntimed(plan.capacity)).font(.caption)
-                                .multilineTextAlignment(.trailing)
-                                .foregroundStyle(CapacityText.isOverloaded(plan.capacity) ? Color.redText : Color.secondaryText)
-                        }
-                        CapacityBar(capacity: plan.capacity)
+                        WeekDayHeader(plan: plan, calendar: model.calendar, isToday: plan.day == model.today)
                         weekRows(of: plan)
                     }
                 }
@@ -71,15 +63,14 @@ struct WeekPagePreview: View {
         let marks = DayPageExtras(deadlineEventIDs: Set(content.timed.compactMap { $0.deadline?.eventID }))
         VStack(alignment: .leading, spacing: 8) {
             ForEach(content.allDay) { event in
-                TimelineLine(time: "", title: event.title, detail: String(localized: "Ganztägig"), color: event.isBusy ? .blue : .gray) {
-                    EmptyView()
-                }
+                TimelineLine(allDay: event, source: plan.copySources[event.id],
+                             reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
             }
             ForEach(content.timed) { entry in
                 if let taskID = entry.taskID {
                     BlockEntryRow(model: model, plan: plan, event: entry.event, taskID: taskID, marks: marks, trips: entry.trips) {}
                 } else {
-                    EventEntryRow(model: model, day: plan.day, event: entry.event, marks: marks, trips: entry.trips) {}
+                    EventEntryRow(model: model, plan: plan, event: entry.event, marks: marks, trips: entry.trips) {}
                 }
             }
             ForEach(plan.assigned) { task in Text(task.title).font(.subheadline).lineLimit(1) }

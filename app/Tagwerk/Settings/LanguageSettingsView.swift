@@ -8,6 +8,14 @@ enum LanguageSettingsText {
         name(languages.dictationLanguage(at: nil, locale: locale))
     }
 
+    static func selectionName(_ value: String) -> String {
+        switch value {
+        case ContentLanguages.likeRecipes: String(localized: "Wie Rezepte")
+        case ContentLanguages.spoken: String(localized: "Wie gesprochen")
+        default: VoiceLanguage(rawValue: value).map(name) ?? String(localized: "Wie die App")
+        }
+    }
+
     static func name(_ language: VoiceLanguage) -> String {
         language == .german ? String(localized: "Deutsch") : String(localized: "English")
     }
@@ -20,50 +28,51 @@ struct LanguageSettingsView: View {
 
     var body: some View {
         @Bindable var settings = environment.settings
+        let appLanguage = LanguageSettingsText.name(.from(locale: .current))
+        let voiceChoices = VoiceChatLanguage.choices.map(\.rawValue)
+        let recipeChoices = [RecipeLanguage.automatic] + RecipeLanguage.choices.map(\.rawValue)
         Form {
             Section {
                 Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 } label: {
-                    HStack {
-                        Text("App-Sprache")
-                        Spacer()
-                        Text(LanguageSettingsText.name(.from(locale: .current))).foregroundStyle(.secondaryText)
-                        Image(systemName: "arrow.up.forward").font(.footnote).foregroundStyle(.secondaryText)
+                    AdaptiveValueRow {
+                        WrappingTextLabel(text: String(localized: "App-Sprache"))
+                    } value: {
+                        HStack(spacing: 8) {
+                            WrappingTextLabel(text: appLanguage, color: UIColor(Color.secondaryText), compact: true)
+                            Image(systemName: "arrow.up.forward")
+                                .font(.footnote.weight(.medium))
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .foregroundStyle(.secondaryText)
+                                .accessibilityHidden(true)
+                        }
                     }
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("App-Sprache")
+                .accessibilityValue(appLanguage)
                 .accessibilityAddTraits(.isLink)
             } footer: {
-                Text("Die Sprache der Oberfläche stellst du in den iOS-Einstellungen ein.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Die Sprache der Oberfläche stellst du in den iOS-Einstellungen ein.")
             }
 
             Section {
-                Picker("Diktat", selection: $settings.voiceRecognitionLanguage) {
-                    Text("Wie die App").tag(VoiceChatLanguage.automatic)
-                    ForEach(VoiceChatLanguage.choices, id: \.self) { Text(LanguageSettingsText.name($0)).tag($0.rawValue) }
-                }
-                Picker("Rezepte", selection: $settings.recipeLanguage) {
-                    Text("Wie die App").tag(RecipeLanguage.automatic)
-                    ForEach(RecipeLanguage.choices, id: \.self) { Text(LanguageSettingsText.name($0)).tag($0.rawValue) }
-                }
-                Picker("Einkaufsliste", selection: $settings.shoppingLanguage) {
-                    Text("Wie Rezepte").tag(ContentLanguages.likeRecipes)
-                    Text("Wie die App").tag(RecipeLanguage.automatic)
-                    ForEach(RecipeLanguage.choices, id: \.self) { Text(LanguageSettingsText.name($0)).tag($0.rawValue) }
-                }
-                Picker("Sprachchat-Antwort", selection: answerLanguage) {
-                    Text("Wie gesprochen").tag(ContentLanguages.spoken)
-                    ForEach(VoiceChatLanguage.choices, id: \.self) { Text(LanguageSettingsText.name($0)).tag($0.rawValue) }
-                }
+                FormChoiceRow(title: "Diktat", selection: $settings.voiceRecognitionLanguage,
+                              options: [VoiceChatLanguage.automatic] + voiceChoices, name: LanguageSettingsText.selectionName)
+                FormChoiceRow(title: "Rezepte", selection: $settings.recipeLanguage,
+                              options: recipeChoices, name: LanguageSettingsText.selectionName)
+                FormChoiceRow(title: "Einkaufsliste", selection: $settings.shoppingLanguage,
+                              options: [ContentLanguages.likeRecipes] + recipeChoices, name: LanguageSettingsText.selectionName)
+                FormChoiceRow(title: "Sprachchat-Antwort", selection: answerLanguage,
+                              options: [ContentLanguages.spoken] + voiceChoices, name: LanguageSettingsText.selectionName)
             } header: {
                 Text("Inhalte")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Beim Diktieren und in der Einkaufsliste wechselst du die Sprache auch direkt am Feld. Rezepte übersetzt ChatGPT in die gewählte Sprache; die Artikel der Einkaufsliste entstehen in der Sprache der Einkaufsliste.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Beim Diktieren und in der Einkaufsliste wechselst du die Sprache auch direkt am Feld. Rezepte übersetzt ChatGPT in die gewählte Sprache; die Artikel der Einkaufsliste entstehen in der Sprache der Einkaufsliste.")
             }
 
             Section {
@@ -72,8 +81,7 @@ struct LanguageSettingsView: View {
                 Text("Stimme")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Mikrofon, Sprachpakete, Stimmen, Tempo und Sprechmodus.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Mikrofon, Sprachpakete, Stimmen, Tempo und Sprechmodus.")
             }
         }
         .navigationTitle("Sprachen")

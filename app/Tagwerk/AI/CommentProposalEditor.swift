@@ -40,7 +40,10 @@ private struct CommentProposalFields: View {
 
     var body: some View {
         Section {
-            TextField("Kommentar", text: $editor.body, axis: .vertical).lineLimit(3...12).keyboardDoneButton()
+            TextField(form: "Kommentar", text: $editor.body, axis: .vertical)
+                .lineLimit(3...12)
+                .keyboardDoneButton()
+                .accessibilityIdentifier("proposal.comment")
         }
     }
 }

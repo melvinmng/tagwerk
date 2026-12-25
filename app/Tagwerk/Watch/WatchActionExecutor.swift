@@ -68,9 +68,8 @@ final class WatchActionExecutor: WatchActionPerforming {
         }
         // Gone or done on the phone meanwhile: nothing to do, the next snapshot removes the row on the watch.
         guard taskList.items.contains(where: { $0.id == id && !$0.isCompleted }) else { return .done }
-        let before = taskList.lastCompleted
-        await taskList.complete(id)
-        guard let completed = taskList.lastCompleted, completed.id == id, completed != before else {
+        // The phone's transient undo notice can expire while a write or its hooks are still running.
+        guard let completed = await taskList.complete(id), completed.id == id else {
             return taskList.items.contains(where: { $0.id == id && !$0.isCompleted }) ? .later : .done
         }
         // The item as the source wrote it, with the version a reopening has to match.

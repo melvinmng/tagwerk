@@ -96,10 +96,19 @@ extension NoteEditorView {
 
     /// Removes the reference of a drawing from the text; the file goes when the page closes (`removeUnreferenced`).
     func deleteDrawing(_ id: UUID) {
-        let updated = MarkdownText.removingReference(to: id, in: text)
-        guard updated != text else { return }
+        guard mayWriteImport, store.note(id: noteID)?.text == lastSavedText else { return }
+        let original = text
+        let updated = MarkdownText.removingReference(to: id, in: original)
+        guard updated != original else { return }
         text = updated
         saveText()
+        inserts.offerDrawingUndo(remainingText: updated, undo: environment.undo) {
+            guard mayWriteImport, text == updated, store.note(id: noteID)?.text == updated,
+                  store.attachments?.record(id: id) != nil else { return }
+            selection = nil
+            text = original
+            saveText()
+        }
     }
 
     /// The menu of a long press on a scan card or a drawing in the page.

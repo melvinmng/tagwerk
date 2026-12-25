@@ -27,7 +27,10 @@ struct ShoppingBulkActionTextTests {
     @Test func confirmations_useTheWordsOfTheMenu() {
         #expect(ShoppingListView.removeCompletedQuestion(count: 5) == "5 erledigte Artikel entfernen?")
         #expect(ShoppingListView.clearListQuestion(count: 17) == "Gesamte Liste leeren? 17 Artikel werden gelöscht.")
-        #expect(ShoppingListView.remindersNotice == "Sie verschwinden auch aus Apple Erinnerungen.")
+        #expect(ShoppingListView.removeCompletedQuestion(count: 1) == "1 erledigten Artikel entfernen?")
+        #expect(ShoppingListView.clearListQuestion(count: 1) == "Gesamte Liste leeren? 1 Artikel wird gelöscht.")
+        #expect(ShoppingListView.remindersNotice(count: 1) == "Der Artikel verschwindet auch aus Apple Erinnerungen.")
+        #expect(ShoppingListView.remindersNotice(count: 5) == "Sie verschwinden auch aus Apple Erinnerungen.")
     }
 
     @Test func removeCompletedCount_usesTheLargerOfTheTwoSources() {

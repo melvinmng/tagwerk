@@ -20,7 +20,7 @@ struct HabitsSection: View {
         let counter = shownCounter(rows)
         Section {
             if model.habits.isEmpty {
-                Button { creating = true } label: { Label("Gewohnheit anlegen", systemImage: "plus.circle") }
+                Button { creating = true } label: { FormActionLabel("Gewohnheit anlegen", systemImage: "plus.circle") }
             } else if rows.isEmpty {
                 Text("An diesem Tag ist keine Gewohnheit aktiv.").foregroundStyle(.secondaryText)
             }
@@ -43,7 +43,7 @@ struct HabitsSection: View {
         } header: {
             // The sheets hang on this one view: on the section they would apply to every row.
             HStack {
-                Text(HabitText.header(counter))
+                Text(HabitText.header(counter)).foregroundStyle(.secondaryText)
                 Spacer()
                 if !model.habits.isEmpty { Button("Bearbeiten", action: onEdit).textCase(nil) }
             }

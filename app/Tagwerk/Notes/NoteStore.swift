@@ -34,6 +34,7 @@ final class NoteStore {
     @ObservationIgnored let notesCache = NoteFetchCache<NoteRecord>()
     @ObservationIgnored let foldersCache = NoteFetchCache<NoteFolderRecord>()
     @ObservationIgnored let sessionsCache = NoteFetchCache<BibleStudySessionRecord>()
+    @ObservationIgnored var dismissReadingPlanUndo: (@MainActor () -> Void)?
     @ObservationIgnored let readingPlansCache = NoteFetchCache<BibleReadingPlanRecord>()
     @ObservationIgnored private var privateFolderIDsCache: Set<UUID>?
     @ObservationIgnored private var pendingFlushes: [UUID: @MainActor () -> Void] = [:]
@@ -315,11 +316,15 @@ final class NoteStore {
     // MARK: Trash
 
     /// Moves a note to "Zuletzt gelöscht". It stays there for `NoteFolderRules.retentionDays` days.
-    func trash(_ id: UUID) {
-        guard let record = note(id: id), record.deletedAt == nil else { return }
-        record.deletedAt = now()
-        record.isPinned = false
-        save()
+    func trash(_ id: UUID, undo: UndoCenter? = nil) {
+        trash([id], undo: undo)
+    }
+
+    /// The selection is one action, including its confirmation and its undo.
+    func trash(_ ids: [UUID], undo: UndoCenter?) {
+        let selection = Set(ids)
+        let notes = all().filter { $0.deletedAt == nil && selection.contains($0.id) }
+        moveToTrash(notes, undo: undo)
     }
 
     /// Puts a note back into its old folder, or into "Notizen" when that folder is gone.
@@ -426,18 +431,13 @@ final class NoteStore {
     }
 
     /// Deletes a folder with its subfolders; their notes go to "Zuletzt gelöscht". A system folder cannot be deleted.
-    func deleteFolder(_ id: UUID) throws {
+    func deleteFolder(_ id: UUID, undo: UndoCenter? = nil) throws {
         let infos = folders().map(\.info)
         guard let record = folder(id: id) else { return }
         guard record.role == nil else { throw NoteFolderRules.MoveError.systemFolder }
         let removed = NoteFolderRules.subtreeIDs(of: id, in: infos)
-        let date = now()
-        for note in all() where note.deletedAt == nil && note.folderID.map(removed.contains) == true {
-            note.deletedAt = date
-            note.isPinned = false
-        }
-        for folder in folders() where removed.contains(folder.id) { context.delete(folder) }
-        save()
+        let notes = all().filter { $0.deletedAt == nil && $0.folderID.map(removed.contains) == true }
+        moveToTrash(notes, removing: folders().filter { removed.contains($0.id) }, undo: undo)
     }
 
     /// How many live notes a deletion of the folder would send to the trash (its subfolders included).

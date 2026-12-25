@@ -39,20 +39,20 @@ struct ProposalDayRow: View {
     }
 }
 
-/// A day with an optional time of day as one date picker; `due.minutes == nil` means a date only.
+/// A day with an optional time of day; `due.minutes == nil` means a date only.
 struct ProposalMomentRow: View {
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
     @Binding var moment: ProposalDue
     let calendar: Calendar
 
     var body: some View {
-        DatePicker(title, selection: Binding(
+        FormDateTimePicker(title: title, selection: Binding(
             get: { moment.day.date(wallMinutes: moment.minutes ?? 0, calendar: calendar) },
             set: { date in
                 let parts = calendar.dateComponents([.hour, .minute], from: date)
                 moment = ProposalDue(day: PlanDay(date: date, calendar: calendar),
                                      minutes: moment.minutes == nil ? nil : (parts.hour ?? 0) * 60 + (parts.minute ?? 0))
-            }), displayedComponents: moment.minutes == nil ? .date : [.date, .hourAndMinute])
+            }), includesTime: moment.minutes != nil)
             .environment(\.calendar, calendar)
             .environment(\.timeZone, calendar.timeZone)
     }

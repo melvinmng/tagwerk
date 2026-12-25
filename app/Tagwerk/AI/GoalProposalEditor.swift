@@ -19,7 +19,36 @@ final class GoalProposalEditor: ProposalEditor {
             case decimal(ClosedRange<Double>, step: Double)
         }
 
+        enum Unit {
+            case kcal, grams, milliliters, kilograms, weeklyChange, steps, minutes
+
+            var editingLabel: LocalizedStringKey? {
+                switch self {
+                case .kcal: "kcal"
+                case .grams: "g"
+                case .milliliters: "ml"
+                case .kilograms: "kg"
+                case .weeklyChange: "kg/Woche"
+                case .steps: nil
+                case .minutes: "min"
+                }
+            }
+
+            func display(_ value: Double, locale: Locale = .current) -> String {
+                switch self {
+                case .kcal: IntakeFormat.kcal(value, estimated: false, locale: locale)
+                case .grams: IntakeFormat.grams(value, estimated: false)
+                case .milliliters: String(localized: "\(Int(value.rounded())) ml")
+                case .kilograms: WeightFormat.kilograms(value, locale: locale)
+                case .weeklyChange: WeightFormat.changePerWeek(value, locale: locale)
+                case .steps: IntakeFormat.steps(Int(value.rounded()), locale: locale)
+                case .minutes: String(localized: "\(Int(value.rounded())) min")
+                }
+            }
+        }
+
         var key: String
+        var unit: Unit
         var title: LocalizedStringResource
         var number: Number
         /// What the field starts with when it is switched on for a goal that has no value yet.
@@ -62,23 +91,23 @@ final class GoalProposalEditor: ProposalEditor {
 
     private static func nutritionFields(plan: GoalPlan?) -> [Field] {
         [
-            Field(key: "kcal", title: "Kalorien ohne Aktivität", number: .whole(GoalRanges.kcal, step: 50), start: Double(plan?.kcal ?? 2000)),
-            Field(key: "protein_g", title: "Eiweiß", number: .whole(GoalRanges.proteinGrams, step: 5), start: Double(plan?.proteinGrams ?? 120)),
-            Field(key: "carbs_g", title: "Kohlenhydrate", number: .whole(GoalRanges.carbsGrams, step: 5), start: Double(plan?.carbsGrams ?? 250)),
-            Field(key: "fat_g", title: "Fett", number: .whole(GoalRanges.fatGrams, step: 5), start: Double(plan?.fatGrams ?? 70)),
-            Field(key: "fiber_g", title: "Ballaststoffe", number: .whole(GoalRanges.fiberGrams, step: 1), start: Double(plan?.fiberGrams ?? 30)),
-            Field(key: "sugar_limit_g", title: "Zucker, höchstens", number: .whole(GoalRanges.sugarLimitGrams, step: 5), start: Double(plan?.sugarLimitGrams ?? 50)),
-            Field(key: "water_ml", title: "Wasser", number: .whole(GoalRanges.waterMilliliters, step: 250), start: Double(plan?.waterMilliliters ?? 2000)),
-            Field(key: "target_weight_kg", title: "Zielgewicht", number: .decimal(GoalRanges.targetWeightKg, step: WeightRules.stepKilograms), start: plan?.targetWeightKg ?? 75),
-            Field(key: "pace_kg_per_week", title: "Tempo", number: .decimal(GoalRanges.paceKgPerWeek, step: 0.1), start: plan?.paceKgPerWeek ?? -0.3),
+            Field(key: "kcal", unit: .kcal, title: "Kalorien ohne Aktivität", number: .whole(GoalRanges.kcal, step: 50), start: Double(plan?.kcal ?? 2000)),
+            Field(key: "protein_g", unit: .grams, title: "Eiweiß", number: .whole(GoalRanges.proteinGrams, step: 5), start: Double(plan?.proteinGrams ?? 120)),
+            Field(key: "carbs_g", unit: .grams, title: "Kohlenhydrate", number: .whole(GoalRanges.carbsGrams, step: 5), start: Double(plan?.carbsGrams ?? 250)),
+            Field(key: "fat_g", unit: .grams, title: "Fett", number: .whole(GoalRanges.fatGrams, step: 5), start: Double(plan?.fatGrams ?? 70)),
+            Field(key: "fiber_g", unit: .grams, title: "Ballaststoffe", number: .whole(GoalRanges.fiberGrams, step: 1), start: Double(plan?.fiberGrams ?? 30)),
+            Field(key: "sugar_limit_g", unit: .grams, title: "Zucker, höchstens", number: .whole(GoalRanges.sugarLimitGrams, step: 5), start: Double(plan?.sugarLimitGrams ?? 50)),
+            Field(key: "water_ml", unit: .milliliters, title: "Wasser", number: .whole(GoalRanges.waterMilliliters, step: 250), start: Double(plan?.waterMilliliters ?? 2000)),
+            Field(key: "target_weight_kg", unit: .kilograms, title: "Zielgewicht", number: .decimal(GoalRanges.targetWeightKg, step: WeightRules.stepKilograms), start: plan?.targetWeightKg ?? 75),
+            Field(key: "pace_kg_per_week", unit: .weeklyChange, title: "Tempo", number: .decimal(GoalRanges.paceKgPerWeek, step: 0.1), start: plan?.paceKgPerWeek ?? -0.3),
         ]
     }
 
     private static func activityFields(plan: GoalPlan?) -> [Field] {
         [
-            Field(key: "steps_per_day", title: "Schritte pro Tag", number: .whole(GoalRanges.stepsPerDay, step: 500), start: Double(plan?.stepsPerDay ?? 8000)),
-            Field(key: "workout_minutes_per_week", title: "Training pro Woche", number: .whole(GoalRanges.workoutMinutesPerWeek, step: 15), start: Double(plan?.workoutMinutesPerWeek ?? 150)),
-            Field(key: "active_kcal_per_day", title: "Aktivitätsenergie pro Tag", number: .whole(GoalRanges.activeKcalPerDay, step: 50), start: Double(plan?.activeKcalPerDay ?? 400)),
+            Field(key: "steps_per_day", unit: .steps, title: "Schritte pro Tag", number: .whole(GoalRanges.stepsPerDay, step: 500), start: Double(plan?.stepsPerDay ?? 8000)),
+            Field(key: "workout_minutes_per_week", unit: .minutes, title: "Training pro Woche", number: .whole(GoalRanges.workoutMinutesPerWeek, step: 15), start: Double(plan?.workoutMinutesPerWeek ?? 150)),
+            Field(key: "active_kcal_per_day", unit: .kcal, title: "Aktivitätsenergie pro Tag", number: .whole(GoalRanges.activeKcalPerDay, step: 50), start: Double(plan?.activeKcalPerDay ?? 400)),
         ]
     }
 
@@ -131,18 +160,18 @@ private struct GoalProposalFields: View {
     var body: some View {
         Section {
             ForEach(editor.fieldList) { field in
-                Toggle(String(localized: field.title), isOn: Binding(get: { editor.isOn(field.key) }, set: { editor.setOn($0, for: field) }))
+                WrappingToggle(field.title, isOn: Binding(get: { editor.isOn(field.key) }, set: { editor.setOn($0, for: field) }))
                 if editor.isOn(field.key) { stepper(field) }
             }
         } footer: {
-            Text("Ein Wert, der aus ist, bleibt, wie er in deinen Zielen steht.")
+            WrappingTextLabel.footnote("Ein Wert, der aus ist, bleibt, wie er in deinen Zielen steht.")
         }
         if let content = editor.content {
             Section {
                 Text(content.change).font(.footnote)
                 if let warning = content.warning { Text(warning).font(.footnote).foregroundStyle(.redText) }
             } header: {
-                Text("Gegenrechnung")
+                Text("Gegenrechnung").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -153,10 +182,12 @@ private struct GoalProposalFields: View {
         case .whole(let range, let step):
             ValueStepper(field.title, value: Binding(get: { Int((editor.values[field.key] ?? field.start).rounded()) },
                                                      set: { editor.values[field.key] = Double($0) }),
-                         in: range, step: step) { String($0) }
+                         in: range, step: step, unit: field.unit.editingLabel) { field.unit.display(Double($0)) }
+                .belowNamedSwitch()
         case .decimal(let range, let step):
             ValueStepper(field.title, value: Binding(get: { editor.values[field.key] ?? field.start }, set: { editor.values[field.key] = $0 }),
-                         in: range, step: step, kind: .decimal(fractionDigits: 1)) { String(format: "%.1f", $0) }
+                         in: range, step: step, kind: .decimal(fractionDigits: 1), unit: field.unit.editingLabel) { field.unit.display($0) }
+                .belowNamedSwitch()
         }
     }
 }

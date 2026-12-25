@@ -12,6 +12,10 @@ enum VoiceAudioMode: Equatable, Sendable {
     case speakingAutomatic
     /// Voice mode: one session for the whole conversation, recording and speaking take turns inside it.
     case conversation
+    /// The alarm owns playback, including while its speech challenge borrows the microphone.
+    case alarm, alarmWithSpeech
+
+    var isAlarm: Bool { self == .alarm || self == .alarmWithSpeech }
 }
 
 /// The single owner of `AVAudioSession` for recording and reading aloud.
@@ -23,6 +27,9 @@ protocol VoiceAudioSession: AnyObject, Sendable {
     func activate(_ mode: VoiceAudioMode) throws
     /// Deactivates only when `mode` is still the active one.
     func deactivate(_ mode: VoiceAudioMode)
+    /// Keep a sample's start, stop and replacement in the same order as the user's taps.
+    @MainActor func prepareReading(_ mode: VoiceAudioMode, ready: @escaping @MainActor @Sendable (Bool) -> Void)
+    func endReading(_ mode: VoiceAudioMode)
 }
 
 extension VoiceAudioSession {
@@ -32,20 +39,42 @@ extension VoiceAudioSession {
 final class SystemVoiceAudioSession: VoiceAudioSession, @unchecked Sendable {
     static let shared = SystemVoiceAudioSession()
     private let mode = Mutex<VoiceAudioMode?>(nil)
+    private let readingQueue = DispatchQueue(label: "local.tagwerk.voice.reading", qos: .userInitiated)
 
     var currentMode: VoiceAudioMode? { mode.withLock { $0 } }
 
     func activate(_ mode: VoiceAudioMode) throws {
+        _ = try activate(mode, forReading: false)
+    }
+
+    private func activate(_ mode: VoiceAudioMode, forReading: Bool) throws -> Bool {
         try self.mode.withLock { current in
-            guard Self.reconfigures(requested: mode, current: current) else { return }
+            // A recording or alarm may have started while this sample was queued.
+            if forReading, current == .recording || current?.isAlarm == true { return false }
+            guard Self.reconfigures(requested: mode, current: current) else { return true }
             try configure(mode)
             current = mode
+            return true
         }
     }
 
-    /// Inside a conversation the other modes use the session as it is.
+    @MainActor
+    func prepareReading(_ mode: VoiceAudioMode, ready: @escaping @MainActor @Sendable (Bool) -> Void) {
+        readingQueue.async { [self] in
+            let activated = (try? activate(mode, forReading: true)) == true
+            DispatchQueue.main.async { ready(activated) }
+        }
+    }
+
+    func endReading(_ mode: VoiceAudioMode) {
+        readingQueue.async { [self] in deactivate(mode) }
+    }
+
+    /// An alarm takes priority even over a conversation. Its speech challenge must not switch to record-only.
     static func reconfigures(requested: VoiceAudioMode, current: VoiceAudioMode?) -> Bool {
-        current != .conversation || requested == .conversation
+        if requested.isAlarm { return true }
+        if current?.isAlarm == true { return false }
+        return current != .conversation || requested == .conversation
     }
 
     func deactivate(_ mode: VoiceAudioMode) {
@@ -59,6 +88,10 @@ final class SystemVoiceAudioSession: VoiceAudioSession, @unchecked Sendable {
     private func configure(_ mode: VoiceAudioMode) throws {
         let session = AVAudioSession.sharedInstance()
         switch mode {
+        case .alarm:
+            try session.setCategory(.playback, mode: .default)
+        case .alarmWithSpeech:
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
         case .recording:
             try session.setCategory(.record, mode: .measurement)
         case .speakingExplicit:

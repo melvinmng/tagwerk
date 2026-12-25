@@ -22,13 +22,14 @@ struct FocusSettingsView: View {
         @Bindable var settings = environment.settings
         Form {
             Section {
-                Picker("Vorlage", selection: presetSelection) {
-                    Text(verbatim: "25 / 5").tag(FocusPreset.classic)
-                    Text(verbatim: "50 / 10").tag(FocusPreset.long)
-                    Text("Eigene").tag(FocusPreset.custom)
+                AdaptiveSegments(title: "Vorlage", selection: presetSelection, options: FocusPreset.allCases) {
+                    switch $0 {
+                    case .classic: Text(verbatim: "25 / 5")
+                    case .long: Text(verbatim: "50 / 10")
+                    case .custom: Text("Eigene")
+                    }
                 }
-                .pickerStyle(.segmented)
-                Toggle("Pomodoro (Runden mit Pausen)", isOn: $settings.focusUsesPomodoro)
+                WrappingToggle("Pomodoro (Runden mit Pausen)", isOn: $settings.focusUsesPomodoro)
                 ValueStepper("Fokus", value: $settings.focusWorkMinutes, in: 5...120, step: 5, kind: .durationMinutes,
                              unit: "min", display: ValueStepper.minutesText)
                 if settings.focusUsesPomodoro {
@@ -46,7 +47,7 @@ struct FocusSettingsView: View {
             Section {
                 Toggle("Dauer beim Start fragen", isOn: $settings.focusAsksDurationAtStart)
             } footer: {
-                Text("Vor dem Start erscheint ein Blatt, in dem du die Dauer wählst. Siri, das Kontrollzentrum und Kurzbefehle starten immer ohne Blatt mit den Werten von oben.")
+                Text("In der App wählst du die Dauer vor dem Start. Siri, Kontrollzentrum und Kurzbefehle verwenden immer die Werte von oben.")
                     .foregroundStyle(.secondaryText)
             }
 
@@ -54,7 +55,10 @@ struct FocusSettingsView: View {
                 NavigationLink {
                     FocusCollectionView()
                 } label: {
-                    LabeledContent("Sammlung ansehen", value: FocusTimerText.collectionSummary(collectionSummary))
+                    LabeledContent("Sammlung ansehen") {
+                        Text(verbatim: FocusTimerText.collectionSummary(collectionSummary))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             } header: {
                 Text("Sammlung")

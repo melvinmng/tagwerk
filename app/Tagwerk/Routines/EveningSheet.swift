@@ -35,14 +35,16 @@ struct EveningSheet: View {
         let reminding = model.settings.eveningRemindersEnabled ? Set(RoutineSchedule.reminderItems(items).map(\.id)) : []
         NavigationStack {
             Form {
+                DaylightHeader(evening: true, title: String(localized: "Abendroutine"),
+                               detail: String(localized: "Schlafzeit \(DateText.time(minutes: model.settings.bedtimeMinutes, calendar: model.calendar))"))
                 Section {
                     if let review {
-                        LabeledContent("Aufgaben erledigt", value: String(localized: "\(review.tasksDone) von \(review.tasksTotal)"))
+                        reviewRow("Aufgaben erledigt", done: review.tasksDone, total: review.tasksTotal)
                         if let habits = review.habits {
-                            LabeledContent("Gewohnheiten", value: String(localized: "\(habits.done) von \(habits.total)"))
+                            reviewRow("Gewohnheiten", done: habits.done, total: habits.total)
                         }
                         if let focus = review.focus {
-                            LabeledContent("★ Fokus", value: String(localized: "\(focus.done) von \(focus.total)"))
+                            reviewRow("★ Fokus", done: focus.done, total: focus.total)
                         }
                     } else {
                         ProgressView()
@@ -51,20 +53,27 @@ struct EveningSheet: View {
                     Text("Heute")
                         .foregroundStyle(.secondaryText)
                 } footer: {
-                    Text(RoutinesModel.reviewFooter(review?.gitHub ?? .notConnected, isToday: day == model.today))
-                        .foregroundStyle(.secondaryText)
-                }
-
-                if !items.isEmpty {
-                    let done = items.filter { value.checkedItemIDs.contains($0.id) }.count
-                    DaylightHeader(evening: true, title: String(localized: "Abendroutine"),
-                                   detail: String(localized: "\(done) von \(items.count) erledigt"))
-                    ProgressView(value: Double(done), total: Double(items.count)).tint(.indigo)
+                    WrappingTextLabel(text: RoutinesModel.reviewFooter(review?.gitHub ?? .notConnected, isToday: day == model.today),
+                                      style: .footnote, color: UIColor(Color.secondaryText))
                 }
 
                 Section {
                     if items.isEmpty {
-                        Text("Punkte in den Einstellungen anlegen").foregroundStyle(.secondaryText)
+                        NavigationLink {
+                            RoutineSettingsView()
+                                .opaqueNavigationBar()
+                                .undoCapsuleHost(.sheet)
+                        } label: {
+                            FormActionLabel("Checkliste einrichten", systemImage: "checklist")
+                        }
+                        .accessibilityIdentifier("evening.setupChecklist")
+                    } else {
+                        let done = items.filter { value.checkedItemIDs.contains($0.id) }.count
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("\(done) von \(items.count) erledigt").font(.subheadline.weight(.medium))
+                            ProgressView(value: Double(done), total: Double(items.count)).tint(.indigo)
+                                .accessibilityHidden(true)
+                        }
                     }
                     ForEach(items) { item in
                         let isChecked = value.checkedItemIDs.contains(item.id)
@@ -78,7 +87,7 @@ struct EveningSheet: View {
                         .accessibilityValue(isChecked ? String(localized: "erledigt") : String(localized: "offen"))
                     }
                 } header: {
-                    Text("Abend-Checkliste · Schlafzeit \(DateText.time(minutes: model.settings.bedtimeMinutes, calendar: model.calendar))")
+                    Text("Abend-Checkliste")
                         .foregroundStyle(.secondaryText)
                 } footer: {
                     if !items.isEmpty {
@@ -140,9 +149,17 @@ struct EveningSheet: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .opaqueNavigationBar()
             .navigationTitle("Tagesabschluss")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Abschließen") { note.flush(); model.finishEvening(day) } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    RoutineFinishButton {
+                        note.flush()
+                        model.finishEvening(day)
+                    }
+                }
+            }
             .task {
                 // The local numbers show at once; the closed GitHub issues follow when GitHub answered.
                 let local = await model.dayReview(day)
@@ -164,6 +181,19 @@ struct EveningSheet: View {
                 LeftoverSheet(planning: model.planning, taskList: model.taskList) { report in leftoverReport = report }
             }
         }
+    }
+
+    private func reviewRow(_ title: LocalizedStringResource, done: Int, total: Int) -> some View {
+        let count = String(localized: "\(done) von \(total)")
+        return AdaptiveValueRow {
+            WrappingTextLabel(text: String(localized: title))
+        } value: {
+            WrappingTextLabel(text: count, color: UIColor(Color.secondaryText), compact: true, digitWeight: .medium)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(count)
     }
 
     /// "Unerledigt von heute": the way to move what is left, and after a bulk action its result with "Rückgängig". Only for
@@ -200,7 +230,7 @@ struct EveningSheet: View {
     private func unplacedRow(_ task: LeftoverSheet.Report.Unplaced) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).lineLimit(2)
+                Text(task.title).fixedSize(horizontal: false, vertical: true)
                 Text(LeftoverSheetText.unplacedReason(due: task.due, calendar: model.calendar)).font(.caption).foregroundStyle(.secondaryText)
             }
             Spacer()
@@ -217,7 +247,7 @@ struct EveningSheet: View {
                 }
                 .disabled(task.id.source == .github)
             } label: {
-                Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                Image(systemName: "ellipsis.circle").font(.title3).minimumTapTarget().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Verschieben")
         }
@@ -280,29 +310,42 @@ struct JournalSheetTarget: Identifiable {
 struct RoutinesSection: View {
     let model: RoutinesModel
     let day: PlanDay
-
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 22
 
     var body: some View {
-        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
-        layout {
-            Button { model.openStart(day) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Tagesstart", systemImage: "sun.max")
-                    Text(model.captureStartDetail(day)).font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.leading)
-                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(10)
-                    .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-            }.buttonStyle(.plain)
-            Button { model.openEvening(day) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Tagesabschluss", systemImage: "bed.double")
-                    Text(model.captureEveningDetail(day)).font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.leading)
-                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(10)
-                    .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-            }.buttonStyle(.plain)
+        ActionGridLayout {
+            routine("Tagesstart", symbol: "sun.max", detail: model.captureStartDetail(day)) { model.openStart(day) }
+            routine("Tagesabschluss", symbol: "bed.double", detail: model.captureEveningDetail(day)) { model.openEvening(day) }
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
+    }
+
+    private func routine(_ title: LocalizedStringResource, symbol: String, detail: String,
+                         action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: symbol)
+                            .frame(width: iconWidth)
+                            .foregroundStyle(.tint)
+                            .accessibilityHidden(true)
+                    }
+                    Text(title).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.subheadline.weight(.semibold))
+                Text(detail).font(.footnote).foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

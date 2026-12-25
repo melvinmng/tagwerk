@@ -28,6 +28,7 @@ final class VoiceOutputModel {
     private(set) var sentences: [String] = []
     private(set) var notice: String?
     @ObservationIgnored private var activeMode: VoiceAudioMode?
+    @ObservationIgnored private var requestID: UUID?
 
     @ObservationIgnored private let speaker: SpeechSpeaking
     @ObservationIgnored private let audio: VoiceAudioSession
@@ -57,6 +58,7 @@ final class VoiceOutputModel {
     deinit {
         // The center holds the observer tokens strongly until they are removed.
         for observer in observers { notificationCenter.removeObserver(observer) }
+        if let activeMode { audio.endReading(activeMode) }
     }
 
     /// The synthesizer only pauses when the app leaves or a call starts; reading ends there instead of
@@ -116,13 +118,6 @@ final class VoiceOutputModel {
         let parts = SpokenText.sentences(SpokenText.prepare(text, language: language))
         guard !parts.isEmpty else { completion?(.notSpoken); return }
         let mode: VoiceAudioMode = explicit ? .speakingExplicit : .speakingAutomatic
-        do {
-            try audio.activate(mode)
-        } catch {
-            notice = String(localized: "Vorlesen nicht möglich")
-            completion?(.notSpoken)
-            return
-        }
         let preferences = preferences()
         let chosenVoiceID: String?
         if let voice {
@@ -131,13 +126,24 @@ final class VoiceOutputModel {
             chosenVoiceID = language == .german ? preferences.germanVoiceID : preferences.englishVoiceID
         }
         let voiceID = speaker.resolvedVoiceID(chosenVoiceID, language: language)
+        let request = UUID()
+        requestID = request
         activeMode = mode
         speakingID = id
         sentences = parts
         currentSentence = 0
         self.completion = completion
-        speaker.speak(parts, language: language, voiceID: voiceID, rate: Float(preferences.rate))
-        startTimeLimit(characters: parts.joined().count, rate: preferences.rate)
+        audio.prepareReading(mode) { [weak self] ready in
+            // The same sentence or voice can be requested again before iOS answers.
+            guard let self, self.requestID == request else { return }
+            guard ready, self.audio.currentMode?.isAlarm != true, !self.audio.isRecording else {
+                self.notice = String(localized: "Vorlesen nicht möglich")
+                self.finish(.notSpoken)
+                return
+            }
+            self.speaker.speak(parts, language: language, voiceID: voiceID, rate: Float(preferences.rate))
+            self.startTimeLimit(characters: parts.joined().count, rate: preferences.rate)
+        }
     }
 
     func stop() {
@@ -178,7 +184,8 @@ final class VoiceOutputModel {
         speakingID = nil
         sentences = []
         currentSentence = 0
-        if let activeMode { audio.deactivate(activeMode) }
+        requestID = nil
+        if let activeMode { audio.endReading(activeMode) }
         activeMode = nil
         let completion = completion
         self.completion = nil

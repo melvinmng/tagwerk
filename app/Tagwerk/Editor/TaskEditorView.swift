@@ -19,6 +19,7 @@ struct TaskEditorView: View {
     let planning: PlanningModel?
     let onShowDay: ((PlanDay) -> Void)?
     @State private var plannedEdit: PlannedEdit?
+    @State private var blockRemovalID: UUID?
     /// A rating of the cognitive load chosen in the row "Anspruch"; written with "Sichern" and dropped with "Abbrechen".
     @State private var pendingLoad: PendingTaskLoad?
     @State private var planningApplied = false
@@ -64,6 +65,7 @@ struct TaskEditorView: View {
                         sourceName: sourceName,
                         changes: model.conflictChanges,
                         onReload: {
+                            endBlockRemoval()
                             Task {
                                 await model.reloadFromSource()
                                 AccessibilityNotification.Announcement(String(localized: "Stand von \(sourceName) geladen")).post()
@@ -84,15 +86,17 @@ struct TaskEditorView: View {
                 }
 
                 Section {
-                    TextField("Titel", text: $model.draft.title, axis: .vertical)
+                    TextField(form: "Titel", text: $model.draft.title, axis: .vertical)
                         .keyboardDoneButton()
                         .accessibilityIdentifier(AccessibilityID.Tasks.editorTitle)
                     if model.original.id.source == .github {
-                        LabeledContent("Repo", value: model.original.container.name)
+                        LabeledContent("Repo") {
+                            Text(verbatim: model.original.container.name).foregroundStyle(.secondaryText)
+                        }
                         assigneeRow
                     }
                     if model.isVisible(.labels) {
-                        TextField("Labels (kommagetrennt)", text: $labelText)
+                        TextField(form: "Labels (kommagetrennt)", text: $labelText)
                             .textInputAutocapitalization(.never)
                             .onChange(of: labelText) { _, text in
                                 model.draft.labels = text.split(separator: ",")
@@ -101,8 +105,8 @@ struct TaskEditorView: View {
                             }
                     }
                     if model.isVisible(.container), !containers.isEmpty {
-                        Picker("Liste", selection: containerID) {
-                            ForEach(containers, id: \.id) { Text($0.name).tag($0.id) }
+                        FormChoiceRow(title: "Liste", selection: containerID, options: containers.map(\.id)) { id in
+                            containers.first { $0.id == id }?.name ?? model.draft.container.name
                         }
                     }
                 } header: {
@@ -148,7 +152,7 @@ struct TaskEditorView: View {
 
                 if model.isVisible(.notes) {
                     Section {
-                        TextField("Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
+                        TextField(form: "Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
                     } header: {
                         WrappingTextLabel(text: model.original.id.source == .github
                             ? String(localized: "Beschreibung (Markdown)") : String(localized: "Notiz"), style: .headline)
@@ -168,8 +172,7 @@ struct TaskEditorView: View {
                         Text("Wartet. Einplanen nach „Zurück in den Ablauf“.").font(.footnote).foregroundStyle(.secondaryText)
                     }
                 } else if let planning, plannedEdit != nil {
-                    PlannedSection(edit: plannedBinding, calendar: calendar, today: planning.today,
-                                   isRecurring: isRecurringItem,
+                    PlannedSection(edit: plannedBinding, removalID: $blockRemovalID, calendar: calendar, today: planning.today,
                                    onShowDay: onShowDay.map { show in { day in
                                        dismiss()
                                        show(day)
@@ -230,7 +233,9 @@ struct TaskEditorView: View {
                 labelText = (model.draft.labels ?? []).joined(separator: ", ")
                 refreshPlanningState()
             }
+            .navigationTitle("Aufgabe")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             // One dialog for everything asked before saving (effort reach and blocks off the series).
             .confirmationDialog(saveQuestionTitle, isPresented: askingSaveQuestion, titleVisibility: .visible,
                                 presenting: saveQuestion) { question in
@@ -281,17 +286,14 @@ struct TaskEditorView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
-                    }
-                    .accessibilityLabel("Abbrechen")
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 // Starting the timer closes the editor, so it is offered only while nothing would be lost.
                 ToolbarItem(placement: .secondaryAction) {
                     if !model.original.isCompleted && !model.hasChanges { FocusStartButton(task: model.original) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    SheetToolbarButton(.save) {
                         // The reach question only comes when the effort of a recurring reminder changed (R1);
                         // a changed rule that leaves planned blocks off the series names them in the same step.
                         let effortChanged = isRecurring && plannedEdit.map { $0.recurringMinutes != $0.originalRecurringMinutes } == true
@@ -307,22 +309,27 @@ struct TaskEditorView: View {
                         } else {
                             Task { await finish(model.save()) }
                         }
-                    } label: {
-                        Label("Sichern", systemImage: "checkmark").labelStyle(.iconOnly)
                     }
-                    .accessibilityLabel("Sichern")
                     .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
+        .undoCapsuleHost(.sheet)
+        .onDisappear { endBlockRemoval() }
         .modifier(UITestAppearance())
+    }
+
+    private func endBlockRemoval() {
+        guard let id = blockRemovalID else { return }
+        environment.undo.dismiss(id)
+        blockRemovalID = nil
     }
 
     @ViewBuilder private var dueFields: some View {
         Toggle("Fällig", isOn: hasDue.animation())
         if let due = model.draft.due {
             if model.supportsDueTime { Toggle("Uhrzeit", isOn: hasTime) }
-            DatePicker("Datum", selection: dueDate, displayedComponents: due.hasTime ? [.date, .hourAndMinute] : [.date])
+            FormDateTimePicker(title: "Datum", selection: dueDate, includesTime: due.hasTime)
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, calendar.timeZone)
         }
@@ -352,8 +359,10 @@ struct TaskEditorView: View {
                     ReminderSelectionPage(model: reminders.list, subject: .task, calendar: calendar,
                                           footer: remindersFooter(reminders), quietContext: quietContext(reminders))
                 } label: {
-                    LabeledContent("Erinnerungen",
-                                   value: reminders.list.rowSummary(subject: .task, calendar: calendar))
+                    LabeledContent("Erinnerungen") {
+                        Text(verbatim: reminders.list.rowSummary(subject: .task, calendar: calendar))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             }
         }
@@ -386,7 +395,7 @@ struct TaskEditorView: View {
         Section {
             Text(verbatim: [model.original.container.name, issueTitle].compactMap { $0 }.joined(separator: " · "))
                 .font(.headline)
-            TextField("Kommentar schreiben", text: $model.comment, axis: .vertical)
+            TextField(form: "Kommentar schreiben", text: $model.comment, axis: .vertical)
                 .lineLimit(2...6).keyboardDoneButton().disabled(model.isPostingComment)
             Text("Der Kommentar wird sofort veröffentlicht. Andere Änderungen bleiben im Entwurf.")
                 .font(.footnote).foregroundStyle(.secondaryText)
@@ -402,7 +411,7 @@ struct TaskEditorView: View {
             }
             .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } header: {
-            Text("Kommentar")
+            Text("Kommentar").foregroundStyle(.secondaryText)
         }
     }
 
@@ -522,7 +531,7 @@ struct TaskEditorView: View {
 
     private func longDay(_ day: PlanDay) -> String {
         day.startDate(in: calendar).formatted(
-            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated))
+            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.wide))
     }
 
     // MARK: Assignees
@@ -531,7 +540,10 @@ struct TaskEditorView: View {
     @ViewBuilder private var assigneeRow: some View {
         let candidates = model.assigneeCandidates(assignable: assignable)
         if isReadOnly {
-            LabeledContent("Zugewiesen", value: AssigneeSelection.value(selected: model.draft.assignees ?? [], me: model.viewerLogin))
+            LabeledContent("Zugewiesen") {
+                Text(verbatim: AssigneeSelection.value(selected: model.draft.assignees ?? [], me: model.viewerLogin))
+                    .foregroundStyle(.secondaryText)
+            }
         } else {
             AssigneeSelectionRow(candidates: candidates, me: model.viewerLogin, load: assigneeLoad,
                                  selection: Binding(get: { Set(model.draft.assignees ?? []) },
@@ -647,10 +659,10 @@ struct TaskEditorView: View {
                     statusRow(row)
                 }
             } header: {
-                Text("Status")
+                Text("Status").foregroundStyle(.secondaryText)
             } footer: {
                 if model.statusRows.count > 1 {
-                    Text("Der Status gilt je Projekt, unabhängig von „Ändern in“.")
+                    Text("Der Status gilt je Projekt, unabhängig von „Ändern in“.").foregroundStyle(.secondaryText)
                 }
             }
         }
@@ -663,7 +675,9 @@ struct TaskEditorView: View {
                 ForEach(row.options, id: \.self) { Text($0).tag(Optional($0)) }
             }
         } else {
-            LabeledContent(row.subContainerName, value: row.current ?? "–")
+            LabeledContent(row.subContainerName) {
+                Text(verbatim: row.current ?? "–").foregroundStyle(.secondaryText)
+            }
         }
     }
 

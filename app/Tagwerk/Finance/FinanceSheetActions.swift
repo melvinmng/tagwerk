@@ -29,19 +29,22 @@ struct FinanceSheetActions: ViewModifier {
     }
 
     private var actions: some View {
-        VStack(spacing: 8) {
+        ActionGridLayout {
             Button(action: save) {
-                Text("Sichern").frame(maxWidth: .infinity)
+                Text("Sichern")
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .foregroundStyle(canSave ? Color(.systemBackground) : Color.primary)
+                    .background(canSave ? Color.primary : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
-            .padding(.vertical, 8)
-            .foregroundStyle(canSave ? Color(.systemBackground) : Color.primary)
-            .background(canSave ? Color.primary : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
             .disabled(!canSave)
             .accessibilityIdentifier(saveID)
 
             Button(role: .cancel) { dismiss() } label: {
-                Text("Abbrechen").frame(maxWidth: .infinity)
+                Text("Abbrechen").frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier(cancelID)
@@ -57,10 +60,10 @@ struct FinanceSheetActions: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }.accessibilityIdentifier(cancelID)
+                    SheetToolbarButton(.cancel) { dismiss() }.accessibilityIdentifier(cancelID)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
+                    SheetToolbarButton(.save, action: save)
                         .disabled(!canSave)
                         .accessibilityIdentifier(saveID)
                 }

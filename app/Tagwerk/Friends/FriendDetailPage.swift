@@ -4,6 +4,7 @@ import TagwerkCore
 /// The page of one friend: who they are and where the lamp stands, the two ways to write an entry, the history, the note, the circle
 /// and rhythm, and the ways to update or delete the person.
 struct FriendDetailPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let friendID: UUID
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
@@ -33,13 +34,16 @@ struct FriendDetailPage: View {
         }
         .navigationTitle(environment.friends.name(of: friendID))
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .sheet(item: $contactTarget) { target in
             FriendContactSheet(friendID: target.id, today: environment.friends.today)
+                .modifier(UITestAppearance())
         }
         .sheet(isPresented: $showsPicker, onDismiss: refreshAfterPicker) {
             ContactSearchSheet(onFinish: finishPicking) {
                 ContactPickerView(onFinish: finishPicking)
             }
+            .modifier(UITestAppearance())
         }
     }
 
@@ -53,20 +57,22 @@ struct FriendDetailPage: View {
             header(data)
             if showsRhythm { rhythmSection(data) }
             Section {
-                TextField("Zum Beispiel: Fragt nach dem Umzug", text: $note, axis: .vertical)
-                    .lineLimit(1...(noteIsFocused ? 8 : 2))
-                    .focused($noteIsFocused)
-                    .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
+                WrappingFieldPrompt("Zum Beispiel: Fragt nach dem Umzug", isEmpty: note.isEmpty) {
+                    TextField("", text: $note, axis: .vertical)
+                        .lineLimit(1...(noteIsFocused ? 8 : 2))
+                        .focused($noteIsFocused)
+                        .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
+                }
             } header: {
                 Text("Notiz").foregroundStyle(.secondaryText)
             }
             Section {
                 Button { environment.friends.markSeenToday(friendID) } label: {
-                    Label("Heute gesehen", systemImage: "checkmark.circle")
+                    FormActionLabel("Heute gesehen", systemImage: "checkmark.circle")
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailSeenToday)
                 Button { contactTarget = FriendContactTarget(id: friendID) } label: {
-                    Label("Kontakt festhalten …", systemImage: "square.and.pencil")
+                    FormActionLabel("Kontakt festhalten …", systemImage: "square.and.pencil")
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailLogContact)
             }
@@ -76,12 +82,12 @@ struct FriendDetailPage: View {
             Section {
                 if data.isFromContacts {
                     Button { showsPicker = true } label: {
-                        Label("Aus Kontakten aktualisieren", systemImage: "arrow.triangle.2.circlepath")
+                        FormActionLabel("Aus Kontakten aktualisieren", systemImage: "arrow.triangle.2.circlepath")
                     }
                     .accessibilityIdentifier(AccessibilityID.Friends.detailRefresh)
                 }
                 Button(role: .destructive) { asksToDelete = true } label: {
-                    Label("Person löschen", systemImage: "trash").foregroundStyle(.redText)
+                    FormActionLabel("Person löschen", systemImage: "trash", destructive: true)
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailDelete)
             } footer: {
@@ -111,7 +117,10 @@ struct FriendDetailPage: View {
 
     private func header(_ data: FriendDetailData) -> some View {
         Section {
-            HStack(spacing: 16) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 16))
+            layout {
                 FriendAvatar(thumbnail: data.thumbnail, name: data.name, size: 64)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(data.name).font(.title3.weight(.semibold))
@@ -121,17 +130,17 @@ struct FriendDetailPage: View {
             .accessibilityElement(children: .combine)
             Button { showsRhythm.toggle() } label: {
                 HStack {
-                    Text(data.circleLine)
-                    Spacer()
+                    WrappingTextLabel(text: data.circleLine)
                     Image(systemName: showsRhythm ? "chevron.up" : "chevron.down")
+                        .font(.footnote.weight(.medium))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
                 }
             }
             .accessibilityIdentifier("friends.editRhythm")
             .accessibilityValue(showsRhythm ? Text("Geöffnet") : Text("Geschlossen"))
-            Text(data.statusLine)
-                .font(.subheadline)
-                .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier(AccessibilityID.Friends.detailStatus)
+            WrappingTextLabel(text: data.statusLine, style: .subheadline, color: UIColor(Color.secondaryText),
+                              identifier: AccessibilityID.Friends.detailStatus)
         }
     }
 
@@ -147,16 +156,16 @@ struct FriendDetailPage: View {
                     .accessibilityIdentifier(AccessibilityID.Friends.detailTaskOpen)
             } else {
                 Button { Task { await model.adoptTask(for: friendID) } } label: {
-                    Label("Als Aufgabe übernehmen", systemImage: "checklist")
+                    FormActionLabel("Als Aufgabe übernehmen", systemImage: "checklist")
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailAdopt)
             }
             if data.canSnooze {
-                Button { model.postpone(friendID) } label: { Label("Später (1 Woche)", systemImage: "clock.arrow.circlepath") }
+                Button { model.postpone(friendID) } label: { FormActionLabel("Später (1 Woche)", systemImage: "clock.arrow.circlepath") }
                     .accessibilityIdentifier(AccessibilityID.Friends.detailLater)
             }
             Button { model.setPaused(friendID, !data.isPaused) } label: {
-                data.isPaused ? Label("Fortsetzen", systemImage: "play.circle") : Label("Pausieren", systemImage: "pause.circle")
+                data.isPaused ? FormActionLabel("Fortsetzen", systemImage: "play.circle") : FormActionLabel("Pausieren", systemImage: "pause.circle")
             }
             .accessibilityIdentifier(AccessibilityID.Friends.detailPause)
         } footer: {

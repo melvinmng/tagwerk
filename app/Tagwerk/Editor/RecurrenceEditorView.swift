@@ -34,19 +34,22 @@ struct RecurrenceEditorView: View {
 
     var body: some View {
         Form {
-            ruleSection
-            if model.frequency != nil { previewSection }
+            let needsWarning = model.isUnsupportedOriginal && !model.isChanged
+            if needsWarning { ruleSection }
             presetSection
+            if !needsWarning && (!model.isNever || model.original != nil) { ruleSection }
             if model.frequency != nil {
+                previewSection
                 frequencySection
                 endSection
             }
         }
         .navigationTitle("Wiederholung")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Fertig") { dismiss() }
+                SheetToolbarButton(.done) { dismiss() }
             }
         }
         .task(id: model.recurrence) { updateOffSeriesBlocks() }
@@ -83,10 +86,11 @@ struct RecurrenceEditorView: View {
             }
             .accessibilityElement(children: .combine)
         } header: {
-            Text("Regel")
+            Text("Regel").foregroundStyle(.secondaryText)
         } footer: {
             if model.isUnsupportedOriginal && !model.isChanged {
                 Text("Tagwerk kann diese Regel nicht darstellen und reserviert nur am nächsten Fälligkeitstag. Solange hier nichts gewählt wird, bleibt die Regel in Erinnerungen genau so, wie sie ist. Eine Auswahl ersetzt sie vollständig.")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }
@@ -104,26 +108,27 @@ struct RecurrenceEditorView: View {
             if model.isNever || model.frequency == nil {
                 EmptyView()
             } else {
-                Text("Wochentag und Tag des Monats kommen vom Fälligkeitsdatum.")
+                Text("Wochentag und Tag des Monats kommen vom Fälligkeitsdatum.").foregroundStyle(.secondaryText)
             }
         }
     }
 
     private var frequencySection: some View {
         Section {
-            Picker("Häufigkeit", selection: frequency) {
-                Text("Tag").tag(RecurrenceEditorModel.Frequency.day)
-                Text("Woche").tag(RecurrenceEditorModel.Frequency.week)
-                Text("Monat").tag(RecurrenceEditorModel.Frequency.month)
-                Text("Jahr").tag(RecurrenceEditorModel.Frequency.year)
+            AdaptiveSegments(title: "Häufigkeit", selection: frequency, options: RecurrenceEditorModel.Frequency.allCases) {
+                switch $0 {
+                case .day: Text("Tag")
+                case .week: Text("Woche")
+                case .month: Text("Monat")
+                case .year: Text("Jahr")
+                }
             }
-            .pickerStyle(.segmented)
             ValueStepper("Intervall", value: interval, in: model.intervalRange, display: intervalText)
             if model.frequency == .week { weekdayButtons }
             if model.frequency == .month { monthOptions }
         } footer: {
             if model.skipsShortMonths {
-                Text("Monate ohne den \(model.monthDay). werden übersprungen.")
+                Text("Monate ohne den \(model.monthDay). werden übersprungen.").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -144,13 +149,14 @@ struct RecurrenceEditorView: View {
     }
 
     private var endSection: some View {
-        Section("Ende") {
-            Picker("Ende", selection: endKind) {
-                Text("Nie").tag(RecurrenceEditorModel.EndKind.never)
-                Text("Bis Datum").tag(RecurrenceEditorModel.EndKind.date)
-                Text("Nach Anzahl").tag(RecurrenceEditorModel.EndKind.count)
+        Section {
+            AdaptiveSegments(title: "Ende", selection: endKind, options: RecurrenceEditorModel.EndKind.allCases) {
+                switch $0 {
+                case .never: Text("Nie")
+                case .date: Text("Bis Datum")
+                case .count: Text("Nach Anzahl")
+                }
             }
-            .pickerStyle(.segmented)
             if model.endKind == .date {
                 DatePicker("Bis", selection: endDate, in: model.start.startDate(in: calendar)..., displayedComponents: .date)
                     .environment(\.calendar, calendar)
@@ -159,6 +165,8 @@ struct RecurrenceEditorView: View {
             if model.endKind == .count {
                 ValueStepper("Anzahl", value: count, in: 1...999) { String(localized: "\($0) Mal") }
             }
+        } header: {
+            Text("Ende").foregroundStyle(.secondaryText)
         }
     }
 
@@ -196,9 +204,10 @@ struct RecurrenceEditorView: View {
             }
         } footer: {
             if dueDay == nil {
-                Text("Fällig am \(longDay(model.start)). Eine Serie braucht ein Fälligkeitsdatum. Es ist der erste Termin.")
+                Text("Fällig am \(longDay(model.start, inSentence: true)). Eine Serie braucht ein Fälligkeitsdatum. Es ist der erste Termin.")
+                    .foregroundStyle(.secondaryText)
             } else {
-                Text("Gilt ab \(longDay(model.start)).")
+                Text("Gilt ab \(longDay(model.start, inSentence: true)).").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -208,28 +217,27 @@ struct RecurrenceEditorView: View {
     private func chip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if isSelected { Image(systemName: "checkmark") }
+                if isSelected { Image(systemName: "checkmark").accessibilityHidden(true) }
                 Text(title).fixedSize(horizontal: false, vertical: true)
             }
             .font(.subheadline.weight(isSelected ? .semibold : .regular))
             .padding(.horizontal, 6)
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10),
+            .background(isSelected ? Color.accentColor.opacity(0.17) : Color.primary.opacity(0.055),
                         in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                if isSelected { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 2) }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func optionRow(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(title).foregroundStyle(.primary)
-                Spacer()
-                if isSelected { Image(systemName: "checkmark").foregroundStyle(.tint) }
-            }
-        }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        FormSelectionRow(title: Text(title), isSelected: isSelected, action: action)
     }
 
     private var usesWeekdayOfMonth: Bool { model.monthOption == .weekdayOfMonth && model.canUseWeekdayOfMonth }
@@ -262,9 +270,9 @@ struct RecurrenceEditorView: View {
         return localized.standaloneWeekdaySymbols[(weekday - 1) % 7]
     }
 
-    private func longDay(_ day: PlanDay) -> String {
+    private func longDay(_ day: PlanDay, inSentence: Bool = false) -> String {
         day.startDate(in: calendar).formatted(
-            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated))
+            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(inSentence ? .wide : .abbreviated))
     }
 
     static func title(of preset: RecurrencePreset) -> String {

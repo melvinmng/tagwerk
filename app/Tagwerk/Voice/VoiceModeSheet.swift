@@ -5,6 +5,7 @@ import TagwerkCore
 /// The voice mode inside the chat sheet (mockup SP5a): state line, the last exchange, an open action card,
 /// and "Pause"/"Unterbrechen", "Tippen", "Verlauf". The sheet sits at half height over the calendar.
 struct VoiceModePanel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     let assistant: AssistantModel
     let contextText: String
@@ -17,22 +18,31 @@ struct VoiceModePanel: View {
     private var mode: VoiceModeController { environment.voiceMode }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            statusLine
-            if showsExchange {
+        Group {
+            if typeSize.isAccessibilitySize {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        pendingCards
-                        lastExchange
+                    VStack(alignment: .leading, spacing: 12) {
+                        header
+                        statusLine
+                        controls
+                        if showsExchange { exchange }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
                 }
-                .id(assistant.conversation?.pendingActions.first?.id)
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    header
+                    statusLine
+                    if showsExchange {
+                        ScrollView { exchange }
+                            .id(assistant.conversation?.pendingActions.first?.id)
+                    }
+                    controls
+                }
+                .padding()
             }
-            controls
         }
-        .padding()
         .accessibilityElement(children: .contain)
         .confirmationDialog("Trotzdem übernehmen?", isPresented: Binding(get: { confirmingGoal != nil }, set: { if !$0 { confirmingGoal = nil } }),
                             titleVisibility: .visible, presenting: confirmingGoal) { call in
@@ -42,15 +52,27 @@ struct VoiceModePanel: View {
         }
     }
 
+    private var exchange: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            pendingCards
+            lastExchange
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var header: some View {
-        HStack(alignment: .top) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        return layout {
             VStack(alignment: .leading, spacing: 4) {
                 Label("Sprechmodus", systemImage: "sparkles").font(.headline)
                 Text(contextText).font(.caption).foregroundStyle(.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
-            Button("Beenden") { mode.end() }.buttonStyle(.bordered)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            Button("Beenden") { mode.end() }
+                .buttonStyle(.bordered).frame(minHeight: 44).layoutPriority(1)
         }
     }
 
@@ -71,9 +93,8 @@ struct VoiceModePanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 heardText
                 TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                    HStack {
+                    WrappingRowLayout(spacing: 6) {
                         Label("Sendet in \(mode.remaining()) s", systemImage: "timer").font(.subheadline).foregroundStyle(.secondaryText)
-                        Spacer()
                         reviewButton
                     }
                 }
@@ -81,9 +102,8 @@ struct VoiceModePanel: View {
         case .finalizing:
             VStack(alignment: .leading, spacing: 6) {
                 heardText
-                HStack {
+                WrappingRowLayout(spacing: 6) {
                     Label("Sendet …", systemImage: "arrow.up.circle").font(.subheadline).foregroundStyle(.secondaryText)
-                    Spacer()
                     reviewButton
                 }
             }
@@ -95,10 +115,9 @@ struct VoiceModePanel: View {
             status(String(localized: "Gleich hört Tagwerk wieder zu"), symbol: "bell", tint: .secondaryText)
         case .confirming:
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                HStack {
+                WrappingRowLayout(spacing: 6) {
                     Label("Wird in \(mode.remaining()) s ausgeführt", systemImage: "checkmark.circle")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.purpleText)
-                    Spacer()
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.assistantAccent)
                     Button("Abbrechen") { mode.cancelConfirmation() }.buttonStyle(.borderedProminent)
                 }
             }
@@ -174,9 +193,8 @@ struct VoiceModePanel: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 12) {
+        WrappingRowLayout(spacing: 8) {
             primaryControl
-            Spacer()
             if !reviewingSpeech {
                 Button { mode.typeInstead() } label: { Label("Tippen", systemImage: "keyboard") }
                     .buttonStyle(.bordered)
@@ -220,15 +238,21 @@ struct VoiceModeExplanation: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Sprechmodus", systemImage: "waveform").font(.subheadline.weight(.semibold))
+            Label("Sprechmodus", systemImage: "waveform")
+                .font(.headline).foregroundStyle(.assistantAccent)
             Text("Tagwerk hört zu und sendet, was du sagst, nach einer kurzen Pause an ChatGPT. Mit „Pausieren und prüfen“ stoppst du den Versand und öffnest den Entwurf. Die Antwort wird vorgelesen, danach hört Tagwerk wieder zu.")
                 .font(.footnote).foregroundStyle(.secondaryText)
             Text("Der Ton wird auf dem iPhone in Text umgewandelt. Änderungen führt Tagwerk erst aus, wenn du sie bestätigst.")
                 .font(.footnote).foregroundStyle(.secondaryText)
-            HStack {
-                Button("Abbrechen", action: onCancel).buttonStyle(.bordered)
-                Spacer()
-                Button("Starten", action: onStart).buttonStyle(.borderedProminent)
+            ActionGridLayout {
+                Button(action: onCancel) {
+                    Text("Abbrechen").frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.bordered)
+                Button(action: onStart) {
+                    Text("Starten").frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.borderedProminent)
             }
         }
         .padding(12)

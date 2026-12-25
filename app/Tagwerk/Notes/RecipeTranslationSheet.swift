@@ -21,11 +21,13 @@ struct RecipeTranslationSheet: View {
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
+                .opaqueNavigationBar()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(isPreview ? "Verwerfen" : "Abbrechen") {
-                            model.cancel()
-                            dismiss()
+                        if isPreview {
+                            Button("Verwerfen", action: cancel)
+                        } else {
+                            SheetToolbarButton(.cancel, action: cancel)
                         }
                     }
                 }
@@ -68,20 +70,18 @@ struct RecipeTranslationSheet: View {
         language == .german ? "Deutsch" : "Englisch"
     }
 
+    private func cancel() {
+        model.cancel()
+        dismiss()
+    }
+
     private var chooser: some View {
         Form {
             Section {
                 ForEach(RecipeLanguage.choices, id: \.self) { language in
-                    Button {
+                    FormSelectionRow(title: Text(Self.name(language)), isSelected: model.target == language) {
                         model.target = language
-                    } label: {
-                        HStack {
-                            Text(Self.name(language)).foregroundStyle(.primary)
-                            Spacer()
-                            if model.target == language { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                        }
                     }
-                    .accessibilityAddTraits(model.target == language ? .isSelected : [])
                 }
             } header: {
                 Text("Übersetzen nach")
@@ -95,9 +95,16 @@ struct RecipeTranslationSheet: View {
             }
             Section {
                 Button(action: tapTranslate) {
-                    Text("Übersetzen").fontWeight(.semibold).frame(maxWidth: .infinity)
+                    Text("Übersetzen")
+                        .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                 }
+                .primaryFormAction()
+                .tint(Color.primary)
                 .disabled(!environment.ai.isSignedIn)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } footer: {
                 if !environment.ai.isSignedIn { Text("Anmeldung unter Einstellungen › KI").foregroundStyle(.secondaryText) }
             }
@@ -128,11 +135,9 @@ struct RecipeTranslationSheet: View {
     private func preview(original: String, translated: String) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                Picker("Ansicht", selection: $showsOriginal) {
-                    Text("Übersetzung").tag(false)
-                    Text("Original").tag(true)
+                AdaptiveSegments(title: "Ansicht", selection: $showsOriginal, options: [false, true]) {
+                    $0 ? Text("Original") : Text("Übersetzung")
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 if showsOriginal {
@@ -166,7 +171,7 @@ struct RecipeTranslationSheet: View {
                     } label: {
                         Text("Original ersetzen").fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .controlSize(.large)
                     Button {
                         if let copy = model.saveCopy() {
@@ -176,7 +181,7 @@ struct RecipeTranslationSheet: View {
                     } label: {
                         Text("Als Kopie sichern").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .secondaryFormAction()
                     .controlSize(.large)
                 }
                 .padding(16)
@@ -193,7 +198,7 @@ struct RecipeTranslationSheet: View {
                         state: model.followUpState, place: .notes,
                         quickReplies: [String(localized: "Du statt Sie"), String(localized: "Maßeinheiten lassen")],
                         placeholder: "Zur Übersetzung etwas sagen …",
-                        footer: Text("Senden gibt den Text dieser Notiz, die Übersetzung mit deinen Änderungen und deine Nachricht an ChatGPT."),
+                        footer: "Senden gibt den Text dieser Notiz, die Übersetzung mit deinen Änderungen und deine Nachricht an ChatGPT.",
                         isFocused: $followUpFocused, onSend: { message in Task { await model.revise(message) } },
                         onRetry: { Task { await model.revise(model.lastMessage) } }) {
                 if !model.followUpReply.isEmpty {

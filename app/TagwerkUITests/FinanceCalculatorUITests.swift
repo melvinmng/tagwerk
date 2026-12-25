@@ -32,7 +32,7 @@ class FinanceCalculatorUITestCase: FinanceUITestCase {
 }
 
 final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
-    func testSavingsPlanReferenceCase() {
+    func testSavingsPlanReferenceCase() throws {
         openCalculator("savingsPlan")
         typeValue("200", field: "monthlyRate")
         typeValue("20", field: "years")
@@ -42,6 +42,7 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         amount("deposits", beginsWith: "48.000,00")
         amount("realValue", beginsWith: "61.030,24")
         XCTAssertFalse(app.staticTexts["financeCalculator.result.tax"].exists)
+        try Self.exportLayout(app, screen: "Finanzen › Sparplan")
     }
 
     func testSavedLoanReopensWithTheReferenceValues() {
@@ -65,13 +66,46 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         amount("neededAmount", beginsWith: "1.485,95")
     }
 
-    func testInvestmentReferenceCase() {
+    func testSavingsGoalCalculator() throws {
+        openCalculator("savingsGoal")
+        let goal = app.textFields["financeCalculator.field.target"].firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Finanzen › Sparzielrechner", for: [.textClipped])
+        let target = app.buttons["Gesucht"].firstMatch
+        waitUntilScreenIsStable()
+        XCTAssertTrue(target.isHittable)
+        XCTAssertEqual(target.value as? String, "Monatsrate")
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
+        tapButton("Laufzeit")
+        eventually("The calculator still shows the monthly payment as its target") { target.value as? String == "Laufzeit" }
+        XCTAssertTrue(app.textFields["financeCalculator.field.monthlyRate"].waitForExistence(timeout: Self.timeout))
+    }
+
+    func testAnnualPaymentsShowAllYearsOnRequest() throws {
+        openCalculator("investment")
+        typeValue("4", field: "years")
+        let toggle = app.switches["financeCalculator.annualPayments"].firstMatch
+        scrollTo(toggle)
+        flip(toggle)
+        let show = app.buttons["Alle Jahre anzeigen"].firstMatch
+        scrollTo(show)
+        show.tap()
+        let first = app.textFields["financeCalculator.cashFlow.1"].firstMatch
+        scrollTo(first)
+        let last = app.textFields["financeCalculator.cashFlow.4"].firstMatch
+        scrollTo(last)
+        XCTAssertTrue(last.isHittable)
+        try Self.exportLayout(app, screen: "Finanzen › Jahreswerte")
+    }
+
+    func testInvestmentReferenceCase() throws {
         openCalculator("investment")
         typeValue("10000", field: "purchase")
         typeValue("3000", field: "surplus")
         typeValue("4", field: "years")
         typeValue("4", field: "discountRate")
         amount("netPresentValue", beginsWith: "889,69")
+        try Self.exportLayout(app, screen: "Finanzen › Investitionsrechnung")
     }
 
     func testSimplifiedTaxIsOptionalAndChangesTheSavingsResult() {
@@ -80,9 +114,10 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         typeValue("20", field: "years")
         typeValue("6", field: "yearlyReturn")
         let switcher = app.switches["financeCalculator.deductTax"]
-        scrollTo(switcher, maxSwipes: 16)
+        dragUntilClearOfBars(switcher, towardsTopWhileAbsent: false, what: "Tax switch")
         XCTAssertEqual(switcher.value as? String, "0")
-        flip(switcher)
+        tapSettingsSwitch(switcher)
+        eventually("The tax switch should be on before checking the calculation") { switcher.value as? String == "1" }
         amount("tax", beginsWith: "7.617,47")
         amount("afterTax", beginsWith: "83.070,26")
     }

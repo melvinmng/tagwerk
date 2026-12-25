@@ -24,6 +24,7 @@ enum PageSwipe: Equatable {
 
 /// The gesture: recognises on release and runs `onSwipe` inside a snappy animation.
 /// The start location is read in global coordinates, so the edge check holds inside list rows too.
+@MainActor
 func pageSwipeGesture(excludesLeadingEdge: Bool = false, _ onSwipe: @escaping @MainActor (PageSwipe) -> Void) -> some Gesture {
     DragGesture(minimumDistance: 30, coordinateSpace: .global).onEnded { value in
         guard let direction = PageSwipe.direction(start: value.startLocation, translation: value.translation,
@@ -34,7 +35,7 @@ func pageSwipeGesture(excludesLeadingEdge: Bool = false, _ onSwipe: @escaping @M
 
 extension View {
     /// Adds the page swipe next to the view's own gestures (taps and scrolling keep working).
-    func pageSwipe(excludesLeadingEdge: Bool = false, _ onSwipe: @escaping @MainActor (PageSwipe) -> Void) -> some View {
+    @MainActor func pageSwipe(excludesLeadingEdge: Bool = false, _ onSwipe: @escaping @MainActor (PageSwipe) -> Void) -> some View {
         simultaneousGesture(pageSwipeGesture(excludesLeadingEdge: excludesLeadingEdge, onSwipe))
     }
 }

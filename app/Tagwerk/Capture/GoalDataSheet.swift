@@ -75,6 +75,7 @@ struct GoalDataSheet: View {
                     }
                 } footer: {
                     Text("Durchschnitte über \(draft.package.periodDays) Tage; Tage ohne Eintrag zählen nicht mit. Tagwerk gibt keine medizinische Beratung.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             // Always in reach, whatever the length of the list above it: the user decides on this sheet, so the button must not sit
@@ -86,7 +87,7 @@ struct GoalDataSheet: View {
                 } label: {
                     Text("Gespräch beginnen").fontWeight(.semibold).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .primaryFormAction()
                 .controlSize(.large)
                 .padding(.horizontal).padding(.vertical, 8)
                 .background(.bar)
@@ -96,7 +97,7 @@ struct GoalDataSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") {
+                    SheetToolbarButton(.cancel) {
                         onCancel()
                         dismiss()
                     }

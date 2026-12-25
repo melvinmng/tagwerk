@@ -28,9 +28,10 @@ struct FocusTimerView: View {
                 }
             }
             .navigationTitle("Fokus-Timer")
+            .opaqueNavigationBar(Color(.systemBackground))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Schließen") { focus.isPresented = false } }
+                ToolbarItem(placement: .topBarLeading) { SheetToolbarButton(.close) { focus.isPresented = false } }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { FocusSettingsView() } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel(Text("Fokus-Einstellungen"))
@@ -61,7 +62,10 @@ struct FocusTimerView: View {
                         .foregroundStyle(.secondaryText)
                 }
                 if let dayStart, let departure = upcoming(session, at: date).first(where: isDeparture) {
-                    HStack {
+                    let layout = typeSize >= .xxLarge
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+                    layout {
                         Text(dayStart.addingTimeInterval(Double(departure.startMinutes) * 60), style: .time)
                             .monospacedDigit()
                         rowText(departure, dayStart: dayStart, calendar: environment.planning.calendar)
@@ -105,16 +109,13 @@ struct FocusTimerView: View {
             Task { await focus.finish(.complete) }
         }
         let hasTask = session.taskKey != nil
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 28) {
-                stop; pause
-                if hasTask { done }
-            }
-            // Large text: the buttons wrap into two rows.
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .center, spacing: 16) {
-                stop; pause
-                if hasTask { done }
-            }
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        return layout {
+            stop
+            pause
+            if hasTask { done }
         }
     }
 
@@ -168,12 +169,15 @@ struct FocusTimerView: View {
                     Text("Danach").font(.headline)
                     ForEach(rows) { row in
                         let startDate = dayStart.addingTimeInterval(TimeInterval(row.startMinutes * 60))
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(DateText.time(startDate, calendar: calendar))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondaryText)
+                        let layout = typeSize >= .xxLarge
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                        layout {
+                            Text(DateText.time(startDate, calendar: calendar)).font(.subheadline.weight(.semibold))
+                                .monospacedDigit().foregroundStyle(.secondaryText)
+                                .fixedSize(horizontal: true, vertical: false)
                             rowText(row, dayStart: dayStart, calendar: calendar)
-                            Spacer(minLength: 0)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -195,11 +199,10 @@ struct FocusTimerView: View {
         case .departure(let minutes):
             Label("Losfahren · \(minutes) min", systemImage: "car.fill")
         case .entry(let title, let endMinutes):
-            let startDate = dayStart.addingTimeInterval(TimeInterval(row.startMinutes * 60))
             let endDate = dayStart.addingTimeInterval(TimeInterval(endMinutes * 60))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text("\(DateText.time(startDate, calendar: calendar))–\(DateText.time(endDate, calendar: calendar))")
+                Text("bis \(DateText.time(endDate, calendar: calendar))")
                     .font(.caption).foregroundStyle(.secondaryText)
             }
         }
@@ -237,6 +240,15 @@ struct FocusRing: View {
     let isPaused: Bool
     let endsAt: String?
     let diameter: Double
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder private var status: some View {
+        if isPaused {
+            Text("Pausiert").font(.subheadline).foregroundStyle(.secondaryText)
+        } else if let endsAt {
+            Text(endsAt).font(.subheadline).foregroundStyle(.secondaryText)
+        }
+    }
 
     private var fraction: Double {
         guard phaseSeconds > 0 else { return 0 }
@@ -244,35 +256,35 @@ struct FocusRing: View {
     }
 
     var body: some View {
-        ZStack {
-            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 14)
-            Circle()
-                .trim(from: 0, to: fraction)
-                .stroke(isBreak ? Color.green : Color.accentColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: 4) {
-                Text(FocusTimerText.clock(remainingSeconds))
-                    .font(.system(size: diameter * 0.26, weight: .semibold, design: .rounded).monospacedDigit())
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                if isPaused {
-                    Text("Pausiert").font(.subheadline).foregroundStyle(.secondaryText)
-                } else if let endsAt {
-                    Text(endsAt).font(.subheadline).foregroundStyle(.secondaryText)
+        VStack(spacing: 8) {
+            ZStack {
+                Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 14)
+                Circle()
+                    .trim(from: 0, to: fraction)
+                    .stroke(isBreak ? Color.green : Color.accentColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 4) {
+                    Text(FocusTimerText.clock(remainingSeconds))
+                        .font(.system(size: diameter * 0.26, weight: .semibold, design: .rounded).monospacedDigit())
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                    if !typeSize.isAccessibilitySize { status }
                 }
+                .padding(.horizontal, 24)
             }
-            .padding(.horizontal, 24)
+            .frame(width: diameter, height: diameter)
+            .padding(7)
+            if typeSize.isAccessibilitySize { status }
         }
-        .frame(width: diameter, height: diameter)
-        .padding(7)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(FocusTimerText.spoken(remainingSeconds)))
         .accessibilityValue(Text(isPaused ? String(localized: "Pausiert") : endsAt ?? ""))
     }
 }
 
-/// A round button with its caption below.
-struct FocusRoundButton: View {
+/// Captions move beside the symbol when they no longer fit below three round controls.
+private struct FocusRoundButton: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: LocalizedStringKey
     let systemImage: String
     var isProminent = false
@@ -280,19 +292,29 @@ struct FocusRoundButton: View {
     let action: () -> Void
 
     var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 6))
+        let diameter: CGFloat = stacked ? 48 : 64
         Button(action: action) {
-            VStack(spacing: 6) {
+            layout {
                 Image(systemName: systemImage)
                     .accessibilityHidden(true)
                     .font(.title2.weight(.semibold))
-                    .frame(width: 64, height: 64)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .frame(width: diameter, height: diameter)
                     .background(Circle().fill(isProminent ? Color.accentColor : Color(.secondarySystemFill)))
-                    .foregroundStyle(isProminent ? Color.white : Color.primary)
-                Text(title).font(.caption).foregroundStyle(.primary)
+                    .foregroundStyle(isProminent ? Color(.systemBackground) : Color.primary)
+                Text(title)
+                    .font(stacked ? .body : .caption)
+                    .multilineTextAlignment(stacked ? .leading : .center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.primary)
             }
-            .frame(minWidth: 72)
+            .frame(minWidth: 72, maxWidth: stacked ? .infinity : nil, alignment: stacked ? .leading : .center)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
         .accessibilityIdentifier(identifier)
     }
 }

@@ -23,32 +23,36 @@ struct FinanceGoalSheet: View {
         let model = environment.finance
         NavigationStack {
             Form {
-                TextField("Titel", text: $draft.title).accessibilityIdentifier("financeGoal.title")
-                MoneyField(title: Text("Zielbetrag"), text: $target, identifier: "financeGoal.target")
-                DatePicker("Zieltag", selection: $targetDate, displayedComponents: .date)
-                let accounts = model.store.accounts()
-                let linked = draft.accountID.flatMap { id in
-                    model.store.accounts(includingArchived: true).first { $0.id == id && $0.isArchived }
+                Section {
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier("financeGoal.title")
+                    MoneyField(title: Text("Zielbetrag"), text: $target, identifier: "financeGoal.target")
+                    DatePicker("Zieltag", selection: $targetDate, displayedComponents: .date)
                 }
-                if !accounts.isEmpty || linked != nil {
-                    Toggle("Stand eines Kontos zählt", isOn: $usesAccount)
-                }
-                if usesAccount && (!accounts.isEmpty || linked != nil) {
-                    Picker("Konto", selection: $draft.accountID) {
-                        Text("Konto auswählen").tag(nil as UUID?)
-                        if let linked {
-                            Text("\(linked.name) · archiviert").tag(Optional(linked.id))
-                        }
-                        ForEach(accounts, id: \.id) { account in
-                            Text(verbatim: account.name).tag(Optional(account.id))
-                        }
+                Section {
+                    let accounts = model.store.accounts()
+                    let linked = draft.accountID.flatMap { id in
+                        model.store.accounts(includingArchived: true).first { $0.id == id && $0.isArchived }
                     }
-                } else {
-                    MoneyField(title: Text("Bisher gespart"), text: $saved, identifier: "financeGoal.saved")
-                }
-                if accounts.isEmpty && linked == nil {
-                    Text("Noch kein aktives Konto zum Verknüpfen. Du kannst den Betrag manuell eintragen.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
+                    if !accounts.isEmpty || linked != nil {
+                        Toggle("Stand eines Kontos zählt", isOn: $usesAccount)
+                    }
+                    if usesAccount && (!accounts.isEmpty || linked != nil) {
+                        Picker("Konto", selection: $draft.accountID) {
+                            Text("Konto auswählen").tag(nil as UUID?)
+                            if let linked {
+                                Text("\(linked.name) · archiviert").tag(Optional(linked.id))
+                            }
+                            ForEach(accounts, id: \.id) { account in
+                                Text(verbatim: account.name).tag(Optional(account.id))
+                            }
+                        }
+                    } else {
+                        MoneyField(title: Text("Bisher gespart"), text: $saved, identifier: "financeGoal.saved")
+                    }
+                    if accounts.isEmpty && linked == nil {
+                        Text("Noch kein aktives Konto zum Verknüpfen. Du kannst den Betrag manuell eintragen.")
+                            .font(.footnote).foregroundStyle(.secondaryText)
+                    }
                 }
             }
             .environment(\.calendar, model.calendar)

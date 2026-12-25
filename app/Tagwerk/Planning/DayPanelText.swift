@@ -52,12 +52,12 @@ enum DayPanelText {
         }
     }
 
-    /// The AI button: "Morgen planen" (with the leftovers it takes along) on the day after today.
+    /// The date is already in the toolbar. Always identify the planning method and keep the carryover count.
     static func planTitle(scope: PlanScope, day: PlanDay, today: PlanDay, leftCount: Int, calendar: Calendar) -> String {
-        guard scope == .day, relation(of: day, today: today, calendar: calendar) == .tomorrow else {
+        guard scope == .day, leftCount > 0, relation(of: day, today: today, calendar: calendar) == .tomorrow else {
             return AIPlanBar.planTitle(scope)
         }
-        return leftCount > 0 ? String(localized: "Morgen planen mit \(leftCount) von heute") : String(localized: "Morgen planen")
+        return String(localized: "Mit KI planen · \(leftCount) von heute")
     }
 
     /// The evening line on today's card: "Morgen planen", or "Mo. planen" when tomorrow is off.
@@ -85,18 +85,18 @@ enum DayPanelText {
     /// Footer of the due section in list mode.
     static func commitFooter(day: PlanDay, today: PlanDay, calendar: Calendar) -> String {
         switch relation(of: day, today: today, calendar: calendar) {
-        case .today: String(localized: "„Heute“ legt die Aufgabe für heute fest; dann lässt sie sich ins Raster ziehen.")
-        case .tomorrow: String(localized: "„Morgen“ legt die Aufgabe für morgen fest; dann lässt sie sich ins Raster ziehen.")
-        case .later: String(localized: "„Einplanen“ legt die Aufgabe für diesen Tag fest; dann lässt sie sich ins Raster ziehen.")
+        case .today: String(localized: "„Heute“ antippen, dann die Aufgabe in eine Lücke ziehen.")
+        case .tomorrow: String(localized: "„Morgen“ antippen, dann die Aufgabe in eine Lücke ziehen.")
+        case .later: String(localized: "„Einplanen“ antippen, dann die Aufgabe in eine Lücke ziehen.")
         }
     }
 
     /// Shown in list mode when nothing is committed to the day yet.
     static func emptyPlannedHint(day: PlanDay, today: PlanDay, calendar: Calendar) -> String {
         switch relation(of: day, today: today, calendar: calendar) {
-        case .today: String(localized: "Nutze „Heute“ unten oder „Einplanen“ im Menü einer Aufgabe.")
-        case .tomorrow: String(localized: "Nutze „Morgen“ unten oder „Einplanen“ im Menü einer Aufgabe.")
-        case .later: String(localized: "Nutze „Einplanen“ unten oder im Menü einer Aufgabe.")
+        case .today: String(localized: "Tippe im Aufgabenmenü unter „Einplanen“ auf „Heute“.")
+        case .tomorrow: String(localized: "Tippe im Aufgabenmenü unter „Einplanen“ auf „Morgen“.")
+        case .later: String(localized: "Wähle im Aufgabenmenü unter „Einplanen“ den gewünschten Tag.")
         }
     }
 }

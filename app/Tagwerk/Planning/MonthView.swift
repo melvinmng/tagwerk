@@ -1,9 +1,10 @@
 import SwiftUI
 import TagwerkCore
 
-/// Month view (mockup c-A): load bar per day, deadline days filled red, deadline list below.
+/// Month grid with a load bar and separate marks for deadlines and suggestions.
 struct MonthView: View {
     @Bindable var model: PlanningModel
+    @State private var drawerHandleHeight: CGFloat = 58
     let onSelectDay: (PlanDay) -> Void
     let onOpenEvent: (CalendarEvent) -> Void
     let onOpenTask: (TaskID) -> Void
@@ -16,11 +17,11 @@ struct MonthView: View {
 
     var body: some View {
         ScrollView {
-            AIPlanBar(scope: .month)
-                .padding(12)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
-                .padding(.horizontal)
-                .padding(.bottom, 8)
+            if model.days.contains(where: { !$0.isPast }) {
+                AIPlanBar(scope: .month)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+            }
             // The container wraps only the grid: the vertical scroll view stays the one the navigation bar tracks, and the
             // swipe over the day below keeps stepping the selected day.
             PagedContainer(canGoBack: true, canGoForward: true, isLocked: false, contentID: { model.days.first?.day },
@@ -49,9 +50,9 @@ struct MonthView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Fristen an anderen Tagen").font(.headline)
                     ForEach(deadlines) { deadline in
-                        HStack {
-                            Text(deadline.day.startDate(in: model.calendar).formatted(.dateTime.day().month()))
-                                .font(.caption.monospacedDigit()).frame(width: 52, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(deadline.day.startDate(in: model.calendar).formatted(.dateTime.day().month(.abbreviated)))
+                                .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
                             DeadlineLine(deadline: deadline)
                         }
                         .deadlineInteractions(deadline, model: model, actions: deadlineActions)
@@ -61,9 +62,10 @@ struct MonthView: View {
                 .padding()
             }
         }
-        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: model.unplanned.isEmpty ? 0 : 56) }
-        .overlay(alignment: .bottom) { UnplannedDrawer(model: model) }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: model.unplanned.isEmpty ? 0 : drawerHandleHeight + 8)
+        }
+        .overlay(alignment: .bottom) { UnplannedDrawer(model: model, handleHeight: $drawerHandleHeight) }
         .sheet(item: $newEventDay) { day in NewEventSheet(model: model, day: day) }
         .sheet(item: $hoursDay) { day in
             DayOverrideSheet(day: day, calendar: model.calendar, current: model.workHours(on: day)) { value in
@@ -77,7 +79,7 @@ struct MonthView: View {
     /// Weekday header and the days of the shown month, with load bars and marks.
     private var monthGrid: some View {
         LazyVGrid(columns: columns, spacing: 4) {
-            ForEach(DateText.shortStandaloneWeekdaySymbols(calendar: model.calendar), id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondaryText) }
+            MonthWeekdayLabels(calendar: model.calendar)
             ForEach(model.days) { plan in
                 // First tap selects the day (mockup E1); a second tap opens it in "Tag".
                 Button {
@@ -111,39 +113,23 @@ struct MonthView: View {
     }
 
     private func cell(_ plan: DayPlan) -> some View {
-        let inMonth = plan.day.month == model.anchor.month
         let hasDeadline = !plan.deadlines.isEmpty
-        return VStack(spacing: 4) {
-            Text("\(plan.day.day)")
-                .font(.callout.weight(plan.day == model.today ? .bold : .regular))
-                .foregroundStyle(hasDeadline ? .white : (inMonth ? Color.primary : Color.secondaryText))
-            CapacityBar(capacity: plan.capacity).frame(width: 28)
-                .overlay(alignment: .topTrailing) {
-                    // Open AI suggestions on this day (mockup X2).
-                    if plan.suggestions.contains(where: { $0.kind == .dayChange }) {
-                        // Mockup AO1: a longer day is suggested here.
-                        Image(systemName: "clock.badge").font(.system(size: 8)).foregroundStyle(.purple).offset(x: 10, y: -10)
-                    } else if plan.suggestions.contains(where: { $0.kind == .move }) {
-                        Image(systemName: "arrow.uturn.right").font(.system(size: 8)).foregroundStyle(.purple).offset(x: 10, y: -10)
-                    } else if !plan.suggestions.isEmpty {
-                        Image(systemName: "sparkles").font(.system(size: 8)).foregroundStyle(.purple).offset(x: 10, y: -10)
-                    }
-                }
-        }
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .background(hasDeadline ? Color.red.opacity(0.85) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(plan.day == model.today ? Color.accentColor : .clear, lineWidth: 2))
-        .overlay(RoundedRectangle(cornerRadius: 8).fill(plan.day == model.monthSelection ? Color.primary.opacity(0.12) : .clear))
-        .opacity(inMonth ? 1 : 0.45)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(plan.day.startDate(in: model.calendar).formatted(date: .complete, time: .omitted))
-        .accessibilityValue(hasDeadline ? String(localized: "Deadline, \(CapacityText.summaryWithUntimed(plan.capacity))")
-                            : CapacityText.summaryWithUntimed(plan.capacity))
+        let selected = plan.day == model.monthSelection
+        let capacity = CapacityText.summaryWithUntimed(plan.capacity)
+        let description = hasDeadline ? String(localized: "Deadline, \(capacity)") : capacity
+        let details = plan.suggestions.isEmpty ? description : description + ", " + String(localized: "\(plan.suggestions.count) Vorschläge")
+        return MonthDateCell(day: plan.day, inMonth: plan.day.month == model.anchor.month, today: plan.day == model.today,
+                             selected: selected, plan: plan)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(plan.day.startDate(in: model.calendar).formatted(date: .complete, time: .omitted))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityValue(details)
     }
 }
 
 /// Entries of the day picked in the month (mockup E1).
 private struct MonthDayDetail: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: PlanningModel
     let plan: DayPlan
     let onOpenDay: () -> Void
@@ -153,52 +139,86 @@ private struct MonthDayDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(plan.day.startDate(in: model.calendar).formatted(.dateTime.weekday(.wide).day().month(.wide)))
                     .font(.headline)
-                Spacer()
-                Text(CapacityText.summaryWithUntimed(plan.capacity)).font(.caption)
-                    .multilineTextAlignment(.trailing)
+                Text(CapacityText.summaryWithUntimed(plan.capacity)).font(.subheadline)
                     .foregroundStyle(CapacityText.isOverloaded(plan.capacity) ? Color.redText : Color.secondaryText)
             }
-            ForEach(plan.deadlines) { deadline in
+            .frame(maxWidth: .infinity, alignment: .leading)
+            let content = model.weekContent(for: plan)
+            ForEach(content.deadlines) { deadline in
                 DeadlineLine(deadline: deadline)
                     .deadlineInteractions(deadline, model: model, actions: deadlineActions)
             }
-            // All-day events of deadline calendars already appear as deadlines above.
-            ForEach((model.allDayEvents(for: plan) + (plan.events + plan.blocks).filter { !$0.isAllDay })
-                .sorted { $0.start < $1.start }) { event in
+            ForEach(content.allDay) { event in
                 Button { onOpenEvent(event) } label: {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(event.isAllDay ? String(localized: "ganztägig") : event.start.formatted(date: .omitted, time: .shortened))
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText).frame(width: 64, alignment: .leading)
-                        Text(event.title).lineLimit(1)
-                        // The title gives way first (it is cut), the bell keeps its place.
-                        if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
-                            EventReminderMarkView(mark: mark).font(.caption).layoutPriority(1)
-                        }
-                    }
+                    TimelineLine(allDay: event, source: plan.copySources[event.id],
+                                 reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
+            ForEach(content.timed) { entry in
+                if let deadline = entry.deadline {
+                    timedEventLabel(entry.event, deadline: deadline)
+                        .deadlineInteractions(deadline, model: model, actions: deadlineActions)
+                } else {
+                    Button { onOpenEvent(entry.event) } label: { timedEventLabel(entry.event) }
+                        .buttonStyle(.plain)
+                }
+            }
             ForEach(plan.assigned) { task in
-                Button { onOpenTask(task.id) } label: { Label(task.title, systemImage: "circle").lineLimit(1) }
-                    .buttonStyle(.plain)
+                Button { onOpenTask(task.id) } label: {
+                    Label(task.title, systemImage: "circle")
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             ForEach(plan.suggestions) { suggestion in SuggestionRow(suggestion: suggestion) }
-            if plan.events.isEmpty && plan.blocks.isEmpty && plan.assigned.isEmpty && plan.deadlines.isEmpty
+            if !content.hasEntries && plan.assigned.isEmpty && content.deadlines.isEmpty
                 && plan.suggestions.isEmpty {
                 Text("Nichts geplant").font(.subheadline).foregroundStyle(.secondaryText)
             }
             Button("Tag öffnen ›", action: onOpenDay).font(.subheadline.weight(.semibold))
+                .buttonStyle(.bordered)
+                .controlSize(.large)
         }
         .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func timedEventLabel(_ event: CalendarEvent, deadline: ImportantDeadline? = nil) -> some View {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        return layout {
+            Text(DateText.time(event.start, calendar: model.calendar))
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 64, alignment: .leading)
+            HStack(alignment: .firstTextBaseline) {
+                if let deadline {
+                    DeadlineLine(deadline: deadline)
+                } else {
+                    WrappingTextLabel(text: event.title)
+                }
+                if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
+                    EventReminderMarkView(mark: mark).font(.caption).layoutPriority(1)
+                }
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
 /// Picks an unplanned task for a day (month day menu).
-private struct PlanTaskPicker: View {
+struct PlanTaskPicker: View {
     let model: PlanningModel
     let day: PlanDay
     @Environment(\.dismiss) private var dismiss
@@ -208,17 +228,24 @@ private struct PlanTaskPicker: View {
         NavigationStack {
             let sections = model.unplannedSections(search: search)
             List(sections.dueInRange + sections.other) { task in
-                Button(task.title) {
+                Button {
                     Task { await model.assign(task.id, to: day) }
                     dismiss()
-                }
+                } label: { TaskChoiceLabel(task: task, symbol: "calendar.badge.plus") }
                 .foregroundStyle(.primary)
             }
+            .overlay {
+                if sections.dueInRange.isEmpty && sections.other.isEmpty {
+                    if search.isEmpty { ContentUnavailableView("Keine ungeplanten Aufgaben", systemImage: "checkmark.circle") }
+                    else { ContentUnavailableView.search(text: search) }
+                }
+            }
             .scrollDismissesKeyboard(.interactively)
-            .searchable(text: $search, prompt: "Aufgabe suchen")
+            .adaptiveListSearch(text: $search, prompt: Text("Aufgabe suchen"))
             .navigationTitle(day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .opaqueNavigationBar()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
         }
     }
 }

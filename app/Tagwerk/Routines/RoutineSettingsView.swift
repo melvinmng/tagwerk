@@ -5,7 +5,6 @@ import TagwerkCore
 /// consent for suggestions from a thought note.
 struct RoutineSettingsView: View {
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.openURL) private var openURL
     @State private var editing: ChecklistItem?
     @State private var isAdding = false
 
@@ -23,15 +22,16 @@ struct RoutineSettingsView: View {
                 DatePicker("Zielschlafzeit", selection: $settings.bedtimeMinutes.asTime(), displayedComponents: .hourAndMinute)
                 Toggle("Erinnerungen am Abend", isOn: $settings.eveningRemindersEnabled)
                 if settings.eveningRemindersEnabled, environment.routineNotifications.authorization != .authorized {
-                    notificationHint
+                    RoutineNotificationHint()
                 }
             } header: {
-                Text("Tagesabschluss")
+                Text("Tagesabschluss").foregroundStyle(.secondaryText)
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Abgehakte Punkte erinnern an dem Abend nicht mehr. Tagwerk plant die Erinnerungen für die nächsten 3 Tage und füllt sie nach, sobald du die App öffnest.")
                     if conflict.evening { Text(Self.quietHoursNote) }
                 }
+                .foregroundStyle(.secondaryText)
             }
 
             Section {
@@ -66,14 +66,17 @@ struct RoutineSettingsView: View {
                     store.reorderItems(ids)
                 }
                 if items.isEmpty {
-                    Button("Vorschlag übernehmen") { store.adoptSuggestion() }
+                    Button { store.adoptSuggestion() } label: {
+                        FormActionLabel("Standard-Checkliste einfügen", systemImage: "checklist")
+                    }
                 }
-                Button { isAdding = true } label: { Label("Punkt hinzufügen", systemImage: "plus.circle") }
+                Button { isAdding = true } label: { FormActionLabel("Punkt hinzufügen", systemImage: "plus.circle") }
                     .disabled(items.count >= RoutineSchedule.maximumItems)
             } header: {
-                Text("Abend-Checkliste")
+                Text("Abend-Checkliste").foregroundStyle(.secondaryText)
             } footer: {
                 Text("\(Image(systemName: "bell")) erinnert zur Uhrzeit. Die Zeiten folgen der Schlafzeit. Höchstens vier Punkte erinnern; weitere stehen nur in der Liste.")
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
@@ -83,12 +86,13 @@ struct RoutineSettingsView: View {
                 }
                 Toggle("Gewicht abfragen", isOn: $settings.morningWeightEnabled)
             } header: {
-                Text("Tagesstart")
+                Text("Tagesstart").foregroundStyle(.secondaryText)
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Die Zeile „Gewicht“ im Tagesstart erinnert ans Wiegen, ohne eine eigene Mitteilung.")
                     if conflict.morning { Text(Self.quietHoursNote) }
                 }
+                .foregroundStyle(.secondaryText)
             }
 
             Section {
@@ -99,12 +103,12 @@ struct RoutineSettingsView: View {
                         ForEach(1...7, id: \.self) { weekday in Text(names[weekday - 1]).tag(weekday) }
                     }
                     DatePicker("Uhrzeit", selection: $settings.weekPlanningReminderMinutes.asTime(), displayedComponents: .hourAndMinute)
-                    if environment.routineNotifications.authorization != .authorized { notificationHint }
+                    if environment.routineNotifications.authorization != .authorized { RoutineNotificationHint() }
                 }
             } header: {
-                Text("Wochenplanung")
+                Text("Wochenplanung").foregroundStyle(.secondaryText)
             } footer: {
-                if conflict.week { Text(Self.quietHoursNote) }
+                if conflict.week { Text(Self.quietHoursNote).foregroundStyle(.secondaryText) }
             }
 
             Section {
@@ -120,44 +124,49 @@ struct RoutineSettingsView: View {
                         .accessibilityIdentifier(AccessibilityID.Advice.allCards)
                 }
             } header: {
-                Text("Rat des Tages")
+                Text("Rat des Tages").foregroundStyle(.secondaryText)
             } footer: {
                 Text(Self.adviceFooter(number: environment.advice.currentCard?.number, count: environment.advice.deck.count))
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
                 Toggle("In Planen anzeigen", isOn: $settings.showsRoutinesInPlan)
             } header: {
-                Text("Planen")
+                Text("Planen").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Zeigt die Karte „Tagesstart“ bzw. „Fokus heute“ und abends die Zeile „Tagesabschluss“ im Tab „Planen“.")
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
                 NavigationLink("Bible Study") { BibleStudySettingsView() }
                     .frame(minHeight: 44)
             } header: {
-                Text("Zeit mit Gott")
+                Text("Zeit mit Gott").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Wo „Bible Study starten“ steht und wann Tagwerk daran erinnert. Das Tagebuch steht im Tagesabschluss.")
+                    .foregroundStyle(.secondaryText)
             }
 
             Section {
                 NavigationLink("Gewohnheiten bearbeiten") { HabitListView(model: environment.habits) }
             } header: {
-                Text("Gewohnheiten")
+                Text("Gewohnheiten").foregroundStyle(.secondaryText)
             }
 
             Section {
                 Toggle("Notizen an ChatGPT senden", isOn: $settings.noteSuggestionConsent)
                     .disabled(!environment.ai.isSignedIn)
             } header: {
-                Text("Brain Dump")
+                Text("Brain Dump").foregroundStyle(.secondaryText)
             } footer: {
                 if environment.ai.isSignedIn {
                     Text("Für Vorschläge sendet Tagwerk den Text der jeweiligen Brain-Dump-Notiz sowie deine offenen Aufgaben und Termine der nächsten 7 Tage (Titel, Fälligkeit, Zeit) an ChatGPT (OpenAI), und nur, wenn du bei der Notiz auf „Vorschläge holen“ tippst. Dankbarkeit, Dream Log, Gewohnheiten, Wochenreflexion, Daten aus Health und frühere Notizen werden nie gesendet.")
+                        .foregroundStyle(.secondaryText)
                 } else {
                     Text("Melde dich unter Einstellungen › KI bei ChatGPT an, um Vorschläge aus einer Notiz zu holen.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
         }
@@ -178,26 +187,6 @@ struct RoutineSettingsView: View {
         }
     }
 
-    /// Without permission the reminders cannot appear; the card and the line in "Planen" stay the way in.
-    @ViewBuilder
-    private var notificationHint: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Mitteilungen sind für Tagwerk nicht erlaubt. Ohne Erlaubnis erinnert nur die Zeile in „Planen“.",
-                  systemImage: "bell.slash")
-                .font(.footnote).foregroundStyle(.secondaryText)
-            Button(environment.routineNotifications.authorization == .notDetermined ? "Mitteilungen erlauben" : "Mitteilungen in den Einstellungen") {
-                if environment.routineNotifications.authorization == .notDetermined {
-                    Task {
-                        await environment.notifications.requestAuthorization()
-                        await environment.routineNotifications.reschedule()
-                    }
-                } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                    openURL(url)
-                }
-            }
-        }
-    }
-
     /// "Jeden Tag eine Karte von Carnegie, Clear oder Greene in fester Reihenfolge. Heute: Karte 7 von 30."; without a card (the deck
     /// could not be loaded) only the first sentence.
     static func adviceFooter(number: Int?, count: Int) -> String {
@@ -213,7 +202,7 @@ struct RoutineSettingsView: View {
 }
 
 /// One checklist point: name, and an optional reminder some minutes before bedtime.
-private struct ChecklistItemSheet: View {
+struct ChecklistItemSheet: View {
     let store: RoutineStore
     let bedtimeMinutes: Int
     let isNew: Bool
@@ -234,33 +223,56 @@ private struct ChecklistItemSheet: View {
         store.checklist().filter { $0.id != item.id && $0.offsetMinutes != nil }.count
     }
 
+    private var reminderTime: String {
+        let minutes = RoutineSchedule.anchorMinutes(bedtimeMinutes: bedtimeMinutes, offsetMinutes: item.offsetMinutes ?? 30)
+        return DateText.time(minutes: minutes, calendar: .tagwerk)
+    }
+
     private var canRemind: Bool { remindsMe || otherReminders < RoutineSchedule.maximumReminders }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") {
-                    TextField("Name", text: $item.title)
-                        .onChange(of: item.title) { _, value in
-                            if value.count > RoutineSchedule.titleLimit { item.title = String(value.prefix(RoutineSchedule.titleLimit)) }
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        WrappingTextLabel(text: String(localized: "Name"), style: .subheadline, bold: true)
+                            .accessibilityHidden(true)
+                        WrappingFieldPrompt("Z. B. Tasche packen", isEmpty: item.title.isEmpty) {
+                            TextField("", text: $item.title)
+                                .onChange(of: item.title) { _, value in
+                                    if value.count > RoutineSchedule.titleLimit {
+                                        item.title = String(value.prefix(RoutineSchedule.titleLimit))
+                                    }
+                                }
                         }
+                        .accessibilityLabel("Name")
+                    }
                 }
                 Section {
-                    Toggle("Erinnerung", isOn: $remindsMe).disabled(!canRemind)
+                    Toggle(isOn: $remindsMe) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            WrappingTextLabel(text: String(localized: "Erinnerung"))
+                            if remindsMe {
+                                WrappingTextLabel(text: reminderTime, style: .title3, bold: true)
+                            }
+                        }
+                    }
+                    .accessibilityLabel("Erinnerung")
+                    .accessibilityHint(remindsMe ? reminderTime : "")
+                    .disabled(!canRemind)
                     if remindsMe {
-                        let offset = item.offsetMinutes ?? 30
-                        ValueStepper("Abstand", value: Binding(get: { item.offsetMinutes ?? 30 }, set: { item.offsetMinutes = $0 }),
+                        ValueStepper("Vor der Schlafzeit",
+                                     value: Binding(get: { item.offsetMinutes ?? 30 }, set: { item.offsetMinutes = $0 }),
                                      in: RoutineSchedule.offsetRange, step: RoutineSchedule.offsetStep, kind: .durationMinutes,
-                                     unit: "min") { String(localized: "\($0) min vorher") }
-                        LabeledContent("Uhrzeit", value: DateText.time(
-                            minutes: RoutineSchedule.anchorMinutes(bedtimeMinutes: bedtimeMinutes, offsetMinutes: offset),
-                            calendar: .tagwerk))
+                                     unit: "min") { String(localized: "\($0) min") }
                     }
                 } footer: {
                     if !canRemind {
-                        Text("Höchstens vier Punkte erinnern. Schalte bei einem anderen Punkt die Erinnerung aus.")
+                        WrappingTextLabel.footnote("Höchstens vier Punkte erinnern. Schalte bei einem anderen Punkt die Erinnerung aus.")
                     } else if refused {
-                        Text("Der Punkt konnte nicht gespeichert werden.")
+                        WrappingTextLabel.footnote("Der Punkt konnte nicht gespeichert werden.")
+                    } else if remindsMe {
+                        WrappingTextLabel.footnote("Schlafzeit \(DateText.time(minutes: bedtimeMinutes, calendar: .tagwerk))")
                     }
                 }
             }
@@ -268,9 +280,11 @@ private struct ChecklistItemSheet: View {
             .navigationTitle(isNew ? "Neuer Punkt" : "Punkt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig", action: save)
+                    SheetToolbarButton(.done, action: save)
                         .disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -278,10 +292,38 @@ private struct ChecklistItemSheet: View {
                 item.offsetMinutes = reminds ? (item.offsetMinutes ?? 30) : nil
             }
         }
-        .presentationDetents([.medium])
+        .formSheetPresentation()
     }
 
     private func save() {
         if store.saveItem(item) { dismiss() } else { refused = true }
+    }
+}
+
+/// Both routine settings pages request the same permission and reschedule the same reminders.
+struct RoutineNotificationHint: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let canRequest = environment.routineNotifications.authorization == .notDetermined
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "bell.slash").foregroundStyle(.secondaryText).accessibilityHidden(true)
+                WrappingTextLabel.footnote("Mitteilungen sind für Tagwerk nicht erlaubt. Ohne Erlaubnis erinnert nur die Zeile in „Planen“.")
+            }
+            WrappingActionButton(title: canRequest ? String(localized: "Mitteilungen erlauben")
+                                                  : String(localized: "Mitteilungen in den Einstellungen")) {
+                if canRequest {
+                    Task {
+                        await environment.notifications.requestAuthorization()
+                        await environment.routineNotifications.reschedule()
+                    }
+                } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                    openURL(url)
+                }
+            }
+            .frame(minHeight: 44, alignment: .leading)
+        }
     }
 }

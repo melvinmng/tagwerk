@@ -7,6 +7,8 @@ import TagwerkCore
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
     @State private var calendars: [ListInfo] = []
     @State private var reminderLists: [ListInfo] = []
@@ -16,80 +18,106 @@ struct SettingsView: View {
     @State private var searchText = ""
 
     var body: some View {
-        @Bindable var settings = environment.settings
+        let settings = environment.settings
         NavigationStack(path: Bindable(environment).settingsPath) {
             ScrollViewReader { proxy in
-            Group {
-            if isShowingSearchResults {
-                // The list is not part of the screen while hits are shown: only the hits are read, audited and focused.
-                SettingsSearchResults(query: searchText) { hit in
-                    searchText = ""
-                    environment.openSettings(hit.target)
-                }
-            } else {
-            Form {
-                area(.planning, "Planung und Zeiten", icon: "calendar")
-                if expanded == .planning { planningRows }
-                area(.sources, "Quellen und Zugriff", icon: "rectangle.connected.to.line.below")
-                if expanded == .sources { sourcesRows }
-                area(.modules, "Routinen und Module", icon: "square.grid.2x2")
-                if expanded == .modules { modulesRows }
-                area(.notifications, "Benachrichtigungen", icon: "bell")
-                if expanded == .notifications { notificationsRows }
-                Section {
-                    NavigationLink(value: SettingsDestination.backup) {
-                        LabeledContent("Datensicherung", value: BackupSettingsView.lastBackupText(settings.lastAutoBackupAt))
-                    }
-                    NavigationLink(value: SettingsDestination.languages) {
-                        LabeledContent("Sprachen", value: LanguageSettingsText.summary(settings.contentLanguages))
-                    }
-                }
-                Section {
-                    let policyPage = locale.language.languageCode?.identifier == "de" ? "de.html" : "index.html"
-                    if let url = URL(string: "https://melvinmng.github.io/tagwerk/privacy/\(policyPage)") {
-                        Link(destination: url) {
-                            Label("Datenschutzerklärung", systemImage: "hand.raised")
+                VStack(spacing: 0) {
+                    if isShowingSearchResults {
+                        // The list is not part of the screen while hits are shown: only the hits are read, audited and focused.
+                        SettingsSearchResults(query: searchText) { hit in
+                            searchText = ""
+                            environment.openSettings(hit.target)
                         }
+                    } else {
+                        settingsForm
                     }
-                    Button("Einrichtung erneut starten") { environment.restartSetup() }
-                        .id(SettingsAnchor.setup)
+                }
+                .adaptiveListSearch(text: $searchText, prompt: Text("Einstellungen durchsuchen"))
+                .opaqueNavigationBar()
+                .scrollEdgeEffectStyle(.hard, for: .top)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .onChange(of: environment.settingsScrollTarget, initial: true) { _, anchor in
+                    guard let anchor else { return }
+                    switch anchor {
+                    case .planning, .lunch, .buffer: expanded = .planning
+                    case .github, .access: expanded = .sources
+                    case .notifications, .waitingFollowUp: expanded = .notifications
+                    case .setup: expanded = nil
+                    }
+                    // The list is laid out again after the search closes; scrolling right away misses the row.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        withAnimation { proxy.scrollTo(anchor, anchor: .top) }
+                        environment.settingsScrollTarget = nil
+                    }
+                }
+                .navigationTitle("Einstellungen")
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(for: SettingsDestination.self) { destination in
+                    destinationView(destination)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .opaqueNavigationBar()
+                        .onChange(of: scenePhase, initial: true) { _, phase in
+                            // Also reload after granting access in the system settings.
+                            guard phase == .active else { return }
+                            switch destination {
+                            case .deadlineCalendars, .calendars, .reminderLists: loadSources()
+                            default: break
+                            }
+                        }
+                }
+                .assistantToolbarButton { .settings }
+                .task {
+                    loadSources()
+                    await environment.ai.refreshAccount()
+                    await environment.notifications.refreshAuthorization()
+                    healthAccess = await environment.health.access()
+                    stepsAccess = await environment.health.stepsAccess()
+                }
+                .onChange(of: settings.selectedReminderListIDs) { _, _ in
+                    Task { await environment.taskList.reload() }
                 }
             }
-            }
-            }
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Einstellungen durchsuchen")
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .onChange(of: environment.settingsScrollTarget, initial: true) { _, anchor in
-                guard let anchor else { return }
-                switch anchor {
-                case .planning, .lunch, .buffer: expanded = .planning
-                case .github, .access: expanded = .sources
-                case .notifications, .waitingFollowUp: expanded = .notifications
-                case .setup: expanded = nil
+        }
+        // Keep the original notice and its timer when switching tabs, but reserve space above the tab bar.
+        .undoCapsuleHost(.sheet)
+    }
+
+    private var settingsForm: some View {
+        let settings = environment.settings
+        return Form {
+            area(.planning, "Planung und Zeiten", icon: "calendar", detail: "Arbeitszeit, Tagesplaner und Pausen")
+            if expanded == .planning { planningRows }
+            area(.sources, "Quellen und Zugriff", icon: "rectangle.connected.to.line.below", detail: "Kalender, Listen, GitHub und Berechtigungen")
+            if expanded == .sources { sourcesRows }
+            area(.modules, "Routinen und Module", icon: "square.grid.2x2", detail: "KI, Erfassen, Routinen und Plugins")
+            if expanded == .modules { modulesRows }
+            area(.notifications, "Benachrichtigungen", icon: "bell", detail: "Erinnerungen und Ruhezeiten")
+            if expanded == .notifications { notificationsRows }
+            Section {
+                NavigationLink(value: SettingsDestination.backup) {
+                    LabeledContent("Datensicherung") {
+                        Text(verbatim: BackupSettingsView.lastBackupText(settings.lastAutoBackupAt))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
-                // The list is laid out again after the search closes; scrolling right away misses the row.
-                Task {
-                    try? await Task.sleep(for: .milliseconds(350))
-                    withAnimation { proxy.scrollTo(anchor, anchor: .top) }
-                    environment.settingsScrollTarget = nil
+                NavigationLink(value: SettingsDestination.languages) {
+                    LabeledContent("Sprachen") {
+                        Text(verbatim: LanguageSettingsText.summary(settings.contentLanguages))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             }
-            .navigationTitle("Einstellungen")
-            .navigationDestination(for: SettingsDestination.self) { destination in
-                destinationView(destination)
-            }
-            .assistantToolbarButton { .settings }
-            .task {
-                loadSources()
-                await environment.ai.refreshAccount()
-                await environment.notifications.refreshAuthorization()
-                healthAccess = await environment.health.access()
-                stepsAccess = await environment.health.stepsAccess()
-            }
-            .onChange(of: settings.selectedReminderListIDs) { _, _ in
-                Task { await environment.taskList.reload() }
-            }
+            Section {
+                let policyPage = locale.language.languageCode?.identifier == "de" ? "de.html" : "index.html"
+                if let url = URL(string: "https://melvinmng.github.io/tagwerk/privacy/\(policyPage)") {
+                    Link(destination: url) {
+                        Label("Datenschutzerklärung", systemImage: "hand.raised")
+                    }
+                }
+                Button("Einrichtung erneut starten") { environment.restartSetup() }
+                    .id(SettingsAnchor.setup)
             }
         }
     }
@@ -97,17 +125,37 @@ struct SettingsView: View {
     private enum Area { case planning, sources, modules, notifications }
     @State private var expanded: Area?
 
-    private func area(_ key: Area, _ title: LocalizedStringKey, icon: String) -> some View {
+    private func area(_ key: Area, _ title: LocalizedStringKey, icon: String, detail: LocalizedStringKey) -> some View {
         Button {
             withAnimation { expanded = expanded == key ? nil : key }
         } label: {
             HStack {
-                Label(title, systemImage: icon)
-                Spacer()
-                Image(systemName: expanded == key ? "chevron.up" : "chevron.down")
-                    .font(.footnote.bold()).accessibilityHidden(true)
-            }.frame(minHeight: 44)
-        }.accessibilityValue(expanded == key ? Text("Aufgeklappt") : Text("Eingeklappt"))
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: icon)
+                        .frame(minWidth: 36, minHeight: 36)
+                        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                        Spacer(minLength: 0)
+                        Image(systemName: expanded == key ? "chevron.up" : "chevron.down")
+                            .font(.footnote.bold())
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .accessibilityHidden(true)
+                    }
+                    Text(detail).font(.caption).foregroundStyle(.secondaryText)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
+        .accessibilityValue(expanded == key ? Text("Aufgeklappt") : Text("Eingeklappt"))
     }
 
     @ViewBuilder private var planningRows: some View {
@@ -139,16 +187,23 @@ struct SettingsView: View {
         @Bindable var settings = environment.settings
         Section {
             NavigationLink(value: SettingsDestination.calendars) {
-                LabeledContent("Kalender", value: summary(settings.selectedCalendarIDs, all: calendars,
-                                                          fallback: CalendarSelection.defaultSelected(calendars)))
+                LabeledContent("Kalender") {
+                    Text(verbatim: summary(settings.selectedCalendarIDs, all: calendars,
+                        fallback: CalendarSelection.defaultSelected(calendars)))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.reminderLists) {
-                LabeledContent("Erinnerungslisten",
-                               value: ReminderListSummary.text(selected: settings.selectedReminderListIDs, lists: reminderLists,
-                                                               shopping: settings.shoppingListID))
+                LabeledContent("Erinnerungslisten") {
+                    Text(verbatim: ReminderListSummary.text(selected: settings.selectedReminderListIDs, lists: reminderLists,
+                        shopping: settings.shoppingListID))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.shopping) {
-                LabeledContent("Einkaufsliste", value: shoppingListSummary)
+                LabeledContent("Einkaufsliste") {
+                    Text(verbatim: shoppingListSummary).foregroundStyle(.secondaryText)
+                }
             }
         } header: {
             Text("Quellen")
@@ -186,36 +241,56 @@ struct SettingsView: View {
         @Bindable var settings = environment.settings
         Section {
             NavigationLink(value: SettingsDestination.ai) {
-                LabeledContent("KI", value: aiSummary)
+                LabeledContent("KI") { Text(verbatim: aiSummary).foregroundStyle(.secondaryText) }
             }
         }
 
         Section {
             NavigationLink(value: SettingsDestination.capture) {
-                LabeledContent("Erfassen", value: IntakeFormat.goalSummary(
-                    kcal: settings.goalKilocalories, waterMilliliters: settings.goalWaterMilliliters,
-                    workoutMinutesPerWeek: settings.goalWorkoutMinutesPerWeek))
+                LabeledContent("Erfassen") {
+                    Text(verbatim: IntakeFormat.goalSummary(
+                        kcal: settings.goalKilocalories, waterMilliliters: settings.goalWaterMilliliters,
+                        workoutMinutesPerWeek: settings.goalWorkoutMinutesPerWeek))
+                        .foregroundStyle(.secondaryText)
+                }
             }
         }
 
         Section {
             NavigationLink(value: SettingsDestination.routines) {
-                LabeledContent("Routinen", value: DateText.time(minutes: settings.bedtimeMinutes, calendar: .tagwerk))
+                LabeledContent("Routinen") {
+                    Text(verbatim: DateText.time(minutes: settings.bedtimeMinutes, calendar: .tagwerk))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.friends) {
-                LabeledContent("Freunde", value: FriendsSettingsView.summary(count: environment.friendsStore.friends().count))
+                LabeledContent("Freunde") {
+                    Text(verbatim: FriendsSettingsView.summary(count: environment.friendsStore.friends().count))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.notes) {
-                LabeledContent("Notizen", value: NotesSettingsView.sortName(settings.noteSortOrder))
+                LabeledContent("Notizen") {
+                    Text(verbatim: NotesSettingsView.sortName(settings.noteSortOrder)).foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.finance) {
-                LabeledContent("Finanzen", value: FinanceSettingsView.summary(enabled: settings.financeEnabled))
+                LabeledContent("Finanzen") {
+                    Text(verbatim: FinanceSettingsView.summary(enabled: settings.financeEnabled))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.focus) {
-                LabeledContent("Fokus-Timer", value: FocusTimerText.settingsSummary(settings.focusTimerSettings))
+                LabeledContent("Fokus-Timer") {
+                    Text(verbatim: FocusTimerText.settingsSummary(settings.focusTimerSettings))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.siri) {
-                LabeledContent("Siri & Kurzbefehle", value: String(localized: "\(SiriPhraseCatalog.shortcutCount) Kurzbefehle"))
+                LabeledContent("Siri & Kurzbefehle") {
+                    Text(verbatim: String(localized: "\(SiriPhraseCatalog.shortcutCount) Kurzbefehle"))
+                        .foregroundStyle(.secondaryText)
+                }
             }
         }
     }
@@ -224,9 +299,11 @@ struct SettingsView: View {
         @Bindable var settings = environment.settings
         Section {
             NavigationLink(value: SettingsDestination.reminderDefaults) {
-                LabeledContent("Standard-Erinnerungen",
-                               value: ReminderText.summary(settings.reminderDefaults.offsets(for: .localTask, isAllDay: false),
-                                                           subject: .task, locale: .current, calendar: .tagwerk))
+                LabeledContent("Standard-Erinnerungen") {
+                    Text(verbatim: ReminderText.summary(settings.reminderDefaults.offsets(for: .localTask, isAllDay: false),
+                        subject: .task, locale: .current, calendar: .tagwerk))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             Toggle("GitHub-Issues", isOn: $settings.githubTaskNotifications)
                 .id(SettingsAnchor.notifications)
@@ -243,7 +320,9 @@ struct SettingsView: View {
             .id(SettingsAnchor.waitingFollowUp)
             .accessibilityIdentifier(AccessibilityID.SettingsWaiting.defaultFollowUp)
             NavigationLink(value: SettingsDestination.quietHours) {
-                LabeledContent("Ruhezeiten", value: QuietHoursSettingsView.summary(settings))
+                LabeledContent("Ruhezeiten") {
+                    Text(verbatim: QuietHoursSettingsView.summary(settings)).foregroundStyle(.secondaryText)
+                }
             }
         } header: {
             Text("Benachrichtigungen")
@@ -258,10 +337,8 @@ struct SettingsView: View {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// The page of a destination. The pages with a choice of sources get their lists here, like the rows that lead to them.
     @ViewBuilder
     private func destinationView(_ destination: SettingsDestination) -> some View {
-        @Bindable var settings = environment.settings
         switch destination {
         case .languages: LanguageSettingsView()
         case .ai: AISettingsView()
@@ -271,19 +348,12 @@ struct SettingsView: View {
         case .shopping: ShoppingSettingsView()
         case .siri: SiriShortcutsSettingsView()
         case .workSchedule: WorkScheduleSettingsView()
-        case .deadlineCalendars:
-            SourceSelectionView(title: "Deadline-Kalender", items: calendars, defaultSelection: [],
-                                selection: $settings.deadlineCalendarIDs)
+        case .deadlineCalendars: DeviceSourcesView(kind: .deadlineCalendars, items: $calendars)
         case .travel: TravelSettingsView()
         case .mergeRules: MergeRulesView(model: environment.planning)
         case .calendarDiagnostics: CalendarDiagnosticsView(model: environment.planning)
-        case .calendars:
-            CalendarSourcesView(calendars: $calendars)
-        case .reminderLists:
-            SourceSelectionView(title: "Erinnerungslisten", items: reminderLists,
-                                defaultSelection: Set(reminderLists.map(\.id)),
-                                selection: $settings.selectedReminderListIDs,
-                                lockedIDs: settings.shoppingListID.map { [$0: "Einkaufsliste"] } ?? [:])
+        case .calendars: DeviceSourcesView(kind: .calendars, items: $calendars)
+        case .reminderLists: DeviceSourcesView(kind: .reminders, items: $reminderLists)
         case .githubProjects: GitHubProjectsPage()
         case .routines: RoutineSettingsView()
         case .bibleStudy: BibleStudySettingsView()
@@ -330,9 +400,9 @@ struct SettingsView: View {
     /// The "Health" access row; only write access is visible (iOS hides denied reading).
     @ViewBuilder
     private var healthRow: some View {
-        HStack {
-            Text("Health")
-            Spacer()
+        AdaptiveValueRow {
+            Text("Health").accessibilityIdentifier(AccessibilityID.SettingsAccess.health)
+        } value: {
             switch healthAccess {
             case .unavailable:
                 Text("nicht verfügbar").foregroundStyle(.secondaryText)
@@ -359,9 +429,9 @@ struct SettingsView: View {
     @ViewBuilder
     private var stepsRow: some View {
         if stepsAccess == .notAsked, healthAccess.wasAsked {
-            HStack {
+            AdaptiveValueRow {
                 Text("Schritte")
-                Spacer()
+            } value: {
                 Button("Schritte erlauben") {
                     Task {
                         await environment.capture.connectSteps()
@@ -402,9 +472,9 @@ struct SettingsView: View {
     @ViewBuilder
     private func accessRow(_ title: LocalizedStringKey, state: AccessState, settingsURL: String = UIApplication.openSettingsURLString,
                            request: @escaping () async -> Void) -> some View {
-        HStack {
+        AdaptiveValueRow {
             Text(title)
-            Spacer()
+        } value: {
             switch state {
             case .fullAccess:
                 Text("erlaubt").foregroundStyle(.secondaryText)

@@ -15,6 +15,8 @@ struct HabitListView: View {
                 ProgressView(value: Double(active), total: Double(HabitRules.maximumActive)) {
                     Text("\(active) von \(HabitRules.maximumActive) aktiv")
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(active) von \(HabitRules.maximumActive) aktiv")
                 if !model.canAddHabit {
                     Menu("Aktive verwalten") {
                         ForEach(model.habits.filter { $0.pausedSince == nil }) { habit in
@@ -22,15 +24,16 @@ struct HabitListView: View {
                         }
                     }
                 }
-                Button { creating = true } label: { Label("Gewohnheit anlegen", systemImage: "plus.circle") }
+                Button { creating = true } label: { FormActionLabel("Gewohnheit anlegen", systemImage: "plus.circle") }
                     .disabled(!model.canAddHabit)
                 if !model.missingSuggestions.isEmpty {
-                    Button { adoptingSuggestions = true } label: { Label("Vorschlag übernehmen", systemImage: "sparkles") }
+                    Button { adoptingSuggestions = true } label: { FormActionLabel("Gewohnheiten auswählen", systemImage: "checklist") }
                         .disabled(!model.canAddHabit)
                 }
             } footer: {
                 if !model.canAddHabit {
                     Text("Höchstens \(HabitRules.maximumActive) aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             Section {
@@ -57,7 +60,7 @@ struct HabitListView: View {
         }
         .navigationTitle("Gewohnheiten")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { EditButton() }
+        .toolbar { if model.habits.count > 1 { EditButton() } }
         .sheet(item: $sheet) { habit in HabitSheet(model: model, habit: habit) }
         .sheet(isPresented: $creating) { HabitSheet(model: model, habit: nil) }
         .sheet(isPresented: $adoptingSuggestions) { HabitSuggestionSheet(model: model) }

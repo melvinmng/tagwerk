@@ -178,8 +178,8 @@ final class AppEnvironment {
     }
     /// Pages on top of the settings (`SettingsDestination`); set by the UI test mode to open a settings page at launch.
     var settingsPath: [SettingsDestination] = []
-    /// UI test mode only: the picker sheet to show over the tabs (`-TagwerkUITestScreen`); always `nil` otherwise.
-    var uiTestPickerSheet: UITestScreen?
+    /// UI test mode only: the sheet to show over the tabs (`-TagwerkUITestScreen`); always `nil` otherwise.
+    var uiTestSheet: UITestScreen?
     /// The row of the settings list to scroll to once the list is shown; the list resets it after scrolling.
     var settingsScrollTarget: SettingsAnchor?
     private let gitHubCache: SwiftDataGitHubCache
@@ -741,7 +741,9 @@ final class AppEnvironment {
     func makeBackgroundRefresh() -> BackgroundRefresh {
         BackgroundRefresh(
             prepare: { [weak self] in
-                await self?.registerGitHubIfSignedIn() ?? false  // a registration loads all sources
+                // Rejoin a weekly alarm after a skipped or changed day even if no tab was opened.
+                if !UITestMode.isActive { await WakeStore.shared.restoreSeries() }
+                return await self?.registerGitHubIfSignedIn() ?? false  // a registration loads all sources
             },
             reload: { [weak self] in await self?.taskList.reload() },
             reschedule: { [weak self] in
@@ -1460,7 +1462,7 @@ final class AppEnvironment {
             closedIssueDates = { interval in try await gitHub.closedIssueDates(in: interval) }
         }
         return WeekReviewModel(store: intake, health: health, settings: settings, budgets: budgets, calendar: capture.calendar,
-                               weights: capture.weights,
+                               now: { UITestMode.now() }, weights: capture.weights,
                                completedReminders: { [weak self] interval in
                                    await reminderStore.completionDates(in: interval, listIDs: self?.taskReminderListIDs())
                                },
@@ -1480,7 +1482,7 @@ final class AppEnvironment {
     func makeWeekPlanningModel() -> WeekPlanningModel {
         let taskList = self.taskList, planning = self.planning
         return WeekPlanningModel(
-            weekReview: makeWeekReviewModel(), calendar: capture.calendar,
+            weekReview: makeWeekReviewModel(), calendar: capture.calendar, now: { UITestMode.now() },
             tasks: { taskList.items.filter { !$0.isCompleted } },
             deadlineEvents: { range in
                 await planning.planInputs(in: range).flatMap { day in

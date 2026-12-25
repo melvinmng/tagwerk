@@ -5,6 +5,7 @@ import TagwerkCore
 /// input bar. It has no navigation stack of its own, so it can be pushed or shown in a sheet.
 struct ShoppingListView: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: ShoppingModel
 
     @State private var editing: ShoppingItem?
@@ -61,24 +62,24 @@ struct ShoppingListView: View {
                                 titleVisibility: .visible) {
                 Button("Entfernen", role: .destructive) {
                     Task {
-                        await model.removeAllCompleted()
+                        await model.removeAllCompleted(undo: environment.undo, didRestore: refreshCompletedTotal)
                         completedTotal = await model.allCompletedCount()
                     }
                 }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
-                Text(Self.remindersNotice)
+                Text(Self.remindersNotice(count: completedTotal))
             }
             .confirmationDialog(Self.clearListQuestion(count: clearListTotal), isPresented: $confirmsClearList, titleVisibility: .visible) {
                 Button("Liste leeren", role: .destructive) {
                     Task {
-                        await model.clearList()
+                        await model.clearList(undo: environment.undo, didRestore: refreshCompletedTotal)
                         completedTotal = await model.allCompletedCount()
                     }
                 }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
-                Text(Self.remindersNotice)
+                Text(Self.remindersNotice(count: clearListTotal))
             }
             .task {
                 // A reason that arrived while the page was not shown is stale by now.
@@ -108,13 +109,15 @@ struct ShoppingListView: View {
             }
             .sheet(item: Binding(get: { translation?.preview }, set: { if $0 == nil { translation?.discard() } })) { preview in
                 if let draft = translation?.draft {
-                ShoppingTranslationResultSheet(preview: preview, language: environment.settings.contentLanguages.shoppingLanguage(), draft: draft) { selected in
-                    Task {
-                        if let line = await translation?.apply(selected) { notice = line }
+                    ShoppingTranslationResultSheet(preview: preview, language: environment.settings.contentLanguages.shoppingLanguage(),
+                                                   draft: draft) { selected in
+                        Task {
+                            if let line = await translation?.apply(selected) { notice = line }
+                        }
+                    } onDiscard: {
+                        translation?.discard()
                     }
-                } onDiscard: {
-                    translation?.discard()
-                }
+                    .modifier(UITestAppearance())
                 }
             }
             .overlay {
@@ -150,7 +153,9 @@ struct ShoppingListView: View {
     private var pageWithSheets: some View {
         content
             .navigationTitle("Einkaufsliste")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .toolbar {
                 if model.state == .ready {
                     ToolbarItem(placement: .topBarTrailing) { menu }
@@ -182,6 +187,7 @@ struct ShoppingListView: View {
                 } onDiscard: {
                     self.proposal = nil
                 }
+                .modifier(UITestAppearance())
             }
     }
 
@@ -201,10 +207,7 @@ struct ShoppingListView: View {
                     model.undoFailure = nil
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    VStack(spacing: 0) {
-                        translationCard
-                        ShoppingInputBar(model: model, notice: $notice)
-                    }
+                    ShoppingInputBar(model: model, notice: $notice)
                 }
         case .accessDenied:
             ContentUnavailableView {
@@ -235,8 +238,26 @@ struct ShoppingListView: View {
         }
     }
 
+    private enum ListAnchor: Hashable { case translationOffer }
+
     private var list: some View {
+        ScrollViewReader { reader in
+            shoppingSections
+                .onChange(of: translation?.offer?.language) { _, language in
+                    if language != nil { reader.scrollTo(ListAnchor.translationOffer, anchor: .top) }
+                }
+        }
+    }
+
+    private var shoppingSections: some View {
         List {
+            if let translation, let offer = translation.offer, translation.preview == nil {
+                Section {
+                    ShoppingTranslationCard(offer: offer, isSignedIn: environment.ai.isSignedIn, onTranslate: startTranslating,
+                                            onKeep: { translation.keepAsIs() })
+                        .id(ListAnchor.translationOffer)
+                }
+            }
             Section {
                 // SI3: shown once; renders nothing, and takes no height, when the shortcuts are not registered.
                 if SiriTipPolicy.isVisible(done: environment.settings.siriTipShoppingDone) {
@@ -246,21 +267,28 @@ struct ShoppingListView: View {
                         .listRowSeparator(.hidden)
                         .environment(\.defaultMinListRowHeight, 0)
                 }
-                Text("\(model.openItems.count) offen · Liste „\(model.listTitle ?? "")“ in Erinnerungen")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-            }
-            if model.openItems.isEmpty && model.completedItems.isEmpty {
-                Section {
-                    VStack(spacing: 12) {
-                        Image(systemName: "basket.fill").font(.largeTitle).foregroundStyle(.teal)
-                        Text("Was fehlt noch?").font(.title2.bold())
-                        Text("Gib unten zum Beispiel „1 l Milch“ ein und tippe auf Plus.")
-                            .multilineTextAlignment(.center).foregroundStyle(.secondaryText)
-                    }.padding()
-                        .frame(maxWidth: .infinity, alignment: .center)
+                if model.openItems.isEmpty && model.completedItems.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .center, spacing: 10) {
+                            Image(systemName: "basket.fill")
+                                .font(.title3)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .foregroundStyle(.teal)
+                                .accessibilityHidden(true)
+                            WrappingTextLabel(text: String(localized: "Was fehlt noch?"), style: .headline)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        WrappingTextLabel(text: String(localized: "Artikel eingeben und auf Plus tippen."),
+                                          style: .subheadline, color: UIColor(Color.secondaryText))
+                        WrappingTextLabel(text: String(localized: "\(model.listTitle ?? "") · Erinnerungen"),
+                                          style: .footnote, color: UIColor(Color.secondaryText), identifier: "shopping.source")
+                    }
+                    .listRowInsets(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18))
+                } else {
+                    WrappingTextLabel(text: String(localized: "\(model.openItems.count) offen · Liste „\(model.listTitle ?? "")“ in Erinnerungen"),
+                                      style: .subheadline, color: UIColor(Color.secondaryText), identifier: "shopping.source")
                         .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
             }
             ForEach(model.sections) { section in
@@ -289,14 +317,24 @@ struct ShoppingListView: View {
     }
 
     private func sectionHeader(_ section: ShoppingSection) -> some View {
-        HStack {
-            Text(title(of: section.categoryID))
-                .foregroundStyle(.secondaryText)
-            Spacer()
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            WrappingTextLabel(text: title(of: section.categoryID), style: .subheadline,
+                              color: UIColor(Color.secondaryText), bold: true)
+                .accessibilityAddTraits(.isHeader)
             if section.categoryID == nil, environment.ai.isSignedIn {
-                Button("✦ Sortieren") { startSorting() }
-                    .font(.footnote)
-                    .textCase(nil)
+                Button { startSorting() } label: {
+                    Label("Sortieren", systemImage: "sparkles")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.assistantAccent)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .textCase(nil)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("✦ Sortieren")
             }
         }
     }
@@ -316,17 +354,23 @@ struct ShoppingListView: View {
             } label: {
                 Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(item.isCompleted ? Color.secondaryText : Color.accentColor)
-                    .frame(width: 32, height: 44)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
-                    .strikethrough(item.isCompleted)
-                    .foregroundStyle(item.isCompleted ? Color.secondaryText : Color.primary)
+                if item.isCompleted {
+                    Text(item.name)
+                        .strikethrough()
+                        .foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    WrappingTextLabel(text: item.name)
+                }
                 if let quantity = item.quantity {
-                    Text(quantity).font(.subheadline).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: quantity, style: .subheadline, color: UIColor(Color.secondaryText))
                 }
             }
             Spacer(minLength: 0)
@@ -437,15 +481,19 @@ struct ShoppingListView: View {
 
     /// "12 erledigte Artikel entfernen?"
     static func removeCompletedQuestion(count: Int) -> String {
-        String(localized: "\(count) erledigte Artikel entfernen?")
+        count == 1 ? String(localized: "1 erledigten Artikel entfernen?") : String(localized: "\(count) erledigte Artikel entfernen?")
     }
 
     /// "Gesamte Liste leeren? 20 Artikel werden gelöscht."
     static func clearListQuestion(count: Int) -> String {
-        String(localized: "Gesamte Liste leeren? \(count) Artikel werden gelöscht.")
+        count == 1 ? String(localized: "Gesamte Liste leeren? 1 Artikel wird gelöscht.")
+            : String(localized: "Gesamte Liste leeren? \(count) Artikel werden gelöscht.")
     }
 
-    static var remindersNotice: String { String(localized: "Sie verschwinden auch aus Apple Erinnerungen.") }
+    static func remindersNotice(count: Int) -> String {
+        count == 1 ? String(localized: "Der Artikel verschwindet auch aus Apple Erinnerungen.")
+            : String(localized: "Sie verschwinden auch aus Apple Erinnerungen.")
+    }
 
     private func refreshCompletedTotal() {
         Task { completedTotal = await model.allCompletedCount() }
@@ -561,13 +609,6 @@ struct ShoppingListView: View {
     /// "ins Englische, mit ChatGPT"
     static func translateSubtitle(_ language: VoiceLanguage) -> String {
         language == .english ? String(localized: "ins Englische, mit ChatGPT") : String(localized: "ins Deutsche, mit ChatGPT")
-    }
-
-    @ViewBuilder private var translationCard: some View {
-        if let translation, let offer = translation.offer, translation.preview == nil {
-            ShoppingTranslationCard(offer: offer, isSignedIn: environment.ai.isSignedIn, onTranslate: startTranslating,
-                                    onKeep: { translation.keepAsIs() })
-        }
     }
 
     /// "N Artikel übersetzt" with "Rückgängig" is a notice of the central `UndoCenter`: it stays on the topmost surface and its timer

@@ -25,6 +25,14 @@ struct UndoCenterTests {
 
     @MainActor final class Counter { var count = 0 }
 
+    @Test func deletionSpeaksAboutRestoringDataRatherThanReopeningATask() throws {
+        let center = makeCenter(timers: false)
+        center.showDeletion("2 Personen") {}
+        let notice = try #require(center.notice)
+        #expect(notice.actionHint.key == "Stellt die gelöschten Daten wieder her")
+        #expect(notice.caption.key == "Gelöscht")
+    }
+
     @Test func removedRowsReturnInOrderWithoutReplacingEdits() {
         let center = makeCenter(timers: false)
         let log = SpokenLog()
@@ -108,6 +116,24 @@ struct UndoCenterTests {
         custom.announcement = "Nummer 151 vergeben"
         center.show(custom)
         #expect(spoken.lines == [spoken.lines[0], "Nummer 151 vergeben"])
+    }
+
+    @Test func announcementsMatchTheAvailableAction() {
+        let center = makeCenter(timers: false)
+        var information = notice("Mia")
+        information.caption = "Aktualisiert"
+        information.showsAction = false
+        center.show(information)
+        #expect(spoken.lines == ["Aktualisiert: Mia"])
+
+        var retry = notice("Liste")
+        retry.caption = "Speichern fehlgeschlagen"
+        retry.actionTitle = "Erneut versuchen"
+        center.show(retry)
+        #expect(spoken.lines.last == "Speichern fehlgeschlagen: Liste. Erneut versuchen")
+
+        center.showDeletion("Brot") {}
+        #expect(spoken.lines.last == "Gelöscht: Brot. Rückgängig verfügbar.")
     }
 
     @Test func hosts_theNewestIsOnTop_andTheyLeaveInAnyOrder() {

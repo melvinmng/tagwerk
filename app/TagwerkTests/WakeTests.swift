@@ -1,8 +1,15 @@
 import Foundation
 import Testing
+import UIKit
 @testable import Tagwerk
 
 struct WakeTests {
+    @MainActor @Test func eachChallengeHasADistinctAvailableSymbol() {
+        let symbols = WakeChallenge.allCases.map(\.symbol)
+        #expect(Set(symbols).count == WakeChallenge.allCases.count)
+        for symbol in symbols { #expect(UIImage(systemName: symbol) != nil, "Missing symbol: \(symbol)") }
+    }
+
     @Test(arguments: 1...5) func challengeTargetsFollowDifficulty(level: Int) {
         #expect(WakeStep(kind: .steps, difficulty: level).motionGoal == level * 10)
         #expect(WakeStep(kind: .squat, difficulty: level).motionGoal == level * 2)
@@ -11,6 +18,19 @@ struct WakeTests {
         for kind in WakeChallenge.allCases {
             #expect(!WakeStep(kind: kind, difficulty: level).challengeSummary.isEmpty)
         }
+    }
+
+    @Test(arguments: 1...5) func calculationExamplesMatchAlarmPuzzles(level: Int) throws {
+        let step = WakeStep(kind: .math, difficulty: level)
+        let example = try #require(step.challengeExample)
+        let question = step.calculation(left: 6, right: 7)
+        #expect(question.prompt == ["6 + 7", "19 + 14", "32 + 21", "45 × 7", "58 × 7"][level - 1])
+        #expect(question.answer == ["13", "33", "53", "315", "406"][level - 1])
+        #expect(example.contains(question.prompt))
+        let sign = WakeStep(kind: .symbol, difficulty: level)
+        let signExample = try #require(sign.challengeExample)
+        #expect(signExample.contains(sign.missingSign(left: 6, right: 7, plus: true)))
+        #expect(sign.missingSign(left: 6, right: 7, plus: false).hasSuffix("= \([-1, 5, 11, 17, 23][level - 1])"))
     }
 
     private var calendar: Calendar {
@@ -29,6 +49,25 @@ struct WakeTests {
         let later = try #require(calendar.date(byAdding: .day, value: 4, to: midnight))
         let style = Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone)
         #expect(WakeFireText.day(later, now: now, calendar: calendar) == later.formatted(style))
+    }
+
+    @Test func alarmDaysStartAtLocalMidnightAcrossTheAutumnClockChange() throws {
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 0, minute: 5)))
+        let late = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 23, minute: 55)))
+        #expect(late.timeIntervalSince(start) > 24 * 3600)
+        #expect(WakeFireText.day(late, now: start, calendar: calendar) == "heute")
+        let midnight = try #require(calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: late)))
+        #expect(WakeFireText.day(midnight, now: late, calendar: calendar) == "in 1 Tag")
+    }
+
+    @Test func nextAlarmCountdownUsesElapsedMinutesEvenWhenTheClockChanges() throws {
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 1, minute: 59)))
+        let fire = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 3)))
+        let oneMinute = Duration.seconds(60).formatted(.units(allowed: [.minutes], width: .abbreviated))
+        #expect(WakeFireText.remaining(fire, now: start) == "Noch \(oneMinute)")
+        #expect(WakeFireText.remaining(fire, now: start.addingTimeInterval(59)) == "Noch \(oneMinute)")
+        #expect(WakePlan().customTitle == nil)
+        #expect(WakePlan(title: " Training ").customTitle == "Training")
     }
 
     @Test func newAlarmStartsTodayAndExplicitTomorrowIsPreserved() throws {

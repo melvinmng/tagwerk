@@ -55,7 +55,7 @@ struct MorningSheet: View {
                         HStack(spacing: 10) {
                             Text(verbatim: "\(index + 1)").font(.body.monospacedDigit()).foregroundStyle(.secondaryText)
                                 .accessibilityHidden(true)
-                            TextField("Dankbar für", text: $gratitude[index])
+                            TextField(form: "Dankbar für", text: $gratitude[index])
                         }
                     }
                 } header: {
@@ -71,17 +71,17 @@ struct MorningSheet: View {
                 if day == model.today, environment.advice.showsMorningSection, let card = environment.advice.todayCard { adviceSection(card) }
             }
             .scrollDismissesKeyboard(.interactively)
+            .opaqueNavigationBar()
             .navigationTitle("Tagesstart")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Abschließen") {
+                    RoutineFinishButton {
                         note.flush()
                         dream.flush()
                         model.setGratitude(gratitude, on: day)
                         model.finishStart(day)
                     }
-                    .tint(.primary)
                 }
             }
             .task {
@@ -141,7 +141,7 @@ struct MorningSheet: View {
             .tint(.primary)
             .accessibilityIdentifier(AccessibilityID.Capture.morningWeight)
         } header: {
-            Text("Körper")
+            Text("Körper").foregroundStyle(.secondaryText)
         }
     }
 
@@ -161,7 +161,7 @@ struct MorningSheet: View {
             AdviceCardView(card: card, model: environment.advice, isFlipped: $isAdviceFlipped, onShowAnswer: { environment.advice.markSeen() })
                 .padding(.vertical, 4)
         } header: {
-            Text("Rat des Tages")
+            Text("Rat des Tages").foregroundStyle(.secondaryText)
         }
     }
 
@@ -169,17 +169,28 @@ struct MorningSheet: View {
     private var focusSection: some View {
         Section {
             Button { openPlan() } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label("Fokus für heute", systemImage: "star")
-                        Text("Der Tagesstart bleibt offen.").font(.caption).foregroundStyle(.secondaryText)
-                        Text(Self.focusHint(chosen: model.focusMarks(day).count, maximum: FocusRules.maximumMarks))
-                            .font(.subheadline).foregroundStyle(.secondaryText)
+                HStack(spacing: 10) {
+                    Image(systemName: "star")
+                        .foregroundStyle(Color.accentColor)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        WrappingTextLabel(text: String(localized: "Fokus für heute"), style: .headline)
+                        WrappingTextLabel(text: Self.focusHint(chosen: model.focusMarks(day).count, maximum: FocusRules.maximumMarks),
+                                          style: .subheadline, color: UIColor(Color.secondaryText))
+                        WrappingTextLabel.footnote("Der Tagesstart bleibt offen.")
                     }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityHidden(true)
                 }
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel("Fokus für heute")
+            .accessibilityValue(Self.focusHint(chosen: model.focusMarks(day).count, maximum: FocusRules.maximumMarks))
+            .accessibilityHint("Der Tagesstart bleibt offen.")
             .tint(.primary)
         }
     }
@@ -192,5 +203,18 @@ struct MorningSheet: View {
         environment.planning.jump(to: model.today)
         environment.requestedTab = 0
         model.closeSheet()
+    }
+}
+
+/// Keep the completion action distinct from dismissing a routine without finishing it.
+struct RoutineFinishButton: View {
+    let finish: () -> Void
+
+    var body: some View {
+        Button("Abschließen", action: finish)
+            .buttonStyle(.borderedProminent)
+            .tint(Color(.label))
+            .foregroundStyle(Color(.systemBackground))
+            .accessibilityShowsLargeContentViewer()
     }
 }

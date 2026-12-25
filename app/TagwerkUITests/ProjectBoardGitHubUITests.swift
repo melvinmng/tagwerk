@@ -49,13 +49,14 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         waitUntilGone(editorTitle, file: file, line: line)
     }
 
-    func testTappingACompletedGitHubCardOpensTheEditorWithALinkToTheIssue() {
+    func testTappingACompletedGitHubCardOpensTheEditorWithALinkToTheIssue() throws {
         openBoard("Beispiel-Projekt")
         choose(done)
         openEditor(of: "Strichcode-Scan")
         XCTAssertTrue(isOn(completedSwitch), "The editor of a completed issue does not show it as completed")
         let link = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Auf GitHub öffnen")).firstMatch
         scrollTo(link)
+        try Self.exportLayout(app, screen: "Aufgaben › Erledigtes Issue")
         app.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(editorTitle)
         XCTAssertTrue(card("Strichcode-Scan").exists, "The card left Done although nothing was changed")

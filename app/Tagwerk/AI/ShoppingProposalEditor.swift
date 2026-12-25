@@ -102,8 +102,11 @@ private struct ShoppingProposalFields: View {
         Section {
             ForEach($editor.additions) { $addition in
                 VStack(alignment: .leading, spacing: 4) {
-                    TextField("Artikel", text: $addition.name)
-                    TextField("Menge", text: $addition.quantity).font(.subheadline).foregroundStyle(.secondaryText)
+                    TextField(form: "Artikel", text: $addition.name, axis: .vertical)
+                        .lineLimit(1...4)
+                        .keyboardDoneButton()
+                        .accessibilityIdentifier("proposal.item")
+                    TextField(form: "Menge", text: $addition.quantity).font(.subheadline).foregroundStyle(.secondaryText)
                 }
             }
             .onDelete { offsets in
@@ -113,19 +116,26 @@ private struct ShoppingProposalFields: View {
                                                         limit: ShoppingProposalEditor.maximum,
                                                         title: name.isEmpty ? String(localized: "Artikel") : name)
             }
-            Button("Artikel hinzufügen") {
+            Button {
                 if let removalID = editor.removalID { environment.undo.dismiss(removalID) }
                 editor.addItem()
+            } label: {
+                FormActionLabel("Artikel hinzufügen", systemImage: "plus")
             }
             .disabled(editor.additions.count >= ShoppingProposalEditor.maximum)
         } header: {
-            Text("Hinzufügen")
+            Text("Hinzufügen").foregroundStyle(.secondaryText)
         } footer: {
-            if editor.additions.count >= ShoppingProposalEditor.maximum { Text("Höchstens 30 Artikel je Aufruf.") }
+            if editor.additions.count >= ShoppingProposalEditor.maximum { Text("Höchstens 30 Artikel je Aufruf.").foregroundStyle(.secondaryText) }
         }
         if !editor.checkOffs.isEmpty {
-            Section("Abhaken") {
-                ForEach($editor.checkOffs) { $item in Toggle(item.name, isOn: $item.isOn) }
+            Section {
+                ForEach($editor.checkOffs) { $item in
+                    Toggle(isOn: $item.isOn) { WrappingTextLabel(text: item.name) }
+                        .accessibilityLabel(item.name)
+                }
+            } header: {
+                Text("Abhaken").foregroundStyle(.secondaryText)
             }
         }
     }

@@ -3,7 +3,15 @@ import XCTest
 final class CaptureUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    override var extraLaunchArguments: [String] {
+        if name.contains("EnglishDarkLog") {
+            return ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-TagwerkUITestDark",
+                    "-TagwerkUITestSparseLog", "-TagwerkUITestNow", "2026-12-24T18:55"]
+        }
+        let large = name.contains("NutrientCard") || name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        let history = name.contains("WeightAndBodyFat") ? ["-TagwerkUITestWeightHistory"] : []
+        return Self.morningClockArguments + large + history
+    }
 
     /// The budget line of the day head, one element: "Noch etwa 1.480 Kilokalorien: Ziel 2.300, plus 260 aktiv, minus etwa 1.340 gegessen".
     private var budgetLine: XCUIElement {
@@ -17,18 +25,30 @@ final class CaptureUITests: UITestCase {
         return tiles.allElementsBoundByIndex.first { $0.isHittable }?.value as? String ?? ""
     }
 
-    func testLogMealAndWater() {
+    func testLogMealAndWater() throws {
         tab("Erfassen")
         // The demo data adds meals depending on the time of day, so the checks compare with the value before.
         XCTAssertTrue(budgetLine.waitForExistence(timeout: Self.timeout), "The budget line is missing")
         let kcalBefore = budgetLine.label
+        let start = captureButton("Tagesstart").frame
+        let evening = captureButton("Tagesabschluss").frame
+        XCTAssertFalse(start.intersects(evening))
+        if start.maxX <= evening.minX {
+            XCTAssertEqual(start.minY, evening.minY, accuracy: 1)
+            XCTAssertEqual(start.height, evening.height, accuracy: 1)
+        } else {
+            XCTAssertGreaterThanOrEqual(evening.minY, start.maxY)
+        }
+        try Self.exportLayout(app, screen: "Erfassen › Übersicht")
         onScreen(label: "Essen").tap()
 
         // Without a ChatGPT sign-in the sheet takes typed values: name, then kcal.
         typeIn("Was hast du gegessen?", text: "Apfel")
-        tapButton("Weiter")
+        try Self.exportLayout(app, screen: "Erfassen › Essen")
+        tapButton("Nährwerte eintragen")
         let kcal = app.textFields["Kalorien"].firstMatch
         XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout), "The values form did not open")
+        try Self.exportLayout(app, screen: "Erfassen › Nährwerte")
         kcal.tap()
         kcal.typeText("95")
         tapButton("Sichern")
@@ -61,15 +81,33 @@ final class CaptureUITests: UITestCase {
         eventually("The water value did not return to \(before)") { waterValue == before }
     }
 
+    func testLargeTextDrinkSheetShowsTheFullAmount() throws {
+        tab("Erfassen")
+        let drink = app.buttons["Trinken"].firstMatch
+        scrollClearOfTabBar(drink).tap()
+        let add = app.buttons["250 ml hinzufügen"].firstMatch
+        scrollTo(add)
+        XCTAssertTrue(add.isHittable && add.isEnabled)
+        XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(add.frame.minX, 0)
+        XCTAssertLessThanOrEqual(add.frame.maxX, app.frame.width)
+        try AuditAllowlist.audit(app, screen: "AX3/dark Erfassen › Trinken", for: [.textClipped, .contrast])
+    }
+
     /// Deleting a drink in the sheet "Trinken" shows the capsule inside the sheet (it covers the capsule of the tab), and "Rückgängig"
     /// brings the entry back. The demo data holds two drinks of the day.
-    func testDrinkSheet_deleteOffersUndoInsideTheSheet() {
+    func testDrinkSheet_deleteOffersUndoInsideTheSheet() throws {
         tab("Erfassen")
         onScreen(label: "Trinken").tap()
         // The row reads "<time>, <amount> ml"; the control that adds water above the list has no time.
         let rows = app.buttons.matching(NSPredicate(format: "label MATCHES %@", #"[0-9]{1,2}[:.][0-9]{2}, [0-9]+ ml"#))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: Self.timeout), "The drinks are not listed in the sheet")
         let before = rows.count
+        let add = app.buttons["250 ml hinzufügen"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
+        XCTAssertGreaterThanOrEqual(add.frame.width, app.frame.width * 0.6)
+        XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
+        try Self.exportLayout(app, screen: "Erfassen › Trinken")
         XCTAssertGreaterThan(before, 0)
         rows.firstMatch.swipeLeft()
         tapButton("Löschen")
@@ -82,7 +120,7 @@ final class CaptureUITests: UITestCase {
     }
 
     /// Decision BU4b: the head reads "Ziel + Aktiv − Gegessen = Noch" as one element, and a tap on it opens the breakdown.
-    func testCaptureHead_showsBudgetEquation() {
+    func testCaptureHead_showsBudgetEquation() throws {
         tab("Erfassen")
         let line = budgetLine
         XCTAssertTrue(line.waitForExistence(timeout: Self.timeout), "The budget line is missing")
@@ -92,20 +130,30 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(label.contains("plus 260 aktiv"), "The credited activity is missing: \(label)")
         line.tap()
         XCTAssertTrue(app.navigationBars["Aktiv heute"].waitForExistence(timeout: Self.timeout), "The breakdown did not open")
+        try Self.exportLayout(app, screen: "Erfassen › Aktiv heute")
         let credited = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Angerechnet'")).firstMatch
-        // The sheet opens at half height and its list builds the rows lazily, so the last section is reached by scrolling.
-        scrollTo(credited)
-        XCTAssertTrue(credited.exists, "The credited row is missing")
+        XCTAssertTrue(credited.waitForExistence(timeout: Self.timeout) && credited.isHittable,
+                      "The opening summary should show how much activity counts toward the daily budget")
     }
 
     /// Decision NU3b: calories and macros are visible, the further nutrients fold out; an empty field stays unknown.
+    func testMealSettingsShortcutOpensTheSignInPage() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        let settings = app.buttons["Zu den KI-Einstellungen"].firstMatch
+        scrollTo(settings)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
     func testMealSheet_furtherNutrients_expandAndSave() {
         tab("Erfassen")
         XCTAssertTrue(budgetLine.waitForExistence(timeout: Self.timeout), "The budget line is missing")
         let before = budgetLine.label
         onScreen(label: "Essen").tap()
         typeIn("Was hast du gegessen?", text: "Haferbrei")
-        tapButton("Weiter")
+        tapButton("Nährwerte eintragen")
         let kcal = app.textFields["Kalorien"].firstMatch
         XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout), "The values form did not open")
         kcal.tap()
@@ -133,7 +181,7 @@ final class CaptureUITests: UITestCase {
 
     /// Decision KG1c: the fourth quick button opens the weight sheet; saving shows the confirmation with "Rückgängig", and undoing
     /// takes the entry away again.
-    func testQuickEntry_weight_savesAndOffersUndo() {
+    func testQuickEntry_weight_savesAndOffersUndo() throws {
         tab("Erfassen")
         // The neighbouring days keep their page previews in the tree with the same identifiers, and `firstMatch` may be such a copy
         // beside the screen; the button the user can tap is the one that is hittable.
@@ -146,6 +194,7 @@ final class CaptureUITests: UITestCase {
         button?.tap()
         // The sheet starts with a value (the demo data holds no weight yet), so saving needs no typing.
         XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout), "The weight sheet did not open")
+        try Self.exportLayout(app, screen: "Erfassen › Gewicht")
         app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
         let confirmation = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'kg erfasst'")).firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
@@ -153,17 +202,127 @@ final class CaptureUITests: UITestCase {
         eventually("The confirmation did not disappear after undoing") { !confirmation.exists }
     }
 
-    func testWeeklyStepsShowTheConnectedDailyAverage() {
+    func testNutrientCardKeepsAmountsAndDisclosureAccessible() throws {
+        tab("Erfassen")
+        let toggle = app.buttons["nutrientCard.toggle"].firstMatch
+        dragUpUntilHittable(toggle)
+        guard toggle.exists && toggle.isHittable else { return XCTFail("Missing nutrient disclosure") }
+        let initialLabel = toggle.label
+        XCTAssertTrue(["Mehr", "Weniger"].contains(initialLabel))
+        let alternate = initialLabel == "Mehr" ? "Weniger" : "Mehr"
+        let carbs = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Kohlenhydrate'")).firstMatch
+        for label in [initialLabel, alternate] {
+            eventually("Nutrient card did not reach \(label)") { toggle.exists && toggle.label == label }
+            let target = app.frame.height * 0.32
+            for _ in 0..<2 where abs(toggle.frame.midY - target) > 40 {
+                dragPageSlowly(by: target - toggle.frame.midY)
+                waitUntilScreenIsStable()
+            }
+            waitUntilScreenIsStable()
+            XCTAssertTrue(isClearOfBars(toggle))
+            XCTAssertGreaterThanOrEqual(toggle.frame.height, Self.minimumTapTarget)
+            XCTAssertTrue(carbs.exists && carbs.isHittable)
+            try AuditAllowlist.audit(app, screen: "Erfassen › Nährwertkarte › \(label)", for: [.textClipped])
+            // The audit can leave the list on either side of the card. Search back as far as the quick
+            // actions before scanning forward again. Neighbouring days can have off-screen copies.
+            if !toggle.exists {
+                let quickActions = app.buttons.matching(identifier: AccessibilityID.Capture.quickWeight)
+                for _ in 0..<20 {
+                    if toggle.exists || quickActions.allElementsBoundByIndex.contains(where: { $0.isHittable }) { break }
+                    dragPage(towardsTop: true, inUpperHalf: true)
+                    waitUntilScreenIsStable()
+                }
+            }
+            dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Nutrient disclosure")
+            XCTAssertEqual(toggle.label, label)
+            toggle.tap()
+        }
+        eventually("Nutrient disclosure did not return to its initial state") { toggle.label == initialLabel }
+    }
+
+    func testEnglishDarkLogWithoutIntakeKeepsActionsAlignedAndShowsRecordedSteps() throws {
+        tab("Log")
+        XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        let actions = ["Food", "Drink", "Workout", "Weight"].map { onScreen(label: $0).frame }
+        for frame in actions {
+            XCTAssertEqual(frame.height, actions[0].height, accuracy: 1)
+            XCTAssertEqual(frame.width, actions[0].width, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(frame.height, Self.minimumTapTarget)
+            XCTAssertLessThan(frame.height, 76, "A quick action wrapped onto a second line")
+        }
+        for (first, next) in zip(actions, actions.dropFirst()) {
+            XCTAssertFalse(first.intersects(next))
+        }
+        let amounts = [330, 500, 800].map { onScreen(label: "Log \($0) milliliters of water").frame }
+        for frame in amounts {
+            XCTAssertGreaterThanOrEqual(frame.minY, actions[3].maxY)
+            XCTAssertGreaterThanOrEqual(frame.height, Self.minimumTapTarget)
+            XCTAssertEqual(frame.midY, amounts[0].midY, accuracy: 1)
+        }
+        let morning = captureButton("Morning start")
+        let evening = captureButton("Evening wrap-up")
+        XCTAssertFalse(morning.frame.intersects(evening.frame))
+        XCTAssertTrue(evening.label.contains("Checklist 0 of 5"), evening.label)
+        if morning.frame.maxX <= evening.frame.minX {
+            XCTAssertEqual(morning.frame.minY, evening.frame.minY, accuracy: 1)
+            XCTAssertEqual(morning.frame.height, evening.frame.height, accuracy: 1)
+        } else {
+            XCTAssertEqual(morning.frame.width, evening.frame.width, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(evening.frame.minY, morning.frame.maxY)
+        }
+        try AuditAllowlist.audit(app, screen: "English dark Log", for: [.textClipped])
+
+        onScreen(label: "Weekly review").tap()
+        XCTAssertTrue(app.navigationBars["Weekly review"].waitForExistence(timeout: Self.timeout))
+        let all = app.descendants(matching: .any)
+        let hint = all.matching(NSPredicate(format: "label == %@", "No meals, drinks or workouts logged.")).firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout))
+        let completed = all.matching(NSPredicate(format: "label CONTAINS %@", "1 task")).firstMatch
+        XCTAssertTrue(completed.exists)
+        XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
+        XCTAssertFalse(app.staticTexts["Calories"].exists)
+        XCTAssertFalse(app.staticTexts["No workouts"].exists)
+        let reflection = onScreen(label: "Reflect on this week")
+        XCTAssertGreaterThanOrEqual(reflection.frame.height, Self.minimumTapTarget)
+        let steps = app.staticTexts[AccessibilityID.WeekReview.steps].firstMatch
+        XCTAssertTrue(steps.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(steps.label.filter(\.isNumber).contains("6500"), steps.label)
+        XCTAssertGreaterThanOrEqual(steps.frame.minY, reflection.frame.maxY)
+        XCTAssertTrue(all[AccessibilityID.WeekReview.stepChart].exists)
+        try AuditAllowlist.audit(app, screen: "English dark Weekly review", for: [.textClipped])
+
+        onScreen(label: "Previous week").tap()
+        eventually("The empty week kept the current week's steps") {
+            steps.exists && steps.label == "No steps from Health"
+        }
+        waitUntilScreenIsStable()
+        XCTAssertFalse(all[AccessibilityID.WeekReview.stepChart].exists)
+        XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
+        XCTAssertTrue(reflection.isHittable)
+        try Self.exportLayout(app, screen: "English dark Weekly review without data")
+    }
+
+    func testWeeklyStepsShowTheConnectedDailyAverage() throws {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick").tap()
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        let calories = app.descendants(matching: .any)[AccessibilityID.WeekReview.calorieChart].firstMatch
+        scrollTo(calories)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Erfassen › Wochenrückblick › Kalorien")
         let steps = app.staticTexts[AccessibilityID.WeekReview.steps].firstMatch
-        scrollTo(steps, maxSwipes: 18)
+        let chart = app.descendants(matching: .any)[AccessibilityID.WeekReview.stepChart].firstMatch
+        dragUntilClearOfBars(chart, towardsTopWhileAbsent: false, what: "Weekly step chart")
+        XCTAssertTrue(steps.exists)
+        XCTAssertGreaterThanOrEqual(chart.frame.minY, steps.frame.maxY)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Erfassen › Wochenrückblick › Schritte")
         XCTAssertTrue(steps.label.contains("pro Tag"), "Missing step average: \(steps.label)")
     }
 
     /// C4: a week without a measurement keeps the weight section with a hint, and the section leads on to "Verlauf und Ziele".
-    func testWeekReview_withoutWeight_showsHintAndLinkToTrends() {
+    func testWeekReview_withoutWeight_showsHintAndLinkToTrends() throws {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick").tap()
         let hint = app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.noWeight).firstMatch
@@ -171,14 +330,17 @@ final class CaptureUITests: UITestCase {
             if !hint.isHittable { dragPage(towardsTop: false) }
             return hint.exists
         }
-        let link = app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.trendLink).firstMatch
-        scrollTo(link)
-        link.tap()
-        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout), "The trends page did not open")
+        try openWeightHistory(fromEmptyReview: true)
+        let add = app.buttons["trend.firstWeight"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
+        XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
+        try Self.exportLayout(app, screen: "Erfassen › Gewicht › Erste Messung")
+        add.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Capture.weightSave].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     /// C4: one measurement is not enough for a 7-day mean; the review names the latest measurement and says what is missing.
-    func testWeekReview_withOneWeight_showsLatestMeasurementAndMissingMean() {
+    func testWeekReview_withOneWeight_showsLatestMeasurementAndMissingMean() throws {
         tab("Erfassen")
         let buttons = app.buttons.matching(identifier: AccessibilityID.Capture.quickWeight)
         var button: XCUIElement?
@@ -199,6 +361,46 @@ final class CaptureUITests: UITestCase {
         scrollTo(hint, maxSwipes: 12)
         XCTAssertTrue(hint.isHittable, "The hint about the missing mean is missing")
         XCTAssertGreaterThanOrEqual(hint.frame.minY, latest.frame.maxY - 1)
+        try openWeightHistory(fromEmptyReview: false)
+        let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Letzte Messung vom'")).firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["trend.firstWeight"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.Trend.weightChart].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Kennzahlen"].exists)
+        try Self.exportLayout(app, screen: "Erfassen › Gewicht › Einzelmessung")
+    }
+
+    func testWeightAndBodyFatKeepTheirOwnChartAndUnit() throws {
+        tab("Erfassen")
+        captureButton("Verlauf und Ziele").tap()
+        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout))
+        let weight = app.descendants(matching: .any)[AccessibilityID.Trend.weightRow].firstMatch
+        scrollTo(weight)
+        weight.tap()
+        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
+        let chart = app.descendants(matching: .any)[AccessibilityID.Trend.weightChart].firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(chart.label, "Gewicht")
+        let bodyFat = app.descendants(matching: .any)[AccessibilityID.Trend.bodyFatChart].firstMatch
+        scrollTo(bodyFat)
+        XCTAssertEqual(bodyFat.label, "Körperfett")
+        XCTAssertTrue((bodyFat.value as? String)?.contains("%") == true)
+        XCTAssertGreaterThan(bodyFat.frame.minY, chart.frame.maxY)
+        try AuditAllowlist.audit(app, screen: "Erfassen › Gewicht und Körperfett", for: [.textClipped])
+    }
+
+    private func openWeightHistory(fromEmptyReview: Bool) throws {
+        let link = app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.trendLink).firstMatch
+        scrollTo(link)
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout))
+        let weight = app.descendants(matching: .any)[AccessibilityID.Trend.weightRow].firstMatch
+        scrollTo(weight)
+        waitUntilScreenIsStable()
+        let screen = fromEmptyReview ? "Erfassen › Verlauf und Ziele" : "Erfassen › Verlauf und Ziele › Einzelmessung"
+        try Self.exportLayout(app, screen: screen)
+        weight.tap()
+        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
     }
 
     /// Decision LM1b and LM4b: a food with values per 100 g is created, chosen with a typed amount in grams, and its item is exact.

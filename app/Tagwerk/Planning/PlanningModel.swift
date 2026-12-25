@@ -77,12 +77,14 @@ struct DayPlan: Identifiable, Equatable {
     let recurring: [RecurringItem]
     /// The day as the AI planner sees it, built from the same numbers as `capacity` (design §8.2).
     var planInput: PlanInputDay? = nil
-    /// Open AI suggestions for this day (purple, dashed; mockup a).
+    /// Open AI suggestions for this day (blue, dashed; mockup a).
     var suggestions: [PlanSuggestion] = []
     /// The day lies before today.
     let isPast: Bool
     /// Travel time before events with a place, in time order (#168).
     var travel: [TravelSegment] = []
+    /// A calendar name only for rows that would otherwise appear identical.
+    var copySources: [String: String] = [:]
 }
 
 /// Planning changes made in the task editor; applied together with "Sichern" (design §13.4 C4, §13.8 G4).
@@ -1428,15 +1430,34 @@ final class PlanningModel {
     }
 
     /// Removes the mark of the event (or its series) and dissolves the preparation links to it.
-    func unmarkDeadline(_ event: CalendarEvent) async {
-        deadlineMarks.unmark(event)
+    func unmarkDeadline(_ event: CalendarEvent, undo: UndoCenter? = nil,
+                        onRestore: @escaping @MainActor () async -> Void = {}) async {
+        let removed = deadlineMarks.unmark(event)
+        offerMarkUndo(removed, undo: undo, onRestore: onRestore)
         await deadlinesChanged()
     }
 
     /// "Entfernen" on a mark whose event is gone.
-    func removeOrphanedMark(_ orphan: OrphanedMark) async {
-        deadlineMarks.unmark(key: orphan.eventKey)
+    func removeOrphanedMark(_ orphan: OrphanedMark, undo: UndoCenter? = nil) async {
+        let removed = deadlineMarks.unmark(key: orphan.eventKey)
+        offerMarkUndo(removed, undo: undo)
         await deadlinesChanged()
+    }
+
+    private func offerMarkUndo(_ removed: DeadlineMarkStore.RemovedMark?, undo: UndoCenter?,
+                               onRestore: @escaping @MainActor () async -> Void = {}) {
+        guard let removed, let undo else { return }
+        var notice = UndoCenter.Notice(title: removed.mark.title) { [self] in
+            deadlineMarks.restore(removed)
+            Task {
+                await self.deadlinesChanged()
+                await onRestore()
+            }
+        }
+        notice.caption = "Deadline-Markierung entfernt"
+        notice.actionHint = "Markierung und Zuordnungen wiederherstellen"
+        notice.symbol = "flag.slash"
+        undo.show(notice)
     }
 
     /// "übernehmen": the mark moves to the suggested event.
@@ -2104,19 +2125,18 @@ final class PlanningModel {
         calendarStore.eventCalendars().first { $0.id == id }?.title
     }
 
-    /// "überschneidet …" when a planned event overlaps others on its day, else "passt in die freie Zeit".
-    func fitText(start: Date, end: Date, excluding eventID: String?) -> String {
-        switch overlap(start: start, end: end, excluding: eventID) {
-        case .none: String(localized: "passt in die freie Zeit")
-        case .one(let title): String(localized: "überschneidet „\(title)“")
-        case .several(let count): String(localized: "überschneidet \(count) Termine")
-        }
-    }
-
     enum Overlap: Equatable {
         case none
         case one(String)
         case several(Int)
+
+        var fitText: String {
+            switch self {
+            case .none: String(localized: "passt in die freie Zeit")
+            case .one(let title): String(localized: "überschneidet „\(title)“")
+            case .several(let count): String(localized: "überschneidet \(count) Termine")
+            }
+        }
     }
 
     /// Timed events that overlap the given time, for "passt in die freie Zeit" or "überschneidet …".
@@ -2328,10 +2348,17 @@ final class PlanningModel {
         // Merging only affects the display; capacity above used every event (overlaps are unified).
         // Merged copies were removed in `markedEvents` (only after the user's answer, design §13.15 M1).
         let shown = dayEvents
+        let copies = calendarCopyIDs(in: shown)
+        var sources: [String: String] = [:]
+        if !copies.isEmpty {
+            let names = Dictionary(calendarStore.eventCalendars().map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+            for event in shown where copies.contains(event.id) { sources[event.id] = names[event.calendarID] }
+        }
         return DayPlan(day: day, capacity: capacity(input), capacityInput: input, deadlines: deadlines.filter { $0.day == day },
                        events: shown.filter { links[$0.id] == nil }, blocks: shown.filter { links[$0.id] != nil && !$0.isAllDay },
                        assigned: assignedSorted, openToday: openToday, links: links.filter { id, _ in linkedEvents.contains { $0.id == id } },
-                       isPastDue: pastDue, recurring: recurring, planInput: planInput, isPast: day < today, travel: travel)
+                       isPastDue: pastDue, recurring: recurring, planInput: planInput, isPast: day < today, travel: travel,
+                       copySources: sources)
     }
 
     /// Unlinked copies (same title and time in another calendar) of linked events: their time is already

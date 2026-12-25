@@ -8,13 +8,14 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
     /// The floating task panel must not bisect the selection button, the clock or a proposed task.
     private func positionPlannerCard(keeping action: XCUIElement) {
         if extraLaunchArguments.contains("accessibility5") {
-            clearHourLabels(keeping: action)
+            // The breakdown sits above the first action and needs the full viewport.
+            positionPlannerAction(action, nearBottom: true)
             return
         }
         let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
         let tick = app.staticTexts["08:00"].firstMatch
         guard panel.exists, tick.exists else { return }
-        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.segmentedControls.firstMatch.frame.maxY)
+        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
         for _ in 0..<6 {
             let frame = action.frame
             // Center the panel edge between the half-hour marker and the next tick.
@@ -27,35 +28,6 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             if abs(tick.frame.midY - previous) < 2 { break }
         }
         XCTAssertTrue(action.isHittable, "The planner action is not visible")
-    }
-
-    /// Place the last exposed hour above the panel. An eight-point gap left the next
-    /// hour straddling its bottom edge, so center the next tick behind the opaque panel.
-    private func clearHourLabels(keeping action: XCUIElement) {
-        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
-        guard panel.exists else { return }
-        let bounds = panel.frame
-        // The demo starts at 08:30. Read each nearby grid frame once, before scrolling.
-        var previous: CGRect?
-        var target: (hour: XCUIElement, delta: CGFloat)?
-        for time in ["08:00", "09:00", "10:00", "11:00", "12:00"] {
-            let hour = app.staticTexts[time].firstMatch
-            guard hour.exists else { continue }
-            let frame = hour.frame
-            if frame.intersects(bounds), let previous {
-                let spacing = frame.midY - previous.midY
-                target = (hour, bounds.midY - spacing - frame.midY)
-                break
-            }
-            previous = frame
-        }
-        guard let (hour, delta) = target else { return }
-        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.segmentedControls.firstMatch.frame.maxY)
-        guard action.frame.minY + delta > top + 8 else { return }
-        dragPageSlowly(by: delta)
-        waitUntilScreenIsStable()
-        XCTAssertLessThanOrEqual(hour.frame.maxY, bounds.minY, "The task panel covers the audited hour")
-        XCTAssertTrue(action.isHittable, "The planner action is no longer visible")
     }
 
     /// The audited screens, one closure per screen; `audit` names the screen.
@@ -98,7 +70,15 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         // Applying collapses the long preview. Return to the confirmation and its undo action.
         guard revealForTap(undoButton) else { return }
         if extraLaunchArguments.contains("accessibility5") {
-            clearHourLabels(keeping: undoButton)
+            // The confirmation and undo action belong together. Neither the
+            // calendar controls nor the fixed task panel may obscure them.
+            let applied = element(AccessibilityID.DayPlanner.applied)
+            positionPlannerCard(keeping: planButton)
+            let panel = app.buttons["planning.day.untimed"].firstMatch
+            XCTAssertGreaterThan(applied.frame.minY, app.buttons["Nächster Tag"].firstMatch.frame.maxY)
+            XCTAssertTrue(undoButton.isHittable)
+            XCTAssertGreaterThanOrEqual(undoButton.frame.minY, applied.frame.maxY)
+            XCTAssertLessThan(undoButton.frame.maxY, panel.frame.minY)
         } else {
             // Anchor the confirmation to the entire capacity card, independently of
             // all-day events and the number of rows between the card and the grid.
@@ -117,6 +97,15 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             XCTAssertTrue(undoButton.isHittable)
         }
         try audit("Planen › Tag, angewendet")
+        if extraLaunchArguments.contains("accessibility5") {
+            // At maximum size the confirmation and the next appointment need
+            // separate viewports. Inspect the time and title together.
+            let next = app.buttons[AccessibilityID.DayPlanner.nextEvent].firstMatch
+            guard revealForTap(next) else { return }
+            positionPlannerAction(next, nearBottom: true)
+            XCTAssertTrue(next.label.contains("Nächster Termin") && next.label.contains("9:00"), next.label)
+            try audit("Planen › Nächster Termin nach Übernahme")
+        }
     }
 }
 

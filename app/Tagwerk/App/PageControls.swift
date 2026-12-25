@@ -1,6 +1,27 @@
 import SwiftUI
 import TagwerkCore
 
+/// Give the period picker the whole first line when the arrows and a second date action crowd the title.
+struct PeriodHeader<Title: View, Controls: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder let title: () -> Title
+    @ViewBuilder let controls: () -> Controls
+
+    var body: some View {
+        let stacked = typeSize >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            title().frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                if stacked { Spacer(minLength: 0) }
+                controls()
+            }
+        }
+    }
+}
+
 /// Back and forward arrows as one glass capsule with 44-pt targets (mockups PK2, EK1).
 struct PageArrowCapsule: View {
     let backLabel: String
@@ -19,7 +40,9 @@ struct PageArrowCapsule: View {
 
     private func arrow(_ direction: PageSwipe, symbol: String, label: String) -> some View {
         Button { withAnimation(.snappy) { onStep(direction) } } label: {
-            Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44)
+            Image(systemName: symbol).font(.body.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.borderless)
         .contentShape(Rectangle())
@@ -53,23 +76,48 @@ struct PageTitleLabel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // The caption ("SA. 21. NOV. · KW 47") is wider than the space next to the arrows at the accessibility
-            // sizes, so it wraps there instead of being cut off; at the other sizes it stays on one line.
-            Text(caption)
+            periodCaption
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(isCurrent ? Color.accentColor : Color.secondaryText)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if titleScales {
+                    // Weekly review and capture can wrap below the caption.
+                    Text(title).font(titleFont)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+                } else {
+                    // The plan toolbar chooses a date that fits at its semantic font size.
+                    // Match PlanHeaderMetrics, including the navigation bar's upper size.
+                    WrappingTextLabel(text: title, style: .title3, compact: true, bold: true, lineLimit: 1)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .fixedSize()
+                }
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// At large sizes, wrap before the week as a whole, leaving no separator or week number on its own.
+    @ViewBuilder private var periodCaption: some View {
+        if typeSize.isAccessibilitySize, let separator = caption.range(of: " · ", options: .backwards) {
+            ViewThatFits(in: .horizontal) {
+                Text(caption).fixedSize()
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(String(caption[..<separator.lowerBound]))
+                    Text(String(caption[separator.upperBound...]))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(caption)
+        } else {
+            Text(caption)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
                 .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                // Like the caption, the title wraps at the accessibility sizes: "7.–13. Dez." in the weekly review stays truncated even at 80 %
-                // next to the arrows (frame 141 × 52 pt in AX5, collect runs of 2026-12-13). Below them it keeps one line that may shrink.
-                Text(title).font(titleFont)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                    .minimumScaleFactor(titleScales && !typeSize.isAccessibilitySize ? 0.8 : 1)
-                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
-                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
-            }
         }
     }
 }

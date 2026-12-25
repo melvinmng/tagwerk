@@ -27,15 +27,25 @@ struct DayOverrideSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Label(day.startDate(in: calendar).formatted(date: .complete, time: .omitted), systemImage: "calendar")
-                    .font(.headline)
-                Toggle("Freier Tag", isOn: $isOff)
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "calendar")
+                        .foregroundStyle(Color.accentColor)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: day.startDate(in: calendar).formatted(date: .complete, time: .omitted), style: .headline)
+                }
+                WrappingToggle("Freier Tag", isOn: $isOff)
                 if !isOff {
-                    DatePicker("Beginn", selection: $start, displayedComponents: .hourAndMinute)
-                    DatePicker("Ende", selection: $end, displayedComponents: .hourAndMinute)
+                    DayTimePickerRow(title: "Beginn", date: $start)
+                    DayTimePickerRow(title: "Ende", date: $end)
                     let duration = minutes(end) - minutes(start)
                     if duration > 0 {
-                        LabeledContent("Dauer", value: CapacityText.duration(duration))
+                        AdaptiveValueRow {
+                            WrappingTextLabel(text: String(localized: "Dauer"))
+                        } value: {
+                            WrappingTextLabel(text: CapacityText.duration(duration), color: UIColor(Color.secondaryText), compact: true)
+                        }
+                        .accessibilityElement(children: .combine)
                     } else {
                         Label("Das Ende muss nach dem Beginn liegen.", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.redText)
@@ -52,9 +62,9 @@ struct DayOverrideSheet: View {
             .navigationTitle("Arbeitszeit an diesem Tag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    SheetToolbarButton(.save) {
                         onSave(isOff ? .off : .hours(WorkHours(startMinutes: minutes(start), endMinutes: minutes(end))))
                         dismiss()
                     }
@@ -62,7 +72,7 @@ struct DayOverrideSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation(requiresFullHeight: true)
     }
 
     private func minutes(_ date: Date) -> Int {
@@ -94,11 +104,17 @@ struct BlockSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Text(task.title).font(.headline)
-                DatePicker("Beginn", selection: $start, displayedComponents: .hourAndMinute)
+                WrappingTextLabel(text: task.title, style: .headline)
+                DayTimePickerRow(title: "Beginn", date: $start)
                 EstimateField(minutes: $minutes)
                 let end = start.addingTimeInterval(TimeInterval(minutes ?? 60) * 60)
-                LabeledContent("Ende", value: end.formatted(date: .abbreviated, time: .shortened))
+                AdaptiveValueRow {
+                    WrappingTextLabel(text: String(localized: "Ende"))
+                } value: {
+                    WrappingTextLabel(text: end.formatted(date: .abbreviated, time: .shortened),
+                                      color: UIColor(Color.secondaryText), compact: true)
+                }
+                .accessibilityElement(children: .combine)
                 if minutes == nil {
                     Text("Ohne Angabe gelten 60 Minuten.").font(.footnote).foregroundStyle(.secondaryText)
                 }
@@ -107,7 +123,7 @@ struct BlockSheet: View {
             .navigationTitle("Zeitblock")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("In Kalender") {
                         onCreate(start, minutes ?? 60)
@@ -116,6 +132,23 @@ struct BlockSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
+    }
+}
+
+private struct DayTimePickerRow: View {
+    let title: LocalizedStringResource
+    @Binding var date: Date
+
+    var body: some View {
+        AdaptiveValueRow {
+            WrappingTextLabel(text: String(localized: title))
+                .accessibilityHidden(true)
+        } value: {
+            DatePicker(selection: $date, displayedComponents: .hourAndMinute) { Text(title) }
+                .labelsHidden()
+                .accessibilityLabel(Text(title))
+                .frame(minHeight: 44)
+        }
     }
 }

@@ -89,12 +89,16 @@ final class WaitingManageUITests: WaitingUITestCase {
         XCTAssertFalse(waitingToggle.exists, "A repeating task offers the mark in the editor")
     }
 
-    func testBulkWaitForSeveralTasks() {
+    func testBulkWaitForSeveralTasks() throws {
         openTasks()
         tapButton("Auswählen")
+        let summary = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
         // The task of the top section first: scrolling to the end of the list cannot go back up.
-        scrollClearOfTabBar(row("Bericht überarbeiten")).tap()
-        scrollClearOfTabBar(row("Einkaufen")).tap()
+        scrollClearOfTabBar(row("Bericht überarbeiten"), above: summary).tap()
+        eventually("The first task should be selected") { summary.label.hasPrefix("1 ausgewählt") }
+        scrollClearOfTabBar(row("Einkaufen"), above: summary).tap()
+        eventually("Both tasks should be selected before opening the menu") { summary.label.hasPrefix("2 ausgewählt") }
+        try Self.exportLayout(app, screen: "Aufgaben › Zwei Aufgaben vor Warte auf")
         tapButton("Aktionen")
         menuButton("Warte auf …").tap()
         tapButton(AccessibilityID.Waiting.sheetSave)
@@ -106,9 +110,9 @@ final class WaitingManageUITests: WaitingUITestCase {
     }
 
     private func selectedCount() -> Int? {
-        let texts = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "\\d+ ausgewählt.*"))
-        guard texts.firstMatch.waitForExistence(timeout: Self.timeout) else { return nil }
-        return Int(texts.firstMatch.label.prefix { $0.isNumber })
+        let summary = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
+        guard summary.waitForExistence(timeout: Self.timeout) else { return nil }
+        return Int(summary.label.prefix { $0.isNumber })
     }
 
     func testSelectAllSkipsCollapsedWaiting() {
@@ -131,6 +135,9 @@ final class WaitingManageUITests: WaitingUITestCase {
         openEditor(of: "Bericht überarbeiten")
         turnWaitingSwitchOn()
         positionWaitingEditorForAudit()
+        XCTAssertTrue(app.navigationBars["Aufgabe"].firstMatch.exists)
+        XCTAssertEqual(waitingToggle.label, "Wartet")
+        XCTAssertEqual(app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch.label, "Name")
         try audit("Aufgabe bearbeiten (Warte auf)")
     }
 
@@ -183,7 +190,14 @@ final class WaitingManageUITests: WaitingUITestCase {
     func testDetachedRowsAudit() throws {
         openTasks()
         expandWaiting()
-        dragUntilClearOfBars(detached("Steuerbescheid abwarten"), towardsTopWhileAbsent: false, what: "The detached reminder")
+        let reminder = detached("Steuerbescheid abwarten")
+        dragUntilClearOfBars(reminder, towardsTopWhileAbsent: false, what: "The detached reminder")
+        waitUntilScreenIsStable()
+        scrollPageClearOfBarEdges(keepingVisible: reminder)
+        XCTAssertTrue(isClearOfBars(reminder))
         try audit("Aufgaben")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(reminder), "The font change scrolled away from the detached reminder")
+        XCTAssertTrue(isClearOfBars(app.buttons[AccessibilityID.Waiting.removeDetached("Steuerbescheid abwarten")].firstMatch))
     }
 }

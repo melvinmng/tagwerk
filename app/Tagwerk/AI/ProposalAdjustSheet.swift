@@ -50,13 +50,15 @@ struct ProposalAdjustSheet: View {
                     editor.fields
                         .disabled(followUp.state == .sending)
                     Section {} footer: {
-                        Text("Geändert wird nur der Vorschlag. Ausgeführt wird erst, wenn du die Karte bestätigst.")
+                        WrappingTextLabel.footnote("Geändert wird nur der Vorschlag. Ausgeführt wird erst, wenn du die Karte bestätigst.")
                     }
                     if isMarked {
                         Section {
-                            Button("Zurück zum Vorschlag der KI", role: .destructive) {
+                            Button(role: .destructive) {
                                 assistant.resetAdjustment(call)
                                 dismiss()
+                            } label: {
+                                FormActionLabel("Zurück zum Vorschlag der KI", systemImage: "arrow.uturn.backward", destructive: true)
                             }
                             .disabled(followUp.state == .sending)
                         }
@@ -64,13 +66,15 @@ struct ProposalAdjustSheet: View {
                     followUpSection(editor)
                 }
             }
+            .listSectionSpacing(.compact)
             .scrollDismissesKeyboard(.interactively)
+            .opaqueNavigationBar()
             .navigationTitle("Vorschlag anpassen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") {
+                    SheetToolbarButton(.done) {
                         if let editor { assistant.adjust(call, arguments: editor.arguments(), mark: showsAnswer ? .byAssistant : .byUser) }
                         dismiss()
                     }
@@ -88,8 +92,7 @@ struct ProposalAdjustSheet: View {
             }
         }
         .undoCapsuleHost(.sheet)
-        .presentationDetents([.large])
-        .modifier(UITestAppearance())
+        .formSheetPresentation(requiresFullHeight: true)
     }
 
     // MARK: Follow-up
@@ -100,7 +103,7 @@ struct ProposalAdjustSheet: View {
             FollowUpBar(availability: availability, state: followUp.state, place: .chat,
                         quickReplies: CardReviser.quickReplies(for: call.name),
                         placeholder: "ChatGPT sagen, was anders sein soll …",
-                        footer: Text("Senden gibt diesen Vorschlag mit deinen Änderungen und deiner Nachricht an ChatGPT. Die anderen Karten bleiben, wie sie sind."),
+                        footer: "Senden gibt diesen Vorschlag mit deinen Änderungen und deiner Nachricht an ChatGPT. Die anderen Karten bleiben, wie sie sind.",
                         isFocused: $focused, sendIdentity: call.id, onSend: { send($0) },
                         onRetry: { send(followUp.lastMessage) }) {
                 if !followUp.reply.isEmpty || showsAnswer {
@@ -109,7 +112,9 @@ struct ProposalAdjustSheet: View {
                 }
             }
         } header: {
-            if availability != .hidden { Label("Mit ChatGPT besprechen", systemImage: "sparkles") }
+            if availability != .hidden {
+                AssistantDiscussionHeading()
+            }
         }
     }
 
@@ -166,3 +171,19 @@ struct ProposalAdjustSheet: View {
         return NSDictionary(dictionary: left).isEqual(to: right)
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+extension ProposalAdjustSheet {
+    /// A draft without a pending conversation. The form uses its real editor, while no tool can be confirmed or sent.
+    static func layoutDraft(assistant: AssistantModel, name: String, arguments: String) -> Self {
+        let call = ToolCall(id: "layout", name: name, arguments: Data(arguments.utf8))
+        var context = assistant.proposalEditorContext()
+        context.gitHubDirectory = { nil }
+        context.assignment = { _ in ProposalAssignment(repository: "sample/app", current: ["reviewer"]) }
+        context.shoppingItemName = { _ in "Organic whole grain rice" }
+        var sheet = Self(assistant: assistant, call: call)
+        sheet._editor = State(initialValue: ProposalEditors.make(for: call, context: context))
+        return sheet
+    }
+}
+#endif

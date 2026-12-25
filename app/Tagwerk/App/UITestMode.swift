@@ -81,6 +81,12 @@ enum UITestMode {
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
 
+    /// A week with one completed task and Health steps but no food, drinks or workouts.
+    static var isSparseLogRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestSparseLog") }
+
+    /// Show the ready preview without starting a real sensor or microphone.
+    static var isChallengeReady: Bool { isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestChallengeReady") }
+
     /// Whether the daily advice stays on in this UI test run (`-TagwerkUITestAdvice`).
     static var isAdviceRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(adviceArgument) }
 
@@ -206,6 +212,7 @@ enum UITestMode {
     }
     #else
     static var isActive: Bool { false }
+    static var isChallengeReady: Bool { false }
     static var isAdviceRequested: Bool { false }
     static var isReadingPlanRequested: Bool { false }
     static var isFriendsRequested: Bool { false }
@@ -272,11 +279,15 @@ enum UITestMode {
 
 /// Applies the text size and color scheme of the UI test mode; changes nothing without those launch arguments.
 struct UITestAppearance: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .transformEnvironment(\.dynamicTypeSize) { size in
-                if let forced = UITestMode.dynamicTypeSize { size = forced }
-            }
-            .preferredColorScheme(UITestMode.colorScheme)
+    @ViewBuilder func body(content: Content) -> some View {
+        let sized = content.transformEnvironment(\.dynamicTypeSize) { size in
+            if let forced = UITestMode.dynamicTypeSize { size = forced }
+        }
+        // A nil preference on a cover would clear the screen's own scheme, e.g. the night background of an alarm.
+        if let scheme = UITestMode.colorScheme {
+            sized.preferredColorScheme(scheme)
+        } else {
+            sized
+        }
     }
 }

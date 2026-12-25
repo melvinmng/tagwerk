@@ -38,6 +38,8 @@ targets:
     sources:
       - Tagwerk
       - Design/Colors.xcassets
+      # The simulator can exercise the extension's real form without reading an extension context.
+      - path: TagwerkShare/ShareView.swift
     dependencies:
       - package: TagwerkCore
       - package: SecureStore
@@ -94,6 +96,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TAGWERK_BUNDLE_ID)
+        "EXCLUDED_SOURCE_FILE_NAMES[sdk=iphoneos*]": "$(inherited) ShareView.swift"
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -102,6 +105,8 @@ targets:
     platform: iOS
     sources:
       - TagwerkWidget
+      - Design/Colors.xcassets
+      - path: Tagwerk/Common/TextTones.swift
       - path: Tagwerk/App/Color+Hex.swift
       - path: Tagwerk/Focus/Shared/FocusActivityAttributes.swift
       - path: Tagwerk/Focus/Shared/FocusActivityIntents.swift
@@ -130,6 +135,8 @@ targets:
       - TagwerkShare
       - Design/Colors.xcassets
       - path: Tagwerk/Common/TextTones.swift
+      - path: Tagwerk/Common/WrappingFieldPrompt.swift
+      - path: Tagwerk/Common/WrappingTextLabel.swift
     dependencies:
       - package: TagwerkCore
     entitlements:
@@ -165,6 +172,8 @@ targets:
       - TagwerkTests
       # The rule that confirms audit findings is plain Swift of the UI test target; its unit test runs here, without a simulator app launch.
       - path: TagwerkUITests/AuditConfirmation.swift
+      # The retry partition must preserve every requested accessibility check.
+      - path: TagwerkUITests/AuditRetry.swift
       # Same for the geometry rule that ignores contrast findings of content under a system bar.
       - path: TagwerkUITests/SystemBarOverlap.swift
       # And the collection of confirmed audit findings that a UI test reports when it ends.
@@ -183,6 +192,7 @@ targets:
     sources:
       - TagwerkUITests
       - path: Tagwerk/Common/AccessibilityID.swift
+      - path: Tagwerk/Settings/SettingsDestination.swift
     dependencies:
       - target: Tagwerk
     settings:

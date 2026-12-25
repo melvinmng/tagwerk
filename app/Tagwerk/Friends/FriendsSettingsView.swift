@@ -43,15 +43,14 @@ struct FriendsSettingsView: View {
             } header: {
                 Text("Kreise").foregroundStyle(.secondaryText)
             } footer: {
-                Text("So lange hält ein Treffen oder Telefonat die Person ruhig. Eine Nachricht hält ein Viertel davon. Für einzelne Personen lässt sich ein eigener Rhythmus einstellen.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Nach einem Treffen oder Telefonat erinnert dich Tagwerk nach dem gewählten Zeitraum erneut. Für Nachrichten gilt ein Viertel dieser Zeit. Du kannst den Abstand für jede Person einzeln ändern.")
             }
             Section {
-                Toggle("Vorschlag im Tagesstart", isOn: $settings.friendMorningSuggestionEnabled)
+                WrappingToggle("Vorschlag im Tagesstart", isOn: $settings.friendMorningSuggestionEnabled)
                     .accessibilityIdentifier(AccessibilityID.Friends.settingsMorning)
-                Toggle("In der Abendroutine fragen", isOn: $settings.friendEveningQuestionEnabled)
+                WrappingToggle("In der Abendroutine fragen", isOn: $settings.friendEveningQuestionEnabled)
                     .accessibilityIdentifier(AccessibilityID.Friends.settingsEvening)
-                Toggle("Vorschläge aus dem Kalender", isOn: $settings.friendCalendarSuggestionsEnabled)
+                WrappingToggle("Vorschläge aus dem Kalender", isOn: $settings.friendCalendarSuggestionsEnabled)
                     .accessibilityIdentifier(AccessibilityID.Friends.settingsCalendar)
             } footer: {
                 Text("Freunde, Verlauf und Notizen bleiben auf diesem iPhone und in deiner Sicherung. Die KI-Funktionen sehen sie nicht.")
@@ -59,7 +58,7 @@ struct FriendsSettingsView: View {
             }
             Section {
                 Button(role: .destructive) { asksToDeleteAll = true } label: {
-                    Label("Alle Freunde löschen", systemImage: "trash").foregroundStyle(.redText)
+                    FormActionLabel("Alle Freunde löschen", systemImage: "trash", destructive: true)
                 }
                 .disabled(friends.isEmpty)
                 .accessibilityIdentifier(AccessibilityID.Friends.settingsDeleteAll)
@@ -67,8 +66,9 @@ struct FriendsSettingsView: View {
         }
         .navigationTitle("Freunde")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .confirmationDialog("Alle Freunde löschen?", isPresented: $asksToDeleteAll, titleVisibility: .visible) {
-            Button("Alle löschen", role: .destructive) { store.deleteAll() }
+            Button("Alle löschen", role: .destructive) { store.deleteAll(undo: environment.undo) }
                 .accessibilityIdentifier(AccessibilityID.Friends.settingsDeleteAllConfirm)
             Button("Abbrechen", role: .cancel) {}
         } message: {
@@ -81,16 +81,16 @@ struct FriendsSettingsView: View {
     }
 
     @ViewBuilder private func circleRow(_ circle: FriendCircle, days: Binding<Int>, count: Int) -> some View {
-        Picker(selection: days) {
-            ForEach(Self.choices(including: days.wrappedValue), id: \.self) { value in
-                Text(FriendText.intervalText(days: value)).tag(value)
-            }
-        } label: {
-            Text(Self.circleTitle(circle, count: count))
-        }
+        FormChoiceRow(verbatim: Self.circleTitle(circle, count: count), selection: days,
+                      options: Self.choices(including: days.wrappedValue), name: FriendText.intervalText(days:))
         .accessibilityIdentifier(AccessibilityID.Friends.settingsCircle(circle.rawValue))
         let interval = FriendLamp.restDays(kind: .wrote, rhythmDays: days.wrappedValue)
-        LabeledContent("Nachricht", value: FriendText.intervalText(days: interval))
-            .font(.subheadline).foregroundStyle(.secondaryText)
+        AdaptiveValueRow {
+            WrappingTextLabel(text: String(localized: "Nachricht"), style: .subheadline, color: UIColor(Color.secondaryText))
+        } value: {
+            WrappingTextLabel(text: FriendText.intervalText(days: interval), style: .subheadline, color: UIColor(Color.secondaryText),
+                              compact: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

@@ -6,7 +6,7 @@ import UIKit
 /// Measures the text tones of strand K (plan g3-system-anbindungen) with the WCAG formula on the app's backgrounds, cards and tinted cards.
 /// The values are a calculation; the accessibility audit of the UI tests decides (see the plan, task K5).
 struct TextTonesTests {
-    private static let toneNames = ["TextSecondary", "TextGridTime", "TextRed", "TextOrange", "TextPurple", "TextGreen", "TextProbe", "ProbeDraft", "AccentColor"]
+    private static let toneNames = ["TextSecondary", "TextGridTime", "TextRed", "TextOrange", "AssistantAccent", "TextGreen", "TextProbe", "ProbeDraft", "AccentColor"]
     private static let appearances: [UIUserInterfaceStyle] = [.light, .dark]
 
     private static func traits(_ style: UIUserInterfaceStyle) -> UITraitCollection { UITraitCollection(userInterfaceStyle: style) }
@@ -25,6 +25,21 @@ struct TextTonesTests {
         ContrastMath.ratio(over(try tone(name, style), background), background)
     }
 
+    @Test func alarmTextStaysLegibleAcrossTheNightGradient() {
+        let gold = UIColor(Daylight.gold)
+        #expect(ContrastMath.ratio(UIColor(Daylight.ink), gold) >= 4.5)
+        for stop in Daylight.nightStops {
+            let surface = UIColor(stop)
+            let control = Self.over(UIColor(Daylight.nightControl), surface)
+            #expect(ContrastMath.ratio(gold, control) >= 4.5)
+            #expect(ContrastMath.ratio(UIColor(Daylight.emergency), control) >= 4.5)
+            #expect(ContrastMath.ratio(UIColor.white, surface) >= 7)
+            #expect(ContrastMath.ratio(UIColor.white, control) >= 7)
+            #expect(ContrastMath.ratio(UIColor(Daylight.nightHint), control) >= 7)
+            #expect(ContrastMath.ratio(UIColor(Daylight.ink), UIColor(Daylight.answerSurface)) >= 7)
+        }
+    }
+
     @Test func allAssets_resolveInBothAppearances() {
         for name in Self.toneNames {
             for style in Self.appearances {
@@ -38,7 +53,7 @@ struct TextTonesTests {
         #expect(Color.gridTimeText == Color("TextGridTime"))
         #expect(Color.redText == Color("TextRed"))
         #expect(Color.orangeText == Color("TextOrange"))
-        #expect(Color.purpleText == Color("TextPurple"))
+        #expect(Color.assistantAccent == Color("AssistantAccent"))
         #expect(Color.greenText == Color("TextGreen"))
         #expect(Color.probeText == Color("TextProbe"))
     }
@@ -72,7 +87,7 @@ struct TextTonesTests {
     @Test(arguments: [UIUserInterfaceStyle.light, .dark])
     func colouredText_onCardAndOnItsTint_isAtLeast4_5(style: UIUserInterfaceStyle) throws {
         let pairs: [(tone: String, system: UIColor)] = [
-            ("TextRed", .systemRed), ("TextOrange", .systemOrange), ("TextPurple", .systemPurple), ("TextGreen", .systemGreen),
+            ("TextRed", .systemRed), ("TextOrange", .systemOrange), ("TextGreen", .systemGreen),
         ]
         let card = Self.system(.secondarySystemGroupedBackground, style)
         let background = Self.system(.systemBackground, style)
@@ -81,6 +96,17 @@ struct TextTonesTests {
             for surface in [card, background, tint] {
                 let ratio = try Self.ratio(pair.tone, over: surface, style)
                 #expect(ratio >= 4.5, "\(pair.tone) in style \(style.rawValue): \(ratio)")
+            }
+        }
+    }
+
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func assistantInk_onCardsAndReplyChips_isAtLeast4_5(style: UIUserInterfaceStyle) throws {
+        let ink = try Self.tone("AssistantAccent", style)
+        for surface in [UIColor.systemBackground, .systemGroupedBackground, .secondarySystemGroupedBackground] {
+            for opacity: CGFloat in [0, 0.08, 0.12, 0.15] {
+                let fill = Self.over(ink.withAlphaComponent(opacity), Self.system(surface, style))
+                #expect(ContrastMath.ratio(ink, fill) >= 4.5, "Assistant ink on \(surface) at \(opacity)")
             }
         }
     }
@@ -109,6 +135,18 @@ struct TextTonesTests {
     }
 
     // MARK: Accent colour (KO4a)
+
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func formTitlesStayLegibleOnActionFills(style: UIUserInterfaceStyle) throws {
+        for level in [UIUserInterfaceLevel.base, .elevated] {
+            let traits = Self.traits(style).modifyingTraits { $0.userInterfaceLevel = level }
+            let text = UIColor.systemBackground.resolvedColor(with: traits)
+            for name in ["AccentColor", "AssistantAccent", "TextRed"] {
+                let ratio = ContrastMath.ratio(text, try Self.tone(name, style))
+                #expect(ratio >= 4.5, "\(name), \(style.rawValue), \(level.rawValue): \(ratio)")
+            }
+        }
+    }
 
     @Test func accentColor_whiteOnFill_isAtLeast4_5InTheLightAppearance() throws {
         let accent = try Self.tone("AccentColor", .light)

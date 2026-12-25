@@ -133,14 +133,15 @@ struct IssueTargetSheet: View {
                                          isEnabled: model.repository != nil, showsDefaultMe: !model.assigneesChosen)
                 } footer: {
                     Text("Ohne Projekt erscheint das Issue nicht in deinen Aufgaben.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Ziel wählen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
+                    SheetToolbarButton(.apply) {
                         if let result = model.result { onApply(result.repository, result.projectIDs, result.assignees) }
                         dismiss()
                     }

@@ -13,19 +13,81 @@ struct MonthPagePreview: View {
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 4) {
-            ForEach(DateText.shortStandaloneWeekdaySymbols(calendar: model.calendar), id: \.self) {
-                Text($0).font(.caption2).foregroundStyle(.secondaryText)
-            }
+            MonthWeekdayLabels(calendar: model.calendar)
             ForEach(PlanningModel.monthGridDays(anchor: anchor, calendar: model.calendar), id: \.self) { day in
-                Text("\(day.day)")
-                    .font(.callout.weight(day == model.today ? .bold : .regular))
-                    .foregroundStyle(day.month == anchor.month ? Color.primary : Color.secondaryText)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(day == model.today ? Color.accentColor : .clear, lineWidth: 2))
-                    .opacity(day.month == anchor.month ? 1 : 0.45)
+                MonthDateCell(day: day, inMonth: day.month == anchor.month, today: day == model.today)
             }
         }
         .padding(.horizontal)
         .accessibilityHidden(true)
+    }
+}
+
+/// Reserve identical space while paging. Marks and capacity occupy separate rows even in narrow columns.
+struct MonthDateCell: View {
+    let day: PlanDay
+    let inMonth: Bool
+    let today: Bool
+    var selected = false
+    var plan: DayPlan?
+
+    var body: some View {
+        let hasDeadline = plan?.deadlines.isEmpty == false
+        VStack(spacing: 2) {
+            Text("\(day.day)")
+                .font(.callout.weight(today || selected ? .bold : .regular))
+                .monospacedDigit()
+                // Seven fixed columns must leave a gap between adjacent two-digit dates.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 3)
+                .foregroundStyle(inMonth ? Color.primary : Color.secondaryText)
+            VStack(spacing: 2) {
+                if let plan {
+                    HStack(spacing: 3) {
+                        if hasDeadline { Image(systemName: "flag.fill").foregroundStyle(.redText) }
+                        if !plan.suggestions.isEmpty {
+                            Image(systemName: suggestionSymbol(plan)).foregroundStyle(.assistantAccent)
+                        }
+                    }
+                    .font(.system(size: 10, weight: .semibold))
+                    .frame(height: 11)
+                    if plan.capacity.plannedMinutes > 0 {
+                        CapacityBar(capacity: plan.capacity).frame(maxWidth: 26)
+                    }
+                }
+            }
+            .frame(height: 19, alignment: .top)
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .contentShape(Rectangle())
+        .background(selected ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            if today { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 2) }
+        }
+    }
+
+    private func suggestionSymbol(_ plan: DayPlan) -> String {
+        if plan.suggestions.contains(where: { $0.kind == .dayChange }) { return "clock.badge" }
+        if plan.suggestions.contains(where: { $0.kind == .move }) { return "arrow.uturn.right" }
+        return "sparkles"
+    }
+}
+
+struct MonthWeekdayLabels: View {
+    let calendar: Calendar
+
+    var body: some View {
+        let short = DateText.shortStandaloneWeekdaySymbols(calendar: calendar)
+        let full = DateText.fullWeekdaySymbols(calendar: calendar)
+        ForEach(short.indices, id: \.self) { index in
+            Text(short[index].trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+                .font(.caption.weight(.medium)).foregroundStyle(.secondaryText)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.horizontal, 2)
+                .accessibilityLabel(full[index])
+        }
     }
 }

@@ -2,38 +2,30 @@ import SwiftUI
 import TagwerkCore
 
 /// "Verlauf und Ziele" (decision OR1a): the intake charts per period, the means of protein, fibre and water against the goals, and
-/// the way to the weight. `planning` is the place for the entries of the goal planning (strand G): they come below the weight, so this
-/// page needs no change when they arrive.
+/// the link to the weight history. The goal planning entries follow the summaries.
 struct TrendView<Planning: View>: View {
     @State var model: TrendModel
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ViewBuilder var planning: () -> Planning
 
     var body: some View {
         List {
             Section {
-                Picker("Zeitraum", selection: Binding(get: { model.period }, set: { period in Task { await model.select(period) } })) {
-                    Text("Woche").tag(TrendPeriod.week)
-                    Text("Monat").tag(TrendPeriod.month)
-                    Text("Jahr").tag(TrendPeriod.year)
+                AdaptiveSegments(title: "Zeitraum",
+                                 selection: Binding(get: { model.period }, set: { period in Task { await model.select(period) } }),
+                                 options: TrendPeriod.allCases) {
+                    switch $0 {
+                    case .week: Text("Woche")
+                    case .month: Text("Monat")
+                    case .year: Text("Jahr")
+                    }
                 }
-                .pickerStyle(.segmented)
                 .accessibilityIdentifier(AccessibilityID.Trend.period)
-            }
-            Section {
+                .listRowSeparator(.hidden, edges: .bottom)
                 intakeHead
                 IntakeChart(buckets: model.buckets, period: model.period, calendar: model.calendar, summary: model.intakeSummary)
             } footer: {
-                Text("Mittel über die Tage mit Einträgen. Tage ohne Einträge sind Lücken, nicht null. Das Budget ist das Tagesbudget des jeweiligen Tages.")
-            }
-            Section {
-                meanRow("Eiweiß", value: model.means.protein.map { IntakeFormat.grams($0, estimated: true) },
-                        goal: model.plan.proteinGrams.map { IntakeFormat.grams(Double($0), estimated: false) })
-                meanRow("Ballaststoffe", value: model.means.fiber.map { IntakeFormat.grams($0, estimated: true) },
-                        goal: model.plan.fiberGrams.map { IntakeFormat.grams(Double($0), estimated: false) })
-                meanRow("Wasser", value: model.means.water.map { IntakeFormat.liters(Int($0.rounded())) },
-                        goal: IntakeFormat.liters(model.plan.waterMilliliters))
-            } header: {
-                Text("Tagesmittel")
+                WrappingTextLabel.footnote("Mittel über die Tage mit Einträgen. Tage ohne Einträge sind Lücken, nicht null. Das Budget ist das Tagesbudget des jeweiligen Tages.")
             }
             Section {
                 NavigationLink {
@@ -43,8 +35,19 @@ struct TrendView<Planning: View>: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.Trend.weightRow)
             }
+            Section {
+                meanRow("Eiweiß", value: model.means.protein.map { IntakeFormat.grams($0, estimated: true) },
+                        goal: model.plan.proteinGrams.map { IntakeFormat.grams(Double($0), estimated: false) })
+                meanRow("Ballaststoffe", value: model.means.fiber.map { IntakeFormat.grams($0, estimated: true) },
+                        goal: model.plan.fiberGrams.map { IntakeFormat.grams(Double($0), estimated: false) })
+                meanRow("Wasser", value: model.means.water.map { IntakeFormat.liters(Int($0.rounded())) },
+                        goal: IntakeFormat.liters(model.plan.waterMilliliters))
+            } header: {
+                Text("Tagesmittel").foregroundStyle(.secondaryText)
+            }
             planning()
         }
+        .opaqueNavigationBar()
         .navigationTitle("Verlauf und Ziele")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.reload() }
@@ -65,11 +68,14 @@ struct TrendView<Planning: View>: View {
         }
     }
 
-    private func meanRow(_ title: LocalizedStringKey, value: String?, goal: String?) -> some View {
-        LabeledContent {
-            Text(Self.meanText(value: value, goal: goal)).monospacedDigit()
-        } label: {
-            Text(title)
+    private func meanRow(_ title: LocalizedStringResource, value: String?, goal: String?) -> some View {
+        AdaptiveValueRow {
+            WrappingTextLabel(text: String(localized: title))
+        } value: {
+            Text(Self.meanText(value: value, goal: goal))
+                .font(.subheadline.weight(.medium))
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -82,22 +88,35 @@ struct TrendView<Planning: View>: View {
     }
 
     private var weightRow: some View {
-        HStack {
-            Label("Gewicht", systemImage: "scalemass")
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                if let mean = model.summary.mean {
-                    Text(WeightFormat.kilograms(mean)).monospacedDigit()
-                } else if let latest = model.summary.latest {
-                    Text(WeightFormat.kilograms(latest.kilograms)).monospacedDigit()
-                } else {
-                    Text("–").foregroundStyle(.secondaryText)
+        AdaptiveValueRow {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "scalemass")
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    WrappingTextLabel(text: String(localized: "Gewicht"), style: .headline)
+                    if model.summary.mean != nil {
+                        WrappingTextLabel.footnote("7-Tage-Mittel · heute")
+                    } else if let latest = model.summary.latest {
+                        WrappingTextLabel(text: DateText.numericDate(latest.day, calendar: model.calendar), style: .footnote,
+                                          color: UIColor(Color.secondaryText))
+                    } else {
+                        WrappingTextLabel.footnote("Noch keine Messung.")
+                    }
+                }
+            }
+        } value: {
+            VStack(alignment: typeSize >= .xxLarge ? .leading : .trailing, spacing: 2) {
+                if let kg = model.summary.mean ?? model.summary.latest?.kilograms {
+                    Text(WeightFormat.kilograms(kg)).font(.headline).monospacedDigit()
                 }
                 if let trend = model.summary.trendPerWeek {
                     Text(WeightFormat.changePerWeek(trend)).font(.caption).foregroundStyle(.secondaryText).monospacedDigit()
                 }
             }
         }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 

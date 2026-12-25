@@ -8,6 +8,7 @@ import TagwerkCore
 // MARK: Summary
 
 struct ProbeSummarySection: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let impact: ProbeImpact
     /// The days the draft touches.
     let days: [ProbeImpact.Day]
@@ -17,28 +18,34 @@ struct ProbeSummarySection: View {
     }
 
     var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let parts = isDayOffOnly ? [String(localized: "Kein Arbeitstag")]
+            : stacked ? EventProbeText.summaryParts(impact) : [EventProbeText.summary(impact)]
         Section {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                if impact.hasConsequences {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orangeText).accessibilityHidden(true)
-                } else if isDayOffOnly {
-                    Image(systemName: "info.circle.fill").foregroundStyle(Color.secondaryText).accessibilityHidden(true)
-                } else {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.greenText).accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    WrappingTextLabel(text: headline, style: .headline, identifier: AccessibilityID.EventProbe.summary)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: impact.hasConsequences ? "exclamationmark.triangle.fill"
+                          : isDayOffOnly ? "info.circle.fill" : "checkmark.circle.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 22, height: 22)
+                        .padding(.top, stacked ? 8 : 0)
+                        .foregroundStyle(impact.hasConsequences ? Color.orangeText : isDayOffOnly ? Color.secondaryText : Color.greenText)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: parts.first ?? "", style: .headline, identifier: AccessibilityID.EventProbe.summary)
                         .accessibilityAddTraits(.isHeader)
-                    if let detail {
-                        WrappingTextLabel(text: detail, style: .subheadline)
+                }
+                if stacked {
+                    ForEach(Array(parts.dropFirst().enumerated()), id: \.offset) { _, consequence in
+                        WrappingTextLabel(text: consequence, style: .subheadline)
                     }
+                }
+                if let detail {
+                    WrappingTextLabel(text: detail, style: .subheadline)
+                        .padding(.leading, stacked ? 0 : 32)
                 }
             }
         }
-    }
-
-    private var headline: String {
-        isDayOffOnly ? String(localized: "Kein Arbeitstag") : EventProbeText.summary(impact)
     }
 
     private var detail: String? {
@@ -150,7 +157,7 @@ struct ProbeDeadlinesSection: View {
                 ForEach(impact.deadlineRisks, id: \.deadline.id) { risk in
                     RiskRow(risk: risk, calendar: calendar)
                 }
-                Text(EventProbeText.deadlineHelp).font(.footnote).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: EventProbeText.deadlineHelp, style: .footnote, color: UIColor(Color.secondaryText))
             } header: {
                 Text("Gefährdete Fristen · \(impact.deadlineRisks.count)")
                     .foregroundStyle(Color.primary)
@@ -175,7 +182,7 @@ struct ProbeDeadlinesSection: View {
                     .accessibilityElement(children: .combine)
                 }
             } header: {
-                Text("War schon gefährdet")
+                Text("War schon gefährdet").foregroundStyle(.secondaryText)
             }
         }
     }

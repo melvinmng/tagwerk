@@ -6,10 +6,7 @@ import TagwerkCore
 /// same on every sheet, so the consent covers it and nobody has to agree again.
 struct ConsentFollowUpPoint: View {
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "arrow.turn.down.right").foregroundStyle(.tint).frame(width: 24).accessibilityHidden(true)
-            Text("Wenn du zu einem Vorschlag etwas zurückschreibst, sendet Tagwerk dieselben Angaben noch einmal, dazu den Vorschlag mit deinen Änderungen und deine Nachricht.")
-        }
+        DisclosurePoint("arrow.turn.down.right", "Wenn du zu einem Vorschlag etwas zurückschreibst, sendet Tagwerk dieselben Angaben noch einmal, dazu den Vorschlag mit deinen Änderungen und deine Nachricht.")
     }
 
     /// The sentence in a given language, for tests and for a card read aloud.

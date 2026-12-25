@@ -50,13 +50,14 @@ struct EntrySheet: View {
             })
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .opaqueNavigationBar()
+            .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
         }
         // "Erledigt" for the linked task leaves the sheet open: the capsule with "Rückgängig" belongs inside it.
         .undoCapsuleHost(.sheet)
         // Unsaved changes of the page "Erinnerungen" would be lost or written without the question for a series.
         .interactiveDismissDisabled(eventReminders?.hasChanges == true)
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     /// The entry as the model shows it now (times change while the sheet is open).
@@ -85,32 +86,35 @@ struct EntrySheet: View {
         let isBlock = taskID != nil && model.canEditAsBlock(event)
         let deadline = model.importantDeadline(for: event)
         Section {
-            Text((deadline != nil ? "⚑ " : "") + event.title).font(.headline)
-            Text(timeText(event) + (deadline.map { " · " + DeadlineText(calendar: model.calendar).relative($0.day, today: model.today) } ?? ""))
-                .foregroundStyle(.secondaryText)
+            let relative = deadline.map { DeadlineText(calendar: model.calendar).relative($0.day, today: model.today) }
+            eventHeader(event, deadline: relative)
             if let calendar = model.calendarTitle(event.calendarID) {
-                LabeledContent("Kalender", value: calendar + (event.isEditable ? "" : " 🔒"))
+                eventAttribute("Kalender", value: calendar, locked: !event.isEditable)
             }
-            if event.isRecurring { Label("Wiederholt sich", systemImage: "arrow.trianglehead.2.clockwise").foregroundStyle(.secondaryText) }
-            if let location = event.location, !location.isEmpty { LabeledContent("Ort", value: location) }
+            if event.isRecurring {
+                Label("Wiederholt sich", systemImage: "arrow.trianglehead.2.clockwise").foregroundStyle(.secondaryText)
+            }
+            if let location = event.location, !location.isEmpty {
+                eventAttribute("Ort", value: location)
+            }
             TravelInfoRow(event: event, model: model)
             if let notes = event.notes, !notes.isEmpty, !CalendarBlockRules.isBlockNote(notes) {
-                Text(notes).font(.subheadline).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: notes, style: .subheadline, color: UIColor(Color.secondaryText))
             }
         }
 
         if !event.isAllDay {
             Section {
-                stepRow(String(localized: "Beginn"), value: event.start.formatted(date: .omitted, time: .shortened), enabled: model.canDrag(event)) { step in
+                stepRow(.start, value: EventProbeText.clock(event.start, calendar: model.calendar), enabled: model.canDrag(event)) { step in
                     let range = minutesRange(event)
                     change(event, to: (range.lowerBound + step)..<(range.upperBound + step))
                 }
-                stepRow(String(localized: "Dauer"), value: CapacityText.duration(minutesRange(event).count), enabled: model.canDrag(event)) { step in
+                stepRow(.duration, value: CapacityText.duration(minutesRange(event).count), enabled: model.canDrag(event)) { step in
                     let range = minutesRange(event)
                     change(event, to: range.lowerBound..<max(range.lowerBound + 15, range.upperBound + step))
                 }
             } footer: {
-                if let reason = lockReason(event) { Text(reason) }
+                if let reason = lockReason(event) { Text(reason).foregroundStyle(.secondaryText) }
             }
         }
 
@@ -124,13 +128,14 @@ struct EntrySheet: View {
         }
 
         Section {
-            Picker("Zählt als", selection: Binding(get: { event.isBusy }, set: { busy in setAvailability(event, free: !busy) })) {
-                Text("Belegt").tag(true)
-                Text("Frei").tag(false)
+            AdaptiveSegments(title: "Zählt als",
+                             selection: Binding(get: { event.isBusy }, set: { busy in setAvailability(event, free: !busy) }),
+                             options: [true, false]) {
+                $0 ? Text("Belegt") : Text("Frei")
             }
-            .pickerStyle(.segmented)
         } footer: {
             Text("„Frei“ gilt nur in Tagwerk: Der Termin bleibt im Kalender, zählt aber nicht zur belegten Zeit.")
+                .foregroundStyle(.secondaryText)
         }
 
         deadlineSection(event)
@@ -143,9 +148,9 @@ struct EntrySheet: View {
             preparationTargetSection(event)
         }
 
-        Section("Aufgabe") {
+        Section {
             if let task = model.linkedTask(eventID: event.id) {
-                LabeledContent(task.title, value: originText(event))
+                LabeledContent(task.title) { Text(verbatim: originText(event)).foregroundStyle(.secondaryText) }
                 if let progress = model.sessionProgress[task.id] {
                     // Mockup FS1: planned time against the effort.
                     Text("\(CapacityText.duration(progress.blocked)) von \(CapacityText.duration(progress.estimate)) eingeplant")
@@ -162,6 +167,8 @@ struct EntrySheet: View {
             } else {
                 NavigationLink("Mit Aufgabe verknüpfen …") { TaskLinkPicker(model: model, eventID: event.id) { dismiss() } }
             }
+        } header: {
+            Text("Aufgabe").foregroundStyle(.secondaryText)
         }
 
         if !event.mergedCalendarIDs.isEmpty {
@@ -171,9 +178,10 @@ struct EntrySheet: View {
                     dismiss()
                 }
             } header: {
-                Text("In \(event.mergedCalendarIDs.count + 1) Kalendern")
+                Text("In \(event.mergedCalendarIDs.count + 1) Kalendern").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Zusammengefasst auf deinen Wunsch; gezeigt wird die Kopie mit den meisten Angaben.")
+                    .foregroundStyle(.secondaryText)
             }
         }
 
@@ -274,12 +282,21 @@ struct EntrySheet: View {
     /// "Erinnerungen" with the short form of the alarms; opens the page in the navigation stack of the sheet.
     private func eventRemindersRow(_ reminders: EventReminderModel) -> some View {
         Button { showingReminders = true } label: {
-            LabeledContent("Erinnerungen") {
-                HStack(spacing: 4) {
-                    Text(reminders.rowSummary(calendar: model.calendar))
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            AdaptiveValueRow {
+                WrappingTextLabel(text: String(localized: "Erinnerungen"))
+            } value: {
+                HStack(spacing: 8) {
+                    WrappingTextLabel(text: reminders.rowSummary(calendar: model.calendar),
+                                      color: UIColor(Color.secondaryText), compact: true)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityHidden(true)
                 }
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .foregroundStyle(.primary)
         // One element for VoiceOver: "Erinnerungen, 15 Minuten vorher + 1 weitere, Taste".
@@ -340,14 +357,15 @@ struct EntrySheet: View {
                 .tint(.red)
             }
         } header: {
-            Text("Deadline")
+            Text("Deadline").foregroundStyle(.secondaryText)
         } footer: {
             if !model.isInDeadlineCalendar(event) {
                 Text("Gilt nur in Tagwerk. Der Kalender „\(calendarName)“ bleibt unverändert.")
+                    .foregroundStyle(.secondaryText)
             }
         }
         .seriesMarkQuestion(isPresented: $askingMarkSeries, event: event, model: model)
-        .unmarkConfirmation(event: $confirmingUnmark, model: model)
+        .unmarkConfirmation(event: $confirmingUnmark, model: model, undo: environment.undo)
     }
 
     private func setMarked(_ event: CalendarEvent, _ mark: Bool) {
@@ -356,26 +374,23 @@ struct EntrySheet: View {
         } else if model.needsUnmarkConfirmation(event) {
             confirmingUnmark = event
         } else {
-            Task { await model.unmarkDeadline(event) }
+            Task { await model.unmarkDeadline(event, undo: environment.undo) }
         }
     }
 
     /// For an ordinary event: the deadline it prepares for, or "Zu Deadline zuordnen …".
     @ViewBuilder
     private func preparationTargetSection(_ event: CalendarEvent) -> some View {
-        Section("Vorbereitung") {
+        Section {
             if let target = model.preparationTarget(forEventID: event.id) ?? model.deadlineMarks.preparationTarget(for: event) {
                 let text = DeadlineText(calendar: model.calendar)
                 Label(text.preparationMark(target, today: model.today), systemImage: "link")
                 if let deadline = model.deadline(for: target) {
                     NavigationLink("Deadline zeigen") {
-                        Form {
-                            PreparationSection(deadline: deadline, model: model) { event in
-                                model.showDay(of: event)
-                                dismiss()
-                            }
+                        DeadlinePreparationForm(deadline: deadline, model: model) { event in
+                            model.showDay(of: event)
+                            dismiss()
                         }
-                            .navigationTitle(deadline.title)
                     }
                     Button("Zuordnung lösen", role: .destructive) {
                         Task { await model.unlinkPreparation(event, from: deadline, undo: environment.undo) }
@@ -384,6 +399,8 @@ struct EntrySheet: View {
             } else {
                 NavigationLink("Zu Deadline zuordnen …") { DeadlinePicker(event: event, model: model) {} }
             }
+        } header: {
+            Text("Vorbereitung").foregroundStyle(.secondaryText)
         }
     }
 
@@ -444,7 +461,7 @@ struct EntrySheet: View {
             ValueStepper("Dauer", value: lunchDuration(range, on: day), in: 15...max(15, 24 * 60 - range.lowerBound), step: 15,
                          kind: .durationMinutes, unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
         } footer: {
-            Text("Änderungen gelten nur für diesen Tag.")
+            Text("Änderungen gelten nur für diesen Tag.").foregroundStyle(.secondaryText)
         }
         Section {
             if model.hasOwnLunch(on: day) {
@@ -460,16 +477,52 @@ struct EntrySheet: View {
 
     // MARK: Helpers
 
-    private func stepRow(_ title: String, value: String, enabled: Bool, step: @escaping (Int) -> Void) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Button { step(-15) } label: { Image(systemName: "minus") }
-                .buttonStyle(.bordered).disabled(!enabled).accessibilityLabel("\(title) 15 Minuten früher oder kürzer")
-            Text(value).monospacedDigit().frame(minWidth: 64)
-            Button { step(15) } label: { Image(systemName: "plus") }
-                .buttonStyle(.bordered).disabled(!enabled).accessibilityLabel("\(title) 15 Minuten später oder länger")
+    private enum TimeControl {
+        case start, duration
+
+        var title: String {
+            switch self {
+            case .start: String(localized: "Beginn")
+            case .duration: String(localized: "Dauer")
+            }
         }
+
+        func action(increasing: Bool) -> String {
+            switch (self, increasing) {
+            case (.start, false): String(localized: "Beginn 15 Minuten früher")
+            case (.start, true): String(localized: "Beginn 15 Minuten später")
+            case (.duration, false): String(localized: "Dauer um 15 Minuten kürzen")
+            case (.duration, true): String(localized: "Dauer um 15 Minuten verlängern")
+            }
+        }
+    }
+
+    private func stepRow(_ control: TimeControl, value: String, enabled: Bool, step: @escaping (Int) -> Void) -> some View {
+        AdaptiveValueRow {
+            WrappingTextLabel(text: control.title)
+        } value: {
+            HStack(spacing: 8) {
+                stepButton(control, increasing: false, enabled: enabled) { step(-15) }
+                WrappingTextLabel(text: value, compact: true, alignment: .center, digitWeight: .medium)
+                    .frame(minWidth: 64)
+                stepButton(control, increasing: true, enabled: enabled) { step(15) }
+            }
+        }
+    }
+
+    private func stepButton(_ control: TimeControl, increasing: Bool, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: increasing ? "plus" : "minus")
+                .font(.body.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                // Medium sheets scale the content slightly. Keep a full 44 pt hit area on screen.
+                .frame(width: 48, height: 48)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(!enabled)
+        .accessibilityLabel(control.action(increasing: increasing))
     }
 
     private func minutesRange(_ event: CalendarEvent) -> Range<Int> {
@@ -499,9 +552,43 @@ struct EntrySheet: View {
         )
     }
 
-    private func timeText(_ event: CalendarEvent) -> String {
-        if event.isAllDay { return String(localized: "\(event.start.formatted(date: .complete, time: .omitted)) · ganztägig") }
-        return event.start.formatted(date: .complete, time: .shortened) + " – " + event.end.formatted(date: .omitted, time: .shortened)
+    private func eventHeader(_ event: CalendarEvent, deadline: String?) -> some View {
+        let schedule = EventScheduleText(start: event.start, end: event.end, allDay: event.isAllDay, calendar: model.calendar)
+        return VStack(alignment: .leading, spacing: 6) {
+            if let deadline {
+                HStack(spacing: 6) {
+                    Image(systemName: "flag.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.redText)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: String(localized: "Deadline") + " · " + deadline,
+                                      style: .subheadline, color: UIColor(Color.redText), bold: true)
+                }
+            }
+            WrappingTextLabel(text: event.title, style: .title3, identifier: "entry.title", bold: true)
+                .accessibilityAddTraits(.isHeader)
+            WrappingTextLabel(text: schedule.date, style: .subheadline, color: UIColor(Color.secondaryText),
+                              identifier: "entry.date")
+            WrappingTextLabel(text: schedule.time, identifier: "entry.time", digitWeight: .medium)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func eventAttribute(_ title: LocalizedStringResource, value: String, locked: Bool = false) -> some View {
+        AdaptiveValueRow {
+            WrappingTextLabel(text: String(localized: title))
+        } value: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if locked {
+                    Image(systemName: "lock.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityLabel("Schreibgeschützt")
+                }
+                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     /// "Duplizieren" with its target (mockup DU1); disabled with a reason when the day has no free stretch.
@@ -511,7 +598,10 @@ struct EntrySheet: View {
             Button {
                 Task { await model.duplicateBlock(event); dismiss() }
             } label: {
-                LabeledContent("Duplizieren", value: "\(DateText.time(minutes: target.lowerBound, calendar: model.calendar)) · \(CapacityText.duration(target.count))")
+                LabeledContent("Duplizieren") {
+                    Text(verbatim: "\(DateText.time(minutes: target.lowerBound, calendar: model.calendar)) · \(CapacityText.duration(target.count))")
+                        .foregroundStyle(.secondaryText)
+                }
             }
         } else {
             LabeledContent("Duplizieren", value: String(localized: "kein freier Platz mehr"))
@@ -537,23 +627,56 @@ struct TaskLinkPicker: View {
     @State private var search = ""
 
     var body: some View {
-        List(filtered) { task in
-            Button(task.title) {
+        let items = filtered
+        List(items) { task in
+            Button {
                 Task {
                     await model.link(eventID: eventID, to: task.id)
                     onDone()
                 }
-            }
+            } label: { TaskChoiceLabel(task: task, symbol: "link") }
             .foregroundStyle(.primary)
         }
+        .overlay {
+            if items.isEmpty {
+                if search.isEmpty { ContentUnavailableView("Keine offenen Aufgaben", systemImage: "checkmark.circle") }
+                else { ContentUnavailableView.search(text: search) }
+            }
+        }
         .scrollDismissesKeyboard(.interactively)
-        .searchable(text: $search, prompt: "Aufgabe suchen")
+        .adaptiveListSearch(text: $search, prompt: Text("Aufgabe suchen"))
         .navigationTitle("Aufgabe wählen")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
     }
 
     private var filtered: [TaskItem] {
         let open = sortedTasks(model.taskList.items.filter { !$0.isCompleted }, calendar: model.calendar)
         guard !search.isEmpty else { return open }
         return open.filter { $0.title.localizedCaseInsensitiveContains(search) }
+    }
+}
+
+/// Include the source when several lists or projects have identically named tasks.
+struct TaskChoiceLabel: View {
+    let task: TaskItem
+    let symbol: String
+
+    var body: some View {
+        let path = ([task.container.name] + task.subContainers.map(\.name)).filter { !$0.isEmpty }.joined(separator: " · ")
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(task.title)
+                if !path.isEmpty { Text(path).font(.caption).foregroundStyle(.secondaryText) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Image(systemName: symbol).font(.callout).foregroundStyle(.tint).accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(task.title)
+        .accessibilityValue(path)
     }
 }

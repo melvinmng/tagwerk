@@ -57,7 +57,10 @@ struct CaptureView: View {
                 case .next: preview(of: model.day.adding(days: 1, calendar: model.calendar))
                 }
             }
+            .opaqueNavigationBar()
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .navigationTitle("Erfassen")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showsReview = true } label: {
@@ -93,22 +96,26 @@ struct CaptureView: View {
             .onAppear(perform: applyPrefill)
             .onChange(of: environment.router.capturePrefill) { _, _ in applyPrefill() }
             .sheet(item: $sheet) { sheet in
-                switch sheet {
-                case .newMeal(let text):
-                    MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, initialText: text)
-                case .meal(let meal): MealSheet(model: model, estimator: environment.mealEstimator, existing: meal)
-                case .drinks: DrinkSheet(model: model)
-                case .drink(let drink):
-                    DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
-                case .newWorkout(let activity, let minutes):
-                    WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes)
-                case .workout(let workout): WorkoutSheet(model: model, existing: workout)
-                case .activeBreakdown: BudgetBreakdownSheet(model: model)
-                case .foreignIntake:
-                    if let foreign = model.current.figures.totals.foreign { ForeignIntakeSheet(foreign: foreign) }
-                case .newWeight: WeightSheet(model: model, existing: nil)
-                case .weight(let weight): WeightSheet(model: model, existing: weight)
+                Group {
+                    switch sheet {
+                    case .newMeal(let text):
+                        MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, initialText: text)
+                    case .meal(let meal):
+                        MealSheet(model: model, estimator: environment.mealEstimator, existing: meal)
+                    case .drinks: DrinkSheet(model: model)
+                    case .drink(let drink):
+                        DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
+                    case .newWorkout(let activity, let minutes):
+                        WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes)
+                    case .workout(let workout): WorkoutSheet(model: model, existing: workout)
+                    case .activeBreakdown: BudgetBreakdownSheet(model: model)
+                    case .foreignIntake:
+                        if let foreign = model.current.figures.totals.foreign { ForeignIntakeSheet(foreign: foreign) }
+                    case .newWeight: WeightSheet(model: model, existing: nil)
+                    case .weight(let weight): WeightSheet(model: model, existing: weight)
+                    }
                 }
+                .modifier(UITestAppearance())
             }
         }
     }
@@ -130,9 +137,9 @@ struct CaptureView: View {
                 Section {
                     quickEntry
                 } footer: {
-                    if !data.hasEntries {
-                        Text(data.day == model.today ? "Noch nichts erfasst. Tippe oben auf Essen, Trinken oder Training."
-                                                     : "An diesem Tag ist nichts erfasst.")
+                    if !data.hasEntries, data.figures.totals.foreign == nil, latestWeight(on: data.day) == nil {
+                        Text(data.day == model.today ? "Noch keine Einträge" : "An diesem Tag ist nichts erfasst.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
                 RoutinesSection(model: environment.routines, day: data.day)
@@ -141,13 +148,14 @@ struct CaptureView: View {
                 }
                 if data.hasEntries {
                     Section {
-                        HStack {
-                            Text("Einträge")
-                            Spacer()
+                        AdaptiveValueRow {
+                            Text("Einträge").font(.headline)
+                        } value: {
                             Button {
                                 withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
                             } label: { Label("Alle anzeigen", systemImage: "arrow.down") }
                             .buttonStyle(.borderless)
+                            .frame(minHeight: 44)
                             .accessibilityLabel("Tagesprotokoll")
                         }
                         recentEntry(data)
@@ -166,10 +174,12 @@ struct CaptureView: View {
                     // The value is the weight of the latest 7 days, when there is one.
                     Button { showsTrends = true } label: {
                         HStack {
-                            Label("Verlauf und Ziele", systemImage: "chart.line.uptrend.xyaxis")
-                            Spacer()
-                            if let kilograms = model.weightOverview.mean ?? model.weightOverview.latest {
-                                Text(WeightFormat.kilograms(kilograms)).monospacedDigit().foregroundStyle(.secondaryText)
+                            AdaptiveValueRow {
+                                Label("Verlauf und Ziele", systemImage: "chart.line.uptrend.xyaxis")
+                            } value: {
+                                if let kilograms = model.weightOverview.mean ?? model.weightOverview.latest {
+                                    Text(WeightFormat.kilograms(kilograms)).monospacedDigit().foregroundStyle(.secondaryText)
+                                }
                             }
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                         }
@@ -186,8 +196,10 @@ struct CaptureView: View {
                 workoutSection(data)
                 FocusCaptureSection()
             }
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 12, for: .scrollContent)
         }
-        // A page opens at its top, with the large title: every day is a new list, so no scroll position carries over.
+        // Give each day a fresh list so the previous scroll position cannot carry over.
         .id(data.day)
     }
 
@@ -212,9 +224,8 @@ struct CaptureView: View {
 
     private var quickEntry: some View {
         VStack(spacing: 10) {
-            // Four buttons in one row; with large text they wrap into two rows of two, so no label is cut off.
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: QuickEntryLayout.columns(for: dynamicTypeSize)),
-                      spacing: 8) {
+            // Text size sets an upper bound. The longest translated label decides how many tiles fit.
+            ActionGridLayout(maximumColumns: QuickEntryLayout.columns(for: dynamicTypeSize)) {
                 quickButton("Essen", symbol: "fork.knife") { sheet = .newMeal() }
                 quickButton("Trinken", symbol: "drop.fill") { sheet = .drinks }
                 quickButton("Training", symbol: "figure.run") { sheet = .newWorkout() }
@@ -225,17 +236,23 @@ struct CaptureView: View {
             if SiriTipPolicy.isVisible(done: model.settings.siriTipWaterDone) {
                 SiriTip(intent: LogWaterIntent(), isDone: siriTipDone)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
-                                     count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
+            ActionGridLayout(maximumColumns: dynamicTypeSize.isAccessibilitySize ? 1 : 3) {
                 // By index: two portions may be equal, so the amount is no identity.
                 ForEach(Array(model.settings.drinkPresets.enumerated()), id: \.offset) { _, amount in
                     Button {
                         Task { await model.addWater(amount) }
                     } label: {
-                        Text("+ \(amount) ml").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity)
+                        HStack(spacing: 4) {
+                            Image(systemName: "drop.fill").font(.caption).accessibilityHidden(true)
+                            Text("+ \(amount) ml").font(.subheadline.weight(.medium)).monospacedDigit()
+                        }
+                        .foregroundStyle(.probeText)
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+                        .background(Color.probeText.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.cyan)
+                    .buttonStyle(.plain)
                     .accessibilityLabel("\(amount) Milliliter Wasser erfassen")
                 }
             }
@@ -249,38 +266,50 @@ struct CaptureView: View {
     }
 
     private func quickButton(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol).font(.title3)
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+        let layout = QuickEntryLayout.columns(for: dynamicTypeSize) == 1
+            ? AnyLayout(HStackLayout(spacing: 8))
+            : AnyLayout(VStackLayout(spacing: 4))
+        return Button(action: action) {
+            layout {
+                Image(systemName: symbol).font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
+                Text(title).font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity)
+            .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.plain)
     }
 
     // MARK: Sections
 
     /// Compare entry times on the displayed day, excluding imports that have no editor.
+    private func latestWeight(on day: PlanDay) -> WeightMeasurement? {
+        let start = day.startDate(in: model.calendar)
+        let end = day.adding(days: 1, calendar: model.calendar).startDate(in: model.calendar)
+        return model.weights.ownMeasurements(in: DateInterval(start: start, end: end)).last
+    }
+
     @ViewBuilder
     private func recentEntry(_ data: CaptureDay) -> some View {
-        let start = data.day.startDate(in: model.calendar)
-        let end = data.day.adding(days: 1, calendar: model.calendar).startDate(in: model.calendar)
-        let weight = model.weights.ownMeasurements(in: DateInterval(start: start, end: end)).last
-        if let (date, title, editor) = latestEntry(data, weight: weight) {
+        if let (date, title, editor) = latestEntry(data, weight: latestWeight(on: data.day)) {
             Button { sheet = editor } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Letzter Eintrag").font(.caption).foregroundStyle(.secondaryText)
-                        Text(title).lineLimit(2)
+                        let time = CaptureText.time(date, calendar: model.calendar)
+                        WrappingTextLabel(text: [String(localized: "Letzter Eintrag"), time].joined(separator: " · "),
+                                          style: .caption1, color: UIColor(Color.secondaryText))
+                        WrappingTextLabel(text: title, lineLimit: dynamicTypeSize.isAccessibilitySize ? 0 : 2)
                     }
-                    Spacer()
-                    Text(date, style: .time).monospacedDigit()
                     Image(systemName: "pencil")
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
                 }
             }
             .accessibilityLabel(Text("Letzten Eintrag bearbeiten"))
-            .accessibilityValue(Text(title))
+            .accessibilityValue([title, CaptureText.time(date, calendar: model.calendar)].joined(separator: ", "))
             .listRowBackground(Color.teal.opacity(0.10))
         }
     }
@@ -318,12 +347,13 @@ struct CaptureView: View {
                         .tint(.primary)
                 }
             } header: {
-                HStack {
+                AdaptiveValueRow {
                     Text("Essen")
-                    Spacer()
+                } value: {
                     // Everything the day counts as eaten, the entries of other apps included.
                     Text(IntakeFormat.kcal(data.figures.totals.kcal, estimated: data.figures.totals.hasEstimate))
                 }
+                .foregroundStyle(.secondaryText)
             }
         }
     }
@@ -331,19 +361,23 @@ struct CaptureView: View {
     @ViewBuilder
     private func drinkSection(_ data: CaptureDay) -> some View {
         if !data.drinks.isEmpty {
-            Section("Trinken") {
+            Section {
                 Button { sheet = .drinks } label: {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Wasser")
-                            Text(drinkCaption(data)).font(.caption).foregroundStyle(.secondaryText)
+                        AdaptiveValueRow {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Wasser")
+                                Text(drinkCaption(data)).font(.caption).foregroundStyle(.secondaryText)
+                            }
+                        } value: {
+                            Text(IntakeFormat.liters(data.intake.waterMilliliters)).monospacedDigit().foregroundStyle(.secondaryText)
                         }
-                        Spacer()
-                        Text(IntakeFormat.liters(data.intake.waterMilliliters)).foregroundStyle(.secondaryText)
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                     }
                 }
                 .tint(.primary)
+            } header: {
+                Text("Trinken").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -372,15 +406,17 @@ struct CaptureView: View {
                 }
             } header: {
                 // The day's training time, like the calories in the head of "Essen" (ST1).
-                HStack {
+                AdaptiveValueRow {
                     Text("Training")
-                    Spacer()
+                } value: {
                     Text(IntakeFormat.duration(minutes: data.dayMinutes))
                         .accessibilityLabel(IntakeFormat.spokenDuration(minutes: data.dayMinutes))
                 }
+                .foregroundStyle(.secondaryText)
             } footer: {
                 if data.workouts.contains(where: { !$0.isOwn }) {
                     Text("Trainings aus Health änderst oder löschst du in der App „Fitness“ oder „Health“.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
         }
@@ -412,7 +448,7 @@ private struct DayNavigation: View {
     var body: some View {
         let isToday = day == model.today
         let title = CaptureText.relativeDay(day, today: model.today, calendar: model.calendar)
-        HStack(spacing: 8) {
+        PeriodHeader {
             Button { picking = true } label: {
                 PageTitleLabel(caption: caption, title: title, isCurrent: isToday)
             }
@@ -429,7 +465,7 @@ private struct DayNavigation: View {
                     model.navigate(to: day)
                 }
             }
-            Spacer(minLength: 8)
+        } controls: {
             if !isToday { PageTodayButton { model.navigate(to: model.today) } }
             PageArrowCapsule(backLabel: String(localized: "Vorheriger Tag"), forwardLabel: String(localized: "Nächster Tag"),
                              canGoForward: model.canGoForward) { model.navigate(by: $0) }
@@ -454,6 +490,7 @@ extension CaptureModel {
 }
 
 private struct DaySummary: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: CaptureModel
     let data: CaptureDay
     let onShowActive: () -> Void
@@ -464,7 +501,10 @@ private struct DaySummary: View {
             BudgetHead(budget: budget, activeEnergyNotConnected: model.activeEnergyNeedsAccess(for: budget), onShowActive: onShowActive)
             // ST1: water and protein, then steps and the weekly training; single tiles share one row.
             ForEach(Array(model.summaryRows(steps: data.steps, plan: data.figures.plan).enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: 16) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+                layout {
                     ForEach(row, id: \.self) { tile($0) }
                 }
             }
@@ -552,23 +592,25 @@ private struct DaySummary: View {
 // MARK: - Rows
 
 struct MealRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let meal: MealValue
     let calendar: Calendar
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        AdaptiveValueRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text(meal.title).lineLimit(2)
+                WrappingTextLabel(text: meal.title, lineLimit: typeSize.isAccessibilitySize ? 0 : 3)
                 Text("\(meal.kind.displayName) · \(CaptureText.time(meal.date, calendar: calendar))")
                     .font(.caption).foregroundStyle(.secondaryText)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
+        } value: {
+            VStack(alignment: typeSize >= .xxLarge ? .leading : .trailing, spacing: 2) {
                 Text(IntakeFormat.kcal(meal.kcal, estimated: meal.hasEstimate)).monospacedDigit()
                 Text(meal.hasEstimate ? IntakeFormat.shortRange(min: meal.kcalMin, max: meal.kcalMax) : String(localized: "eingetragen"))
                     .font(.caption).foregroundStyle(.secondaryText)
             }
         }
+        .multilineTextAlignment(.leading)
     }
 }
 
@@ -577,17 +619,21 @@ struct WorkoutRow: View {
     let calendar: Calendar
 
     var body: some View {
-        HStack {
-            Image(systemName: workout.activity.symbolName).foregroundStyle(.mint).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(workout.displayName)
-                Text(caption).font(.caption).foregroundStyle(.secondaryText)
-            }
-            Spacer()
-            if let kilocalories = workout.kilocalories, kilocalories > 0 {
-                Text("\(Int(kilocalories.rounded())) kcal").monospacedDigit().foregroundStyle(.secondaryText)
+        HStack(alignment: .firstTextBaseline) {
+            Image(systemName: workout.activity.symbolName).foregroundStyle(.mint)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 28).accessibilityHidden(true)
+            AdaptiveValueRow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(workout.displayName)
+                    Text(caption).font(.caption).foregroundStyle(.secondaryText)
+                }
+            } value: {
+                if let kilocalories = workout.kilocalories, kilocalories > 0 {
+                    Text("\(Int(kilocalories.rounded())) kcal").monospacedDigit().foregroundStyle(.secondaryText)
+                }
             }
         }
+        .multilineTextAlignment(.leading)
     }
 
     private var caption: String {
@@ -604,18 +650,25 @@ private struct HealthCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Mit Apple Health verbinden", systemImage: "heart.fill")
-                .font(.headline)
-                .foregroundStyle(.pink)
+            Label {
+                Text("Mit Apple Health verbinden")
+            } icon: {
+                Image(systemName: "heart.fill").foregroundStyle(.pink)
+            }
+            .font(.headline)
             Text("Tagwerk speichert Mahlzeiten, Wasser, Trainings, Gewicht und Größe zusätzlich in Health und liest Schritte, aktive Energie, Gewicht sowie Trainings der Apple Watch und anderer Apps. iOS fragt einmal nach allem. Deine Einträge bleiben auch ohne Health in Tagwerk.")
                 .font(.subheadline)
-            HStack {
-                Button("Verbinden") { Task { await model.connectHealth() } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.pink)
-                Button("Nicht jetzt") { model.dismissHealthCard() }
-                    .buttonStyle(.bordered)
+            ActionGridLayout {
+                Button { Task { await model.connectHealth() } } label: {
+                    Text("Verbinden").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                Button { model.dismissHealthCard() } label: {
+                    Text("Nicht jetzt").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
             }
+            .controlSize(.large)
         }
         .padding(.vertical, 4)
     }
@@ -624,8 +677,10 @@ private struct HealthCard: View {
 // MARK: - Quick entry layout
 
 enum QuickEntryLayout {
-    /// Buttons per row of the quick entry: all four in one row up to the default text sizes, two per row from "extra large" on.
-    static func columns(for size: DynamicTypeSize) -> Int { size >= .xLarge ? 2 : 4 }
+    static func columns(for size: DynamicTypeSize) -> Int {
+        if size >= .accessibility3 { return 1 }
+        return size >= .xLarge ? 2 : 4
+    }
 }
 
 // MARK: - Texts

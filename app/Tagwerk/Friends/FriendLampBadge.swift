@@ -8,14 +8,14 @@ struct FriendLampBadge: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            symbol
+            symbol.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             Text(FriendText.levelName(level))
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(tone)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(tone.opacity(0.12), in: .capsule)
+        .background(tone.opacity(0.12), in: .rect(cornerRadius: 14))
         .fixedSize(horizontal: false, vertical: true)
         // The text belongs to the row: its label names the level.
         .accessibilityHidden(true)

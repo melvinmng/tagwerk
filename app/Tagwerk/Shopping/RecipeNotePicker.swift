@@ -55,7 +55,9 @@ struct RecipeNoteSection: View {
         let selected = selectedID.flatMap { entry(for: $0) }
         Section {
             if let selected { row(selected) }
-            Button { showsOthers = true } label: { Label("Andere Notiz wählen …", systemImage: "note.text") }
+            Button { showsOthers = true } label: {
+                FormActionLabel("Andere Notiz wählen …", systemImage: "note.text")
+            }
             if recipes.isEmpty, selected == nil {
                 Text("Im Ordner „Rezepte“ ist noch keine Notiz.").foregroundStyle(.secondaryText)
             }
@@ -76,7 +78,6 @@ struct RecipeNoteSection: View {
 
     private func row(_ entry: RecipeNoteSource.Entry) -> some View {
         Button { selectedID = entry.id } label: { RecipeNoteRowLabel(entry: entry, isOn: selectedID == entry.id) }
-            .accessibilityAddTraits(selectedID == entry.id ? .isSelected : [])
     }
 }
 
@@ -86,14 +87,29 @@ private struct RecipeNoteRowLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title).foregroundStyle(.primary)
-                // A fixed grey: the hierarchical `.secondary` takes the tint of the button around it and fails the contrast audit.
-                Text(entry.isStructured ? "strukturiert" : "wird mit ChatGPT gelesen").font(.subheadline).foregroundStyle(Color.secondaryText)
+            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                WrappingTextLabel(text: entry.title)
+                HStack(spacing: 5) {
+                    Image(systemName: entry.isStructured ? "iphone" : "sparkles")
+                        .font(.caption)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: entry.isStructured ? String(localized: "Auf dem iPhone") : String(localized: "Mit ChatGPT"),
+                                      style: .caption1, color: UIColor(Color.secondaryText))
+                }
+                .foregroundStyle(.secondaryText)
             }
-            Spacer(minLength: 0)
         }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(entry.title))
+        .accessibilityValue(entry.isStructured ? Text("Auf dem iPhone") : Text("wird mit ChatGPT gelesen"))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -117,7 +133,7 @@ struct RecipeOtherNotesSheet: View {
             }
             .navigationTitle("Andere Notiz wählen")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
         }
     }
 }

@@ -5,13 +5,42 @@ final class TaskFlowUITests: UITestCase {
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] { Self.morningClockArguments }
 
-    func testCreateEditCompleteUndo() {
+    func testCompletionInSelectionModeKeepsOtherSelectionAndOffersUndo() throws {
+        tab("Aufgaben")
+        tapButton("Auswählen")
+        let all = app.descendants(matching: .any)
+        let selected = all[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        let title = "Bericht überarbeiten"
+        let complete = all[AccessibilityID.Tasks.completion(title)].firstMatch
+        let row = all[AccessibilityID.Tasks.row(title)].firstMatch
+        let count = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 ausgewählt")).firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.timeout))
+        selected.tap()
+        eventually("The first selection was not recorded") { count.exists && complete.exists && complete.isHittable }
+        complete.tap()
+        let undo = app.buttons["Rückgängig"].firstMatch
+        eventually("The trailing action should complete just its own task") {
+            !row.exists && undo.exists && undo.isHittable && selected.exists && count.exists
+        }
+        let actions = app.buttons["Aktionen"].firstMatch
+        eventually("Undo must stay above the selection and leave its actions reachable") {
+            actions.exists && actions.isHittable && undo.frame.maxY <= min(count.frame.minY, actions.frame.minY)
+        }
+        try Self.exportLayout(app, screen: "Aufgaben › Auswahl und Rückgängig")
+        undo.tap()
+        eventually("Undo should restore the task without discarding the selection") {
+            row.exists && count.exists && selected.exists && !undo.exists
+        }
+    }
+
+    func testCreateEditCompleteUndo() throws {
         tab("Aufgaben")
         tapButton("Neue Aufgabe")
 
         // A local task: no calendar or reminder write, so the list of the demo data stays as it is.
         onScreen(label: "Lokal").tap()
         typeIn("Titel", text: "UI-Test Aufgabe")
+        try Self.exportLayout(app, screen: "Aufgaben › Erstellen")
         tapButton("Hinzufügen")
         let created = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Aufgabe")]
         // A task without a due date sits at the end of the list, which builds its rows only when scrolled to. The row must lie clear of
@@ -20,6 +49,7 @@ final class TaskFlowUITests: UITestCase {
 
         // Edit: change the title in the editor.
         replaceText(of: app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch, with: "UI-Test Aufgabe geändert")
+        try Self.exportLayout(app, screen: "Aufgaben › Bearbeiten")
         tapButton("Sichern")
         let edited = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Aufgabe geändert")]
         scrollTo(edited)
@@ -51,7 +81,7 @@ final class TaskFlowUITests: UITestCase {
         tab("Planen")
         waitFor("Sprechstunde")
         showTomorrowInThePlan()
-        eventually("The planned task is not on tomorrow's page") { self.hittableRow("UI-Test Geplant") != nil }
+        revealPlannedTitle("UI-Test Geplant")
 
         // Complete it in the list with the swipe action; the plan forgets the day with the completion.
         tab("Aufgaben")
@@ -61,13 +91,16 @@ final class TaskFlowUITests: UITestCase {
         tapButton("Erledigt")
         waitUntilGone(row)
         tab("Planen")
-        eventually("The completed task is still on the day") { self.hittableRow("UI-Test Geplant") == nil }
+        waitForDayCaption("Morgen")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(plannedTitle("UI-Test Geplant").waitForNonExistence(timeout: Self.timeout),
+                      "The completed task is still on the day")
 
         // The capsule of the list stays on screen in the UI test mode; undoing brings the task back to its day.
         tab("Aufgaben")
         tapButton("Rückgängig")
         showTomorrowInThePlan()
-        eventually("The task did not come back to the day it was planned for") { self.hittableRow("UI-Test Geplant") != nil }
+        revealPlannedTitle("UI-Test Geplant")
     }
 
     /// The plan of tomorrow as a list (the grid hides tasks without a time).
@@ -80,10 +113,17 @@ final class TaskFlowUITests: UITestCase {
         waitForDayCaption("Morgen")
     }
 
-    /// The title of a row of the plan's list that is on screen. The capsule "Rückgängig" shows the same title, but outside a list row.
-    private func hittableRow(_ title: String) -> XCUIElement? {
-        app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
-            .first { $0.exists && $0.isHittable }
+    /// Match only titles inside the day's list. The completion notice repeats the task name.
+    private func plannedTitle(_ title: String) -> XCUIElement {
+        app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch
+    }
+
+    private func revealPlannedTitle(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        waitUntilScreenIsStable(file: file, line: line)
+        let entry = plannedTitle(title)
+        dragUntilClearOfBars(entry, towardsTopWhileAbsent: false, what: title, file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
+        XCTAssertTrue(isClearOfBars(entry), "The planned task is covered by a bar", file: file, line: line)
     }
 
     /// The row "Erinnerungen" appears in the sheet once a due date is set, shows the default and opens the selection page.
@@ -117,7 +157,7 @@ final class TaskFlowUITests: UITestCase {
 
     /// The focus sheet of a task offers "Erledigt" while the timer runs (FO1b). Ending within the first minute needs no
     /// question and leaves nothing behind, so the confirmation "Fokus beenden?" is covered by the model tests, not here.
-    func testFocusSheetOffersDoneWhileRunning() {
+    func testFocusSheetOffersDoneWhileRunning() throws {
         tab("Aufgaben")
         tapButton("Neue Aufgabe")
         onScreen(label: "Lokal").tap()
@@ -130,6 +170,24 @@ final class TaskFlowUITests: UITestCase {
         // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
         let start = app.buttons[AccessibilityID.Focus.startSheetStart]
         XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        let mode = app.switches[AccessibilityID.Focus.pomodoro].firstMatch
+        let custom = app.buttons[AccessibilityID.Focus.customDuration].firstMatch
+        XCTAssertTrue(mode.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(custom.exists)
+        try Self.exportLayout(app, screen: "Fokus › Starten")
+        tapSettingsSwitch(mode)
+        XCTAssertTrue(custom.waitForExistence(timeout: Self.timeout) && custom.isEnabled)
+        let first = app.buttons[AccessibilityID.Focus.presetDuration(15)].firstMatch
+        let last = app.buttons[AccessibilityID.Focus.presetDuration(60)].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: Self.timeout) && last.exists)
+        XCTAssertEqual(first.frame.minX, custom.frame.minX, accuracy: 1)
+        XCTAssertEqual(last.frame.maxX, custom.frame.maxX, accuracy: 1)
+        XCTAssertLessThanOrEqual(last.frame.maxY, custom.frame.minY)
+        last.tap()
+        eventually("The last preset is not selected") { last.isSelected && !first.isSelected }
+        try Self.exportLayout(app, screen: "Fokus › Dauer")
+        tapSettingsSwitch(mode)
+        waitUntilGone(custom)
         start.tap()
 
         // The task list behind the sheet has its own "Erledigt" buttons, so the sheet's buttons are found by identifier.
@@ -141,6 +199,7 @@ final class TaskFlowUITests: UITestCase {
         XCTAssertTrue(onScreen(.staticText, label: "UI-Test Fokus").exists)
 
         // "Erledigt" completes the task during the phase and closes the sheet.
+        try Self.exportLayout(app, screen: "Fokus › Timer")
         done.tap()
         waitUntilGone(app.buttons[AccessibilityID.Focus.pause])
     }

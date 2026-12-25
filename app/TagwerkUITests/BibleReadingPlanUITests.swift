@@ -103,7 +103,7 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
     func testCreatePlanWithoutReadingDayCannotBeSaved() {
         openCreateSheet()
         for weekday in 1...7 {
-            let button = app.buttons["readingPlan.setup.weekday.\(weekday)"].firstMatch
+            let button = app.switches["readingPlan.setup.weekday.\(weekday)"].firstMatch
             scrollTo(button)
             button.tap()
         }
@@ -115,6 +115,23 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
     func testCreatePlanAudit() throws {
         openCreateSheet()
         XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout), "The result line is missing")
+        // The compact control exposes a separate title, a DatePicker container and
+        // a native date button. Verify the actual controls together in the same row.
+        let row = app.cells.containing(.datePicker, identifier: "readingPlan.setup.start").firstMatch
+        let date = row.datePickers["readingPlan.setup.start"].firstMatch
+        let caption = row.staticTexts["Beginn"].firstMatch
+        let button = date.buttons.firstMatch
+        XCTAssertTrue(date.isHittable && caption.isHittable && button.isHittable)
+        XCTAssertEqual(caption.label, "Beginn")
+        XCTAssertFalse(button.label.isEmpty)
+        XCTAssertFalse((button.value as? String ?? "").isEmpty)
+        XCTAssertFalse(caption.frame.intersects(button.frame))
+        for (index, label) in ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"].enumerated() {
+            let day = app.switches["readingPlan.setup.weekday.\(index + 1)"].firstMatch
+            XCTAssertTrue(day.isHittable)
+            XCTAssertEqual(day.label, label)
+            XCTAssertGreaterThanOrEqual(day.frame.height, Self.minimumTapTarget)
+        }
         try AuditAllowlist.audit(app, screen: "Bible Study › Leseplan anlegen", for: .all)
     }
 }
@@ -224,7 +241,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         }
     }
 
-    func testEndAndDeletePlan() {
+    func testEndAndDeletePlan() throws {
         openOverview()
         tapButton("readingPlan.menu")
         tapButton("Plan beenden")
@@ -241,6 +258,17 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         confirmDelete.tap()
         XCTAssertTrue(planRow.waitForExistence(timeout: Self.timeout), "The folder did not come back after deleting the plan")
         eventually("The row does not offer to create a plan again: \(planRow.label)") { planRow.label == "Leseplan anlegen" }
+        let undo = app.buttons["Rückgängig"].firstMatch
+        eventually("Undo is missing from the Bible Study folder") { undo.isHittable }
+        try Self.exportLayout(app, screen: "Bible Study › Leseplan gelöscht")
+        undo.tap()
+        eventually("The closed plan was not restored") { planRow.label == "Leseplan" }
+        XCTAssertTrue(undo.waitForNonExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        XCTAssertTrue(planRow.isHittable)
+        planRow.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        XCTAssertTrue(app.navigationBars["Leseplan"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Neuen Leseplan anlegen"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     func testOverviewAudit() throws {
@@ -274,21 +302,49 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
 
     func testCreatePlanAuditLargestTextAndDark() throws {
         openCreateSheet()
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout), "The result line is missing")
+        let range = app.buttons["Kapitel von–bis"].firstMatch
+        guard range.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing chapter range") }
+        let whole = app.buttons["Ganzes Buch"].firstMatch
+        XCTAssertTrue(whole.isSelected)
+        XCTAssertGreaterThanOrEqual(range.frame.height, Self.minimumTapTarget)
+        XCTAssertFalse(range.frame.intersects(whole.frame))
+        selectSegment("Kapitel von–bis")
+        XCTAssertTrue(app.buttons["readingPlan.setup.fromChapter"].firstMatch.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "AX5/dark Bible Study › Kapitelbereich")
+        selectSegment("Ganzes Buch")
+        waitUntilGone(app.buttons["readingPlan.setup.fromChapter"].firstMatch)
+        waitUntilScreenIsStable()
         try audit("Bible Study › Leseplan anlegen")
+        scrollTo(summary)
+        XCTAssertTrue(summary.isHittable, "The result line must be visible")
+        try audit("Bible Study › Leseplan anlegen › Ergebnis")
     }
 
     func testStartSheetWithPlanAuditLargestTextAndDark() throws {
         openStartSheetFromFolder()
         XCTAssertTrue(app.buttons["readingPlan.start.card"].firstMatch.waitForExistence(timeout: Self.timeout), "The card of the plan is missing")
         expandStartSheet()
+        let plan = app.buttons["Leseplan"].firstMatch
+        let custom = app.buttons["Eigene Stelle"].firstMatch
+        XCTAssertTrue(plan.isSelected && custom.isHittable)
+        XCTAssertFalse(plan.frame.intersects(custom.frame))
+        XCTAssertGreaterThanOrEqual(custom.frame.height, Self.minimumTapTarget)
+        let start = app.buttons["bibleStudy.start"].firstMatch
+        XCTAssertTrue(start.isHittable)
+        XCTAssertEqual(start.label, "Sitzung starten · Römer 4,1–25")
+        XCTAssertFalse(start.frame.intersects(app.buttons["bibleStudy.skipToday"].firstMatch.frame))
         try audit("Bible Study starten (Leseplan)")
     }
 
     func testOverviewAuditLargestTextAndDark() throws {
         openOverview()
         _ = progressValue()
-        scrollPageClearOfBarEdges()
+        let redistribute = app.buttons["readingPlan.redistribute"].firstMatch
+        let start = app.buttons["readingPlan.startSession"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: Self.timeout))
+        _ = reveal(redistribute) { (app.navigationBars["Leseplan"].frame.maxY, start.frame.minY) }
+        XCTAssertFalse(redistribute.frame.intersects(start.frame))
         try audit("Bible Study › Leseplan")
     }
 }

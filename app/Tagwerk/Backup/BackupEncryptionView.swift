@@ -56,6 +56,7 @@ struct BackupEncryptionView: View {
                 }
             }
         }
+        .opaqueNavigationBar()
         .navigationTitle("Verschlüsselung")
         .navigationBarTitleDisplayMode(.inline)
         .task { service.refreshKeyStatus() }
@@ -103,12 +104,14 @@ struct BackupEncryptionView: View {
 
 /// Two password fields, then a confirmation that repeats the warning, then the key is derived (off the main thread; the
 /// derivation is deliberately slow) and handed to `onDerived`, which stores it and returns whether that worked.
-private struct PasswordSheet: View {
+struct PasswordSheet: View {
     let purpose: BackupEncryptionView.PasswordPurpose
     let onDerived: (BackupCrypto.KeyMaterial) -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
     @State private var repeated = ""
+    private enum Field { case password, confirmation }
+    @FocusState private var focused: Field?
     @State private var isConfirming = false
     @State private var isWorking = false
 
@@ -116,28 +119,51 @@ private struct PasswordSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField("Passwort", text: $password).textContentType(.newPassword)
-                    SecureField("Passwort wiederholen", text: $repeated).textContentType(.newPassword)
-                } footer: {
+                    passwordField("Passwort", text: $password, field: .password)
+                    passwordField("Passwort wiederholen", text: $repeated, field: .confirmation)
                     if let problem {
-                        Text(problem).foregroundStyle(.redText)
-                    } else {
-                        Text("Mindestens \(BackupCrypto.minimumPasswordLength) Zeichen. Notiere das Passwort an einem sicheren Ort: Tagwerk kennt es nicht und kann es nicht zurücksetzen.").foregroundStyle(.secondaryText)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+                            WrappingTextLabel(text: problem, style: .subheadline, color: UIColor(Color.redText))
+                        }
+                        .foregroundStyle(.redText)
                     }
+                } footer: {
+                    WrappingTextLabel.footnote("Bewahre das Passwort sicher auf. Tagwerk kennt es nicht und kann es nicht zurücksetzen.")
                 }
                 Section {
                     Button {
+                        focused = nil
                         isConfirming = true
                     } label: {
-                        if isWorking { ProgressView() } else { Text(purpose == .enable ? "Verschlüsselung einschalten" : "Passwort festlegen") }
+                        HStack(spacing: 10) {
+                            if isWorking {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "lock.fill").accessibilityHidden(true)
+                            }
+                            WrappingTextLabel(text: actionTitle, color: .label, compact: true, bold: true, alignment: .center)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(isValid ? Color.accentColor.opacity(0.16) : Color(.tertiarySystemFill),
+                                    in: RoundedRectangle(cornerRadius: 13))
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .disabled(!isValid || isWorking)
+                    .accessibilityLabel(actionTitle)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .opaqueNavigationBar()
             .navigationTitle(purpose == .enable ? "Passwort festlegen" : "Neues Passwort")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() }.disabled(isWorking) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() }.disabled(isWorking) }
             }
             .alert("Ohne Passwort ist die Sicherung unbrauchbar", isPresented: $isConfirming) {
                 Button("Verstanden, verschlüsseln") { derive() }
@@ -147,6 +173,30 @@ private struct PasswordSheet: View {
             }
         }
         .interactiveDismissDisabled(isWorking)
+    }
+
+    private var actionTitle: String {
+        purpose == .enable ? String(localized: "Verschlüsselung einschalten") : String(localized: "Passwort festlegen")
+    }
+
+    private func passwordField(_ title: LocalizedStringResource, text: Binding<String>, field: Field) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WrappingTextLabel(text: String(localized: title), style: .subheadline, bold: true)
+                .accessibilityHidden(true)
+            SecureField("", text: text)
+                .textContentType(.newPassword)
+                .focused($focused, equals: field)
+                .submitLabel(field == .password ? .next : .done)
+                .onSubmit { focused = field == .password ? .confirmation : nil }
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityLabel(Text(title))
+            if field == .password {
+                WrappingTextLabel.footnote("Mindestens \(BackupCrypto.minimumPasswordLength) Zeichen")
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     private var isValid: Bool {

@@ -23,10 +23,12 @@ struct VoiceChoiceView: View {
                     Label("Die gewählte Stimme ist nicht mehr auf dem iPhone. Tagwerk liest mit der besten geladenen Stimme.",
                           systemImage: "exclamationmark.triangle")
                     if let voice = model.automaticVoice(for: language) {
-                        HStack {
-                            Text("Ersatzstimme")
-                            Spacer()
-                            Text(voice.name)
+                        AdaptiveValueRow {
+                            VStack(alignment: .leading, spacing: 4) {
+                                WrappingTextLabel(text: String(localized: "Ersatzstimme"), style: .footnote, color: UIColor(Color.secondaryText))
+                                WrappingTextLabel(text: voice.name)
+                            }
+                        } value: {
                             sampleButton(voice: voice, voiceID: voice.id)
                         }
                     }
@@ -62,15 +64,16 @@ struct VoiceChoiceView: View {
             }
 
             if case .missing = model.selection(for: language, selectedID: selection) {
-                Text(footer).font(.footnote).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: footer, style: .footnote, color: UIColor(Color.secondaryText))
             } else {
                 Section { settingsLink } footer: {
-                    Text(footer).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: footer, style: .footnote, color: UIColor(Color.secondaryText))
                 }
             }
         }
         .navigationTitle("Stimme \(languageName)")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .task { await refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refresh() } }
@@ -79,8 +82,10 @@ struct VoiceChoiceView: View {
     }
 
     private var settingsLink: some View {
-        Button("iOS-Einstellungen öffnen") {
+        Button {
             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        } label: {
+            FormActionLabel("iOS-Einstellungen öffnen", systemImage: "gearshape")
         }
     }
 
@@ -94,24 +99,25 @@ struct VoiceChoiceView: View {
     /// button inside a button row would also fire the choice.
     private func choiceRow(title: String, detail: String?, isSelected: Bool, voice: SpokenVoice?, voiceID: String?,
                            choose: @escaping () -> Void) -> some View {
-        HStack {
+        AdaptiveValueRow {
             Button(action: choose) {
-                HStack {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     checkmark(isSelected)
-                    VStack(alignment: .leading) {
-                        Text(verbatim: title)
+                    VStack(alignment: .leading, spacing: 4) {
+                        WrappingTextLabel(text: title, bold: isSelected)
                         if let detail {
-                            Text(detail)
-                                .font(.footnote)
-                                .foregroundStyle(.secondaryText)
+                            WrappingTextLabel(text: detail, style: .footnote, color: UIColor(Color.secondaryText))
                         }
                     }
-                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(detail ?? "")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
+        } value: {
             sampleButton(voice: voice, voiceID: voiceID)
         }
     }
@@ -119,6 +125,7 @@ struct VoiceChoiceView: View {
     private func checkmark(_ isSelected: Bool) -> some View {
         Image(systemName: "checkmark")
             .foregroundStyle(Color.accentColor)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .opacity(isSelected ? 1 : 0)
             .accessibilityHidden(true)
     }
@@ -130,11 +137,18 @@ struct VoiceChoiceView: View {
         Button {
             environment.voiceOutput.speakSample(voiceID: voiceID, language: language)
         } label: {
-            Label(isPlaying ? LocalizedStringKey("Stopp") : LocalizedStringKey("Probe"), systemImage: isPlaying ? "stop.fill" : "play.fill")
-                .font(.footnote)
+            HStack(spacing: 8) {
+                Image(systemName: isPlaying ? "stop.fill" : "play.fill")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: isPlaying ? String(localized: "Stopp") : String(localized: "Probe"),
+                                  style: .subheadline, color: UIColor(Color.assistantAccent), compact: true, bold: true)
+            }
+            .frame(minHeight: 32)
         }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(isPlaying ? String(localized: "Probe beenden") : sampleLabel(voice))
+        .secondaryFormAction()
+        .tint(Color.assistantAccent)
+        .accessibilityLabel(isPlaying ? String(localized: "Probe beenden") : sampleLabel(voiceID == nil ? nil : voice))
     }
 
     private func sampleLabel(_ voice: SpokenVoice?) -> String {

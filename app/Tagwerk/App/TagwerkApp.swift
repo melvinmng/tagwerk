@@ -142,6 +142,9 @@ struct TagwerkApp: App {
                         environment.backup.runAutomaticBackupIfDue()
                         Task {
                             defer { backgroundTask.end() }
+                            if UIApplication.shared.applicationState == .background {
+                                await WakeStore.shared.setBackgrounded(true)
+                            }
                             await environment.makeBackgroundRefresh().submitNext()
                             await environment.notifications.reschedule()
                             // Health entries that could not be written or deleted earlier.

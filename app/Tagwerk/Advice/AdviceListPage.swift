@@ -6,6 +6,7 @@ import TagwerkCore
 struct AdviceListPage: View {
     let model: AdviceModel
     @State private var query = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -20,7 +21,7 @@ struct AdviceListPage: View {
                     Button {
                         withAnimation { reader.scrollTo(today.number, anchor: .center) }
                     } label: {
-                        Label("Zur heutigen Karte", systemImage: "calendar")
+                        FormActionLabel("Zur heutigen Karte", systemImage: "calendar")
                     }
                 }
                 ForEach(parts) { part in
@@ -36,40 +37,50 @@ struct AdviceListPage: View {
                                                      : AccessibilityID.Advice.listRow(card.number))
                         }
                     } header: {
-                        // Own style instead of the system header: it wraps in large text and uses the app's secondary colour.
-                        Text(AdviceModel.partTitle(part))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondaryText)
-                            .textCase(nil)
-                            .fixedSize(horizontal: false, vertical: true)
+                        WrappingTextLabel(text: AdviceModel.partTitle(part), style: .subheadline,
+                                          color: UIColor(Color.secondaryText), identifier: AccessibilityID.Advice.part(part.number), bold: true)
                             .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier(AccessibilityID.Advice.part(part.number))
                     }
                 }
             }
         }
-        .searchable(text: $query, prompt: "Titel, Abschnitt oder Quelle")
         .overlay {
             if matches.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }
+        .adaptiveListSearch(text: $query, prompt: Text("Titel, Abschnitt oder Quelle"), shortPrompt: true)
+        .opaqueNavigationBar()
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .navigationTitle(Text("Alle \(model.deck.count) Karten"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private func row(_ card: AdviceCard) -> some View {
         let isToday = card.number == model.currentCard?.number
-        return HStack(spacing: 8) {
-            Text(verbatim: "\(card.ordinal) · \(card.title)").fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            if isToday {
-                Text("Heute").font(.caption.weight(.semibold))
-                    .padding(.horizontal, 8).padding(.vertical, 2)
-                    .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: 1))
-                    .foregroundStyle(Color.accentColor)
+        let label = "\(card.ordinal) · \(card.title)"
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            HStack(spacing: 8) {
+                Text(verbatim: "\(card.ordinal)")
+                    .font(.subheadline.monospacedDigit().weight(.medium))
+                    .foregroundStyle(.secondaryText)
+                    .frame(minWidth: 28, minHeight: 28)
+                    .padding(.horizontal, 3)
+                    .background(Color.secondaryText.opacity(0.10), in: .rect(cornerRadius: 9))
+                if isToday {
+                    Text("Heute").font(.caption.weight(.semibold))
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .foregroundStyle(.primary)
+                        .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 10))
+                }
             }
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+            WrappingTextLabel(text: card.title, bold: isToday)
         }
         .frame(minHeight: 44)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isToday ? label + ", " + String(localized: "Heute") : label)
     }
 }
 
@@ -77,15 +88,10 @@ struct AdviceListPage: View {
 struct AdviceCardPage: View {
     let card: AdviceCard
     let model: AdviceModel
-    @State private var isFlipped = false
 
     var body: some View {
-        ScrollView {
-            AdviceCardView(card: card, model: model, isFlipped: $isFlipped)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-        }
-        .navigationTitle(model.positionText(card))
-        .navigationBarTitleDisplayMode(.inline)
+        AdviceReadingView(card: card, model: model)
+            .navigationTitle(model.positionText(card))
+            .navigationBarTitleDisplayMode(.inline)
     }
 }

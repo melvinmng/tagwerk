@@ -152,7 +152,7 @@ private struct DayHoursProposalFields: View {
         case .dayHours:
             Section {
                 ProposalDayRow(title: "Tag", day: $editor.day, calendar: calendar)
-                Toggle("Frei", isOn: Binding(get: { editor.off }, set: { editor.setOff($0) }))
+                WrappingToggle("Frei", isOn: Binding(get: { editor.off }, set: { editor.setOff($0) }))
                 if !editor.off {
                     ProposalTimeRow(title: "Beginn", minutes: Binding(get: { editor.start ?? 8 * 60 }, set: { editor.start = $0 }),
                                     calendar: calendar)
@@ -165,7 +165,7 @@ private struct DayHoursProposalFields: View {
         case .lunch:
             Section {
                 ProposalDayRow(title: "Tag", day: $editor.day, calendar: calendar)
-                Toggle("Mittagspause", isOn: Binding(get: { editor.hasLunch }, set: { editor.setLunch($0) }))
+                WrappingToggle("Mittagspause", isOn: Binding(get: { editor.hasLunch }, set: { editor.setLunch($0) }))
                 if editor.hasLunch {
                     ProposalTimeRow(title: "Beginn", minutes: Binding(get: { editor.start ?? 12 * 60 }, set: { editor.start = $0 }),
                                     calendar: calendar)

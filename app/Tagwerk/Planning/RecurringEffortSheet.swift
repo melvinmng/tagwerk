@@ -23,21 +23,19 @@ struct RecurringEffortSheet: View {
                 Section { Text(item.title).font(.headline) }
                 EstimateField(minutes: $minutes)
                 Section {
-                    Picker("Gilt für", selection: $forAll) {
-                        Text("Nur dieser Tag").tag(false)
-                        Text("Alle ab diesem Tag").tag(true)
+                    AdaptiveSegments(title: "Gilt für", selection: $forAll, options: [false, true]) {
+                        $0 ? Text("Alle ab diesem Tag") : Text("Nur dieser Tag")
                     }
-                    .pickerStyle(.segmented)
                 } footer: {
-                    Text(effectText)
+                    Text(effectText).foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Aufwand")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    SheetToolbarButton(.save) {
                         Task {
                             await model.setRecurringEffort(minutes, task: item.taskID, day: day, forAll: forAll)
                             dismiss()
@@ -46,7 +44,7 @@ struct RecurringEffortSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private var effectText: String {

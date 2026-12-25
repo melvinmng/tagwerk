@@ -51,7 +51,7 @@ struct RecipeSheet: View {
             .navigationTitle("Rezept hinzufügen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 if let onDiscard {
                     ToolbarItem(placement: .bottomBar) {
                         Button("Verwerfen", role: .destructive) {
@@ -94,36 +94,15 @@ struct RecipeConsentView: View {
     let onDecline: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Um ein Rezept zu lesen oder zu übersetzen, sendet Tagwerk den Rezepttext oder die Fotos und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.")
-                point("paperplane", "**Gesendet wird:** der Rezepttext oder die Fotos und die Kategorienamen, oder der Text einer Notiz, die du ausdrücklich als Quelle wählst. Bei einem Link nur der gelesene Text der Seite, nicht die Adresse. Beim Übersetzen der Text der einen Rezept-Notiz, ohne Anhänge.")
-                point("eye.slash", "**Nicht gesendet werden:** deine Einkaufsliste, Mengen auf der Liste, Aufgaben, Termine, andere Notizen, Daten aus Health. Eine Notiz mit Zutaten und Zubereitung liest Tagwerk auf dem iPhone, und private Notizen stehen nie zur Auswahl.")
-                point("hand.tap", "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ verlässt nichts das iPhone. Auch ein Link wird erst dann geladen.")
-                ConsentFollowUpPoint()
-                VStack(spacing: 10) {
-                    Button(action: onAgree) {
-                        Text("Einverstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    Button("Nicht jetzt", action: onDecline)
-                }
-                .padding(.top, 4)
-                Text("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
-                    .font(.footnote).foregroundStyle(.secondaryText)
-                    .frame(maxWidth: .infinity)
-            }
-            .padding()
-        }
-        .interactiveDismissDisabled()
-        .modifier(UITestAppearance())
-    }
-
-    private func point(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 24)
-            Text(text)
+        ConsentPage(title: "Rezepte mit ChatGPT",
+                    agreeTitle: "Einverstanden",
+                    onAgree: onAgree, onDecline: onDecline) {
+            WrappingTextLabel(text: String(localized: "Um ein Rezept zu lesen oder zu übersetzen, sendet Tagwerk den Rezepttext oder die Fotos und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
+            DisclosurePoint("paperplane", "**Gesendet wird:** der Rezepttext oder die Fotos und die Kategorienamen, oder der Text einer Notiz, die du ausdrücklich als Quelle wählst. Bei einem Link nur der gelesene Text der Seite, nicht die Adresse. Beim Übersetzen der Text der einen Rezept-Notiz, ohne Anhänge.")
+            DisclosurePoint("eye.slash", "**Nicht gesendet werden:** deine Einkaufsliste, Mengen auf der Liste, Aufgaben, Termine, andere Notizen, Daten aus Health. Eine Notiz mit Zutaten und Zubereitung liest Tagwerk auf dem iPhone, und private Notizen stehen nie zur Auswahl.")
+            DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ verlässt nichts das iPhone. Auch ein Link wird erst dann geladen.")
+            ConsentFollowUpPoint()
+            WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
         }
     }
 }
@@ -236,7 +215,7 @@ struct RecipeInputView: View {
 
     private var sources: [Source] { choice != nil || purpose == .shopping ? Source.allCases : [.text, .photo, .link] }
 
-    /// The source is set already (shared item, recipe note): only the buttons stay.
+    /// A shared item or recipe note already determines the source.
     private var hasPresetSource: Bool { !RecipeInputRules.showsSourceInput(hasStart: start != nil, hasChoice: choice != nil) }
 
     private var purposeButtons: [RecipeInputRules.PurposeButton] {
@@ -271,17 +250,14 @@ struct RecipeInputView: View {
                 presetSourceSection
             } else {
                 Section {
-                    Picker("Quelle", selection: $source) {
-                        ForEach(sources) { source in
-                            switch source {
-                            case .text: Text("Text").tag(source)
-                            case .photo: Text("Foto").tag(source)
-                            case .link: Text("Link").tag(source)
-                            case .note: Text("Notiz").tag(source)
-                            }
+                    AdaptiveSegments(title: "Quelle", selection: $source, options: sources) {
+                        switch $0 {
+                        case .text: Text("Text")
+                        case .photo: Text("Foto")
+                        case .link: Text("Link")
+                        case .note: Text("Notiz")
                         }
                     }
-                    .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }
@@ -353,9 +329,15 @@ struct RecipeInputView: View {
                 .listRowInsets(EdgeInsets())
             } else {
                 Button { tapRead(purpose) } label: {
-                    Text("Rezept holen").fontWeight(.semibold).frame(maxWidth: .infinity)
+                    Text("Rezept holen")
+                        .fontWeight(.semibold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                 }
+                .primaryFormAction()
                 .disabled(!canRead || reading != nil)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
         } footer: {
             // Without a line there is no footer at all: an empty stack would be an element without a description for VoiceOver.
@@ -376,7 +358,7 @@ struct RecipeInputView: View {
             Button { tapRead(.shopping) } label: {
                 Text("Zutaten auf die Einkaufsliste").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .controlSize(.large)
             .disabled(!button.isEnabled)
             .accessibilityIdentifier(AccessibilityID.Shopping.recipeToList)
@@ -384,17 +366,41 @@ struct RecipeInputView: View {
             Button { tapRead(.saveOnly) } label: {
                 Text("Nur als Rezept speichern").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .secondaryFormAction()
             .controlSize(.large)
             .disabled(!button.isEnabled)
             .accessibilityIdentifier(AccessibilityID.Shopping.recipeSaveOnly)
         }
     }
 
-    /// The line that names the source when it is set already: a shared link, text or photos, or a recipe note.
+    /// Preview only content already on this device. A shared link is never fetched just to draw the sheet.
     private var presetSourceSection: some View {
         Section {
-            Label(presetSourceText, systemImage: presetSourceSymbol)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: presetSourceSymbol)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: presetSourceText, style: .subheadline, bold: true)
+                }
+                if source == .text, !recipeText.isEmpty {
+                    WrappingTextLabel(text: RecipeInputRules.sharedTextPreview(recipeText),
+                                      identifier: AccessibilityID.Shopping.recipeExcerpt)
+                        .privacySensitive()
+                } else if source == .photo, !photos.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), alignment: .leading)], alignment: .leading) {
+                        ForEach(photos) { photo in
+                            Image(uiImage: photo.image).resizable().scaledToFill()
+                                .frame(width: 68, height: 76)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                    .privacySensitive()
+                    .accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, 4)
         }
     }
 
@@ -421,17 +427,41 @@ struct RecipeInputView: View {
     // MARK: Sources
 
     private var textSection: some View {
-        Section {
-            TextEditor(text: $recipeText)
-                .frame(minHeight: 220)
-                .accessibilityLabel("Rezepttext")
-                .keyboardDoneButton()
+        let prompt = String(localized: "Zutatenliste oder ganzes Rezept einfügen")
+        let overLimit = recipeText.trimmingCharacters(in: .whitespacesAndNewlines).count > RecipeText.maximumLength
+        return Section {
+            // Size the editing surface to the full prompt even when it wraps past the minimum height.
+            WrappingTextLabel(text: prompt, color: UIColor(Color.secondaryText))
+                .padding(.horizontal, 5)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
+                .opacity(recipeText.isEmpty ? 1 : 0)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+                .overlay {
+                    TextEditor(text: $recipeText)
+                        .scrollContentBackground(.hidden)
+                        .accessibilityLabel("Rezepttext")
+                        .accessibilityHint(prompt)
+                        .keyboardDoneButton()
+                }
         } header: {
             Text("Rezepttext")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            Text("Füge die Zutatenliste oder das ganze Rezept ein. Es werden höchstens \(RecipeText.maximumLength) Zeichen gelesen.")
-                .foregroundStyle(.secondaryText)
+            if overLimit {
+                Label {
+                    WrappingTextLabel(text: String(localized: "Nur die ersten \(RecipeText.maximumLength) Zeichen werden gelesen."),
+                                      style: .footnote, color: UIColor(Color.orangeText))
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orangeText)
+                        .accessibilityHidden(true)
+                }
+            } else {
+                WrappingTextLabel(text: String(localized: "Bis zu \(RecipeText.maximumLength) Zeichen"), style: .footnote,
+                                  color: UIColor(Color.secondaryText))
+            }
         }
     }
 
@@ -442,7 +472,9 @@ struct RecipeInputView: View {
     }
 
     private var photoSection: some View {
-        Section {
+        let count = photos.count
+        let remainingSlots = RecipePhotos.remainingSlots(current: count)
+        return Section {
             ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                 HStack(spacing: 12) {
                     Image(uiImage: photo.image).resizable().scaledToFill().frame(width: 48, height: 48)
@@ -451,17 +483,17 @@ struct RecipeInputView: View {
                     Text("Foto \(index + 1)")
                     Spacer()
                     Button { removePhotos(IndexSet(integer: index)) } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText).minimumTapTarget()
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Foto \(index + 1) entfernen")
                 }
             }
             .onDelete(perform: removePhotos)
-            if RecipePhotos.remainingSlots(current: photos.count) > 0 {
-                PhotosPicker(selection: $pickerItems, maxSelectionCount: RecipePhotos.remainingSlots(current: photos.count),
+            if remainingSlots > 0 {
+                PhotosPicker(selection: $pickerItems, maxSelectionCount: remainingSlots,
                              selectionBehavior: .ordered, matching: .images) {
-                    Label(photos.isEmpty ? "Fotos auswählen" : "Weitere Fotos auswählen", systemImage: "photo.on.rectangle")
+                    Label(count == 0 ? "Fotos auswählen" : "Weitere Fotos auswählen", systemImage: "photo.on.rectangle")
                 }
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button { showsCamera = true } label: { Label("Foto aufnehmen", systemImage: "camera") }
@@ -474,7 +506,7 @@ struct RecipeInputView: View {
             Text("Fotos des Rezepts")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            if showsPhotoLimit || RecipePhotos.remainingSlots(current: photos.count) == 0 {
+            if showsPhotoLimit || remainingSlots == 0 {
                 Text("Höchstens \(RecipePhotos.maximumCount) Fotos pro Rezept.").foregroundStyle(.secondaryText)
             } else {
                 Text("Zum Beispiel die Seiten aus einem Kochbuch oder mehrere Screenshots: bis zu \(RecipePhotos.maximumCount) Fotos, die zusammen als ein Rezept gelesen werden. Die Fotos werden verkleinert und nicht gespeichert.").foregroundStyle(.secondaryText)
@@ -492,7 +524,7 @@ struct RecipeInputView: View {
 
     private var linkSection: some View {
         Section {
-            TextField("https://…", text: $linkText)
+            TextField(form: "https://…", text: $linkText)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)
@@ -609,6 +641,7 @@ struct RecipeInputView: View {
 /// in their own section, start unselected and say what checking them does (EK4b). At the top the question for how many servings
 /// to buy; the amounts follow it, and each amount can be changed with a tap.
 struct RecipeResultView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     let result: RecipeImporter.Result
     let fromNote: Bool
@@ -820,7 +853,7 @@ struct RecipeResultView: View {
             Button(action: add) {
                 Text(Self.addTitle(count: selected.count)).fontWeight(.semibold).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .controlSize(.large)
             .disabled(!Self.canAdd(base: baseServings, selectedCount: selected.count) || isAdding)
             .padding()
@@ -862,7 +895,7 @@ struct RecipeResultView: View {
             place: .shopping,
             quickReplies: [String(localized: "Ohne Gewürze"), String(localized: "Mengen runden"), String(localized: "Fehlt etwas?")],
             placeholder: "Zum Rezept etwas sagen …",
-            footer: Text("Senden gibt das Rezept (Text, Fotos oder der gelesene Text der Seite), die Zutaten mit deinen Änderungen und deine Nachricht an ChatGPT. Deine Liste und Mengen darauf gehen nicht mit."),
+            footer: "Senden gibt das Rezept (Text, Fotos oder der gelesene Text der Seite), die Zutaten mit deinen Änderungen und deine Nachricht an ChatGPT. Deine Liste und Mengen darauf gehen nicht mit.",
             focusLabel: { String(localized: "Zu: \($0.candidate.listName)") }, onSend: { message in Task { await draft.send(message) } })
     }
 
@@ -882,49 +915,59 @@ struct RecipeResultView: View {
     private func row(_ row: RecipeRow, _ candidate: RecipeImporter.Candidate) -> some View {
         let isOn = draft.isSelected(row.id)
         let quantity = RecipeImporter.listItem(for: candidate, locale: listLocale).quantity
-        return HStack(alignment: .top, spacing: 0) {
-            Button { draft.toggle(row.id) } label: {
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
-                    .minimumTapTarget()
+        let stacked = typeSize >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+        return layout {
+            HStack(alignment: .top, spacing: 0) {
+                Button { draft.toggle(row.id) } label: {
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
+                        .minimumTapTarget()
+                }
+                .buttonStyle(.borderless)  // inside a list row, default buttons all fire together
+                .accessibilityLabel(candidate.listName)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+                Button { editedRowID = row.id } label: { rowText(candidate, mark: draft.followUp.mark(of: row.id)) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Öffnet die Werte der Zutat")
+                    .multilineTextAlignment(.leading)
             }
-            .buttonStyle(.borderless)  // inside a list row, default buttons all fire together
-            .accessibilityLabel(candidate.listName)
-            .accessibilityAddTraits(isOn ? .isSelected : [])
-            Button { editedRowID = row.id } label: { rowText(candidate, mark: draft.followUp.mark(of: row.id)) }
+            HStack(spacing: 6) {
+                Button {
+                    quantityDraft = quantity ?? ""
+                    quantityEditID = row.id
+                } label: {
+                    Text(quantity ?? String(localized: "Menge"))
+                        .foregroundStyle(quantity == nil ? AnyShapeStyle(Color.secondaryText) : AnyShapeStyle(.tint))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                 .buttonStyle(.borderless)
-                .accessibilityHint("Öffnet die Werte der Zutat")
-            Button {
-                quantityDraft = quantity ?? ""
-                quantityEditID = row.id
-            } label: {
-                Text(quantity ?? String(localized: "Menge"))
-                    .foregroundStyle(quantity == nil ? AnyShapeStyle(Color.secondaryText) : AnyShapeStyle(.tint))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+                .accessibilityLabel(String(localized: "Menge ändern, \(candidate.listName)"))
+                .accessibilityValue(quantity ?? String(localized: "ohne Menge"))
+                if draft.hasFollowUp {
+                    Button("Mit ChatGPT zu dieser Zutat schreiben", systemImage: "sparkles") { draft.followUp.focus = row.id }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
+                }
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(String(localized: "Menge ändern, \(candidate.listName)"))
-            .accessibilityValue(quantity ?? String(localized: "ohne Menge"))
-            if draft.hasFollowUp {
-                Button("Mit ChatGPT zu dieser Zutat schreiben", systemImage: "sparkles") { draft.followUp.focus = row.id }
-                    .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
-            }
+            .padding(.leading, stacked ? 44 : 0)
         }
     }
 
     private func rowText(_ candidate: RecipeImporter.Candidate, mark: ProposalMark?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(candidate.listName).foregroundStyle(.primary)
+            WrappingTextLabel(text: candidate.listName, bold: true)
             if candidate.shoppingName != nil, candidate.shoppingName != candidate.name {
                 Text("Rezept: \(candidate.name)").font(.footnote).foregroundStyle(Color.secondaryText)
             }
             // A fixed grey: the hierarchical `.secondary` takes the tint of the button around the row and fails the contrast audit.
-            Text(secondLine(candidate, quantity: RecipeImporter.listItem(for: candidate, locale: listLocale).quantity))
-                .font(.subheadline).foregroundStyle(Color.secondaryText)
+            WrappingTextLabel(text: secondLine(candidate, quantity: RecipeImporter.listItem(for: candidate, locale: listLocale).quantity),
+                              style: .subheadline, color: UIColor(Color.secondaryText))
             PreviewRowMark(mark: mark)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }
 

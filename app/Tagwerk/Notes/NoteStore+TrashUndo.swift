@@ -1,0 +1,80 @@
+import Foundation
+import SwiftData
+import TagwerkCore
+
+extension NoteStore {
+    /// Capture values only. A deleted folder's SwiftData record is invalid after the save.
+    private struct RemovedFolder {
+        let info: NoteFolderInfo
+        let createdAt: Date
+    }
+
+    /// A note remains in the trash with its attachments and lock. The capsule can outlive
+    /// the editor or the unlock session. Its label must never reveal the note or folder name.
+    func moveToTrash(_ notes: [NoteRecord], removing folders: [NoteFolderRecord] = [], undo: UndoCenter?) {
+        guard !notes.isEmpty || !folders.isEmpty else { return }
+        let date = now()
+        let pins = Dictionary(notes.map { ($0.id, $0.isPinned) }, uniquingKeysWith: { first, _ in first })
+        let removed = folders.map { RemovedFolder(info: $0.info, createdAt: $0.createdAt) }
+        for note in notes {
+            note.deletedAt = date
+            note.isPinned = false
+        }
+        for folder in folders { context.delete(folder) }
+        let previous = revision
+        save()
+        guard revision != previous, let undo else { return }
+
+        let title = removed.isEmpty
+            ? (pins.count == 1 ? String(localized: "Notiz") : String(localized: "\(pins.count) Notizen"))
+            : String(localized: "Ordner")
+        undo.showDeletion(title) { [weak self] in
+            self?.undoTrash(deletedAt: date, pins: pins, folders: removed)
+        }
+    }
+
+    private func undoTrash(deletedAt: Date, pins: [UUID: Bool], folders removed: [RemovedFolder]) {
+        var existing = folders().map(\.info)
+        let restoreIDs = Set(removed.map(\.info.id))
+        let currentIDs = Set(existing.map(\.id))
+        let tree = existing + removed.map(\.info).filter { !currentIDs.contains($0.id) }
+        var changed = false
+        for item in removed where !currentIDs.contains(item.info.id) {
+            var info = item.info
+            // A parent outside the removed subtree may have been moved or deleted in the meantime.
+            if let parent = info.parentID, !restoreIDs.contains(parent) {
+                do { try NoteFolderRules.validateMove(info.id, to: parent, in: tree) }
+                catch { info.parentID = nil }
+            }
+            info.name = restoredFolderName(info, existing: existing)
+            let folder = NoteFolderRecord(name: info.name, parentID: info.parentID, order: info.order,
+                                          role: info.role, now: item.createdAt)
+            folder.id = info.id
+            context.insert(folder)
+            existing.append(info)
+            changed = true
+        }
+
+        // Skip notes already restored by hand or deleted for good. Never replace a newer edit.
+        let available = Set(existing.map(\.id))
+        for note in allNotes() where note.deletedAt == deletedAt {
+            guard let pinned = pins[note.id] else { continue }
+            if let id = note.folderID, !available.contains(id) { note.folderID = nil }
+            note.deletedAt = nil
+            note.isPinned = pinned
+            changed = true
+        }
+        if changed { save() }
+    }
+
+    /// Preserve an independently created sibling with the same name.
+    private func restoredFolderName(_ folder: NoteFolderInfo, existing: [NoteFolderInfo]) -> String {
+        var candidate = folder.name
+        for index in 2...(existing.count + 2) {
+            if let name = try? NoteFolderRules.validatedName(candidate, parentID: folder.parentID, in: existing) { return name }
+            let suffix = " (\(index))"
+            candidate = String(folder.name.prefix(NoteFolderRules.nameLimit - suffix.count)) + suffix
+        }
+        return candidate
+    }
+}
