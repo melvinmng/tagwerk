@@ -56,16 +56,16 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
     /// The audited screens, one closure per screen; `audit` names the screen.
     func auditSteps(_ audit: (String) throws -> Void) throws {
         openPlannerDay()
-        guard revealForTap(planButton) else { return }
+        guard revealInDayView(planButton) else { return }
         positionPlannerCard(keeping: planButton)
         try audit("Planen › Tag, vor dem Planen")
         planTheDay()
-        guard revealForTap(applyButton) else { return }
+        guard revealInDayView(applyButton) else { return }
         if !extraLaunchArguments.contains("accessibility5") { positionPlannerCard(keeping: applyButton) }
         try audit("Planen › Tag, Vorschlag")
         if !extraLaunchArguments.contains("accessibility5") { try auditMorningGrid() }
         let leftOut = element(AccessibilityID.DayPlanner.leftOut)
-        guard revealForTap(leftOut) else { return }
+        guard revealInDayView(leftOut) else { return }
         leftOut.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.leftOutSheet).waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
@@ -82,17 +82,17 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         tapButton("Fertig")
         waitUntilGone(element(AccessibilityID.DayPlanner.leftOutSheet))
         let review = placement("Code-Review PR 412")
-        guard revealForTap(review) else { return }
+        guard revealInDayView(review) else { return }
         review.tap()
         XCTAssertTrue(app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch.waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         try audit("Planen › Tag, Platzierung")
         tapButton("Schließen")
         waitUntilGone(app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch)
-        guard revealForTap(applyButton) else { return }
+        guard revealInDayView(applyButton) else { return }
         applyThePlan()
         // Applying collapses the long preview. Return to the confirmation and its undo action.
-        guard revealForTap(undoButton) else { return }
+        guard revealInDayView(undoButton) else { return }
         if extraLaunchArguments.contains("accessibility5") {
             // The confirmation and undo action belong together. Neither the
             // calendar controls nor the fixed task panel may obscure them.

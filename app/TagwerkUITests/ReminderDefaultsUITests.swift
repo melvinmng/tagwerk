@@ -122,7 +122,7 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         XCTAssertTrue(app.navigationBars["Zeitblock"].waitForExistence(timeout: Self.timeout), "The sheet of the block did not open")
         // The sheet opens at the medium height: the action rows lie below the fold.
         let edit = app.buttons["Bearbeiten …"].firstMatch
-        scrollTo(edit)
+        scrollClearOfNotice(edit, inHalfSheet: true)
         edit.tap()
         XCTAssertTrue(app.textFields[AccessibilityID.EventEdit.title].waitForExistence(timeout: Self.timeout))
         scrollTo(app.staticTexts["Hinweise im Kalender"].firstMatch)

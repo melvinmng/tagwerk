@@ -9,11 +9,11 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
 
     private func checkGroup(_ identifier: String, screen: String) throws {
         let toggle = app.buttons[identifier].firstMatch
-        guard revealForTap(toggle) else { return }
+        guard revealInDayView(toggle) else { return }
         XCTAssertEqual(toggle.value as? String, "Eingeklappt")
         toggle.tap()
         eventually("Missing expanded agenda group") { toggle.value as? String == "Aufgeklappt" }
-        guard revealForTap(toggle) else { return }
+        guard revealInDayView(toggle) else { return }
         try AuditAllowlist.audit(app, screen: screen, for: [.textClipped])
         toggle.tap()
         eventually("Agenda group did not collapse") { toggle.value as? String == "Eingeklappt" }
@@ -31,7 +31,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         openPlannerDay()
         let short = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Übergabe für die nächste Schicht")).firstMatch
         let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückruf beim Team")).firstMatch
-        guard revealForTap(short), revealForTap(next) else { return }
+        guard revealInDayView(short), revealInDayView(next) else { return }
         XCTAssertTrue(short.label.contains("16:00–16:15"))
         XCTAssertTrue(next.label.contains("16:15–16:45"))
         XCTAssertLessThanOrEqual(short.frame.maxY, next.frame.minY + 1)

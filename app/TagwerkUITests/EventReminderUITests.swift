@@ -227,7 +227,8 @@ final class EventReminderUITests: UITestCase {
     private func openDeadline(file: StaticString = #filePath, line: UInt = #line) {
         waitFor("Abgabe Kurzbericht")
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Abgabe Kurzbericht")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The deadline is not in the day", file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
+        guard revealInDayView(entry, file: file, line: line) else { return }
         entry.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
         revealReminderRow(file: file, line: line)
