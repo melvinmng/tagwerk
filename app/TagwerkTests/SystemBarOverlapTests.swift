@@ -9,6 +9,19 @@ struct SystemBarOverlapTests {
     private let tabBar = SystemBarOverlap.Bar(name: "tab bar", frame: CGRect(x: 0, y: 791, width: 402, height: 83))
     private var bars: [SystemBarOverlap.Bar] { [navigationBar, tabBar] }
 
+    @Test func onlyTextFullyOutsideTheGridCanBeMeasuredAgainstTheTaskPanel() {
+        let grid = CGRect(x: 0, y: 0, width: 402, height: 731)
+        let panel = CGRect(x: 16, y: 731, width: 370, height: 52)
+        let hour = CGRect(x: 16, y: 740, width: 31, height: 14)
+        let task = CGRect(x: 92, y: 778, width: 122, height: 14)
+        #expect(SystemBarOverlap.belowDayGrid(hour, viewport: grid, panel: panel))
+        #expect(SystemBarOverlap.belowDayGrid(task, viewport: grid, panel: panel))
+        #expect(!SystemBarOverlap.belowDayGrid(hour.offsetBy(dx: 0, dy: -10), viewport: grid, panel: panel))
+        #expect(!SystemBarOverlap.belowDayGrid(task.offsetBy(dx: 0, dy: -200), viewport: grid, panel: panel))
+        #expect(!SystemBarOverlap.belowDayGrid(hour, viewport: screen, panel: panel))
+        #expect(!SystemBarOverlap.belowDayGrid(hour, viewport: grid, panel: .zero))
+    }
+
     @Test func elementInsideNavigationBar_isCovered() {
         let element = CGRect(x: 20, y: 32, width: 300, height: 69)
         #expect(SystemBarOverlap.bar(covering: element, in: bars, within: screen) == navigationBar)

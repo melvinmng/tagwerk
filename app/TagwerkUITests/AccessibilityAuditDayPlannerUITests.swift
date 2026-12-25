@@ -4,6 +4,29 @@ import XCTest
 /// preview, the sheet of a placement, the sheet of left-out tasks and the day after applying. The AX5/dark variant is in
 /// `AccessibilityAuditDayPlannerLargeTextUITests`.
 class DayPlannerAuditCase: DayPlannerUITestCase {
+    /// With extra all-day events, the first hours can be outside the scroll view
+    /// while the planner controls are visible. Measure their actual pixels too.
+    private func auditMorningGrid() throws {
+        let panel = app.buttons["planning.day.untimed"].firstMatch
+        let first = app.staticTexts["08:00"].firstMatch
+        let now = app.staticTexts["Jetzt, 08:30"].firstMatch
+        let next = app.staticTexts["09:00"].firstMatch
+        let proposal = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", AccessibilityID.DayPlanner.block(""), "09:00"
+        )).firstMatch
+        guard panel.exists, first.exists, proposal.exists else { return XCTFail("Missing morning grid or task panel") }
+        let navigation = app.navigationBars.firstMatch
+        dragPage(toPlace: first, atTopBelowNavigationBar: panel.frame.minY - 120 - navigation.frame.maxY)
+        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
+        for item in [first, now, next, proposal] {
+            guard item.exists else { return XCTFail("Missing time or planned task") }
+            XCTAssertGreaterThan(item.frame.minY, top)
+            XCTAssertLessThan(item.frame.maxY, panel.frame.minY)
+        }
+        XCTAssertTrue(proposal.isHittable)
+        try AuditAllowlist.audit(app, screen: "Planen › Tag, Vorschlag im Ablauf", for: [.contrast])
+    }
+
     /// Anchor the regular-size audit to the same part of the grid regardless of the initial scroll offset.
     /// The floating task panel must not bisect the selection button, the clock or a proposed task.
     private func positionPlannerCard(keeping action: XCUIElement) {
@@ -40,6 +63,7 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         guard revealForTap(applyButton) else { return }
         if !extraLaunchArguments.contains("accessibility5") { positionPlannerCard(keeping: applyButton) }
         try audit("Planen › Tag, Vorschlag")
+        if !extraLaunchArguments.contains("accessibility5") { try auditMorningGrid() }
         let leftOut = element(AccessibilityID.DayPlanner.leftOut)
         guard revealForTap(leftOut) else { return }
         leftOut.tap()
