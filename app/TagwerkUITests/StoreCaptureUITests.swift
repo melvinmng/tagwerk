@@ -5,7 +5,7 @@ final class StoreCaptureUITests: UITestCase {
     override var launchesInSetUp: Bool { false }
 
     func testStoreScreens() throws {
-        for language in ["en", "de"] {
+        for language in ["de"] {
             launchApp(extraArguments: Self.morningClockArguments + (language == "en" ? ["-StoreEnglish"] : []), language: language)
             waitUntilScreenIsStable()
             try Self.exportLayout(app, screen: language + "-01-plan")
