@@ -187,7 +187,7 @@ final class EventReminderUITests: UITestCase {
 
     /// A read-only appointment has no alarms to set: the page offers the notifications of Tagwerk and shows the calendar alarms
     /// with the reason. The choice is stored in Tagwerk and the row shows it after the page is left.
-    func testReadOnlyEventOffersTagwerkNotifications() {
+    func testReadOnlyEventOffersTagwerkNotifications() throws {
         openSprechstunde()
         XCTAssertEqual(rowValue, "Keine", "A read-only appointment starts without a notification")
         reminderRow.tap()
@@ -198,11 +198,14 @@ final class EventReminderUITests: UITestCase {
         scrollTo(app.buttons["1 Stunde vorher"].firstMatch)
         tapButton("1 Stunde vorher")
         XCTAssertTrue(app.buttons["1 Stunde vorher"].firstMatch.isSelected, "The choice is not marked as selected")
+        // The form can expose the section header at the bottom of the sheet before it creates the footer.
         let alarmsHeader = app.staticTexts["Hinweise im Kalender (Apple)"].firstMatch
-        scrollTo(alarmsHeader)
-        XCTAssertTrue(alarmsHeader.exists, "The section of the calendar alarms is missing")
-        XCTAssertTrue(app.staticTexts["Dieser Kalender ist schreibgeschützt."].firstMatch.exists, "The read-only reason is missing")
+        let reason = app.staticTexts["Dieser Kalender ist schreibgeschützt."].firstMatch
+        scrollTo(reason)
+        XCTAssertTrue(alarmsHeader.exists && alarmsHeader.isHittable, "The section of the calendar alarms is missing")
+        XCTAssertLessThanOrEqual(alarmsHeader.frame.maxY, reason.frame.minY, "The read-only reason must follow the calendar alarms")
         XCTAssertEqual(app.buttons.matching(identifier: "Eigene …").count, 1, "Only the notifications of Tagwerk can be extended")
+        try Self.exportLayout(app, screen: "Erinnerungen › Schreibgeschützter Kalender")
         leavePage()
         eventually("The row does not show the notification") { self.rowValue == "1 Stunde vorher" }
         XCTAssertFalse(app.buttons["Nur diesen Termin"].exists, "A single appointment must not ask for the reach")
