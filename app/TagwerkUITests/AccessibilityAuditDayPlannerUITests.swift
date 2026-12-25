@@ -104,13 +104,10 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             XCTAssertGreaterThanOrEqual(undoButton.frame.minY, applied.frame.maxY)
             XCTAssertLessThan(undoButton.frame.maxY, panel.frame.minY)
         } else {
-            // Anchor the confirmation to the entire capacity card, independently of
-            // all-day events and the number of rows between the card and the grid.
+            // First check the full card. Without an all-day row, that position
+            // can leave half of the timeline controls below the scroll viewport.
             let capacity = element(AccessibilityID.DayPlanner.capacity)
             let top = app.buttons["Nächster Tag"].firstMatch.frame.maxY
-            // Ten points leave the card below the controls and the 11:00 tick
-            // inside the panel on days without an all-day row. Recheck after each
-            // gesture because short drags can coast past the target on busy runners.
             for _ in 0..<8 {
                 let delta = top + 10 - capacity.frame.minY
                 if abs(delta) < 3 { break }
@@ -118,6 +115,20 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
                 waitUntilScreenIsStable()
             }
             XCTAssertGreaterThanOrEqual(capacity.frame.minY, top)
+            let select = app.buttons["Auswählen"].firstMatch
+            let panel = app.buttons["planning.day.untimed"].firstMatch
+            guard panel.exists, select.exists else { return XCTFail("Missing timeline controls") }
+            if select.frame.intersects(panel.frame) {
+                // Leave one complete hour label above the panel, with the
+                // half-hour marker below the scroll boundary.
+                let first = app.staticTexts["08:00"].firstMatch
+                let navigation = app.navigationBars.firstMatch
+                dragPage(toPlace: first, atTopBelowNavigationBar: panel.frame.minY - 26 - navigation.frame.maxY)
+                XCTAssertLessThan(first.frame.maxY, panel.frame.minY)
+                XCTAssertTrue(select.isHittable)
+            }
+            XCTAssertFalse(select.frame.intersects(panel.frame))
+            XCTAssertGreaterThan(element(AccessibilityID.DayPlanner.applied).frame.minY, top)
             XCTAssertTrue(undoButton.isHittable)
         }
         try audit("Planen › Tag, angewendet")
@@ -128,8 +139,21 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
 }
 
 final class AccessibilityAuditDayPlannerUITests: DayPlannerAuditCase {
+    override var extraLaunchArguments: [String] {
+        Self.plannerDayArguments + (name.contains("WithAllDayEvent") ? ["-TagwerkUITestPlannerAllDay"] : [])
+    }
+
     func testAuditDayPlanner() throws {
         try auditSteps { screen in try AuditAllowlist.audit(app, screen: screen, for: .all) }
+    }
+
+    func testAuditDayPlannerWithAllDayEvent() throws {
+        try auditSteps { screen in
+            if screen == "Planen › Tag, vor dem Planen" {
+                XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Projektwoche")).firstMatch.isHittable)
+            }
+            try AuditAllowlist.audit(app, screen: screen, for: [.contrast, .elementDetection])
+        }
     }
 }
 

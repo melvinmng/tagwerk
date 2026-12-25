@@ -38,7 +38,10 @@ enum DemoData {
             environment.gateway.discardCachedData()
             let settings = environment.settings
             settings.setupCompleted = true
-            settings.selectedCalendarIDs = nil
+            // The planner fixture must be independent of holidays on the simulator.
+            settings.selectedCalendarIDs = UITestMode.isPlannerDayRequested
+                ? store.calendars(for: .event).filter { $0.title.hasPrefix(prefix) }.map(\.calendarIdentifier)
+                : nil
             settings.selectedReminderListIDs = [ids.reminderList]
             // The UI tests need a shopping list; it is not part of the normal demo data.
             if let shoppingList = ids.shoppingList { settings.shoppingListID = shoppingList }
@@ -642,8 +645,10 @@ enum DemoData {
                 try event(title, work, at(0, 14, 30), at(0, 14, 45))
             }
         }
-        if !plannerDay {
+        if !plannerDay || ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPlannerAllDay") {
             try event("Projektwoche", work, at(0, 0), at(1, 0), allDay: true)
+        }
+        if !plannerDay {
             try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
         }
         if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda") {

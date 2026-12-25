@@ -48426,16 +48426,6 @@
         }
       }
     },
-    "Öffnet Erfassen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens Log"
-          }
-        }
-      }
-    },
     "Öffnet Erfassen für Essen, Wasser und Training.": {
       "localizations": {
         "en": {
