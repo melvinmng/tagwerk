@@ -36,7 +36,7 @@
 #           tagwerk_checkout_key_for (the checkout key of a folder, also used by scripts/clean-test-env.sh)
 
 # Device type of the pool simulators; the tests were written against this model.
-TAGWERK_TEST_DEVICE_TYPE="iPhone 18 Pro"
+TAGWERK_TEST_DEVICE_TYPE="iPhone 18 Pro Max"
 TAGWERK_SIMULATOR_SLOTS="${TAGWERK_SIMULATOR_SLOTS:-3}"
 TAGWERK_SLOT_WAIT_SECONDS="${TAGWERK_SLOT_WAIT_SECONDS:-1800}"
 TAGWERK_UI_LOCK_WAIT_SECONDS="${TAGWERK_UI_LOCK_WAIT_SECONDS:-3600}"
