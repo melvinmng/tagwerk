@@ -24,6 +24,14 @@ enum SystemBarOverlap {
     /// so its remaining part is measured against its own background and the finding is a real one.
     static let minimumCoveredShare: CGFloat = 0.5
 
+    /// The day grid ends above the fixed task panel. XCTest still measures the
+    /// pixels of the panel for scroll content completely outside that viewport.
+    static func belowDayGrid(_ label: CGRect, viewport: CGRect, panel: CGRect) -> Bool {
+        guard !label.isEmpty, !viewport.isEmpty, !panel.isEmpty,
+              abs(viewport.maxY - panel.minY) < 1 else { return false }
+        return label.minY >= viewport.maxY && label.intersects(panel)
+    }
+
     /// The share (0 to 1) of the visible height of `element` that lies in the vertical band of `bar`.
     ///
     /// - The part of the element outside `screen` is not visible and does not count (a block that continues below the tab bar and beyond

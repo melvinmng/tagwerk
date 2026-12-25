@@ -457,10 +457,11 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitUntilGone(sheetBar)
         // The event is in the day; its detail sheet leads to the form.
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The new event is not in the day")
+        guard revealInDayView(entry) else { return }
         entry.tap()
+        XCTAssertTrue(app.navigationBars["Termin"].waitForExistence(timeout: Self.timeout), "The saved event did not open")
         let edit = app.buttons["Bearbeiten …"].firstMatch
-        scrollTo(edit)
+        scrollClearOfNotice(edit, inHalfSheet: true)
         edit.tap()
         let field = app.textFields[AccessibilityID.EventEdit.location]
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The field Ort is missing in the form of the saved event")

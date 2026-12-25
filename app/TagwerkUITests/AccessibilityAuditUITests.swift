@@ -351,6 +351,7 @@ class EveningAuditCase: UITestCase {
         XCTAssertGreaterThanOrEqual(tomorrow.frame.height, Self.minimumTapTarget)
         XCTAssertGreaterThanOrEqual(tomorrow.frame.minY, app.buttons["Tag"].firstMatch.frame.maxY)
         XCTAssertLessThanOrEqual(tomorrow.frame.maxY, row.frame.minY)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagesabschluss")).firstMatch.exists)
         try audit(screen)
     }
 

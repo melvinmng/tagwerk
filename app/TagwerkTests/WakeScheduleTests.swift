@@ -56,6 +56,39 @@ struct WakeScheduleTests {
         return WakeStore(file: file, system: system, clock: { now })
     }
 
+    @Test func rescheduleYesterdayByChangingOnlyTheTimeAndKeepTheCopyIndependent() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let calendar = Calendar.current
+        let nextDay = try #require(calendar.date(byAdding: .day, value: 1, to: start))
+        let today = WakePlan.at(9 * 60 + 30, on: nextDay)
+        let original = WakePlan(time: 420, date: start)
+        #expect(await open().save(original))
+        system.live.removeAll()
+
+        let store = open(after: today.timeIntervalSince(start))
+        let expired = try #require(store.plans.first)
+        var draft = expired.editingDraft(now: today)
+        #expect(await store.save(draft) == false)
+        #expect(store.plans == [original])
+        draft.time = 12 * 60
+        #expect(await store.save(draft))
+        let noon = try #require(system.writes.last)
+        #expect(noon.owner == original.id && noon.date == WakePlan.at(720, on: today))
+        #expect(store.plans == [draft])
+
+        var copy = draft.duplicate()
+        copy.time += 15
+        #expect(await store.save(copy))
+        #expect(store.plans == [draft, copy])
+        #expect(system.writes.last?.owner == copy.id)
+        #expect(system.writes.last?.date == WakePlan.at(735, on: today))
+        #expect(system.live.count == 2)
+        #expect(await store.save(copy, delete: true))
+        #expect(store.plans == [draft])
+        #expect(system.live.keys.first == noon.id && system.live.count == 1)
+        #expect(!system.cancellations.contains(noon.id))
+    }
+
     @Test func delayedReadBackDoesNotDuplicateOrCancelAnAcknowledgedRegistration() async {
         defer { try? FileManager.default.removeItem(at: file) }
         let store = open()

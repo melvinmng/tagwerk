@@ -28,20 +28,6 @@ class DayPlannerUITestCase: UITestCase {
         return app.buttons.matching(NSPredicate(format: "label MATCHES %@", "\(escaped), [0-9]{1,2}:[0-9]{2}–[0-9]{1,2}:[0-9]{2}.*")).firstMatch
     }
 
-    /// At AX5 the plan button can be hittable with its centre under the fixed day controls.
-    /// Keep the entire target between those controls and the floating task panel before tapping.
-    func revealForTap(_ target: XCUIElement, english: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        let nextDay = app.buttons[english ? "Next day" : "Nächster Tag"].firstMatch
-        let scopes = app.buttons[english ? "Day" : "Tag"].firstMatch
-        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", english ? "No time set" : "Ohne Uhrzeit")).firstMatch
-        let tabBar = app.tabBars.firstMatch
-        return reveal(target, file: file, line: line) {
-            let top = max(nextDay.frame.maxY, scopes.frame.maxY)
-            let bottom = min(tabBar.frame.minY, panel.exists ? panel.frame.minY : tabBar.frame.minY)
-            return (top, bottom)
-        }
-    }
-
     // MARK: Steps
 
     /// The plan of today with the card of the day on screen.
@@ -54,7 +40,7 @@ class DayPlannerUITestCase: UITestCase {
 
     /// Taps "Tag planen" and waits for the preview.
     func planTheDay() {
-        guard revealForTap(planButton) else { return }
+        guard revealInDayView(planButton) else { return }
         planButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.preview).waitForExistence(timeout: Self.timeout), "No preview after \"Tag planen\"")
         waitUntilScreenIsStable()
@@ -62,7 +48,7 @@ class DayPlannerUITestCase: UITestCase {
 
     /// Taps "Anwenden" and waits for the line of the applied plan.
     func applyThePlan() {
-        guard revealForTap(applyButton) else { return }
+        guard revealInDayView(applyButton) else { return }
         applyButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.applied).waitForExistence(timeout: Self.timeout), "The plan was not applied")
         waitUntilScreenIsStable()
@@ -140,7 +126,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertFalse(element(AccessibilityID.DayPlanner.applied).exists, "A plan was applied without a tap")
         XCTAssertFalse(placement("E-Mails beantworten").exists, "A placement appeared without a tap")
         let link = app.buttons["planning.signIn"].firstMatch
-        guard revealForTap(link) else { return }
+        guard revealInDayView(link) else { return }
         XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTapTarget)
         XCTAssertLessThanOrEqual(abs(planButton.frame.width - link.frame.width), 2)
         XCTAssertFalse(planButton.frame.intersects(link.frame))
@@ -191,7 +177,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Team-Jour-fixe")).firstMatch.exists,
                       "The locked appointment is gone")
 
-        guard revealForTap(undoButton) else { return }
+        guard revealInDayView(undoButton) else { return }
         for button in [planButton, undoButton] {
             // XCUI derives the height from fractional screen coordinates.
             let height = button.frame.height
@@ -213,7 +199,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         openPlannerDay()
         planTheDay()
         let review = placement("Code-Review PR 412")
-        guard revealForTap(review) else { return }
+        guard revealInDayView(review) else { return }
         review.tap()
         let reject = app.buttons[AccessibilityID.DayPlanner.detailReject].firstMatch
         XCTAssertTrue(reject.waitForExistence(timeout: Self.timeout), "The sheet of the placement has no \"Ablehnen\"")
@@ -230,7 +216,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertFalse(placement("Code-Review PR 412").exists, "The rejected placement is still in the plan")
         let recompute = app.buttons[AccessibilityID.DayPlanner.recompute].firstMatch
         XCTAssertTrue(recompute.waitForExistence(timeout: Self.timeout), "\"Neu berechnen\" is not offered after a rejection")
-        guard revealForTap(recompute) else { return }
+        guard revealInDayView(recompute) else { return }
         recompute.tap()
         eventually("The recalculated plan did not arrive") { self.element(AccessibilityID.DayPlanner.preview).exists && self.applyButton.label == "Anwenden (4)" }
         XCTAssertFalse(placement("Code-Review PR 412").exists, "The rejected task came back after recalculating")
@@ -306,7 +292,7 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
         waitForDayCaption("Morgen")
         waitUntilScreenIsStable()
         let assistant = app.buttons["planning.assistant.day"].firstMatch
-        guard revealForTap(assistant) else { return }
+        guard revealInDayView(assistant) else { return }
         XCTAssertEqual(planButton.label, "Tag planen")
         XCTAssertTrue(assistant.label.contains("Mit KI planen"))
         XCTAssertFalse(planButton.frame.intersects(assistant.frame))
@@ -317,12 +303,12 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
         openPlannerDay()
         planTheDay()
         let discard = app.buttons[AccessibilityID.DayPlanner.discard].firstMatch
-        guard revealForTap(applyButton) else { return }
+        guard revealInDayView(applyButton) else { return }
         XCTAssertEqual(applyButton.frame.width, discard.frame.width, accuracy: 2)
         XCTAssertFalse(applyButton.frame.intersects(discard.frame))
         try Self.exportLayout(app, screen: "Planen › Anwenden und Verwerfen")
         applyThePlan()
-        guard revealForTap(planButton) else { return }
+        guard revealInDayView(planButton) else { return }
         let assistant = app.buttons["planning.assistant.day"].firstMatch
         XCTAssertTrue(assistant.isHittable)
         XCTAssertEqual(planButton.frame.midY, assistant.frame.midY, accuracy: 2)
@@ -345,7 +331,7 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
             XCTFail("Missing assistant planning control")
             return
         }
-        guard revealForTap(planButton, english: english) else { return }
+        guard revealInDayView(planButton, english: english) else { return }
         if english {
             XCTAssertTrue(planButton.label.contains("Plan day"))
             XCTAssertTrue(assistant.label.contains("Plan with AI"))

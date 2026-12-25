@@ -24,7 +24,8 @@ enum AuditAllowlist {
 
     /// The planner changes the capacity card, but keeps the same date header and fixed time scale.
     /// Match only the header and hour ticks here. Cards, appointments and planner controls remain under audit.
-    private static let plannerGridStates = ["Planen › Tag, vor dem Planen", "Planen › Tag, Vorschlag", "Planen › Tag, angewendet"]
+    private static let plannerGridStates = ["Planen › Tag, vor dem Planen", "Planen › Tag, Vorschlag", "Planen › Tag, angewendet",
+                                            "Planen › Tag, Vorschlag im Ablauf"]
 
     /// The screens that show the hour grid of "Planen": default size and AX5 in dark mode, in the morning run and in the evening run.
     /// "Planen (Tag, Erinnerung)" and its AX5 name are the same grid with the bell on the appointment "Sprechstunde" (`EventReminderMarkUITests`):
@@ -1063,6 +1064,7 @@ enum AuditAllowlist {
     private struct SystemBars {
         var bars: [SystemBarOverlap.Bar] = []
         var screen: CGRect = .zero
+        var offscreenGridText: Set<String> = []
         /// The controls and labels of the bars themselves (back button, title, tab items), as `label|frame`. They are never ignored:
         /// their contrast is the contrast of the app against the glass, which is what the audit should measure.
         var ownElements: Set<String> = []
@@ -1122,6 +1124,24 @@ enum AuditAllowlist {
                                                                                     height: row.maxY - navigationBar.frame.maxY)))
             }
         }
+        // A holiday can move a tick or a proposal just below the grid. Capture only
+        // actual scroll descendants, never text of the panel or a covering sheet.
+        if withLargeText(plannerGridStates).contains(currentScreen) {
+            let panel = app.buttons["planning.day.untimed"].firstMatch
+            let scroll = app.scrollViews.containing(.button, identifier: AccessibilityID.DayPlanner.capacity).firstMatch
+            if panel.exists, panel.isHittable, scroll.exists,
+               let header = try? panel.snapshot(), let grid = try? scroll.snapshot() {
+                collectOwnElements(of: header, into: &result.ownElements)
+                func visit(_ node: XCUIElementSnapshot) {
+                    if node.elementType == .staticText,
+                       SystemBarOverlap.belowDayGrid(node.frame, viewport: grid.frame, panel: header.frame) {
+                        result.offscreenGridText.insert(elementKey(label: node.label, frame: node.frame))
+                    }
+                    for child in node.children { visit(child) }
+                }
+                visit(grid)
+            }
+        }
         // The topmost navigation bar starts below the status bar in the accessibility tree (y 62 pt), but its glass reaches the top of
         // the screen. A sheet adds a second navigation bar lower down; that one keeps its frame.
         if let topmost = result.bars.indices.filter({ result.bars[$0].name == "navigation bar" }).min(by: { result.bars[$0].frame.minY < result.bars[$1].frame.minY }) {
@@ -1159,8 +1179,13 @@ enum AuditAllowlist {
         guard issue.auditType == .contrast, !systemBars.bars.isEmpty else { return nil }
         guard let snapshot = try? element.snapshot() else { return nil }
         stats.elementQueries += 1
-        guard !systemBars.ownElements.contains(elementKey(label: snapshot.label, frame: snapshot.frame)),
-              let bar = SystemBarOverlap.bar(covering: snapshot.frame, in: systemBars.bars, within: systemBars.screen) else { return nil }
+        let key = elementKey(label: snapshot.label, frame: snapshot.frame)
+        guard !systemBars.ownElements.contains(key) else { return nil }
+        if snapshot.elementType == .staticText, systemBars.offscreenGridText.contains(key) {
+            print("Contrast outside the day grid: \(currentScreen) | label=\(snapshot.label) frame=\(snapshot.frame)")
+            return "task panel"
+        }
+        guard let bar = SystemBarOverlap.bar(covering: snapshot.frame, in: systemBars.bars, within: systemBars.screen) else { return nil }
         print("Ignored contrast finding under the \(bar.name): \(currentScreen) | label=\(snapshot.label.replacingOccurrences(of: "\n", with: "⏎")) "
             + "frame=\(snapshot.frame) \(bar.name)=\(bar.frame) | \(issue.compactDescription)")
         return bar.name

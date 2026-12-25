@@ -10,13 +10,6 @@ extension UITestCase {
     /// cards in the head of the day lie above the visible part.
     func onScreenElement(_ identifier: String, revealingByScrollingUp: Bool = false, timeout: TimeInterval = UITestCase.timeout,
                          file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        if revealingByScrollingUp && identifier == AccessibilityID.Advice.row {
-            let overview = onScreenElement("planning.day.overview", revealingByScrollingUp: true, file: file, line: line)
-            if overview.value as? String != "Aufgeklappt" {
-                overview.tap()
-                waitUntilScreenIsStable(file: file, line: line)
-            }
-        }
         let query = app.descendants(matching: .any).matching(identifier: identifier)
         func hittable() -> XCUIElement? { query.allElementsBoundByIndex.first { $0.exists && $0.isHittable } }
         if revealingByScrollingUp {
@@ -79,6 +72,13 @@ final class AdviceUITests: UITestCase {
         let navigationBar = app.navigationBars.firstMatch
         XCTAssertGreaterThanOrEqual(row.frame.minY, navigationBar.frame.maxY, "The row lies under the navigation bar")
         XCTAssertLessThanOrEqual(row.frame.maxY, app.tabBars.firstMatch.frame.minY, "The row lies under the tab bar")
+        XCTAssertFalse(app.buttons["planning.day.overview"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Starten"].firstMatch.exists && app.staticTexts["Tagesstart"].firstMatch.exists)
+        let dismiss = element(AccessibilityID.Advice.rowDismiss)
+        XCTAssertTrue(dismiss.isHittable)
+        XCTAssertGreaterThanOrEqual(dismiss.frame.width, Self.minimumTapTarget)
+        XCTAssertLessThanOrEqual(row.frame.maxX, dismiss.frame.minX)
+        try Self.exportLayout(app, screen: "Planen › Rat des Tages")
         XCTAssertTrue(row.label.contains("Karte"), "The row does not name the card: \(row.label)")
         row.tap()
 

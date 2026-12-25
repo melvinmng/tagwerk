@@ -74,6 +74,52 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.buttons["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
     }
 
+    func testLongPressDuplicatesAnAlarmOnlyAfterSaving() throws {
+        openEditor()
+        let active = app.switches["Aktiv"].firstMatch
+        tapSettingsSwitch(active)
+        eventually("The test alarm is still enabled") { active.value as? String == "0" }
+        let daily = app.switches["wake.daily"].firstMatch
+        daily.tap()
+        eventually("Daily was not selected") { daily.value as? String == "1" }
+        let title = app.textFields["Titel"].firstMatch
+        let originalName = "Original" + String(UUID().uuidString.prefix(6))
+        let copyName = "Kopie" + String(UUID().uuidString.prefix(6))
+        replaceText(of: title, with: originalName)
+        tapButton("Sichern")
+
+        let originals = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", originalName))
+        let original = originals.firstMatch
+        let editor = app.navigationBars["Neuer Wecker"].firstMatch
+        for cancel in [true, false] {
+            XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
+            waitUntilScreenIsStable()
+            XCTAssertEqual(originals.count, 1)
+            original.press(forDuration: 1.0)
+            tapButton("Duplizieren")
+            XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+            XCTAssertEqual(title.value as? String, originalName)
+            XCTAssertEqual(active.value as? String, "0")
+            XCTAssertEqual(daily.value as? String, "1")
+            if cancel {
+                tapButton("Abbrechen")
+            } else {
+                try Self.exportLayout(app, screen: "Wecker › Duplizieren")
+                replaceText(of: title, with: copyName)
+                tapButton("Sichern")
+            }
+            waitUntilGone(editor)
+        }
+        let copy = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", copyName)).firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(original.exists)
+        waitUntilScreenIsStable()
+        copy.press(forDuration: 1.0)
+        tapButton("Löschen")
+        waitUntilGone(copy)
+        XCTAssertTrue(original.exists)
+    }
+
     func testDeleteAlarmsByMenuAndFullSwipe() {
         openEditor()
         for useMenu in [true, false] {
@@ -213,7 +259,10 @@ final class WakeUITests: UITestCase {
         let alarm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
         XCTAssertTrue(alarm.waitForExistence(timeout: Self.timeout))
         alarm.tap()
-        tapButton("wake.tomorrow")
+        let add = app.navigationBars.buttons["wake.add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        add.press(forDuration: 1.0)
+        tapButton("Wecker für morgen")
         let editor = app.navigationBars["Nur morgen"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
         editor.buttons["Sichern"].firstMatch.tap()
@@ -225,16 +274,14 @@ final class WakeUITests: UITestCase {
         XCTAssertLessThanOrEqual(countdown.frame.maxY, verified.frame.minY)
         let next = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "in 1 Tag")).firstMatch
         XCTAssertTrue(next.exists)
-        let shortcuts = app.buttons.matching(identifier: "wake.tomorrow")
-        XCTAssertEqual(shortcuts.count, 1)
-        let edit = shortcuts.firstMatch
-        XCTAssertEqual(edit.label, "Nur morgen ändern")
-        XCTAssertLessThanOrEqual(next.frame.maxY, edit.frame.minY)
-        XCTAssertTrue(edit.isHittable)
-        let add = app.navigationBars.buttons["wake.add"].firstMatch
+        XCTAssertFalse(app.buttons["wake.tomorrow"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Nur morgen ändern"].firstMatch.exists)
+        XCTAssertFalse(app.cells.buttons["Neuer Wecker"].firstMatch.exists)
         XCTAssertTrue(add.isHittable)
+        try Self.exportLayout(app, screen: "Wecker › Geplante Wecker")
         try AuditAllowlist.audit(app, screen: "Wecker › Bei iOS angemeldet", for: [.textClipped])
-        edit.tap()
+        next.press(forDuration: 1.0)
+        tapButton("Nur morgen ändern")
         XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
         editor.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(editor)

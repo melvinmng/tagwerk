@@ -4,6 +4,29 @@ import XCTest
 /// preview, the sheet of a placement, the sheet of left-out tasks and the day after applying. The AX5/dark variant is in
 /// `AccessibilityAuditDayPlannerLargeTextUITests`.
 class DayPlannerAuditCase: DayPlannerUITestCase {
+    /// With extra all-day events, the first hours can be outside the scroll view
+    /// while the planner controls are visible. Measure their actual pixels too.
+    private func auditMorningGrid() throws {
+        let panel = app.buttons["planning.day.untimed"].firstMatch
+        let first = app.staticTexts["08:00"].firstMatch
+        let now = app.staticTexts["Jetzt, 08:30"].firstMatch
+        let next = app.staticTexts["09:00"].firstMatch
+        let proposal = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", AccessibilityID.DayPlanner.block(""), "09:00"
+        )).firstMatch
+        guard panel.exists, first.exists, proposal.exists else { return XCTFail("Missing morning grid or task panel") }
+        let navigation = app.navigationBars.firstMatch
+        dragPage(toPlace: first, atTopBelowNavigationBar: panel.frame.minY - 120 - navigation.frame.maxY)
+        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
+        for item in [first, now, next, proposal] {
+            guard item.exists else { return XCTFail("Missing time or planned task") }
+            XCTAssertGreaterThan(item.frame.minY, top)
+            XCTAssertLessThan(item.frame.maxY, panel.frame.minY)
+        }
+        XCTAssertTrue(proposal.isHittable)
+        try AuditAllowlist.audit(app, screen: "Planen › Tag, Vorschlag im Ablauf", for: [.contrast])
+    }
+
     /// Anchor the regular-size audit to the same part of the grid regardless of the initial scroll offset.
     /// The floating task panel must not bisect the selection button, the clock or a proposed task.
     private func positionPlannerCard(keeping action: XCUIElement) {
@@ -33,15 +56,16 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
     /// The audited screens, one closure per screen; `audit` names the screen.
     func auditSteps(_ audit: (String) throws -> Void) throws {
         openPlannerDay()
-        guard revealForTap(planButton) else { return }
+        guard revealInDayView(planButton) else { return }
         positionPlannerCard(keeping: planButton)
         try audit("Planen › Tag, vor dem Planen")
         planTheDay()
-        guard revealForTap(applyButton) else { return }
+        guard revealInDayView(applyButton) else { return }
         if !extraLaunchArguments.contains("accessibility5") { positionPlannerCard(keeping: applyButton) }
         try audit("Planen › Tag, Vorschlag")
+        if !extraLaunchArguments.contains("accessibility5") { try auditMorningGrid() }
         let leftOut = element(AccessibilityID.DayPlanner.leftOut)
-        guard revealForTap(leftOut) else { return }
+        guard revealInDayView(leftOut) else { return }
         leftOut.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.leftOutSheet).waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
@@ -58,17 +82,17 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         tapButton("Fertig")
         waitUntilGone(element(AccessibilityID.DayPlanner.leftOutSheet))
         let review = placement("Code-Review PR 412")
-        guard revealForTap(review) else { return }
+        guard revealInDayView(review) else { return }
         review.tap()
         XCTAssertTrue(app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch.waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         try audit("Planen › Tag, Platzierung")
         tapButton("Schließen")
         waitUntilGone(app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch)
-        guard revealForTap(applyButton) else { return }
+        guard revealInDayView(applyButton) else { return }
         applyThePlan()
         // Applying collapses the long preview. Return to the confirmation and its undo action.
-        guard revealForTap(undoButton) else { return }
+        guard revealInDayView(undoButton) else { return }
         if extraLaunchArguments.contains("accessibility5") {
             // The confirmation and undo action belong together. Neither the
             // calendar controls nor the fixed task panel may obscure them.
@@ -80,13 +104,10 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             XCTAssertGreaterThanOrEqual(undoButton.frame.minY, applied.frame.maxY)
             XCTAssertLessThan(undoButton.frame.maxY, panel.frame.minY)
         } else {
-            // Anchor the confirmation to the entire capacity card, independently of
-            // all-day events and the number of rows between the card and the grid.
+            // First check the full card. Without an all-day row, that position
+            // can leave half of the timeline controls below the scroll viewport.
             let capacity = element(AccessibilityID.DayPlanner.capacity)
             let top = app.buttons["Nächster Tag"].firstMatch.frame.maxY
-            // Ten points leave the card below the controls and the 11:00 tick
-            // inside the panel on days without an all-day row. Recheck after each
-            // gesture because short drags can coast past the target on busy runners.
             for _ in 0..<8 {
                 let delta = top + 10 - capacity.frame.minY
                 if abs(delta) < 3 { break }
@@ -94,24 +115,45 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
                 waitUntilScreenIsStable()
             }
             XCTAssertGreaterThanOrEqual(capacity.frame.minY, top)
+            let select = app.buttons["Auswählen"].firstMatch
+            let panel = app.buttons["planning.day.untimed"].firstMatch
+            guard panel.exists, select.exists else { return XCTFail("Missing timeline controls") }
+            if select.frame.intersects(panel.frame) {
+                // Leave one complete hour label above the panel, with the
+                // half-hour marker below the scroll boundary.
+                let first = app.staticTexts["08:00"].firstMatch
+                let navigation = app.navigationBars.firstMatch
+                dragPage(toPlace: first, atTopBelowNavigationBar: panel.frame.minY - 26 - navigation.frame.maxY)
+                XCTAssertLessThan(first.frame.maxY, panel.frame.minY)
+                XCTAssertTrue(select.isHittable)
+            }
+            XCTAssertFalse(select.frame.intersects(panel.frame))
+            XCTAssertGreaterThan(element(AccessibilityID.DayPlanner.applied).frame.minY, top)
             XCTAssertTrue(undoButton.isHittable)
         }
         try audit("Planen › Tag, angewendet")
-        if extraLaunchArguments.contains("accessibility5") {
-            // At maximum size the confirmation and the next appointment need
-            // separate viewports. Inspect the time and title together.
-            let next = app.buttons[AccessibilityID.DayPlanner.nextEvent].firstMatch
-            guard revealForTap(next) else { return }
-            positionPlannerAction(next, nearBottom: true)
-            XCTAssertTrue(next.label.contains("Nächster Termin") && next.label.contains("9:00"), next.label)
-            try audit("Planen › Nächster Termin nach Übernahme")
-        }
+        XCTAssertFalse(app.buttons[AccessibilityID.DayPlanner.nextEvent].firstMatch.exists)
+        XCTAssertFalse(app.buttons["planning.day.overview"].firstMatch.exists)
+        try Self.exportLayout(app, screen: "Planen › Tag nach Übernahme")
     }
 }
 
 final class AccessibilityAuditDayPlannerUITests: DayPlannerAuditCase {
+    override var extraLaunchArguments: [String] {
+        Self.plannerDayArguments + (name.contains("WithAllDayEvent") ? ["-TagwerkUITestPlannerAllDay"] : [])
+    }
+
     func testAuditDayPlanner() throws {
         try auditSteps { screen in try AuditAllowlist.audit(app, screen: screen, for: .all) }
+    }
+
+    func testAuditDayPlannerWithAllDayEvent() throws {
+        try auditSteps { screen in
+            if screen == "Planen › Tag, vor dem Planen" {
+                XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Projektwoche")).firstMatch.isHittable)
+            }
+            try AuditAllowlist.audit(app, screen: screen, for: [.contrast, .elementDetection])
+        }
     }
 }
 

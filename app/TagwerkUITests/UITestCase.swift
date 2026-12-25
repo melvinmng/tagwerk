@@ -496,8 +496,22 @@ extension UITestCase {
         row.tap()
     }
 
+    /// Fixed day controls and the floating task panel can intercept taps even when the target is hittable.
+    func revealInDayView(_ target: XCUIElement, english: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        let nextDay = app.buttons[english ? "Next day" : "Nächster Tag"].firstMatch
+        let scopes = app.buttons[english ? "Day" : "Tag"].firstMatch
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", english ? "No time set" : "Ohne Uhrzeit")).firstMatch
+        let tabBar = app.tabBars.firstMatch
+        return reveal(target, file: file, line: line) {
+            let top = max(nextDay.frame.maxY, scopes.frame.maxY)
+            let bottom = min(tabBar.frame.minY, panel.exists ? panel.frame.minY : tabBar.frame.minY)
+            return (top, bottom)
+        }
+    }
+
     /// The floating notice can survive navigation. Make the whole row visible before tapping when it is present.
-    func scrollClearOfNotice(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    func scrollClearOfNotice(_ row: XCUIElement, inHalfSheet: Bool = false,
+                             file: StaticString = #filePath, line: UInt = #line) {
         let undo = app.buttons["Rückgängig"].firstMatch
         func reachable() -> Bool {
             guard row.exists && row.isHittable else { return false }
@@ -506,7 +520,8 @@ extension UITestCase {
         }
         for _ in 0..<20 {
             if reachable() { break }
-            dragPage(towardsTop: false, inUpperHalf: true)
+            // In a medium-height sheet the upper drag starts on the navigation bar instead of the form.
+            dragPage(towardsTop: false, inUpperHalf: !inHalfSheet)
             waitUntilScreenIsStable(file: file, line: line)
         }
         guard reachable() else {

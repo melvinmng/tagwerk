@@ -78,6 +78,63 @@ struct WakeTests {
         #expect(WakePlan(date: tomorrow).date == tomorrow)
     }
 
+    @Test func editingYesterdayUsesTheDisplayedDayWithoutAdvancingPastTimesToTomorrow() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 28, hour: 9, minute: 30)))
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: now))
+        let original = WakePlan(time: 420, date: yesterday)
+        var draft = original.editingDraft(now: now, calendar: calendar)
+        #expect(draft.id == original.id)
+        #expect(original.date == yesterday)
+        #expect(draft.date == calendar.startOfDay(for: now))
+        #expect(draft.next(after: now, calendar: calendar) == nil)
+        draft.time = 12 * 60
+        #expect(draft.next(after: now, calendar: calendar) == WakePlan.at(720, on: now, calendar: calendar))
+        #expect(original.next(after: now, calendar: calendar) == nil)
+    }
+
+    @Test func editingPreservesExplicitDatesAndDoesNotActivateDisabledAlarms() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 28, hour: 23, minute: 59)))
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
+        let future = WakePlan(time: 360, date: tomorrow)
+        #expect(future.editingDraft(now: now, calendar: calendar) == future)
+        let disabled = WakePlan(enabled: false, date: now)
+        let afterMidnight = disabled.editingDraft(now: calendar.startOfDay(for: tomorrow), calendar: calendar)
+        #expect(calendar.isDate(afterMidnight.date, inSameDayAs: tomorrow))
+        #expect(!afterMidnight.enabled)
+        #expect(afterMidnight.next(after: tomorrow, calendar: calendar) == nil)
+        let weekly = WakePlan(weekdays: [1, 4], date: now)
+        #expect(weekly.editingDraft(now: tomorrow, calendar: calendar) == weekly)
+    }
+
+    @Test func duplicateKeepsRegularSettingsWithIndependentChallengeIdentities() throws {
+        let day = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 28)))
+        let steps = [WakeStep(kind: .code, repetitions: 2, barcode: "1234"),
+                     WakeStep(kind: .photo, difficulty: 4, reference: Data([2, 4, 6]))]
+        let options = WakeOptions(steps: steps, random: true, snooze: 7, limit: 3, verify: true, delay: 8,
+                                  verificationStep: WakeStep(kind: .hunt, targets: [.lamp]), boost: false,
+                                  volume: 0.4, sound: WakeSound.dawn.rawValue)
+        let special = WakePlan.Exception(date: WakePlan.at(600, on: day, calendar: calendar), options: WakeOptions())
+        let skipped = try #require(calendar.date(byAdding: .day, value: 1, to: day))
+        let original = WakePlan(title: "Training", enabled: false, time: 480, weekdays: [1, 2], date: day,
+                                options: options, exception: special, skippedDays: [skipped])
+        let copy = original.duplicate()
+        #expect(copy.id != original.id)
+        #expect(copy.exception == nil)
+        #expect(copy.skippedDays == nil)
+        #expect(copy.title == original.title && copy.enabled == original.enabled)
+        #expect(copy.time == original.time && copy.weekdays == original.weekdays && copy.date == day)
+        let oldIDs = Set(steps.map(\.id) + [try #require(options.verificationStep?.id)])
+        let newIDs = Set(copy.options.steps.map(\.id) + [try #require(copy.options.verificationStep?.id)])
+        #expect(newIDs.count == 3 && newIDs.isDisjoint(with: oldIDs))
+        try #require(copy.options.steps.count == steps.count)
+        var expected = options
+        for index in expected.steps.indices {
+            expected.steps[index].id = copy.options.steps[index].id
+        }
+        expected.verificationStep?.id = try #require(copy.options.verificationStep?.id)
+        #expect(copy.options == expected)
+    }
+
     @Test func alarmListOrdersByNextOccurrenceAcrossMidnight() throws {
         let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 10)))
         let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))

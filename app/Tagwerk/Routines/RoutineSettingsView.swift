@@ -131,11 +131,11 @@ struct RoutineSettingsView: View {
             }
 
             Section {
-                Toggle("In Planen anzeigen", isOn: $settings.showsRoutinesInPlan)
+                Toggle("Fokus heute", isOn: $settings.showsRoutinesInPlan)
             } header: {
                 Text("Planen").foregroundStyle(.secondaryText)
             } footer: {
-                Text("Zeigt die Karte „Tagesstart“ bzw. „Fokus heute“ und abends die Zeile „Tagesabschluss“ im Tab „Planen“.")
+                Text("Zeigt offene Fokusaufgaben im heutigen Tagesplan.")
                     .foregroundStyle(.secondaryText)
             }
 
@@ -310,7 +310,7 @@ struct RoutineNotificationHint: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "bell.slash").foregroundStyle(.secondaryText).accessibilityHidden(true)
-                WrappingTextLabel.footnote("Mitteilungen sind für Tagwerk nicht erlaubt. Ohne Erlaubnis erinnert nur die Zeile in „Planen“.")
+                WrappingTextLabel.footnote("Mitteilungen sind für Tagwerk nicht erlaubt.")
             }
             WrappingActionButton(title: canRequest ? String(localized: "Mitteilungen erlauben")
                                                   : String(localized: "Mitteilungen in den Einstellungen")) {
