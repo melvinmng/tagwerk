@@ -45,7 +45,7 @@ enum AssigneeSelection {
     /// Footer of the new task sheet: says before saving who gets the issue and whether it stays in the list.
     static func footer(selected: [String], me: String?) -> String {
         if selected.isEmpty {
-            return String(localized: "Das Issue wird niemandem zugewiesen und erscheint danach nicht in deinen Aufgaben.")
+            return String(localized: "Das Issue bleibt unzugewiesen und erscheint in den Aufgaben der ausgewählten Projekte.")
         }
         let people = names(selected: sorted(selected, me: me), me: me, summarize: true)
         if let me, AssigneeRules.contains(selected, me) {

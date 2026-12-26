@@ -406,11 +406,11 @@ struct GitHubStatusWriteTests {
         #expect(provider.unlistedReason(item(assignees: ["lea-m"], placements: [])) == .noProject(others: ["lea-m"]))
     }
 
-    @Test func unlistedReason_notAssigned_isHandedOver() async throws {
+    @Test func unlistedReason_onlyOtherPeopleIsHandedOver() async throws {
         let provider = try await signedInProvider()
         let placements = [makePlacement(makeProject(1))]
         #expect(provider.unlistedReason(item(assignees: ["lea-m"], placements: placements)) == .handedOver)
-        #expect(provider.unlistedReason(item(assignees: [], placements: placements)) == .handedOver)
+        #expect(provider.unlistedReason(item(assignees: [], placements: placements)) == nil)
         #expect(provider.unlistedReason(item(placements: placements)) == nil)
     }
 

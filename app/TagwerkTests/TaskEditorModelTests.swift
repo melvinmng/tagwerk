@@ -349,7 +349,16 @@ struct TaskEditorAssigneeTests {
         #expect(model.savedIsListed)
     }
 
-    @Test func handsOver_onlyWhenIWasAssignedAndLeave() {
+    @Test func handsOver_onlyWhenAssignmentRemovesTheIssueFromTheList() {
+        let released = makeModel()
+        released.draft.assignees = []
+        #expect(!released.handsOver)
+        var free = issue
+        free.assignees = []
+        let delegated = makeModel(free)
+        delegated.draft.assignees = ["lea-m"]
+        #expect(delegated.handsOver)
+
         let leaving = makeModel()
         leaving.draft.assignees = ["lea-m"]
         #expect(leaving.handsOver)
@@ -379,15 +388,13 @@ struct TaskEditorAssigneeTests {
     }
 
     @Test func handOverMessage_cases() {
-        #expect(TaskEditorModel.handOverMessage(number: 151, futureBlocks: 0, leavesUnassigned: false)
+        #expect(TaskEditorModel.handOverMessage(number: 151, futureBlocks: 0)
             == "#151 verschwindet aus Aufgaben und Planung.")
-        #expect(TaskEditorModel.handOverMessage(number: 151, futureBlocks: 2, leavesUnassigned: false)
+        #expect(TaskEditorModel.handOverMessage(number: 151, futureBlocks: 2)
             == "#151 verschwindet aus Aufgaben und Planung. 2 geplante Zeitblöcke werden gelöscht.")
-        #expect(TaskEditorModel.handOverMessage(number: 151, futureBlocks: 1, leavesUnassigned: false)
+        #expect(TaskEditorModel.handOverMessage(number: 151, futureBlocks: 1)
             .hasSuffix("1 geplanter Zeitblock wird gelöscht."))
-        #expect(TaskEditorModel.handOverMessage(number: 151, futureBlocks: 0, leavesUnassigned: true)
-            == "#151 verschwindet aus Aufgaben und Planung. Das Issue ist dann niemandem zugewiesen.")
-        #expect(TaskEditorModel.handOverMessage(number: nil, futureBlocks: 0, leavesUnassigned: false)
+        #expect(TaskEditorModel.handOverMessage(number: nil, futureBlocks: 0)
             == "Das Issue verschwindet aus Aufgaben und Planung.")
     }
 

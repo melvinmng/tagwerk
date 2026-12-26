@@ -141,6 +141,10 @@ struct TaskRow: View {
                     .frame(width: 7, height: 7)
                 WrappingTextLabel(text: item.container.name, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
             }
+            if item.isUnassignedGitHubIssue {
+                Label("Unzugewiesen", systemImage: "person.crop.circle.badge.questionmark")
+                    .labelStyle(.titleAndIcon).imageScale(.small).foregroundStyle(.orangeText)
+            }
             if let progress {
                 Label(TaskRowText.statusText(progress), systemImage: "circle.lefthalf.filled")
                     .labelStyle(.titleAndIcon).imageScale(.small)
@@ -219,6 +223,7 @@ enum TaskRowText {
         if isRecurring { parts.append(String(localized: "wiederkehrend")) }
         if let priority = item.priority { parts.append(String(localized: "Priorität \(priority.rawValue)")) }
         parts.append(item.container.name)
+        if item.isUnassignedGitHubIssue { parts.append(String(localized: "Unzugewiesen")) }
         if item.id.source == .github, let progress = GitHubMapping.progressStatus(of: item.statuses) {
             switch progress {
             case .stage(let name): parts.append(String(localized: "Status \(name)"))

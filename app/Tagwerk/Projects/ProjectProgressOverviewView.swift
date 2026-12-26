@@ -162,7 +162,7 @@ struct ProjectProgressOverviewView: View {
                 note(String(localized: "Gelöschte Erinnerungen fehlen im Verlauf, wiederkehrende zählen als eine offene Aufgabe."))
             }
             if kinds.contains(.gitHubProject) || kinds.contains(.gitHubRepository) {
-                note(String(localized: "Bei GitHub zählen alle Issues des Projekts, nicht nur die dir zugewiesenen."))
+                note(String(localized: "Bei GitHub zählen alle Issues des Projekts, auch die anderer Personen."))
             }
             ForEach(truncated, id: \.self) { title in
                 note(String(localized: "Bei „\(title)“ wurden nicht alle Einträge geladen."))

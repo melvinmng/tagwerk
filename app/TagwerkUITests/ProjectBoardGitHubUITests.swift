@@ -9,6 +9,47 @@ import XCTest
 final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     override var extraLaunchArguments: [String] { ["-TagwerkUITestGitHubTasks"] }
 
+    private func openInboxIssue() {
+        tab("Aufgaben")
+        let inbox = app.buttons["github.inbox"].firstMatch
+        XCTAssertTrue(inbox.waitForExistence(timeout: Self.timeout))
+        inbox.tap()
+        let row = app.buttons["github.inbox.issue.t10"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Zuweisen"].waitForExistence(timeout: Self.timeout))
+    }
+
+    func testClaimFromInboxKeepsTheTaskWithoutItsBadge() {
+        openInboxIssue()
+        let claim = app.buttons["github.inbox.claim"].firstMatch
+        XCTAssertTrue(claim.waitForExistence(timeout: Self.timeout))
+        claim.tap()
+        XCTAssertTrue(app.navigationBars["GitHub-Posteingang"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["github.inbox.issue.t10"].exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        let row = app.buttons[AccessibilityID.Tasks.row("Widget-Größen prüfen")].firstMatch
+        scrollTo(row)
+        XCTAssertFalse(row.label.contains("Unzugewiesen"))
+    }
+
+    func testInboxAssignmentToAnotherPersonCanBeUndone() {
+        openInboxIssue()
+        let person = app.buttons["github.inbox.assign.lea-m"].firstMatch
+        XCTAssertTrue(person.waitForExistence(timeout: Self.timeout))
+        person.tap()
+        XCTAssertTrue(app.navigationBars["GitHub-Posteingang"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["github.inbox.issue.t10"].exists)
+        let undo = undoButtons.firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        undo.tap()
+        XCTAssertTrue(app.buttons["github.inbox.issue.t10"].waitForExistence(timeout: Self.timeout))
+        app.navigationBars.buttons.firstMatch.tap()
+        let row = app.buttons[AccessibilityID.Tasks.row("Widget-Größen prüfen")].firstMatch
+        scrollTo(row)
+        XCTAssertTrue(row.label.contains("Unzugewiesen"))
+    }
+
     private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
 
     private var completedSwitch: XCUIElement { app.switches["Erledigt"].firstMatch }

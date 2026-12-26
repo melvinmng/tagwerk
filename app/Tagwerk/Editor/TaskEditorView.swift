@@ -278,8 +278,7 @@ struct TaskEditorView: View {
                 case .keepBlocks(let blocks):
                     Text(blocksNotice(blocks))
                 case .handOver(let futureBlocks):
-                    Text(TaskEditorModel.handOverMessage(number: model.original.issueNumber, futureBlocks: futureBlocks,
-                                                         leavesUnassigned: (model.draft.assignees ?? []).isEmpty))
+                    Text(TaskEditorModel.handOverMessage(number: model.original.issueNumber, futureBlocks: futureBlocks))
                 case .remindersReach:
                     Text("Diese Aufgabe wiederholt sich. Die Erinnerungen gelten nur für diese Fälligkeit oder für alle folgenden.")
                 }

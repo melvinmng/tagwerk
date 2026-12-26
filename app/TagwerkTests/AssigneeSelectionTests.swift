@@ -54,7 +54,7 @@ struct AssigneeSelectionTests {
         #expect(AssigneeSelection.footer(selected: ["lea-m"], me: me)
             == "Das Issue wird lea-m zugewiesen und erscheint danach nicht in deinen Aufgaben.")
         #expect(AssigneeSelection.footer(selected: [], me: me)
-            == "Das Issue wird niemandem zugewiesen und erscheint danach nicht in deinen Aufgaben.")
+            == "Das Issue bleibt unzugewiesen und erscheint in den Aufgaben der ausgewählten Projekte.")
     }
 
     @Test func footer_twoOthers_usesOneList() {

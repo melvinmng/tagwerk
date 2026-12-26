@@ -1057,7 +1057,8 @@ struct AppToolsGitHubTests {
     @Test func createIssue_forNoOne_sendsEmptyList() async {
         let result = await run(await make(), "create_task", issue(assignees: []))
         #expect(github.createdDrafts.last?.assignees == [])
-        #expect(result["listed"] as? Bool == false)
+        #expect(result["listed"] as? Bool == true)
+        #expect(taskList.unassignedIssues.count == 1)
         #expect(directory.assignableRequests.isEmpty)
     }
 
@@ -1253,6 +1254,18 @@ extension AppToolsGitHubTests {
         let result = await run(await make(), "assign_task", assignArguments(task, remove: ["lea-m"]))
         #expect(result["error"] != nil)
         #expect(github.appliedEdits.isEmpty)
+    }
+
+    @Test func assignTask_removingTheLastPersonPreservesThePlan() async throws {
+        let task = issue(212, assignees: ["octo"])
+        github.tasks = [task]
+        let (tools, planning, blocks, _) = await makeWithPlanning()
+        _ = try blocks.createBlock(for: task, start: at(19, 9), minutes: 60)
+        let result = await run(tools, "assign_task", assignArguments(task, remove: ["octo"]))
+        #expect(result["handed_over"] as? Bool == false)
+        #expect(result["deleted_blocks"] as? Int == 0)
+        #expect(taskList.unassignedIssues.map(\.id) == [task.id])
+        #expect(planning.futureBlockCount(for: task.id) == 1)
     }
 
     @Test func assignTask_handOver_deletesOnlyFutureBlocks() async throws {

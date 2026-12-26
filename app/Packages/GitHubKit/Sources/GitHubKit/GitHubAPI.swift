@@ -1,4 +1,5 @@
 import Foundation
+import TagwerkCore
 
 /// Errors of GitHub API calls.
 public enum GitHubAPIError: Error, Equatable, Sendable {
@@ -30,36 +31,92 @@ public struct GitHubAPI: Sendable {
         try await viewerProjects(maxPages: 1).login
     }
 
-    /// Open issues assigned to the viewer in open projects, and those projects: the viewer's own plus
-    /// every readable project of another owner (person or organization) that holds such an issue.
-    /// Archived items and closed projects are ignored.
-    public func openProjectIssues() async throws -> (login: String, projects: [ProjectInfo], issues: [GitHubIssueRecord]) {
+    /// Discover projects from the viewer and their assigned issues. Search for
+    /// unassigned work only on these boards or in an explicit project selection.
+    public func openProjectIssues(selectedProjectIDs: Set<String>? = nil, knownProjectIDs: Set<String> = []) async throws
+        -> (login: String, projects: [ProjectInfo], issues: [GitHubIssueRecord]) {
         let (login, ownProjects) = try await viewerProjects()
         var projectsByID = Dictionary(ownProjects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var issues: [GitHubIssueRecord] = []
+        var issues = [String: GitHubIssueRecord]()
         var cursor: String?
-        let maxPages = 100
-        for _ in 0..<maxPages {
+        for _ in 0..<100 {
             let data: ProjectsQuery.SearchData = try await query(
                 ProjectsQuery.assignedIssues, variables: CursorVariables(cursor: cursor), allowPartial: true
             )
-            for node in data.search.nodes.compactMap({ $0 }) {
-                let placements = (node.projectItems?.nodes ?? []).compactMap { item -> ProjectPlacement? in
-                    guard !item.isArchived, let reference = item.project else { return nil }
-                    if projectsByID[reference.id] == nil, let node = reference.node, !node.closed {
-                        projectsByID[reference.id] = node.info
-                    }
-                    guard let project = projectsByID[reference.id] else { return nil }
-                    return item.placement(in: project)
-                }
-                guard !placements.isEmpty, let record = node.content.record(placements: placements) else { continue }
-                issues.append(record)
+            for case let node? in data.search.nodes {
+                guard let record = Self.record(node, projects: projectsByID) else { continue }
+                for placement in record.placements { projectsByID[placement.project.id] = placement.project }
+                issues[record.issueID] = record
             }
             guard data.search.pageInfo.hasNextPage, let next = data.search.pageInfo.endCursor, next != cursor else { break }
             cursor = next
         }
+
+        // Retain a selected team board when its last personal assignment is removed.
+        let scope = selectedProjectIDs ?? Set(projectsByID.keys).union(knownProjectIDs)
+        let candidates = try await unassignedIssueIDs(in: scope).sorted()
+        for start in stride(from: 0, to: candidates.count, by: 50) {
+            let batch = Array(candidates[start...].prefix(50))
+            let data: ProjectsQuery.Nodes<ProjectsQuery.IssueData.IssueNode?> = try await query(
+                ProjectsQuery.issueNodes, variables: ["ids": batch], allowPartial: true
+            )
+            for case let node? in data.nodes {
+                // A concurrent handover or project move can change the answer
+                // between the board read and this fresh, versioned issue read.
+                guard let id = node.content.id, batch.contains(id) else { continue }
+                issues[id] = nil
+                guard let record = Self.record(node, projects: projectsByID), record.isOpen,
+                      record.assignees.isEmpty || AssigneeRules.contains(record.assignees, login),
+                      record.placements.contains(where: { scope.contains($0.project.id) }) else { continue }
+                for placement in record.placements where scope.contains(placement.project.id) {
+                    projectsByID[placement.project.id] = placement.project
+                }
+                issues[id] = record
+            }
+        }
         let projects = projectsByID.values.sorted { ($0.number, $0.id) < ($1.number, $1.id) }
-        return (login, projects, issues)
+        return (login, projects, issues.values.sorted { $0.issueID < $1.issueID })
+    }
+
+    private static func record(_ node: ProjectsQuery.IssueData.IssueNode, projects: [String: ProjectInfo]) -> GitHubIssueRecord? {
+        guard node.content.assignees != nil else { return nil }
+        let placements = (node.projectItems?.nodes ?? []).compactMap { item -> ProjectPlacement? in
+            guard !item.isArchived, let reference = item.project, reference.node?.closed != true,
+                  let project = projects[reference.id] ?? reference.node?.info else { return nil }
+            return item.placement(in: project)
+        }
+        guard !placements.isEmpty else { return nil }
+        return node.content.record(placements: placements)
+    }
+
+    private struct BoardPage: Encodable, Sendable {
+        let ids: [String]
+        let cursor: String?
+    }
+
+    private func unassignedIssueIDs(in scope: Set<String>) async throws -> Set<String> {
+        let projects = scope.sorted()
+        var pages = stride(from: 0, to: projects.count, by: 50).map {
+            BoardPage(ids: Array(projects[$0...].prefix(50)), cursor: nil)
+        }
+        var cursors = [String: Set<String>]()
+        var ids = Set<String>()
+        while let page = pages.popLast() {
+            try Task.checkCancellation()
+            let data: ProjectsQuery.UnassignedData = try await query(ProjectsQuery.unassignedItems, variables: page, allowPartial: true)
+            for case let board? in data.nodes where !board.closed && page.ids.contains(board.id) {
+                for case let card? in board.items.nodes where !card.isArchived {
+                    guard let issue = card.content, issue.state == "OPEN", issue.repository?.isArchived == false,
+                          let id = issue.id else { continue }
+                    ids.insert(id)
+                }
+                let info = board.items.pageInfo
+                if info.hasNextPage, let next = info.endCursor, cursors[board.id, default: []].insert(next).inserted {
+                    pages.append(BoardPage(ids: [board.id], cursor: next))
+                }
+            }
+        }
+        return ids
     }
 
     /// Fresh state of one issue with its items in open projects, or `nil` if it is gone.
@@ -131,17 +188,25 @@ public struct GitHubAPI: Sendable {
         return names
     }
 
-    /// Logins that can be assigned to issues of `repository` ("owner/name"). Only the first page of 100.
+    /// Repositories can have more than one page of assignable people.
     public func assignableUsers(repository: String) async throws -> [String] {
         struct User: Decodable { let login: String }
-        let checkedRepository = try Self.checked(repository)
-        let data = try await rest("GET", "repos/\(checkedRepository)/assignees", query: [
-            URLQueryItem(name: "per_page", value: "100"),
-        ])
-        do {
-            return try JSONDecoder().decode([User].self, from: data).map(\.login)
-        } catch {
-            throw GitHubAPIError.decoding(String(describing: error))
+        let path = "repos/\(try Self.checked(repository))/assignees"
+        var names = [String]()
+        var seen = Set<String>()
+        var page = 1
+        while true {
+            try Task.checkCancellation()
+            var parameters = [URLQueryItem(name: "per_page", value: "100")]
+            if page > 1 { parameters.append(URLQueryItem(name: "page", value: String(page))) }
+            let data = try await rest("GET", path, query: parameters)
+            let users: [User]
+            do { users = try JSONDecoder().decode([User].self, from: data) }
+            catch { throw GitHubAPIError.decoding(String(describing: error)) }
+            let previous = names.count
+            for user in users where seen.insert(user.login.lowercased()).inserted { names.append(user.login) }
+            guard users.count == 100, names.count > previous else { return names }
+            page += 1
         }
     }
 

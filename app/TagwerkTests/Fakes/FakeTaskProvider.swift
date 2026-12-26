@@ -24,7 +24,7 @@ final class FakeTaskProvider: TaskProvider {
     var gate: Gate?
     /// When set, `apply` records the edit and then waits for the gate (a slow write).
     var applyGate: Gate?
-    /// Login of the signed-in user; with it, only tasks assigned to that login are listed (GitHub).
+    /// Login of the signed-in user; unassigned issues also belong to the list.
     var viewerLogin: String?
     /// Logins the source drops silently when writing, like GitHub does for people who cannot be assigned.
     var droppedAssignees: Set<String> = []
@@ -124,7 +124,7 @@ final class FakeTaskProvider: TaskProvider {
         if requiresPlacementToBeListed, item.statuses.isEmpty {
             return .noProject(others: (item.assignees ?? []).filter { login in viewerLogin.map { $0.lowercased() != login.lowercased() } ?? true })
         }
-        if let viewerLogin, !AssigneeRules.contains(item.assignees, viewerLogin) { return .handedOver }
+        if let viewerLogin, !AssigneeRules.belongsInTaskList(item.assignees ?? [], viewer: viewerLogin) { return .handedOver }
         if let selected = selectedSubContainerIDs, !item.isCompleted {
             let inSelection = item.statuses.filter { selected.contains($0.subContainerID) }
             let openElsewhere = item.statuses.filter { !selected.contains($0.subContainerID) && $0.current?.lowercased() != "done" }

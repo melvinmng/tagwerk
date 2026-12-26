@@ -65,10 +65,13 @@ enum Fixtures {
     }
 
     /// Viewer with projects 1 and 2, then two pages of assigned issues.
-    static func enqueueAssignedIssues(on transport: StubTransport) {
+    static let noUnassigned = #"{"data":{"nodes":[]}}"#
+
+    static func enqueueAssignedIssues(on transport: StubTransport, unassigned: String = noUnassigned) {
         transport.enqueueJSON("/graphql", viewerProjects)
         transport.enqueueJSON("/graphql", assignedPage1)
         transport.enqueueJSON("/graphql", assignedPage2)
+        transport.enqueueJSON("/graphql", unassigned)
     }
 
     static let issueNode = """

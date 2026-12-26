@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import TagwerkCore
 
-/// Task source for issues assigned to the user in their open GitHub Projects.
+/// The viewer’s open project issues, including unassigned work.
 @MainActor
 @Observable
 public final class GitHubTaskProvider: TaskProvider {
@@ -54,7 +54,8 @@ public final class GitHubTaskProvider: TaskProvider {
         do {
             // An unreadable keychain throws here and shows the cache below; only missing credentials sign out.
             guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
-            let result = try await api.openProjectIssues()
+            let result = try await api.openProjectIssues(selectedProjectIDs: selectedProjectIDs(),
+                                                         knownProjectIDs: Set(projects.map(\.id)))
             // Check credentials before committing fetched state in case the user signed out while the request ran.
             guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
             let visible = result.issues.filter { GitHubMapping.isVisible($0, login: result.login) }
@@ -176,13 +177,14 @@ public final class GitHubTaskProvider: TaskProvider {
             }
             try await write(edit, to: current)
             guard let fresh = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
-            if let login, !AssigneeRules.contains(fresh.assignees, login) {
+            if let login, !AssigneeRules.belongsInTaskList(fresh.assignees, viewer: login) {
                 // Handed over: the issue no longer belongs to the user's lists. Closed issues stay
                 // remembered as before, because completing and undoing build on the record.
                 records[fresh.issueID] = nil
             } else {
                 records[fresh.issueID] = fresh
             }
+            if case .set = edit.assignees, let login { updateCachedAssignment(fresh, viewer: login) }
             offlineSince = nil
             offlineReason = nil
             let full = GitHubMapping.taskItem(fresh)
@@ -249,7 +251,7 @@ public final class GitHubTaskProvider: TaskProvider {
     /// allowed) with the draft's field values and status: `draft.startStatus`, otherwise "Ready" or the
     /// first stage of the project that is not "Done". The status is validated against every project
     /// before the issue is created. The returned item carries the assignees GitHub actually set; an issue
-    /// that is not visible for the viewer (not assigned, or without a project) is returned but not remembered.
+    /// that is not visible for the viewer (assigned only to others, or without a project) is returned but not remembered.
     public func create(_ draft: TaskDraft) async throws -> TaskItem {
         guard let repository = draft.containerID else {
             throw TaskWriteError.failed(String(localized: "Bitte ein Repository wählen.", bundle: .module))
@@ -271,7 +273,10 @@ public final class GitHubTaskProvider: TaskProvider {
             }
 
             guard let fresh = try await api.issue(nodeID: issueID) else { throw TaskWriteError.notFound }
-            if GitHubMapping.isVisible(fresh, login: viewer) { records[fresh.issueID] = fresh }
+            if GitHubMapping.isVisible(fresh, login: viewer) {
+                records[fresh.issueID] = fresh
+                updateCachedAssignment(fresh, viewer: viewer)
+            }
             return GitHubMapping.taskItem(fresh)
         } catch is CancellationError {
             throw CancellationError()
@@ -362,7 +367,7 @@ public final class GitHubTaskProvider: TaskProvider {
         }
     }
 
-    /// An issue that was just written belongs to the user's lists while the user is assigned and the
+    /// An issue that was just written belongs to the user's lists while it is unassigned or assigned to the viewer and the
     /// issue sits in at least one project (`statuses` has one entry per placement, writable or not).
     /// Reading keeps using `GitHubMapping.isVisible`; this only covers the moment after a write.
     public func isListed(_ item: TaskItem) -> Bool {
@@ -370,14 +375,14 @@ public final class GitHubTaskProvider: TaskProvider {
     }
 
     /// Why a written issue is not in the lists: it sits in no project (the certain reason, also when others are
-    /// assigned as well), it is not assigned to the user, or it is done in every selected project while it is
+    /// assigned as well), it is assigned exclusively to others, or it is done in every selected project while it is
     /// still open in others. A closed issue is completed, not unlisted.
     public func unlistedReason(_ item: TaskItem) -> UnlistedReason? {
         let assignees = item.assignees ?? []
         if item.statuses.isEmpty {
             return .noProject(others: assignees.filter { !isLogin($0) })
         }
-        if login != nil, !assignees.contains(where: isLogin) { return .handedOver }
+        if let login, !AssigneeRules.belongsInTaskList(assignees, viewer: login) { return .handedOver }
         guard !item.isCompleted else { return nil }
         let selection = selectedProjectIDs() ?? defaultSelectedProjectIDs
         let inSelection = item.statuses.filter { selection.contains($0.subContainerID) }
@@ -505,6 +510,15 @@ public final class GitHubTaskProvider: TaskProvider {
         return resolved
     }
 
+    /// Keep a confirmed assignment across an immediate offline restart without
+    /// pretending that the rest of the snapshot was fetched again.
+    private func updateCachedAssignment(_ fresh: GitHubIssueRecord, viewer: String) {
+        guard let snapshot = cache.load() else { return }
+        var records = snapshot.records.filter { $0.issueID != fresh.issueID }
+        if GitHubMapping.isVisible(fresh, login: viewer) { records.append(fresh) }
+        cache.store(records, fetchedAt: snapshot.fetchedAt)
+    }
+
     private func remember(_ visible: [GitHubIssueRecord]) {
         records = Dictionary(visible.map { ($0.issueID, $0) }, uniquingKeysWith: { first, _ in first })
     }
@@ -519,6 +533,8 @@ public final class GitHubTaskProvider: TaskProvider {
 
     /// The issue as the list shows it: placements of the selected projects only. `nil` when it is not open in any of them.
     private func displayedItem(_ record: GitHubIssueRecord, selection: Set<String>) -> TaskItem? {
+        guard record.isOpen else { return nil }
+        if let login, !AssigneeRules.belongsInTaskList(record.assignees, viewer: login) { return nil }
         var shown = record
         shown.placements = record.placements.filter { selection.contains($0.project.id) }
         guard shown.placements.contains(where: { !GitHubMapping.isDone($0.status) }) else { return nil }

@@ -1,0 +1,261 @@
+import GitHubKit
+import SwiftUI
+import TagwerkCore
+
+@MainActor
+private protocol InboxDirectory: TaskProvider {
+    var login: String? { get }
+    func assignableUsers(in repository: String, maxAge: TimeInterval) async -> [String]?
+}
+
+extension GitHubTaskProvider: InboxDirectory {}
+extension DemoGitHubTaskProvider: InboxDirectory {}
+
+/// Derive both filters from the same live list. A card on several boards remains
+/// one issue, also when a board is read-only or another placement is already done.
+struct GitHubInbox {
+    struct Group: Identifiable {
+        let id: String
+        let issues: [TaskItem]
+    }
+
+    let projects: [TaskContainer]
+    let repositories: [String]
+    let groups: [Group]
+
+    init(issues: [TaskItem], project: String? = nil, repository: String? = nil) {
+        let open = issues.filter { $0.isUnassignedGitHubIssue && !$0.isCompleted }
+        var boards = [String: TaskContainer]()
+        for status in open.flatMap(\.statuses) where !GitHubMapping.isDone(status.current) {
+            boards[status.subContainerID] = TaskContainer(id: status.subContainerID, name: status.subContainerName, colorHex: nil)
+        }
+        projects = boards.values.sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
+        repositories = Set(open.map(\.container.id)).sorted()
+        let shown = open.filter { issue in
+            guard repository == nil || repository == issue.container.id else { return false }
+            guard let project else { return true }
+            return issue.statuses.contains { $0.subContainerID == project && !GitHubMapping.isDone($0.current) }
+        }
+        groups = Dictionary(grouping: shown, by: \.container.id).map { repository, issues in
+            Group(id: repository, issues: issues.sorted { ($0.issueNumber ?? 0) < ($1.issueNumber ?? 0) })
+        }.sorted { $0.id < $1.id }
+    }
+}
+
+struct GitHubInboxView: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var project: String?
+    @State private var repository: String?
+    @State private var selected: TaskItem?
+    private var list: TaskListModel { environment.taskList }
+
+    var body: some View {
+        let inbox = GitHubInbox(issues: list.unassignedIssues, project: project, repository: repository)
+        let offline = list.sourceStates[.github]?.isOffline == true
+        List {
+            if offline {
+                Label("Nur lesbar, GitHub offline", systemImage: "icloud.slash")
+                    .foregroundStyle(.secondaryText)
+            }
+            if !inbox.repositories.isEmpty || project != nil || repository != nil {
+                Section {
+                    let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                    layout {
+                        Picker("Projekt", selection: $project) {
+                            Text("Alle Projekte").tag(String?.none)
+                            ForEach(inbox.projects, id: \.id) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+                        }
+                        .accessibilityIdentifier("github.inbox.project")
+                        Picker("Repository", selection: $repository) {
+                            Text("Alle Repos").tag(String?.none)
+                            ForEach(inbox.repositories, id: \.self) { Text(verbatim: $0).tag(Optional($0)) }
+                        }
+                        .accessibilityIdentifier("github.inbox.repository")
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .buttonStyle(.borderless)
+                } footer: {
+                    Text("Wähle ein Issue aus, um es selbst zu übernehmen oder einer Person zuzuweisen.")
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+            if inbox.groups.isEmpty {
+                if list.loadingSources.contains(.github) {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else if case .failed(let reason) = list.sourceStates[.github] {
+                    Text(verbatim: reason)
+                } else if project != nil || repository != nil {
+                    Button("Filter zurücksetzen") { project = nil; repository = nil }
+                } else {
+                    ContentUnavailableView("Keine unzugewiesenen Issues", systemImage: "tray")
+                        .accessibilityIdentifier("github.inbox.empty")
+                }
+            }
+            ForEach(inbox.groups) { group in
+                Section {
+                    ForEach(group.issues) { issue in
+                        Button { selected = issue } label: {
+                            HStack {
+                                InboxIssueLabel(issue: issue)
+                                Spacer(minLength: 4)
+                                Image(systemName: "person.badge.plus")
+                                    .foregroundStyle(.tint)
+                                    .padding(9)
+                                    .background(Color.accentColor.opacity(0.10), in: Circle())
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Zuweisen")
+                        .accessibilityIdentifier("github.inbox.issue.\(issue.id.rawValue)")
+                        .disabled(offline || !issue.editableFields.contains(.assignees))
+                    }
+                } header: {
+                    Text(verbatim: group.id).textCase(nil).foregroundStyle(.secondaryText)
+                }
+            }
+        }
+        .navigationTitle("GitHub-Posteingang")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $selected) { issue in
+            GitHubInboxAssignmentView(issue: issue)
+        }
+        .onChange(of: inbox.repositories) { _, names in
+            if let repository, !names.contains(repository) { self.repository = nil }
+        }
+        .onChange(of: inbox.projects.map(\.id)) { _, ids in
+            if let project, !ids.contains(project) { self.project = nil }
+        }
+        .refreshable { await list.reload(only: [.github]) }
+    }
+}
+
+private struct InboxIssueLabel: View {
+    let issue: TaskItem
+    var showsRepository = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(verbatim: issue.title).font(.headline)
+            let titles = issue.statuses.filter { !GitHubMapping.isDone($0.current) }.map(\.subContainerName)
+            let context = showsRepository || titles.isEmpty ? issue.container.name : titles.joined(separator: " · ")
+            let number = issue.issueNumber.map { " #\($0)" } ?? ""
+            Text(verbatim: context + number).font(.caption).foregroundStyle(.secondaryText)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct GitHubInboxAssignmentView: View {
+    let issue: TaskItem
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @State private var candidates: [String]?
+    @State private var loading = true
+    @State private var writing = false
+    @State private var pendingHandover: String?
+    @State private var failure: String?
+    @State private var search = ""
+
+    private var list: TaskListModel { environment.taskList }
+    private var directory: (any InboxDirectory)? { list.provider(for: .github) as? any InboxDirectory }
+    private var blocks: Int { environment.planning.futureBlockCount(for: issue.id) }
+    private var offline: Bool { list.sourceStates[.github]?.isOffline == true }
+
+    var body: some View {
+        let people = AssigneeSelection.ordered(candidates: candidates ?? [], me: directory?.login)
+        List {
+            Section { InboxIssueLabel(issue: issue, showsRepository: true) }
+            if offline {
+                Label("Nur lesbar, GitHub offline", systemImage: "icloud.slash").foregroundStyle(.secondaryText)
+            } else {
+                Section {
+                    if people.count > 8 {
+                        TextField("Person suchen", text: $search)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                    ForEach(people.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }, id: \.self) { login in
+                        let me = AssigneeSelection.isMe(login, me: directory?.login)
+                        Button {
+                            if !me && blocks > 0 { pendingHandover = login }
+                            else { assign(login, isMe: me) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: me ? "person.badge.plus" : "person.crop.circle")
+                                    .foregroundStyle(.tint)
+                                Text(verbatim: me ? String(localized: "Selbst übernehmen") : "@\(login)")
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(minHeight: 36)
+                        }
+                        .accessibilityIdentifier(me ? "github.inbox.claim" : "github.inbox.assign.\(login)")
+                    }
+                    if loading || writing { ProgressView() }
+                    if !loading && candidates == nil {
+                        Button("Personen erneut laden") { Task { await load() } }
+                    }
+                } header: {
+                    Text("Person aus \(issue.container.name)").textCase(nil).foregroundStyle(.secondaryText)
+                } footer: {
+                    Text("Bei eigener Übernahme bleibt das Issue in deinen Aufgaben. Bei Übergabe an eine andere Person verschwindet es aus deiner Liste.")
+                        .foregroundStyle(.secondaryText)
+                }
+                .disabled(writing)
+            }
+        }
+        .navigationTitle("Zuweisen")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(writing)
+        .task(id: issue.id) { await load() }
+        .confirmationDialog("Issue abgeben?", isPresented: Binding(get: { pendingHandover != nil },
+                            set: { if !$0 { pendingHandover = nil } }), titleVisibility: .visible,
+                            presenting: pendingHandover) { login in
+            Button("Abgeben", role: .destructive) { assign(login, isMe: false) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { _ in
+            Text(verbatim: TaskEditorModel.handOverMessage(number: issue.issueNumber, futureBlocks: blocks))
+        }
+        .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") {
+                if !list.unassignedIssues.contains(where: { $0.id == issue.id && $0.version == issue.version }) { dismiss() }
+            }
+        } message: { Text(verbatim: failure ?? "") }
+    }
+
+    private func load() async {
+        guard !offline, let directory else { return }
+        loading = true
+        candidates = await directory.assignableUsers(in: issue.container.id, maxAge: 300)
+        loading = false
+    }
+
+    private func assign(_ login: String, isMe: Bool) {
+        guard !writing else { return }
+        writing = true
+        let removesBlocks = !isMe && blocks > 0
+        Task {
+            defer { writing = false }
+            do {
+                let updated = try await list.assignFromInbox(issue, to: login)
+                let model = list
+                var notice = UndoCenter.Notice(title: AssigneeSelection.capsuleTitle(number: updated.issueNumber,
+                                                                                     assignees: updated.assignees ?? [])) {
+                    Task { await model.undoInboxAssignment(updated, login: login) }
+                }
+                notice.caption = isMe ? "Übernommen" : "Zugewiesen"
+                notice.symbol = "person.crop.circle.badge.checkmark"
+                notice.actionHint = "Nimmt die Zuweisung auf GitHub zurück"
+                notice.showsAction = !removesBlocks
+                environment.undo.show(notice)
+                dismiss()
+            } catch {
+                failure = TaskListModel.message(for: error)
+            }
+        }
+    }
+}

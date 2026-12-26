@@ -226,15 +226,14 @@ struct ActionCardDescriber {
         let handsOver = task != nil && plan.handsOver
         let warning = handsOver
             ? task.flatMap { task in
-                TaskEditorModel.handOverMessage(number: task.issueNumber, futureBlocks: planning.futureBlockCount(for: task.id),
-                                                leavesUnassigned: plan.after.isEmpty)
+                TaskEditorModel.handOverMessage(number: task.issueNumber, futureBlocks: planning.futureBlockCount(for: task.id))
             }
             : nil
         let before = plan.before.isEmpty ? text("niemand") : names(plan.before)
         let after: String
         if plan.after.isEmpty {
             after = text("niemand")
-        } else if handsOver {
+        } else if handsOver && !plan.before.isEmpty {
             after = text("\(names(plan.after)) (nicht mehr dir)")
         } else {
             after = names(plan.after)

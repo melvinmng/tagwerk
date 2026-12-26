@@ -745,15 +745,57 @@ final class TaskListModel {
         }
     }
 
+    /// The inbox is a second view of the same issues, independent of filters,
+    /// folded waiting sections and the date currently shown by the planner.
+    var unassignedIssues: [TaskItem] {
+        items.filter { $0.isUnassignedGitHubIssue && !$0.isCompleted }
+    }
+
+    /// The user chose a person for a specific version. Never silently apply
+    /// that choice to a replacement row after a refresh or an account change.
+    func assignFromInbox(_ issue: TaskItem, to login: String) async throws -> TaskItem {
+        guard issue.isUnassignedGitHubIssue, !issue.isCompleted, issue.editableFields.contains(.assignees),
+              !login.isEmpty else { throw TaskWriteError.accessDenied }
+        guard sourceStates[.github]?.isOffline != true else { throw TaskWriteError.offline }
+        guard let current = items.first(where: { $0.id == issue.id }) else { throw TaskWriteError.notFound }
+        guard current.version == issue.version, current.isUnassignedGitHubIssue else {
+            throw TaskWriteError.conflict(current: current)
+        }
+        var edit = TaskEdit()
+        edit.assignees = .set(AssigneeChange(add: [login]))
+        let result = try await applyReturning(edit, to: issue.id)
+        guard AssigneeRules.contains(result.assignees, login) else {
+            throw TaskWriteError.failed(Self.unassignedMessage(number: issue.issueNumber, created: false, missing: [login]))
+        }
+        return result
+    }
+
+    /// Undo only our own addition, against the exact version GitHub confirmed.
+    /// The issue may have left the list when it was given to another person.
+    func undoInboxAssignment(_ assigned: TaskItem, login: String) async {
+        guard assigned.id.source == .github, AssigneeRules.contains(assigned.assignees, login) else { return }
+        do {
+            guard sourceStates[.github]?.isOffline != true else { throw TaskWriteError.offline }
+            let change = AssigneeChange(remove: [login])
+            let updated = try await assignUnlisted(change, to: assigned.id, expectedVersion: assigned.version)
+            if AssigneeRules.contains(updated.assignees, login) {
+                lastError = String(localized: "GitHub hat die Zuweisung nicht zurückgenommen.")
+            }
+        } catch {
+            if case TaskWriteError.conflict = error { await reload(only: [.github]) }
+            lastError = Self.message(for: error)
+        }
+    }
+
     /// Applies an assignee change to a GitHub issue that is not in `items` (found by the online search). No version
-    /// check: the provider reads the issue fresh. The issue joins the list when it is listed afterwards (the user
+    /// check for search results, a confirmed version for undo. The issue joins the list when it is listed afterwards (the user
     /// took it over). `onHandedOver` is not called: an issue that was never in the lists has no blocks to plan away.
     @discardableResult
-    func assignUnlisted(_ change: AssigneeChange, to id: TaskID) async throws -> TaskItem {
+    func assignUnlisted(_ change: AssigneeChange, to id: TaskID, expectedVersion: String? = nil) async throws -> TaskItem {
         guard let provider = provider(for: id.source) else { throw TaskWriteError.accessDenied }
         var edit = TaskEdit()
         edit.assignees = .set(change)
-        let updated = try await provider.apply(edit, to: id, expectedVersion: nil)
+        let updated = try await provider.apply(edit, to: id, expectedVersion: expectedVersion)
         nextGeneration(for: id.source)
         if provider.isListed(updated), !updated.isCompleted {
             replace(updated)

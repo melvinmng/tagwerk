@@ -89,6 +89,10 @@ public struct TaskItem: Identifiable, Sendable, Hashable {
     public var recurrence: Recurrence?
     /// Assigned logins in the order of the source (GitHub); `nil` for sources without assignment.
     public var assignees: [String]?
+
+    /// Missing assignment data is different from an explicit empty list.
+    public var isUnassignedGitHubIssue: Bool { id.source == .github && assignees?.isEmpty == true }
+
     /// Status per sub-container (GitHub Projects), one entry per placement; empty for other sources and
     /// for issues without a Project.
     public var statuses: [SubContainerStatus]

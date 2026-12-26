@@ -13,6 +13,7 @@ enum TasksDestination: Hashable {
     case morningDay(PlanDay)
     /// The overview of all projects (#332).
     case projectProgressOverview
+    case gitHubInbox
     /// The page of one project (#332); also the target of the project hits of the global search.
     case projectProgress(ProjectProgressReference)
     /// The board of one project (#355), opened from the row "Board" on its page.

@@ -127,7 +127,7 @@ struct TaskListView: View {
                         if !model.loadingSources.isDisjoint(with: model.filter.sources) {
                             ProgressView("Aufgaben werden geladen …")
                         } else if model.filter == .github {
-                            ContentUnavailableView("Keine zugewiesenen Issues in offenen Projekten", systemImage: "checkmark.circle")
+                            ContentUnavailableView("Keine eigenen oder unzugewiesenen Issues in offenen Projekten", systemImage: "checkmark.circle")
                         } else {
                             ContentUnavailableView {
                                 Label("Keine Aufgaben", systemImage: "checkmark.circle.fill")

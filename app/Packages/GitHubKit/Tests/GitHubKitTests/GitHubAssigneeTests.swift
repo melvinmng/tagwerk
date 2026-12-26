@@ -111,7 +111,7 @@ struct GitHubAssigneeTests {
         #expect(provider.login == "octo")
         #expect(provider.isListed(item(assignees: ["Octo"])))
         #expect(!provider.isListed(item(assignees: ["lea-m"])))
-        #expect(!provider.isListed(item(assignees: [])))
+        #expect(provider.isListed(item(assignees: [])))
     }
 
     @Test func isListed_unknownLogin_isTrue() {

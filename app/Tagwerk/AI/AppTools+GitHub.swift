@@ -151,7 +151,7 @@ extension AppTools {
         let change: AssigneeChange
         let before: [String]
         let after: [String]
-        /// The user was assigned before and is not afterwards.
+        /// The issue leaves the list because only other people are assigned now.
         let handsOver: Bool
     }
 
@@ -192,7 +192,7 @@ extension AppTools {
         guard !newPeople.isEmpty || !removed.isEmpty else { return .failure(.nothingToChange) }
         let after = AssigneeRules.applying(change, to: current)
         guard after.count <= AssigneeRules.maximum else { return .failure(.tooMany) }
-        let handsOver = me.map { AssigneeRules.contains(current, $0) && !AssigneeRules.contains(after, $0) } ?? false
+        let handsOver = me.map { AssigneeRules.handsOver(from: current, to: after, viewer: $0) } ?? false
         return .success(AssignmentPlan(change: change, before: current, after: after, handsOver: handsOver))
     }
 

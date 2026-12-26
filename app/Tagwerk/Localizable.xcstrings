@@ -7003,6 +7003,16 @@
         }
       }
     },
+    "Alle Repos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All repositories"
+          }
+        }
+      }
+    },
     "Alle Repositories (%@)": {
       "localizations": {
         "en": {
@@ -10376,12 +10386,12 @@
         }
       }
     },
-    "Bei GitHub zählen alle Issues des Projekts, nicht nur die dir zugewiesenen.": {
+    "Bei GitHub zählen alle Issues des Projekts, auch die anderer Personen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For GitHub, all issues of the project count, not only those assigned to you."
+            "value": "GitHub totals include all issues in the project, including other people’s issues."
           }
         }
       }
@@ -10402,6 +10412,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For duplicate events, Tagwerk asks if you want to merge them. Choose “Always” to save your decision here."
+          }
+        }
+      }
+    },
+    "Bei eigener Übernahme bleibt das Issue in deinen Aufgaben. Bei Übergabe an eine andere Person verschwindet es aus deiner Liste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issues you take on stay in your tasks. Assigning an issue to someone else removes it from your list."
           }
         }
       }
@@ -12248,22 +12268,22 @@
         }
       }
     },
+    "Das Issue bleibt unzugewiesen und erscheint in den Aufgaben der ausgewählten Projekte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The issue stays unassigned and appears in tasks for the selected projects."
+          }
+        }
+      }
+    },
     "Das Issue erscheint nur auf GitHub.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The issue appears on GitHub only."
-          }
-        }
-      }
-    },
-    "Das Issue ist dann niemandem zugewiesen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The issue will then be assigned to no one."
           }
         }
       }
@@ -12314,16 +12334,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The issue will be assigned to %@."
-          }
-        }
-      }
-    },
-    "Das Issue wird niemandem zugewiesen und erscheint danach nicht in deinen Aufgaben.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The issue will not be assigned to anyone and will not appear in your tasks."
           }
         }
       }
@@ -18785,6 +18795,16 @@
         }
       }
     },
+    "Filter zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset filters"
+          }
+        }
+      }
+    },
     "Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Die Verschlüsselung ist gerade aus.": {
       "localizations": {
         "en": {
@@ -22248,6 +22268,16 @@
         }
       }
     },
+    "GitHub hat die Zuweisung nicht zurückgenommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub didn’t undo the assignment."
+          }
+        }
+      }
+    },
     "GitHub ist gerade nicht erreichbar.": {
       "localizations": {
         "en": {
@@ -22424,6 +22454,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show GitHub username"
+          }
+        }
+      }
+    },
+    "GitHub-Posteingang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub Inbox"
           }
         }
       }
@@ -24411,6 +24451,16 @@
         }
       }
     },
+    "Issue abgeben?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand over issue?"
+          }
+        }
+      }
+    },
     "Issue anlegen": {
       "localizations": {
         "en": {
@@ -26060,6 +26110,16 @@
         }
       }
     },
+    "Keine eigenen oder unzugewiesenen Issues in offenen Projekten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No personal or unassigned issues in open projects"
+          }
+        }
+      }
+    },
     "Keine gelöschten Notizen.": {
       "localizations": {
         "en": {
@@ -26150,6 +26210,16 @@
         }
       }
     },
+    "Keine unzugewiesenen Issues": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unassigned issues"
+          }
+        }
+      }
+    },
     "Keine weiteren Fälligkeiten.": {
       "localizations": {
         "en": {
@@ -26172,16 +26242,6 @@
     },
     "Keine zugewiesenen Issues in offenen Projects": {
       "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No assigned issues in open projects"
-          }
-        }
-      }
-    },
-    "Keine zugewiesenen Issues in offenen Projekten": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30842,6 +30902,16 @@
         }
       }
     },
+    "Nimmt die Zuweisung auf GitHub zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undoes the assignment on GitHub"
+          }
+        }
+      }
+    },
     "Nimmt die beste geladene Stimme des iPhones": {
       "localizations": {
         "en": {
@@ -32705,18 +32775,18 @@
         }
       }
     },
-    "Online-Treffer öffnen sich auf GitHub. Zum Bearbeiten in Tagwerk muss ein Issue dir zugewiesen sein und in einem Project liegen.": {
-      "extractionState": "stale",
+    "Online-Treffer öffnen sich auf GitHub. In Tagwerk kannst du offene Issues aus deinen ausgewählten Projekten bearbeiten, die dir oder noch niemandem zugewiesen sind.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Online results open on GitHub. To edit an issue in Tagwerk it must be assigned to you and belong to a project."
+            "value": "Online results open on GitHub. In Tagwerk you can edit open issues in your selected projects that are assigned to you or still unassigned."
           }
         }
       }
     },
-    "Online-Treffer öffnen sich auf GitHub. Zum Bearbeiten in Tagwerk muss ein Issue dir zugewiesen sein und in einem Projekt liegen.": {
+    "Online-Treffer öffnen sich auf GitHub. Zum Bearbeiten in Tagwerk muss ein Issue dir zugewiesen sein und in einem Project liegen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -33277,6 +33347,16 @@
         }
       }
     },
+    "Person aus %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Person from %@"
+          }
+        }
+      }
+    },
     "Person löschen": {
       "localizations": {
         "en": {
@@ -33293,6 +33373,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add a person without a contact"
+          }
+        }
+      }
+    },
+    "Person suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for a person"
+          }
+        }
+      }
+    },
+    "Personen erneut laden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload people"
           }
         }
       }
@@ -33832,6 +33932,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projects"
+          }
+        }
+      }
+    },
+    "Projekt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
           }
         }
       }
@@ -35786,6 +35896,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan it myself"
+          }
+        }
+      }
+    },
+    "Selbst übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to me"
           }
         }
       }
@@ -38721,6 +38841,16 @@
         }
       }
     },
+    "Tagwerk zeigt deine und noch unzugewiesene Issues aus offenen GitHub-Projekten an. Du kannst sie bearbeiten und zuweisen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk shows issues assigned to you and unassigned issues in open GitHub projects. You can edit and assign them."
+          }
+        }
+      }
+    },
     "Tagwerk zeigt dir die Mail und schlägt eine Aufgabe vor.": {
       "localizations": {
         "en": {
@@ -38738,16 +38868,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk shows you assigned issues from your open GitHub Projects and can edit them."
-          }
-        }
-      }
-    },
-    "Tagwerk zeigt dir zugewiesene Issues aus deinen offenen GitHub-Projekten und kann sie bearbeiten.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tagwerk shows you assigned issues from your open GitHub projects and can edit them."
           }
         }
       }
@@ -40328,6 +40448,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unchanged"
+          }
+        }
+      }
+    },
+    "Unzugewiesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unassigned"
           }
         }
       }
@@ -43731,6 +43861,16 @@
         }
       }
     },
+    "Wähle ein Issue aus, um es selbst zu übernehmen oder einer Person zuzuweisen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select an issue to take it on yourself or assign it to someone else."
+          }
+        }
+      }
+    },
     "Wähle eine Erinnerungsliste als Einkaufsliste.": {
       "localizations": {
         "en": {
@@ -45611,12 +45751,32 @@
         }
       }
     },
+    "Zuweisen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign"
+          }
+        }
+      }
+    },
     "Zuweisen geht nur bei GitHub-Issues.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Assigning only works for GitHub issues."
+          }
+        }
+      }
+    },
+    "Zuweisung fehlgeschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assignment failed"
           }
         }
       }

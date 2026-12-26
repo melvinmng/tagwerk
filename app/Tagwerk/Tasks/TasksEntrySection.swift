@@ -94,7 +94,28 @@ struct TasksEntrySection: View {
                 Text("Persönlich").foregroundStyle(.secondaryText)
             }
         } else {
-            Section { projectProgressRow }
+            Section {
+                projectProgressRow
+                if environment.isGitHubActive {
+                    Button { environment.tasksPath.append(.gitHubInbox) } label: {
+                        HStack(spacing: 12) {
+                            if !typeSize.isAccessibilitySize {
+                                Image(systemName: "tray").foregroundStyle(.tint)
+                            }
+                            WrappingTextLabel(text: String(localized: "GitHub-Posteingang"), style: .headline)
+                            Spacer(minLength: 0)
+                            Text(verbatim: "\(environment.taskList.unassignedIssues.count)")
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(.tint)
+                                .padding(.horizontal, 9).padding(.vertical, 3)
+                                .background(Color.accentColor.opacity(0.10), in: Capsule())
+                            if !typeSize.isAccessibilitySize { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("github.inbox")
+                }
+            }
         }
     }
 

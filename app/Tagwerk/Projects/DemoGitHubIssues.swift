@@ -3,8 +3,8 @@ import TagwerkCore
 
 /// The invented GitHub issues of the UI test mode (`-TagwerkUITestGitHubTasks`), kept in memory. They are taken from the cards of the
 /// demo project "Beispiel-Projekt" (`ProjectProgressSources.demo`), so the node ID, the title, the number and the state of an issue are
-/// those of its card, and the issues of the board and of the task list cannot drift apart. The issues assigned to `login` are the
-/// user's tasks (open ones are listed by `DemoGitHubTaskProvider`), the others are only on the board.
+/// those of its card, and the issues of the board and of the task list cannot drift apart. Open issues with no assignee or with the demo
+/// user among their assignees are listed. Other issues appear only on the board.
 ///
 /// The editor offers the title and the description of an issue; the due date is shown on the cards but not edited (no reminders and no
 /// planned time come into the flows these issues serve).
@@ -42,7 +42,9 @@ final class DemoGitHubIssues {
             var item = TaskItem(
                 id: id, title: fact.title, notes: nil, due: fact.due, priority: nil, estimateMinutes: fact.estimateMinutes,
                 isCompleted: fact.state != .open, container: Self.container(of: repository), url: url, version: "1",
-                editableFields: [.title, .notes], labels: fact.labels, assignees: fact.assignees)
+                editableFields: [.title, .notes, .assignees], labels: fact.labels, assignees: fact.assignees,
+                statuses: [SubContainerStatus(subContainerID: "PVT_demo_tagwerk", subContainerName: "Beispiel-Projekt",
+                                              current: fact.status, options: [], isWritable: true)])
             if fact.id == "t8", ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubWaiting") {
                 item.blockerLogins = ["alex"]
                 item.openBlockerReferences = ["demo/app#42 · Referenzlauf"]
@@ -57,9 +59,9 @@ final class DemoGitHubIssues {
         return order.compactMap { issues[$0]?.item.container }.filter { seen.insert($0.id).inserted }
     }
 
-    /// The open issues that are assigned to the demo user: what the task list shows.
+    /// Open issues that are unassigned or assigned to the demo user.
     func openTasks() -> [TaskItem] {
-        order.compactMap { issues[$0]?.item }.filter { !$0.isCompleted && isAssignedToUser($0) }
+        order.compactMap { issues[$0]?.item }.filter { !$0.isCompleted && belongsToList($0) }
     }
 
     /// An issue by its node ID, open or completed (a completed one is not in the task list, the board reads it from here).
@@ -77,6 +79,9 @@ final class DemoGitHubIssues {
         if case .set(let completed) = edit.isCompleted, completed != issue.item.isCompleted {
             issue.item.isCompleted = completed
             issue.completedAt = completed ? now() : nil
+        }
+        if case .set(let change) = edit.assignees {
+            issue.item.assignees = AssigneeRules.applying(change, to: issue.item.assignees ?? [])
         }
         issue.revision += 1
         issue.item.version = String(issue.revision)
@@ -101,7 +106,8 @@ final class DemoGitHubIssues {
             guard let issue = issues[original.id] else { return original }
             var fact = original
             fact.url = issue.item.url
-            fact.taskKey = !issue.item.isCompleted && isAssignedToUser(issue.item) ? issue.item.id.key : nil
+            fact.assignees = issue.item.assignees ?? []
+            fact.taskKey = !issue.item.isCompleted && belongsToList(issue.item) ? issue.item.id.key : nil
             let isClosed = fact.state != .open
             if issue.item.isCompleted != isClosed, let from = ProjectBoardRules.key(of: fact, layout: layout) {
                 let move = ProjectBoardMove(fact: fact, from: from, to: issue.item.isCompleted ? completedColumn : reopenedColumn,
@@ -112,8 +118,8 @@ final class DemoGitHubIssues {
         }
     }
 
-    private func isAssignedToUser(_ item: TaskItem) -> Bool {
-        item.assignees?.contains(Self.login) == true
+    private func belongsToList(_ item: TaskItem) -> Bool {
+        AssigneeRules.belongsInTaskList(item.assignees ?? [], viewer: Self.login)
     }
 
     private static func container(of repository: String) -> TaskContainer {
@@ -130,6 +136,15 @@ final class DemoGitHubTaskProvider: TaskProvider {
 
     init(issues: DemoGitHubIssues) {
         self.issues = issues
+    }
+
+    var login: String? { DemoGitHubIssues.login }
+    func assignableUsers(in repository: String, maxAge: TimeInterval) async -> [String]? {
+        [DemoGitHubIssues.login, "lea-m", "sam"]
+    }
+
+    func isListed(_ item: TaskItem) -> Bool {
+        AssigneeRules.belongsInTaskList(item.assignees ?? [], viewer: DemoGitHubIssues.login)
     }
 
     func openTasks() async throws -> [TaskItem] { issues.openTasks() }
