@@ -132,6 +132,8 @@ struct DeviceSourcesView: View {
     let kind: Kind
     @Binding var items: [ListInfo]
     @State private var adding = false
+    @State private var importing = false
+    @State private var request: CalendarImport?
 
     var body: some View {
         @Bindable var settings = environment.settings
@@ -150,9 +152,17 @@ struct DeviceSourcesView: View {
                                 selection: $settings.selectedCalendarIDs)
                 .toolbar {
                     if environment.gateway.calendarAccessState == .fullAccess {
+                        Menu {
+                            NavigationLink("Gemeinsame Kalender") { SharedCalendarGuide() }
+                            Button("Termin importieren …") { importing = true }
+                        } label: { Label("Kalenderoptionen", systemImage: "ellipsis.circle") }
                         Button("Kalender hinzufügen", systemImage: "plus") { adding = true }
                     }
                 }
+                .fileImporter(isPresented: $importing, allowedContentTypes: [CalendarAttachment.contentType]) { result in
+                    if let url = try? result.get() { request = CalendarImport(url: url) }
+                }
+                .sheet(item: $request) { CalendarImportSheet(request: $0) }
                 .sheet(isPresented: $adding) {
                     CalendarCreationSheet { _ in items = environment.gateway.calendars() }
                 }

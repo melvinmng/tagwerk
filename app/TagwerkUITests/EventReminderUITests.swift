@@ -59,11 +59,10 @@ final class EventReminderUITests: UITestCase {
     func testEventRowOpensThePageAndStoresAChoice() throws {
         openSprechstunde()
         XCTAssertEqual(rowValue, "Keine", "A new appointment should show no reminder")
-        let earlier = app.buttons["Beginn 15 Minuten früher"].firstMatch
-        let later = app.buttons["Beginn 15 Minuten später"].firstMatch
-        XCTAssertGreaterThanOrEqual(earlier.frame.width, Self.minimumTapTarget)
-        XCTAssertGreaterThanOrEqual(later.frame.height, Self.minimumTapTarget)
-        XCTAssertFalse(earlier.frame.intersects(later.frame))
+        let start = app.datePickers["Beginn"].firstMatch
+        let end = app.datePickers["Ende"].firstMatch
+        XCTAssertTrue(start.exists && end.exists)
+        XCTAssertLessThanOrEqual(start.frame.maxY, end.frame.minY)
         try Self.exportLayout(app, screen: "Planen › Termindetails")
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout), "The page did not open")

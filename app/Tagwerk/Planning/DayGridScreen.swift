@@ -330,7 +330,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private var canvas: TimelineCanvas {
         TimelineCanvas(model: model, plan: plan, entries: entries, selectingIDs: selection, taskPreview: taskPreview,
                        onTap: onOpenEntry, onToggleSelection: toggle, onCommit: commit, isDragging: $isDragging,
-                       clearToken: model.pendingClearToken + localClearToken)
+                       clearToken: model.pendingClearToken + localClearToken, viewport: scrollFrame,
+                       stripTop: scrollFrame.minY - canvasFrame.minY)
     }
 
     private func commit(_ change: CanvasCommit) {
@@ -347,7 +348,13 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private func write(_ change: CanvasCommit, span: EventSpan) {
         guard case .event(let event, _) = change.entry else { return }
         pendingSeriesCommit = nil
-        Task { await model.setTime(of: event, startMinutes: change.range.lowerBound, endMinutes: change.range.upperBound, span: span) }
+        Task {
+            if change.dayOffset != 0 {
+                await model.moveAcrossDays(event, days: change.dayOffset, minutes: change.minuteOffset, span: span, undo: environment.undo)
+            } else {
+                await model.setTime(of: event, startMinutes: change.range.lowerBound, endMinutes: change.range.upperBound, span: span)
+            }
+        }
     }
 
     private var hasSeriesCommit: Binding<Bool> {

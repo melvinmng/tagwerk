@@ -19,6 +19,7 @@ struct HoldToMoveRecognizer: UIGestureRecognizerRepresentable {
     var useCanvasCoordinates = false
     var minimumDuration: TimeInterval = 0.3
     var allowableMovement: CGFloat = 10
+    var onPosition: ((CGPoint) -> Void)? = nil
     let onEvent: (Event) -> Void
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
@@ -35,7 +36,9 @@ struct HoldToMoveRecognizer: UIGestureRecognizerRepresentable {
         let y = useCanvasCoordinates ? context.converter.location(in: .named("canvas")).y : context.converter.location(in: .global).y
         switch recognizer.state {
         case .began: onEvent(.began(y: y))
-        case .changed: onEvent(.changed(y: y))
+        case .changed:
+            onPosition?(context.converter.location(in: .named("screen")))
+            onEvent(.changed(y: y))
         case .ended: onEvent(.ended)
         case .cancelled, .failed: onEvent(.cancelled)
         default: break

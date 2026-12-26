@@ -1978,6 +1978,24 @@ struct PlanningModelTests {
         #expect(try #require(model.days.first).events.count == 2)
     }
 
+    @Test func crossDayMoveKeepsDurationAndChecksCopiesInTargetCalendar() async throws {
+        let event = CalendarEvent(id: "s", externalID: nil, calendarID: "work", title: "Seminar",
+                                  start: at(18, 23, 30), end: at(19, 1, 5), isAllDay: false,
+                                  url: nil, isBusy: true, version: "1")
+        calendarStore.storedEvents = [event]
+        let planner = await model()
+        await planner.moveAcrossDays(event, days: 3, minutes: 0, span: .thisEvent)
+        let moved = try #require(calendarStore.event(id: "s"))
+        #expect(moved.start == at(21, 23, 30))
+        #expect(moved.end == at(22, 1, 5))
+        #expect(planner.containsCopy(EventDraft(moved)))
+        var copy = EventDraft(moved)
+        copy.calendarID = "private"
+        #expect(!planner.containsCopy(copy))
+        await planner.moveAcrossDays(moved, days: -2, minutes: -15, span: .thisEvent)
+        #expect(calendarStore.event(id: "s")?.start == at(19, 23, 15))
+    }
+
     @Test func setTime_foreignWritableEvent_snapsAndKeepsFields() async throws {
         var seminar = CalendarEvent(id: "s", externalID: nil, calendarID: "work", title: "Seminar", start: at(18, 10),
                                     end: at(18, 11), isAllDay: false, url: nil, isBusy: true, version: "1")

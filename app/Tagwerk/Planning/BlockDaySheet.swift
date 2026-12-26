@@ -38,7 +38,7 @@ struct BlockDaySheet: View {
                     WrappingTextLabel(text: CapacityText.duration(Int(target.duration / 60)), style: .subheadline,
                                       color: UIColor(Color.secondaryText))
                     DatePicker("Tag", selection: $date, displayedComponents: .date)
-                        .datePickerStyle(.graphical)
+                        .datePickerStyle(.compact)
                 }.padding()
             }
             .environment(\.calendar, calendar)
