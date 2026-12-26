@@ -40,7 +40,7 @@ actor FocusShieldSchedules {
             intervalStart: calendar.dateComponents(fields, from: window.start),
             intervalEnd: calendar.dateComponents(fields, from: window.end),
             repeats: false,
-            warningTime: window.warningSeconds.map { DateComponents(second: $0) }
+            warningTime: window.warningSeconds.map { DateComponents(minute: $0 / 60, second: $0 % 60) }
         )
     }
 }

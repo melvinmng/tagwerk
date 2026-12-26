@@ -173,7 +173,7 @@ struct FocusShieldTests {
         #expect(plan.isWorking(at: start))
         #expect(!plan.isWorking(at: work.end))
         let schedule = FocusShieldSchedules.schedule(for: window)
-        #expect(!schedule.repeats && schedule.warningTime?.second == 300)
+        #expect(!schedule.repeats && schedule.warningTime == DateComponents(minute: 5, second: 0))
         #expect(schedule.intervalEnd.date == work.end)
         let regular = FocusShieldPlan.Window(DateInterval(start: start, duration: 1500))
         #expect(regular.start == start && regular.warningSeconds == nil)
