@@ -4,8 +4,10 @@ set -euo pipefail
 umask 077
 fail() { print -u2 -- "$1"; exit 1; }
 mode=${1:---check}
-[[ $# -le 1 && ( $mode == --check || $mode == --upload || $mode == --auto || $mode == --dry-run ) ]] || fail "Usage: $0 [--check|--upload|--auto|--dry-run]"
+[[ $# -le 1 && ( $mode == --check || $mode == --upload || $mode == --auto || $mode == --dry-run || $mode == --upload-jira-internal ) ]] ||
+  fail "Usage: $0 [--check|--upload|--upload-jira-internal|--auto|--dry-run]"
 scripts=${0:A:h}
+[[ -z ${JIRA_CLIENT_SECRET:-} && -z ${JIRA_CLIENT_ID:-} ]] || fail "Jira OAuth credentials belong on the service, never in the release environment."
 source "$scripts/install-config.zsh"
 unset TAGWERK_WATCH
 [[ $TAGWERK_BUNDLE_ID == com.melvinmng.tagwerk && -n $GITHUB_CLIENT_ID ]] || fail "Check the release bundle ID and client ID."
@@ -22,6 +24,19 @@ if [[ $mode != --dry-run ]]; then
   git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
 fi
 commit=$(git rev-parse --verify 'refs/remotes/origin/main^{commit}')
+internalOnly=false
+if [[ $mode == --upload-jira-internal ]]; then
+  [[ ${JIRA_TESTED_MAIN:-} == "$commit" ]] || fail "Check CI and pin the tested origin/main commit in JIRA_TESTED_MAIN."
+  [[ -n ${JIRA_ORIGIN:-} ]] || fail "Set the public Jira HTTPS origin for this internal upload."
+  internalOnly=true
+  # Apply the private deployment only to this archive. Never change the automatic distribution profile.
+  BUILD_SETTINGS=("${(@)BUILD_SETTINGS:#JIRA_OAUTH_ORIGIN=*}" "JIRA_OAUTH_ORIGIN=$JIRA_ORIGIN")
+  check_jira() {
+    env -i PATH="$PATH" JIRA_ORIGIN="$JIRA_ORIGIN" JIRA_ISSUE_ACCESS="${JIRA_ISSUE_ACCESS-read}" \
+      JIRA_BOARD_ACCESS="${JIRA_BOARD_ACCESS-none}" node "$scripts/../services/jira-oauth/preflight.mjs" ||
+      fail "Jira HTTPS preflight failed. Upload cancelled."
+  }
+fi
 if [[ $mode == --auto || $mode == --dry-run ]]; then
   previous=$(<"$root/last-uploaded")
   git merge-base --is-ancestor "$previous" "$commit" || fail "Review the release baseline and main history."
@@ -43,6 +58,14 @@ fi
 number=$((last + 1))
 (( number <= 9999 )) || fail "Build number limit reached."
 run="$root/Build-$last"
+if [[ $internalOnly == true ]]; then
+  if [[ -f $run/commit && -f $root/last-uploaded && $(<"$run/commit") == "$commit" &&
+        $(<"$root/last-uploaded") == "$commit" && -f $run/upload.log ]] &&
+      [[ $(plutil -extract JiraOAuthOrigin raw "$run/Tagwerk.xcarchive/Products/Applications/Tagwerk.app/Info.plist" 2>/dev/null) == "$JIRA_ORIGIN" ]]; then
+    fail "This commit and Jira origin have already been uploaded. Check TestFlight before creating another build."
+  fi
+  check_jira
+fi
 if [[ $mode == --auto && -f $run/commit && $(<"$run/commit") == "$commit" ]]; then
   [[ -f $run/ready ]] || fail "Previous archive failed. Check $run before a manual retry."
   number=$last
@@ -70,7 +93,7 @@ else
   version=$(plutil -extract CFBundleShortVersionString raw Tagwerk/Info.plist)
   print "Version $version prepared."
   [[ $mode != --check ]] || { print "Check complete. No archive or upload."; exit 0; }
-  if [[ $mode == --upload ]]; then
+  if [[ $mode == --upload || $internalOnly == true ]]; then
     read -r "answer?Type UPLOAD to archive and upload this commit to Apple: "
     [[ $answer == UPLOAD ]] || fail "Cancelled."
   fi
@@ -98,19 +121,25 @@ for pair in ".:app" "PlugIns/TagwerkWidget.appex:widget" "PlugIns/TagwerkShare.a
      $(plutil -extract CFBundleVersion raw "$bundle/Info.plist") == $number &&
      $(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist") == $version ]] || fail "Invalid archived bundle: $bundle"
 done
-/usr/bin/python3 - "$DEVELOPMENT_TEAM" "$run/upload.plist" <<'PY'
+if [[ $internalOnly == true ]]; then
+  [[ $(plutil -extract JiraOAuthOrigin raw "$app/Info.plist") == "$JIRA_ORIGIN" ]] || fail "The signed app has the wrong Jira origin."
+  check_jira
+fi
+/usr/bin/python3 - "$DEVELOPMENT_TEAM" "$run/upload.plist" "$internalOnly" <<'PY'
 import plistlib, sys
 with open(sys.argv[2], "wb") as stream:
     plistlib.dump(dict(method="app-store-connect", destination="upload", teamID=sys.argv[1],
                        signingStyle="automatic", manageAppVersionAndBuildNumber=False,
-                       testFlightInternalTestingOnly=False, uploadSymbols=False), stream)
+                       testFlightInternalTestingOnly=sys.argv[3] == "true", uploadSymbols=False), stream)
 PY
-print "$version" > "$run/ready"
+# A paused private archive must never be resumed by a regular automatic export.
+if [[ $internalOnly == false ]]; then print "$version" > "$run/ready"; fi
 require_console
 print "$number" > "$root/upload-pending"
 xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$run/upload.plist" \
   -exportPath "$run/export" -allowProvisioningUpdates >"$run/upload.log" 2>&1 || fail "Check Apple and $run/upload.log before retrying."
 print "$commit" > "$root/last-uploaded.tmp"
 mv "$root/last-uploaded.tmp" "$root/last-uploaded"
-rm "$root/upload-pending" "$run/ready"
+rm "$root/upload-pending"
+if [[ $internalOnly == false ]]; then rm "$run/ready"; fi
 print "Upload completed. Check processing in TestFlight. No review or invitations requested."
