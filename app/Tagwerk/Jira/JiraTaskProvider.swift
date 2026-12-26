@@ -23,6 +23,7 @@ final class JiraTaskProvider: TaskProvider {
     @ObservationIgnored var onIssueAccessLost: ((TaskID) -> Void)?
     @ObservationIgnored var onSessionEnded: (() -> Void)?
     private(set) var accessRevision = 0
+    private var revokedAt: [TaskID: Int] = [:]
     private let persistSelection: (Set<String>?) -> Void
     private let now: () -> Date
 
@@ -67,6 +68,7 @@ final class JiraTaskProvider: TaskProvider {
         api.session.invalidate()
         generation += 1
         cache.clear()
+        revokedAt.removeAll()
         catalog = JiraCatalog()
         records.removeAll()
         listed.removeAll()
@@ -229,9 +231,15 @@ final class JiraTaskProvider: TaskProvider {
         }
     }
 
+    /// Older in-flight reads and search results cannot restore a revoked issue. Other issues remain usable.
+    func canUse(_ id: TaskID, since revision: Int) -> Bool {
+        api.session.active && (revokedAt[id] ?? 0) <= revision
+    }
+
     private func removeInaccessibleIssue(_ id: TaskID) {
         generation += 1
         accessRevision += 1
+        revokedAt[id] = accessRevision
         records[id.rawValue] = nil
         listed.remove(id.rawValue)
         for key in Array(records.keys) where records[key]?.parent?.id == id.rawValue { records[key]?.parent = nil }
@@ -243,6 +251,7 @@ final class JiraTaskProvider: TaskProvider {
     /// All mutations obtain their own current copy. A cached task is never a substitute for this check.
     func fresh(_ id: TaskID, transitions: Bool = true, permissions: Bool = true) async throws -> JiraRecord {
         let number = try issueID(id)
+        let revision = accessRevision
         var rights: Set<String>?
         if permissions {
             do { rights = try await api.permissions(number) }
@@ -266,6 +275,7 @@ final class JiraTaskProvider: TaskProvider {
             removeInaccessibleIssue(id)
             throw failure
         }
+        guard canUse(id, since: revision) else { throw JiraFailure.missing }
         var record = try JiraRecord(response, site: account.site, boardFields: boardFields)
         guard record.taskID == id else { throw JiraFailure.invalidResponse }
         if let steps { record.transitions = steps }
@@ -294,27 +304,38 @@ final class JiraTaskProvider: TaskProvider {
     }
 
     /// The search index may lag a write. Reconcile only the modified ID against dynamic filters and boards.
-    private func adopt(_ record: JiraRecord) async throws -> TaskItem {
-        var value = record
-        var visible = !record.done && record.assignee?.id == account.accountID
-        if visible, let selection {
-            var memberships: [JiraScope] = []
-            for scope in catalog.scopes where selection.contains(scope.id) {
-                if scope.kind == .project {
-                    if record.project.id == scope.id { memberships.append(scope) }
-                } else {
-                    let page = try await api.search(scope: scope, condition: "id = \(record.id)", limit: 1,
-                                                    reconcile: record.id, expand: false)
-                    if page.issues.contains(where: { $0["id"].numericID == record.id }) { memberships.append(scope) }
-                }
+    private func memberships(of record: JiraRecord, in ids: Set<String>) async throws -> [JiraScope] {
+        var matches: [JiraScope] = []
+        for scope in catalog.scopes where ids.contains(scope.id) {
+            if scope.kind == .project {
+                if record.project.id == scope.id { matches.append(scope) }
+            } else {
+                let page = try await api.search(scope: scope, condition: "id = \(record.id)", limit: 1,
+                                                reconcile: record.id, expand: false)
+                if page.issues.contains(where: { $0["id"].numericID == record.id }) { matches.append(scope) }
             }
-            visible = !memberships.isEmpty
-            value.memberships = memberships
         }
-        guard api.session.active else { throw CancellationError() }
+        return matches
+    }
+
+    private func adopt(_ record: JiraRecord) async throws -> TaskItem {
+        let revision = accessRevision
+        let mine = !record.done && record.assignee?.id == account.accountID
+        var value = record
+        var selected: Set<String>?
+        repeat {
+            selected = selection
+            if mine, let selected {
+                value.memberships = try await memberships(of: record, in: selected)
+            } else {
+                value.memberships = []
+            }
+            guard canUse(record.taskID, since: revision) else { throw JiraFailure.missing }
+            // Only repeat the membership read if a filter changed. Never replay the original write.
+        } while selected != selection
         generation += 1
         records[value.taskID.rawValue] = value
-        if visible { listed.insert(value.taskID.rawValue) }
+        if mine && (selected == nil || !value.memberships.isEmpty) { listed.insert(value.taskID.rawValue) }
         else { listed.remove(value.taskID.rawValue) }
         persist()
         return item(value)
@@ -437,10 +458,11 @@ final class JiraTaskProvider: TaskProvider {
 
     func searchOnline(_ input: String, excluding loaded: Set<TaskID>) async throws -> [TaskItem] {
         guard let condition = JiraAPI.searchCondition(input) else { return [] }
+        let revision = accessRevision
         let page = try await api.search(scope: nil, condition: condition, limit: 100)
         return try page.issues.compactMap {
             let record = try JiraRecord($0, site: account.site)
-            guard !loaded.contains(record.taskID) else { return nil }
+            guard canUse(record.taskID, since: revision), !loaded.contains(record.taskID) else { return nil }
             return item(record)
         }
     }

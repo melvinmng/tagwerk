@@ -38,6 +38,7 @@ final class SearchModel {
     private(set) var jiraState: JiraState = .idle
     private var jiraResults: [TaskItem] = []
     private var jiraOwner: JiraTaskProvider?
+    private var jiraAccessRevision = 0
     private var jiraLimit = SearchModel.pageSize
     private var targetLimit = SearchModel.pageSize
 
@@ -294,9 +295,9 @@ final class SearchModel {
     }
 
     var jiraHits: [TaskItem] {
-        guard showsJiraSearch, jiraOwner === sources.jira() else { return [] }
+        guard showsJiraSearch, let jiraOwner, jiraOwner === sources.jira() else { return [] }
         let current = Set(sources.openTasks().map(\.id))
-        return jiraResults.filter { !current.contains($0.id) }
+        return jiraResults.filter { !current.contains($0.id) && jiraOwner.canUse($0.id, since: jiraAccessRevision) }
     }
 
     var visibleJiraHits: [TaskItem] { Array(jiraHits.prefix(jiraLimit)) }
@@ -316,6 +317,7 @@ final class SearchModel {
         guard !isClosed, showsJiraSearch, let provider = sources.jira(), let query, jiraState != .loading else { return }
         let generation = onlineGeneration
         jiraOwner = provider
+        jiraAccessRevision = provider.accessRevision
         jiraState = .loading
         let result: Result<[TaskItem], Error>
         do {

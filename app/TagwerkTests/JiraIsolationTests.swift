@@ -204,6 +204,55 @@ struct JiraIsolationTests {
         #expect(model.availableFilters.contains(.remote))
     }
 
+    @Test func changingFiltersWhileReconcilingAnEditDoesNotReplayItOrRestoreAnExcludedTask() async throws {
+        let filter = "\(DemoJira.site.id):filter:10"
+        let source = DemoJira.provider(transport: network, selection: [filter])
+        let tasks = try await source.openTasks()
+        let item = try #require(tasks.first)
+        var edit = TaskEdit()
+        edit.title = .set("Geänderter Titel")
+        await network.pause("/search/jql")
+        let saving = Task { try await source.apply(edit, to: item.id, expectedVersion: item.version) }
+        try await network.waitForPause()
+        source.choose([])
+        _ = try await source.openTasks()
+        await network.resume()
+        let updated = try await saving.value
+        #expect(updated.title == "Geänderter Titel")
+        #expect(!source.isListed(updated))
+        #expect(source.cachedTasks.isEmpty)
+        #expect(source.record(for: item.id)?.memberships.isEmpty == true)
+        let writes = await network.writes()
+        #expect(writes.map(\.method) == ["PUT"])
+    }
+
+    @Test func revokingOneSearchHitSuppressesThatHitAndItsOlderInFlightReads() async throws {
+        let jira = DemoJira.provider(transport: network)
+        _ = try await jira.openTasks()
+        let probe = SearchProbe()
+        var sources = probe.sources()
+        sources.jira = { jira }
+        let model = SearchModel(sources: sources, now: testNow, calendar: testCalendar(), sleep: { _ in })
+        let rows = [DemoJira.Service.issue(), DemoJira.Service.issue(id: "43")]
+        try await network.respond("/search/jql", .object(["issues": .array(rows)]), method: "POST")
+        model.text = "Beispiel"
+        await model.searchJira()
+        let first = try #require(model.jiraHits.first)
+        #expect(model.jiraHits.map(\.jiraKey) == ["APP-42", "APP-43"])
+        await network.pause("/issue/42")
+        let earlier = Task { try? await jira.task(id: first.id) }
+        try await network.waitForPause()
+        try await network.respond("/issue/42", status: 403)
+        _ = try? await jira.task(id: first.id)
+        await network.resume()
+        let lateResult = await earlier.value
+        #expect(lateResult == nil)
+        #expect(jira.record(for: first.id) == nil)
+        #expect(model.jiraHits.map(\.jiraKey) == ["APP-43"])
+        await model.searchJira()
+        #expect(model.jiraHits.map(\.jiraKey) == ["APP-42"])
+    }
+
     @Test func aLateResponseAfterLogoutCannotRefillTheCache() async throws {
         let jira = DemoJira.provider(transport: network)
         let model = TaskListModel(providers: [github, jira], now: testNow)
