@@ -268,7 +268,11 @@ public enum ProjectBoardRules {
     public static func targets(for fact: ProjectItemFact, in columns: [ProjectBoardColumn], layout: ProjectBoardLayout) -> [ProjectBoardColumn.Key] {
         guard layout.canMove, let current = key(of: fact, layout: layout) else { return [] }
         if case .field = layout.kind, fact.projectItemID == nil { return [] }
-        return columns.filter { $0.isTarget && $0.key != current }.map(\.key)
+        return columns.filter { column in
+            guard column.isTarget, column.key != current else { return false }
+            if let allowed = fact.allowedColumnIDs, case .option(let id) = column.key { return allowed.contains(id) }
+            return true
+        }.map(\.key)
     }
 
     /// Checks a move and decides whether it closes or reopens the issue (rule 9). Throws `ProjectBoardMoveDenial`.
@@ -276,6 +280,9 @@ public enum ProjectBoardRules {
         guard layout.canMove else { throw ProjectBoardMoveDenial.readOnly }
         if case .field = layout.kind, fact.projectItemID == nil { throw ProjectBoardMoveDenial.noItem }
         guard let from = Self.key(of: fact, layout: layout), from != key, isColumn(key, in: layout) else {
+            throw ProjectBoardMoveDenial.notATarget
+        }
+        if let allowed = fact.allowedColumnIDs, case .option(let id) = key, !allowed.contains(id) {
             throw ProjectBoardMoveDenial.notATarget
         }
         guard let field = layout.columnField, field.isStatus, case .option(let targetID) = key else {

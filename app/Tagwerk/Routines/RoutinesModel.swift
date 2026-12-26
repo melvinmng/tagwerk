@@ -2,12 +2,25 @@ import Foundation
 import Observation
 import TagwerkCore
 
-/// Whether the GitHub issues closed in a period are part of a review's "completed" numbers (day and week review).
-enum GitHubClosed: Equatable {
+/// The count of one remote source stays independent of the other service's connection and errors.
+enum RemoteClosed: Equatable {
     case notConnected, loading
     /// The number of issues that were added.
     case counted(Int)
     case unavailable
+
+    var jiraSummary: String {
+        switch self {
+        case .notConnected: ""
+        case .loading: String(localized: "Jira wird geladen …")
+        case .counted(let count): String(localized: "In Jira gelöst: \(count)")
+        case .unavailable: String(localized: "Jira ist gerade nicht erreichbar.")
+        }
+    }
+
+    func addingJira(to text: String) -> String {
+        self == .notConnected ? text : text + "\n" + jiraSummary
+    }
 }
 
 /// The daily routines of "Planen" and "Erfassen" (phase 7): which sheet is open, the evening line, the evening wrap-up.
@@ -44,7 +57,8 @@ final class RoutinesModel {
         var habits: HabitCounter?
         var focus: HabitCounter?
         /// Whether the GitHub issues closed that day are part of `tasksDone` and `tasksTotal`.
-        var gitHub: GitHubClosed = .notConnected
+        var gitHub: RemoteClosed = .notConnected
+        var jira: RemoteClosed = .notConnected
     }
 
     /// The line in the capacity card of "Planen".
@@ -68,6 +82,7 @@ final class RoutinesModel {
     @ObservationIgnored private let completedCount: (DateInterval) async -> Int
     /// The counter of the GitHub issues closed within an interval, or `nil` while GitHub is not connected. Asked at every
     /// use, because GitHub can be connected (or signed out) while the app runs.
+    @ObservationIgnored private let jiraClosedCount: @MainActor () -> (@MainActor (DateInterval) async throws -> Int)?
     @ObservationIgnored private let closedIssueCount: @MainActor () -> (@MainActor (DateInterval) async throws -> Int)?
     @ObservationIgnored private let now: () -> Date
     /// Whether a task is an occurrence of a recurring reminder (not selectable as focus); defaults to the plan's list.
@@ -81,7 +96,9 @@ final class RoutinesModel {
     init(store: RoutineStore, planning: PlanningModel, taskList: TaskListModel, habits: HabitsModel, settings: AppSettings,
          completedCount: @escaping (DateInterval) async -> Int, calendar: Calendar = .tagwerk, now: @escaping () -> Date = Date.init,
          isRecurring: ((TaskItem) -> Bool)? = nil,
-         closedIssueCount: @escaping @MainActor () -> (@MainActor (DateInterval) async throws -> Int)? = { nil }) {
+         closedIssueCount: @escaping @MainActor () -> (@MainActor (DateInterval) async throws -> Int)? = { nil },
+         jiraClosedCount: @escaping @MainActor () -> (@MainActor (DateInterval) async throws -> Int)? = { nil }) {
+        self.jiraClosedCount = jiraClosedCount
         self.closedIssueCount = closedIssueCount
         self.isRecurringOverride = isRecurring
         self.store = store
@@ -172,25 +189,29 @@ final class RoutinesModel {
         let marks = store.focusMarks(on: day)
         let focus = marks.isEmpty ? nil : HabitCounter(done: marks.filter { $0.doneAt != nil }.count, total: marks.count)
         return DayReview(tasksDone: done, tasksTotal: done + tasks(of: day).count, habits: habits.counter(on: day), focus: focus,
-                         gitHub: closedIssueCount() == nil ? .notConnected : .loading)
+                         gitHub: closedIssueCount() == nil ? .notConnected : .loading,
+                         jira: jiraClosedCount() == nil ? .notConnected : .loading)
     }
 
     /// The review with the closed issues of the day added to done and total (done and open tasks of the day); `.unavailable`
     /// with the local numbers unchanged when GitHub did not answer. Only a review that is `.loading` changes.
-    func addingClosedIssues(to review: DayReview, day: PlanDay) async -> DayReview {
-        guard review.gitHub == .loading else { return review }
+    func addingClosedIssues(to review: DayReview, day: PlanDay, onUpdate: ((DayReview) -> Void)? = nil) async -> DayReview {
         var result = review
-        guard let count = closedIssueCount() else {
-            result.gitHub = .notConnected
-            return result
-        }
-        do {
-            let closed = try await count(interval(of: day))
-            result.tasksDone += closed
-            result.tasksTotal += closed
-            result.gitHub = .counted(closed)
-        } catch {
-            result.gitHub = .unavailable
+        let sources = [(\DayReview.gitHub, closedIssueCount), (\DayReview.jira, jiraClosedCount)]
+        for (key, source) in sources where result[keyPath: key] == .loading {
+            guard let count = source() else {
+                result[keyPath: key] = .notConnected
+                continue
+            }
+            do {
+                let closed = try await count(interval(of: day))
+                result.tasksDone += closed
+                result.tasksTotal += closed
+                result[keyPath: key] = .counted(closed)
+            } catch {
+                result[keyPath: key] = .unavailable
+            }
+            onUpdate?(result)
         }
         return result
     }
@@ -201,7 +222,7 @@ final class RoutinesModel {
     }
 
     /// The footer under "Aufgaben erledigt"; `isToday` is `false` for a wrap-up after midnight (rule 10).
-    static func reviewFooter(_ state: GitHubClosed, isToday: Bool = true) -> String {
+    static func reviewFooter(_ state: RemoteClosed, isToday: Bool = true) -> String {
         switch state {
         case .notConnected:
             String(localized: "Erledigt: Erinnerungen und lokale Aufgaben.")

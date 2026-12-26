@@ -147,7 +147,7 @@ extension AppTools {
             tool("plan_period", "Plans the day, week or month with suggestions that the user accepts in the planning view. Needs confirmation.", [
                 "scope": enumeration(["day", "week", "month"]), "day": day,
             ]),
-            tool("add_comment", "Adds a comment to a GitHub issue. Needs confirmation.", ["id": taskID, "body": string()]),
+            tool("add_comment", "Adds a comment to a GitHub or Jira issue. Needs confirmation.", ["id": taskID, "body": string()]),
         ]
     }
 }

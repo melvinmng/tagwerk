@@ -370,6 +370,40 @@ struct BackupTests {
         #expect(fresh.settings.weekPlanningReminderWeekday == 1 && fresh.settings.weekPlanningReminderMinutes == 1080)
     }
 
+    @Test func backup_keepsJiraAndGitHubSelectionsSeparateAndReadsPreJiraSettings() throws {
+        sourceSettings.selectedProjectIDs = ["existing-project"]
+        sourceSettings.jiraSelections = ["siteA-userA": ["siteA:project:42"], "siteB-userB": []]
+        sourceSettings.jiraTaskNotifications = false
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        let target = try makeTarget()
+        try JSONDecoder().decode(AppSettingsBackup.self, from: data).apply(to: target.settings)
+        #expect(target.settings.selectedProjectIDs == ["existing-project"])
+        #expect(target.settings.jiraSelections == sourceSettings.jiraSelections)
+        #expect(!target.settings.jiraTaskNotifications)
+
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object["jiraSelectionsData"] = nil
+        object["jiraTaskNotifications"] = nil
+        let older = try JSONDecoder().decode(AppSettingsBackup.self, from: JSONSerialization.data(withJSONObject: object))
+        let fresh = try makeTarget()
+        fresh.settings.jiraSelections = ["kept": ["site:board:73"]]
+        older.apply(to: fresh.settings)
+        #expect(fresh.settings.jiraSelections == ["kept": ["site:board:73"]])
+        #expect(fresh.settings.jiraTaskNotifications)
+        #expect(fresh.settings.selectedProjectIDs == ["existing-project"])
+
+        // A malformed provider selection cannot silently broaden what is loaded.
+        let first = target.settings.jiraSelections
+        sourceSettings.jiraSelectionsData = Data("invalid".utf8)
+        AppSettingsBackup(sourceSettings).apply(to: target.settings)
+        #expect(target.settings.jiraSelections == first)
+
+        // A new backup with the default scope explicitly resets the target's previous selection.
+        sourceSettings.jiraSelectionsData = nil
+        AppSettingsBackup(sourceSettings).apply(to: target.settings)
+        #expect(target.settings.jiraSelections.isEmpty)
+    }
+
     @Test func backup_roundTripsRecentRepositories() throws {
         sourceSettings.recentRepositories = ["octo/app", "acme/platform"]
         let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))

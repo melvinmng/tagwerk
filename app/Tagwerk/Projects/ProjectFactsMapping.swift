@@ -143,6 +143,7 @@ enum ProjectFactsMapping {
     /// in the records, so the key is built from the issue ID, the same ID `GitHubMapping` gives the `TaskID`.
     static func recordKey(of kind: ProjectProgressReference.Kind, _ fact: ProjectItemFact) -> String? {
         switch kind {
+        case .jira: TaskID(source: .jira, rawValue: fact.id).key
         case .gitHubProject, .gitHubRepository: TaskID(source: .github, rawValue: fact.id).key
         case .remindersList, .local: fact.taskKey
         }

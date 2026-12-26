@@ -39,9 +39,9 @@ final class WaitingSheetModel {
     private var blockCounts: [TaskID: Int] = [:]
     private var editorDue: DueDate?
 
-    /// The GitHub dependency is read-only. Only the local follow-up can be changed here.
+    /// The remote dependency is read-only. Only the local follow-up can be changed here.
     var isGitHubFollowUp: Bool {
-        guard tasks.count == 1, let task = tasks.first, task.id.source == .github else { return false }
+        guard tasks.count == 1, let task = tasks.first, task.id.source.isRemote else { return false }
         return existing?.isGitHubFollowUp ?? (task.blockerLogins != nil)
     }
 
@@ -285,6 +285,7 @@ final class WaitingSheetModel {
         let base = String(localized: "Nur in Tagwerk. Es wird nichts gesendet.")
         let sources = Set(tasks.map(\.id.source))
         if sources == [.reminders] { return base + " " + String(localized: "Die Erinnerungen-App zeigt die Aufgabe unverändert.") }
+        if sources == [.jira] { return base + " " + String(localized: "Der Jira-Vorgang bleibt unverändert.") }
         if sources == [.github] { return base + " " + String(localized: "GitHub zeigt das Issue unverändert.") }
         if sources.count > 1 || sources.contains(.reminders) || sources.contains(.github) {
             return base + " " + String(localized: "Die Quellen zeigen die Aufgaben unverändert.")

@@ -54,7 +54,7 @@ struct ReminderDefaultsModelTests {
 
     @Test func kindTitle_forEveryKind() {
         let titles = ReminderKind.allCases.map { ReminderDefaultsModel.kindTitle($0) }
-        #expect(titles == ["Kalendertermine", "Zeitblöcke", "Apple Erinnerungen", "GitHub-Issues", "Lokale Aufgaben", "Deadline-Termine"])
+        #expect(titles == ["Kalendertermine", "Zeitblöcke", "Apple Erinnerungen", "GitHub-Issues", "Jira-Vorgänge", "Lokale Aufgaben", "Deadline-Termine"])
     }
 
     @Test func slotTitle_namesTheTimeOfDay() {
@@ -86,7 +86,7 @@ struct ReminderDefaultsModelTests {
     @Test func slots_timeBlock_hasOnlyTheTimedList() {
         let slots = ReminderDefaultsModel.slots.filter { $0.kind == .timeBlock }
         #expect(slots == [.init(kind: .timeBlock, isAllDay: false)])
-        #expect(ReminderDefaultsModel.slots.count == 11)
+        #expect(ReminderDefaultsModel.slots.count == 13)
     }
 
     @Test func timeBlockList_startsEmptyAndIsWrittenIntoTheDefaults() {
@@ -111,14 +111,15 @@ struct ReminderDefaultsModelTests {
         #expect(model.rowSummary(for: .init(kind: .timeBlock, isAllDay: false), locale: german) == "Keine")
     }
 
-    @Test func changingOneList_keepsTheOtherTen() {
+    @Test func changingOneList_preservesAllOtherSlots() {
         let before = ReminderDefaultsModel(defaults: .legacy(leadTimeMinutes: 120))
         let model = ReminderDefaultsModel(defaults: .legacy(leadTimeMinutes: 120))
         let changed = ReminderDefaultsModel.Slot(kind: .deadline, isAllDay: false)
         model.list(changed).toggle(.before(amount: 1, unit: .weeks))
         #expect(model.list(changed).offsets != before.list(changed).offsets)
         let others = ReminderDefaultsModel.slots.filter { $0 != changed }
-        #expect(others.count == 10)
+        #expect(others.count == ReminderDefaultsModel.slots.count - 1)
+        #expect(others.filter { $0.kind == .jiraIssue }.count == 2)
         for slot in others { #expect(model.list(slot).offsets == before.list(slot).offsets) }
     }
 }

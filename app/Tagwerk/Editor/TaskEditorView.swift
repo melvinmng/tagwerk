@@ -34,6 +34,7 @@ struct TaskEditorView: View {
     @State private var confirmsDelete = false
     /// Source of the assignable people; `nil` for tasks that are no GitHub issues.
     private let gitHub: GitHubTaskProvider?
+    private let jira: JiraTaskProvider?
     @State private var assignable: [String]?
     @State private var assigneeLoad: AssigneeLoad = .idle
 
@@ -43,17 +44,20 @@ struct TaskEditorView: View {
          onShowDay: ((PlanDay) -> Void)? = nil, onSaved: @escaping (TaskItem, [String]) -> Void) {
         let gitHub = provider as? GitHubTaskProvider
         self.gitHub = gitHub
-        self.onDelete = onDelete
+        let jira = provider as? JiraTaskProvider
+        self.jira = jira
+        self.onDelete = item.id.source == .jira ? nil : onDelete
         self.planning = planning
         _plannedEdit = State(initialValue: planning?.plannedEdit(for: item))
         _cachedSuggestedMinutes = State(initialValue: planning?.suggestedBlockMinutes(for: item) ?? 30)
         _isRecurringItem = State(initialValue: planning.map { $0.recurringItem(for: item, on: $0.today) != nil } ?? false)
         self.onShowDay = onShowDay
-        _model = State(initialValue: TaskEditorModel(item: item, provider: provider, addComment: addComment,
-                                                         viewerLogin: gitHub?.login))
+        _model = State(initialValue: TaskEditorModel(item: item, provider: provider,
+            addComment: addComment ?? (jira == nil ? nil : AppTaskEditorSheet.commentAction(for: provider)),
+            viewerLogin: gitHub?.login ?? jira?.account.accountID))
         self.calendar = calendar
         self.containers = containers
-        self.isReadOnly = isReadOnly
+        self.isReadOnly = isReadOnly || jira?.offlineSince != nil
         self.onSaved = onSaved
     }
 
@@ -78,8 +82,13 @@ struct TaskEditorView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if isReadOnly {
-                    Label("Offline: Änderungen sind gerade nicht möglich.", systemImage: "wifi.slash")
-                        .foregroundStyle(.secondaryText)
+                    if jira != nil {
+                        Label("Jira ist offline. Planung und Erinnerungen kannst du auf diesem Gerät ändern.", systemImage: "wifi.slash")
+                            .foregroundStyle(.secondaryText)
+                    } else {
+                        Label("Offline: Änderungen sind gerade nicht möglich.", systemImage: "wifi.slash")
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
                 if let message = model.errorMessage {
                     Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
@@ -89,6 +98,10 @@ struct TaskEditorView: View {
                     TextField(form: "Titel", text: $model.draft.title, axis: .vertical)
                         .keyboardDoneButton()
                         .accessibilityIdentifier(AccessibilityID.Tasks.editorTitle)
+                        .disabled(jira != nil && (!model.isVisible(.title) || isReadOnly))
+                    if let jira {
+                        JiraEditorFields(source: jira, model: model, calendar: calendar).disabled(isReadOnly)
+                    }
                     if model.original.id.source == .github {
                         LabeledContent("Repo") {
                             Text(verbatim: model.original.container.name).foregroundStyle(.secondaryText)
@@ -96,13 +109,21 @@ struct TaskEditorView: View {
                         assigneeRow
                     }
                     if model.isVisible(.labels) {
-                        TextField(form: "Labels (kommagetrennt)", text: $labelText)
-                            .textInputAutocapitalization(.never)
-                            .onChange(of: labelText) { _, text in
-                                model.draft.labels = text.split(separator: ",")
-                                    .map { $0.trimmingCharacters(in: .whitespaces) }
-                                    .filter { !$0.isEmpty }
+                        Group {
+                            if jira != nil { JiraLabelsRow(text: $labelText) }
+                            else { TextField(form: "Labels (kommagetrennt)", text: $labelText).textInputAutocapitalization(.never) }
+                        }
+                        .disabled(isReadOnly && jira != nil)
+                        .onChange(of: labelText) { _, text in
+                            guard !isReadOnly || jira == nil else { return }
+                            if jira != nil && text == (model.original.labels ?? []).joined(separator: ", ") {
+                                model.draft.labels = model.original.labels
+                                return
                             }
+                            model.draft.labels = text.split(separator: ",")
+                                .map { $0.trimmingCharacters(in: .whitespaces) }
+                                .filter { !$0.isEmpty }
+                        }
                     }
                     if model.isVisible(.container), !containers.isEmpty {
                         FormChoiceRow(title: "Liste", selection: containerID, options: containers.map(\.id)) { id in
@@ -116,27 +137,27 @@ struct TaskEditorView: View {
                 }
 
                 Section {
-                    if model.original.subContainers.count > 1 {
+                    if model.original.id.source == .github, model.original.subContainers.count > 1 {
                         Picker("Ändern in", selection: projectTarget) {
                             Text("Alle Projekte").tag(String?.none)
                             ForEach(model.original.subContainers, id: \.id) { Text($0.name).tag(Optional($0.id)) }
                         }
                     }
-                    if model.isVisible(.due) { dueFields }
-                    if model.isVisible(.due) { remindersRow }
+                    if model.isVisible(.due) { dueFields.disabled(isReadOnly && jira != nil) }
+                    if offersReminders { remindersRow }
                     if model.showsRecurrenceRow { recurrenceRow }
                     if model.removesRecurrenceWithDue {
                         Text("Ohne Fälligkeit entfällt die Wiederholung.")
                             .font(.caption).foregroundStyle(.secondaryText)
                     }
-                    if model.isVisible(.priority) { PriorityPicker(priority: $model.draft.priority, choices: model.priorityChoices) }
+                    if jira == nil, model.isVisible(.priority) { PriorityPicker(priority: $model.draft.priority, choices: model.priorityChoices) }
                     if isRecurring {
                         // One effort for a recurring reminder: the value of this day (design §13.15 R1).
                         EstimateField(minutes: recurringMinutes)
                         Text(recurringEffortHint)
                             .font(.caption).foregroundStyle(.secondaryText)
                     } else if model.isVisible(.estimate) {
-                        EstimateField(minutes: $model.draft.estimateMinutes)
+                        EstimateField(minutes: $model.draft.estimateMinutes).disabled(isReadOnly && jira != nil)
                     }
                 }
 
@@ -148,19 +169,23 @@ struct TaskEditorView: View {
                                       color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
                 }
 
-                statusSection
+                if let jira { JiraWorkflowSection(source: jira, model: model).disabled(isReadOnly) }
+                else { statusSection }
 
                 if model.isVisible(.notes) {
                     Section {
                         TextField(form: "Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
+                            .disabled(isReadOnly && jira != nil)
                     } header: {
                         WrappingTextLabel(text: model.original.id.source == .github
                             ? String(localized: "Beschreibung (Markdown)") : String(localized: "Notiz"), style: .headline)
                     }
                 }
 
-                Section {
-                    Toggle("Erledigt", isOn: $model.draft.isCompleted)
+                if jira == nil {
+                    Section {
+                        Toggle("Erledigt", isOn: $model.draft.isCompleted)
+                    }
                 }
 
                 if let waitingEntry {
@@ -191,7 +216,8 @@ struct TaskEditorView: View {
 
                 if let url = model.original.url {
                     Section {
-                        Link("Auf GitHub öffnen", destination: url)
+                        if jira != nil { Link("In Jira öffnen", destination: url) }
+                        else { Link("Auf GitHub öffnen", destination: url) }
                     }
                 }
 
@@ -215,6 +241,7 @@ struct TaskEditorView: View {
             }
             .onChange(of: planning?.days) { _, _ in refreshPlanningState() }
             .task { await loadAssignable() }
+            .task { if !isReadOnly { await model.prepareJira() } }
             .task { prepareReminders() }
             .task { prepareWaiting() }
             .onChange(of: model.draft.due) { _, due in
@@ -310,7 +337,8 @@ struct TaskEditorView: View {
                             Task { await finish(model.save()) }
                         }
                     }
-                    .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled((isReadOnly && (jira == nil || model.hasChanges)) || model.isSaving || model.isPostingComment || !model.jiraInputsComplete ||
+                              model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -337,8 +365,12 @@ struct TaskEditorView: View {
 
     // MARK: Reminders (plan P4)
 
+    private var offersReminders: Bool {
+        model.isVisible(.due) || (jira != nil && model.original.due != nil)
+    }
+
     private func prepareReminders() {
-        guard reminders == nil, model.isVisible(.due) else { return }
+        guard reminders == nil, offersReminders else { return }
         let created = TaskReminderModel(item: model.original, overrides: environment.reminderOverrides,
                                         reminderStore: environment.reminderStore, defaults: environment.settings.reminderDefaults)
         created.dueChanged(to: model.draft.due)
@@ -386,6 +418,7 @@ struct TaskEditorView: View {
     private var sourceName: String {
         switch model.original.id.source {
         case .github: "GitHub"
+        case .jira: "Jira"
         case .reminders: String(localized: "Erinnerungen")
         case .local: String(localized: "diesem Gerät")
         }
@@ -406,6 +439,7 @@ struct TaskEditorView: View {
             }
             Button { Task { await model.postComment() } } label: {
                 if model.isPostingComment { ProgressView() }
+                else if jira != nil { Text("Jetzt in Jira senden") }
                 else if model.commentError != nil { Text("Erneut auf GitHub senden") }
                 else { Text("Jetzt auf GitHub senden") }
             }
@@ -416,6 +450,7 @@ struct TaskEditorView: View {
     }
 
     private var issueTitle: String? {
+        if let key = model.original.jiraKey { return "Jira · \(key)" }
         if model.original.id.source == .github, let number = model.original.url?.lastPathComponent, Int(number) != nil {
             return String(localized: "Issue #\(number)")
         }

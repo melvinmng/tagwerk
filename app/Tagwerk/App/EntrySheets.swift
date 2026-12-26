@@ -30,6 +30,9 @@ struct AppTaskEditorSheet: View {
     }
 
     static func commentAction(for provider: any TaskProvider) -> TaskEditorModel.CommentAction? {
+        if let jira = provider as? JiraTaskProvider {
+            return { id, text, version in try await jira.comment(to: id, body: text, expectedVersion: version) }
+        }
         guard let gitHub = provider as? GitHubTaskProvider else { return nil }
         return { id, text, version in try await gitHub.addComment(to: id, body: text, expectedVersion: version) }
     }

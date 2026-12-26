@@ -26,6 +26,7 @@ final class BlockPlanner {
 
     /// Block title: GitHub issues as "#<number> <title>".
     static func blockTitle(for task: TaskItem) -> String {
+        if let key = task.jiraKey { return "\(key) \(task.title)" }
         if task.id.source == .github, let number = task.url?.lastPathComponent, Int(number) != nil {
             return "#\(number) \(task.title)"
         }

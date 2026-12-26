@@ -24,6 +24,7 @@ struct WeekReviewModelTests {
 
     private func make(_ health: FakeHealthStore, calls: Calls = Calls(), reminders: [Date] = [], local: [Date] = [],
                       closedIssueDates: (@MainActor (DateInterval) async throws -> [Date])? = nil,
+                      jiraClosedDates: (@MainActor (DateInterval) async throws -> [Date])? = nil,
                       withWeights: Bool = false) -> WeekReviewModel {
         let now = self.now
         let weights = withWeights ? WeightStore(intake: store, health: health, calendar: calendar) : nil
@@ -33,7 +34,7 @@ struct WeekReviewModelTests {
                                    return reminders.filter { interval.contains($0) }
                                },
                                completedLocalTasks: { interval in local.filter { interval.contains($0) } },
-                               closedIssueDates: closedIssueDates)
+                               closedIssueDates: closedIssueDates, jiraClosedDates: jiraClosedDates)
     }
 
     @Test func review_readsHealthOnlyWhenAsked() async {
@@ -120,6 +121,19 @@ struct WeekReviewModelTests {
         await model.reload()
         #expect(model.gitHub == .counted(2))
         #expect(model.review?.completedTasks == 4)
+    }
+
+    @Test func reload_remoteCompletionDatesAreAdditiveAndJiraFailuresLeaveGitHubIntact() async {
+        let closed = [now]
+        let mixed = make(FakeHealthStore(), local: closed, closedIssueDates: { _ in closed }, jiraClosedDates: { _ in closed })
+        await mixed.reload()
+        #expect(mixed.gitHub == .counted(1) && mixed.jira == .counted(1))
+        #expect(mixed.review?.completedTasks == 3)
+        let partial = make(FakeHealthStore(), local: closed, closedIssueDates: { _ in closed },
+                           jiraClosedDates: { _ in throw GitHubDown() })
+        await partial.reload()
+        #expect(partial.gitHub == .counted(1) && partial.jira == .unavailable)
+        #expect(partial.review?.completedTasks == 2)
     }
 
     @Test func reload_gitHubFails_isUnavailable_keepsLocalNumbers() async {

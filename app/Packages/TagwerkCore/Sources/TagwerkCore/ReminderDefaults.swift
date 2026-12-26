@@ -8,7 +8,7 @@ public enum ReminderKind: String, Codable, CaseIterable, Hashable, Sendable {
     /// Time blocks Tagwerk writes into the plan calendar, applied when a block is planned.
     /// Declared after "event": the order of the cases is the order of the settings page.
     case timeBlock
-    case appleReminder, githubIssue, localTask
+    case appleReminder, githubIssue, jiraIssue, localTask
     case deadline
 
     /// The kind of a task from this source.
@@ -16,12 +16,13 @@ public enum ReminderKind: String, Codable, CaseIterable, Hashable, Sendable {
         switch source {
         case .reminders: .appleReminder
         case .github: .githubIssue
+        case .jira: .jiraIssue
         case .local: .localTask
         }
     }
 
     /// The kinds of tasks.
-    static let taskKinds: [ReminderKind] = [.appleReminder, .githubIssue, .localTask]
+    static let taskKinds: [ReminderKind] = [.appleReminder, .githubIssue, .jiraIssue, .localTask]
 
     /// Key of the one list for all tasks, as stored before every source got its own kind.
     fileprivate static let formerTaskKey = "task"

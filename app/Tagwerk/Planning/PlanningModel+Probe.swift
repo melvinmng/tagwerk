@@ -212,9 +212,9 @@ extension PlanningModel {
             }
             if let earliest { return earliest.id }
         }
-        if let epic = task.epic, epic.isEpic,
-           let match = deadlines.first(where: { $0.kind == .epic && ($0.id == "epic:\(epic.id)" || $0.taskID?.rawValue == epic.id) }) {
-            return match.id
+        if let epic = task.epic, epic.isEpic {
+            let key = TaskID(source: task.id.source, rawValue: epic.id).epicPreparationKey
+            if let match = deadlines.first(where: { $0.kind == .epic && $0.preparationKey == key }) { return match.id }
         }
         if let limit {
             let day = PlanDay(limit)

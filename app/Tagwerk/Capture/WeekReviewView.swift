@@ -72,7 +72,7 @@ struct WeekReviewView: View {
 
     private func summary(_ review: WeekReview, proxy: ScrollViewProxy) -> some View {
         Section {
-            WeekSummaryRows(review: review, gitHub: model.gitHub)
+            WeekSummaryRows(review: review, gitHub: model.gitHub, jira: model.jira)
             Button {
                 withAnimation { proxy.scrollTo("week.reflection", anchor: .top) }
             } label: {
@@ -289,7 +289,8 @@ struct WeekReviewView: View {
 /// The review and the first step of weekly planning show the same metrics and empty states.
 struct WeekSummaryRows: View {
     let review: WeekReview
-    let gitHub: GitHubClosed
+    let gitHub: RemoteClosed
+    var jira: RemoteClosed = .notConnected
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -304,7 +305,7 @@ struct WeekSummaryRows: View {
     private var rows: some View {
         summaryMetric("Erledigt", icon: "checkmark.circle.fill",
                       value: String(localized: "\(review.completedTasks) Aufgaben"),
-                      detail: WeekReviewModel.completedFooter(gitHub))
+                      detail: jira.addingJira(to: WeekReviewModel.completedFooter(gitHub)))
         if review.workoutMinutes == 0 && review.daysWithWater == 0 && review.daysWithMeals == 0 {
             summaryHint(String(localized: "Keine Mahlzeiten, Getränke oder Trainings erfasst."), icon: "list.bullet")
         } else {

@@ -41,7 +41,7 @@ struct BackupCoverageView: View {
                 Text("Nicht gesichert")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Der Chatverlauf wird nicht gesichert, der Zwischenspeicher lädt Tagwerk neu.")
+                Text("Der Chatverlauf wird nicht gesichert. Tagwerk baut den Zwischenspeicher bei Bedarf neu auf.")
                     .foregroundStyle(.secondaryText)
             }
 
@@ -81,11 +81,11 @@ struct BackupCoverageView: View {
 
     private static var notBackedUpBase: [String] {
         [String(localized: "Chatverlauf mit dem Assistenten"),
-         String(localized: "Zwischenspeicher (GitHub, Vorschläge der Planung)")]
+         String(localized: "Zwischenspeicher (GitHub, Jira, Vorschläge der Planung)")]
     }
 
     private static var deviceBound: [String] {
-        [String(localized: "Anmeldung bei ChatGPT und GitHub"),
+        [String(localized: "Anmeldung bei ChatGPT, GitHub und Jira"),
          String(localized: "Zugriff auf Kalender, Erinnerungen und Health"),
          String(localized: "Das Passwort der Sicherung: Tagwerk speichert nur den Schlüssel im Schlüsselbund dieses iPhones, nie das Passwort"),
          String(localized: "Der Sicherungsordner dieses iPhones")]

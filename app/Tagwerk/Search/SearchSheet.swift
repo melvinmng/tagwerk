@@ -130,7 +130,10 @@ struct SearchSheet: View {
                     Text("Gesperrte Notizen werden nur über den Titel gefunden.")
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }
-                if model.results.isEmpty, model.eventState != .loading { noResults }
+                if model.results.isEmpty, model.jiraTargets.isEmpty, model.jiraHits.isEmpty, model.eventState != .loading { noResults }
+                if !model.jiraTargets.isEmpty {
+                    JiraTargetResults(model: model, create: { newIssueFor = $0 })
+                }
                 if model.eventState == .loading, model.filter != .tasks {
                     Section { SearchLoadingRow() } header: {
                         Text(SearchTexts.header(.upcomingEvents, count: nil)).foregroundStyle(.secondaryText)
@@ -138,6 +141,9 @@ struct SearchSheet: View {
                 }
                 ForEach(displayedKinds, id: \.self) { kind in
                     sectionView(kind).id(kind)
+                    if kind == .openTasks, model.showsJiraSearch, model.jiraState == .loaded {
+                        JiraIssueResults(model: model, open: { open($0) })
+                    }
                 }
                 footerRow
             }
@@ -194,7 +200,7 @@ struct SearchSheet: View {
 
     private func complete(_ task: TaskItem) {
         guard environment.taskList.sourceStates[task.id.source]?.isOffline != true else {
-            notice = TaskListModel.message(for: TaskWriteError.offline)
+            notice = TaskListModel.message(for: TaskWriteError.offline, from: task.id.source)
             return
         }
         Task {
@@ -421,7 +427,11 @@ struct SearchSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Durchsucht Termine, Aufgaben, Notizen und die Einkaufsliste.")
                 DisclosureGroup("Weitere Quellen") {
-                    Text("Freunde, Einstellungen, Repositories und Projekte. GitHub wird nur auf Wunsch online durchsucht.")
+                    if model.hasJira {
+                        Text("Die Suche nach Jira-Projekten, Boards und Filtern bleibt auf dem Gerät. Eine Online-Suche startest du für jeden Dienst einzeln.")
+                    } else {
+                        Text("Freunde, Einstellungen, Repositories und Projekte. GitHub wird nur auf Wunsch online durchsucht.")
+                    }
                 }
                 Text(SearchTexts.footer(windowStart: model.windowStart, isExtended: false, calendar: calendar))
                     .font(.footnote).foregroundStyle(.secondaryText)
@@ -480,7 +490,7 @@ struct SearchSheet: View {
             switch kind {
             case .pastEvents: return showsOlderEventsRow
             // The row "Auf GitHub suchen" lives in "Aufgaben", also without hits there.
-            case .openTasks: return model.showsOnlineSearchRow || model.onlineState == .loading
+            case .openTasks: return model.showsOnlineSearchRow || model.onlineState == .loading || model.showsJiraSearch
             // A finished search without a hit still says so.
             case .online: return model.onlineState == .loaded
             default: return false
@@ -526,6 +536,7 @@ struct SearchSheet: View {
                 } else if model.showsOnlineSearchRow {
                     SearchOnlineAskRow(state: model.onlineState) { Task { await searchOnline() } }
                 }
+                if model.showsJiraSearch { JiraSearchAction(model: model) }
             }
             if kind == .pastEvents, showsOlderEventsRow {
                 Button { Task { await model.extendWindow() } } label: {
@@ -549,11 +560,15 @@ struct SearchSheet: View {
     @ViewBuilder private func sectionFooter(_ kind: SearchSectionKind) -> some View {
         switch kind {
         case .openTasks:
+            if case .offline(let since, _) = environment.taskList.sourceStates[.jira] {
+                Text("Jira: Stand von \(DateText.time(since, calendar: calendar))")
+            }
             if case .offline(let since, _) = environment.taskList.sourceStates[.github] {
                 Text("GitHub: Stand von \(DateText.time(since, calendar: calendar))")
             }
         case .completedTasks:
-            Text("Geschlossene Issues findet nur die GitHub-Suche.")
+            if model.hasJira { Text("Geschlossene Vorgänge findest du in der Online-Suche des jeweiligen Dienstes.") }
+            else { Text("Geschlossene Issues findet nur die GitHub-Suche.") }
         case .online:
             Text("Online-Treffer öffnen sich auf GitHub. Zum Bearbeiten in Tagwerk muss ein Issue dir zugewiesen sein und in einem Projekt liegen.")
         default:
@@ -681,7 +696,7 @@ struct SearchSheet: View {
             planOnDate: { planningDateFor = item },
             waiting: { requestWaiting(item) },
             startFocus: { startFocus(item) },
-            openOnGitHub: { if let url = item.url { openURL(url) } },
+            openRemote: { if let url = item.url { openURL(url) } },
             complete: { complete(item) })
     }
 
@@ -693,7 +708,7 @@ struct SearchSheet: View {
 /// "Issue anlegen" / "Aufgabe anlegen" of a hit among the repositories and projects: an entry of the context menu and an action of
 /// VoiceOver with the same name, and no button in the row. Offered only while `name` is set (the source cannot take a task otherwise);
 /// without it the row has neither a menu nor the action.
-private struct SearchNewIssueEntry: ViewModifier {
+struct SearchNewIssueEntry: ViewModifier {
     let name: String?
     let action: () -> Void
 

@@ -308,7 +308,7 @@ final class AssistantModel {
 
     /// Tools whose cards are always confirmed alone, never with "Alle bestätigen" and never together with other
     /// cards by voice. The note tools of the notes chat are added here.
-    static let singleConfirmationTools: Set<String> = Set(["assign_task"]).union(NoteChatTools.noteWriteTools)
+    static let singleConfirmationTools: Set<String> = Set(["assign_task", "assign_jira_issue", "create_jira_issue", "transition_jira_issue"]).union(NoteChatTools.noteWriteTools)
         .union(GoalChatTools.proposalTools)
 
     /// True for a card that must be confirmed alone: a tool of `singleConfirmationTools`, or creating a task that is
@@ -325,6 +325,9 @@ final class AssistantModel {
 
     /// The line below "Alle bestätigen" that names what is confirmed alone; `nil` without guarded cards.
     static func singleConfirmationNotice(for calls: [ToolCall], me: String? = nil) -> String? {
+        if calls.contains(where: { $0.name.hasSuffix("_jira_issue") }) {
+            return String(localized: "Jira-Änderungen und weitere geschützte Vorschläge bestätigst du einzeln.")
+        }
         let hasNotes = calls.contains { NoteChatTools.noteWriteTools.contains($0.name) }
         let hasGoals = calls.contains { GoalChatTools.proposalTools.contains($0.name) }
         let hasAssignments = calls.contains {
@@ -743,6 +746,7 @@ final class AssistantModel {
         update_shopping (hinzufügen, abhaken). Lege Einkaufsartikel nie über create_task an. \
         \(Self.shoppingLanguageInstruction(shoppingLanguage()))
         \(gitHubInstructions())
+        \(jiraInstructions())
         \(onTurnFinished == nil ? "" : voiceModeText())
         \(contextText())
         """
@@ -795,6 +799,17 @@ final class AssistantModel {
         Papierkorb leeren, Verschieben, Anheften und Anhänge stehen dir nicht zur Verfügung.
         Fragt der Nutzer nach Tagebuch mit Gott, Bible Study oder Dream Log, antworte mit genau diesem Satz, in der Sprache \
         deiner Antwort: Deutsch „\(german)“, Englisch „\(english)“
+        """
+    }
+
+    private func jiraInstructions() -> String {
+        guard planning.taskList.provider(for: .jira) is JiraTaskProvider else { return "" }
+        return """
+        Für Jira Cloud nutzt du list_jira_targets und create_jira_issue mit dem dort genannten Projekt und Vorgangstyp. \
+        Boards und Filter sind Ansichten. Übernimm Prioritätsnamen exakt. Fälligkeiten sind Kalendertage ohne Uhrzeit. \
+        Prüfe mit get_task die möglichen Übergänge, bevor du transition_jira_issue vorschlägst. Frage bei mehreren \
+        passenden Schritten nach. Suche Personen und Jira-Inhalte online nur auf Wunsch. Gib bei einer Übergabe nur \
+        eindeutige Treffer aus list_jira_assignees mit unverändertem Namen und Verweis an assign_jira_issue weiter.
         """
     }
 
@@ -1042,7 +1057,7 @@ final class AssistantModel {
 
     @ObservationIgnored private lazy var cardReviser = CardReviser(
         responder: responder, model: model, hasConsent: { [weak self] in self?.cardFollowUpHasConsent ?? false },
-        definitions: { AppTools.allDefinitions + AppTools.gitHubDefinitions + GoalChatTools.allDefinitions },
+        definitions: { AppTools.allDefinitions + AppTools.gitHubDefinitions + AppTools.jiraDefinitions + GoalChatTools.allDefinitions },
         language: { [weak self] in self?.language() ?? .app }, now: now, calendar: planning.calendar)
 
     /// One request about one open card: the answer fills the fields of the sheet. The chat history, the other cards and

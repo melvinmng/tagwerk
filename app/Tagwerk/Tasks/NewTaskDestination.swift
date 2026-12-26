@@ -13,6 +13,7 @@ struct NewTaskDestination: Identifiable, Hashable {
     /// The source a task of this project is created in.
     var source: TaskSource {
         switch reference.kind {
+        case .jira: .jira
         case .gitHubProject, .gitHubRepository: .github
         case .remindersList: .reminders
         case .local: .local
@@ -21,7 +22,8 @@ struct NewTaskDestination: Identifiable, Hashable {
 
     /// What the "+" and the menu entry are called: GitHub projects and repositories hold issues, the other sources tasks.
     var actionName: String {
-        source == .github ? String(localized: "Issue anlegen") : String(localized: "Aufgabe anlegen")
+        if source == .jira { return String(localized: "Vorgang anlegen") }
+        return source == .github ? String(localized: "Issue anlegen") : String(localized: "Aufgabe anlegen")
     }
 
     /// Whether a task can be created for the project right now: the source is registered and loaded, and a GitHub Project accepts
@@ -69,7 +71,7 @@ struct NewTaskDestination: Identifiable, Hashable {
             }
             let linked = project.repositories.filter(catalog.repositories.contains)
             return IssueFields(repository: linked.count == 1 ? linked[0] : nil, projectIDs: [project.id], protectsProjects: true)
-        case .remindersList, .local:
+        case .jira, .remindersList, .local:
             return nil
         }
     }

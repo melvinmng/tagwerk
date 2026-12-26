@@ -8,6 +8,7 @@ enum SettingsAnchor: String, CaseIterable {
     case lunch
     case buffer
     case github
+    case jira
     case notifications
     case waitingFollowUp
     case access
@@ -19,6 +20,7 @@ enum SettingsAnchor: String, CaseIterable {
         case .lunch: "Mittagspause"
         case .buffer: "Puffer"
         case .github: "GitHub"
+        case .jira: "Jira"
         case .notifications: "Benachrichtigungen"
         case .waitingFollowUp: "Nachfassen vorausgewählt"
         case .access: "Zugriff"
@@ -241,6 +243,7 @@ enum SettingsSearchIndex {
         .init("finance.lock", "Finanzen mit Face ID schützen", on: .finance, keywords: "Sperre, Gerätecode, Entsperren"),
         .init("finance.deleteAll", "Alle Finanzdaten löschen", on: .finance, keywords: "Entfernen, Zurücksetzen"),
         .init("notifications.github", "GitHub-Issues", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben, Fristen"),
+        .init("notifications.jira", "Jira-Vorgänge", anchor: .notifications, keywords: "Remote, Benachrichtigungen, Aufgaben, Fristen"),
         .init("notifications.reminders", "Erinnerungen", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.local", "Lokale Aufgaben", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.deadlines", "Deadline-Termine", anchor: .notifications, keywords: "Benachrichtigungen, Fristen, Klausuren"),
@@ -249,6 +252,7 @@ enum SettingsSearchIndex {
         .init("waiting.defaultFollowUp", "Nachfassen vorausgewählt", anchor: .waitingFollowUp,
               keywords: "Warte auf, Wiedervorlage, Nachfassdatum, Vorauswahl, Morgen, Woche"),
         .init("access.permissions", "Zugriff", anchor: .access, keywords: "Health, Kalender, Erinnerungen, Benachrichtigungen, Berechtigungen, Erlauben"),
+        .init("jira.account", "Jira", anchor: .jira, keywords: "Remote, Anmelden, Abmelden, Konto, Projekte, Boards, Filter"),
         .init("github.account", "GitHub", anchor: .github, keywords: "Anmelden, Abmelden, Konto, Issues, Login"),
         .init("setup.restart", "Einrichtung erneut starten", anchor: .setup, keywords: "Einrichtung, Willkommen, Neu starten"),
         // Einkaufsliste

@@ -63,7 +63,7 @@ final class ProjectProgressUITests: ProjectProgressUITestCase {
         XCTAssertTrue(row("Studium").waitForExistence(timeout: Self.timeout), "A reminder list vanished with the filter Erinnerungen")
         waitUntilGone(row("Beispiel-Projekt"))
         XCTAssertFalse(row("Lokal").exists, "The local tasks must not show under Erinnerungen")
-        selectSegment("GitHub")
+        selectSegment("Remote")
         XCTAssertTrue(row("Beispiel-Projekt").waitForExistence(timeout: Self.timeout))
         waitUntilGone(row("Studium"))
         selectSegment("Alle")

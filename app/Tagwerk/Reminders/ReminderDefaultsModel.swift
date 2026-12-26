@@ -45,6 +45,7 @@ final class ReminderDefaultsModel {
         case .event: String(localized: "Kalendertermine")
         case .timeBlock: String(localized: "Zeitblöcke")
         case .appleReminder: String(localized: "Apple Erinnerungen")
+        case .jiraIssue: String(localized: "Jira-Vorgänge")
         case .githubIssue: String(localized: "GitHub-Issues")
         case .localTask: String(localized: "Lokale Aufgaben")
         case .deadline: String(localized: "Deadline-Termine")
@@ -56,7 +57,7 @@ final class ReminderDefaultsModel {
         guard slot.isAllDay else { return String(localized: "Mit Uhrzeit") }
         switch slot.kind {
         case .event, .timeBlock, .deadline: return String(localized: "Ganztägig")
-        case .appleReminder, .githubIssue, .localTask: return String(localized: "Ohne Uhrzeit")
+        case .appleReminder, .githubIssue, .jiraIssue, .localTask: return String(localized: "Ohne Uhrzeit")
         }
     }
 

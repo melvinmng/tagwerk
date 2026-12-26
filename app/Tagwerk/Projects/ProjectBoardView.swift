@@ -88,7 +88,7 @@ struct ProjectBoardView: View {
         List {
             if case .failed(let failure, _) = state {
                 Section {
-                    Text(ProjectBoardTexts.staleNote(failure, isGitHub: reference.kind.isGitHub)).foregroundStyle(.orangeText)
+                    Text(ProjectBoardTexts.staleNote(failure, isRemote: reference.kind.taskSource.isRemote)).foregroundStyle(.orangeText)
                     retryButton
                 }
             }
@@ -187,7 +187,7 @@ struct ProjectBoardView: View {
                       layout: ProjectBoardLayout) -> some View {
         ProjectBoardCard(fact: fact, layout: layout, column: column, now: now, calendar: calendar, onOpen: opener(for: fact),
                          moveEntries: moveEntries(for: fact, columns: columns, fieldName: fieldName, layout: layout),
-                         isMoving: store.movingIDs.contains(fact.id),
+                         isMoving: store.movingIDs.contains(TaskID(source: reference.kind.taskSource, rawValue: fact.id)),
                          onMove: { move(fact, to: $0, columns: columns, fieldName: fieldName, layout: layout) },
                          dragPayload: typeSize.isAccessibilitySize || !canDrag(fact, columns: columns)
                              ? nil : ProjectBoardDrag.payload(projectKey: reference.key, factID: fact.id))
