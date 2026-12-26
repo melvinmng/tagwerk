@@ -56,6 +56,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     @State private var isDragging = false
+    @State private var eventDrag: EventDayDrag?
+    @State private var writingEvent = false
     @State private var canvasFrame: CGRect = .zero
     /// The task dragged from the panel. A gesture state: the system resets it when the drag ends or is cancelled (for
     /// example by a context menu or an interruption), so the scroll lock and the edge scrolling cannot get stuck (#304).
@@ -108,6 +110,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     /// A day opened by a jump: scrolls to its first entry (else the work start) within `openingEnds`, like "now".
     @State private var openingDay: PlanDay?
     @State private var openingEnds = Date.distantPast
+    /// Keep a drop at its screen position as the new day's summary is measured.
+    @State private var dropPosition: (minute: Int, y: CGFloat)?
 
     var body: some View {
         ScrollView {
@@ -166,12 +170,19 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .contentMargins(.bottom, max(12, 80 - bottomInset), for: .scrollContent)
         .padding(.bottom, bottomInset)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { scrollFrame = $0 }
-        .scrollDisabled(isDragging || taskDrag != nil)
-        .onChange(of: isDragging || taskDrag != nil) { _, locked in isLocked.wrappedValue = locked }
+        .scrollDisabled(isDragging || taskDrag != nil || eventDrag != nil)
+        .onChange(of: isDragging || taskDrag != nil || eventDrag != nil) { _, locked in isLocked.wrappedValue = locked }
+        .accessibilityHidden(eventDrag?.page != nil)
+        .overlay(alignment: .top) {
+            if let eventDrag {
+                EventDragGrid(drag: eventDrag)
+                    .frame(height: eventViewport.height)
+            }
+        }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if lunchChanged { lunchBar }
-                if selection != nil { selectionBar } else { dayPanel }
+                if selection != nil { selectionBar } else { dayPanel.allowsHitTesting(eventDrag == nil) }
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
@@ -220,6 +231,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 localClearToken += 1
                 pendingSeriesCommit = nil
             }
+        }
+        .onChange(of: pendingSeriesCommit) { _, change in
+            if change == nil, !writingEvent { clearEventDrag() }
         }
         // Outermost, so the grid and the bottom bar measure in the same space.
         .coordinateSpace(.named("screen"))
@@ -276,6 +290,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private func takeOverAlignmentRequests() {
         if seenNowToken != model.nowAlignmentToken {
             seenNowToken = model.nowAlignmentToken
+            dropPosition = nil
             if model.anchor == model.today {
                 openedDay = model.anchor
                 nowAlignedDay = nil
@@ -284,6 +299,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         }
         if let day = model.pendingOpeningDay {
             model.openingHandled()
+            dropPosition = nil
             openingDay = day
             openingEnds = Date.now.addingTimeInterval(3)
             userScrolled = false
@@ -301,6 +317,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             return false
         }
         guard plan.day == openingDay else { return true }
+        if let dropPosition {
+            let top = canvasTopInContent + TimelineCanvas.y(dropPosition.minute, canvas.shownRange)
+            scrollPosition.scrollTo(y: max(0, top - dropPosition.y))
+            return true
+        }
         let dayStart = plan.day.startDate(in: model.calendar)
         let firstStart = (plan.events.filter { !$0.isAllDay } + plan.blocks)
             .map { max(0, Int($0.start.timeIntervalSince(dayStart) / 60)) }.min()
@@ -318,20 +339,21 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     // MARK: Canvas
 
-    private var entries: [DayEntry] {
-        var result: [DayEntry] = plan.events.filter { !$0.isAllDay }.map { .event($0, nil) }
-        result += plan.blocks.map { .event($0, plan.links[$0.id]) }
-        if !plan.capacity.isDayOff, let lunch = model.lunch(on: plan.day) {
-            result.append(.lunch(day: plan.day, range: lunch))
-        }
-        return result
+    private var entries: [DayEntry] { model.gridEntries(for: plan) }
+
+    private var eventViewport: CGRect {
+        // The overlay and the gesture share the screen's origin below the navigation controls.
+        // Adding the scroll content's top inset again would expose a strip of the source day.
+        let top = scrollFrame.minY
+        let bottom = min(scrollFrame.maxY - bottomInset, controlsHeight > 8 ? panelHeaderMinY : scrollFrame.maxY)
+        return CGRect(x: scrollFrame.minX, y: top, width: scrollFrame.width, height: max(0, bottom - top))
     }
 
     private var canvas: TimelineCanvas {
         TimelineCanvas(model: model, plan: plan, entries: entries, selectingIDs: selection, taskPreview: taskPreview,
                        onTap: onOpenEntry, onToggleSelection: toggle, onCommit: commit, isDragging: $isDragging,
-                       clearToken: model.pendingClearToken + localClearToken, viewport: scrollFrame,
-                       stripTop: scrollFrame.minY - canvasFrame.minY)
+                       eventDrag: $eventDrag, clearToken: model.pendingClearToken + localClearToken, viewport: eventViewport,
+                       stripTop: eventViewport.minY - canvasFrame.minY)
     }
 
     private func commit(_ change: CanvasCommit) {
@@ -347,14 +369,30 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private func write(_ change: CanvasCommit, span: EventSpan) {
         guard case .event(let event, _) = change.entry else { return }
+        writingEvent = true
         pendingSeriesCommit = nil
         Task {
+            defer {
+                writingEvent = false
+                clearEventDrag()
+            }
             if change.dayOffset != 0 {
+                if let drag = eventDrag {
+                    openingDay = drag.day
+                    openingEnds = Date.now.addingTimeInterval(3)
+                    dropPosition = (change.range.lowerBound, drag.dropY)
+                    userScrolled = false
+                }
                 await model.moveAcrossDays(event, days: change.dayOffset, minutes: change.minuteOffset, span: span, undo: environment.undo)
             } else {
                 await model.setTime(of: event, startMinutes: change.range.lowerBound, endMinutes: change.range.upperBound, span: span)
             }
         }
+    }
+
+    private func clearEventDrag() {
+        eventDrag?.cancel()
+        eventDrag = nil
     }
 
     private var hasSeriesCommit: Binding<Bool> {
@@ -368,20 +406,22 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     // MARK: Panel "Ohne Uhrzeit" (D1)
 
+    private var panelPlan: DayPlan { eventDrag?.page?.plan ?? plan }
+
     /// Tasks with blocks but less time than their effort (mockup RZ1), shown today and on future days.
-    private var toSchedule: [TaskItem] { plan.day >= model.today ? model.toSchedule : [] }
+    private var toSchedule: [TaskItem] { panelPlan.day >= model.today ? model.toSchedule : [] }
     private var toScheduleIDs: Set<TaskID> { Set(toSchedule.map(\.id)) }
     /// Today and tomorrow only (plan-tomorrow, decision 3).
     private var overdueToday: [TaskItem] {
-        model.showsOverdue(on: plan.day) ? model.overdue.filter { !toScheduleIDs.contains($0.id) } : []
+        model.showsOverdue(on: panelPlan.day) ? model.overdue.filter { !toScheduleIDs.contains($0.id) } : []
     }
-    private var openToday: [TaskItem] { plan.openToday.filter { !toScheduleIDs.contains($0.id) } }
+    private var openToday: [TaskItem] { panelPlan.openToday.filter { !toScheduleIDs.contains($0.id) } }
     /// Due follow-ups of waiting tasks and the hint for the resting ones: today's page only (the rule always reads today).
-    private var followUps: [TaskItem] { plan.day == model.today ? model.followUps.filter { !toScheduleIDs.contains($0.id) } : [] }
-    private var showsDormantHint: Bool { plan.day == model.today && model.dormantCount > 0 }
+    private var followUps: [TaskItem] { panelPlan.day == model.today ? model.followUps.filter { !toScheduleIDs.contains($0.id) } : [] }
+    private var showsDormantHint: Bool { panelPlan.day == model.today && model.dormantCount > 0 }
     /// "Von heute übrig" on the next planning day once today is over (MP2).
-    private var leftovers: [TaskItem] { model.leftovers(on: plan.day).filter { !toScheduleIDs.contains($0.id) } }
-    private var commitTitle: String { DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar) }
+    private var leftovers: [TaskItem] { model.leftovers(on: panelPlan.day).filter { !toScheduleIDs.contains($0.id) } }
+    private var commitTitle: String { DayPanelText.commitTitle(day: panelPlan.day, today: model.today, calendar: model.calendar) }
 
     /// The fixed bar must leave space to scroll the tasks, even in a short landscape window.
     private var compactPanel: Bool {
@@ -392,7 +432,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     /// their grip onto the grid.
     @ViewBuilder
     private var dayPanel: some View {
-        let planned = model.timelessTasks(for: plan).filter { !toScheduleIDs.contains($0.id) }
+        let planned = model.timelessTasks(for: panelPlan).filter { !toScheduleIDs.contains($0.id) }
         if !(planned.isEmpty && openToday.isEmpty && overdueToday.isEmpty && toSchedule.isEmpty && leftovers.isEmpty
                && followUps.isEmpty && !showsDormantHint) {
             let dragging = taskDrag != nil
@@ -411,7 +451,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                             leftoverSection
                             panelSection(DayWaitingText.followUpTitle, followUps, commit: .assign,
                                          identifier: AccessibilityID.PlanWaiting.followUp, showsFollowUpMenu: true)
-                            panelSection(DayPanelText.dueSectionTitle(day: plan.day, today: model.today, calendar: model.calendar),
+                            panelSection(DayPanelText.dueSectionTitle(day: panelPlan.day, today: model.today, calendar: model.calendar),
                                          openToday, commit: .assign)
                             panelSection(String(localized: "Überfällig"), overdueToday, commit: .assign, isOverdue: true)
                             if showsDormantHint {
@@ -437,7 +477,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color(.separator), lineWidth: 0.5) }
             // Moves sit at their task rows, so the panel opens when there are any (proposal §5).
             // Not in a preview: `panelExpanded` is shared by every page, a neighbour must not open the shown panel.
-            .onChange(of: moveSuggestions.count) { _, count in if count > 0, !isPreview { panelExpanded = true } }
+            .onChange(of: moveSuggestions.count) { _, count in
+                if count > 0, !isPreview, eventDrag == nil { panelExpanded = true }
+            }
             // While dragging, the panel slides down to its header so the grid behind is free; the dragged row
             // stays in the hierarchy so its gesture keeps running.
             .offset(y: dragging && panelExpanded ? panelBodyHeight : 0)
@@ -502,7 +544,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @ViewBuilder
     private func panelDetails(_ planned: [TaskItem]) -> some View {
         let count = planned.count
-        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
+        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: panelPlan.day) }
         if count > 0 {
             Text(minutes > 0 ? "\(count) · \(CapacityText.duration(minutes))" : "\(count)")
                 .font(.subheadline.monospacedDigit()).foregroundStyle(.secondaryText)
@@ -548,7 +590,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             layout {
                 Text("Von heute übrig").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
                 if typeSize < .xxLarge { Spacer(minLength: 0) }
-                Button(DayPanelText.moveAllTitle(day: plan.day, today: model.today, calendar: model.calendar)) {
+                Button(DayPanelText.moveAllTitle(day: panelPlan.day, today: model.today, calendar: model.calendar)) {
                     let day = plan.day
                     Task { await model.moveTasks(tasks.map(\.id), to: day) }
                 }
@@ -561,7 +603,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     /// Pending moves of this day by task key (proposal §5).
     private var moveSuggestions: [String: PlanSuggestion] {
-        Dictionary(plan.suggestions.filter { $0.kind == .move }.map { ($0.taskKey, $0) }, uniquingKeysWith: { first, _ in first })
+        Dictionary(panelPlan.suggestions.filter { $0.kind == .move }.map { ($0.taskKey, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     @ViewBuilder
@@ -619,7 +661,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         if let progress = model.sessionProgress[task.id] {
             // Mockup FS1: what is planned against the effort.
             parts.append(String(localized: "\(CapacityText.duration(progress.blocked)) von \(CapacityText.duration(progress.estimate)) eingeplant"))
-        } else if let recurring = model.recurringItem(for: task, on: plan.day) {
+        } else if let recurring = model.recurringItem(for: task, on: panelPlan.day) {
             parts.append(recurring.minutes > 0 ? String(localized: "↻ \(CapacityText.duration(recurring.minutes)) reserviert")
                          : String(localized: "Wiederkehrend"))
         } else {
@@ -683,7 +725,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private func canvasMinutes(atY y: CGFloat) -> Int {
         let base = TimelineCanvas(model: model, plan: plan, entries: entries, selectingIDs: nil, taskPreview: nil,
-                                  onTap: { _ in }, onToggleSelection: { _ in }, onCommit: { _ in }, isDragging: .constant(false))
+                                  onTap: { _ in }, onToggleSelection: { _ in }, onCommit: { _ in },
+                                  isDragging: .constant(false), eventDrag: .constant(nil))
         return base.minutes(atY: y - canvasFrame.minY)
     }
 
