@@ -152,8 +152,13 @@ struct TaskRow: View {
                 Text(verbatim: status)
             }
             if item.isUnassignedGitHubIssue {
-                Label("Unzugewiesen", systemImage: "person.crop.circle.badge.questionmark")
-                    .labelStyle(.titleAndIcon).imageScale(.small).foregroundStyle(.orangeText)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Image(systemName: "person.crop.circle.badge.questionmark")
+                        .imageScale(.small).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
+                    WrappingTextLabel(text: String(localized: "Unzugewiesen"), style: .caption1,
+                                      color: UIColor(Color.orangeText), compact: true)
+                }
+                .foregroundStyle(.orangeText)
             }
             if let progress {
                 Label(TaskRowText.statusText(progress), systemImage: "circle.lefthalf.filled")

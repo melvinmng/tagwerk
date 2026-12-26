@@ -7,7 +7,33 @@ import XCTest
 /// Tagwerk and open in the editor; the completed ones are read from the source by their node ID and open there too, where they can be
 /// reopened. No test taps the link "Auf GitHub öffnen", which would leave the app.
 final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
-    override var extraLaunchArguments: [String] { ["-TagwerkUITestGitHubTasks"] }
+    override var extraLaunchArguments: [String] {
+        let display = name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        return ["-TagwerkUITestGitHubTasks"] + display
+    }
+
+    func testInboxLargeTextKeepsFiltersAndPeopleSeparate() throws {
+        tab("Aufgaben")
+        let inbox = app.buttons["github.inbox"].firstMatch
+        scrollTo(inbox)
+        inbox.tap()
+        let project = app.descendants(matching: .any)["github.inbox.project"].firstMatch
+        let repository = app.descendants(matching: .any)["github.inbox.repository"].firstMatch
+        XCTAssertTrue(repository.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(project.isHittable && repository.isHittable)
+        XCTAssertLessThanOrEqual(project.frame.maxY, repository.frame.minY)
+        let issue = app.buttons["github.inbox.issue.t10"].firstMatch
+        scrollTo(issue)
+        try AuditAllowlist.audit(app, screen: "AX3/dark GitHub › Posteingang", for: [.textClipped])
+        issue.tap()
+        let claim = app.buttons["github.inbox.claim"].firstMatch
+        let person = app.buttons["github.inbox.assign.lea-m"].firstMatch
+        XCTAssertTrue(claim.waitForExistence(timeout: Self.timeout))
+        scrollTo(person)
+        XCTAssertLessThanOrEqual(claim.frame.maxY, person.frame.minY)
+        XCTAssertGreaterThanOrEqual(person.frame.height, Self.minimumTapTarget)
+        try AuditAllowlist.audit(app, screen: "AX3/dark GitHub › Zuweisen", for: [.textClipped])
+    }
 
     func testUnassignedTaskIsVisibleBeforeOpeningInboxAndPickingFilters() throws {
         tab("Aufgaben")
@@ -37,6 +63,15 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         XCTAssertTrue(claim.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["github.inbox.assign.lea-m"].exists)
         try Self.exportLayout(app, screen: "GitHub › Zuweisen")
+        claim.tap()
+        let reset = app.buttons["github.inbox.reset"].firstMatch
+        XCTAssertTrue(reset.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.descendants(matching: .any)["github.inbox.repository"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["github.inbox.project"].firstMatch.exists)
+        XCTAssertFalse(row.exists)
+        try Self.exportLayout(app, screen: "GitHub › Filter ohne offene Issues")
+        reset.tap()
+        waitUntilGone(reset)
     }
 
     private func openInboxIssue() {

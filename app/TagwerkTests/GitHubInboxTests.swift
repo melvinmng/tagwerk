@@ -33,9 +33,19 @@ struct GitHubInboxTests {
         #expect(inbox.projects.map(\.id) == ["App", "Website"])
         #expect(inbox.repositories == ["team/app", "team/web"])
         #expect(inbox.groups.flatMap(\.issues) == [doneInWebsite, shared, web])
-        let filtered = GitHubInbox(issues: issues, project: "Website", repository: "team/app")
+        let filtered = GitHubInbox(issues: issues, project: inbox.projects.last, repository: "team/app")
         #expect(filtered.groups.flatMap(\.issues) == [shared])
-        #expect(GitHubInbox(issues: issues, project: "App", repository: "team/web").groups.isEmpty)
+        #expect(GitHubInbox(issues: issues, project: inbox.projects.first, repository: "team/web").groups.isEmpty)
+    }
+
+    @Test func lastAssignmentKeepsTheSelectedProjectAndRepositoryUntilReset() throws {
+        let picked = try #require(GitHubInbox(issues: [issue(1)]).projects.first)
+        let remaining = [issue(2, repository: "team/web", projects: ["Website"])]
+        let empty = GitHubInbox(issues: remaining, project: picked, repository: "team/app")
+        #expect(empty.projects.map(\.id) == ["App", "Website"])
+        #expect(empty.repositories == ["team/app", "team/web"])
+        #expect(empty.groups.isEmpty)
+        #expect(GitHubInbox(issues: remaining).groups.flatMap(\.issues) == remaining)
     }
 
     @Test func claimStaysInListAndUndoReturnsItToTheInbox() async throws {
@@ -71,6 +81,23 @@ struct GitHubInboxTests {
         await list.undoInboxAssignment(result, login: "lea-m")
         #expect(Set(list.unassignedIssues.map(\.id)) == [issue.id, other.id])
         #expect(boardUpdates == [issue.id, issue.id])
+    }
+
+    @Test func undoKeepsAConcurrentAssignmentAndRefreshesTheRow() async throws {
+        let original = issue(1)
+        let github = FakeTaskProvider(source: .github, tasks: [original])
+        github.viewerLogin = "octo"
+        let list = TaskListModel(providers: [github])
+        await list.reload()
+        let mine = try await list.assignFromInbox(original, to: "octo")
+        var changed = mine
+        changed.assignees = ["octo", "lea-m"]
+        changed.version = "newer"
+        github.conflictOnNextApply = changed
+        await list.undoInboxAssignment(mine, login: "octo")
+        #expect(github.appliedEdits.last?.expectedVersion == mine.version)
+        #expect(github.tasks == [changed] && list.items == [changed])
+        #expect(list.lastError != nil && list.unassignedIssues.isEmpty)
     }
 
     @Test func ignoredAssignmentNeverLooksLikeSuccessAndStaleRowsDoNotWrite() async throws {
