@@ -2956,7 +2956,7 @@
   "Automatisch nach „%@“": "Automatically to “%@”",
   "Automatische Sicherung aus": "Automatic backup off",
   "Chatverlauf mit dem Assistenten": "Chat history with the assistant",
-  "Der Chatverlauf wird nicht gesichert, der Zwischenspeicher lädt Tagwerk neu.": "The chat history is not backed up; Tagwerk reloads the cache.",
+  "Der Chatverlauf wird nicht gesichert. Tagwerk baut den Zwischenspeicher bei Bedarf neu auf.": "Chat history is excluded from backups. Tagwerk rebuilds the cache as needed.",
   "Der Sicherungsordner dieses iPhones": "The backup folder of this iPhone",
   "Fokus-Sitzungen und Einstellungen": "Focus sessions and settings",
   "Gesichert": "Backed up",

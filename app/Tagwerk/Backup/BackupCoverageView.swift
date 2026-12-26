@@ -41,7 +41,7 @@ struct BackupCoverageView: View {
                 Text("Nicht gesichert")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Der Chatverlauf wird nicht gesichert, der Zwischenspeicher lädt Tagwerk neu.")
+                Text("Der Chatverlauf wird nicht gesichert. Tagwerk baut den Zwischenspeicher bei Bedarf neu auf.")
                     .foregroundStyle(.secondaryText)
             }
 

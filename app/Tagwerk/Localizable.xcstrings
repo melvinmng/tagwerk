@@ -13255,12 +13255,12 @@
         }
       }
     },
-    "Der Chatverlauf wird nicht gesichert, der Zwischenspeicher lädt Tagwerk neu.": {
+    "Der Chatverlauf wird nicht gesichert. Tagwerk baut den Zwischenspeicher bei Bedarf neu auf.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The chat history is not backed up; Tagwerk reloads the cache."
+            "value": "Chat history is excluded from backups. Tagwerk rebuilds the cache as needed."
           }
         }
       }
