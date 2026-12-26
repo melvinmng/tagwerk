@@ -18,6 +18,8 @@ final class SettingsNavigationUITests: UITestCase {
         scrollClearOfTabBar(setup).tap()
         let field = app.textFields["jira.service.address"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(field.label, "HTTPS-Adresse")
+        XCTAssertEqual(field.placeholderValue, "https://login.example.org")
         let check = app.buttons["jira.service.check"].firstMatch
         XCTAssertFalse(check.isEnabled)
         try Self.exportLayout(app, screen: "Einstellungen › Jira › Anmeldedienst")

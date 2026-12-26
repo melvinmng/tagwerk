@@ -17,18 +17,20 @@ struct JiraServiceSetup: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("https://login.example.org", text: $address)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .accessibilityLabel("HTTPS-Adresse")
-                        .accessibilityIdentifier("jira.service.address")
-                        .onChange(of: address) {
-                            checkTask?.cancel()
-                            checked = nil
-                            checking = false
-                            failed = false
-                        }
+                    TextField(
+                        "HTTPS-Adresse", text: $address,
+                        prompt: Text(verbatim: "https://login.example.org").foregroundStyle(.secondaryText)
+                    )
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                    .accessibilityIdentifier("jira.service.address")
+                    .onChange(of: address) {
+                        checkTask?.cancel()
+                        checked = nil
+                        checking = false
+                        failed = false
+                    }
                     if checking {
                         ProgressView("Dienst wird geprüft …")
                     } else {
@@ -41,9 +43,10 @@ struct JiraServiceSetup: View {
                             .foregroundStyle(.orangeText)
                     }
                 } header: {
-                    Text("Anmeldedienst")
+                    Text("Anmeldedienst").foregroundStyle(.secondaryText)
                 } footer: {
                     Text("Verwende die HTTPS-Adresse deines Anmeldedienstes ohne Pfad. Die Adresse deines Jira-Projekts ist dafür ungeeignet.")
+                        .foregroundStyle(.secondaryText)
                 }
                 if let checked {
                     Section {
@@ -58,9 +61,10 @@ struct JiraServiceSetup: View {
                         Button("Diesen Dienst verwenden") { confirmsTrust = true }
                             .accessibilityIdentifier("jira.service.use")
                     } header: {
-                        Text("Angefragte Rechte")
+                        Text("Angefragte Rechte").foregroundStyle(.secondaryText)
                     } footer: {
                         Text("Der Dienst tauscht Anmeldecodes aus und erneuert Tokens. Nutze nur einen Betreiber, dem du vertraust. Melde dich ausschließlich bei Atlassian an.")
+                            .foregroundStyle(.secondaryText)
                     }
                     .alert("Diesem Anmeldedienst vertrauen?", isPresented: $confirmsTrust) {
                         Button("Verwenden") {
@@ -86,7 +90,7 @@ struct JiraServiceSetup: View {
                         .accessibilityIdentifier("jira.service.template")
                     }
                 } header: {
-                    Text("Eigenen Dienst einrichten")
+                    Text("Eigenen Dienst einrichten").foregroundStyle(.secondaryText)
                 }
                 if connection.hasCustomService {
                     Button("Eigene Adresse entfernen", role: .destructive) {

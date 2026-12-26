@@ -8195,6 +8195,7 @@
       }
     },
     "Anmelden, Abmelden, Konto, Issues, Login": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15389,6 +15390,7 @@
       }
     },
     "Die Zuordnung gilt nur in Tagwerk. Für offene Abhängigkeiten gilt dein Standard zum Nachfassen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16439,6 +16441,7 @@
       }
     },
     "Du siehst deine offenen Vorgänge aus Jira Cloud. Den Zugriff kannst du unter „Verbundene Apps“ bei Atlassian widerrufen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -22939,6 +22942,7 @@
       }
     },
     "GitHub-Namen anzeigen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -27182,6 +27186,7 @@
       }
     },
     "Keine zuständigen GitHub-Nutzer für offene Blockaden gefunden.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -35636,6 +35641,7 @@
       }
     },
     "Remote, Anmelden, Abmelden, Konto, Projekte, Boards, Filter": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -44204,6 +44210,7 @@
       }
     },
     "Wenn du KI-Funktionen nutzt, gehen die dafür nötigen Daten (Termine, Aufgaben, Einkaufsartikel, bei Issues auch Repo-Inhalte und GitHub-Benutzernamen zuweisbarer und zugewiesener Personen und, wenn eingeschaltet, Titel, Ausschnitte und Text deiner Notizen) an OpenAI.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -45183,6 +45190,7 @@
       }
     },
     "Wähle für „Warte auf“ eine Person aus „Freunde“ oder aus deinen Kontakten. Die Zuordnung bleibt auf diesem Gerät.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
