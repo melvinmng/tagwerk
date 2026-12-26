@@ -100,7 +100,8 @@ extension GitHubTaskProviderReadTests {
         let provider = makeProvider()
         var issue = try #require(try await provider.openTasks().first)
         let path = "/repos/beispiel/app/issues/1/assignees"
-        for people in [["octo"], [], ["lea-m"]] {
+        let assignments: [[String]] = [["octo"], [], ["lea-m"]]
+        for people in assignments {
             transport.enqueueJSON("/graphql", Fixtures.issue(assignees: issue.assignees ?? []))
             transport.enqueueJSON(path, Fixtures.issuePatchOK)
             transport.enqueueJSON("/graphql", Fixtures.issue(assignees: people))

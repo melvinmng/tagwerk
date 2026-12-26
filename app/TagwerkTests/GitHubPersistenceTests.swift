@@ -27,6 +27,21 @@ struct SwiftDataGitHubCacheTests {
         )
     }
 
+    @Test func confirmedAssignmentUpdatesOnlyOneOfflineIssue() throws {
+        let date = testNow()
+        cache.store([record("I_1"), record("I_2")], fetchedAt: date)
+        #expect(cache.load()?.records == [record("I_1"), record("I_2")])
+        var free = record("I_1")
+        free.assignees = []
+        cache.update(issueID: "I_1", with: free)
+        #expect(cache.load()?.records == [free, record("I_2")])
+        cache.update(issueID: "I_1", with: nil)
+        #expect(cache.load()?.records == [record("I_2")])
+        cache.update(issueID: "I_1", with: record("I_1"))
+        #expect(cache.load()?.records == [record("I_1"), record("I_2")])
+        #expect(cache.load()?.fetchedAt == date)
+    }
+
     @Test func contactLinksSurviveReloadAndCanBeRemoved() throws {
         let settings = try AppSettings.current(in: container.mainContext)
         let id = UUID()

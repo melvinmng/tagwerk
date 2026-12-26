@@ -513,10 +513,7 @@ public final class GitHubTaskProvider: TaskProvider {
     /// Keep a confirmed assignment across an immediate offline restart without
     /// pretending that the rest of the snapshot was fetched again.
     private func updateCachedAssignment(_ fresh: GitHubIssueRecord, viewer: String) {
-        guard let snapshot = cache.load() else { return }
-        var records = snapshot.records.filter { $0.issueID != fresh.issueID }
-        if GitHubMapping.isVisible(fresh, login: viewer) { records.append(fresh) }
-        cache.store(records, fetchedAt: snapshot.fetchedAt)
+        cache.update(issueID: fresh.issueID, with: GitHubMapping.isVisible(fresh, login: viewer) ? fresh : nil)
     }
 
     private func remember(_ visible: [GitHubIssueRecord]) {
