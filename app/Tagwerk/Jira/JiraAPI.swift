@@ -80,6 +80,8 @@ final class JiraAPI {
 
     private func send(_ path: String, query: [URLQueryItem], method: String, body: JiraJSON?, write: Bool) async throws -> JiraJSON {
         let endpoint = account.site.endpoint
+        let isRead = method == "GET" || (method == "POST" && path == "rest/api/3/search/jql")
+        guard account.site.canWrite || (isRead && !write) else { throw JiraFailure.access }
         guard path.hasPrefix("rest/"), !path.contains(".."), !path.contains("%") else { throw JiraFailure.invalidInput }
         let url = endpoint.appending(path: path).appending(queryItems: query)
         var access = try await session.access()
@@ -131,6 +133,10 @@ final class JiraAPI {
     func catalog(previous: JiraCatalog) async throws -> JiraCatalog {
         var catalog = JiraCatalog()
         for kind in JiraScope.Kind.allCases {
+            if kind == .board && !account.site.canReadBoards {
+                catalog.unavailable.append(kind)
+                continue
+            }
             let path: String = switch kind {
             case .project: "rest/api/3/project/search"
             case .filter: "rest/api/3/filter/search"
@@ -157,11 +163,7 @@ final class JiraAPI {
                 }
             }
         }
-        do {
-            catalog.priorities = try await pages("rest/api/3/priority/search").compactMap(Self.choice)
-        } catch JiraFailure.expired { throw JiraFailure.expired }
-        catch is CancellationError { throw CancellationError() }
-        catch { catalog.priorities = previous.priorities }
+        // The global priority search requires manage:jira-configuration. Use the issue and creation screens' allowed values.
         return catalog
     }
 
@@ -183,6 +185,7 @@ final class JiraAPI {
     func configuration(for board: JiraScope) async throws -> JiraJSON {
         guard board.kind == .board, board.cloud == account.site.id,
               JiraJSON.string(board.number).numericID != nil else { throw JiraFailure.invalidInput }
+        guard account.site.canReadBoardConfiguration else { return .null }
         do { return try await request("rest/agile/1.0/board/\(board.number)/configuration") }
         catch JiraFailure.access { return .null }
         catch JiraFailure.missing { return .null }
@@ -202,7 +205,9 @@ final class JiraAPI {
                 throw JiraFailure.invalidInput
             }
             switch scope.kind {
-            case .board: board = scope.number
+            case .board:
+                guard account.site.canReadBoards else { throw JiraFailure.access }
+                board = scope.number
             case .filter: clauses.append("filter = \(scope.number)")
             case .project: clauses.append("project = \(scope.number)")
             }

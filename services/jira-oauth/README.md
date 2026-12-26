@@ -4,12 +4,44 @@ Der Dienst übernimmt den Teil von [Atlassian OAuth 2.0 mit Benutzerzustimmung](
 
 ## Einmalige Einrichtung durch den Betreiber
 
-1. Reserviere einen eigenen HTTPS-Host. In den folgenden Beispielen steht `login.example.org` für dessen vollständigen Namen. Verwende keine weiteren Anwendungen unter diesem Host.
-2. Erstelle in der [Atlassian Developer Console](https://developer.atlassian.com/console/myapps/) die OAuth-Integration für Tagwerk und hinterlege exakt `https://login.example.org/callback` als Callback. Für weitere Benutzer muss die Integration freigegeben sein. Die Jira-Administration kann die Zustimmung beschränken.
-3. Aktiviere die Jira-Platform- und Jira-Software-APIs. Für die Platform verwendet Tagwerk `read:jira-user`, `read:jira-work` und `write:jira-work`. Die [Board-API](https://developer.atlassian.com/cloud/jira/software/rest/api-group-board/) verwendet `read:board-scope:jira-software`, `read:board-scope.admin:jira-software`, `read:project:jira` und `read:issue-details:jira`. Der Autorisierungsaufruf fordert außerdem `offline_access` an. Die Freigabe erteilt keine zusätzlichen Rechte in einem Projekt.
-4. Nutze eine unterstützte Node.js-LTS-Version ab 22. Der Prozess benötigt keine externen Pakete. Übergib `JIRA_ORIGIN=https://login.example.org` ohne abschließenden Schrägstrich und die Werte für `JIRA_CLIENT_ID` und `JIRA_CLIENT_SECRET` über die Laufzeitkonfiguration des Dienstes. Das Secret gehört in die Geheimnisverwaltung des Betreibers. Übergib es weder als Kommandozeilenargument noch an das App-Buildsystem. Starte im Stammverzeichnis des Repositorys `node services/jira-oauth/server.mjs`.
+1. Reserviere einen eigenen HTTPS-Host mit gültigem Zertifikat auf Port 443. `login.example.org` ist hier ein Platzhalter. Verwende keine weiteren Anwendungen unter diesem Host. Bei einem privaten Netz müssen Browser und App den Host auf dem iPhone auch für spätere Sitzungserneuerungen erreichen können.
+2. Prüfe zuerst in der [Atlassian Developer Console](https://developer.atlassian.com/console/myapps/), ob eine OAuth-2.0-Integration für Tagwerk existiert. Verwende die bestehende Registrierung, wenn sie zu diesem Dienst gehört. Prüfe die Verwendung durch andere Installationen vor einer Änderung. Für den Kontoinhaber kann die Integration privat bleiben. Lass Organisationsfreigaben und den Zugriff anderer Benutzer unverändert.
+3. Hinterlege als **Callback URL** exakt den Wert von `JIRA_ORIGIN` gefolgt von `/callback`, im Beispiel also **`https://login.example.org/callback`**. Die interne Rückkehr vom Dienst zur App lautet `tagwerk://jira/callback`. In Atlassian gehört ausschließlich die HTTPS-Adresse. Aktiviere nur die für das gewählte Profil bestätigten API-Berechtigungen aus der Tabelle.
+4. Nutze eine unterstützte Node.js-LTS-Version ab 22. Der Prozess benötigt keine externen Pakete. Übergib `JIRA_ORIGIN=https://login.example.org` ohne abschließenden Schrägstrich und das Zugriffsprofil über die Laufzeitkonfiguration. Stelle `JIRA_CLIENT_ID` und `JIRA_CLIENT_SECRET` aus der Geheimnisverwaltung nur dem Dienst bereit. Übergib die Werte weder als Kommandozeilenargumente noch an das App-Buildsystem. Starte im Stammverzeichnis des Repositorys `node services/jira-oauth/server.mjs`.
 5. Schalte einen TLS-Reverse-Proxy vor den auf `127.0.0.1:8080` gebundenen Dienst. Über `PORT` kann der lokale Port geändert werden. Leite ausschließlich `GET /authorize`, `GET /callback`, `POST /exchange` und `POST /refresh` an genau eine Instanz weiter. Der Proxy muss `Set-Cookie`, das Cookie im Callback und die Redirects unverändert durchreichen. Deaktiviere Caching, Retries von POST-Anfragen und die Protokollierung von Querystrings, Cookies, Location-Headern sowie Anfrage- und Antwortinhalten auf allen Ebenen. Begrenze Anfrageraten und die Größe der POST-Nutzdaten auf 16 KiB. Prüfe, dass keine Diagnose- oder Telemetriedaten Anmeldeinformationen enthalten.
-6. Ergänze im lokalen Installationsprofil `~/Library/Application Support/Tagwerk/config` nur die öffentliche Zeile `JIRA_OAUTH_ORIGIN=https://login.example.org`. Für andere Buildsysteme gilt dieselbe Xcode-Buildeinstellung. Eine leere Einstellung deaktiviert die Anmeldung. Verwende keine personenbezogenen Zugänge als Ersatz für die Dienstkonfiguration.
+6. Prüfe den Dienst wie unten beschrieben. Für reguläre Installationen gehört ausschließlich die öffentliche Zeile `JIRA_OAUTH_ORIGIN=https://login.example.org` in das lokale Profil `~/Library/Application Support/Tagwerk/config`. Für andere Buildsysteme gilt dieselbe Xcode-Buildeinstellung. Eine leere Einstellung deaktiviert die Anmeldung. Für einen privaten TestFlight-Test bleibt das gemeinsame Profil unverändert.
+
+## Berechtigungen je Funktion
+
+Ohne weitere Einstellungen fordert der Dienst nur Lesezugriff auf Jira Platform und die Erneuerung der Sitzung an. Die folgenden Optionen sind unabhängig voneinander. Der Dienst verwirft ungültige Einstellungen beim Start. Nach einer Änderung des Profils ist eine neue Anmeldung erforderlich. Bereits ausgestellte Freigaben können bei Atlassian weiterbestehen. Prüfe sie bei einer Einschränkung unter [Verbundene Apps](https://id.atlassian.com/manage-profile/apps) und widerrufe sie bei Bedarf.
+
+| Einstellung | Scope | Verwendung |
+|---|---|---|
+| Grundzugriff | `read:jira-user` | `GET /rest/api/3/myself` und Suche nach zuweisbaren Personen |
+| Grundzugriff | `read:jira-work` | Projekte, Filter, JQL-Suche, Vorgänge, Berechtigungen, Status, Übergänge und Erstellungsmetadaten |
+| Nur in der Autorisierungsanfrage | `offline_access` | Rotierendes Refresh-Token für die Sitzung im Schlüsselbund |
+| `JIRA_BOARD_ACCESS=read` | `read:board-scope:jira-software`, `read:project:jira` und `read:issue-details:jira` | Board-Liste über `GET /rest/agile/1.0/board` und Vorgänge über `GET /rest/software/1.0/board/{boardId}/issue` |
+| `JIRA_BOARD_ACCESS=configuration` | Zusätzlich `read:board-scope.admin:jira-software` | `GET /rest/agile/1.0/board/{boardId}/configuration` liest die Zuordnung der Spalten und das Schätzfeld. Die App ändert keine Board-Einstellungen. |
+| `JIRA_ISSUE_ACCESS=write` | Zusätzlich `write:jira-work` | Vorgänge anlegen und bearbeiten, Übergänge ausführen und Kommentare hinzufügen. Der klassische Scope umfasst auch Löschrechte, soweit das Konto diese besitzt. Tagwerk löscht keine Jira-Vorgänge. |
+
+Die Standardwerte lauten `JIRA_ISSUE_ACCESS=read` und `JIRA_BOARD_ACCESS=none`. Projekte und gespeicherte Filter funktionieren damit ohne Jira Software. Das Profil `read` für Boards verwendet bei fehlender Konfiguration die Statuswerte der Vorgänge. Im Lesemodus bleibt lokale Planung möglich. Die App wertet die von `accessible-resources` gemeldeten Freigaben pro Instanz und bei Schreibvorgängen zusätzlich die Rechte am konkreten Vorgang aus.
+
+Die [globale Prioritätensuche](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-priorities/#api-rest-api-3-priority-search-get) verlangt `manage:jira-configuration`. Tagwerk nutzt stattdessen die Priorität des Vorgangs und die erlaubten Werte aus den Bearbeitungs- und Erstellungsfeldern. Ohne bekannte Reihenfolge bleibt der native Wert sichtbar. Weder Jira-Konfigurationsrechte noch Rechte zur Projektverwaltung werden benötigt. Maßgeblich sind [Jira Platform](https://developer.atlassian.com/cloud/jira/platform/scopes-for-oauth-2-3LO-and-forge-apps/), die [Board-Endpunkte](https://developer.atlassian.com/cloud/jira/software/rest/api-group-board/) und [Atlassians Ablauf für Sitzungserneuerung](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/).
+
+## Betrieb als Linux-Benutzerdienst
+
+Die Vorlage [tagwerk-jira-oauth.service](tagwerk-jira-oauth.service) nutzt `~/10_projects/tagwerk-jira-oauth` als privates Verzeichnis außerhalb des Git-Checkouts. Lege dort nur `server.mjs`, `config.mjs`, `preflight.mjs`, die Unit und `service.conf` sowie das Unterverzeichnis `credentials` ab. Verwende Modus 700 für die Verzeichnisse und 600 für die Dateien. Eine Beispielkonfiguration für lesenden Zugriff mit Board-Liste lautet
+
+```ini
+JIRA_ORIGIN=https://login.example.org
+JIRA_ISSUE_ACCESS=read
+JIRA_BOARD_ACCESS=read
+PORT=18080
+```
+
+In `credentials` liegen nur `JIRA_CLIENT_ID.cred` und `JIRA_CLIENT_SECRET.cred`. Verschlüssele jeden Wert direkt aus dem geschützten Eingabestrom mit `systemd-creds encrypt --user --name=JIRA_CLIENT_SECRET - credentials/JIRA_CLIENT_SECRET.cred` beziehungsweise dem entsprechenden Namen für die Client-ID. Übergib keine Geheimnisse in der Shell-Historie, in der Unit oder in `service.conf`. Die Unit entschlüsselt die Dateien über eine Pipe im laufenden Benutzerprozess. Die Verschlüsselung ist an den Rechner und den Benutzer gebunden. Andere Installationen können einen privaten systemd-Laufzeitordner über `CREDENTIALS_DIRECTORY` oder einen verwalteten Secret-Injektor verwenden.
+
+Prüfe die Vorlage mit `systemd-analyze --user verify ./tagwerk-jira-oauth.service`. Der freigegebene Dienst benötigt genau eine Instanz. Zum Start dient `systemctl --user enable --now "$PWD/tagwerk-jira-oauth.service"`, zum Beenden `systemctl --user disable --now tagwerk-jira-oauth.service`. Erst ein separat eingerichteter TLS-Proxy macht den an Loopback gebundenen Prozess für das iPhone erreichbar.
 
 ## Ablauf und Grenzen
 
@@ -22,5 +54,14 @@ Der Dienst übernimmt den Teil von [Atlassian OAuth 2.0 mit Benutzerzustimmung](
 ## Abnahme ohne echte Schreibzugriffe
 
 Die Tests in `server.test.mjs` verwenden ausschließlich einen lokalen Testserver mit ersetztem Token-Endpunkt. Der CI-Job **Script tests** startet sie über `scripts/tests/jira-oauth.zsh`. Die App- und UI-Tests verwenden ausschließlich synthetische Antworten.
+
+Prüfe die echte HTTPS-Adresse von einem Gerät mit demselben Netzzugang wie das iPhone. Übergib ausschließlich die gewünschte Adresse und das bestätigte Zugriffsprofil.
+
+```sh
+JIRA_ORIGIN=https://login.example.org JIRA_BOARD_ACCESS=read JIRA_ISSUE_ACCESS=read \
+  node services/jira-oauth/preflight.mjs
+```
+
+Die Prüfung folgt keiner Weiterleitung zu Atlassian. Sie vergleicht Ziel, Callback und Scopes, prüft Cookie-Bindung und einmaligen Abbruch und schickt leere JSON-Objekte an die beiden POST-Routen. Sie gibt keine Anfrageparameter aus. Sie prüft weder die Gültigkeit des Client-Secrets noch die Registrierung bei Atlassian. Dafür ist eine echte Anmeldung mit Zustimmung des Kontoinhabers nötig. Der [interne TestFlight-Upload](../../scripts/README.md#testflight-upload-auf-dem-mac) wiederholt die Prüfung vor dem Archivieren und vor dem Upload.
 
 Bei einer eingerichteten Testinstanz zunächst Anmeldung, Wahl der Instanz, Katalog, einen sichtbaren Vorgang und Abmeldung prüfen. Nach einem Kaltstart müssen Instanz und Auswahl erhalten bleiben. Prüfe zusätzlich eine abgelehnte Freigabe, fehlende Board-Rechte und die Rückkehr aus dem Offlinebetrieb. Reale Schreiboperationen sind für diese Prüfungen nicht erforderlich.

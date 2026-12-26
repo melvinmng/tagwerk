@@ -11,6 +11,10 @@ struct JiraSettingsSection: View {
             if let provider = connection.provider {
                 LabeledContent("Angemeldet als") { Text(verbatim: provider.account.displayName) }
                 LabeledContent("Instanz") { Text(verbatim: provider.account.site.name) }
+                if let grant = provider.account.site.grant, !grant.write {
+                    Text("Jira ist nur zum Lesen verbunden. Du kannst Vorgänge auf diesem Gerät planen.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                }
                 NavigationLink {
                     JiraSelectionView(provider: provider)
                 } label: {
@@ -115,6 +119,9 @@ struct JiraSelectionView: View {
                             Text("Diese Auswahl ist für deine Jira-Instanz gerade nicht verfügbar.").foregroundStyle(.secondaryText)
                         } else if scopes.isEmpty {
                             Text("Keine Einträge").foregroundStyle(.secondaryText)
+                        } else if kind == .board && !provider.account.site.canReadBoardConfiguration {
+                            Text("Ohne Zugriff auf die Board-Konfiguration zeigt Tagwerk den Status der Vorgänge. Die Board-Schätzung fehlt.")
+                                .font(.footnote).foregroundStyle(.secondaryText)
                         }
                         ForEach(scopes) { entry in
                             Toggle(isOn: Binding(get: { selected.contains(entry.id) }, set: { include in

@@ -10,8 +10,12 @@ enum DemoJira {
         func delete() throws {}
     }
 
+    static let scopes: Set<String> = [
+        "read:jira-user", "read:jira-work", "write:jira-work", "read:board-scope:jira-software",
+        "read:project:jira", "read:issue-details:jira", "read:board-scope.admin:jira-software"
+    ]
     static let site = JiraSite(id: "11111111-2222-3333-4444-555555555555", name: "Team",
-                               url: URL(string: "https://team.example.invalid")!)!
+                               url: URL(string: "https://team.example.invalid")!, grant: JiraGrant(scopes: scopes))!
     static let account = JiraAccount(site: site, accountID: "test-user", displayName: "Alex")
 
     @MainActor
@@ -97,7 +101,6 @@ enum DemoJira {
             if path.hasSuffix("/project/search") { return try page([Self.project]) }
             if path.hasSuffix("/board") { return try page([.object(["id": .integer(10), "name": .string("Sprint")])]) }
             if path.hasSuffix("/filter/search") { return try page([.object(["id": .string("10"), "name": .string("Wichtig")])]) }
-            if path.hasSuffix("/priority/search") { return try page(Self.priorities) }
             if path.hasSuffix("/issuetypes") { return try page([Self.type]) }
             if path.hasSuffix("/issuetypes/1") { return try page(Array(Self.metadata.values)) }
             if path.hasSuffix("/assignable/search") { return try reply(.array([Self.person])) }

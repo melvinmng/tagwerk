@@ -1,0 +1,25 @@
+[Unit]
+Description=Tagwerk Jira OAuth broker
+After=network.target
+
+[Service]
+Type=exec
+WorkingDirectory=%h/10_projects/tagwerk-jira-oauth
+EnvironmentFile=%h/10_projects/tagwerk-jira-oauth/service.conf
+Environment=JIRA_ENCRYPTED_DIR=%h/10_projects/tagwerk-jira-oauth/credentials
+UnsetEnvironment=JIRA_CLIENT_ID JIRA_CLIENT_SECRET NODE_OPTIONS NODE_DEBUG NODE_TLS_REJECT_UNAUTHORIZED
+ExecStart=/usr/bin/node server.mjs
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+ProtectSystem=strict
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

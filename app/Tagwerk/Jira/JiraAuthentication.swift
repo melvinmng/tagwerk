@@ -2,19 +2,44 @@ import CryptoKit
 import Foundation
 import SecureStore
 
+/// These are OAuth capabilities for one cloud. Per-issue permissions and workflow checks still apply.
+struct JiraGrant: Codable, Hashable, Sendable {
+    let write: Bool
+    let boards: Bool
+    let boardConfiguration: Bool
+
+    init(scopes: Set<String>, maximum: JiraGrant? = nil) {
+        write = maximum?.write != false && scopes.contains("write:jira-work")
+        boards = maximum?.boards != false &&
+            scopes.isSuperset(of: ["read:board-scope:jira-software", "read:project:jira", "read:issue-details:jira"])
+        boardConfiguration = boards && maximum?.boardConfiguration != false && scopes.contains("read:board-scope.admin:jira-software")
+    }
+
+    func permits(_ grant: JiraGrant) -> Bool {
+        (!grant.write || write) && (!grant.boards || boards) && (!grant.boardConfiguration || boardConfiguration)
+    }
+}
+
 /// The cloud ID is immutable across renames. Only the browser uses the site's own HTTPS origin.
 struct JiraSite: Codable, Hashable, Identifiable, Sendable {
     let id: String
     let name: String
     let url: URL
 
-    init?(id: String, name: String, url: URL) {
+    // Older keychain entries predate per-site grants. Never infer write access from a missing grant.
+    let grant: JiraGrant?
+    var canWrite: Bool { grant?.write == true }
+    var canReadBoards: Bool { grant?.boards == true }
+    var canReadBoardConfiguration: Bool { grant?.boardConfiguration == true }
+
+    init?(id: String, name: String, url: URL, grant: JiraGrant? = nil) {
         guard UUID(uuidString: id) != nil, url.scheme == "https", let host = url.host(), !host.isEmpty,
               url.user == nil, url.password == nil, url.port == nil,
               url.query == nil, url.fragment == nil, url.path.isEmpty || url.path == "/" else { return nil }
         self.id = id.lowercased()
         self.name = name
         self.url = url
+        self.grant = grant
     }
 
     var endpoint: URL {
@@ -43,7 +68,7 @@ struct JiraAccount: Codable, Hashable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let stored = try values.decode(JiraSite.self, forKey: .site)
         let key = try values.decode(String.self, forKey: .namespace)
-        guard let site = JiraSite(id: stored.id, name: stored.name, url: stored.url), key.utf8.count == 64,
+        guard let site = JiraSite(id: stored.id, name: stored.name, url: stored.url, grant: stored.grant), key.utf8.count == 64,
               key.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
             throw JiraFailure.invalidResponse
         }
@@ -65,6 +90,7 @@ struct JiraToken: Codable, Sendable {
     let refresh: String
     let expires: Date
     let issuer: URL
+    var policy: JiraGrant?
 }
 
 struct JiraCredentials: Codable, Sendable {
@@ -165,7 +191,13 @@ struct JiraOAuth: Sendable {
         guard let access = result["access_token"].text, !access.isEmpty,
               let refresh = result["refresh_token"].text, !refresh.isEmpty,
               let lifetime = result["expires_in"].number, lifetime > 0 else { throw JiraFailure.invalidResponse }
-        return JiraToken(access: access, refresh: refresh, expires: Date().addingTimeInterval(TimeInterval(lifetime)), issuer: base)
+        var token = JiraToken(access: access, refresh: refresh, expires: Date().addingTimeInterval(TimeInterval(lifetime)), issuer: base)
+        if let requested = result.fields?["requested_scopes"] {
+            let scopes = Set(requested.values?.compactMap(\.text) ?? [])
+            guard scopes.isSuperset(of: ["read:jira-work", "read:jira-user"]) else { throw JiraFailure.invalidResponse }
+            token.policy = JiraGrant(scopes: scopes)
+        }
+        return token
     }
 
     func sites(using token: JiraToken) async throws -> [JiraSite] {
@@ -174,9 +206,12 @@ struct JiraOAuth: Sendable {
         var seen = Set<String>()
         let sites = (result.values ?? []).compactMap { resource -> JiraSite? in
             guard let id = resource["id"].text, let name = resource["name"].text,
-                  let scopes = resource["scopes"].values, scopes.contains(.string("read:jira-work")),
-                  let link = resource["url"].text, let url = URL(string: link),
-                  let site = JiraSite(id: id, name: name, url: url), seen.insert(site.id).inserted else { return nil }
+                  let values = resource["scopes"].values, let link = resource["url"].text,
+                  let url = URL(string: link) else { return nil }
+            let scopes = Set(values.compactMap(\.text))
+            guard scopes.isSuperset(of: ["read:jira-work", "read:jira-user"]),
+                  let site = JiraSite(id: id, name: name, url: url, grant: JiraGrant(scopes: scopes, maximum: token.policy)),
+                  seen.insert(site.id).inserted else { return nil }
             return site
         }
         guard !sites.isEmpty else { throw JiraFailure.access }
@@ -193,7 +228,7 @@ struct JiraOAuth: Sendable {
 /// One session per sign-in. Revocation also invalidates requests already in flight.
 @MainActor
 final class JiraSession {
-    let account: JiraAccount
+    private(set) var account: JiraAccount
     private let store: any JiraCredentialStore
     private let oauth: JiraOAuth
     private var token: JiraToken?
@@ -208,6 +243,27 @@ final class JiraSession {
     }
 
     var active: Bool { token != nil }
+
+    /// Migrate an existing sign-in only after the current token has proved the same account and cloud.
+    func restoreIdentity(_ me: JiraJSON) async throws -> JiraAccount {
+        var site = account.site
+        let needsGrant = site.grant == nil
+        if needsGrant {
+            guard let token else { throw CancellationError() }
+            let sites = try await oauth.sites(using: token)
+            guard let match = sites.first(where: { $0.id == site.id }) else { throw JiraFailure.access }
+            site = match
+        }
+        let profile = try JiraAccount.profile(me, site: site)
+        guard profile.namespace == account.namespace else { throw JiraFailure.expired }
+        guard let token, !Task.isCancelled else { throw CancellationError() }
+        account = profile
+        if needsGrant {
+            needsPersistence = true
+            try persist(token)
+        }
+        return profile
+    }
 
     func invalidate() {
         token = nil
@@ -233,6 +289,8 @@ final class JiraSession {
             let updated = try await oauth.refresh(token)
             try Task.checkCancellation()
             guard active else { throw CancellationError() }
+            // A narrower policy needs a fresh site selection before retrying any in-flight action.
+            if let grant = account.site.grant, updated.policy?.permits(grant) == false { throw JiraFailure.expired }
             self.token = updated
             needsPersistence = true
             try persist(updated)

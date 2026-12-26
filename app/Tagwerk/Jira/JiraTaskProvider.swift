@@ -76,7 +76,8 @@ final class JiraTaskProvider: TaskProvider {
     }
 
     func containers() async throws -> [TaskContainer] {
-        catalog.projects.map { TaskContainer(id: $0.id, name: $0.title, colorHex: nil) }
+        guard account.site.canWrite else { return [] }
+        return catalog.projects.map { TaskContainer(id: $0.id, name: $0.title, colorHex: nil) }
     }
 
     func record(for id: TaskID) -> JiraRecord? { id.source == .jira ? records[id.rawValue] : nil }
@@ -130,9 +131,8 @@ final class JiraTaskProvider: TaskProvider {
         let epoch = generation
         do {
             if account.accountID.isEmpty {
-                let profile = try await JiraAccount.profile(api.request("rest/api/3/myself"), site: account.site)
-                guard profile.namespace == account.namespace else { throw JiraFailure.expired }
-                account = profile
+                let me = try await api.request("rest/api/3/myself")
+                account = try await api.session.restoreIdentity(me)
             }
             var fresh = try await api.catalog(previous: catalog)
             let targets = try scopes(in: fresh)
@@ -253,13 +253,17 @@ final class JiraTaskProvider: TaskProvider {
         let number = try issueID(id)
         let revision = accessRevision
         var rights: Set<String>?
-        if permissions {
+        if !account.site.canWrite {
+            rights = []
+        } else if permissions {
             do { rights = try await api.permissions(number) }
             catch JiraFailure.access { rights = [] }
             catch JiraFailure.missing { rights = [] }
         }
         var steps: [JiraTransition]?
-        if transitions {
+        if !account.site.canWrite {
+            steps = []
+        } else if transitions {
             do { steps = try await api.transitions(number) }
             catch JiraFailure.access { steps = [] }
             catch JiraFailure.missing { steps = [] }
@@ -301,6 +305,7 @@ final class JiraTaskProvider: TaskProvider {
     private func checkWritable() throws {
         guard api.session.active else { throw TaskWriteError.signedOut }
         guard offlineSince == nil, !account.accountID.isEmpty else { throw TaskWriteError.offline }
+        guard account.site.canWrite else { throw TaskWriteError.failed(JiraFailure.access.message) }
     }
 
     /// The search index may lag a write. Reconcile only the modified ID against dynamic filters and boards.
