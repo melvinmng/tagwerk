@@ -68,6 +68,7 @@ final class JiraConnection {
     private let settings: AppSettings
     private let oauth: JiraOAuth
     private let store: any JiraCredentialStore
+    private let cacheDirectory: URL?
     private let browser = JiraBrowser()
     private(set) var provider: JiraTaskProvider?
     var isConfigured: Bool { oauth.base != nil }
@@ -78,7 +79,9 @@ final class JiraConnection {
     @ObservationIgnored private var pending: JiraToken?
 
     init(settings: AppSettings, store: any JiraCredentialStore = JiraKeychain(),
-         transport: any JiraTransport = JiraHTTPS(), origin: String? = nil) {
+         transport: any JiraTransport = JiraHTTPS(), origin: String? = nil,
+         cacheDirectory: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first) {
+        self.cacheDirectory = cacheDirectory
         self.settings = settings
         self.store = store
         let configured = origin ?? (Bundle.main.object(forInfoDictionaryKey: "JiraOAuthOrigin") as? String ?? "")
@@ -99,9 +102,9 @@ final class JiraConnection {
             let credentials = try store.load()
             retryUnlock = false
             guard let credentials else { return nil }
+            error = nil
             let source = makeProvider(credentials)
             provider = source
-            error = nil
             return source
         } catch {
             // Access before first unlock is temporary. Never clear a keychain item on a read failure.
@@ -111,13 +114,41 @@ final class JiraConnection {
         }
     }
 
+    private static var invalidSelection: String {
+        String(localized: "Die gespeicherte Jira-Auswahl ist nicht lesbar. Wähle die Quellen erneut.")
+    }
+
+    /// A damaged selection is not permission to load the entire site.
+    private func selectedIDs(for key: String) -> Set<String>? {
+        if error == Self.invalidSelection { error = nil }
+        guard let data = settings.jiraSelectionsData else { return nil }
+        guard let selections = try? JSONDecoder().decode([String: [String]].self, from: data) else {
+            error = Self.invalidSelection
+            return []
+        }
+        return selections[key].map { Set($0) }
+    }
+
+    /// The provider survives an in-place backup restore. Load the restored selection before the first network read.
+    @discardableResult
+    func restoreSelection() -> Bool {
+        guard let provider else { return false }
+        let restored = selectedIDs(for: provider.account.namespace)
+        guard provider.selection != restored else { return false }
+        provider.choose(restored, persist: false)
+        return true
+    }
+
     private func makeProvider(_ credentials: JiraCredentials) -> JiraTaskProvider {
         let session = JiraSession(credentials: credentials, store: store, oauth: oauth)
         let api = JiraAPI(session: session, transport: oauth.transport)
         let key = credentials.account.namespace
-        return JiraTaskProvider(api: api, cache: JiraCache(account: credentials.account),
-                                selection: settings.jiraSelections[key].map(Set.init),
-                                persistSelection: { [settings] in settings.jiraSelections[key] = $0?.sorted() })
+        return JiraTaskProvider(api: api, cache: JiraCache(account: credentials.account, directory: cacheDirectory),
+                                selection: selectedIDs(for: key),
+                                persistSelection: { [weak self, settings] ids in
+                                    settings.jiraSelections[key] = ids?.sorted()
+                                    if self?.error == Self.invalidSelection { self?.error = nil }
+                                })
     }
 
     func start(in tasks: TaskListModel) async {
@@ -158,9 +189,9 @@ final class JiraConnection {
         do { try store.save(credentials) }
         catch { throw JiraFailure.keychain }
         cancelChoice()
+        error = nil
         let source = makeProvider(credentials)
         self.provider = source
-        error = nil
         retryUnlock = false
         await tasks.register(source, reloadOnlySource: true)
     }

@@ -1269,6 +1269,7 @@ final class AppEnvironment {
 
     /// After a restore replaced the data: everything that keeps a copy in memory reads again.
     func reloadAfterRestore() async {
+        if jira.restoreSelection() { projectProgress.clearJira() }
         notes.save()
         habits.refreshLocal()
         await taskList.reload()

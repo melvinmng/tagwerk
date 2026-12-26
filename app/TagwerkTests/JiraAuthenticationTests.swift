@@ -134,13 +134,41 @@ struct JiraAuthenticationTests {
         #expect(store.saves == 0)
     }
 
+    @Test func aRunningAccountReappliesRestoredSelectionsBeforeReloadWithoutWritingThemBack() async throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let settings = try AppSettings.current(in: container.mainContext)
+        let key = DemoJira.account.namespace
+        settings.jiraSelections = [key: ["\(DemoJira.site.id):board:10"]]
+        settings.selectedProjectIDs = ["GH-Project"]
+        try store.save(credentials(expires: .distantFuture))
+        let connection = JiraConnection(settings: settings, store: store, transport: network, origin: origin, cacheDirectory: nil)
+        let source = try #require(connection.restore())
+        let before = try await source.openTasks()
+        #expect(before.count == 1 && !connection.restoreSelection())
+        settings.jiraSelections = [key: [], "other": ["other:project:7"]]
+        let bytes = settings.jiraSelectionsData
+        #expect(connection.restoreSelection())
+        #expect(source.selection == [] && source.cachedTasks.isEmpty)
+        let empty = try await source.openTasks()
+        #expect(empty.isEmpty && settings.jiraSelectionsData == bytes)
+        settings.jiraSelections = [:]
+        #expect(connection.restoreSelection())
+        #expect(source.selection == nil && settings.selectedProjectIDs == ["GH-Project"])
+        settings.jiraSelectionsData = Data("invalid".utf8)
+        #expect(connection.restoreSelection())
+        #expect(source.selection == [] && connection.error != nil)
+        #expect(settings.jiraSelectionsData == Data("invalid".utf8))
+        source.choose([])
+        #expect(connection.error == nil && settings.jiraSelections[key] == [])
+    }
+
     @Test func keychainLockedAtLaunchPreservesTheExistingAccountAndTheGitHubSelection() throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let settings = try AppSettings.current(in: container.mainContext)
         settings.selectedProjectIDs = ["GH-Project"]
         settings.jiraSelections = [DemoJira.account.namespace: []]
         try store.save(credentials(expires: .distantFuture))
-        let connection = JiraConnection(settings: settings, store: store, transport: network, origin: origin)
+        let connection = JiraConnection(settings: settings, store: store, transport: network, origin: origin, cacheDirectory: nil)
         store.lock(true)
         #expect(connection.restore() == nil)
         #expect(connection.retryUnlock)

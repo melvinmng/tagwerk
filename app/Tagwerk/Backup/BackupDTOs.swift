@@ -2204,7 +2204,9 @@ struct AppSettingsBackup: Codable, Equatable {
         record.leadTimeMinutes = leadTimeMinutes
         record.deadlineCalendarNotifications = deadlineCalendarNotifications
         if let jiraTaskNotifications { record.jiraTaskNotifications = jiraTaskNotifications }
-        if let jiraSelectionsData { record.jiraSelectionsData = jiraSelectionsData }
+        if let jiraSelectionsData, (try? JSONDecoder().decode([String: [String]].self, from: jiraSelectionsData)) != nil {
+            record.jiraSelectionsData = jiraSelectionsData
+        }
         record.githubTaskNotifications = githubTaskNotifications
         record.reminderTaskNotifications = reminderTaskNotifications
         record.localTaskNotifications = localTaskNotifications

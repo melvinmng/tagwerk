@@ -15354,6 +15354,16 @@
         }
       }
     },
+    "Die gespeicherte Jira-Auswahl ist nicht lesbar. Wähle die Quellen erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved Jira selection could not be read. Select the sources again."
+          }
+        }
+      }
+    },
     "Die gewählte Liste erscheint als Einkaufsliste. Ihre Einträge stehen nicht mehr unter „Aufgaben“, werden nicht eingeplant, zählen nicht im Wochenrückblick und lösen keine Tagwerk-Mitteilungen aus. In der App „Erinnerungen“ ändert sich nichts.": {
       "localizations": {
         "en": {

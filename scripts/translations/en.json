@@ -4936,5 +4936,6 @@
   "Die Spalten entsprechen den Jira-Status.": "Columns are grouped by Jira status.",
   "Das Protokoll hat noch keine Einträge. Es hält nur Änderungen fest, die du in Tagwerk auf diesem Gerät machst. Änderungen außerhalb dieser App werden nicht importiert.": "The log has no entries yet. It only records changes you make in Tagwerk on this device. Changes outside this app are not imported.",
   "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit %@. Änderungen außerhalb dieser App werden nicht importiert.": "Only changes you made in Tagwerk on this device since %@. Changes outside this app are not imported.",
-  "Ich habe in Jira geprüft, dass der Vorgang noch fehlt.": "I checked Jira and confirmed the issue is missing."
+  "Ich habe in Jira geprüft, dass der Vorgang noch fehlt.": "I checked Jira and confirmed the issue is missing.",
+  "Die gespeicherte Jira-Auswahl ist nicht lesbar. Wähle die Quellen erneut.": "The saved Jira selection could not be read. Select the sources again."
 }

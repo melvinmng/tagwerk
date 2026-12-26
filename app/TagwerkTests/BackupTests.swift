@@ -392,6 +392,12 @@ struct BackupTests {
         #expect(fresh.settings.jiraTaskNotifications)
         #expect(fresh.settings.selectedProjectIDs == ["existing-project"])
 
+        // A malformed provider selection cannot silently broaden what is loaded.
+        let first = target.settings.jiraSelections
+        sourceSettings.jiraSelectionsData = Data("invalid".utf8)
+        AppSettingsBackup(sourceSettings).apply(to: target.settings)
+        #expect(target.settings.jiraSelections == first)
+
         // A new backup with the default scope explicitly resets the target's previous selection.
         sourceSettings.jiraSelectionsData = nil
         AppSettingsBackup(sourceSettings).apply(to: target.settings)

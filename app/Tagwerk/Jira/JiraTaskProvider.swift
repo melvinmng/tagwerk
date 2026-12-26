@@ -43,11 +43,12 @@ final class JiraTaskProvider: TaskProvider {
         listed.sorted().compactMap { records[$0] }.map(item)
     }
 
-    func choose(_ ids: Set<String>?) {
+    func choose(_ ids: Set<String>?, persist: Bool = true) {
+        if persist { persistSelection(ids) }
         guard selection != ids else { return }
         generation += 1
         selection = ids
-        persistSelection(ids)
+        scopeWarning = nil
         listed.removeAll()
         records.removeAll()
         fetchedAt = nil
