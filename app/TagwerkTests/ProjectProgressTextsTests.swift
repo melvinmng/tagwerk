@@ -117,5 +117,6 @@ struct ProjectProgressTextsTests {
         let since = ProjectProgressTexts.statusHistoryNote(since: now)
         #expect(since.contains("in Tagwerk auf diesem Gerät") && since.contains("seit"))
         #expect(since.contains(now.formatted(date: .abbreviated, time: .omitted)))
+        #expect(since.contains("Änderungen außerhalb dieser App werden nicht importiert."))
     }
 }

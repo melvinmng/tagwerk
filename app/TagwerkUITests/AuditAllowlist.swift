@@ -61,6 +61,9 @@ enum AuditAllowlist {
         "Einstellungen › Datensicherung › Verschlüsselung", "Einstellungen › Datensicherung › Sicherheitskopien",
     ]
 
+    private static let projectHistoryNote =
+        "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit .+\\. Änderungen außerhalb dieser App werden nicht importiert\\."
+
     /// The pages "Standard-Erinnerungen" and its page "Zeitblöcke" in the default size (`ReminderDefaultsUITests`).
     private static let reminderDefaultsScreens = ["Einstellungen › Standard-Erinnerungen", "Einstellungen › Standard-Erinnerungen › Zeitblöcke"]
 
@@ -233,7 +236,7 @@ enum AuditAllowlist {
             "erledigt", "neu", "offen am Ende der Woche", "Der offene Bestand ist aus den Anlage- und Schlussdaten zurückgerechnet\\.",
             "eingeplant", "investiert", "Änderungen in Tagwerk", "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.", "Aufgaben, die nicht in Tagwerk bearbeitet wurden, haben keine Zeit\\.",
-            "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit .+\\. GitHub und Erinnerungen speichern keinen Verlauf\\.",
+            projectHistoryNote,
         ], screens: ["Projektseite", "Projektseite Zeit", "Projektseite Änderungen"], reason:
             "The legend of the weekly chart (drawn by Swift Charts, it grows with the text size) and the note under the chart in `.footnote`: the "
             + "audit reports a partial lack of Dynamic Type support, as for single-line `.subheadline` texts on other screens (entries above). "
@@ -292,7 +295,7 @@ enum AuditAllowlist {
             "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.",
             "Aufgaben, die nicht in Tagwerk bearbeitet wurden, haben keine Zeit\\.",
-            "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit .+\\. GitHub und Erinnerungen speichern keinen Verlauf\\.",
+            projectHistoryNote,
         ], screens: ["Projektseite", "Projektseite Zeit", "Projektseite Änderungen"], reason:
             "The three explanation lines under the time section (stage 2, `.footnote` in a section of their own like the footer of the page). "
             + "The first line was reported \"may be clipped at larger Dynamic Type sizes\" in one full run under load (2026-11-26, frame 370 x 64 pt "
@@ -690,18 +693,20 @@ enum AuditAllowlist {
 
         // MARK: Data backup pages (DS1, DS3, DS4)
         Entry(auditType: .contrast, labels: [
-            "(?s)Gilt für „Jetzt sichern“.*", "Was wird gesichert\\?", "Anmeldung bei ChatGPT, GitHub und Jira", "Zugriff auf Kalender, Erinnerungen und Health",
-            "Zwischenspeicher \\(GitHub, Vorschläge der Planung\\)",
+            "(?s)Gilt für „Jetzt sichern“.*", "Was wird gesichert\\?", "Zugriff auf Kalender, Erinnerungen und Health",
         ], screens: backupScreens, reason:
             "What is left of the backup pages after decision D1 (2026-11-25): the section headers and footers are in `secondaryText` now (they were "
             + "in the system grey, which the user had accepted; strand K had already darkened the same grey everywhere else). Measured with "
             + "`--collect-all` on `BackupUITests`, two runs each: 30 findings in 15 patterns on the code before the change, 8 findings in the 4 "
-            + "patterns listed here after it. They are rows and the last footer at the lower edge of the pages, which lie under the Liquid Glass of the "
-            + "tab bar, whose background the system draws and lets the list scroll behind it (same group as \"Schrift auf Liquid Glass\" above). "
-            + "Added on 2026-12-12: the new line \"Warte-Vermerke mit Person und Notiz\" in \"Gesichert\" lengthens the page by one row, so the row "
-            + "\"Zwischenspeicher …\" of \"Nicht gesichert\" moved from above the tab bar onto its edge (frame y 751 to 823 pt on a 874 pt screen, "
-            + "the bar starts at 791 pt: 40 of 72 pt are visible, so the geometric rule for elements under a bar does not apply; CI run 48991082875, "
-            + "1 of 1). Same cause and same kind of row as the other patterns of this entry; a fix in the layout would only move the edge to the next row."),
+            + "original patterns after it. They are rows and the last footer at the lower edge of the pages, which lie under the Liquid Glass of the "
+            + "tab bar, whose background the system draws and lets the list scroll behind it (same group as \"Schrift auf Liquid Glass\" above)."),
+        Entry(auditType: .contrast, labels: [
+            NSRegularExpression.escapedPattern(for: BackupUITests.cacheLabel),
+            NSRegularExpression.escapedPattern(for: BackupUITests.signInLabel),
+        ], screens: ["Einstellungen › Datensicherung › Was wird gesichert?"], reason:
+            "The cache row straddles the tab bar on opening (y 751–823 pt, bar starts at 791 pt in run 48991082875 and both attempts of "
+            + "run 51915768505 after adding Jira). The default half-height rule misses it. The sign-ins follow below the bar. "
+            + "BackupUITests audits both rows again fully visible on the scrolled page, where this entry does not apply."),
         Entry(auditType: .dynamicType, labels: [
             "An dieses Gerät gebunden", "(?s)Gilt für „Jetzt sichern“.*",
         ], screens: backupScreens, reason:
