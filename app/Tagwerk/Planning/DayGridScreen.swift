@@ -713,9 +713,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     }
 
     private func canvasMinutes(atY y: CGFloat) -> Int {
-        let base = TimelineCanvas(model: model, plan: plan, entries: entries, selectingIDs: nil, taskPreview: nil,
-                                  onTap: { _ in }, onToggleSelection: { _ in }, onCommit: { _ in }, isDragging: .constant(false))
-        return base.minutes(atY: y - canvasFrame.minY)
+        TimelineCanvas.minutes(atY: y - canvasFrame.minY)
     }
 
     /// The dragged task as a to-scale block at the finger's time (only over the visible grid).

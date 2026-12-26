@@ -64,7 +64,7 @@ struct TimelineCanvas: View {
     var viewport: CGRect = .zero
     /// The recognizer can retain the callback from the beginning of a hold. Read the
     /// live frame on release, even if the finger stayed still while the grid scrolled.
-    @Binding var canvasFrame: CGRect = .constant(.zero)
+    @Binding var canvasFrame: CGRect
     private var stripTop: CGFloat { viewport.minY - canvasFrame.minY }
     var onMoveEdge: (Int) -> Void = { _ in }
     @State private var dayOffset = 0
@@ -328,7 +328,7 @@ struct TimelineCanvas: View {
 
     private func eventRange(atY y: CGFloat, duration: Int) -> Range<Int> {
         let shown = shownRange
-        let start = min(shown.upperBound - 15, max(shown.lowerBound, snapped(minutes: minutes(atY: y))))
+        let start = min(shown.upperBound - 15, max(shown.lowerBound, snapped(minutes: Self.minutes(atY: y))))
         return start..<(start + duration)
     }
 
@@ -365,8 +365,8 @@ struct TimelineCanvas: View {
     }
 
     /// Minutes for a y position in the canvas (used for drops from the "Ohne Uhrzeit" bar).
-    func minutes(atY y: CGFloat) -> Int {
-        shownRange.lowerBound + Int((y - Self.lineInset) / Self.hourHeight * 60)
+    static func minutes(atY y: CGFloat) -> Int {
+        Int((y - lineInset) / hourHeight * 60)
     }
 
     /// The ranges the columns are computed from: each entry widened by its travel attachment (before it for the way
