@@ -6,6 +6,7 @@ import Synchronization
 final class StubTransport: HTTPTransport {
     enum Reply: Sendable {
         case json(Int, String)
+        case gatedJSON(AsyncGate, String)
         case failure(URLError.Code)
     }
 
@@ -42,6 +43,10 @@ final class StubTransport: HTTPTransport {
             return next
         }
         switch reply {
+        case .gatedJSON(let gate, let body):
+            await gate.wait()
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(body.utf8), response)
         case .json(let status, let body):
             let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
             return (Data(body.utf8), response)

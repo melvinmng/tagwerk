@@ -59,6 +59,8 @@ struct GitHubInboxTests {
         github.viewerLogin = "octo"
         let list = TaskListModel(providers: [github])
         var removed = [TaskID]()
+        var boardUpdates = [TaskID]()
+        list.onAssignmentChanged = { boardUpdates.append($0) }
         list.onHandedOver = { removed.append($0) }
         await list.reload()
         let result = try await list.assignFromInbox(issue, to: "lea-m")
@@ -66,6 +68,7 @@ struct GitHubInboxTests {
         #expect(list.items == [other] && list.unassignedIssues == [other])
         await list.undoInboxAssignment(result, login: "lea-m")
         #expect(Set(list.unassignedIssues.map(\.id)) == [issue.id, other.id])
+        #expect(boardUpdates == [issue.id, issue.id])
     }
 
     @Test func ignoredAssignmentNeverLooksLikeSuccessAndStaleRowsDoNotWrite() async throws {

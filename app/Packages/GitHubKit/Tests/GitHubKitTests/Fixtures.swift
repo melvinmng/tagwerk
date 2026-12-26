@@ -64,9 +64,9 @@ enum Fixtures {
             + #","projectItems":{"nodes":["# + items.joined(separator: ",") + "]}}"
     }
 
-    /// Viewer with projects 1 and 2, then two pages of assigned issues.
     static let noUnassigned = #"{"data":{"nodes":[]}}"#
 
+    /// Viewer with projects 1 and 2, two assigned pages and one supplementary board query.
     static func enqueueAssignedIssues(on transport: StubTransport, unassigned: String = noUnassigned) {
         transport.enqueueJSON("/graphql", viewerProjects)
         transport.enqueueJSON("/graphql", assignedPage1)
@@ -96,10 +96,18 @@ extension Fixtures {
     static func issue(state: String = "OPEN", status1: String = "Ready", status2: String = "Ready",
                       updatedAt: String = "2026-11-17T13:00:00Z", title: String = "Issue 1",
                       project2Writable: Bool = true, assignees: [String] = ["octo"]) -> String {
+        let node = projectIssueNode(number: 1, assignees: assignees, status1: status1, status2: status2, state: state,
+                                    updatedAt: updatedAt, title: title, project2Writable: project2Writable)
+        return #"{"data":{"node":\#(node)}}"#
+    }
+
+    static func projectIssueNode(number: Int, assignees: [String] = [], status1: String = "Ready", status2: String = "Ready",
+                                 state: String = "OPEN", updatedAt: String = "2026-11-17T13:00:00Z", title: String = "Issue 1",
+                                 project2Writable: Bool = true) -> String {
         let assigneeNodes = assignees.map { #"{"login":"\#($0)"}"# }.joined(separator: ",")
         return """
-        {"data":{"node":{"__typename":"Issue","id":"I_1","number":1,"title":"\(title)","body":"Beschreibung","state":"\(state)",
-          "updatedAt":"\(updatedAt)","url":"https://github.com/beispiel/app/issues/1",
+        {"__typename":"Issue","id":"I_\(number)","number":\(number),"title":"\(title)","body":"Beschreibung","state":"\(state)",
+          "updatedAt":"\(updatedAt)","url":"https://github.com/beispiel/app/issues/\(number)",
           "repository":{"nameWithOwner":"beispiel/app"},"assignees":{"nodes":[\(assigneeNodes)]},"labels":{"nodes":[{"name":"bug"}]},
           "projectItems":{"nodes":[
             {"id":"PVTI_a","updatedAt":"2026-11-17T13:00:00Z","isArchived":false,
@@ -113,7 +121,7 @@ extension Fixtures {
                {"id":"F2_status","name":"Status","options":[{"id":"OPT2_ready","name":"Ready"},{"id":"OPT2_done","name":"Done"}]},
                {"id":"F2_due","name":"Due date"},{"id":"F2_est","name":"Estimate (MDs)"}]}},
              "fieldValues":{"nodes":[{"name":"\(status2)","field":{"name":"Status"}}]}}
-          ]}}}}
+          ]}}
         """
     }
 

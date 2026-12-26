@@ -29,17 +29,15 @@ extension GitHubTaskProviderReadTests {
         transport.enqueueJSON("/graphql", #"{"data":{"nodes":[\#(nodes.joined(separator: ","))]}}"#)
     }
 
-    private func node(_ id: String, assignees: [String] = [], status1: String = "Ready", status2: String = "Ready") -> String {
-        let issue = Fixtures.issue(status1: status1, status2: status2, assignees: assignees)
-        return String(issue.dropFirst(#"{"data":{"node":"#.count).dropLast(2)).replacingOccurrences(of: "I_1", with: id)
-    }
-
     @Test func unassignedAcrossBoardsIsDiscoveredOnceWithAllPlacementsAndCached() async throws {
         startDiscovery()
         enqueueNodes([board("PVT_1", issues: ["I_1"], more: true), board("PVT_2", issues: ["I_1"]), "null"])
         enqueueNodes([board("PVT_1", issues: ["I_2", "I_3", "I_4", "I_5"])])
-        enqueueNodes([node("I_1"), node("I_2", assignees: ["other"]), node("I_3", status1: "Done", status2: "Done"),
-                      node("I_4", assignees: ["OCTO"]), "null"])
+        enqueueNodes([
+            Fixtures.projectIssueNode(number: 1), Fixtures.projectIssueNode(number: 2, assignees: ["other"]),
+            Fixtures.projectIssueNode(number: 3, status1: "Done", status2: "Done"),
+            Fixtures.projectIssueNode(number: 4, assignees: ["OCTO"]), "null",
+        ])
         let provider = makeProvider()
         let tasks = try await provider.openTasks()
         #expect(tasks.map(\.id.rawValue) == ["I_1", "I_4"])
@@ -61,7 +59,7 @@ extension GitHubTaskProviderReadTests {
     @Test func unassignedRespectsSelectionEvenWhenOpenInOtherProjects() async throws {
         startDiscovery()
         enqueueNodes([board("PVT_1", issues: ["I_1", "I_2"])])
-        enqueueNodes([node("I_1", status1: "Done"), node("I_2")])
+        enqueueNodes([Fixtures.projectIssueNode(number: 1, status1: "Done"), Fixtures.projectIssueNode(number: 2)])
         let tasks = try await makeProvider(selection: ["PVT_1"]).openTasks()
         #expect(tasks.map(\.id.rawValue) == ["I_2"])
         #expect(tasks.first?.statuses.map(\.subContainerID) == ["PVT_1"])
@@ -78,7 +76,7 @@ extension GitHubTaskProviderReadTests {
     @Test func recordChangesInsideOneSecondConflictBeforeAssignment() async throws {
         startDiscovery()
         enqueueNodes([board("PVT_1", issues: ["I_1"])])
-        enqueueNodes([node("I_1")])
+        enqueueNodes([Fixtures.projectIssueNode(number: 1)])
         let provider = makeProvider()
         let issue = try #require(try await provider.openTasks().first)
         transport.enqueueJSON("/graphql", Fixtures.issue(assignees: ["lea-m"]))
@@ -93,10 +91,53 @@ extension GitHubTaskProviderReadTests {
         #expect(transport.requests(to: "/repos/beispiel/app/issues/1/assignees").isEmpty)
     }
 
+    @Test(.timeLimit(.minutes(1))) func oldBoardReadCannotOverwriteConfirmedClaim() async throws {
+        startDiscovery()
+        enqueueNodes([board("PVT_1", issues: ["I_1"])])
+        enqueueNodes([Fixtures.projectIssueNode(number: 1)])
+        let provider = makeProvider()
+        let issue = try #require(try await provider.openTasks().first)
+
+        // Hold the final response of the old refresh while the user takes over the issue.
+        let gate = AsyncGate()
+        startDiscovery()
+        enqueueNodes([board("PVT_1", issues: ["I_1"])])
+        let old = #"{"data":{"nodes":[\#(Fixtures.projectIssueNode(number: 1))]}}"#
+        transport.enqueue("/graphql", .gatedJSON(gate, old))
+        let reading = Task { try await provider.openTasks() }
+        await gate.waitUntilEntered()
+        defer { Task { await gate.release() } }
+        transport.enqueueJSON("/graphql", Fixtures.issue(assignees: []))
+        transport.enqueueJSON("/repos/beispiel/app/issues/1/assignees", Fixtures.issuePatchOK)
+        transport.enqueueJSON("/graphql", Fixtures.issue(assignees: ["octo"]))
+        var edit = TaskEdit()
+        edit.assignees = .set(AssigneeChange(add: ["octo"]))
+        let claimed = try await provider.apply(edit, to: issue.id, expectedVersion: issue.version)
+        await gate.release()
+        let loaded = try await reading.value
+        #expect(loaded == [claimed])
+        #expect(makeProvider().cachedTasks == [claimed])
+    }
+
+    @Test func signOutForgetsInMemoryIssuesAndDiscoveredTeamBoards() async throws {
+        Fixtures.enqueueAssignedIssues(on: transport)
+        let provider = makeProvider()
+        _ = try await provider.openTasks()
+        #expect(provider.projects.contains { $0.id == "PVT_foreign" })
+        provider.forgetAccount()
+        cache.snapshot = nil
+        #expect(provider.cachedTasks.isEmpty && provider.projects.isEmpty)
+        #expect(provider.login == nil)
+        startDiscovery()
+        enqueueNodes([])
+        _ = try await provider.openTasks()
+        #expect(transport.requests.last?.bodyString.contains("PVT_foreign") == false)
+    }
+
     @Test func releaseClaimAndHandoverUpdateTheReadCache() async throws {
         startDiscovery()
         enqueueNodes([board("PVT_1", issues: ["I_1"])])
-        enqueueNodes([node("I_1")])
+        enqueueNodes([Fixtures.projectIssueNode(number: 1)])
         let provider = makeProvider()
         var issue = try #require(try await provider.openTasks().first)
         let path = "/repos/beispiel/app/issues/1/assignees"

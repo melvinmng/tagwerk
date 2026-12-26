@@ -624,12 +624,16 @@ final class AppEnvironment {
             // minutes. The reading runs on its own: the hooks of the next completion and "Rückgängig" do not wait for the network.
             Task { @MainActor in await projectProgress.refreshLoaded(containingTask: id) }
         }
+        taskList.onAssignmentChanged = { id in
+            Task { @MainActor in await projectProgress.refreshLoaded(containingTask: id) }
+        }
         // The waiting marks follow the task list (completing, deleting, handing over, complete loads). After the hooks above, so the
         // mark of a reopened task is back before the plan reads again.
         WaitingWiring.connect(store: waitingStore, taskList: taskList, defaultDays: { [settings] in settings.waitingDefaultDays })
         // An ended GitHub sign-in (expired or revoked) forgets the cached issues of that account.
-        taskList.onSignedOut = { source in
+        taskList.onSignedOut = { [weak self] source in
             if source == .github {
+                self?.gitHub.forgetAccount()
                 cache.clear()
                 catalogStore.clear()
                 projectProgress.clearGitHub()
@@ -788,6 +792,7 @@ final class AppEnvironment {
 
     /// Removes GitHub from the task list after signing out and forgets cached issues.
     func deactivateGitHub() async {
+        gitHub.forgetAccount()
         gitHubCache.clear()
         gitHubCatalogStore.clear()
         projectProgress.clearGitHub()

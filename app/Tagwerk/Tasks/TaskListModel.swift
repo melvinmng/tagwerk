@@ -152,6 +152,8 @@ final class TaskListModel {
     @ObservationIgnored var onHandedOverNotice: ((HandedOverNotice) -> Void)?
     /// Called after a written task left the user's lists (handed over to others), so planning can clean up.
     @ObservationIgnored var onHandedOver: ((TaskID) async -> Void)?
+    /// Reconcile boards after the task list has applied a confirmed assignee change.
+    @ObservationIgnored var onAssignmentChanged: ((TaskID) -> Void)?
     /// Called with the complete, live list of a source when its load finished (state `.loaded`; never for an offline cache, a failure,
     /// a missing access or a stale load). The waiting marks of tasks missing from it are detached.
     @ObservationIgnored var onSourceLoadedLive: ((TaskSource, [TaskItem]) -> Void)?
@@ -689,6 +691,9 @@ final class TaskListModel {
         var earlier = displayed
         if earlier == nil, wasCompleted { earlier = item; earlier?.isCompleted = true }
         logActivity(before: earlier, after: item)
+        if item.id.source == .github, displayed?.assignees != item.assignees {
+            onAssignmentChanged?(item.id)
+        }
         let previousCompletion = displayed?.isCompleted ?? (wasCompleted ? true : nil)
         if let previousCompletion, previousCompletion != item.isCompleted, let hook = onCompletionChanged {
             let completedHook = onCompletedItem, moment = now()
@@ -733,6 +738,7 @@ final class TaskListModel {
                 // The assistant reports a hand-over in its own text, so no capsule here.
                 await settle(updated, provider: provider, announce: false)
             }
+            if id.source == .github, item.assignees != updated.assignees { onAssignmentChanged?(id) }
             // Also when a repeating local task stays open with its next occurrence.
             if case .set(true) = edit.isCompleted, !item.isCompleted {
                 await onCompletedItem?(updated, now())
@@ -802,6 +808,7 @@ final class TaskListModel {
         } else {
             items.removeAll { $0.id == id }
         }
+        onAssignmentChanged?(id)
         return updated
     }
 

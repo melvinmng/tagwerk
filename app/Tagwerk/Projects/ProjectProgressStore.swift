@@ -185,7 +185,7 @@ final class ProjectProgressStore {
     /// The layout of the board of a project; `nil` while nothing is known of it.
     func layout(of reference: ProjectProgressReference) -> ProjectBoardLayout? { state(of: reference).load?.layout }
 
-    /// Loads the projects again that are shown and list the task `id`, after it was completed or reopened anywhere in the app (the task
+    /// Loads the projects again that are shown and list the task `id`, after completion, reopening or an assignment change (the task
     /// list, the editor, the plan, the search, the assistant functions, "Rückgängig"). A project that is open would otherwise show the
     /// old state of the card until it is read again, up to `maxAge` later. Only the projects of the source of the task that are loaded and
     /// list it are read (one request per GitHub project); the others stay as they are. A card that is being moved from the board is

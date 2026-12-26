@@ -23,6 +23,9 @@ public final class GitHubTaskProvider: TaskProvider {
     @ObservationIgnored private var backgroundSettles: [Task<Void, Never>] = []
     /// Full records of visible issues, keyed by issue node ID (all placements, unfiltered).
     private(set) var records: [String: GitHubIssueRecord] = [:]
+    /// A slow board read must not undo a newer load or confirmed assignment in the offline cache.
+    @ObservationIgnored private var currentRead: UUID?
+    @ObservationIgnored private var account = UUID()
 
     public init(api: GitHubAPI, tokens: TokenManager, cache: GitHubCache, catalogStore: GitHubCatalogStore? = nil,
                 selectedProjectIDs: @escaping @MainActor () -> Set<String>?, now: @escaping () -> Date = Date.init,
@@ -50,7 +53,23 @@ public final class GitHubTaskProvider: TaskProvider {
         GitHubMapping.defaultSelectedProjectIDs(projects: projects, visibleIssues: Array(records.values))
     }
 
+    /// The provider outlives a sign-in. Previously discovered shared boards
+    /// and in-memory issues must not seed the next account's project scope.
+    public func forgetAccount() {
+        account = UUID()
+        currentRead = nil
+        for task in backgroundSettles { task.cancel() }
+        backgroundSettles.removeAll()
+        records.removeAll()
+        projects = []
+        login = nil
+        offlineSince = nil
+        offlineReason = nil
+    }
+
     public func openTasks() async throws -> [TaskItem] {
+        let read = UUID()
+        currentRead = read
         do {
             // An unreadable keychain throws here and shows the cache below; only missing credentials sign out.
             guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
@@ -58,6 +77,7 @@ public final class GitHubTaskProvider: TaskProvider {
                                                          knownProjectIDs: Set(projects.map(\.id)))
             // Check credentials before committing fetched state in case the user signed out while the request ran.
             guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
+            guard currentRead == read else { return displayed() }
             let visible = result.issues.filter { GitHubMapping.isVisible($0, login: result.login) }
             login = result.login
             projects = result.projects
@@ -73,6 +93,7 @@ public final class GitHubTaskProvider: TaskProvider {
         } catch {
             // Any read failure except an ended sign-in shows the cache (design §9: "Offline / Fehler").
             let mapped = Self.taskError(error)
+            guard currentRead == read else { return displayed() }
             if mapped == .signedOut { throw mapped }
             guard let cached = cache.load() else {
                 throw mapped == .offline ? TaskWriteError.failed(String(localized: "Keine Verbindung zu GitHub.", bundle: .module)) : mapped
@@ -161,8 +182,10 @@ public final class GitHubTaskProvider: TaskProvider {
     }
 
     public func apply(_ edit: TaskEdit, to id: TaskID, expectedVersion: String?) async throws -> TaskItem {
+        let startedIn = account
         do {
             guard let current = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
+            guard startedIn == account else { throw CancellationError() }
             let currentItem = GitHubMapping.taskItem(current)
             if let expectedVersion, expectedVersion != currentItem.version {
                 records[current.issueID] = current
@@ -170,13 +193,18 @@ public final class GitHubTaskProvider: TaskProvider {
             }
             if case .set(let change) = edit.assignees {
                 // The own login decides below whether the issue stays remembered.
-                if login == nil { login = try await api.viewerProjects(maxPages: 1).login }
+                if login == nil {
+                    let viewer = try await api.viewerProjects(maxPages: 1).login
+                    guard startedIn == account else { throw CancellationError() }
+                    login = viewer
+                }
                 guard AssigneeRules.applying(change, to: current.assignees).count <= AssigneeRules.maximum else {
                     throw Self.tooManyAssignees
                 }
             }
             try await write(edit, to: current)
             guard let fresh = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
+            guard startedIn == account else { throw CancellationError() }
             if let login, !AssigneeRules.belongsInTaskList(fresh.assignees, viewer: login) {
                 // Handed over: the issue no longer belongs to the user's lists. Closed issues stay
                 // remembered as before, because completing and undoing build on the record.
@@ -513,6 +541,7 @@ public final class GitHubTaskProvider: TaskProvider {
     /// Keep a confirmed assignment across an immediate offline restart without
     /// pretending that the rest of the snapshot was fetched again.
     private func updateCachedAssignment(_ fresh: GitHubIssueRecord, viewer: String) {
+        currentRead = nil
         cache.update(issueID: fresh.issueID, with: GitHubMapping.isVisible(fresh, login: viewer) ? fresh : nil)
     }
 
