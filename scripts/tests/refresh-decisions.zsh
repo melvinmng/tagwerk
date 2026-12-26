@@ -45,10 +45,11 @@ check "dot in bundle is literal"          no  "$(is_tagwerk_profile "$team.orgXe
 
 # The installed app carries profiles in the app, its extensions, the embedded watch app and the watch app's extension.
 fake_app="$(mktemp -d)/Tagwerk.app"
-mkdir -p "$fake_app/PlugIns/TagwerkWidget.appex" "$fake_app/PlugIns/TagwerkShare.appex" \
+mkdir -p "$fake_app/PlugIns/TagwerkFocusMonitor.appex" "$fake_app/PlugIns/TagwerkWidget.appex" "$fake_app/PlugIns/TagwerkShare.appex" \
   "$fake_app/Watch/TagwerkWatch.app/PlugIns/TagwerkWatchWidget.appex"
 bundles=("${(@f)$(installed_profile_bundles "$fake_app")}")
-check "profile bundles: count"            5 "${#bundles}"
+check "profile bundles: count"            6 "${#bundles}"
+check "profile bundles: focus monitor listed" yes "$([[ "${bundles[(r)$fake_app/PlugIns/TagwerkFocusMonitor.appex]}" != "" ]] && print yes || print no)"
 check "profile bundles: app first"        "$fake_app" "${bundles[1]}"
 check "profile bundles: watch app listed" yes "$([[ "${bundles[(r)$fake_app/Watch/TagwerkWatch.app]}" == "$fake_app/Watch/TagwerkWatch.app" ]] && print yes || print no)"
 check "profile bundles: watch widget listed" yes "$([[ "${bundles[(r)$fake_app/Watch/TagwerkWatch.app/PlugIns/TagwerkWatchWidget.appex]}" != "" ]] && print yes || print no)"
@@ -150,6 +151,10 @@ check "missing session data" no "$(console_session_unlocked </dev/null && print 
 sign_log="$test_home/build.log"
 print -r -- 'error: Signing for "TagwerkWidget" requires a development team.' > "$sign_log"
 check "extension signing error detected"  yes "$(build_log_has_signing_error "$sign_log")"
+print -r -- 'error: TagwerkFocusMonitor needs a new profile for Family Controls.' > "$sign_log"
+check "focus monitor signing detected"    yes "$(build_log_has_signing_error "$sign_log")"
+print -r -- '/src/TagwerkFocusMonitor/FocusActivityMonitor.swift:10:2: error: cannot find type in scope' > "$sign_log"
+check "focus compile error ignored"       no "$(build_log_has_signing_error "$sign_log")"
 print -r -- 'error: Provisioning profile "x" doesn'"'"'t match the entitlements file'"'"'s value for the com.apple.security.application-groups entitlement.' > "$sign_log"
 check "application-groups error detected" yes "$(build_log_has_signing_error "$sign_log")"
 print -r -- 'error: Provisioning profile "iOS Team Provisioning Profile: org.example.tagwerk" is not available.' > "$sign_log"

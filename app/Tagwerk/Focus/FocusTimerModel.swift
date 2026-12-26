@@ -210,8 +210,9 @@ final class FocusTimerModel {
             if showsWhenRestored && session != nil { isPresented = true }
             showsWhenRestored = false
         }
-        if session != nil {
-            await syncOutputs()
+        if let session {
+            shield.sync(session.state, verifySchedules: true)
+            await syncOutputs(shieldPrepared: true)
             return
         }
         let open = store.openSessions().sorted { $0.start > $1.start }

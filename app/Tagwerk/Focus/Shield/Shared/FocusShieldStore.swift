@@ -85,7 +85,7 @@ struct FocusShieldStore {
             let state = try PropertyListDecoder().decode(FocusShieldState.self, from: Data(contentsOf: file))
             guard state.exceptions.count <= FocusShieldState.maximumExceptions else { throw CocoaError(.fileReadCorruptFile) }
             return state
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             return nil
         }
     }

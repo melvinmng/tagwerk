@@ -147,6 +147,28 @@ struct FocusShieldTests {
         #expect(try probe.store.read() == nil)
     }
 
+    @Test func foregroundVerifiesTheScheduleAndReleasesOnFailure() async throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let shield = probe.controller(clock)
+        let model = FocusTimerModel(store: FocusStore(context: container.mainContext), settings: { .init(rounds: 2) },
+                                    activity: FakeFocusActivity(), notifications: FakeFocusNotifications(),
+                                    now: { clock.now }, wakesAtPhaseEnd: false, shield: shield)
+        shield.setEnabled(true)
+        await shield.settle()
+        await model.start(task: nil, block: nil)
+        #expect(probe.blocked)
+        probe.fails = true
+        await model.restore()
+        #expect(!probe.blocked && shield.problem == .schedule)
+        #expect(try probe.store.read()?.plan == nil)
+        probe.fails = false
+        await model.restore()
+        #expect(probe.blocked && shield.problem == nil)
+        clock.advance(minutes: 25)
+        await model.restore()
+        #expect(!probe.blocked && probe.registered != nil)
+    }
+
     @Test func delayedRegistrationCannotRearmAfterStop() async {
         let shield = probe.controller(clock, delay: true)
         shield.sync(running)

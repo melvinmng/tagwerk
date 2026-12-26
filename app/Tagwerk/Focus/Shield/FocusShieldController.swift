@@ -109,7 +109,7 @@ final class FocusShieldController {
     }
 
     /// Always called before the timer awaits Live Activity or notification updates.
-    func sync(_ state: FocusTimerState?) {
+    func sync(_ state: FocusTimerState?, verifySchedules: Bool = false) {
         timer = state
         let first = !restored
         restored = true
@@ -136,7 +136,14 @@ final class FocusShieldController {
         guard !work.isEmpty else { schedule(nil); return }
         guard refreshTokens() else { return }
         if let plan, unchanged, !first {
-            _ = save(plan)
+            if verifySchedules {
+                // A foreground transition can follow a missed callback. Release
+                // immediately during a break and verify the end before reapplying.
+                if !plan.isWorking(at: date), !save(plan) { return }
+                schedule(plan)
+            } else {
+                _ = save(plan)
+            }
             return
         }
         let proposed = (unchanged ? plan : nil) ?? FocusShieldPlan(work: work)
