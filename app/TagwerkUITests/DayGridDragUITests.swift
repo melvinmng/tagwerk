@@ -244,26 +244,17 @@ final class DayGridDragUITests: UITestCase {
         XCTAssertTrue(appointment.label.contains("15:00–16:00"), appointment.label)
     }
 
+    /// Both hours are visible. A hittable hour label alone is insufficient because
+    /// the centre of its card can still lie inside the edge zone or behind the panel.
     func testBlockDraggedAfterWorkStaysInTheGrid() {
-        waitFor("Sprechstunde")
-        waitUntilScreenIsStable()
-        let end = onScreenElements(label: "18:00")
-        for _ in 0..<12 where onScreenElements(label: "18:00").isEmpty { dragPage(towardsTop: false, inUpperHalf: true) }
-        waitUntilScreenIsStable()
-        XCTAssertFalse(onScreenElements(label: "18:00").isEmpty, "The grid did not scroll to its end (before: \(end.map(\.frame)))")
-        let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde, ")).allElementsBoundByIndex
-            .first { $0.exists && $0.isHittable && self.windowFrame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
-        guard let entry else { return XCTFail("\"Sprechstunde\" (15:00–16:00) is not in sight at the end of the grid") }
-        let hourLine = onScreenElements(label: "18:00").first?.frame.midY ?? 0
+        prepareAppointment()
+        let hourLine = onScreen(.staticText, label: "18:00").frame.midY
+        let target = CGPoint(x: appointment.frame.midX, y: hourLine + 32)
+        XCTAssertLessThan(target.y, panel.frame.minY - 60)
+        moveAppointment(to: target, hold: 1)
 
-        // The entry follows the finger by the distance it moves: its middle (15:30) goes to the middle of the hour 18:00–19:00.
-        let start = entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let target = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: entry.frame.midX, dy: hourLine + 32))
-        start.press(forDuration: 1.0, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
-        waitUntilScreenIsStable()
-
-        assertGridStaysAtTheEnd("After dragging the entry")
-        let moved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde, ")).allElementsBoundByIndex.map(\.label)
-        XCTAssertTrue(moved.contains { startsAfterTheEndOfWork($0) }, "The entry did not move after the end of work: \(moved)")
+        let moved = onScreen(label: "Sprechstunde, 18:00–19:00.*", matching: true)
+        XCTAssertEqual(moved.frame.minY, hourLine, accuracy: 2)
+        XCTAssertEqual(onScreen(.staticText, label: "18:00").frame.midY, hourLine, accuracy: 1)
     }
 }
