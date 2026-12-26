@@ -206,7 +206,11 @@ struct PlanControlRow: View {
 
     var body: some View {
         let current = PlanHeaderText.isCurrent(scope: model.scope, anchor: model.anchor, today: model.today, range: model.range)
-        let separate = !current && (typeSize.isAccessibilitySize || (width > 0 && width < 360))
+        let isDay = model.scope == .day
+        // The extra 44-point control and gap must leave room for all three segment titles.
+        let narrow = width > 0 && width < (isDay ? 412 : 360)
+        let separate = !current && (typeSize.isAccessibilitySize || narrow)
+            || (isDay && width > 0 && width < 360)
         let layout = separate ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
             AdaptiveSegments(title: "Ansicht", selection: $model.scope, options: PlanScope.allCases, pinned: true) {
@@ -215,12 +219,30 @@ struct PlanControlRow: View {
             HStack(spacing: 8) {
                 if !current { PageTodayButton { model.showToday() }.fixedSize() }
                 if separate { Spacer(minLength: 0) }
+                if isDay { timelineToggle }
                 PageArrowCapsule(backLabel: PlanHeaderText.stepLabel(scope: model.scope, direction: -1),
                                  forwardLabel: PlanHeaderText.stepLabel(scope: model.scope, direction: 1)) { model.step($0.step) }
             }
         }
         .padding(.horizontal)
         .padding(.bottom, 6)
+    }
+
+    /// Keep the switch above both the 24-hour scroll view and the day list.
+    /// The two pages share the stored preference even across tab and date changes.
+    private var timelineToggle: some View {
+        Button {
+            model.showsHourGrid.toggle()
+        } label: {
+            Image(systemName: model.showsHourGrid ? "list.bullet" : "calendar.day.timeline.left")
+                .font(.body.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(model.showsHourGrid ? "Als Liste zeigen" : "Als Stundenraster zeigen")
+        .accessibilityShowsLargeContentViewer()
     }
 }
 

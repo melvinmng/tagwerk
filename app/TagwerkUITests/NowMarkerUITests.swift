@@ -33,6 +33,12 @@ final class NowMarkerUITests: UITestCase {
         dragPage(towardsTop: true)
         waitUntilScreenIsStable()
         _ = onScreen(.staticText, label: "23:00")
+        showDayListFromControls()
+        waitFor("Ablauf")
+        tapButton("Als Stundenraster zeigen")
+        waitFor("Jetzt, 23:59")
+        waitUntilScreenIsStable()
+        assertAtTop("Jetzt, 23:59")
     }
 
     func testDraggingTheRunningAppointmentDownKeepsTheDay() throws {
