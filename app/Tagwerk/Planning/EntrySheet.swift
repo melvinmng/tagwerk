@@ -209,7 +209,8 @@ struct EntrySheet: View {
         }
 
         Section {
-            ShareLink(item: CalendarAttachment(draft: timeDraft ?? EventDraft(event))) {
+            ShareLink(item: CalendarAttachment(draft: timeDraft ?? EventDraft(event)),
+                      preview: SharePreview(Text(verbatim: event.title), icon: Image(systemName: "calendar"))) {
                 Label("Termin teilen", systemImage: "square.and.arrow.up")
             }
             .disabled(timeDraft.map { $0.end <= $0.start } ?? false)
