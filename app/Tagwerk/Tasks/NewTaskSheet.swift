@@ -110,6 +110,8 @@ struct NewTaskSheet: View {
         if target == .jira {
             return jira != nil && jiraForm.ready && (notes.isEmpty || jiraForm.fields?.permits("description") == true)
                 && (!hasDue || jiraForm.fields?.permits("duedate") == true)
+                && (hasDue || jiraForm.fields?.requiredWithoutDefault.contains("duedate") != true)
+                && (!notes.isEmpty || jiraForm.fields?.requiredWithoutDefault.contains("description") != true)
         }
         // A GitHub issue needs a repository; a project is optional (#153).
         return target != .github || repository != nil

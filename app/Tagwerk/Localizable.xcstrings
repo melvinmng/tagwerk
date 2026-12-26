@@ -22724,6 +22724,16 @@
         }
       }
     },
+    "Gleichnamige Personen kannst du direkt in Jira zuweisen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign people with identical names directly in Jira."
+          }
+        }
+      }
+    },
     "Gleichwertig mit der Alternative mit %@.": {
       "localizations": {
         "en": {
@@ -24733,6 +24743,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Issues and projects"
+          }
+        }
+      }
+    },
+    "JJJJ-MM-TT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YYYY-MM-DD"
           }
         }
       }
@@ -29249,6 +29269,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter minutes"
+          }
+        }
+      }
+    },
+    "Mir zugewiesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assigned to me"
           }
         }
       }

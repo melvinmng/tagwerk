@@ -7,6 +7,8 @@ import TagwerkCore
 @Observable
 final class TaskEditorModel {
     var draft: TaskItem
+    private(set) var jiraAction: JiraTransition?
+    var jiraInputs: [String: String] = [:]
     private(set) var original: TaskItem
     /// Fresh state from the source after a version mismatch; drives the conflict banner.
     private(set) var conflict: TaskItem?
@@ -109,7 +111,20 @@ final class TaskEditorModel {
         }
     }
 
-    var hasChanges: Bool { !TaskEdit.diff(from: original, to: draft).isEmpty }
+    var hasChanges: Bool { jiraAction != nil || !TaskEdit.diff(from: original, to: draft).isEmpty }
+
+    var jiraInputsComplete: Bool {
+        guard let jiraAction else { return true }
+        return (try? JiraRequiredField.encode(jiraInputs, for: jiraAction.controls)) != nil
+    }
+
+    func chooseJiraAction(_ step: JiraTransition?) {
+        guard original.id.source == .jira, step?.supportsEditor != false else { return }
+        if jiraAction != step { jiraInputs.removeAll() }
+        jiraAction = step
+        draft.statuses = original.statuses
+        if let step, !draft.statuses.isEmpty { draft.statuses[0].current = step.label }
+    }
 
     func isVisible(_ field: TaskField) -> Bool {
         original.editableFields.contains(field)
@@ -244,7 +259,7 @@ final class TaskEditorModel {
 
     /// "Trotzdem sichern": writes only the user's own changes, ignoring the newer version.
     func saveAnyway() async -> Bool {
-        await write(expectedVersion: nil)
+        await write(expectedVersion: original.id.source == .jira ? conflict?.version ?? original.version : nil)
     }
 
     /// "Neu laden": discards the user's changes and shows the current state of the source.
@@ -254,6 +269,8 @@ final class TaskEditorModel {
             original = current
             draft = current
             targetProjects = Set(current.subContainers.map(\.id))
+            jiraAction = nil
+            jiraInputs.removeAll()
             conflict = nil
             errorMessage = nil
         } catch {
@@ -273,7 +290,11 @@ final class TaskEditorModel {
             reminderFailureAfterSave = saved != nil
             if let saved {
                 original = saved
-                draft.version = saved.version
+                if saved.id.source == .jira {
+                    jiraAction = nil
+                    jiraInputs.removeAll()
+                    draft = saved
+                } else { draft.version = saved.version }
             }
             errorMessage = String(localized: "Die Aufgabe ist gesichert, die Erinnerungen nicht: \(TaskListModel.message(for: error))")
             return false
@@ -282,6 +303,11 @@ final class TaskEditorModel {
 
     private func write(expectedVersion: String?) async -> Bool {
         var edit = TaskEdit.diff(from: original, to: draft)
+        if let action = jiraAction, let row = original.statuses.first {
+            edit.statusChanges[row.subContainerID] = action.label
+            edit.transitionID = action.id
+            edit.transitionFields = jiraInputs
+        }
         guard !edit.isEmpty else { return saveReminders() }
         let allProjects = Set(original.subContainers.map(\.id))
         if !targetProjects.isEmpty, targetProjects != allProjects { edit.targetSubContainerIDs = targetProjects }

@@ -157,6 +157,8 @@ public struct TaskDraft: Sendable, Hashable {
     public var parentKey: String?
     public var priorityID: String?
     public var labels: [String] = []
+    /// Values requested by the source’s current creation form, keyed by field ID.
+    public var creationFields: [String: String] = [:]
 
     public init(title: String, notes: String? = nil, due: DueDate? = nil, priority: Priority? = nil,
                 estimateMinutes: Int? = nil, containerID: String? = nil, subContainerIDs: [String] = [],

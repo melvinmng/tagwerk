@@ -253,13 +253,16 @@ final class JiraAPI {
     }
 
     func assignable(project: String, issue: String?, query: String) async throws -> [JiraChoice] {
-        var params = [URLQueryItem(name: "project", value: project), URLQueryItem(name: "maxResults", value: "100")]
+        var params = [URLQueryItem(name: "maxResults", value: "100")]
         if let issue { params.append(.init(name: "issueKey", value: issue)) }
+        else { params.append(.init(name: "project", value: project)) }
         if !query.isEmpty { params.append(.init(name: "query", value: query)) }
         let result = try await request("rest/api/3/user/assignable/search", query: params)
         guard let users = result.values else { throw JiraFailure.invalidResponse }
+        var seen = Set<String>()
         return users.compactMap { user in
-            guard let id = user["accountId"].text, let name = user["displayName"].text, user["active"].flag != false else { return nil }
+            guard let id = user["accountId"].text, !id.isEmpty, let name = user["displayName"].text,
+                  user["active"].flag != false, seen.insert(id).inserted else { return nil }
             return JiraChoice(id: id, name: name)
         }
     }

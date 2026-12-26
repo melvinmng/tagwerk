@@ -25,7 +25,9 @@ struct JiraEditorFields: View {
                             required: record.fields.required["assignee"] != nil)
         } else {
             LabeledContent("Zugewiesen an") {
-                Text(verbatim: person.wrappedValue?.name ?? String(localized: "Niemand")).foregroundStyle(.secondaryText)
+                let cached = source.offlineSince != nil && source.isListed(model.original)
+                let fallback = cached ? String(localized: "Mir zugewiesen") : String(localized: "Niemand")
+                Text(verbatim: person.wrappedValue?.name ?? fallback).foregroundStyle(.secondaryText)
             }
         }
         if model.isVisible(.parent) { JiraParentRow(key: $model.draft.parentKey) }
@@ -75,30 +77,36 @@ struct JiraWorkflowSection: View {
     @Bindable var model: TaskEditorModel
 
     var body: some View {
-        if let row = model.original.statuses.first, let current = row.current {
+        if let current = model.original.statuses.first?.current {
+            let record = source.record(for: model.original.id)
+            let permitted = record?.permissions?.contains("TRANSITION_ISSUES") == true
+            let steps = record?.transitions.filter(\.supportsEditor) ?? []
             Section {
-                if row.isWritable && !row.options.isEmpty {
+                if permitted && !steps.isEmpty {
                     Picker("Status", selection: Binding(
-                        get: { model.draft.statuses.first?.current ?? current },
-                        set: { value in
-                            if value == current { model.draft.statuses = model.original.statuses }
-                            else { model.setStatus(value, in: row.subContainerID) }
-                        })) {
-                            Text(verbatim: current).tag(current)
-                            ForEach(row.options.filter { $0 != current }, id: \.self) { status in Text(verbatim: status).tag(status) }
+                        get: { model.jiraAction?.id },
+                        set: { id in model.chooseJiraAction(steps.first { $0.id == id }) }
+                    )) {
+                        Text(verbatim: current).tag(String?.none)
+                        ForEach(steps) { step in
+                            let label = step.label == current ? "\(step.name) · \(current)" : step.label
+                            Text(verbatim: label).tag(Optional(step.id))
                         }
-                        .accessibilityIdentifier("jira.workflow")
+                    }
+                    .accessibilityIdentifier("jira.workflow")
+                    if let step = model.jiraAction {
+                        JiraRequiredControls(fields: step.controls, inputs: $model.jiraInputs)
+                    }
                 } else {
                     LabeledContent("Status") { Text(verbatim: current) }
                 }
             } footer: {
-                let record = source.record(for: model.original.id)
-                let withForm = record?.transitions.filter(\.needsForm).map(\.label) ?? []
+                let external = record?.transitions.filter { !$0.supportsEditor }.map(\.label) ?? []
                 if record?.permissions?.contains("TRANSITION_ISSUES") == false {
                     Text("Dir fehlt die Berechtigung für Statuswechsel in diesem Projekt.").foregroundStyle(.secondaryText)
-                } else if !withForm.isEmpty {
-                    Text("Weitere Angaben in Jira erforderlich für \(withForm.joined(separator: ", ")).").foregroundStyle(.secondaryText)
-                } else if !row.isWritable || row.options.isEmpty {
+                } else if !external.isEmpty {
+                    Text("Weitere Angaben in Jira erforderlich für \(external.joined(separator: ", ")).").foregroundStyle(.secondaryText)
+                } else if steps.isEmpty && permitted {
                     Text(JiraFailure.noTransition.message).foregroundStyle(.secondaryText)
                 }
             }

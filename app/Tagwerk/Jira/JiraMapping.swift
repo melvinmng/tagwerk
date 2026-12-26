@@ -44,6 +44,7 @@ struct JiraFields: Codable, Equatable, Sendable {
     var priorities: [JiraChoice] = []
     var explicitPriorities = false
     var requiredWithoutDefault = Set<String>()
+    var additional: [JiraRequiredField] = []
 
     init(_ values: [String: JiraJSON]) {
         for (key, meta) in values {
@@ -53,6 +54,7 @@ struct JiraFields: Codable, Equatable, Sendable {
                 if meta["hasDefaultValue"].flag != true { requiredWithoutDefault.insert(key) }
             }
         }
+        additional = values.compactMap { JiraRequiredField(id: $0.key, field: $0.value) }.sorted { $0.id < $1.id }
         if let choices = values["priority"]?["allowedValues"].values {
             explicitPriorities = true
             priorities = choices.compactMap(JiraAPI.choice)
@@ -65,7 +67,7 @@ struct JiraFields: Codable, Equatable, Sendable {
     var unsupported: [String] {
         let supported: Set<String> = ["summary", "description", "duedate", "priority", "labels", "timetracking",
                                       "assignee", "project", "issuetype", "parent"]
-        return requiredWithoutDefault.subtracting(supported).compactMap { required[$0] }.sorted()
+        return requiredWithoutDefault.subtracting(supported).subtracting(additional.map(\.id)).compactMap { required[$0] }.sorted()
     }
 
     func validate(_ changes: [String: JiraJSON], creating: Bool) throws {
@@ -88,6 +90,8 @@ struct JiraTransition: Codable, Equatable, Sendable, Identifiable {
     let status: String
     let done: Bool
     let needsForm: Bool
+    let controls: [JiraRequiredField]
+    let supportsEditor: Bool
     var label: String
 
     static func available(_ rows: [JiraJSON], expanded: Bool) -> [Self] {
@@ -100,9 +104,12 @@ struct JiraTransition: Codable, Equatable, Sendable, Identifiable {
             let fields = row["fields"].fields
             let needsForm = (row["hasScreen"].flag == true && (!expanded || fields == nil)) ||
                 (fields?.values.contains { $0["required"].flag == true && $0["hasDefaultValue"].flag != true } == true)
+            let meta = JiraFields(fields ?? [:])
+            let supported = !needsForm || (expanded && fields != nil && !meta.additional.isEmpty &&
+                Set(meta.additional.map(\.id)) == meta.requiredWithoutDefault)
             let name = row["name"].text ?? status
             return JiraTransition(id: id, name: name, target: target, status: status, done: category == "done",
-                                  needsForm: needsForm, label: status)
+                                  needsForm: needsForm, controls: meta.additional, supportsEditor: supported, label: status)
         }
         // Different actions can have the same target. Never pick an arbitrary resolution or workflow branch.
         let counts = Dictionary(grouping: results, by: \.status)
@@ -113,10 +120,10 @@ struct JiraTransition: Codable, Equatable, Sendable, Identifiable {
         return results
     }
 
-    static func unique(_ matches: [Self]) throws -> Self {
+    static func unique(_ matches: [Self], usingEditor: Bool = false) throws -> Self {
         guard !matches.isEmpty else { throw JiraFailure.noTransition }
         guard matches.count == 1, let transition = matches.first else { throw JiraFailure.multipleTransitions }
-        guard !transition.needsForm else { throw JiraFailure.transitionForm }
+        guard !transition.needsForm || (usingEditor && transition.supportsEditor) else { throw JiraFailure.transitionForm }
         return transition
     }
 }

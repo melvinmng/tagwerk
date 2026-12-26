@@ -119,6 +119,82 @@ struct JiraWorkflowTests {
         #expect(throws: JiraFailure.required(["Kunde"])) { try meta.validate(["customfield_298": .null], creating: false) }
     }
 
+    @Test func requiredResolutionUsesTheSelectedIDAndOnlyTheTransitionEndpoint() async throws {
+        let source = DemoJira.provider(transport: network)
+        let items = try await source.openTasks()
+        let before = try #require(items.first)
+        let action = try #require(DemoJira.Service.actions(done: false).values?.first)
+        let resolution: JiraJSON = .object([
+            "name": .string("Abschlussgrund"), "required": .bool(true), "operations": .array([.string("set")]),
+            "schema": .object(["type": .string("resolution")]),
+            "allowedValues": .array([
+                .object(["id": .string("1"), "name": .string("Erledigt")]),
+                .object(["id": .string("2"), "name": .string("Duplikat")])
+            ])
+        ])
+        let fields = JiraJSON.object(["resolution": resolution])
+        let expanded = action.replacing("hasScreen", with: .bool(true)).replacing("fields", with: fields)
+        let response = JiraJSON.object(["transitions": .array([expanded])])
+        try await network.respond("/transitions", response)
+        try await network.respond("/transitions", response)
+        let editor = TaskEditorModel(item: before, provider: source)
+        await editor.prepareJira()
+        let step = try #require(source.record(for: before.id)?.transitions.first)
+        #expect(step.needsForm && step.supportsEditor)
+        #expect(!editor.original.canToggleCompletion)
+        editor.chooseJiraAction(step)
+        #expect(!editor.jiraInputsComplete)
+        editor.jiraInputs["resolution"] = "2"
+        #expect(editor.jiraInputsComplete)
+        editor.chooseJiraAction(nil)
+        #expect(editor.jiraInputs.isEmpty && !editor.hasChanges)
+        editor.chooseJiraAction(step)
+        editor.jiraInputs["resolution"] = "1"
+        #expect(await editor.save())
+        #expect(editor.saved?.isCompleted == true)
+        let actions = await network.writes()
+        #expect(actions.count == 1)
+        let request = try #require(actions.first)
+        #expect(request.path.hasSuffix("/transitions") && request.method == "POST")
+        #expect(request.body["fields"]["resolution"]["id"].text == "1")
+        #expect(request.body["transition"]["id"].text == "21")
+    }
+
+    @Test func requiredCustomFieldsRejectStaleChoicesAndNeverPassThroughRawJSON() throws {
+        func required(_ type: String, _ custom: String, _ name: String) -> JiraJSON {
+            .object(["required": .bool(true), "operations": .array([.string("set")]), "name": .string(name),
+                     "schema": .object(["type": .string(type), "custom": .string("example:" + custom)])])
+        }
+        let choice = required("option", "select", "Bereich").replacing("allowedValues", with: .array([
+            .object(["id": .string("9"), "value": .string("Nord")])
+        ]))
+        var fields = DemoJira.Service.metadata
+        fields["customfield_10"] = choice
+        fields["customfield_11"] = required("number", "float", "Wert")
+        fields["customfield_12"] = required("string", "textarea", "Erläuterung")
+        fields["customfield_13"] = required("date", "datepicker", "Stichtag")
+        let meta = JiraFields(fields)
+        #expect(meta.unsupported.isEmpty)
+        let record = try JiraRecord(DemoJira.Service.issue(), site: site)
+        let type = try #require(JiraAPI.choice(DemoJira.Service.type))
+        var draft = TaskDraft(title: "Bericht", containerID: record.project.id)
+        draft.creationFields = ["customfield_10": "9", "customfield_11": "2,5", "customfield_12": "Absatz\nText",
+                                "customfield_13": "2027-01-19"]
+        let values = try JiraWrite.create(draft, project: record.project, type: type, meta: meta, account: DemoJira.account, priorities: [])
+        #expect(values["customfield_10"]?["id"].text == "9")
+        #expect(values["customfield_11"] == .decimal(2.5))
+        #expect(JiraDocument.plainText(values["customfield_12"] ?? .null) == "Absatz\nText")
+        #expect(values["customfield_13"] == .string("2027-01-19"))
+        draft.creationFields["assignee"] = "other"
+        #expect(throws: JiraFailure.changed) { try JiraRequiredField.encode(draft.creationFields, for: meta.additional) }
+        draft.creationFields["assignee"] = nil
+        draft.creationFields["customfield_10"] = "99"
+        #expect(throws: JiraFailure.changed) { try JiraRequiredField.encode(draft.creationFields, for: meta.additional) }
+        draft.creationFields["customfield_10"] = "9"
+        draft.creationFields["customfield_11"] = "NaN"
+        #expect(throws: JiraFailure.invalidInput) { try JiraRequiredField.encode(draft.creationFields, for: meta.additional) }
+    }
+
     @Test func priorityRankNeverOverwritesAnAmbiguousNativePriority() throws {
         let scale = (0..<8).map { JiraChoice(id: String($0), name: "Stufe \($0)") }
         #expect(JiraRecord.rank("0", in: scale) == .p1)

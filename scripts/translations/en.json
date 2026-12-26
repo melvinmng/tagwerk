@@ -4928,5 +4928,8 @@
   "Bei der Übergabe werden %lld zukünftige Zeitblöcke entfernt.": "Handing over this work item removes %lld future time blocks.",
   "Zuweisen an %@": "Assign to %@",
   "Jira-Änderungen und weitere geschützte Vorschläge bestätigst du einzeln.": "Confirm Jira changes and other protected proposals individually.",
-  "Priorität: %@": "Priority: %@"
+  "Priorität: %@": "Priority: %@",
+  "JJJJ-MM-TT": "YYYY-MM-DD",
+  "Gleichnamige Personen kannst du direkt in Jira zuweisen.": "Assign people with identical names directly in Jira.",
+  "Mir zugewiesen": "Assigned to me"
 }

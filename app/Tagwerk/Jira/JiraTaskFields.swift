@@ -50,8 +50,13 @@ private struct JiraAssignees: View {
                 if !text.isEmpty { try await Task.sleep(for: .milliseconds(350)) }
                 let results = try await source.api.assignable(project: project.key ?? project.number, issue: issue, query: text)
                 try Task.checkCancellation()
-                choices = results
-                if results.isEmpty { errorText = String(localized: "Keine zuweisbaren Personen gefunden.") }
+                let names = Dictionary(grouping: results, by: { $0.name.lowercased() })
+                choices = results.filter { names[$0.name.lowercased()]?.count == 1 }
+                if choices.count != results.count {
+                    errorText = String(localized: "Gleichnamige Personen kannst du direkt in Jira zuweisen.")
+                } else if results.isEmpty {
+                    errorText = String(localized: "Keine zuweisbaren Personen gefunden.")
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 errorText = TaskListModel.message(for: error)
@@ -117,19 +122,28 @@ final class JiraCreationModel {
     var estimate: Int?
     var parent: String?
     var labels = ""
+    var inputs: [String: String] = [:]
     var errorText: String?
     var loading = false
     private var revision = 0
 
     var ready: Bool {
         guard let fields, fields.permits("summary"), fields.unsupported.isEmpty, let type else { return false }
-        if type.isSubtask && parent == nil { return false }
-        return !loading
+        if (type.isSubtask || fields.requiredWithoutDefault.contains("parent")), parent == nil { return false }
+        if fields.requiredWithoutDefault.contains("priority") && priorityID == nil { return false }
+        if fields.requiredWithoutDefault.contains("timetracking") && estimate == nil { return false }
+        if fields.requiredWithoutDefault.contains("assignee") && person == nil { return false }
+        if fields.requiredWithoutDefault.contains("labels") && labels.trimmingCharacters(in: .whitespaces).isEmpty { return false }
+        return !loading && (try? JiraRequiredField.encode(inputs, for: fields.additional)) != nil
     }
 
     func select(_ project: JiraScope?, in source: JiraTaskProvider) async {
         revision += 1
         let request = revision
+        if self.project?.id != project?.id {
+            parent = nil
+            inputs.removeAll()
+        }
         self.project = project
         type = nil
         types = []
@@ -157,6 +171,7 @@ final class JiraCreationModel {
         revision += 1
         let request = revision
         self.type = type
+        inputs.removeAll()
         fields = nil
         priorityID = nil
         person = nil
@@ -179,6 +194,7 @@ final class JiraCreationModel {
     func configure(_ draft: inout TaskDraft) {
         draft.containerID = project?.id
         draft.issueTypeID = type?.id
+        draft.creationFields = inputs
         draft.priority = nil
         draft.priorityID = priorityID
         if fields?.permits("assignee") == true { draft.assignees = person.map { [$0.id] } ?? [] }
@@ -226,6 +242,7 @@ struct JiraCreationFields: View {
                         TextField(form: "Labels (kommagetrennt)", text: $form.labels).textInputAutocapitalization(.never)
                     }
                     if meta.permits("timetracking") { EstimateField(minutes: $form.estimate) }
+                    JiraRequiredControls(fields: meta.additional, inputs: $form.inputs)
                 }
             }
             if form.loading { ProgressView() }

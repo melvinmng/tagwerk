@@ -5,6 +5,7 @@ import TagwerkCore
 struct JiraWrite {
     var fields: [String: JiraJSON] = [:]
     var transition: JiraTransition?
+    var transitionFields: [String: JiraJSON] = [:]
 
     static func edit(_ edit: TaskEdit, current: JiraRecord, site: JiraSite, priorities: [JiraChoice]) throws -> Self {
         var result = Self()
@@ -55,6 +56,12 @@ struct JiraWrite {
             result.fields["assignee"] = try assignee(assignees)
         }
         try current.fields.validate(result.fields, creating: false)
+        if edit.transitionID == nil && !edit.transitionFields.isEmpty { throw JiraFailure.invalidInput }
+        if let transitionID = edit.transitionID {
+            guard !edit.statusChanges.isEmpty, current.transitions.contains(where: { $0.id == transitionID }) else {
+                throw JiraFailure.changed
+            }
+        }
         if !edit.statusChanges.isEmpty || !edit.isCompleted.isUnchanged {
             guard current.permissions?.contains("TRANSITION_ISSUES") != false else { throw JiraFailure.access }
             var matches = current.transitions
@@ -64,11 +71,17 @@ struct JiraWrite {
                 }
                 matches = matches.filter { $0.label == label }
             }
+            if let transitionID = edit.transitionID {
+                matches = matches.filter { $0.id == transitionID }
+                guard !matches.isEmpty else { throw JiraFailure.changed }
+            }
             if case .set(let done) = edit.isCompleted {
                 if done == current.done && edit.statusChanges.isEmpty { return result }
                 matches = matches.filter { $0.done == done }
             }
-            result.transition = try JiraTransition.unique(matches)
+            let action = try JiraTransition.unique(matches, usingEditor: edit.transitionID != nil)
+            result.transitionFields = try JiraRequiredField.encode(edit.transitionFields, for: action.controls)
+            result.transition = action
         }
         return result
     }
@@ -94,6 +107,9 @@ struct JiraWrite {
         }
         if let people = draft.assignees { values["assignee"] = try assignee(people) }
         else if meta.permits("assignee") { values["assignee"] = try assignee([account.accountID]) }
+        let extra = try JiraRequiredField.encode(draft.creationFields, for: meta.additional)
+        guard Set(extra.keys).isDisjoint(with: values.keys) else { throw JiraFailure.invalidInput }
+        values.merge(extra) { existing, _ in existing }
         try meta.validate(values, creating: true)
         return values
     }

@@ -304,8 +304,9 @@ final class JiraTaskProvider: TaskProvider {
                     guard refreshed.statusID == before.statusID, refreshed.transitions.contains(transition),
                           refreshed.permissions?.contains("TRANSITION_ISSUES") == true else { throw JiraFailure.changed }
                 }
-                _ = try await api.request(path + "/transitions", method: "POST",
-                                          body: .object(["transition": .object(["id": .string(transition.id)])]), write: true)
+                var body: [String: JiraJSON] = ["transition": .object(["id": .string(transition.id)])]
+                if !plan.transitionFields.isEmpty { body["fields"] = .object(plan.transitionFields) }
+                _ = try await api.request(path + "/transitions", method: "POST", body: .object(body), write: true)
             } catch where !plan.fields.isEmpty {
                 throw JiraFailure.partialWrite
             }

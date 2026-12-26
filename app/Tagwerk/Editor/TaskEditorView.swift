@@ -323,7 +323,8 @@ struct TaskEditorView: View {
                             Task { await finish(model.save()) }
                         }
                     }
-                    .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(isReadOnly || model.isSaving || model.isPostingComment || !model.jiraInputsComplete ||
+                              model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }

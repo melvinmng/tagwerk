@@ -32,6 +32,9 @@ public struct TaskEdit: Sendable, Equatable {
     /// New stage per sub-container ID (GitHub: Project ID to option name). Independent of
     /// `targetSubContainerIDs`, because a status is always set per sub-container.
     public var statusChanges: [String: String] = [:]
+    /// Additional inputs for a specific workflow action. The provider revalidates the action before writing.
+    public var transitionID: String?
+    public var transitionFields: [String: String] = [:]
 
     public init() {}
 
@@ -39,6 +42,7 @@ public struct TaskEdit: Sendable, Equatable {
         title.isUnchanged && notes.isUnchanged && due.isUnchanged && priority.isUnchanged
             && priorityID.isUnchanged && parentKey.isUnchanged && estimateMinutes.isUnchanged && containerID.isUnchanged && isCompleted.isUnchanged
             && labels.isUnchanged && recurrence.isUnchanged && assignees.isUnchanged && statusChanges.isEmpty
+            && transitionID == nil && transitionFields.isEmpty
     }
 
     /// Builds an edit that sets exactly the fields in which `edited` differs from `original`.
