@@ -85,7 +85,8 @@ struct JiraAuthenticationTests {
             try await network.respond("/myself", DemoJira.Service.person.replacing("accountId", with: .string(id)))
             await source.start(in: tasks)
             let provider = try #require(source.provider)
-            let persisted = try #require(store.load())
+            let stored = try store.load()
+            let persisted = try #require(stored)
             #expect(provider.account.accountID == id && persisted.account == provider.account)
             #expect(provider.account.namespace == JiraAccount.namespace(cloud: DemoJira.site.id, accountID: id))
             if id == "another-user" {

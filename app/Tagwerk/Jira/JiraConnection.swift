@@ -8,14 +8,23 @@ import UIKit
 private final class JiraBrowser: NSObject, ASWebAuthenticationPresentationContextProviding {
     private var session: ASWebAuthenticationSession?
     private var continuation: CheckedContinuation<URL, Error>?
-    private var window: UIWindow?
+    private let window: UIWindow
 
-    func open(_ url: URL) async throws -> URL {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow), session == nil else {
-            throw JiraFailure.denied
-        }
+    private init(window: UIWindow) {
         self.window = window
+        super.init()
+    }
+
+    static func open(_ url: URL) async throws -> URL {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows = scenes.filter { $0.activationState == .foregroundActive }.compactMap(\.keyWindow)
+        guard let window = windows.first else { throw JiraFailure.denied }
+        return try await JiraBrowser(window: window).present(url)
+    }
+
+    private func present(_ url: URL) async throws -> URL {
+        // The system holds its presentation provider weakly. Keep it alive for this attempt only.
+        defer { session = nil }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 self.continuation = continuation
@@ -39,14 +48,12 @@ private final class JiraBrowser: NSObject, ASWebAuthenticationPresentationContex
     private func finish(_ url: URL?) {
         guard let continuation else { return }
         self.continuation = nil
-        session = nil
-        window = nil
         if let url { continuation.resume(returning: url) }
         else { continuation.resume(throwing: CancellationError()) }
     }
 
     nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        MainActor.assumeIsolated { window ?? ASPresentationAnchor() }
+        MainActor.assumeIsolated { window }
     }
 }
 
@@ -87,7 +94,7 @@ final class JiraConnection {
          transport: any JiraTransport = JiraHTTPS(), origin: String? = nil,
          cacheDirectory: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
          authorize: (@MainActor (URL) async throws -> URL)? = nil) {
-        self.authorize = authorize ?? JiraBrowser().open
+        self.authorize = authorize ?? JiraBrowser.open
         self.cacheDirectory = cacheDirectory
         self.settings = settings
         self.store = store
