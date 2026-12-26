@@ -30,6 +30,7 @@ final class FocusShieldController {
     @ObservationIgnored private var registration: Task<Void, Never>?
     @ObservationIgnored private var request: Task<Void, Never>?
     @ObservationIgnored private var observations: Set<AnyCancellable> = []
+    @ObservationIgnored private var tokenExpiryObservation: NotificationCenter.ObservationToken?
     @ObservationIgnored private var hasVerifiedAccess = false
     @ObservationIgnored private var restored = false
 
@@ -49,9 +50,11 @@ final class FocusShieldController {
             // The publisher fires before the property changes.
             Task { @MainActor in controller?.checkRevocation() }
         }.store(in: &controller.observations)
-        NotificationCenter.default.publisher(for: ManagedSettingsStore.TokenExpiryMessage.name).sink { [weak controller] _ in
-            Task { @MainActor in controller?.refreshExceptions() }
-        }.store(in: &controller.observations)
+        controller.tokenExpiryObservation = NotificationCenter.default.addObserver(
+            of: ManagedSettingsStore.self, for: .tokensDidExpire
+        ) { [weak controller] _ in
+            await controller?.refreshExceptions()
+        }
         return controller
     }
 
