@@ -59,9 +59,12 @@ final class EventReminderUITests: UITestCase {
     func testEventRowOpensThePageAndStoresAChoice() throws {
         openSprechstunde()
         XCTAssertEqual(rowValue, "Keine", "A new appointment should show no reminder")
-        let start = app.datePickers["Beginn"].firstMatch
-        let end = app.datePickers["Ende"].firstMatch
-        XCTAssertTrue(start.exists && end.exists)
+        // The native picker and its visible label are siblings in the same form cell.
+        let start = app.cells.containing(.staticText, identifier: "Beginn").firstMatch.datePickers.firstMatch
+        let end = app.cells.containing(.staticText, identifier: "Ende").firstMatch.datePickers.firstMatch
+        guard start.exists, end.exists else { return XCTFail("Missing start or end picker in the event sheet") }
+        XCTAssertTrue((start.buttons.firstMatch.value as? String ?? "").contains("15:00"), "Wrong start for Sprechstunde")
+        XCTAssertTrue((end.buttons.firstMatch.value as? String ?? "").contains("16:00"), "Wrong end for Sprechstunde")
         XCTAssertLessThanOrEqual(start.frame.maxY, end.frame.minY)
         try Self.exportLayout(app, screen: "Planen › Termindetails")
         reminderRow.tap()
