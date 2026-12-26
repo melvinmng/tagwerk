@@ -28,6 +28,7 @@ final class AppSettings {
     var setupCompleted: Bool = false
     /// `nil` means the default project selection (projects with assigned open issues).
     var selectedProjectIDs: [String]? = nil
+    /// Original storage name retained for migration. Unprefixed keys are GitHub logins, Jira keys are site-scoped.
     var gitHubContactLinksData: Data? = nil
     /// JSON of `WeekSchedule`; `nil` means the standard week (Mon–Fri 09:00–18:00).
     var weekScheduleData: Data? = nil

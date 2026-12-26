@@ -2,14 +2,22 @@
 
 Der Dienst übernimmt den Teil von [Atlassian OAuth 2.0 mit Benutzerzustimmung](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/), für den Atlassian ein Client-Secret verlangt. Er verarbeitet die Anmeldung und die Token-Erneuerung. Die App ruft Vorgänge und Projektdaten direkt über `api.atlassian.com` ab. Verwende für eine verteilte App eine gemeinsame Anwendungsregistrierung gemäß [Atlassians Vorgaben für Cloud-Apps](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/).
 
+## Anmeldung auf dem iPhone
+
+Ist ein Dienst voreingestellt, tippe unter **Einstellungen → Remote · Jira** auf **Mit Jira anmelden**. Andernfalls wähle **Jira-Anmeldung einrichten**, gib die HTTPS-Adresse deines vertrauenswürdigen Betreibers ein und tippe auf **Dienst prüfen**. Kontrolliere Host und Rechte. Eine erfolgreiche technische Prüfung bestätigt keine Vertrauenswürdigkeit. Bestätige die Auswahl und melde dich im Systembrowser bei Atlassian an. Wähle bei Bedarf deine Jira-Instanz aus.
+
+Die App hält die Sitzung und den zugehörigen Dienst im gerätegebundenen Schlüsselbund. Sie erneuert abgelaufene Zugriffstokens. Nach einem Neustart des iPhones entsperre es einmal. Bei einer Netzstörung überprüfe zuerst die Erreichbarkeit des Dienstes. Abmelden, ein widerrufener oder abgelaufener Zugriff oder ein bewusster Dienstwechsel erfordern eine neue Anmeldung. Eine geänderte Standardadresse in einer neuen App-Version bekommt keine alten Tokens.
+
 ## Einmalige Einrichtung durch den Betreiber
 
+Die Vorlage ist für den Betreiber einer Installation bestimmt. Eine Organisation betreibt eine gemeinsame Integration für ihre Benutzer. Die persönliche Anmeldung aller Nutzer erfolgt bei Atlassian. Verlange weder API-Tokens noch eigene OAuth-Registrierungen von einzelnen App-Nutzern. Die ZIP-Datei enthält keine produktiven Adressen, Schlüssel oder Konten. Alle Befehle setzen das entpackte Verzeichnis als Arbeitsordner voraus.
+
 1. Reserviere einen eigenen HTTPS-Host mit gültigem Zertifikat auf Port 443. `login.example.org` ist hier ein Platzhalter. Verwende keine weiteren Anwendungen unter diesem Host. Bei einem privaten Netz müssen Browser und App den Host auf dem iPhone auch für spätere Sitzungserneuerungen erreichen können.
-2. Prüfe zuerst in der [Atlassian Developer Console](https://developer.atlassian.com/console/myapps/), ob eine OAuth-2.0-Integration für Tagwerk existiert. Verwende die bestehende Registrierung, wenn sie zu diesem Dienst gehört. Prüfe die Verwendung durch andere Installationen vor einer Änderung. Für den Kontoinhaber kann die Integration privat bleiben. Lass Organisationsfreigaben und den Zugriff anderer Benutzer unverändert.
+2. Prüfe zuerst in der [Atlassian Developer Console](https://developer.atlassian.com/console/myapps/), ob eine OAuth-2.0-Integration für Tagwerk existiert. Verwende die bestehende Registrierung, wenn sie zu diesem Dienst gehört. Prüfe die Verwendung durch andere Installationen vor einer Änderung. Für den Kontoinhaber kann die Integration privat bleiben. Sollen weitere Personen ihre eigenen Konten verbinden, muss der Betreiber die [Freigabe der Integration](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/#distributing-your-oauth-2-0-3lo-apps) unter **Distribution → Enable sharing** genehmigen und einrichten. Beachte die Zugriffsrichtlinien der Organisation. Eine private Netzwerkadresse bleibt nur innerhalb des jeweiligen Netzes erreichbar.
 3. Hinterlege als **Callback URL** exakt den Wert von `JIRA_ORIGIN` gefolgt von `/callback`, im Beispiel also **`https://login.example.org/callback`**. Die interne Rückkehr vom Dienst zur App lautet `tagwerk://jira/callback`. In Atlassian gehört ausschließlich die HTTPS-Adresse. Aktiviere nur die für das gewählte Profil bestätigten API-Berechtigungen aus der Tabelle.
-4. Nutze eine unterstützte Node.js-LTS-Version ab 22. Der Prozess benötigt keine externen Pakete. Übergib `JIRA_ORIGIN=https://login.example.org` ohne abschließenden Schrägstrich und das Zugriffsprofil über die Laufzeitkonfiguration. Stelle `JIRA_CLIENT_ID` und `JIRA_CLIENT_SECRET` aus der Geheimnisverwaltung nur dem Dienst bereit. Übergib die Werte weder als Kommandozeilenargumente noch an das App-Buildsystem. Starte im Stammverzeichnis des Repositorys `node services/jira-oauth/server.mjs`.
+4. Nutze eine unterstützte Node.js-LTS-Version ab 22. Der Prozess benötigt keine externen Pakete. Übergib `JIRA_ORIGIN=https://login.example.org` ohne abschließenden Schrägstrich und das Zugriffsprofil über die Laufzeitkonfiguration. Stelle `JIRA_CLIENT_ID` und `JIRA_CLIENT_SECRET` aus der Geheimnisverwaltung nur dem Dienst bereit. Übergib die Werte weder als Kommandozeilenargumente noch an das App-Buildsystem. Der Startbefehl für eine direkt verwaltete Installation lautet `node server.mjs`. Für systemd folge der Anleitung unten.
 5. Schalte einen TLS-Reverse-Proxy vor den auf `127.0.0.1:8080` gebundenen Dienst. Über `PORT` kann der lokale Port geändert werden. Leite ausschließlich `GET /authorize`, `GET /callback`, `POST /exchange` und `POST /refresh` an genau eine Instanz weiter. Der Proxy muss `Set-Cookie`, das Cookie im Callback und die Redirects unverändert durchreichen. Deaktiviere Caching, Retries von POST-Anfragen und die Protokollierung von Querystrings, Cookies, Location-Headern sowie Anfrage- und Antwortinhalten auf allen Ebenen. Begrenze Anfrageraten und die Größe der POST-Nutzdaten auf 16 KiB. Prüfe, dass keine Diagnose- oder Telemetriedaten Anmeldeinformationen enthalten.
-6. Prüfe den Dienst wie unten beschrieben. Für reguläre Installationen gehört ausschließlich die öffentliche Zeile `JIRA_OAUTH_ORIGIN=https://login.example.org` in das lokale Profil `~/Library/Application Support/Tagwerk/config`. Für andere Buildsysteme gilt dieselbe Xcode-Buildeinstellung. Eine leere Einstellung deaktiviert die Anmeldung. Für einen privaten TestFlight-Test bleibt das gemeinsame Profil unverändert.
+6. Prüfe den Dienst wie unten beschrieben. Teile ausschließlich die HTTPS-Adresse mit den berechtigten Nutzern. Sie können diese in Tagwerk eintragen. Eine App-Installation mit vorgegebenem Dienst verwendet die Xcode-Buildeinstellung `JIRA_OAUTH_ORIGIN=https://login.example.org`. Ein persönlicher Dienst gehört niemals als Vorgabe in einen allgemein verteilten Build.
 
 ## Berechtigungen je Funktion
 
@@ -43,6 +51,26 @@ In `credentials` liegen nur `JIRA_CLIENT_ID.cred` und `JIRA_CLIENT_SECRET.cred`.
 
 Prüfe die Vorlage mit `systemd-analyze --user verify ./tagwerk-jira-oauth.service`. Der freigegebene Dienst benötigt genau eine Instanz. Zum Start dient `systemctl --user enable --now "$PWD/tagwerk-jira-oauth.service"`, zum Beenden `systemctl --user disable --now tagwerk-jira-oauth.service`. Erst ein separat eingerichteter TLS-Proxy macht den an Loopback gebundenen Prozess für das iPhone erreichbar.
 
+### Beispiel für die Bereitstellung
+
+Verwende einen eigenen, unprivilegierten Benutzer auf einem verwalteten Linux-Host. Prüfe mit `node --version` und `systemd-creds --help` die Voraussetzungen. Die Unit erwartet `/usr/bin/node` und die benutzergebundene Option [`systemd-creds --user`](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html). Ersetze den Beispielhost in `service.conf` und passe das Rechteprofil an. Bei einer bestehenden Installation prüfe vor dem Austausch von Dateien, welche Einstellungen und Schlüssel bereits bestehen.
+
+```sh
+umask 077
+install -d -m 700 "$HOME/10_projects/tagwerk-jira-oauth/credentials"
+install -m 600 server.mjs config.mjs preflight.mjs tagwerk-jira-oauth.service "$HOME/10_projects/tagwerk-jira-oauth/"
+install -m 600 service.conf.example "$HOME/10_projects/tagwerk-jira-oauth/service.conf"
+cd "$HOME/10_projects/tagwerk-jira-oauth"
+${EDITOR:-vi} service.conf
+systemd-ask-password 'Atlassian client ID' | systemd-creds encrypt --user --name=JIRA_CLIENT_ID - credentials/JIRA_CLIENT_ID.cred
+systemd-ask-password 'Atlassian client secret' | systemd-creds encrypt --user --name=JIRA_CLIENT_SECRET - credentials/JIRA_CLIENT_SECRET.cred
+systemd-analyze --user verify ./tagwerk-jira-oauth.service
+systemctl --user enable --now "$PWD/tagwerk-jira-oauth.service"
+systemctl --user is-active tagwerk-jira-oauth.service
+```
+
+Der Dienst muss auch ohne interaktive Anmeldung laufen können. Stimme die dafür erforderlichen Einstellungen mit dem Host-Betreiber ab. `nginx.conf.example` zeigt einen eigenen TLS-Host mit Größen- und [Ratenbegrenzung](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html). Passe DNS, Zertifikate, Port und Zugriffsgrenzen an, prüfe die Konfiguration mit `nginx -t` und aktiviere sie erst nach Freigabe. Beachte die [Weiterleitung der ursprünglichen URI](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass). Für ein privates Netz beschränke zusätzlich den Netzwerkzugriff. Gib nur die benötigten Routen frei.
+
 ## Ablauf und Grenzen
 
 - Der Systembrowser öffnet eine zufällige Anmeldeanfrage. Ein zweiter Statuswert und ein geschütztes kurzlebiges Browser-Cookie binden den Atlassian-Callback an den Browser. Die Rückkehr zu `tagwerk://jira/callback` enthält nur den Status und ein Einmalticket oder eine Ablehnung.
@@ -53,13 +81,13 @@ Prüfe die Vorlage mit `systemd-analyze --user verify ./tagwerk-jira-oauth.servi
 
 ## Abnahme ohne echte Schreibzugriffe
 
-Die Tests in `server.test.mjs` verwenden ausschließlich einen lokalen Testserver mit ersetztem Token-Endpunkt. Der CI-Job **Script tests** startet sie über `scripts/tests/jira-oauth.zsh`. Die App- und UI-Tests verwenden ausschließlich synthetische Antworten.
+Die separat im Quellrepository enthaltenen Tests in `server.test.mjs` verwenden ausschließlich einen lokalen Testserver mit ersetztem Token-Endpunkt. Der CI-Job **Script tests** startet sie über `scripts/tests/jira-oauth.zsh`. Die App- und UI-Tests verwenden ausschließlich synthetische Antworten.
 
 Prüfe die echte HTTPS-Adresse von einem Gerät mit demselben Netzzugang wie das iPhone. Übergib ausschließlich die gewünschte Adresse und das bestätigte Zugriffsprofil.
 
 ```sh
 JIRA_ORIGIN=https://login.example.org JIRA_BOARD_ACCESS=read JIRA_ISSUE_ACCESS=read \
-  node services/jira-oauth/preflight.mjs
+  node preflight.mjs
 ```
 
 Die Prüfung folgt keiner Weiterleitung zu Atlassian. Sie vergleicht Ziel, Callback und Scopes, prüft Cookie-Bindung und einmaligen Abbruch und schickt leere JSON-Objekte an die beiden POST-Routen. Sie gibt keine Anfrageparameter aus. Sie prüft weder die Gültigkeit des Client-Secrets noch die Registrierung bei Atlassian. Dafür ist eine echte Anmeldung mit Zustimmung des Kontoinhabers nötig. Der [interne TestFlight-Upload](../../scripts/README.md#testflight-upload-auf-dem-mac) wiederholt die Prüfung vor dem Archivieren und vor dem Upload.

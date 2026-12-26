@@ -10,6 +10,163 @@ struct JiraIsolationTests {
     private let network = JiraFixture()
     private let github = FakeTaskProvider(source: .github, tasks: [makeTask("Build", source: .github)])
 
+    @Test func jiraBlockersSurviveOfflineRefreshAndLeaveTheQueueOnlyAfterLiveResolution() async throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let calendar = testCalendar()
+        let store = WaitingStore(context: container.mainContext, now: testNow, calendar: calendar)
+        let jira = DemoJira.provider(transport: network)
+        let list = TaskListModel(providers: [github, jira], now: testNow, calendar: calendar)
+        list.blockerContact = { $0 == "alex" ? ("github", "GitHub-Kontakt") : nil }
+        WaitingWiring.connect(store: store, taskList: list, defaultDays: { 3 })
+        let link: JiraJSON = .object(["type": .object(["name": .string("Blocks")]),
+                                     "inwardIssue": DemoJira.Service.issue(id: "81")])
+        let issue = DemoJira.Service.issue(changes: ["issuelinks": .array([link])])
+        try await network.respond("/search/jql", .issueList([issue]), method: "POST")
+        await list.reload()
+        let item = try #require(list.items.first { $0.id.source == .jira })
+        let initial = try #require(store.mark(for: item.id))
+        #expect(initial.isGitHubFollowUp && initial.personName == "APP-81")
+        #expect(initial.followUp == list.waitingToday.adding(days: 3, calendar: calendar))
+        #expect(store.recentPersonNames(limit: 10).isEmpty)
+        #expect(list.waitingDisplayInfo(for: item)?.personName == "Alex")
+        #expect(list.waitingBadge(for: item)?.text == WaitingText.waitingLabel(person: "Alex"))
+        #expect(list.activeItems.contains { $0.id == item.id })
+        #expect(list.waitsForDayPlan(item) && list.waitingItems.isEmpty && list.followUpItems.isEmpty)
+        #expect(list.followUpReminders.map(\.taskID) == [item.id])
+        store.setFollowUp(list.waitingToday, for: item.id)
+        #expect(list.waitingBadge(for: item)?.isDue == true)
+        #expect(list.waitingBadge(for: item)?.spoken.contains("Alex") == true)
+        #expect(list.followUpItems.map(\.id) == [item.id])
+        list.filter = .remote
+        list.remoteFilter = .github
+        #expect(list.followUpItems.isEmpty)
+        list.remoteFilter = .jira
+        #expect(list.followUpItems.map(\.id) == [item.id])
+        await network.disconnect()
+        await list.reload()
+        #expect(jira.offlineSince != nil)
+        #expect(list.followUpItems.map(\.id) == [item.id])
+        #expect(store.mark(for: item.id)?.followUp == list.waitingToday)
+        await network.disconnect(false)
+        await list.reload()
+        let released = try #require(list.items.first { $0.id == item.id })
+        #expect(jira.offlineSince == nil && !list.waitsForDayPlan(released))
+        #expect(store.mark(for: item.id) == nil && list.followUpReminders.isEmpty)
+        #expect(list.waitingBadge(for: released) == nil && list.followUpItems.isEmpty)
+        let writes = await network.writes()
+        #expect(writes.isEmpty)
+    }
+
+    @Test func jiraAndGitHubKeepBlockerIdentitiesAndActionsSeparate() {
+        var issue = makeTask("Test", source: .jira)
+        var other = makeTask("Test", source: .github)
+        issue.blockerLogins = ["Alex Weber", "APP-10"]
+        other.blockerLogins = ["Octo"]
+        let saved: [String: RemoteContactLink] = ["mira": .friend(UUID())]
+        let accounts = RemoteContactAccount.accounts(in: [issue, other], links: saved, includeGitHub: true,
+                                                      githubViewer: nil, jira: DemoJira.account)
+        #expect(Set(accounts.map(\.id)) == ["octo", "mira"])
+        #expect(WaitingText.openDependency(for: .jira).contains("Jira"))
+        #expect(WaitingText.openDependency(for: .github).contains("GitHub"))
+        #expect(ProjectBoardTexts.openTitle(for: .jira).contains("Jira"))
+        #expect(ProjectBoardTexts.openTitle(for: .github).contains("GitHub"))
+        let list = TaskListModel(providers: [], now: testNow, calendar: testCalendar())
+        issue.blockerLogins = nil
+        issue.statuses = [SubContainerStatus(subContainerID: "board", subContainerName: "Board", current: "  Blockiert ",
+                                            options: ["Offen", "Blockiert"], isWritable: false)]
+        #expect(list.waitsForDayPlan(issue) && list.waitingMarks.isEmpty)
+        #expect(list.waitingBadge(for: issue)?.text == WaitingText.waitingLabel(person: ""))
+        issue.statuses[0].current = "Nicht blockiert"
+        #expect(!list.waitsForDayPlan(issue) && list.waitingBadge(for: issue) == nil)
+    }
+
+    @Test func oneContactCanJoinTwoServicesWhileNamesAndOtherSitesRemainIndependent() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let settings = try AppSettings.current(in: container.mainContext)
+        let friends = FriendsStore(context: container.mainContext)
+        let list = TaskListModel(providers: [], now: testNow, calendar: testCalendar())
+        list.blockerContact = { settings.remoteContactLinks[$0]?.resolve(in: friends) }
+        var git = makeTask("Test", source: .github)
+        git.blockerLogins = ["Alex", "ANOTHER"]
+        func jiraTask(_ name: String) throws -> TaskItem {
+            let blockers = ["user-a", "user-b", "user-a"].enumerated().map { index, id -> JiraJSON in
+                let person: JiraJSON = .object(["accountId": .string(id), "displayName": .string(name)])
+                let issue = DemoJira.Service.issue(id: String(81 + index), changes: ["assignee": person])
+                return .object(["type": .object(["name": .string("Blocks")]), "inwardIssue": issue])
+            }
+            let record = try JiraRecord(DemoJira.Service.issue(changes: ["issuelinks": .array(blockers)]), site: DemoJira.site)
+            return record.item(site: DemoJira.site, priorities: [])
+        }
+        let task = try jiraTask("Alex")
+        #expect(list.blockerPeople(for: task) == "Alex (APP-81), Alex (APP-82)")
+        let key = try #require(RemoteContactAccount.jiraKey(cloud: DemoJira.site.id, accountID: "user-a"))
+        let secondKey = try #require(RemoteContactAccount.jiraKey(cloud: DemoJira.site.id, accountID: "user-b"))
+        let otherSite = try #require(RemoteContactAccount.jiraKey(cloud: UUID().uuidString, accountID: "user-a"))
+        #expect(key != otherSite && key != secondKey)
+        #expect(key != RemoteContactAccount.jiraKey(cloud: DemoJira.site.id, accountID: "USER-A"))
+        let link = RemoteContactLink.addressBook(identifier: "123", name: "Alex Weber")
+        settings.gitHubContactLinks["alex"] = link
+        #expect(list.blockerPeople(for: task) == "Alex (APP-81), Alex (APP-82)")
+        settings.remoteContactLinks[key] = link
+        settings.remoteContactLinks[otherSite] = .addressBook(identifier: "456", name: "Andere Person")
+        settings.gitHubContactLinks["another"] = link
+        #expect(list.blockerPeople(for: git) == "Alex Weber")
+        let renamed = try jiraTask("Neu")
+        #expect(list.blockerPeople(for: renamed) == "Alex Weber, Neu")
+        #expect(settings.gitHubContactLinks.count == 2 && settings.remoteContactLinks.count == 4)
+        let entries = RemoteContactAccount.accounts(in: [git, task], links: settings.remoteContactLinks, includeGitHub: true,
+                                                     githubViewer: nil, jira: DemoJira.account)
+        #expect(Set(entries.map(\.id)) == ["alex", "another", key, secondKey])
+        let groups = RemoteContactAccount.grouped(entries, links: settings.remoteContactLinks, friends: friends)
+        #expect(groups.count == 1 && groups.first?.accounts.count == 3)
+        #expect(Set(groups.flatMap { $0.accounts.map(\.source) }) == [.jira, .github])
+        try container.mainContext.save()
+        let context = ModelContext(container)
+        let reloaded = try AppSettings.current(in: context)
+        #expect(reloaded.remoteContactLinks[key] == link && reloaded.gitHubContactLinks["alex"] == link)
+        let data = try #require(reloaded.gitHubContactLinksData)
+        #expect(!String(decoding: data, as: UTF8.self).contains("user-a"))
+        settings.remoteContactLinks[key] = nil
+        #expect(list.blockerPeople(for: git) == "Alex Weber")
+        #expect(list.blockerPeople(for: task) == "Alex (APP-81), Alex (APP-82)")
+        #expect(settings.remoteContactLinks[otherSite] != nil)
+    }
+
+    @Test func directoryAndWaitingSuggestionsReuseExplicitAliasesWithoutChangingTheAssignment() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let friends = FriendsStore(context: container.mainContext)
+        let list = TaskListModel(providers: [], now: testNow, calendar: testCalendar())
+        let cloud = DemoJira.site.id
+        let project = JiraScope(cloud: cloud, kind: .project, number: "10", name: "Team", key: "APP")
+        let choice = JiraChoice(id: "user-1", name: "Kim")
+        let ambiguous = [JiraChoice(id: "user-2", name: "Alex"), JiraChoice(id: "user-3", name: " ALEX ")]
+        let viewer = JiraChoice(id: DemoJira.account.accountID, name: "Me")
+        let candidates = RemoteContactAccount.candidates(ambiguous + [choice, viewer], in: project, viewer: DemoJira.account)
+        let key = try #require(RemoteContactAccount.jiraKey(cloud: cloud, accountID: choice.id))
+        #expect(candidates.map(\.id) == [key])
+        let foreign = JiraScope(cloud: UUID().uuidString, kind: .project, number: "10", name: "Team")
+        #expect(RemoteContactAccount.candidates([choice], in: foreign, viewer: DemoJira.account).isEmpty)
+        let logins = RemoteContactAccount.candidates(["me", "Kim", "KIM", key], viewer: "ME")
+        #expect(logins.map(\.id) == ["kim"])
+        let link = RemoteContactLink.addressBook(identifier: "shared", name: "Kim Weber")
+        let links = ["kim": link, key: link]
+        list.blockerContact = { links[$0]?.resolve(in: friends) }
+        #expect(choice.assignmentLabel(cloud: cloud, list: list) == "Kim Weber · Kim")
+        #expect(choice.assignmentLabel(cloud: foreign.cloud, list: list) == "Kim")
+        var jira = makeTask("\(cloud):1", source: .jira)
+        jira.assignees = [choice.id]
+        jira.assigneeNames[choice.id] = choice.name
+        var git = makeTask("1", source: .github)
+        git.assignees = ["me", "Kim"]
+        func people(_ item: TaskItem) -> [WaitingPersonSuggestions.Suggestion] {
+            WaitingPersonSuggestions.remotePeople(item, viewer: "ME", jiraAccount: viewer.id, links: links, friends: friends)
+        }
+        let suggestions = WaitingPersonSuggestions.make(recent: [], friends: [], assignees: [], viewer: "me", query: "",
+                                                         remote: people(jira) + people(git))
+        #expect(suggestions.map(\.name) == ["Kim Weber"])
+        #expect(jira.assignees == [choice.id] && git.assignees == ["me", "Kim"])
+    }
+
     @Test func oneOrBothServicesShareOneFilterAndPersistSeparateSelections() async throws {
         let jira = DemoJira.provider(transport: network)
         let model = TaskListModel(providers: [github], now: testNow, calendar: testCalendar())

@@ -5,10 +5,46 @@ import TagwerkCore
 extension AppTools {
     /// A short-lived handle keeps account IDs out of conversations. Names alone never identify a person.
     struct JiraCandidate {
+        weak var source: JiraTaskProvider?
         let account: String
         let issue: TaskID
-        let version: String?
+        let version: String
+        let wasListed: Bool
         let person: JiraChoice
+    }
+
+    struct JiraSearchHit {
+        weak var source: JiraTaskProvider?
+        let revision: Int
+        let task: TaskItem
+    }
+
+    func clearJiraResults() {
+        jiraSearchID = UUID()
+        jiraCandidates.removeAll()
+        jiraSearchHits.removeAll()
+    }
+
+    func jiraHit(_ key: String) -> TaskItem? {
+        guard let source = jira, let hit = jiraSearchHits[key], hit.source === source,
+              source.canUse(hit.task.id, since: hit.revision), !hit.task.isCompleted else { return nil }
+        return hit.task
+    }
+
+    struct JiraAssignmentReview {
+        let item: TaskItem
+        let listed: Bool
+        let assigningToMe: Bool
+    }
+
+    func reviewJiraAssignment(_ key: String, _ handle: String, _ name: String) -> JiraAssignmentReview? {
+        let listed = taskList.items.first { $0.id.key == key }
+        guard let source = jira, source.api.session.active, source.account.site.canWrite,
+              let item = listed ?? jiraHit(key), !item.isCompleted,
+              let candidate = jiraCandidates[handle], candidate.source === source,
+              candidate.account == source.account.namespace, candidate.issue == item.id, candidate.version == item.version,
+              candidate.wasListed == (listed != nil), candidate.person.name == name else { return nil }
+        return JiraAssignmentReview(item: item, listed: listed != nil, assigningToMe: candidate.person.id == source.account.accountID)
     }
 
     var jira: JiraTaskProvider? { taskList.provider(for: .jira) as? JiraTaskProvider }
@@ -20,12 +56,12 @@ extension AppTools {
                 "query": string("Optional project name or key", nullable: true),
                 "project_id": string(nullable: true), "issue_type": string(nullable: true)
             ]),
-            tool("search_jira", "Searches Jira online by issue key or words only when the user requests it. Includes completed and unassigned issues. Only tasks in list_tasks can be edited.", [
+            tool("search_jira", "Searches Jira online by issue key or words only when the user requests it. An open result of the latest search can be assigned on request. Only listed tasks support other edits.", [
                 "query": string()
             ]),
             tool("read_jira_related", "Only on request, show visible children and siblings of this Jira issue. No changes or enrollment in the task list.", ["id": taskID]),
             tool("read_jira_comments", "Returns up to 15 recent comments for one listed Jira task when needed.", ["id": taskID]),
-            tool("list_jira_assignees", "Only on a request to reassign a listed Jira issue, find assignable people by name. Ask when ambiguous. Never infer identity from a name.", [
+            tool("list_jira_assignees", "Only on a request to assign an open Jira issue from the task list or latest search, find assignable people by name. For the user, use the result marked me. Never guess.", [
                 "id": taskID, "query": string()
             ]),
             tool("create_jira_issue", "Creates one Jira Cloud issue. Use the exact project, type and priority from list_jira_targets. Needs individual confirmation. A date cannot contain a time. Leave optional fields null unless requested.", [
@@ -37,7 +73,7 @@ extension AppTools {
             tool("transition_jira_issue", "Use an exact workflow action listed by get_task. Needs confirmation. Do not guess workflow steps.", [
                 "id": taskID, "transition": string()
             ]),
-            tool("assign_jira_issue", "Replace the single assignee of a listed Jira task. Use both name and candidate from the last list_jira_assignees for this issue. Handing it over removes its future time blocks. Needs individual confirmation.", [
+            tool("assign_jira_issue", "Replace the single assignee on a listed Jira task or open result of the latest search. Use both name and candidate from list_jira_assignees. Handing a listed task over removes its future time blocks. Needs individual confirmation.", [
                 "id": taskID, "candidate": string(), "name": string()
             ])
         ]
@@ -49,8 +85,15 @@ extension AppTools {
             switch name {
             case "list_jira_targets": return try await jiraTargets(args, source: source)
             case "search_jira":
+                clearJiraResults()
+                let search = jiraSearchID
+                let revision = source.accessRevision
                 let hits = try await source.searchOnline(args.require("query"), excluding: [])
+                guard jira === source, jiraSearchID == search else { throw JiraFailure.changed }
                 let items = hits.prefix(Self.maxSearchResults).map { task in
+                    if !task.isCompleted {
+                        jiraSearchHits[task.id.key] = JiraSearchHit(source: source, revision: revision, task: task)
+                    }
                     var item = Self.summary(task)
                     item["completed"] = task.isCompleted
                     item["url"] = task.url?.absoluteString
@@ -61,7 +104,11 @@ extension AppTools {
             default: break
             }
 
-            let item = try task(args.require("id"))
+            let key = try args.require("id")
+            if name == "list_jira_assignees" || name == "assign_jira_issue" {
+                return try await jiraAssignment(name, key: key, args: args, source: source)
+            }
+            let item = try task(key)
             guard item.id.source == .jira, let record = source.record(for: item.id) else { throw JiraFailure.invalidInput }
             switch name {
             case "read_jira_related":
@@ -75,29 +122,6 @@ extension AppTools {
                     ["author": row["author"]["displayName"].text ?? "",
                      "body": String((JiraDocument.plainText(row["body"]) ?? "").prefix(800))]
                 }])
-            case "list_jira_assignees":
-                jiraCandidates.removeAll()
-                let choices = try await source.api.assignable(project: record.project.key ?? record.project.number,
-                                                              issue: record.key, query: args.require("query"))
-                guard jira === source else { throw JiraFailure.expired }
-                let names = Dictionary(grouping: choices, by: { $0.name.lowercased() })
-                let unique = choices.filter { names[$0.name.lowercased()]?.count == 1 }
-                let results = unique.prefix(20).map { person in
-                    let handle = UUID().uuidString
-                    jiraCandidates[handle] = JiraCandidate(account: source.account.namespace, issue: item.id,
-                                                           version: item.version, person: person)
-                    return ["name": person.name, "candidate": handle]
-                }
-                return Self.json(["assignees": results, "ambiguous": unique.count != choices.count])
-            case "assign_jira_issue":
-                let handle = try args.require("candidate")
-                let candidateName = try args.require("name")
-                guard let candidate = jiraCandidates.removeValue(forKey: handle),
-                      candidate.account == source.account.namespace, candidate.issue == item.id,
-                      candidate.person.name == candidateName, candidate.version == item.version else { throw JiraFailure.changed }
-                var edit = TaskEdit()
-                edit.assignees = .set(AssigneeChange(add: [candidate.person.id], remove: item.assignees ?? []))
-                return try await jiraResult(taskList.applyReturning(edit, to: item.id), source: source)
             case "transition_jira_issue":
                 let action = try args.require("transition")
                 guard item.statuses.contains(where: { $0.isWritable && $0.options.contains(action) }) else {
@@ -111,6 +135,46 @@ extension AppTools {
         } catch let failure as JiraFailure {
             throw ToolError(failure.message)
         }
+    }
+
+    /// Only the latest visible result is eligible for a takeover. A new search, revocation or sign-out invalidates it.
+    private func jiraAssignment(_ name: String, key: String, args: Arguments, source: JiraTaskProvider) async throws -> String {
+        let listed = taskList.items.first { $0.id.key == key }
+        guard source.account.site.canWrite, let item = listed ?? jiraHit(key), item.id.source == .jira,
+              !item.isCompleted, !item.version.isEmpty, let issue = item.jiraKey else { throw JiraFailure.access }
+        let version = item.version
+        if name == "list_jira_assignees" {
+            jiraCandidates.removeAll()
+            let search = jiraSearchID
+            let revision = source.accessRevision
+            let choices = try await source.api.assignable(project: item.container.id, issue: issue, query: args.require("query"))
+            guard jira === source, jiraSearchID == search, source.canUse(item.id, since: revision) else { throw JiraFailure.changed }
+            let names = Dictionary(grouping: choices, by: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+            let unique = choices.filter { names[$0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()]?.count == 1 }
+            var me: [String: String] = [:]
+            let results = unique.prefix(20).map { person in
+                let handle = UUID().uuidString
+                jiraCandidates[handle] = JiraCandidate(source: source, account: source.account.namespace, issue: item.id,
+                                                       version: version, wasListed: listed != nil, person: person)
+                let result = ["name": person.name, "candidate": handle]
+                if person.id == source.account.accountID { me = result }
+                return result
+            }
+            return Self.json(["assignees": results, "ambiguous": unique.count != choices.count, "me": me])
+        }
+        let handle = try args.require("candidate")
+        let candidateName = try args.require("name")
+        let review = reviewJiraAssignment(key, handle, candidateName)
+        guard let candidate = jiraCandidates.removeValue(forKey: handle), review != nil else { throw JiraFailure.changed }
+        let change = AssigneeChange(add: [candidate.person.id], remove: item.assignees ?? [])
+        if listed == nil {
+            jiraSearchHits[key] = nil
+            let updated = try await taskList.assignUnlisted(change, to: item.id, expectedVersion: version)
+            return jiraResult(updated, source: source)
+        }
+        var edit = TaskEdit()
+        edit.assignees = .set(change)
+        return try await jiraResult(taskList.applyReturning(edit, to: item.id), source: source)
     }
 
     /// Keep relationship reads scoped to an existing task. Only return the titles and status needed for context.

@@ -196,8 +196,9 @@ final class JiraAPI {
     /// Board membership comes from the enhanced Software endpoint, including its subfilter and column mapping.
     /// Project and filter IDs are numeric. Untrusted text is never accepted as a JQL fragment from the search UI.
     func search(scope: JiraScope?, condition: String, limit: Int? = nil,
-                reconcile: String? = nil, expand: Bool = true, boardFields: [JiraChoice] = []) async throws -> JiraPage {
-        let fields = Self.fields(including: boardFields)
+                reconcile: String? = nil, expand: Bool = true, boardFields: [JiraChoice] = [],
+                requestedFields: [String]? = nil) async throws -> JiraPage {
+        let fields = requestedFields ?? Self.fields(including: boardFields)
         var clauses = condition.isEmpty ? [] : ["(\(condition))"]
         var board: String?
         if let scope {
@@ -252,6 +253,39 @@ final class JiraAPI {
             guard visited.insert(next).inserted else { throw JiraFailure.incomplete }
         }
         throw JiraFailure.incomplete
+    }
+
+    /// Link stubs often omit the assignee. Only look up incoming blockers, never the entire linked project.
+    func blockerDetails(for issues: [JiraJSON]) async throws -> [String: JiraJSON] {
+        var ids = Set<String>()
+        for issue in issues {
+            for link in JiraRecord.blockingLinks(in: issue) {
+                let blocker = link["inwardIssue"]
+                let category = blocker["fields"]["status"]["statusCategory"]["key"].text
+                guard category != "done", let id = blocker["id"].numericID,
+                      category == nil || blocker["fields"].fields?["assignee"] == nil else { continue }
+                ids.insert(id)
+            }
+        }
+        let ordered = ids.sorted()
+        var result: [String: JiraJSON] = [:]
+        for start in stride(from: 0, to: ordered.count, by: 50) {
+            try Task.checkCancellation()
+            let batch = ordered[start..<min(start + 50, ordered.count)]
+            do {
+                let page = try await search(scope: nil, condition: "id in (\(batch.joined(separator: ",")))",
+                                            limit: batch.count, expand: false, requestedFields: ["status", "assignee"])
+                for issue in page.issues {
+                    if let id = issue["id"].numericID, batch.contains(id) { result[id] = issue }
+                }
+            } catch JiraFailure.expired { throw JiraFailure.expired }
+            catch is CancellationError { throw CancellationError() }
+            catch {
+                // A failed optional lookup must not discard the known issue keys or the whole task list.
+                break
+            }
+        }
+        return result
     }
 
     func issue(_ id: String, boardFields: [JiraChoice] = []) async throws -> JiraJSON {

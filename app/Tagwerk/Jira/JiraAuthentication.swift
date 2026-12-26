@@ -58,7 +58,11 @@ struct JiraAccount: Codable, Hashable, Sendable {
         self.site = site
         self.accountID = accountID
         self.displayName = displayName
-        namespace = SHA256.hash(data: Data("\(site.id):\(accountID)".utf8)).map { String(format: "%02x", $0) }.joined()
+        namespace = Self.namespace(cloud: site.id, accountID: accountID)
+    }
+
+    static func namespace(cloud: String, accountID: String) -> String {
+        SHA256.hash(data: Data("\(cloud):\(accountID)".utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// The keychain needs a stable cache key, not a stored user profile. Resolve the current identity on first contact.
@@ -105,8 +109,10 @@ protocol JiraCredentialStore: Sendable {
 }
 
 struct JiraKeychain: JiraCredentialStore {
-    private let store = SecureStore()
+    private let store: SecureStore
     private let key = "jira.oauth.v1"
+
+    init(store: SecureStore = SecureStore()) { self.store = store }
 
     func load() throws -> JiraCredentials? {
         guard let value = try store.string(for: key) else { return nil }
@@ -164,13 +170,53 @@ struct JiraOAuth: Sendable {
 
     init(origin: String, transport: any JiraTransport) {
         self.transport = transport
-        if let url = URL(string: origin), url.scheme == "https", let host = url.host(), !host.isEmpty,
-           url.user == nil, url.password == nil, url.port == nil, url.query == nil, url.fragment == nil,
-           url.path.isEmpty || url.path == "/" {
-            self.base = url
-        } else {
-            self.base = nil
+        self.base = Self.origin(origin)
+    }
+
+    /// Only a dedicated DNS host is valid. User input is never interpreted as a complete authorization URL.
+    static func origin(_ input: String) -> URL? {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard value.hasPrefix("https://"), value.utf8.count <= 262 else { return nil }
+        let host = String(value.dropFirst(8).dropLast(value.hasSuffix("/") ? 1 : 0))
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.count > 1, labels.last?.first?.isLetter == true,
+              labels.allSatisfy({ label in
+                  (1...63).contains(label.utf8.count) && label.first != "-" && label.last != "-" &&
+                      label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
+              }), let url = URL(string: "https://" + host), url.host() == host else { return nil }
+        return url
+    }
+
+    /// No browser cookies or Jira credentials are used to probe a manually entered service.
+    func checkService() async throws -> JiraServiceCheck {
+        guard let base else { throw JiraFailure.configuration }
+        let attempt = JiraAuthorization()
+        let start = try await transport.send(.jira(attempt.url(base: base)))
+        guard start.status == 302, let location = start.location,
+              var parts = URLComponents(url: location, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", parts.host == "auth.atlassian.com", parts.path == "/authorize",
+              parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil else {
+            throw JiraFailure.configuration
         }
+        // URLSearchParams encodes form spaces as '+'. Decode them before percent escapes so %2B stays literal.
+        parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%20")
+        guard let items = parts.queryItems, items.count == 7, Set(items.map(\.name)).count == items.count else {
+            throw JiraFailure.configuration
+        }
+        func value(_ key: String) -> String? { items.first { $0.name == key }?.value }
+        guard value("redirect_uri") == base.appending(path: "callback").absoluteString,
+              value("audience") == "api.atlassian.com", value("response_type") == "code", value("prompt") == "consent",
+              value("client_id")?.isEmpty == false, let state = value("state"), state != attempt.state,
+              state.utf8.count == 43, state.range(of: #"^[a-zA-Z0-9_-]+$"#, options: .regularExpression) != nil,
+              let scope = value("scope") else { throw JiraFailure.configuration }
+        let scopes = scope.split(separator: " ").map(String.init)
+        guard scopes.count == Set(scopes).count else { throw JiraFailure.configuration }
+        let grant = try JiraServiceCheck.grant(for: Set(scopes))
+        for path in ["exchange", "refresh"] {
+            let result = try await transport.send(.jira(base.appending(path: path), method: "POST", body: .object([:])))
+            guard result.status == 400 else { throw JiraFailure.configuration }
+        }
+        return JiraServiceCheck(origin: base, grant: grant)
     }
 
     func exchange(_ attempt: JiraAuthorization, callback: URL) async throws -> JiraToken {
@@ -180,7 +226,7 @@ struct JiraOAuth: Sendable {
     }
 
     func refresh(_ token: JiraToken) async throws -> JiraToken {
-        guard token.issuer == base else { throw JiraFailure.configuration }
+        guard let base, Self.origin(token.issuer.absoluteString) == base else { throw JiraFailure.configuration }
         return try await request("refresh", fields: ["refresh_token": .string(token.refresh)])
     }
 
@@ -222,6 +268,24 @@ struct JiraOAuth: Sendable {
         let url = site.endpoint.appending(path: "rest/api/3/myself")
         let me = try await transport.send(.jira(url, token: token.access)).checked()
         return try JiraCredentials(account: JiraAccount.profile(me, site: site), token: token)
+    }
+}
+
+struct JiraServiceCheck: Equatable, Sendable {
+    let origin: URL
+    let grant: JiraGrant
+
+    static func grant(for scopes: Set<String>) throws -> JiraGrant {
+        let required: Set<String> = ["read:jira-user", "read:jira-work", "offline_access"]
+        let boards: Set<String> = ["read:board-scope:jira-software", "read:project:jira", "read:issue-details:jira"]
+        let allowed = required.union(boards).union(["write:jira-work", "read:board-scope.admin:jira-software"])
+        let grant = JiraGrant(scopes: scopes)
+        guard required.isSubset(of: scopes), scopes.isSubset(of: allowed),
+              scopes.isDisjoint(with: boards) || grant.boards,
+              !scopes.contains("read:board-scope.admin:jira-software") || grant.boardConfiguration else {
+            throw JiraFailure.configuration
+        }
+        return grant
     }
 }
 

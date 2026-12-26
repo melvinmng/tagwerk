@@ -17,17 +17,20 @@ struct NewTaskSheet: View {
 
     /// The project the task is created for (#348): the sheet opens with its source and fills what the project determines.
     private let destination: NewTaskDestination?
+    /// Keep a reviewed note draft on the exact connection the user opened.
+    private let jiraReviewSource: JiraTaskProvider?
     private let hasPrefilledTitle: Bool
 
     /// `prefilledTitle` only fills the title; source and the other fields stay as in any new task. Shared content and mails
     /// also fill the notes (the link goes on its own last line) and the due date; a date without a time sets no time.
     init(model: TaskListModel, prefilledTitle: String? = nil, onCreated: (() -> Void)? = nil,
          prefilledNotes: String? = nil, prefilledURL: URL? = nil, prefilledDue: DueDate? = nil, onDiscard: (() -> Void)? = nil,
-         destination: NewTaskDestination? = nil) {
+         destination: NewTaskDestination? = nil, jiraReviewSource: JiraTaskProvider? = nil) {
         self.model = model
         self.onCreated = onCreated
         self.onDiscard = onDiscard
         self.destination = destination
+        self.jiraReviewSource = jiraReviewSource
         hasPrefilledTitle = prefilledTitle?.isEmpty == false
         _title = State(initialValue: prefilledTitle ?? "")
         _notes = State(initialValue: NewTaskPrefill.notes(text: prefilledNotes, url: prefilledURL) ?? "")
@@ -39,6 +42,7 @@ struct NewTaskSheet: View {
         var initialTarget = model.creationTarget(available: available)
         // A project decides the source, also when the source is not among the available ones (a UI test without GitHub account).
         if let destination { initialTarget = destination.source }
+        if jiraReviewSource != nil { initialTarget = .jira }
         _target = State(initialValue: initialTarget)
         _priority = State(initialValue: initialTarget == .reminders ? .p4 : nil)
         // The default is always the signed-in user, never a remembered choice.
@@ -86,6 +90,7 @@ struct NewTaskSheet: View {
     /// A project may preselect a source before the list of writable sources finishes loading.
     /// Keep that selection visible without offering it again after a switch away.
     private var targets: [TaskSource] {
+        if jiraReviewSource != nil { return [.jira] }
         let available = Self.availableTargets(in: model)
         return available.contains(target) ? available : available + [target]
     }
@@ -113,6 +118,7 @@ struct NewTaskSheet: View {
 
     private var canSave: Bool {
         guard !isSaving, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        if let jiraReviewSource, jira !== jiraReviewSource || model.sourceStates[.jira] != .loaded { return false }
         if target == .jira {
             guard !jiraCreated, !jiraUnconfirmed || jiraChecked else { return false }
             return jira?.account.site.canWrite == true && jiraForm.ready && (notes.isEmpty || jiraForm.fields?.permits("description") == true)
@@ -156,7 +162,13 @@ struct NewTaskSheet: View {
                         }
                     }
                 }
-                if targets.count > 1 {
+                if let jiraReviewSource {
+                    if jira !== jiraReviewSource || model.sourceStates[.jira] != .loaded {
+                        Text("Die Jira-Verbindung hat sich geändert. Öffne den Entwurf erneut.").foregroundStyle(.orangeText)
+                    } else {
+                        Text(verbatim: "Jira · \(jiraReviewSource.account.site.name)")
+                    }
+                } else if targets.count > 1 {
                     AdaptiveSegments(title: "Anlegen als", selection: $target, options: targets) {
                         Text(label(for: $0))
                     }

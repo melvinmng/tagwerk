@@ -6,6 +6,14 @@ Der Filter „Remote“ belegt den Platz von „GitHub“. Er zeigt alle verbund
 
 [Ansichten mit Beispieldaten](../mockups/2026-12-26-remote.html)
 
+Der [Prüfkatalog](2026-12-26-remote-verifikation.md) ordnet die GitHub-Funktionen und gemeinsamen Ansichten konkreten Testfällen zu.
+
+## Anmeldung und Kontakte
+
+Eine Installation kann einen voreingestellten Anmeldedienst verwenden. Ohne Vorgabe bietet Tagwerk in der Einrichtung und unter „Remote · Jira“ die Adresseingabe, eine technische Prüfung und eine teilbare Servervorlage mit Anleitung an. Der Betreiber richtet den Dienst einmal ein. Alle Nutzer melden sich persönlich bei Atlassian an. Die Sitzung und der zugehörige Dienst bleiben bis zur Abmeldung oder zum Ablauf der Freigabe im gerätegebundenen Schlüsselbund. Ein geänderter Standarddienst erhält keine vorhandenen Tokens.
+
+Die gemeinsame Ansicht „Remote-Kontakte“ gruppiert GitHub- und Jira-Konten nach ausdrücklich ausgewählten Freunden oder Adressbuchkontakten. Die Zuordnung verwendet für GitHub den bisherigen Login und für Jira die Instanz mit einem aus der Account-ID abgeleiteten Schlüssel. Gleiche Namen erzeugen keine Verknüpfung. Bei Zuweisungen bleibt das native Konto sichtbar. Bei der Auswahl einer einzelnen Quelle bleibt der jeweilige Anbietername erhalten.
+
 ## Inventar vor der Änderung
 
 Stand 9af78105. Ausgangspunkte sind `GitHubTaskProvider`, `GitHubMapping`, `GitHubAPI`, `TaskListModel`, `TaskEditorModel`, `NewTaskSheet`, `ProjectProgressSources.live`, `ProjectBoardMoving`, `SearchModel`, `AppTools`, `AppEnvironment` und die zugehörigen Tests.

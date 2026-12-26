@@ -153,7 +153,7 @@ extension JiraTaskProvider {
             throw JiraFailure.noTransition
         }
         let id = TaskID(source: .jira, rawValue: move.fact.id)
-        let current = try await fresh(id)
+        let current = try await fresh(id, resolvingBlockers: false)
         guard current.version == move.fact.sourceVersion else { throw JiraFailure.changed }
         let statuses = Set(option.split(separator: ",").map(String.init))
         let step = try JiraTransition.unique(current.transitions.filter { statuses.contains($0.target) })

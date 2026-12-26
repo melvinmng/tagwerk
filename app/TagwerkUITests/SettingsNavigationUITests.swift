@@ -3,6 +3,54 @@ import XCTest
 /// The way to a settings page through the list: the audits of the settings pages open them directly with
 /// `-TagwerkUITestScreen` (see `AccessibilityAuditRecipesUITests.auditSettings`), so this test keeps the navigation covered.
 final class SettingsNavigationUITests: UITestCase {
+    override var extraLaunchArguments: [String] {
+        guard name.contains("MixedContact") else { return super.extraLaunchArguments }
+        return ["-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting", "-TagwerkUITestJiraTasks", "-TagwerkUITestJiraWaiting"]
+    }
+
+    func testJiraWithoutBuildDefaultOffersSetupAndTheBundledTemplate() throws {
+        let hit = searchSettings(for: "Boards", hit: "Jira")
+        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout))
+        hit.tap()
+        let setup = app.buttons["jira.service"].firstMatch
+        XCTAssertTrue(setup.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        scrollClearOfTabBar(setup).tap()
+        let field = app.textFields["jira.service.address"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        let check = app.buttons["jira.service.check"].firstMatch
+        XCTAssertFalse(check.isEnabled)
+        try Self.exportLayout(app, screen: "Einstellungen › Jira › Anmeldedienst")
+        let template = app.descendants(matching: .any)["jira.service.template"].firstMatch
+        scrollTo(template)
+        XCTAssertTrue(template.isHittable)
+    }
+
+    func testMixedContactJoinsJiraBlockerToTheExistingGitHubContact() throws {
+        let hit = searchSettings(for: "Boards", hit: "Jira")
+        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout))
+        hit.tap()
+        let contacts = app.buttons["Remote-Kontakte"].firstMatch
+        XCTAssertTrue(contacts.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        scrollClearOfTabBar(contacts).tap()
+        let account = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Kim Berger")).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: Self.timeout))
+        account.tap()
+        let existing = app.buttons["Alex Weber"].firstMatch
+        XCTAssertTrue(existing.waitForExistence(timeout: Self.timeout))
+        existing.tap()
+        XCTAssertTrue(app.navigationBars["Remote-Kontakte"].waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Einstellungen › Remote-Kontakte")
+        tab("Aufgaben")
+        selectSegment("Remote")
+        for title in ["Beispielvorgang", "Sprachmodell wechseln"] {
+            let row = app.buttons[AccessibilityID.Tasks.row(title)].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(row.label.contains("Alex Weber"), row.label)
+        }
+    }
+
     func testCreateCalendarFromSources() throws {
         let hit = searchSettings(for: "Kalender hinzufügen", hit: "Kalender")
         XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout))

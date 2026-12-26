@@ -34,6 +34,7 @@ struct LocalizedTests {
 
     @Test func privacyNotice_namesGitHubUsernames() {
         #expect(AIStatusMessage.privacyNotice.contains("GitHub-Benutzernamen zuweisbarer und zugewiesener Personen"))
+        #expect(AIStatusMessage.privacyNotice.contains("Jira-Vorgänge, Kommentare und Anzeigenamen"))
         let english = Localized.string(
             "Wenn du KI-Funktionen nutzt, gehen die dafür nötigen Daten (Termine, Aufgaben, bei Issues auch Repo-Inhalte und GitHub-Benutzernamen zuweisbarer und zugewiesener Personen) an OpenAI.",
             in: .english, bundle: .main)

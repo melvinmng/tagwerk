@@ -31,14 +31,14 @@ async function fixture(t, policy = {}) {
   const post = (path, data) => fetch(base + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
   })
-  const begin = async () => {
-    const start = await get('/authorize?state=' + state + '&challenge=' + challenge)
+  const begin = async ({ clientState = state, proof = challenge, code = 'example-code' } = {}) => {
+    const start = await get('/authorize?state=' + clientState + '&challenge=' + proof)
     const cookie = start.headers.get('set-cookie').split(';')[0]
     const destination = new URL(start.headers.get('location'))
     assert.equal(destination.origin, 'https://auth.atlassian.com')
     assert.equal(destination.searchParams.get('redirect_uri'), options.origin + '/callback')
-    assert.notEqual(destination.searchParams.get('state'), state)
-    return { cookie, path: '/callback?code=example-code&state=' + destination.searchParams.get('state') }
+    assert.notEqual(destination.searchParams.get('state'), clientState)
+    return { cookie, path: '/callback?code=' + code + '&state=' + destination.searchParams.get('state') }
   }
   const proxy = (url, init) => {
     assert.equal(new URL(url).origin, options.origin)
@@ -133,6 +133,31 @@ test('issuer, browser session, single-use ticket and verifier bind each exchange
   assert.equal(grants[0].code, 'example-code')
   assert.equal((await post('/exchange', { ticket, verifier })).status, 400)
   assert.equal(grants.length, 1)
+})
+
+test('two users can sign in concurrently without sharing browser state, codes or tickets', async t => {
+  const { get, post, grants, begin } = await fixture(t)
+  const otherVerifier = 'z'.repeat(43)
+  const otherState = 's'.repeat(43)
+  const [a, b] = await Promise.all([
+    begin(), begin({ clientState: otherState, proof: createHash('sha256').update(otherVerifier).digest('base64url'), code: 'other-code' })
+  ])
+  assert.notEqual(a.cookie, b.cookie)
+  assert.equal((await get(a.path, { cookie: b.cookie })).status, 400)
+  assert.equal((await get(b.path, { cookie: a.cookie })).status, 400)
+  const finish = async ({ path, cookie }) => new URL((await get(path, { cookie })).headers.get('location')).searchParams
+  const [first, second] = await Promise.all([finish(a), finish(b)])
+  assert.equal(first.get('state'), state)
+  assert.equal(second.get('state'), otherState)
+  const ticketA = first.get('ticket')
+  const ticketB = second.get('ticket')
+  assert.notEqual(ticketA, ticketB)
+  assert.equal((await post('/exchange', { ticket: ticketB, verifier })).status, 400)
+  assert.equal((await post('/exchange', { ticket: ticketA, verifier: otherVerifier })).status, 400)
+  assert.equal(grants.length, 0)
+  assert.equal((await post('/exchange', { ticket: ticketB, verifier: otherVerifier })).status, 200)
+  assert.equal((await post('/exchange', { ticket: ticketA, verifier })).status, 200)
+  assert.deepEqual(grants.map(grant => grant.code), ['other-code', 'example-code'])
 })
 
 test('expired attempts, expired tickets and refusals never yield tokens', async t => {

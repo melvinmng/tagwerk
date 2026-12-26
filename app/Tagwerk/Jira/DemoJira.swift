@@ -32,8 +32,13 @@ enum DemoJira {
         private var issues: [String: JiraJSON]
         private var revision = 1
 
-        init(due: PlanDay? = nil) {
-            let changes = due.map { ["duedate": JiraJSON.string(TaskActivityRules.dayText($0))] } ?? [:]
+        init(due: PlanDay? = nil, blocked: Bool = false) {
+            var changes = due.map { ["duedate": JiraJSON.string(TaskActivityRules.dayText($0))] } ?? [:]
+            if blocked {
+                let person: JiraJSON = .object(["accountId": .string("other"), "displayName": .string("Kim Berger")])
+                let blocker = Self.issue(id: "81", changes: ["assignee": person])
+                changes["issuelinks"] = .array([.object(["type": .object(["name": .string("Blocks")]), "inwardIssue": blocker])])
+            }
             issues = ["42": Self.issue(changes: changes)]
         }
 
