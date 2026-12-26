@@ -3,6 +3,9 @@ import XCTest
 /// The pages of the data backup (DS1, DS3, DS4): the status card, the explanation page, the password page with its warning and
 /// the list of safety copies. Each page runs through the accessibility audit; findings must be fixed or sit on `AuditAllowlist`.
 final class BackupUITests: UITestCase {
+    static let cacheLabel = "Zwischenspeicher (GitHub, Jira, Vorschläge der Planung)"
+    static let signInLabel = "Anmeldung bei ChatGPT, GitHub und Jira"
+
     override var extraLaunchArguments: [String] { AuditAllowlist.fixedClockArguments }
 
     private func audit(_ screen: String) throws {
@@ -53,6 +56,7 @@ final class BackupUITests: UITestCase {
         openRow("Was wird gesichert?", in: "Datensicherung")
         XCTAssertTrue(app.navigationBars["Was wird gesichert?"].waitForExistence(timeout: Self.timeout))
         try audit("Einstellungen › Datensicherung › Was wird gesichert?")
+        try auditRemoteBackupRows()
         app.navigationBars.buttons.firstMatch.tap()
 
         app.swipeDown()
@@ -67,5 +71,18 @@ final class BackupUITests: UITestCase {
         openRow("Sicherheitskopien", in: "Datensicherung")
         XCTAssertTrue(app.navigationBars["Sicherheitskopien"].waitForExistence(timeout: Self.timeout))
         try audit("Einstellungen › Datensicherung › Sicherheitskopien")
+    }
+
+    /// The initial position puts the cache row partly under the translucent tab bar. Measure both rows again
+    /// on the list background, outside the exceptions for the initial position.
+    private func auditRemoteBackupRows() throws {
+        let cache = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Self.cacheLabel)).firstMatch
+        let signIn = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Self.signInLabel)).firstMatch
+        dragUntilClearOfBars(signIn, towardsTopWhileAbsent: false, what: "The device-bound sign-ins")
+        waitUntilScreenIsStable()
+        scrollPageClearOfBarEdges(keepingVisible: cache)
+        XCTAssertTrue(isClearOfBars(cache), "The cache row must be fully visible for the contrast audit")
+        XCTAssertTrue(isClearOfBars(signIn), "The sign-in row must be fully visible for the contrast audit")
+        try AuditAllowlist.audit(app, screen: "Einstellungen › Datensicherung › Was wird gesichert? (unten)", for: .contrast)
     }
 }

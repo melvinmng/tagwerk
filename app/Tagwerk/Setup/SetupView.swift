@@ -8,6 +8,7 @@ struct SetupView: View {
     @ScaledMetric(relativeTo: .caption) private var badgeDiameter: CGFloat = 26
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
+    @Environment(AppEnvironment.self) private var environment
     @State private var model: SetupModel
     @State private var loginModel: GitHubLoginModel
     @State private var chatGPTSignIn: ChatGPTSignInModel
@@ -32,6 +33,17 @@ struct SetupView: View {
                             .listRowSeparator(.hidden, edges: .bottom)
                         if step == .github {
                             GitHubLoginView(model: loginModel) { model.markSignedIn() }
+                                .disabled(environment.jira.working || !environment.jira.sites.isEmpty)
+                            if environment.jira.provider == nil {
+                                JiraLoginContent()
+                                    .disabled(!canStartJira)
+                                    .onDisappear { environment.jira.cancelChoice() }
+                                if let message = environment.jira.error {
+                                    Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
+                                }
+                            } else {
+                                Button("Mit Jira fortfahren") { model.markSignedIn() }
+                            }
                         } else if step == .chatGPT {
                             // Mockup T1: the privacy notice sits above the button, where the decision is made.
                             WrappingTextLabel(text: AIStatusMessage.privacyNotice, style: .subheadline)
@@ -53,12 +65,16 @@ struct SetupView: View {
                             primaryAction("Erlauben") { Task { await model.grant() } }
                         }
                         Button {
-                            if step == .github { loginModel.cancel() }
+                            if step == .github {
+                                loginModel.cancel()
+                                environment.jira.cancelChoice()
+                            }
                             model.skip()
                         } label: {
                             Text("Überspringen").frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.borderless)
+                        .disabled(step == .github && environment.jira.working)
                         .listRowSeparator(.hidden, edges: .top)
                     } footer: {
                         WrappingTextLabel.footnote("Du kannst das später in den Einstellungen ändern.")
@@ -85,8 +101,18 @@ struct SetupView: View {
             // The keychain is read after the setup appeared; an existing sign-in marks step 5 as done.
             if await chatGPTSignIn.isSignedIn() { model.noteChatGPTSignedIn() }
         }
+        .onChange(of: environment.jira.provider != nil) { _, connected in
+            if connected, model.current == .github { model.markSignedIn() }
+        }
         .onChange(of: model.isFinished) { _, finished in
             if finished { Task { await onFinish() } }
+        }
+    }
+
+    private var canStartJira: Bool {
+        switch loginModel.phase {
+        case .idle, .failed: true
+        default: false
         }
     }
 

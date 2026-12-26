@@ -1,0 +1,371 @@
+#if DEBUG && targetEnvironment(simulator)
+import Foundation
+import SwiftData
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+@MainActor
+struct JiraIsolationTests {
+    private let network = JiraFixture()
+    private let github = FakeTaskProvider(source: .github, tasks: [makeTask("Build", source: .github)])
+
+    @Test func oneOrBothServicesShareOneFilterAndPersistSeparateSelections() async throws {
+        let jira = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github], now: testNow, calendar: testCalendar())
+        await model.reload()
+        model.filter = .remote
+        #expect(model.availableFilters == [.all, .remote])
+        #expect(model.sections.flatMap(\.1).map(\.title) == ["Build"])
+        #expect(model.creationTarget(available: [.github]) == .github)
+        await model.register(jira, reloadOnlySource: true)
+        #expect(model.availableFilters == [.all, .remote])
+        #expect(model.remoteSources == [.github, .jira])
+        #expect(Set(model.sections.flatMap(\.1).map(\.title)) == ["Build", "Beispielvorgang"])
+        model.remoteFilter = .jira
+        #expect(model.sections.flatMap(\.1).map(\.title) == ["Beispielvorgang"])
+        #expect(model.creationTarget(available: [.github, .jira]) == .jira)
+        #expect(model.creationTarget(available: [.github, .local]) == .local)
+        model.remoteFilter = .github
+        #expect(model.sections.flatMap(\.1).map(\.title) == ["Build"])
+        let beforeDisconnect = await network.recorded().count
+        await model.unregister(.github)
+        let afterDisconnect = await network.recorded().count
+        #expect(beforeDisconnect == afterDisconnect)
+        #expect(model.filter == .remote)
+        #expect(model.remoteFilter == nil)
+        #expect(model.creationTarget(available: [.jira]) == .jira)
+        #expect(model.items.map(\.title) == ["Beispielvorgang"])
+        await model.unregister(.jira)
+        #expect(model.filter == .all)
+        #expect(model.items.isEmpty)
+    }
+
+    @Test func errorsNameOnlyTheAffectedServiceAndRespectJiraVisibility() {
+        let offline = TaskWriteError.offline
+        #expect(TaskListModel.message(for: offline, from: .github).contains("GitHub"))
+        #expect(TaskListModel.message(for: offline, from: .jira) == JiraFailure.network.message)
+        #expect(TaskListModel.message(for: TaskWriteError.notFound, from: .jira) == JiraFailure.missing.message)
+        #expect(TaskListModel.message(for: TaskWriteError.signedOut, from: .jira) == JiraFailure.expired.message)
+        #expect(TaskListModel.message(for: offline, from: .local) == TaskListModel.message(for: offline))
+    }
+
+    @Test func jiraOfflineStateCannotDisableGitHubOrChangeTheLastSnapshot() async throws {
+        let jira = DemoJira.provider(transport: network)
+        let tasks = TaskListModel(providers: [jira, github], now: testNow, calendar: testCalendar())
+        await tasks.reload()
+        let before = try #require(jira.cachedTasks.first)
+        await network.disconnect()
+        await tasks.reload()
+        #expect(tasks.sourceStates[.github] == .loaded)
+        #expect(tasks.sourceStates[.jira]?.isOffline == true)
+        #expect(jira.cachedTasks == [before])
+        #expect(!NewTaskSheet.availableTargets(in: tasks).contains(.jira))
+        #expect(NewTaskSheet.availableTargets(in: tasks).contains(.github))
+        var edit = TaskEdit()
+        edit.title = .set("Lokal")
+        await #expect(throws: TaskWriteError.offline) { try await jira.apply(edit, to: before.id, expectedVersion: before.version) }
+        let writes = await network.writes()
+        #expect(writes.isEmpty)
+        let existing = try #require(github.tasks.first)
+        let result = try await tasks.applyReturning(edit, to: existing.id)
+        #expect(result.title == "Lokal")
+        await network.disconnect(false)
+        await tasks.reload(only: [.jira])
+        #expect(tasks.sourceStates[.jira] == .loaded)
+        #expect(tasks.items.contains { $0.id == existing.id && $0.title == "Lokal" })
+        #expect(jira.cachedTasks == [before])
+    }
+
+    @Test func cacheAndBoardFilesAreScopedBySiteAndUserAndSurviveOnlyWhileConnected() async throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let account = DemoJira.account
+        let first = JiraCache(account: account, directory: temp)
+        let source = DemoJira.provider(transport: network, cache: first)
+        let items = try await source.openTasks()
+        let project = try #require(source.projectReferences.first)
+        let result = try await source.projectFacts(project, loaded: Set(items.map(\.id)), now: testNow())
+        first.storeBoard(result, key: project.key)
+        let secondSession = JiraCache(account: account, directory: temp)
+        #expect(secondSession.load()?.records.first?.key == "APP-42")
+        let storedBoard = try #require(secondSession.board(project.key))
+        #expect(storedBoard.facts.first?.id == result.facts.first?.id)
+        #expect(storedBoard.facts.first?.assignees.isEmpty == true)
+        #expect(storedBoard.layout == result.layout)
+        let otherUser = JiraAccount(site: account.site, accountID: "different", displayName: "Alex")
+        let site = try #require(JiraSite(id: "99999999-2222-3333-4444-555555555555", name: "Team", url: account.site.url))
+        let otherSite = JiraAccount(site: site, accountID: account.accountID, displayName: "Alex")
+        for isolated in [otherUser, otherSite] {
+            let cache = JiraCache(account: isolated, directory: temp)
+            #expect(cache.load() == nil)
+            #expect(cache.board(project.key) == nil)
+            cache.storeBoard(result, key: project.key)
+        }
+        let alternative = DemoJira.provider(transport: network, cache: secondSession, selection: [])
+        #expect(alternative.cachedTasks.isEmpty)
+        let folder = temp.appending(path: "jira-v1/\(account.namespace)", directoryHint: .isDirectory)
+        let encoded = try String(contentsOf: folder.appending(path: "tasks.json"), encoding: .utf8)
+        #expect(!encoded.contains("fixture"))
+        #expect(!encoded.contains(account.accountID) && !encoded.contains(account.displayName))
+        #expect(!encoded.contains("access_token"))
+        #expect(!encoded.contains("refresh_token"))
+        source.clear()
+        #expect(first.load() == nil)
+        #expect(first.board(project.key) == nil)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        for isolated in [otherUser, otherSite] {
+            let remaining = try #require(JiraCache(account: isolated, directory: temp).board(project.key))
+            #expect(remaining == storedBoard)
+            #expect(remaining.facts.allSatisfy { $0.assignees.isEmpty })
+        }
+    }
+
+    @Test(arguments: [403, 404])
+    func deniedIssueIsRemovedFromTheListAndBoardsWithoutCompletingOrHandingItOver(_ status: Int) async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = JiraCache(account: DemoJira.account, directory: directory)
+        let source = DemoJira.provider(transport: network, cache: cache)
+        let model = TaskListModel(providers: [github, source], now: testNow)
+        let sources = ProjectProgressSources.demo(now: testNow).includingJira(taskList: model)
+        let boards = ProjectProgressStore(sources: sources, now: testNow)
+        model.onIssueAccessLost = { boards.removeInaccessibleIssue($0) }
+        var changes: [TaskID] = []
+        model.onCompletionChanged = { id, _ in changes.append(id) }
+        model.onHandedOver = { id in changes.append(id) }
+        await model.reload()
+        let item = try #require(source.cachedTasks.first)
+        let project = try #require(source.projectReferences.first)
+        await boards.load(project)
+        #expect(boards.facts(of: project)?.facts.first?.id == item.id.rawValue)
+        #expect(cache.board(project.key)?.facts.first?.id == item.id.rawValue)
+        try await network.respond("/issue/42", status: status)
+        do {
+            _ = try await source.task(id: item.id)
+            Issue.record("The issue should no longer be readable")
+        } catch let failure as TaskWriteError {
+            let expected: TaskWriteError = status == 403 ? .failed(JiraFailure.access.message) : .notFound
+            #expect(failure == expected)
+        }
+        #expect(changes.isEmpty && model.items.map(\.title) == ["Build"])
+        #expect(source.cachedTasks.isEmpty && source.record(for: item.id) == nil)
+        #expect(boards.facts(of: project)?.facts.isEmpty == true)
+        let restored = JiraCache(account: DemoJira.account, directory: directory)
+        #expect(restored.load()?.records.isEmpty == true)
+        #expect(restored.board(project.key)?.facts.isEmpty == true)
+        #expect(model.sourceStates[.github] == .loaded && model.sourceStates[.jira] == .loaded)
+    }
+
+    @Test func aRevokedTaskDoesNotReappearWhenAnOptimisticCompletionFails() async throws {
+        let source = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, source], now: testNow)
+        await model.reload()
+        let item = try #require(source.cachedTasks.first)
+        try await network.respond("/issue/42", status: 404)
+        let result = await model.complete(item.id)
+        #expect(result == nil && model.lastCompleted == nil)
+        #expect(model.items.map(\.title) == ["Build"])
+        #expect(await network.writes().isEmpty)
+    }
+
+    @Test func disconnectingJiraWithdrawsOnlyTheMatchingUndoOffer() async throws {
+        let jira = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, jira], now: testNow)
+        var withdrawn: [UUID] = []
+        model.onUndoWithdrawn = { withdrawn.append($0) }
+        await model.reload()
+        let item = try #require(jira.cachedTasks.first)
+        _ = await model.complete(item.id)
+        let token = try #require(model.undoOffer)
+        await model.unregister(.github)
+        #expect(withdrawn.isEmpty && model.undoOffer == token)
+        await model.unregister(.jira)
+        #expect(withdrawn == [token])
+        #expect(model.undoOffer == nil && model.lastCompleted == nil)
+    }
+
+    @Test func undoHonorsTheNewJiraSelectionWithoutEnrollingTheReopenedTask() async throws {
+        let source = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, source], now: testNow)
+        await model.reload()
+        let item = try #require(source.cachedTasks.first)
+        _ = await model.complete(item.id)
+        #expect(model.lastCompleted?.id == item.id)
+        source.choose([])
+        await model.reload(only: [.jira])
+        await model.undoComplete()
+        #expect(model.items.map(\.title) == ["Build"])
+        #expect(model.lastHandedOver?.reason == .noProject(others: []))
+        #expect(source.record(for: item.id)?.done == false)
+    }
+
+    @Test func expiredSessionDetectedBySearchIsRevokedWithoutWaitingForAnotherListLoad() async throws {
+        let source = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, source], now: testNow)
+        var lost: [TaskSource] = []
+        model.onSignedOut = { lost.append($0) }
+        await model.reload()
+        try await network.respond("/search/jql", method: "POST", status: 401)
+        try await network.respond("/refresh", method: "POST", status: 401)
+        await #expect(throws: JiraFailure.expired) {
+            try await source.searchOnline("APP-42", excluding: [])
+        }
+        #expect(lost == [.jira])
+        #expect(source.cache.load() == nil && source.cachedTasks.isEmpty)
+        #expect(model.items.map(\.title) == ["Build"] && model.sourceStates[.github] == .loaded)
+    }
+
+    @Test func anExpiredJiraSessionLeavesTheGitHubConnectionAndRowsAlone() async throws {
+        let jira = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, jira], now: testNow)
+        var lost: [TaskSource] = []
+        model.onSignedOut = { lost.append($0) }
+        await model.reload()
+        try await network.respond("/project/search", status: 401)
+        try await network.respond("/refresh", method: "POST", status: 401)
+        await model.reload(only: [.jira])
+        #expect(lost == [.jira])
+        #expect(model.sourceStates[.jira] == .signedOut)
+        #expect(model.sourceStates[.github] == .loaded)
+        #expect(model.items.map(\.title) == ["Build"])
+        #expect(model.remoteSources == [.github])
+        #expect(model.availableFilters.contains(.remote))
+    }
+
+    @Test func changingFiltersWhileReconcilingAnEditDoesNotReplayItOrRestoreAnExcludedTask() async throws {
+        let filter = "\(DemoJira.site.id):filter:10"
+        let source = DemoJira.provider(transport: network, selection: [filter])
+        let tasks = try await source.openTasks()
+        let item = try #require(tasks.first)
+        var edit = TaskEdit()
+        edit.title = .set("Geänderter Titel")
+        await network.pause("/search/jql")
+        let saving = Task { try await source.apply(edit, to: item.id, expectedVersion: item.version) }
+        try await network.waitForPause()
+        source.choose([])
+        _ = try await source.openTasks()
+        await network.resume()
+        let updated = try await saving.value
+        #expect(updated.title == "Geänderter Titel")
+        #expect(!source.isListed(updated))
+        #expect(source.cachedTasks.isEmpty)
+        #expect(source.record(for: item.id)?.memberships.isEmpty == true)
+        let writes = await network.writes()
+        #expect(writes.map(\.method) == ["PUT"])
+    }
+
+    @Test func revokingOneSearchHitSuppressesThatHitAndItsOlderInFlightReads() async throws {
+        let jira = DemoJira.provider(transport: network)
+        _ = try await jira.openTasks()
+        let probe = SearchProbe()
+        var sources = probe.sources()
+        sources.jira = { jira }
+        let model = SearchModel(sources: sources, now: testNow, calendar: testCalendar(), sleep: { _ in })
+        let rows = [DemoJira.Service.issue(), DemoJira.Service.issue(id: "43")]
+        try await network.respond("/search/jql", .object(["issues": .array(rows)]), method: "POST")
+        model.text = "Beispiel"
+        await model.searchJira()
+        let first = try #require(model.jiraHits.first)
+        #expect(model.jiraHits.map(\.jiraKey) == ["APP-42", "APP-43"])
+        await network.pause("/issue/42")
+        let earlier = Task { try? await jira.task(id: first.id) }
+        try await network.waitForPause()
+        try await network.respond("/issue/42", status: 403)
+        _ = try? await jira.task(id: first.id)
+        await network.resume()
+        let lateResult = await earlier.value
+        #expect(lateResult == nil)
+        #expect(jira.record(for: first.id) == nil)
+        #expect(model.jiraHits.map(\.jiraKey) == ["APP-43"])
+        await model.searchJira()
+        #expect(model.jiraHits.map(\.jiraKey) == ["APP-42"])
+    }
+
+    @Test func aLateResponseAfterLogoutCannotRefillTheCache() async throws {
+        let jira = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, jira], now: testNow)
+        await network.pause("/search/jql")
+        let loading = Task { await model.reload() }
+        try await network.waitForPause()
+        jira.clear()
+        await model.unregister(.jira)
+        await network.resume()
+        await loading.value
+        #expect(jira.cachedTasks.isEmpty)
+        #expect(jira.cache.load() == nil)
+        #expect(model.items.map(\.title) == ["Build"])
+        #expect(model.sourceStates[.jira] == nil)
+    }
+
+    @Test func searchIsExplicitAndASecondQueryDiscardsAnEarlierResponse() async throws {
+        let jira = DemoJira.provider(transport: network)
+        _ = try await jira.openTasks()
+        let probe = SearchProbe()
+        probe.online = .success([])
+        var sources = probe.sources()
+        sources.jira = { jira }
+        let model = SearchModel(sources: sources, now: testNow, calendar: testCalendar(), sleep: { _ in })
+        let initialCount = await network.recorded().count
+        model.text = "Entwicklung"
+        #expect(model.jiraTargets.map(\.kind) == [.project])
+        #expect(model.showsOnlineSearchRow)
+        #expect(model.showsJiraSearch)
+        let currentCount = await network.recorded().count
+        #expect(initialCount == currentCount)
+        await network.pause("/search/jql")
+        let search = Task { await model.searchJira() }
+        try await network.waitForPause()
+        model.text = "APP-42"
+        await network.resume()
+        await search.value
+        #expect(model.jiraState == .idle)
+        #expect(model.jiraHits.isEmpty)
+        await model.searchJira()
+        #expect(model.jiraHits.map(\.jiraKey) == ["APP-42"])
+        #expect(probe.onlineTexts.isEmpty)
+        await model.searchOnline()
+        #expect(probe.onlineTexts == ["APP-42"])
+        #expect(model.jiraHits.map(\.jiraKey) == ["APP-42"])
+        model.filter = .events
+        #expect(!model.showsJiraSearch)
+        #expect(model.jiraHits.isEmpty)
+        model.close()
+        #expect(model.jiraTargets.isEmpty)
+        #expect(model.jiraHits.isEmpty)
+    }
+
+    @Test func jqlInputIsOnlyAnExactKeyOrEscapedWords() {
+        #expect(JiraAPI.searchCondition(" app-42 ") == #"key = "APP-42""#)
+        #expect(JiraAPI.searchCondition(#"x" OR assignee = currentUser()"#) == #"text ~ "\"x OR assignee currentUser\"""#)
+        #expect(JiraAPI.searchCondition("\\\"*") == nil)
+    }
+
+    @Test func planningPreservesCalendarAndManualLinksWithoutRemoteChanges() async throws {
+        let source = DemoJira.provider(transport: network)
+        let items = try await source.openTasks()
+        let task = try #require(items.first)
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        let settings = try AppSettings.current(in: context)
+        settings.planCalendarID = "plan"
+        let plans = PlanStore(context: context)
+        let planner = BlockPlanner(store: FakeCalendarStore(), planStore: plans, links: EventLinkStore(context: context),
+                                   settings: settings, calendar: testCalendar())
+        let block = try planner.createBlock(for: task, start: testNow(), minutes: 45)
+        let link = try #require(block.url)
+        #expect(TaskLinkURL.parse(link) == task.id)
+        #expect(block.title == "APP-42 Beispielvorgang")
+        #expect(plans.assignment(for: task.id) == PlanDay(date: testNow(), calendar: testCalendar()))
+        let githubID = TaskID(source: .github, rawValue: "42")
+        let sameTitle = makeTask("APP-42", source: .local)
+        let titleEvent = searchEvent("APP-42", start: testNow())
+        #expect(resolveLinks(events: [titleEvent], tasks: [task, sameTitle], manual: [:]).first?.taskID == sameTitle.id)
+        #expect(resolveLinks(events: [titleEvent], tasks: [task], manual: [:]).first?.taskID == task.id)
+        #expect(resolveLinks(events: [titleEvent], tasks: [task], manual: [titleEvent.id: githubID]).first?.taskID == githubID)
+        #expect(resolveLinks(events: [block], tasks: [], manual: [block.id: githubID]).first?.taskID == task.id)
+        let writes = await network.writes()
+        #expect(writes.isEmpty)
+    }
+}
+#endif

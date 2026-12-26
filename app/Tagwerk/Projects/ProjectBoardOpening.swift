@@ -22,7 +22,7 @@ enum ProjectBoardOpening {
     static func action(for fact: ProjectItemFact, kind: ProjectProgressReference.Kind, hasLoadedTask: Bool,
                        hasProvider: (TaskSource) -> Bool) -> Action? {
         if hasLoadedTask { return .openLoaded }
-        if let id = fetchableID(of: fact, kind: kind), hasProvider(id.source), fact.state != .open || fact.url == nil {
+        if let id = fetchableID(of: fact, kind: kind), hasProvider(id.source), kind == .jira || fact.state != .open || fact.url == nil {
             return .fetch(id, fallback: fact.url)
         }
         if let url = fact.url { return .openURL(url) }
@@ -33,6 +33,7 @@ enum ProjectBoardOpening {
     /// loaded is not one of the user's tasks (it opens on GitHub).
     private static func fetchableID(of fact: ProjectItemFact, kind: ProjectProgressReference.Kind) -> TaskID? {
         switch kind {
+        case .jira: TaskID(source: .jira, rawValue: fact.id)
         case .gitHubProject, .gitHubRepository:
             fact.state == .open ? nil : TaskID(source: .github, rawValue: fact.id)
         case .remindersList, .local:

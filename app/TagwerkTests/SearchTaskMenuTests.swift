@@ -63,7 +63,7 @@ struct SearchTaskMenuTests {
     @Test func searchTaskMenu_containsOnlySupportedActions() {
         let allowed: Set<SearchTaskMenu.Entry> = [
             .open, .showInTasks, .showInPlan, .planToday, .planTomorrow, .planOnDate, .startFocus, .openOnGitHub, .complete,
-            .waitFor, .editWaiting,
+            .waitFor, .editWaiting, .openInJira,
         ]
         #expect(Set(SearchTaskMenu.Entry.allCases) == allowed)
         let items = [makeTask("Wäsche", source: .local), makeTask("Anruf", source: .reminders), issue()]

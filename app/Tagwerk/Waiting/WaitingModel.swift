@@ -115,7 +115,7 @@ final class WaitingModel {
         sheet = nil
         let eligible = tasks.filter(canWait)
         guard !eligible.isEmpty else { return }
-        if eligible.count == 1, let task = eligible.first, task.id.source == .github,
+        if eligible.count == 1, let task = eligible.first, task.id.source.isRemote,
            task.blockerLogins != nil, store.mark(for: task.id)?.isGitHubFollowUp != false {
             store.set(draft, for: task, isGitHubFollowUp: true)
             return

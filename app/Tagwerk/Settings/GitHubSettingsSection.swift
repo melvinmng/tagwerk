@@ -26,7 +26,7 @@ struct GitHubSettingsSection: View {
                 GitHubLoginView(model: loginModel)
             }
         } header: {
-            Text("GitHub")
+            Text("Remote · GitHub")
                 .foregroundStyle(.secondaryText)
         } footer: {
             Text("Die Anmeldung erneuert sich automatisch. Ohne Nutzung läuft sie nach etwa 6 Monaten ab. Vollständig widerrufen: github.com → Settings → Applications → Authorized OAuth Apps.")

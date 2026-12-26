@@ -1910,6 +1910,8 @@ struct AppSettingsBackup: Codable, Equatable {
     var bufferMinutes: Int
     var leadTimeMinutes: Int
     var deadlineCalendarNotifications: Bool
+    var jiraTaskNotifications: Bool?
+    var jiraSelectionsData: Data?
     var githubTaskNotifications: Bool
     var reminderTaskNotifications: Bool
     var localTaskNotifications: Bool
@@ -2069,6 +2071,8 @@ struct AppSettingsBackup: Codable, Equatable {
         bufferMinutes = record.bufferMinutes
         leadTimeMinutes = record.leadTimeMinutes
         deadlineCalendarNotifications = record.deadlineCalendarNotifications
+        jiraTaskNotifications = record.jiraTaskNotifications
+        jiraSelectionsData = record.jiraSelectionsData ?? Data("{}".utf8)
         githubTaskNotifications = record.githubTaskNotifications
         reminderTaskNotifications = record.reminderTaskNotifications
         localTaskNotifications = record.localTaskNotifications
@@ -2199,6 +2203,10 @@ struct AppSettingsBackup: Codable, Equatable {
         record.bufferMinutes = bufferMinutes
         record.leadTimeMinutes = leadTimeMinutes
         record.deadlineCalendarNotifications = deadlineCalendarNotifications
+        if let jiraTaskNotifications { record.jiraTaskNotifications = jiraTaskNotifications }
+        if let jiraSelectionsData, (try? JSONDecoder().decode([String: [String]].self, from: jiraSelectionsData)) != nil {
+            record.jiraSelectionsData = jiraSelectionsData
+        }
         record.githubTaskNotifications = githubTaskNotifications
         record.reminderTaskNotifications = reminderTaskNotifications
         record.localTaskNotifications = localTaskNotifications

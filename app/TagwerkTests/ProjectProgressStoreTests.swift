@@ -420,7 +420,7 @@ struct ProjectProgressStoreTests {
         await store.loadAll()
         let move = Task { await store.move(fact, in: local, to: .done) }
         await gate.waitUntilEntered()
-        #expect(store.movingIDs == ["t-1"])
+        #expect(store.movingIDs == [TaskID(source: .local, rawValue: "t-1")])
         // The task list reports the completion while the source writes the move: the move reads the project once afterwards.
         await store.refreshLoaded(containingTask: TaskID(source: .local, rawValue: "t-1"))
         gate.open()
@@ -579,6 +579,23 @@ struct ProjectProgressStoreTests {
         return store
     }
 
+    @Test(.timeLimit(.minutes(1))) func movingCardsOnlyLocksTheMatchingTaskSource() async {
+        let recorder = Recorder()
+        let gate = Gate()
+        recorder.moveGate = gate
+        let store = await boardStore(recorder, cards: [card("a")])
+        let jira = ProjectProgressReference(kind: .jira, id: "site:board:10", title: "Sprint")
+        recorder.answers[jira.key] = .success(ProjectFactsLoad(facts: [card("a")], fetchedAt: recorder.clock, layout: boardLayout))
+        await store.load(jira)
+        async let result = store.move(card("a"), in: github, to: .option(id: "O_progress"))
+        await gate.waitUntilEntered()
+        let columns = ProjectBoardRules.columns(facts: [card("a")], layout: boardLayout)
+        #expect(store.moveTargets(for: card("a"), in: github, columns: columns).isEmpty)
+        #expect(!store.moveTargets(for: card("a"), in: jira, columns: columns).isEmpty)
+        gate.open()
+        #expect(await result == nil)
+    }
+
     @Test(.timeLimit(.minutes(1))) func move_showsTheCardInTheTargetAtOnce() async {
         let recorder = Recorder()
         let gate = Gate()
@@ -588,7 +605,7 @@ struct ProjectProgressStoreTests {
         await gate.waitUntilEntered()
         #expect(status(of: "a", in: store) == "In progress", "the card is in the target before the source answered")
         #expect(status(of: "b", in: store) == "Ready")
-        #expect(store.movingIDs == ["a"])
+        #expect(store.movingIDs == [TaskID(source: .github, rawValue: "a")])
         gate.open()
         #expect(await result == nil)
         #expect(store.movingIDs.isEmpty)

@@ -170,7 +170,7 @@ struct ReminderDefaultsTests {
     }
 
     @Test func settingsPageOrder_putsTimeBlocksAfterEvents() {
-        #expect(ReminderKind.allCases == [.event, .timeBlock, .appleReminder, .githubIssue, .localTask, .deadline])
+        #expect(ReminderKind.allCases == [.event, .timeBlock, .appleReminder, .githubIssue, .jiraIssue, .localTask, .deadline])
     }
 
     /// The defaults of a settings file from before the split behave the same as the settings of today.

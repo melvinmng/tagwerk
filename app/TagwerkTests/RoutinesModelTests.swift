@@ -61,11 +61,13 @@ struct RoutinesModelTests {
     }
 
     private func makeModel(taskList override: TaskListModel? = nil, isRecurring: ((TaskItem) -> Bool)? = nil,
-                           closedIssueCount: @escaping @MainActor () -> (@MainActor (DateInterval) async throws -> Int)? = { nil }) -> RoutinesModel {
+                           closedIssueCount: @escaping @MainActor () -> (@MainActor (DateInterval) async throws -> Int)? = { nil },
+                           jiraClosedCount: @escaping @MainActor () -> (@MainActor (DateInterval) async throws -> Int)? = { nil }) -> RoutinesModel {
         let clock = self.clock, completed = self.completed
         return RoutinesModel(store: routineStore, planning: planning, taskList: override ?? taskList, habits: habits,
                              settings: settings, completedCount: { _ in completed.count }, calendar: calendar,
-                             now: { clock.now }, isRecurring: isRecurring, closedIssueCount: closedIssueCount)
+                             now: { clock.now }, isRecurring: isRecurring, closedIssueCount: closedIssueCount,
+                             jiraClosedCount: jiraClosedCount)
     }
 
     private func task(_ title: String) -> TaskItem { local.tasks.first { $0.title == title }! }
@@ -210,6 +212,16 @@ struct RoutinesModelTests {
         #expect(review.tasksTotal == local.tasksTotal + 2)
         #expect(review.gitHub == .counted(2))
         #expect(review.habits == local.habits && review.focus == local.focus)
+    }
+
+    @Test func addingClosedIssues_handlesIndependentFailuresAndNeverCountsJiraTwice() async {
+        let model = makeModel(closedIssueCount: { { _ in throw GitHubDown() } }, jiraClosedCount: { { _ in 3 } })
+        let local = await model.dayReview(today)
+        #expect(local.jira == .loading && local.gitHub == .loading)
+        let result = await model.addingClosedIssues(to: local, day: today)
+        #expect(result.jira == .counted(3) && result.gitHub == .unavailable)
+        #expect(result.tasksDone == local.tasksDone + 3 && result.tasksTotal == local.tasksTotal + 3)
+        #expect(await model.addingClosedIssues(to: result, day: today) == result)
     }
 
     @Test func addingClosedIssues_calledTwice_addsOnce() async {

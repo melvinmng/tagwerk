@@ -123,7 +123,7 @@ final class TaskProposalEditor: ProposalEditor {
     }
 
     /// GitHub's due date holds a day only.
-    var supportsDueTime: Bool { base["source"] as? String != "github" }
+    var supportsDueTime: Bool { !["github", "jira"].contains(base["source"] as? String ?? "") }
 
     // MARK: ProposalEditor
 

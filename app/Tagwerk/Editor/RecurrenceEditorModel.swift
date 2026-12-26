@@ -260,6 +260,7 @@ enum RecurrenceAvailability: Equatable {
     static func forNewTask(_ source: TaskSource) -> RecurrenceAvailability {
         switch source {
         case .reminders, .local: .available
+        case .jira: .unavailable(reason: String(localized: "Wiederholungen werden in Jira verwaltet."))
         case .github: .unavailable(reason: String(localized: "GitHub-Issues wiederholen sich nicht"))
         }
     }

@@ -38,6 +38,25 @@ struct WaitingStoreTests {
 
     // MARK: Setting
 
+    @Test func jiraDependencyDisplaysNamesWithoutStoringThemOrReplacingAManualMark() throws {
+        var item = task("Freigabe", source: .jira, assignees: ["opaque-id"])
+        item.assigneeNames = ["opaque-id": "Kim"]
+        item.blockerLogins = ["Alex"]
+        item.openBlockerReferences = ["APP-17"]
+        let model = TaskListModel(providers: [], now: testNow, calendar: calendar)
+        store.syncRemoteFollowUps([item], defaultDays: 2, people: model.blockerPeople(for:))
+        let followUp = try #require(store.mark(for: item.id))
+        #expect(followUp.isGitHubFollowUp && followUp.personName == "APP-17")
+        #expect(model.blockerPeople(for: item) == "Alex")
+        store.taskUnlisted(item, reason: .handedOver)
+        #expect(store.mark(for: item.id)?.detachedDetail.isEmpty == true)
+        store.set(WaitingDraft(personName: "Chris", note: "Nachfragen"), for: item)
+        item.blockerLogins = nil
+        store.syncRemoteFollowUps([item], defaultDays: 2, people: model.blockerPeople(for:))
+        #expect(store.mark(for: item.id)?.personName == "Chris")
+        #expect(try recordCount() == 1)
+    }
+
     @Test func set_createsMarkWithSnapshot() throws {
         let item = task("Angebot prüfen", source: .github, container: "beispiel/app",
                         url: URL(string: "https://github.com/beispiel/app/issues/7"))

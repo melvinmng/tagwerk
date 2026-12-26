@@ -42,7 +42,7 @@ final class NotificationNavigator {
             guard exists || sourceSettled else { return nil }
             pendingTarget = nil
             guard exists else { return .tasksTab }
-            if !taskList.filter.sources.contains(id.source) { taskList.filter = .all }
+            if !taskList.shownSources.contains(id.source) { taskList.filter = .all }
             return .task(id)
         }
     }

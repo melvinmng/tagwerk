@@ -70,7 +70,7 @@ struct TaskContextMenu: View {
                 Button("Anderer Tag …", systemImage: "calendar") { actions.planOnDate() }
             }
         }
-        if actions.isWritable {
+        if actions.isWritable, item.id.source != .jira || item.editableFields.contains(.due) {
             Section("Fälligkeit · ändert \(sourceName)") {
                 Menu {
                     Button("Heute") { actions.moveDue(.today) }
@@ -89,7 +89,7 @@ struct TaskContextMenu: View {
             WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
         }
         if actions.isWritable, let setStatus = actions.setStatus, !Self.statusRows(of: item).isEmpty {
-            Section("Status · ändert GitHub") {
+            Section("Status · ändert \(sourceName)") {
                 statusMenu(setStatus)
             }
         }
@@ -132,8 +132,10 @@ struct TaskContextMenu: View {
         }
         if actions.isWritable {
             Section {
-                Button("Erledigt", systemImage: "checkmark.circle") { actions.complete() }
-                Button(TaskListView.deleteTitle(for: item), systemImage: "trash", role: .destructive) { actions.delete() }
+                if item.canToggleCompletion { Button("Erledigt", systemImage: "checkmark.circle") { actions.complete() } }
+                if item.id.source != .jira {
+                    Button(TaskListView.deleteTitle(for: item), systemImage: "trash", role: .destructive) { actions.delete() }
+                }
             }
         }
     }
@@ -164,7 +166,7 @@ struct TaskContextMenu: View {
 
     /// Status rows the user may change: writable projects that have a Status field.
     static func statusRows(of item: TaskItem) -> [SubContainerStatus] {
-        guard item.id.source == .github, item.editableFields.contains(.status) else { return [] }
+        guard item.id.source.isRemote, item.editableFields.contains(.status) else { return [] }
         return item.statuses.filter { $0.isWritable && !$0.options.isEmpty }
     }
 
@@ -205,6 +207,7 @@ struct TaskContextMenu: View {
 
     private var sourceName: String {
         switch item.id.source {
+        case .jira: "Jira"
         case .github: "GitHub"
         case .reminders: String(localized: "Erinnerung")
         case .local: "Tagwerk"

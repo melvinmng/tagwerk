@@ -72,7 +72,9 @@ final class WaitingStore {
             context.insert(mark)
         }
         mark.isGitHubFollowUp = isGitHubFollowUp
-        mark.personName = draft.personName.trimmingCharacters(in: .whitespacesAndNewlines)
+        mark.personName = task.id.source == .jira && isGitHubFollowUp
+            ? (task.openBlockerReferences ?? []).joined(separator: ", ")
+            : draft.personName.trimmingCharacters(in: .whitespacesAndNewlines)
         mark.friendID = draft.friendID
         mark.note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
         mark.leadDays = draft.leadDays ?? (isGitHubFollowUp ? 0 : nil)
@@ -178,7 +180,7 @@ final class WaitingStore {
         switch reason {
         case .handedOver:
             mark.detachedReasonRaw = WaitingDetachedReason.handedOver.rawValue
-            mark.detachedDetail = Self.logins(item.assignees ?? [])
+            mark.detachedDetail = item.id.source == .jira ? "" : Self.logins(item.assignees ?? [])
         case .noProject(let others):
             mark.detachedReasonRaw = WaitingDetachedReason.noProject.rawValue
             mark.detachedDetail = Self.logins(others)
@@ -224,10 +226,10 @@ final class WaitingStore {
     }
 
     /// Seed once per open dependency. A refresh never advances a date or overwrites a manual mark.
-    func syncGitHubFollowUps(_ items: [TaskItem], defaultDays: Int, people: (TaskItem) -> String) {
+    func syncRemoteFollowUps(_ items: [TaskItem], defaultDays: Int, people: (TaskItem) -> String) {
         let stored = Dictionary(records().map { ($0.taskKey, $0) }, uniquingKeysWith: { first, _ in first })
         var changed = false
-        for item in items where item.id.source == .github {
+        for item in items where item.id.source.isRemote {
             let previous = stored[item.id.key]
             guard previous?.isGitHubFollowUp != false else { continue }
             guard !item.isCompleted, item.recurrence == nil, item.blockerLogins != nil else {
@@ -238,7 +240,7 @@ final class WaitingStore {
                 }
                 continue
             }
-            let name = people(item)
+            let name = item.id.source == .jira ? (item.openBlockerReferences ?? []).joined(separator: ", ") : people(item)
             if let previous {
                 if previous.personName != name {
                     previous.personName = name

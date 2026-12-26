@@ -14,13 +14,14 @@ struct HandedOverNotice: Equatable, Identifiable {
     init(item: TaskItem, reason: UnlistedReason) {
         id = item.id
         number = item.issueNumber
-        assignees = item.assignees ?? []
+        assignees = (item.assignees ?? []).compactMap { item.id.source == .jira ? item.assigneeNames[$0] : $0 }
         url = item.url
         self.reason = reason
     }
 
     var title: String {
-        switch reason {
+        if id.source == .jira { return ([url?.lastPathComponent ?? "Jira"] + assignees).joined(separator: " · ") }
+        return switch reason {
         case .handedOver: AssigneeSelection.capsuleTitle(number: number, assignees: assignees)
         case .noProject(let others): AssigneeSelection.noProjectTitle(number: number, others: others)
         case .doneInSelection(_, let openIn): AssigneeSelection.openElsewhereTitle(number: number, openIn: openIn)
@@ -28,7 +29,8 @@ struct HandedOverNotice: Equatable, Identifiable {
     }
 
     var caption: LocalizedStringResource {
-        switch reason {
+        if id.source == .jira, case .noProject = reason { return "Außerhalb deiner Jira-Auswahl" }
+        return switch reason {
         case .handedOver: "Vergeben"
         case .noProject: "Angelegt · nicht in Aufgaben"
         case .doneInSelection(let doneIn, _):
@@ -45,7 +47,8 @@ struct HandedOverNotice: Equatable, Identifiable {
     }
 
     var announcement: String {
-        switch reason {
+        if id.source == .jira { return String(localized: "\(title) ist nicht in deiner Jira-Auswahl.") }
+        return switch reason {
         case .handedOver: AssigneeSelection.announcement(number: number, assignees: assignees)
         case .noProject(let others): AssigneeSelection.noProjectAnnouncement(number: number, others: others)
         case .doneInSelection(let doneIn, let openIn):

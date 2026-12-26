@@ -18,16 +18,26 @@ struct ConflictChange: Equatable, Identifiable {
             (String(localized: "Titel"), { $0.title }),
             (String(localized: "Fällig"), { $0.due.map(dueText) ?? "–" }),
             (String(localized: "Wiederholung"), { $0.recurrence.map(recurrenceText) ?? String(localized: "Nie") }),
-            (String(localized: "Priorität"), { $0.priority?.label ?? "–" }),
+            (String(localized: "Priorität"), { $0.priorityName ?? $0.priority?.label ?? "–" }),
+            (String(localized: "Übergeordneter Vorgang"), { $0.parentKey ?? "–" }),
             (String(localized: "Geschätzt"), { EstimateHours.text(minutes: $0.estimateMinutes) }),
             (String(localized: "Liste"), { $0.container.name }),
             (String(localized: "Labels"), { ($0.labels ?? []).joined(separator: ", ").ifEmpty("–") }),
-            // Plain logins: this function does not know which one is the signed-in user.
-            (String(localized: "Zugewiesen"), { ($0.assignees ?? []).joined(separator: ", ").ifEmpty("–") }),
+            (String(localized: "Zugewiesen"), { task in
+                (task.assignees ?? []).compactMap { task.id.source == .jira ? task.assigneeNames[$0] : $0 }.joined(separator: ", ").ifEmpty("–")
+            }),
             (String(localized: "Notiz"), { ($0.notes ?? "").ifEmpty("–") }),
             (String(localized: "Erledigt"), { $0.isCompleted ? String(localized: "ja") : String(localized: "nein") }),
         ]
-        return (fields + statusFields(original: original, current: current)).compactMap { name, value in
+        var seen = Set<String>()
+        let estimates = (original.boardEstimates + current.boardEstimates).filter { seen.insert($0.id).inserted }
+        let estimateFields: [(String, (TaskItem) -> String)] = estimates.map { estimate in
+            (estimate.name, { item in
+                item.boardEstimates.first { $0.id == estimate.id }?.value?.formatted() ?? "–"
+            })
+        }
+        let allFields = fields + estimateFields + statusFields(original: original, current: current)
+        return allFields.compactMap { name, value in
             let before = value(original), after = value(current), mine = value(draft)
             guard before != after else { return nil }
             return ConflictChange(field: name, before: before, after: after, mine: mine != before ? mine : nil)

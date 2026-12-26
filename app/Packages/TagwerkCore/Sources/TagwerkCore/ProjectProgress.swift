@@ -103,6 +103,9 @@ public struct ProjectItemFact: Sendable, Hashable, Identifiable, Codable {
     /// The signed-in user may close or reopen the issue (`viewerCanClose`, `viewerCanReopen` of GitHub).
     public var canClose: Bool
     public var canReopen: Bool
+    /// Optional so cached cards of earlier versions still decode. A nil target set uses the layout's rules.
+    public var allowedColumnIDs: Set<String>?
+    public var sourceVersion: String?
 
     public init(id: String, title: String, number: Int? = nil, createdAt: Date? = nil, closedAt: Date? = nil,
                 state: ProjectItemState = .open, due: DueDate? = nil, status: String? = nil, assignees: [String] = [],

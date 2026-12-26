@@ -13,6 +13,7 @@ enum EffortReviewText {
         case .source(let source):
             switch source {
             case .reminders: return Localized.string("Erinnerungen", in: language, bundle: .main)
+            case .jira: return Localized.string("Jira-Vorgänge", in: language, bundle: .main)
             case .github: return Localized.string("GitHub-Issues", in: language, bundle: .main)
             case .local: return Localized.string("Lokale Aufgaben", in: language, bundle: .main)
             }
