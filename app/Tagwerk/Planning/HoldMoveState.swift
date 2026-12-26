@@ -12,11 +12,8 @@ struct HoldMoveState: Equatable {
         case weekday(Int)
         case changeDay(Int)
         case scroll(Int)
-
-        var dayDirection: Int {
-            if case .changeDay(let direction) = self { return direction }
-            return 0
-        }
+        /// A sideways drag is passing through a scroll band on the way to another day.
+        case crossing(Int, x: CGFloat)
 
         var scrollDirection: Int {
             if case .scroll(let direction) = self { return direction }
@@ -53,6 +50,8 @@ struct HoldMoveState: Equatable {
     private(set) var delta: CGFloat = 0
     private var start: CGPoint = .zero
     private var travel = CGRect.null
+    private var headingSample: CGPoint = .zero
+    private var movingSideways = false
     private var initialGridOffset: CGFloat = 0
 
     var blocksScroll: Bool { phase != .idle }
@@ -60,6 +59,8 @@ struct HoldMoveState: Equatable {
     mutating func begin(at point: CGPoint, gridOffset: CGFloat = 0) {
         phase = .held
         start = point
+        headingSample = point
+        movingSideways = false
         travel = CGRect(origin: point, size: .zero)
         initialGridOffset = gridOffset
         delta = 0
@@ -81,17 +82,26 @@ struct HoldMoveState: Equatable {
         travel = travel.union(CGRect(origin: point, size: .zero))
         let edge = Self.edge(at: point, in: viewport, stripWidth: stripWidth)
         let distance = TaskGripDrag.startDistance
+        // Use the recent direction so turning up or down after a day change works
+        // immediately. Ignore small movements of a resting finger.
+        let dx = abs(point.x - headingSample.x)
+        let dy = abs(point.y - headingSample.y)
+        if max(dx, dy) >= distance {
+            movingSideways = dx > dy
+            headingSample = point
+        }
         switch edge {
         case .weekday:
             let alongStrip = delta <= 0 && abs(point.x - start.x) >= distance
             return alongStrip || travel.maxY - point.y >= distance ? edge : .none
         case .scroll(let direction):
             let approach = direction < 0 ? travel.maxY - point.y : point.y - travel.minY
-            return approach >= distance ? edge : .none
+            guard approach >= distance else { return .none }
+            return movingSideways ? .crossing(direction, x: headingSample.x) : edge
         case .changeDay(let direction):
             let approach = direction < 0 ? travel.maxX - point.x : point.x - travel.minX
             return approach >= distance ? edge : .none
-        case .none:
+        case .none, .crossing:
             return .none
         }
     }

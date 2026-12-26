@@ -134,6 +134,12 @@ final class AccessibilityAuditDayListLargeTextUITests: DayListAuditCase {
 
     func testLargestTypeGivesEachPlanningActionItsOwnSpace() throws {
         showDayList()
+        // The tall all-day row may extend behind the pinned switch at this offset.
+        // Verify that the tap still reaches it before scrolling the list.
+        tapButton("Als Stundenraster zeigen")
+        XCTAssertTrue(app.buttons["planning.day.untimed"].waitForExistence(timeout: Self.timeout))
+        showDayListFromControls()
+        waitUntilScreenIsStable()
         let plan = app.buttons[AccessibilityID.DayPlanner.plan].firstMatch
         dragUntilClearOfBars(plan, towardsTopWhileAbsent: true, what: "Plan the day")
         let top = controlRowBottom - app.navigationBars.firstMatch.frame.maxY + 12

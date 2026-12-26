@@ -196,14 +196,22 @@ class UITestCase: XCTestCase {
         let list = app.buttons["Als Liste zeigen"].firstMatch
         let grid = app.buttons["Als Stundenraster zeigen"].firstMatch
         let next = app.buttons["Nächster Tag"].firstMatch
+        // At AX5 a scrolled row behind the pinned controls can win the accessibility
+        // hit test. Check the visible button's position and the result of a real tap.
+        func isPinned(_ button: XCUIElement) -> Bool {
+            guard button.exists, next.exists else { return false }
+            let frame = button.frame
+            return !frame.isEmpty && app.frame.contains(frame) && abs(frame.midY - next.frame.midY) < 2
+        }
         if !grid.exists {
             eventually("The day list switch is not next to the day arrows", file: file, line: line) {
-                list.exists && list.isHittable && next.exists && abs(list.frame.midY - next.frame.midY) < 2
+                isPinned(list)
             }
             list.tap()
         }
+        let panel = app.buttons["planning.day.untimed"].firstMatch
         eventually("The day did not switch to the list", file: file, line: line) {
-            grid.exists && grid.isHittable && !list.exists
+            isPinned(grid) && !list.exists && !panel.exists
         }
     }
 

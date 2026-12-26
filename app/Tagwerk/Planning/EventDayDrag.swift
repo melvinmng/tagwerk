@@ -29,12 +29,7 @@ final class EventDayDrag {
     private(set) var scrollDirection = 0
     private(set) var scrollDistance: CGFloat = 0
     @ObservationIgnored private var navigation: Task<Void, Never>?
-    @ObservationIgnored private var destination: Destination?
-
-    private enum Destination: Equatable {
-        case edge(Int)
-        case strip(Int)
-    }
+    @ObservationIgnored private var activeEdge: HoldMoveState.Edge = .none
 
     init(model: PlanningModel, entry: DayEntry, origin: PlanDay, original: Range<Int>, startY: CGFloat,
          viewportHeight: CGFloat) {
@@ -122,24 +117,22 @@ final class EventDayDrag {
     /// that already took place before the first destination appeared.
     func track(_ edge: HoldMoveState.Edge, sourceScroll: CGFloat = 0) {
         guard isHeld else { return }
-        if page == nil { scrollDistance = sourceScroll }
-        scrollDirection = edge.scrollDirection
-        let next: Destination?
-        if case .weekday(let index) = edge {
-            choosingDay = true
+        if case .weekday = edge {
             scrollDistance = 0
-            next = .strip(weekStart + index)
-        } else {
-            choosingDay = false
-            next = edge.dayDirection == 0 ? nil : .edge(edge.dayDirection)
+        } else if page == nil {
+            scrollDistance = sourceScroll
         }
-        guard next != destination else { return }
+        guard edge != activeEdge else { return }
         navigation?.cancel()
-        destination = next
-        switch next {
-        case .strip(let offset):
+        activeEdge = edge
+        scrollDirection = edge.scrollDirection
+        choosingDay = false
+        switch edge {
+        case .weekday(let index):
+            choosingDay = true
+            let offset = weekStart + index
             navigation = Task { [weak self] in await self?.show(offset: offset) }
-        case .edge(let direction):
+        case .changeDay(let direction):
             navigation = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(350))
                 while !Task.isCancelled, let self, self.isHeld {
@@ -147,7 +140,16 @@ final class EventDayDrag {
                     try? await Task.sleep(for: .milliseconds(850))
                 }
             }
-        case nil: break
+        case .crossing(let direction, _):
+            // A diagonal pass to the side must not shift the time. A pause in
+            // the band should still scroll even if UIKit sends no more points.
+            navigation = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled, let self, self.isHeld else { return }
+                self.scrollDirection = direction
+            }
+        case .scroll, .none:
+            navigation = nil
         }
     }
 

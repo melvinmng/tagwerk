@@ -2072,6 +2072,41 @@ struct PlanningModelTests {
         #expect(calendarStore.writes == [.updateEvent])
     }
 
+    @Test func onlyRestingInTheScrollBandStartsScrollingDuringASidewaysDrag() async throws {
+        let held = timetableEvent("held", "Workshop", start: at(18, 17), minutes: 60, calendarID: "work")
+        calendarStore.storedEvents = [held]
+        let planner = await model()
+        let drag = EventDayDrag(model: planner, entry: .event(held, nil), origin: today,
+                                original: 1020..<1080, startY: 100, viewportHeight: 500)
+        defer { drag.cancel() }
+        drag.delta = -64
+        drag.track(.crossing(-1, x: 108))
+        #expect(drag.scrollDirection == 0)
+        drag.track(.changeDay(-1))
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(5))
+        while drag.page == nil, clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(drag.offset == -1)
+        #expect(drag.scrollDirection == 0)
+        #expect(!drag.scroll(by: 32))
+        #expect(drag.targetRange == 960..<1020)
+
+        drag.track(.crossing(1, x: 104))
+        #expect(drag.scrollDirection == 0)
+        let scrollDeadline = clock.now.advanced(by: .seconds(5))
+        while drag.scrollDirection == 0, clock.now < scrollDeadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(drag.scrollDirection == 1)
+        #expect(drag.scroll(by: 32))
+        #expect(drag.targetRange == 990..<1050)
+        drag.release()
+        #expect(drag.scrollDirection == 0)
+        #expect(calendarStore.writes.isEmpty)
+    }
+
     @Test func destinationScrollMovesTimeUnderTheFingerUntilRelease() async throws {
         let held = timetableEvent("held", "Workshop", start: at(18, 15), minutes: 60, calendarID: "work")
         calendarStore.storedEvents = [held]

@@ -195,8 +195,15 @@ final class DayGridDragUITests: UITestCase {
         waitForDayCaption("Morgen")
         waitUntilScreenIsStable()
         let sport = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sport, 17:00–18:00")).firstMatch
-        guard revealInDayView(sport) else { return }
-        let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 10, dy: sport.frame.midY - 64))
+        XCTAssertTrue(sport.waitForExistence(timeout: Self.timeout))
+        // Cross the upper scroll band diagonally on every run. Its position relative
+        // to the card would otherwise depend on the summary and the day's first event.
+        let header = app.buttons["Nächster Tag"].firstMatch.frame.maxY
+        let cardTop = header + 76 + Self.hourHeight / 2
+        dragPage(toPlace: sport, atTopBelowNavigationBar: cardTop - app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertTrue(sport.isHittable)
+        let targetY = sport.frame.midY - Self.hourHeight
+        let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 10, dy: targetY))
         sport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.8, thenDragTo: edge, withVelocity: .fast, thenHoldForDuration: 0.7)
 
@@ -204,7 +211,8 @@ final class DayGridDragUITests: UITestCase {
         let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde, 15:00–16:00")).firstMatch
         XCTAssertTrue(today.exists, "The original day is still behind the series question")
         let preview = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sport, 16:00–17:00")).firstMatch
-        XCTAssertTrue(preview.exists)
+        XCTAssertTrue(preview.exists, "The diagonal drag should move the occurrence exactly one hour earlier")
+        XCTAssertEqual(preview.frame.midY, targetY, accuracy: 2)
         XCTAssertEqual(today.frame.maxY, preview.frame.minY, accuracy: 2)
         try Self.exportLayout(app, screen: "Planen › Serientermin am Vortag")
         // In a popover the system replaces the cancel button with the area outside the choices.

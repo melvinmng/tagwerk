@@ -20,8 +20,25 @@ struct HoldMoveStateTests {
         #expect(edge(20, 180) == .changeDay(-1))
         #expect(edge(345, 610) == .changeDay(1))
         #expect(edge(345, 610).scrollDirection == 0)
-        #expect(edge(180, 610).dayDirection == 0)
+        #expect(edge(180, 610) == .scroll(1))
         #expect(HoldMoveState.edge(at: .zero, in: .zero) == .none)
+    }
+
+    @Test func diagonalPassesThroughTheScrollBandsKeepTheirTimeUntilTheSideTakesOver() {
+        var hold = HoldMoveState()
+        hold.begin(at: CGPoint(x: 220, y: 242))
+        #expect(hold.move(to: CGPoint(x: 170, y: 226), in: viewport) == .crossing(-1, x: 170))
+        #expect(hold.move(to: CGPoint(x: 167, y: 225), in: viewport) == .crossing(-1, x: 170))
+        #expect(hold.move(to: CGPoint(x: 80, y: 198), in: viewport) == .crossing(-1, x: 80))
+        #expect(hold.move(to: CGPoint(x: 20, y: 178), in: viewport) == .changeDay(-1))
+        #expect(hold.translation(gridOffset: 0) == -64)
+
+        hold.begin(at: CGPoint(x: 130, y: 550))
+        #expect(hold.move(to: CGPoint(x: 210, y: 570), in: viewport) == .crossing(1, x: 210))
+        #expect(hold.move(to: CGPoint(x: 340, y: 614), in: viewport) == .changeDay(1))
+        // Turning back into the grid and then moving vertically must scroll without a pause.
+        #expect(hold.move(to: CGPoint(x: 210, y: 570), in: viewport) == .crossing(1, x: 210))
+        #expect(hold.move(to: CGPoint(x: 211, y: 592), in: viewport) == .scroll(1))
     }
 
     @Test func firstVisibleEntryCanMoveDownThroughTheNewStripWithoutPagingOrScrollingUp() {
