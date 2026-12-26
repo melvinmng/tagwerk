@@ -1185,13 +1185,19 @@ final class PlanningModel {
 
     func moveAcrossDays(_ event: CalendarEvent, days: Int, minutes: Int, span: EventSpan, undo: UndoCenter? = nil) async {
         guard canDrag(event),
-              let destination = calendar.date(byAdding: .day, value: days, to: event.start.addingTimeInterval(Double(minutes) * 60))
+              let shifted = calendar.date(byAdding: .day, value: days, to: event.start)
         else { return }
         var draft = EventDraft(event)
-        draft.moveStart(to: destination)
+        // The finger moved along the destination's time axis, including its daylight-saving transition.
+        draft.moveStart(to: shifted.addingTimeInterval(TimeInterval(minutes * 60)))
         do {
-            let updated = try await updateEventReportingErrors(event, with: draft, span: span)
-            showDay(of: updated)
+            let updated = try calendarStore.updateEvent(id: event.id, with: draft, span: span, expectedVersion: event.version)
+            // A drop keeps the visible slot. A date jump would scroll to the first event or to "now".
+            scope = .day
+            titlePreviewStep = nil
+            pendingOpeningDay = nil
+            anchor = PlanDay(date: updated.start, calendar: calendar)
+            await reload()
             if let undo, !event.isRecurring {
                 var notice = UndoCenter.Notice(title: event.title) { [weak self] in
                     guard let self else { return }
