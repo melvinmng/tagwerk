@@ -233,7 +233,8 @@ struct JiraRecord: Codable, Sendable {
             guard value != nil || editable else { return nil }
             return BoardEstimate(id: field.id, name: field.name, value: value, isWritable: editable)
         }
-        transitions = JiraTransition.available(issue["transitions"].values ?? [], expanded: false)
+        transitions = site.canWrite ? JiraTransition.available(issue["transitions"].values ?? [], expanded: false) : []
+        if !site.canWrite { permissions = [] }
     }
 
     private static func isOpen(_ issue: JiraJSON) -> Bool {
@@ -274,14 +275,14 @@ struct JiraRecord: Codable, Sendable {
     func item(site: JiraSite, priorities: [JiraChoice]) -> TaskItem {
         let mapping: [String: TaskField] = ["summary": .title, "description": .notes, "duedate": .due, "priority": .priority,
                                             "assignee": .assignees, "labels": .labels, "timetracking": .estimate, "parent": .parent]
-        var editable = Set(fields.writable.compactMap { mapping[$0] })
+        var editable: Set<TaskField> = site.canWrite ? Set(fields.writable.compactMap { mapping[$0] }) : []
         if let permissions {
             if !permissions.contains("EDIT_ISSUES") { editable.removeAll() }
             if !permissions.contains("SCHEDULE_ISSUES") { editable.remove(.due) }
             if !permissions.contains("ASSIGN_ISSUES") { editable.remove(.assignees) }
         }
         if richText { editable.remove(.notes) }
-        let options = transitions.filter { !$0.needsForm }.map(\.label)
+        let options = site.canWrite ? transitions.filter { !$0.needsForm }.map(\.label) : []
         if !options.isEmpty, permissions?.contains("TRANSITION_ISSUES") != false { editable.insert(.status) }
         let statusRow = SubContainerStatus(subContainerID: project.id, subContainerName: project.title, current: status,
                                            options: options, isWritable: editable.contains(.status))
@@ -297,7 +298,7 @@ struct JiraRecord: Codable, Sendable {
             openBlockerReferences: blockers.isEmpty ? nil : blockers)
         task.boardEstimates = boardEstimates.map { estimate in
             var value = estimate
-            value.isWritable = estimate.isWritable && permissions?.contains("EDIT_ISSUES") != false
+            value.isWritable = site.canWrite && estimate.isWritable && permissions?.contains("EDIT_ISSUES") != false
             return value
         }
         task.priorityID = priority?.id

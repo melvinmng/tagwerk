@@ -71,7 +71,10 @@ struct JiraEditorFields: View {
         if record?.richText == true {
             Text("Die formatierte Beschreibung kannst du in Jira bearbeiten.").font(.footnote).foregroundStyle(.secondaryText)
         }
-        if record?.permissions?.contains("EDIT_ISSUES") == false {
+        if !source.account.site.canWrite {
+            Text("Jira ist nur zum Lesen verbunden. Du kannst Vorgänge auf diesem Gerät planen.")
+                .font(.footnote).foregroundStyle(.secondaryText)
+        } else if record?.permissions?.contains("EDIT_ISSUES") == false {
             Text("Du kannst die Felder dieses Vorgangs in Jira nur lesen.").font(.footnote).foregroundStyle(.secondaryText)
         }
     }
@@ -107,7 +110,7 @@ struct JiraWorkflowSection: View {
                 }
             } footer: {
                 let external = record?.transitions.filter { !$0.supportsEditor }.map(\.label) ?? []
-                if record?.permissions?.contains("TRANSITION_ISSUES") == false {
+                if source.account.site.canWrite && record?.permissions?.contains("TRANSITION_ISSUES") == false {
                     Text("Dir fehlt die Berechtigung für Statuswechsel in diesem Projekt.").foregroundStyle(.secondaryText)
                 } else if !external.isEmpty {
                     Text("Weitere Angaben in Jira erforderlich für \(external.joined(separator: ", ")).").foregroundStyle(.secondaryText)

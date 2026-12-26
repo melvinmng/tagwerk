@@ -101,6 +101,9 @@ struct NewTaskSheet: View {
     /// Sources a task can be created in right now (registered and loaded; Local always).
     static func availableTargets(in model: TaskListModel) -> [TaskSource] {
         [.local, .reminders, .github, .jira].filter { source in
+            if source == .jira, let jira = model.provider(for: source) as? JiraTaskProvider, !jira.account.site.canWrite {
+                return false
+            }
             guard model.provider(for: source) != nil, let state = model.sourceStates[source] else {
                 return source == .local
             }
@@ -112,7 +115,7 @@ struct NewTaskSheet: View {
         guard !isSaving, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         if target == .jira {
             guard !jiraCreated, !jiraUnconfirmed || jiraChecked else { return false }
-            return jira != nil && jiraForm.ready && (notes.isEmpty || jiraForm.fields?.permits("description") == true)
+            return jira?.account.site.canWrite == true && jiraForm.ready && (notes.isEmpty || jiraForm.fields?.permits("description") == true)
                 && (!hasDue || jiraForm.fields?.permits("duedate") == true)
                 && (hasDue || jiraForm.fields?.requiredWithoutDefault.contains("duedate") != true)
                 && (!notes.isEmpty || jiraForm.fields?.requiredWithoutDefault.contains("description") != true)

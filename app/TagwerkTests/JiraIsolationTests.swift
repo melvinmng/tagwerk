@@ -50,6 +50,49 @@ struct JiraIsolationTests {
         #expect(TaskListModel.message(for: offline, from: .local) == TaskListModel.message(for: offline))
     }
 
+    @Test func readOnlyJiraAllowsPlanningAndBoardReadsWithoutPrivilegedOrWriteRequests() async throws {
+        let scopes = DemoJira.scopes.subtracting(["write:jira-work", "read:board-scope.admin:jira-software"])
+        let site = try #require(JiraSite(id: DemoJira.site.id, name: "Team", url: DemoJira.site.url,
+                                        grant: JiraGrant(scopes: scopes)))
+        let account = try JiraAccount.profile(DemoJira.Service.person, site: site)
+        let jira = DemoJira.provider(transport: network, selection: ["\(site.id):board:10"], account: account)
+        let tasks = TaskListModel(providers: [jira, github], now: testNow, calendar: testCalendar())
+        await tasks.reload()
+        let item = try #require(jira.cachedTasks.first)
+        #expect(item.editableFields.isEmpty && !item.canToggleCompletion && item.boardEstimates.isEmpty)
+        #expect(item.priority == .p3 && item.estimateMinutes == 30)
+        #expect(BlockPlanner.blockTitle(for: item) == "APP-42 Beispielvorgang")
+        #expect(!NewTaskSheet.availableTargets(in: tasks).contains(.jira))
+        #expect(NewTaskSheet.availableTargets(in: tasks).contains(.github))
+        let board = try #require(jira.projectReferences.first)
+        let page = try await jira.projectFacts(board, loaded: [item.id], now: testNow())
+        #expect(page.facts.first?.allowedColumnIDs?.isEmpty == true)
+        let record = try await jira.fresh(item.id)
+        #expect(record.permissions?.isEmpty == true && record.transitions.isEmpty)
+        var edit = TaskEdit()
+        edit.title = .set("Change")
+        await #expect(throws: TaskWriteError.failed(JiraFailure.access.message)) {
+            try await jira.apply(edit, to: item.id, expectedVersion: item.version)
+        }
+        await #expect(throws: JiraFailure.access) { try await jira.api.request("rest/api/3/issue", method: "POST") }
+        let calls = await network.recorded()
+        #expect(calls.contains { $0.path.hasSuffix("/board/10/issue") })
+        #expect(!calls.contains { $0.isWrite || $0.path.hasSuffix("/configuration") || $0.path.hasSuffix("/priority/search") })
+        #expect(!calls.contains { $0.path.hasSuffix("/mypermissions") || $0.path.hasSuffix("/transitions") })
+    }
+
+    @Test func platformOnlyGrantKeepsProjectsAndFiltersWithoutBoardRequests() async throws {
+        let grant = JiraGrant(scopes: ["read:jira-work", "read:jira-user"])
+        let site = try #require(JiraSite(id: DemoJira.site.id, name: "Team", url: DemoJira.site.url, grant: grant))
+        let account = try JiraAccount.profile(DemoJira.Service.person, site: site)
+        let jira = DemoJira.provider(transport: network, account: account)
+        let items = try await jira.openTasks()
+        #expect(items.count == 1 && jira.catalog.unavailable == [.board])
+        #expect(Set(jira.catalog.scopes.map(\.kind)) == [.project, .filter])
+        let calls = await network.recorded()
+        #expect(!calls.contains { $0.path.contains("/board") || $0.path.hasSuffix("/priority/search") })
+    }
+
     @Test func jiraOfflineStateCannotDisableGitHubOrChangeTheLastSnapshot() async throws {
         let jira = DemoJira.provider(transport: network)
         let tasks = TaskListModel(providers: [jira, github], now: testNow, calendar: testCalendar())

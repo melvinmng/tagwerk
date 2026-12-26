@@ -72,9 +72,12 @@ struct JiraAuthenticationTests {
         try await network.respond("/exchange", rotated, method: "POST")
         let token = try await oauth.exchange(attempt, callback: callback)
         let resource = JiraJSON.object(["id": .string(DemoJira.site.id), "name": .string("Team"),
-                                        "url": .string(DemoJira.site.url.absoluteString), "scopes": .array([.string("read:jira-work")])])
+                                        "url": .string(DemoJira.site.url.absoluteString),
+                                        "scopes": .array(DemoJira.scopes.map(JiraJSON.string))])
         try await network.respond("/accessible-resources", .array([
-            resource.replacing("scopes", with: .array([])), resource.replacing("id", with: .string("bad/id")),
+            resource.replacing("scopes", with: .array([.string("read:jira-work")])),
+            resource.replacing("scopes", with: .array([.string("read:jira-user")])),
+            resource.replacing("id", with: .string("bad/id")),
             resource.replacing("url", with: .string("http://insecure.example.invalid")), resource, resource
         ]))
         let sites = try await oauth.sites(using: token)
@@ -85,6 +88,48 @@ struct JiraAuthenticationTests {
         let calls = await network.recorded()
         #expect(calls.last?.path == "/ex/jira/\(DemoJira.site.id)/rest/api/3/myself")
         #expect(calls.count == 3)
+    }
+
+    @Test func grantsAreBoundToOneCloudAndSurviveTheKeychainRoundTrip() async throws {
+        let token = credentials(expires: .distantFuture).token
+        let first = JiraJSON.object(["id": .string(DemoJira.site.id), "name": .string("Team"),
+                                     "url": .string(DemoJira.site.url.absoluteString),
+                                     "scopes": .array(DemoJira.scopes.map(JiraJSON.string))])
+        let other = JiraJSON.object(["id": .string("88888888-2222-3333-4444-555555555555"), "name": .string("Other"),
+                                     "url": .string("https://other.example.invalid"),
+                                     "scopes": .array([.string("read:jira-work"), .string("read:jira-user")])])
+        try await network.respond("/accessible-resources", .array([first, other]))
+        let sites = try await oauth.sites(using: token)
+        #expect(sites.count == 2)
+        #expect(sites.first?.canWrite == true)
+        let limited = try #require(sites.last)
+        #expect(!limited.canReadBoards && !limited.canWrite && !limited.canReadBoardConfiguration)
+        let account = try JiraAccount.profile(DemoJira.Service.person, site: limited)
+        let data = try JSONEncoder().encode(JiraCredentials(account: account, token: token))
+        let restored = try JSONDecoder().decode(JiraCredentials.self, from: data)
+        #expect(restored.account.site == limited)
+        #expect(restored.account.namespace != DemoJira.account.namespace)
+    }
+
+    @Test func legacyKeychainReloadsTheExistingCloudGrantWithoutNewConsent() async throws {
+        let site = try #require(JiraSite(id: DemoJira.site.id, name: "Team", url: DemoJira.site.url))
+        let legacy = try JiraAccount.profile(DemoJira.Service.person, site: site)
+        let token = credentials(expires: .distantFuture).token
+        let data = try JSONEncoder().encode(JiraCredentials(account: legacy, token: token))
+        let restored = try JSONDecoder().decode(JiraCredentials.self, from: data)
+        let session = JiraSession(credentials: restored, store: store, oauth: oauth)
+        #expect(!session.account.site.canWrite)
+        try await network.respond("/accessible-resources", .array([.object([
+            "id": .string(site.id), "name": .string(site.name), "url": .string(site.url.absoluteString),
+            "scopes": .array(DemoJira.scopes.map(JiraJSON.string))
+        ])]))
+        let profile = try await session.restoreIdentity(DemoJira.Service.person)
+        #expect(profile == DemoJira.account)
+        #expect(try store.load()?.account.site.canWrite == true)
+        #expect(try store.load()?.account.namespace == legacy.namespace)
+        #expect(store.saves == 1)
+        let calls = await network.recorded()
+        #expect(calls.count == 1 && calls.first?.path.hasSuffix("/accessible-resources") == true)
     }
 
     @Test func onlyOneRefreshIsPersistedAcrossConcurrentQueries() async throws {

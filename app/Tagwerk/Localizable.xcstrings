@@ -25112,6 +25112,16 @@
         }
       }
     },
+    "Jira ist nur zum Lesen verbunden. Du kannst Vorgänge auf diesem Gerät planen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira is connected in read-only mode. You can schedule issues on this device."
+          }
+        }
+      }
+    },
     "Jira ist offline. Planung und Erinnerungen kannst du auf diesem Gerät ändern.": {
       "localizations": {
         "en": {
@@ -33391,6 +33401,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Without access to the calendar, Tagwerk cannot calculate the consequences. The probe reads your events and changes nothing."
+          }
+        }
+      }
+    },
+    "Ohne Zugriff auf die Board-Konfiguration zeigt Tagwerk den Status der Vorgänge. Die Board-Schätzung fehlt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without access to board settings, Tagwerk shows issue statuses. Board estimates are unavailable."
           }
         }
       }
