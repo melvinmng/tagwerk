@@ -30,6 +30,7 @@ final class FocusTimerModel {
     /// A session older than this is treated as lost when the app starts again.
     static let staleAge: TimeInterval = 12 * 3600
 
+    let shield: FocusShieldController
     private(set) var session: Session?
     /// The focus sheet is shown.
     var isPresented = false
@@ -62,8 +63,9 @@ final class FocusTimerModel {
     init(store: FocusStore, settings: @escaping () -> FocusTimerSettings, activity: FocusActivityControlling,
          notifications: FocusNotificationScheduling, now: @escaping () -> Date = Date.init, wakesAtPhaseEnd: Bool = true,
          controlState: ControlState? = nil, controlReloader: ControlReloading? = nil,
-         asksDurationAtStart: @escaping () -> Bool = { true }) {
+         shield: FocusShieldController = FocusShieldController(), asksDurationAtStart: @escaping () -> Bool = { true }) {
         self.store = store
+        self.shield = shield
         self.settings = settings
         self.asksDurationAtStart = asksDurationAtStart
         self.activity = activity
@@ -122,6 +124,7 @@ final class FocusTimerModel {
         lastPiece = nil
         isPresented = true
         _ = bumpOutputGeneration()
+        shield.sync(session?.state)
         if let content = currentContent() {
             await activity.start(content)
             guard session?.id == new.id else {
@@ -129,7 +132,7 @@ final class FocusTimerModel {
                 return
             }
         }
-        await syncOutputs()
+        await syncOutputs(shieldPrepared: true)
     }
 
     func pause() async {
@@ -213,23 +216,28 @@ final class FocusTimerModel {
         }
         let open = store.openSessions().sorted { $0.start > $1.start }
         guard let newest = open.first else {
+            shield.sync(nil)
             if activity.adopt() { await activity.end() }
             publishControlState()
+            await shield.settle()
             return
         }
         for leftover in open.dropFirst() { close(leftover, at: now(), as: nil) }
         let moment = now()
         if moment.timeIntervalSince(newest.start) > Self.staleAge {
+            shield.sync(nil)
             close(newest, at: moment, as: nil)
             if activity.adopt() { await activity.end() }
             await notifications.cancel()
             publishControlState()
+            await shield.settle()
             return
         }
         record = newest
         session = Session(id: newest.id, taskKey: newest.taskKey, blockEventID: newest.blockEventID, title: newest.title, state: newest.state)
+        shield.sync(session?.state)
         if !activity.adopt(), let content = currentContent() { await activity.start(content) }
-        await syncOutputs()
+        await syncOutputs(shieldPrepared: true)
     }
 
     /// Brings the Live Activity and the notification in line with the current phase.
@@ -248,6 +256,7 @@ final class FocusTimerModel {
         session = Session(id: new.id, taskKey: new.taskKey, blockEventID: new.blockEventID, title: new.title, state: state)
         isPresented = true
         _ = bumpOutputGeneration()
+        shield.sync(session?.state)
         if let content = currentContent() {
             await activity.start(content)
             guard session?.id == new.id else {
@@ -255,7 +264,7 @@ final class FocusTimerModel {
                 return
             }
         }
-        await syncOutputs()
+        await syncOutputs(shieldPrepared: true)
     }
 
     private func bumpOutputGeneration() -> Int {
@@ -289,7 +298,8 @@ final class FocusTimerModel {
         }
     }
 
-    private func syncOutputs() async {
+    private func syncOutputs(shieldPrepared: Bool = false) async {
+        if !shieldPrepared { shield.sync(session?.state) }
         defer { publishControlState() }
         let generation = bumpOutputGeneration()
         guard let session, let snap = snapshot(at: now()), let content = currentContent() else { return }
@@ -305,6 +315,7 @@ final class FocusTimerModel {
         }
         guard outputGeneration == generation, self.session?.id == sessionID else { return }
         scheduleWake(at: snap.phaseEnd)
+        await shield.settle()
     }
 
     /// Syncs the outputs again right after the phase ended while the app is in use. State itself never depends on it.
@@ -324,6 +335,7 @@ final class FocusTimerModel {
     private func end(_ outcome: FocusOutcome, dismissSheet: Bool = true) async {
         guard let record else { return }
         _ = bumpOutputGeneration()
+        shield.sync(nil)
         close(record, at: now(), as: outcome)
         wake?.cancel()
         session = nil
@@ -332,6 +344,7 @@ final class FocusTimerModel {
         publishControlState()
         await activity.end()
         await notifications.cancel()
+        await shield.settle()
     }
 
     /// Writes the end of a session. Without `outcome` it is derived: a session that ran through is completed, any other

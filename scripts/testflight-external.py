@@ -109,7 +109,7 @@ def main():
             parser.error("Invalid baseline history")
         print(json.dumps(info))
         print(git("log", "--reverse", "--format=%h %s", "--stat", base + ".." + info["commit"],
-                  "--", "app/Tagwerk", "app/Packages", "app/TagwerkShare", "app/TagwerkWidget", "app/Design", "app/project.yml"))
+                  "--", "app/Tagwerk", "app/Packages", "app/TagwerkShare", "app/TagwerkWidget", "app/TagwerkFocusMonitor", "app/Design", "app/project.yml"))
 
 
 if __name__ == "__main__":

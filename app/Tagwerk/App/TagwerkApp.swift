@@ -25,6 +25,7 @@ struct TagwerkApp: App {
             if UITestMode.isActive { UIView.setAnimationsEnabled(false) }
             let environment = try AppEnvironment(modelContainer: container, health: health,
                                                  snapshotWriter: isTestHost ? nil : .live(),
+                                                 focusShield: isTestHost ? FocusShieldController() : .live(),
                                                  shareInbox: isTestHost ? nil : AppGroup.shareInboxDirectory.map { ShareInbox(directory: $0) },
                                                  controlState: isTestHost ? nil : .live(),
                                                  controlReloader: isTestHost ? nil : SystemControlReloader(),

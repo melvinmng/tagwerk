@@ -183,6 +183,19 @@ final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
     }
     func testSiri() throws { try inspect(.siri) }
     func testFocus() throws { try inspect(.focus) }
+
+    func testFocusAppLockStartsOffAndRemainsOffWithoutScreenTime() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.focus"])
+        let toggle = app.switches["focus.shield.toggle"].firstMatch
+        scrollTo(toggle)
+        XCTAssertEqual(toggle.value as? String, "0")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let message = app.staticTexts["focus.shield.problem"].firstMatch
+        scrollTo(message)
+        XCTAssertTrue(message.label.contains("nicht verfügbar"))
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.buttons["focus.shield.exceptions"].exists)
+    }
     func testReminderDefaults() throws { try inspect(.reminderDefaults) }
     func testQuietHours() throws { try inspect(.quietHours) }
 }

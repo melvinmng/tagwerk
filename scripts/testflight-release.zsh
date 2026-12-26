@@ -25,7 +25,7 @@ commit=$(git rev-parse --verify 'refs/remotes/origin/main^{commit}')
 if [[ $mode == --auto || $mode == --dry-run ]]; then
   previous=$(<"$root/last-uploaded")
   git merge-base --is-ancestor "$previous" "$commit" || fail "Review the release baseline and main history."
-  if git diff --quiet "$previous" "$commit" -- app/Tagwerk app/Design/Colors.xcassets app/TagwerkWidget app/TagwerkShare app/project.yml \
+  if git diff --quiet "$previous" "$commit" -- app/Tagwerk app/Design/Colors.xcassets app/TagwerkWidget app/TagwerkShare app/TagwerkFocusMonitor app/project.yml \
       ':(glob)app/Packages/*/Sources/**' ':(glob)app/Packages/*/Package.*' ':(exclude,glob)**/*.md'; then
     [[ $mode == --auto ]] || print "No app changes at $commit."
     exit 0
@@ -57,7 +57,7 @@ else
   cd "$temp/app"
   require_console
   xcodegen generate
-  for target in Tagwerk TagwerkWidget TagwerkShare; do
+  for target in Tagwerk TagwerkWidget TagwerkShare TagwerkFocusMonitor; do
     [[ -f $target/PrivacyInfo.xcprivacy ]] || fail "Missing $target privacy manifest on origin/main. Merge the release fixes first."
     plutil -lint "$target/PrivacyInfo.xcprivacy"
     plutil -replace CFBundleVersion -string "$number" "$target/Info.plist"
@@ -89,7 +89,7 @@ else
 fi
 app="$archive/Products/Applications/Tagwerk.app"
 codesign --verify --deep --strict "$app"
-for pair in ".:app" "PlugIns/TagwerkWidget.appex:widget" "PlugIns/TagwerkShare.appex:share"; do
+for pair in ".:app" "PlugIns/TagwerkWidget.appex:widget" "PlugIns/TagwerkShare.appex:share" "PlugIns/TagwerkFocusMonitor.appex:focusmonitor"; do
   bundle="$app/${pair%:*}"
   suffix=${pair#*:}
   identifier=$TAGWERK_BUNDLE_ID
@@ -97,6 +97,16 @@ for pair in ".:app" "PlugIns/TagwerkWidget.appex:widget" "PlugIns/TagwerkShare.a
   [[ -f $bundle/PrivacyInfo.xcprivacy && $(plutil -extract CFBundleIdentifier raw "$bundle/Info.plist") == $identifier &&
      $(plutil -extract CFBundleVersion raw "$bundle/Info.plist") == $number &&
      $(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist") == $version ]] || fail "Invalid archived bundle: $bundle"
+  if [[ $suffix == app || $suffix == focusmonitor ]]; then
+    codesign -d --entitlements - --xml "$bundle" 2>/dev/null | /usr/bin/python3 -c '
+import plistlib, sys
+entitlements = plistlib.loads(sys.stdin.buffer.read())
+if entitlements.get("com.apple.developer.family-controls") is not True:
+    sys.exit("Missing Family Controls entitlement")
+if "group." + sys.argv[1] not in entitlements.get("com.apple.security.application-groups", []):
+    sys.exit("Missing shared App Group")
+' "$TAGWERK_BUNDLE_ID" || fail "Invalid focus entitlements: $bundle"
+  fi
 done
 /usr/bin/python3 - "$DEVELOPMENT_TEAM" "$run/upload.plist" <<'PY'
 import plistlib, sys

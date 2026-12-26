@@ -4,7 +4,7 @@ Tagwerk ist eine iPhone-App für lokale Aufgaben, Apple Erinnerungen und GitHub-
 
 ## Tagwerk auf deinem iPhone installieren
 
-Du brauchst einen Mac mit Apple-Chip und **macOS Tahoe 26.6 oder neuer**, ein iPhone mit **iOS 27.0 oder neuer**, ein USB-Datenkabel und einen eigenen kostenlosen **Apple Account**. Die Anleitung verwendet **Xcode 27.2**. Für die lokale Installation genügt das **Personal Team** in Xcode. Eine Mitgliedschaft im kostenpflichtigen Apple Developer Program ist dafür nicht erforderlich. [Xcode-Systemanforderungen](https://developer.apple.com/xcode/system-requirements/) · [Apple-Account und Personal Team](https://developer.apple.com/help/account/basics/about-your-developer-account/)
+Du brauchst einen Mac mit Apple-Chip und **macOS Tahoe 26.6 oder neuer**, ein iPhone mit **iOS 27.0 oder neuer**, ein USB-Datenkabel und ein **Apple-Developer-Team** mit Unterstützung für Family Controls und App Groups. Die Anleitung verwendet **Xcode 27.2**. Das bisher verwendete kostenlose Personal Team enthält die benötigte Berechtigung für Family Controls nicht. [Xcode-Systemanforderungen](https://developer.apple.com/xcode/system-requirements/) · [Apple-Account und Personal Team](https://developer.apple.com/help/account/basics/about-your-developer-account/)
 
 ### 1. Xcode und XcodeGen auf dem Mac installieren
 
@@ -38,8 +38,8 @@ open app/Tagwerk.xcodeproj
 
 ### 3. App zum ersten Mal starten
 
-1. Wähle im Xcode-Projektnavigator das Projekt **Tagwerk** und unter **Targets** den Eintrag **Tagwerk**. Öffne **Signing & Capabilities** und trage unter **Bundle Identifier** eine eigene eindeutige App-ID ein, zum Beispiel `local.tagwerk.anna-47f2`. Verwende in deinem Wert nur Buchstaben, Ziffern, Punkte und Bindestriche. Falls Xcode meldet, dass die ID schon vergeben ist, wähle einen anderen Suffix.
-2. Aktiviere **Automatically manage signing** und wähle unter **Team** deinen eigenen Eintrag **Personal Team**.
+1. Wähle im Xcode-Projektnavigator das Projekt **Tagwerk** und unter **Targets** den Eintrag **Tagwerk**. Öffne **Signing & Capabilities** und setze in den **Build Settings** des Projekts `TAGWERK_BUNDLE_ID` auf eine eigene eindeutige App-ID, zum Beispiel `local.tagwerk.anna-47f2`. Verwende in deinem Wert nur Buchstaben, Ziffern, Punkte und Bindestriche. Falls Xcode meldet, dass die ID schon vergeben ist, wähle einen anderen Suffix.
+2. Aktiviere **Automatically manage signing** und wähle für die App und ihre Erweiterungen dasselbe Team. Prüfe für `Tagwerk` und `TagwerkFocusMonitor` die Capability **Family Controls** und die gemeinsame App Group `group.<Bundle-ID>`. Die Erweiterung verwendet `<Bundle-ID>.focusmonitor`. Beide Profile müssen die Berechtigung enthalten. Für TestFlight und den App Store benötigt das Team zusätzlich Apples Freigabe zur Distribution. [Family Controls in Xcode konfigurieren](https://developer.apple.com/documentation/xcode/configuring-family-controls)
 3. Wähle oben in Xcode das Scheme **Tagwerk** und dein **physisches iPhone** als Ziel. Starte den Build über ▶ oder **⌘R**. Xcode erstellt das Signierzertifikat und das Installationsprofil für dein Team. Falls das iPhone dem Entwickler erst vertrauen muss, wähle deinen Eintrag unter **Einstellungen → Allgemein → VPN & Geräteverwaltung** und folge dem Dialog.
 4. Öffne Tagwerk auf dem iPhone und folge der Einrichtung. Erlaube den Zugriff auf Erinnerungen und Kalender nach Bedarf. Wähle bei GitHub zunächst **Überspringen**. Sobald die Aufgabenansicht erscheint, kannst du eine lokale Aufgabe anlegen und damit die Installation prüfen.
 
@@ -54,7 +54,7 @@ xcodebuild -project app/Tagwerk.xcodeproj -target Tagwerk -configuration Debug -
 xcrun xctrace list devices
 ```
 
-- `DEVELOPMENT_TEAM` ist die zehnstellige ID deines Personal Teams.
+- `DEVELOPMENT_TEAM` ist die zehnstellige ID deines Entwicklungsteams.
 - `PRODUCT_BUNDLE_IDENTIFIER` ist die App-ID, die du in Xcode eingetragen hast.
 - `DEVICE_ID` ist die Geräte-ID (UDID) deines iPhones. Kopiere in der Ausgabe unter **Devices** die Kennung in der letzten Klammer hinter dem Namen deines iPhones.
 
@@ -77,7 +77,7 @@ Behalte bei Neuinstallationen dasselbe Team und dieselbe Bundle-ID bei. Unter di
 
 ### 5. Automatische Erneuerung aktivieren
 
-Das Installationsprofil eines kostenlosen Personal Teams gilt **sieben Tage**. Das mitgelieferte Skript prüft die Restlaufzeit bei der Mac-Anmeldung und anschließend einmal pro Stunde. Bei weniger als drei Tagen Restlaufzeit erstellt es mit Xcode ein neues Profil und installiert die App erneut. Der Mac muss dafür angemeldet und wach sein. Das iPhone muss per USB oder im selben WLAN für Xcode erreichbar sein. Bei abgelaufenem Profil kannst du die App mit demselben Team und derselben Bundle-ID erneut installieren und wieder öffnen. [Apples Regeln für Personal Teams](https://developer.apple.com/help/account/basics/about-your-developer-account/)
+Das mitgelieferte Skript prüft die Restlaufzeit bei der Mac-Anmeldung und anschließend einmal pro Stunde. Bei weniger als drei Tagen Restlaufzeit erstellt es mit Xcode ein neues Profil und installiert die App erneut. Der Mac muss dafür angemeldet und wach sein. Das iPhone muss per USB oder im selben WLAN für Xcode erreichbar sein. Bei abgelaufenem Profil kannst du die App mit demselben Team und derselben Bundle-ID erneut installieren und wieder öffnen.
 
 1. Teste zuerst mit angeschlossenem iPhone. Der erste Befehl zeigt die Erreichbarkeit an. Der zweite baut und installiert Tagwerk mit der lokalen Konfiguration.
 
@@ -117,6 +117,14 @@ Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:
 6. Komplikationen auf dem Zifferblatt hinzufügen: „Als Nächstes“ (Rechteck, Kreis, Ecke, Inline) und „Fortschritt“ (Kreis, Ecke).
 
 Scheitert die Signierung mit `WATCH_ENABLED=1`, fällt der stündliche Lauf wie bei jedem Signierfehler auf den letzten funktionierenden Stand zurück (Exit-Code 4); mit `WATCH_ENABLED` entfernt oder auf `0` läuft er sofort wieder für das iPhone allein. Das Limit neuer App-IDs je 7 Tage des kostenlosen Kontos gilt zusätzlich.
+
+## App-Sperre im Fokus-Timer
+
+Unter **Einstellungen → Fokus-Timer → App-Sperre** kannst du Bildschirmzeit für dein eigenes Gerät freigeben. Die Funktion ist anfangs ausgeschaltet. Wähle unter **Erlaubte Apps** bis zu 50 einzelne Ausnahmen aus. Ohne Ausnahmen sperrt iOS während der Arbeitsphasen alle dafür vorgesehenen Apps. Tagwerk bleibt zum Pausieren und Beenden erreichbar. Beim Ausschalten der Funktion löscht Tagwerk die Auswahl.
+
+Die Erweiterung prüft die Arbeitszeiten auch im Hintergrund. Bei weniger als 15 Minuten Arbeitszeit beginnt das Überwachungsfenster früher. Eine Vorwarnung zum Ende des Fensters markiert den tatsächlichen Arbeitsbeginn. Jede Rückmeldung prüft die aktuelle Uhrzeit und den gespeicherten Plan. Bei gesperrtem Gerät kann iOS die Rückmeldung bis zur nächsten Nutzung verschieben. Kann iOS das Ende nicht einplanen, bleiben die Apps verfügbar. [Zeitfenster in Device Activity](https://developer.apple.com/documentation/deviceactivity/deviceactivityschedule/nextinterval)
+
+Zum Prüfen auf einem signierten iPhone eine App erlauben, eine zweite sperren und beide bei laufendem Timer, in der Pause, nach dem Fortsetzen und nach dem Abbruch öffnen. Auch eine fünfminütige Runde bei geschlossener App, eine zweite Pomodoro-Runde, das Entziehen der Berechtigung in Bildschirmzeit und einen Neustart ohne aktive Sitzung prüfen.
 
 ## GitHub-Aufgaben verbinden (optional)
 

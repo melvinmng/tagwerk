@@ -51,6 +51,8 @@ struct FocusSettingsView: View {
                     .foregroundStyle(.secondaryText)
             }
 
+            FocusShieldSection(shield: environment.focus.shield)
+
             Section {
                 NavigationLink {
                     FocusCollectionView()

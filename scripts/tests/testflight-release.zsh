@@ -27,9 +27,16 @@ archive) tar -cf - app ;;
 *) exit 1 ;;
 esac
 STUB
-for tool in codesign xcodegen; do
-  printf '#!/bin/zsh\nexit 0\n' >bin/$tool
-done
+printf '#!/bin/zsh\nexit 0\n' >bin/xcodegen
+cat >bin/codesign <<'STUB'
+#!/bin/zsh
+[[ "$1" == -d ]] || exit 0
+if [[ -f $HOME/missing-entitlement && $@ == *TagwerkFocusMonitor.appex* ]]; then
+  print '<plist version="1.0"><dict/></plist>'
+  exit 0
+fi
+print '<plist version="1.0"><dict><key>com.apple.developer.family-controls</key><true/><key>com.apple.security.application-groups</key><array><string>group.com.melvinmng.tagwerk</string></array></dict></plist>'
+STUB
 cat >bin/xcodebuild <<'STUB'
 #!/bin/zsh
 set -eu
@@ -46,10 +53,11 @@ mkdir -p "$app/PlugIns"
 cp Tagwerk/* "$app/"
 cp -R TagwerkWidget "$app/PlugIns/TagwerkWidget.appex"
 cp -R TagwerkShare "$app/PlugIns/TagwerkShare.appex"
+cp -R TagwerkFocusMonitor "$app/PlugIns/TagwerkFocusMonitor.appex"
 if [[ -f $HOME/lock-after ]]; then touch "$HOME/locked"; fi
 STUB
 chmod +x bin/*
-for pair in Tagwerk: TagwerkWidget:.widget TagwerkShare:.share; do
+for pair in Tagwerk: TagwerkWidget:.widget TagwerkShare:.share TagwerkFocusMonitor:.focusmonitor; do
   folder=app/${pair%:*}
   mkdir -p "$folder"
   cp "$root/$folder/"{PrivacyInfo.xcprivacy,Info.plist} "$folder/"
@@ -90,4 +98,10 @@ if "$release" --auto; then exit 1; fi
 rm upload-error
 if "$release" --auto; then exit 1; fi
 [[ $(<"$state/upload-pending") == 6 && $(<"$state/last-uploaded") == next ]]
+# A missing monitor entitlement must stop the release before the export step.
+rm "$state/upload-pending"
+touch missing-entitlement
+echo -n > calls
+if "$release" --upload <<< UPLOAD; then exit 1; fi
+[[ $(<calls) == -project && ! -e $state/upload-pending ]]
 echo "TestFlight release tests passed."

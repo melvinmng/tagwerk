@@ -233,7 +233,7 @@ final class AppEnvironment {
     init(modelContainer: ModelContainer, notificationCenter: (any NotificationCenterClient)? = nil,
          health: (any HealthStoring)? = nil, snapshotWriter: WidgetSnapshotWriter? = nil,
          reminderStore: (any ReminderStore)? = nil, eventSearcher: (any EventSearching)? = nil,
-         focusNotificationCenter: (any FocusNotificationCenter)? = nil,
+         focusNotificationCenter: (any FocusNotificationCenter)? = nil, focusShield: FocusShieldController = FocusShieldController(),
          travelTimes: TravelTimeService? = nil, addressSuggester: (any AddressSuggesting)? = nil, shareInbox: ShareInbox? = nil,
          controlState: ControlState? = nil, controlReloader: ControlReloading? = nil,
          adviceWidgetReloader: @escaping (String) -> Void = { _ in },
@@ -561,7 +561,7 @@ final class AppEnvironment {
         let focus = FocusTimerModel(store: focusStore, settings: { settings.focusTimerSettings }, activity: FocusActivityController(),
                                     notifications: FocusNotificationScheduler(center: focusNotificationCenter),
                                     controlState: controlState, controlReloader: controlReloader,
-                                    asksDurationAtStart: { settings.focusAsksDurationAtStart })
+                                    shield: focusShield, asksDurationAtStart: { settings.focusAsksDurationAtStart })
         self.focus = focus
         focus.postponeTask = { key in
             guard let id = TaskID(key: key) else { return }

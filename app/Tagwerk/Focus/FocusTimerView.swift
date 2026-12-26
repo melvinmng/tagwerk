@@ -84,6 +84,7 @@ struct FocusTimerView: View {
                               endsAt: FocusTimerText.endsAt(snapshot.phaseEnd, calendar: environment.planning.calendar),
                               diameter: typeSize.isAccessibilitySize ? 170 : 240)
                     buttons(session: session, snapshot: snapshot)
+                    FocusShieldStatus(shield: focus.shield, date: date)
                     if snapshot.phase.isBreak {
                         Button { Task { await focus.skipBreak() } } label: {
                             Label("Pause überspringen", systemImage: "forward.fill")

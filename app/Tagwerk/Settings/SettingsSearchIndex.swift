@@ -221,6 +221,7 @@ enum SettingsSearchIndex {
         // Fokus
         .init("focus.pomodoro", "Pomodoro (Runden mit Pausen)", on: .focus, keywords: "Runden, Pause, Konzentration"),
         .init("focus.askDuration", "Dauer beim Start fragen", on: .focus, keywords: "Timer, Dauer"),
+        .init("focus.shield", "Apps während des Fokus sperren", on: .focus, keywords: "Bildschirmzeit, App-Sperre, Ausnahmen, Erlaubte Apps"),
         .init("focus.useExperience", "Erfahrungswerte in der Planung nutzen", on: .focus, keywords: "Planen, Dauer, Messung"),
         // Benachrichtigungen und Zugriff
         .init("quietHours.respectFocus", "Bei iOS-Fokus zurückhalten", on: .quietHours, keywords: "Nicht stören, Fokus-Filter"),

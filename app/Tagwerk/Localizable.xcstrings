@@ -8578,6 +8578,36 @@
         }
       }
     },
+    "App-Sperre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App blocking"
+          }
+        }
+      }
+    },
+    "App-Sperre aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App blocking is on"
+          }
+        }
+      }
+    },
+    "App-Sperre wird vorbereitet …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setting up app blocking…"
+          }
+        }
+      }
+    },
     "App-Sprache": {
       "localizations": {
         "en": {
@@ -8604,6 +8634,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple Health"
+          }
+        }
+      }
+    },
+    "Apps freigegeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps are available"
+          }
+        }
+      }
+    },
+    "Apps während des Fokus sperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block apps during focus"
           }
         }
       }
@@ -10935,6 +10985,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checking image…"
+          }
+        }
+      }
+    },
+    "Bildschirmzeit hat den Zugriff nicht freigegeben. Du kannst den Timer ohne App-Sperre nutzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Time access wasn’t granted. You can use the timer without blocking apps."
+          }
+        }
+      }
+    },
+    "Bildschirmzeit, App-Sperre, Ausnahmen, Erlaubte Apps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Time, app blocking, exceptions, allowed apps"
+          }
+        }
+      }
+    },
+    "Bildschirmzeit-Zugriff wird geprüft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking Screen Time access…"
           }
         }
       }
@@ -13932,6 +14012,26 @@
         }
       }
     },
+    "Die App-Sperre ist hier nicht verfügbar. Der Fokus-Timer funktioniert weiterhin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App blocking is unavailable here. The focus timer still works."
+          }
+        }
+      }
+    },
+    "Die App-Sperre konnte auf diesem Gerät nicht gespeichert werden. Sie wurde ausgeschaltet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App blocking settings couldn’t be saved on this device. App blocking has been turned off."
+          }
+        }
+      }
+    },
     "Die Arbeitszeit änderst du im Vorschlag selbst.": {
       "localizations": {
         "en": {
@@ -14058,6 +14158,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recording failed. You can keep typing."
+          }
+        }
+      }
+    },
+    "Die Ausnahmen sind abgelaufen. Schalte die App-Sperre erneut ein und wähle deine Apps neu aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your exceptions expired. Turn on app blocking again and select your apps."
           }
         }
       }
@@ -17769,6 +17879,16 @@
         }
       }
     },
+    "Erlaubte Apps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed apps"
+          }
+        }
+      }
+    },
     "Erledigt": {
       "localizations": {
         "en": {
@@ -18990,6 +19110,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Focus running"
+          }
+        }
+      }
+    },
+    "Fokus läuft ohne App-Sperre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus is running without app blocking"
           }
         }
       }
@@ -28945,6 +29075,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "With your ChatGPT account, Tagwerk can plan your day, week and month, and the assistant can change tasks for you."
+          }
+        }
+      }
+    },
+    "Mit deiner Bildschirmzeit-Freigabe sperrt Tagwerk während der Arbeitsphasen alle sperrbaren Apps außer deinen Ausnahmen. In Pausen und nach dem Ende sind sie wieder frei. Die Auswahl bleibt auf diesem Gerät und wird beim Ausschalten gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With your Screen Time permission, Tagwerk blocks all supported apps except those you allow during work periods. They’re available during breaks and when you finish. Your selection stays on this device and is deleted when you turn this off."
           }
         }
       }
@@ -43571,6 +43711,16 @@
         }
       }
     },
+    "Wähle bis zu 50 einzelne Apps, die während deiner Fokuszeit verfügbar bleiben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose up to 50 individual apps to keep available while you focus."
+          }
+        }
+      }
+    },
     "Wähle die Person in der Liste aus: Name, Bild und Geburtstag werden neu gelesen. Verlauf und Kreis bleiben.": {
       "localizations": {
         "en": {
@@ -43638,6 +43788,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose the unpacked folder here."
+          }
+        }
+      }
+    },
+    "Wähle höchstens 50 einzelne Apps ohne Kategorien oder Websites. Deine bisherige Auswahl bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select up to 50 individual apps and no categories or websites. Your previous selection was kept."
           }
         }
       }
@@ -46537,6 +46697,16 @@
         }
       }
     },
+    "iOS konnte das automatische Ende der Sperre nicht einrichten. Die Apps bleiben frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS couldn’t schedule when to stop blocking apps. Apps are still available."
+          }
+        }
+      }
+    },
     "iOS konnte den Ersatzalarm nicht bestätigen.": {
       "localizations": {
         "en": {
@@ -48506,6 +48676,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open the iOS Settings and tap “Focus”."
+          }
+        }
+      }
+    },
+    "Öffne eine Kategorie, um einzelne Apps auszuwählen. Websites und ganze Kategorien sind keine Ausnahmen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a category to select individual apps. You can’t allow websites or entire categories."
           }
         }
       }
