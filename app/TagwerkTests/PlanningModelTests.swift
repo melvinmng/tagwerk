@@ -1978,13 +1978,37 @@ struct PlanningModelTests {
         #expect(try #require(model.days.first).events.count == 2)
     }
 
+    @Test func movingAnAppointmentTo23PreservesItsExactDurationAndTheReadingPosition() async throws {
+        let event = CalendarEvent(id: "evening", externalID: nil, calendarID: "work", title: "Seminar",
+                                  start: at(18, 15, 5), end: at(18, 17, 40), isAllDay: false,
+                                  url: nil, isBusy: true, version: "1")
+        calendarStore.storedEvents = [event]
+        let planner = await model()
+        await planner.moveEvent(event, days: 0, minutes: 8 * 60 - 5, span: .thisEvent)
+        let moved = try #require(calendarStore.event(id: event.id))
+        #expect(moved.start == at(18, 23))
+        #expect(moved.end == at(19, 1, 35))
+        #expect(planner.anchor == today)
+        #expect(planner.nowAlignmentToken == 0)
+        #expect(planner.pendingOpeningDay == nil)
+
+        // Moving the next day's visible part must not turn it into a shorter event on the previous day.
+        planner.step(1)
+        await planner.reload()
+        await planner.moveEvent(moved, days: 0, minutes: 120, span: .thisEvent)
+        let shifted = try #require(calendarStore.event(id: event.id))
+        #expect(shifted.start == at(19, 1))
+        #expect(shifted.end == at(19, 3, 35))
+        #expect(planner.anchor == tomorrow)
+    }
+
     @Test func crossDayMoveKeepsDurationAndChecksCopiesInTargetCalendar() async throws {
         let event = CalendarEvent(id: "s", externalID: nil, calendarID: "work", title: "Seminar",
                                   start: at(18, 23, 30), end: at(19, 1, 5), isAllDay: false,
                                   url: nil, isBusy: true, version: "1")
         calendarStore.storedEvents = [event]
         let planner = await model()
-        await planner.moveAcrossDays(event, days: 3, minutes: 0, span: .thisEvent)
+        await planner.moveEvent(event, days: 3, minutes: 0, span: .thisEvent)
         let moved = try #require(calendarStore.event(id: "s"))
         #expect(moved.start == at(21, 23, 30))
         #expect(moved.end == at(22, 1, 5))
@@ -1992,7 +2016,7 @@ struct PlanningModelTests {
         var copy = EventDraft(moved)
         copy.calendarID = "private"
         #expect(!planner.containsCopy(copy))
-        await planner.moveAcrossDays(moved, days: -2, minutes: -15, span: .thisEvent)
+        await planner.moveEvent(moved, days: -2, minutes: -15, span: .thisEvent)
         #expect(calendarStore.event(id: "s")?.start == at(19, 23, 15))
     }
 
@@ -3068,6 +3092,32 @@ struct PlanningModelTests {
         let hidden = testNow()
         model.planBecameHidden(at: hidden)
         model.planBecameVisible(at: hidden.addingTimeInterval(10 * 60))
+        #expect(model.nowAlignmentToken == 0)
+    }
+
+    @Test func planBecameVisible_acrossMidnightFollowsTodayEvenAfterTwoMinutes() async {
+        let model = await model(at: 0, 1, day: 19)
+        model.anchor = today
+        model.planBecameHidden(at: at(18, 23, 59))
+        model.planBecameVisible(at: at(19, 0, 1))
+        #expect(model.anchor == tomorrow)
+        #expect(model.nowAlignmentToken == 1)
+        await model.reload()
+        #expect(model.days.first?.day == tomorrow)
+    }
+
+    @Test func planBecameVisible_acrossMidnightKeepsOtherDaysAndExplicitJumps() async {
+        let model = await model(at: 0, 1, day: 19)
+        let selected = today.adding(days: 3, calendar: calendar)
+        model.anchor = selected
+        model.planBecameHidden(at: at(18, 23, 59))
+        model.planBecameVisible(at: at(19, 0, 1))
+        #expect(model.anchor == selected)
+        model.planBecameHidden(at: at(18, 23, 59))
+        model.jump(to: today)
+        model.planBecameVisible(at: at(19, 0, 1))
+        #expect(model.anchor == today)
+        #expect(model.pendingOpeningDay == today)
         #expect(model.nowAlignmentToken == 0)
     }
 

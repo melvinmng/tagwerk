@@ -190,6 +190,23 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(element.exists && element.isHittable, "\(element) is not reachable by scrolling", file: file, line: line)
     }
 
+    /// The day switch belongs to the pinned controls. It must work at the
+    /// opening offset without scrolling past every earlier hour of the day.
+    func showDayListFromControls(file: StaticString = #filePath, line: UInt = #line) {
+        let list = app.buttons["Als Liste zeigen"].firstMatch
+        let grid = app.buttons["Als Stundenraster zeigen"].firstMatch
+        let next = app.buttons["Nächster Tag"].firstMatch
+        if !grid.exists {
+            eventually("The day list switch is not next to the day arrows", file: file, line: line) {
+                list.exists && list.isHittable && next.exists && abs(list.frame.midY - next.frame.midY) < 2
+            }
+            list.tap()
+        }
+        eventually("The day did not switch to the list", file: file, line: line) {
+            grid.exists && grid.isHittable && !list.exists
+        }
+    }
+
     /// Waits until the caption of the shown day ("Heute", "Morgen") can be hit; the captions of the neighbouring days are not hittable.
     func waitForDayCaption(_ caption: String, file: StaticString = #filePath, line: UInt = #line) {
         let captions = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", caption))

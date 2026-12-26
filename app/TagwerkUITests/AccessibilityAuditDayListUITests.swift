@@ -17,15 +17,7 @@ class DayListAuditCase: UITestCase {
     func showDayList(file: StaticString = #filePath, line: UInt = #line) {
         waitFor("Sprechstunde", file: file, line: line)
         alignDayGridToNow(file: file, line: line)
-        // In the largest text size the header "Ablauf" lies below the fold of the grid page, so the page is dragged until the button shows.
-        let button = app.buttons["Als Liste zeigen"].firstMatch
-        for _ in 0..<12 where !(button.exists && button.isHittable) { dragPage(towardsTop: false) }
-        eventually("The button \"Als Liste zeigen\" of the shown day is not on screen", file: file, line: line) { button.exists && button.isHittable }
-        button.tap()
-        eventually("The day did not switch to the list", file: file, line: line) {
-            self.app.buttons["Als Stundenraster zeigen"].firstMatch.exists
-        }
-        // "Ablauf" is the header of the rows: it is on screen in every text size, the lunch break is below the fold in the largest one.
+        showDayListFromControls(file: file, line: line)
         waitFor("Ablauf", file: file, line: line)
         waitUntilScreenIsStable(file: file, line: line)
     }
@@ -37,11 +29,11 @@ class DayListAuditCase: UITestCase {
     /// The toolbar includes a second row. Align the schedule header below both rows so the last
     /// disclosure in the summary does not straddle the toolbar during the contrast measurement.
     func alignSchedule(file: StaticString = #filePath, line: UInt = #line) {
-        let grid = app.buttons["Als Stundenraster zeigen"].firstMatch
-        dragUntilClearOfBars(grid, towardsTopWhileAbsent: true, what: "Schedule header", file: file, line: line)
+        let header = app.staticTexts["Ablauf"].firstMatch
+        dragUntilClearOfBars(header, towardsTopWhileAbsent: true, what: "Schedule header", file: file, line: line)
         let offset = controlRowBottom - app.navigationBars.firstMatch.frame.maxY + 10
-        dragPage(toPlace: grid, atTopBelowNavigationBar: offset, file: file, line: line)
-        XCTAssertGreaterThanOrEqual(grid.frame.minY, controlRowBottom, file: file, line: line)
+        dragPage(toPlace: header, atTopBelowNavigationBar: offset, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(header.frame.minY, controlRowBottom, file: file, line: line)
     }
 
     var overdueTask: XCUIElement {

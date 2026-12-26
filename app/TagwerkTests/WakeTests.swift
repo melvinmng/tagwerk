@@ -92,7 +92,7 @@ struct WakeTests {
         #expect(original.next(after: now, calendar: calendar) == nil)
     }
 
-    @Test func editingPreservesExplicitDatesAndDoesNotActivateDisabledAlarms() throws {
+    @Test func openingTheEditorPreservesExplicitDatesAndDoesNotActivateDisabledAlarms() throws {
         let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 28, hour: 23, minute: 59)))
         let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
         let future = WakePlan(time: 360, date: tomorrow)
@@ -104,6 +104,73 @@ struct WakeTests {
         #expect(afterMidnight.next(after: tomorrow, calendar: calendar) == nil)
         let weekly = WakePlan(weekdays: [1, 4], date: now)
         #expect(weekly.editingDraft(now: tomorrow, calendar: calendar) == weekly)
+    }
+
+    @Test(arguments: [false, true]) func changedSettingsActivateTheAlarmRegardlessOfItsPreviousState(enabled: Bool) throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 27, hour: 5)))
+        let original = WakePlan(enabled: enabled, date: now, options: WakeOptions(steps: [WakeStep(kind: .math)]))
+        func check(_ edit: (inout WakePlan) -> Void) {
+            var draft = original
+            edit(&draft)
+            let result = draft.activatingEdits(since: original, now: now, calendar: calendar)
+            draft.enabled = true
+            #expect(result == draft)
+        }
+        check { $0.time += 15 }
+        check { $0.options.steps[0].difficulty += 1 }
+        check { $0.options.steps.removeAll() }
+        check { $0.options.verify = true }
+        check { $0.options.sound = WakeSound.dawn.rawValue }
+        check { $0.title = "Frühdienst" }
+        check { $0.weekdays = [2, 3, 5] }
+        check { $0.date = now.addingTimeInterval(86400) }
+    }
+
+    @Test func unchangedEditsAndAnExplicitSwitchOffRemainDisabled() {
+        let now = Date.now
+        let original = WakePlan(enabled: false, weekdays: [2, 3, 4])
+        var draft = original
+        draft.options.steps.append(WakeStep(kind: .math))
+        draft.options.steps.removeAll()
+        #expect(!draft.activatingEdits(since: original, now: now).enabled)
+        draft.time += 15
+        let active = draft.activatingEdits(since: original, now: now)
+        let off = active.settingEnabled(false, now: now)
+        #expect(!off.activatingEdits(since: active, now: now).enabled)
+        #expect(!off.activatingEdits(since: off, now: now).enabled)
+        draft = off
+        draft.options.verify = true
+        #expect(draft.activatingEdits(since: off, now: now).enabled)
+        #expect(!off.duplicate().activatingEdits(since: off, now: now).enabled)
+    }
+
+    @Test func editingAnExpiredChallengeUsesTheNextLocalTimeAndRespectsAnExplicitDate() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 27, hour: 18)))
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
+        let original = WakePlan(enabled: false, time: 420, date: now)
+        var draft = original
+        draft.options.steps = [WakeStep(kind: .math)]
+        let active = draft.activatingEdits(since: original, now: now, calendar: calendar)
+        #expect(active.next(after: now, calendar: calendar) == WakePlan.at(420, on: tomorrow, calendar: calendar))
+        draft.time = 8 * 60
+        let invalid = draft.activatingEdits(since: original, now: now, calendar: calendar)
+        #expect(invalid.enabled && invalid.date == now)
+        #expect(invalid.next(after: now, calendar: calendar) == nil)
+        draft.date = try #require(calendar.date(byAdding: .day, value: 4, to: now))
+        #expect(draft.activatingEdits(since: original, now: now, calendar: calendar).date == draft.date)
+    }
+
+    @Test func activatingAnEditedSeriesKeepsSkippedDaysAndOneOffSettings() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 4, day: 19, hour: 5)))
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
+        let special = WakePlan.Exception(date: WakePlan.at(500, on: tomorrow, calendar: calendar), options: WakeOptions())
+        let original = WakePlan(enabled: false, weekdays: Set(1...7), exception: special, skippedDays: [now])
+        var draft = original
+        draft.time += 20
+        let result = draft.activatingEdits(since: original, now: now, calendar: calendar)
+        #expect(result.enabled)
+        #expect(result.skippedDays == original.skippedDays && result.exception == special)
+        #expect(result.next(after: now, calendar: calendar) == special.date)
     }
 
     @Test func duplicateKeepsRegularSettingsWithIndependentChallengeIdentities() throws {

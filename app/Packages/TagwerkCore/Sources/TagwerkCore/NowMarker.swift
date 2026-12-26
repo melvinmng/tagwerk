@@ -9,6 +9,15 @@ public enum NowMarker {
         return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 
+    /// Keep every running appointment and time block in view by starting at the earliest one.
+    /// The grid measures elapsed time, so the two occurrences of a repeated hour stay distinct.
+    public static func gridOpeningMinutes(now: Date, events: [CalendarEvent], dayStart: Date) -> Int {
+        let start = events.lazy
+            .filter { !$0.isAllDay && !$0.isCancelled && $0.start <= now && now < $0.end }
+            .map(\.start).min() ?? now
+        return max(0, Int(start.timeIntervalSince(dayStart) / 60))
+    }
+
     /// Position in the shown grid range; nil outside it.
     public static func position(nowMinutes: Int, shown: Range<Int>) -> Int? {
         shown.contains(nowMinutes) ? nowMinutes : nil

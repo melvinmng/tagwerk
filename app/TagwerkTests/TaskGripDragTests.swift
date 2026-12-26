@@ -83,6 +83,18 @@ struct TaskGripDragTests {
         #expect(atTop.target(direction: 1) == 6)
     }
 
+    @Test func eventEdgesStopAtTheGridAndNeverJumpFromOutsideIt() {
+        var extent = TaskGripDrag.EdgeScrollExtent(y: 204, maxY: 1200)
+        #expect(extent.target(direction: -1, minimumY: 200) == 200)
+        extent.y = 200
+        #expect(extent.target(direction: -1, minimumY: 200) == nil)
+        extent.y = 180
+        #expect(extent.target(direction: -1, minimumY: 200) == nil)
+        extent.y = 1360
+        #expect(extent.target(direction: 1) == nil)
+        #expect(extent.target(direction: -1) == 1354)
+    }
+
     @Test func target_withoutDirection_hasNoStep() {
         #expect(extent(offset: 107).target(direction: 0) == nil)
     }

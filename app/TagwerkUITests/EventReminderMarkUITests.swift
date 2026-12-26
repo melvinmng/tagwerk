@@ -49,28 +49,15 @@ final class EventReminderMarkUITests: UITestCase {
         toggleChoiceAndClose(choice, file: file, line: line)
     }
 
-    /// Taps the button of the shown day once it can be hit.
-    private func tapShownButton(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
-        let button = app.buttons[title].firstMatch
-        eventually("The button \(title) of the shown day is not on screen", file: file, line: line) { button.exists && button.isHittable }
-        button.tap()
-    }
-
-    private func showList(file: StaticString = #filePath, line: UInt = #line) {
-        tapShownButton("Als Liste zeigen", file: file, line: line)
-    }
-
     func testEventWithAnAlertCarriesTheBellInGridAndList() {
         waitFor("Sprechstunde")
-        // The button "Als Liste zeigen" lies in the head of the day, which is on screen once the grid is aligned to the clock. With the demo
-        // data arriving late (seeding delayed by 6 s) the page keeps another offset and the button is not on screen (4 of 4 runs failed).
         alignDayGridToNow()
         XCTAssertFalse(entryName("Sprechstunde").contains("Erinnerung"), "An appointment without an alert must not carry a bell")
 
         setAlert(on: "Sprechstunde")
         eventually("The card does not say that the appointment reminds") { self.entryName("Sprechstunde").contains("1 Erinnerung") }
 
-        showList()
+        showDayListFromControls()
         eventually("The row of the list does not say that the appointment reminds") { self.entryName("Sprechstunde").contains("1 Erinnerung") }
 
         // Taking the alert away takes the bell away again.
