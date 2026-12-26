@@ -411,6 +411,7 @@ struct WakeEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var plan: WakePlan
+    @State private var activationBaseline: WakePlan
     let once: Bool
     @State private var preview: WakeRun?
     @State private var deleting = false
@@ -422,14 +423,22 @@ struct WakeEditor: View {
     @State private var issue: String?
     private let store = WakeStore.shared
     init(plan: WakePlan, once: Bool = false) {
-        _plan = State(initialValue: once ? plan : plan.editingDraft(now: .now))
+        let draft = once ? plan : plan.editingDraft(now: .now)
+        _plan = State(initialValue: draft)
+        _activationBaseline = State(initialValue: draft)
         self.once = once
     }
 
     private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
 
+    /// Derive the switch, next alarm and saved value from the same draft. New
+    /// alarms and unsaved duplicates keep the state chosen during creation.
+    private var editedPlan: WakePlan {
+        isSaved ? plan.activatingEdits(since: activationBaseline, now: .now) : plan
+    }
+
     private var time: Binding<Date> {
-        Binding(get: { WakePlan.at(plan.time, on: plan.date) }, set: {
+        Binding(get: { WakePlan.at(plan.time, on: editedPlan.date) }, set: {
             plan.time = Calendar.current.component(.hour, from: $0) * 60 + Calendar.current.component(.minute, from: $0)
         })
     }
@@ -487,7 +496,11 @@ struct WakeEditor: View {
         }
         .undoCapsuleHost(.sheet)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-            if !once { plan = plan.editingDraft(now: .now) }
+            if !once {
+                let now = Date.now
+                plan = plan.editingDraft(now: now)
+                activationBaseline = activationBaseline.editingDraft(now: now)
+            }
         }
         .onDisappear {
             if let stepUndoID { environment.undo.dismiss(stepUndoID) }
@@ -499,8 +512,12 @@ struct WakeEditor: View {
             if !once {
                 TextField(form: "Titel", text: $plan.title)
                 Toggle("Aktiv", isOn: Binding(
-                    get: { plan.enabled },
-                    set: { plan = plan.settingEnabled($0, now: .now) }
+                    get: { editedPlan.enabled },
+                    set: { enabled in
+                        let updated = editedPlan.settingEnabled(enabled, now: .now)
+                        plan = updated
+                        activationBaseline = updated
+                    }
                 ))
             }
             DatePicker("Uhrzeit", selection: time, displayedComponents: .hourAndMinute).datePickerStyle(.wheel)
@@ -528,7 +545,8 @@ struct WakeEditor: View {
                     }
                 }
                 if plan.weekdays.isEmpty {
-                    DatePicker("Tag", selection: $plan.date, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                    DatePicker("Tag", selection: Binding(get: { editedPlan.date }, set: { plan.date = $0 }),
+                               in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                 }
                 if let skipped = plan.skippedDays, !skipped.isEmpty {
                     Button("Übersprungene Termine wieder aktivieren") { plan.skippedDays = nil }
@@ -545,7 +563,7 @@ struct WakeEditor: View {
                 Text("Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.").foregroundStyle(.secondaryText)
             } else {
                 TimelineView(.everyMinute) { context in
-                    if let next = plan.next(after: context.date) {
+                    if let next = editedPlan.next(after: context.date) {
                         Text(WakeFireText.detail(next, now: context.date)).foregroundStyle(.secondaryText)
                     }
                 }
@@ -810,13 +828,18 @@ struct WakeEditor: View {
     private func save() async {
         checking = true
         defer { checking = false }
-        let original = store.plans.first { $0.id == plan.id }
-        let result = once ? original?.changingOccurrence(to: plan) ?? plan : plan
-        if plan.enabled && (plan.weekdays.isEmpty || once) && time.wrappedValue <= .now {
+        let draft = editedPlan
+        let original = store.plans.first { $0.id == draft.id }
+        if let original {
+            let unchanged = once ? original.editingOccurrence(on: draft.date) : original.editingDraft(now: .now)
+            if draft == unchanged { dismiss(); return }
+        }
+        let result = once ? original?.changingOccurrence(to: draft) ?? draft : draft
+        if result.enabled && (draft.weekdays.isEmpty || once) && WakePlan.at(draft.time, on: draft.date) <= .now {
             issue = String(localized: "Bitte eine zukünftige Uhrzeit wählen.")
             return
         }
-        if plan.enabled, let problem = await WakeRequirements.problem(for: result.requiredSteps) {
+        if result.enabled, let problem = await WakeRequirements.problem(for: result.requiredSteps) {
             issue = problem
             return
         }

@@ -74,7 +74,7 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.buttons["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
     }
 
-    func testLongPressDuplicatesAnAlarmOnlyAfterSaving() throws {
+    private func createDisabledDailyAlarm(named name: String) -> XCUIElement {
         openEditor()
         let active = app.switches["Aktiv"].firstMatch
         tapSettingsSwitch(active)
@@ -82,14 +82,82 @@ final class WakeUITests: UITestCase {
         let daily = app.switches["wake.daily"].firstMatch
         daily.tap()
         eventually("Daily was not selected") { daily.value as? String == "1" }
-        let title = app.textFields["Titel"].firstMatch
+        replaceText(of: app.textFields["Titel"].firstMatch, with: name)
+        tapButton("Sichern")
+        waitUntilGone(active)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.label.contains("Aus"))
+        return row
+    }
+
+    func testEditingTheTimeActivatesOnlyWhenSaved() throws {
+        let row = createDisabledDailyAlarm(named: "Zeit" + String(UUID().uuidString.prefix(6)))
+        let active = app.switches["Aktiv"].firstMatch
+        let wheel = app.pickerWheels.firstMatch
+        var initialHour: String?
+        var changedHour: String?
+        for save in [false, true] {
+            row.tap()
+            XCTAssertTrue(wheel.waitForExistence(timeout: Self.timeout))
+            waitUntilScreenIsStable()
+            XCTAssertEqual(active.value as? String, "0")
+            if initialHour == nil { initialHour = try XCTUnwrap(wheel.value as? String) }
+            XCTAssertEqual(wheel.value as? String, initialHour)
+            let center = wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            center.press(forDuration: 0.12, thenDragTo: center.withOffset(CGVector(dx: 0, dy: -45)),
+                         withVelocity: .slow, thenHoldForDuration: 0.35)
+            eventually("Changing the time should enable the alarm") { active.value as? String == "1" }
+            waitUntilScreenIsStable()
+            changedHour = try XCTUnwrap(wheel.value as? String)
+            XCTAssertNotEqual(changedHour, initialHour)
+            tapButton(save ? "Sichern" : "Abbrechen")
+            waitUntilGone(active)
+            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+            XCTAssertEqual(row.label.contains("Aus"), !save)
+        }
+        row.tap()
+        XCTAssertTrue(wheel.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(wheel.value as? String, changedHour)
+        XCTAssertEqual(active.value as? String, "1")
+    }
+
+    func testChangingTheChallengeActivatesAndAllowsAnExplicitSwitchOff() throws {
+        let row = createDisabledDailyAlarm(named: "Aufgabe" + String(UUID().uuidString.prefix(6)))
+        let active = app.switches["Aktiv"].firstMatch
+        row.tap()
+        XCTAssertTrue(active.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(active.value as? String, "0")
+        tapFormButton("Challenge hinzufügen")
+        tapButton("Rechnen")
+        XCTAssertTrue(app.buttons["wake.step.math"].firstMatch.waitForExistence(timeout: Self.timeout))
+        tapButton("Sichern")
+        waitUntilGone(active)
+        eventually("The saved challenge should be active") {
+            row.exists && row.label.contains("Rechnen") && !row.label.contains("Aus")
+        }
+        try Self.exportLayout(app, screen: "Wecker › Nach Challenge aktiviert")
+        row.tap()
+        XCTAssertTrue(active.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(active.value as? String, "1")
+        tapSettingsSwitch(active)
+        eventually("The explicit switch should take precedence") { active.value as? String == "0" }
+        tapButton("Sichern")
+        waitUntilGone(active)
+        eventually("Switching off should preserve the challenge") {
+            row.exists && row.label.contains("Rechnen") && row.label.contains("Aus")
+        }
+    }
+
+    func testLongPressDuplicatesAnAlarmOnlyAfterSaving() throws {
         let originalName = "Original" + String(UUID().uuidString.prefix(6))
         let copyName = "Kopie" + String(UUID().uuidString.prefix(6))
-        replaceText(of: title, with: originalName)
-        tapButton("Sichern")
+        let original = createDisabledDailyAlarm(named: originalName)
+        let active = app.switches["Aktiv"].firstMatch
+        let daily = app.switches["wake.daily"].firstMatch
+        let title = app.textFields["Titel"].firstMatch
 
         let originals = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", originalName))
-        let original = originals.firstMatch
         let editor = app.navigationBars["Neuer Wecker"].firstMatch
         for cancel in [true, false] {
             XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
