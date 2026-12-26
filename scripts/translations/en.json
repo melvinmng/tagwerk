@@ -4940,5 +4940,7 @@
   "Offline: Änderungen an GitHub sind gerade nicht möglich.": "Offline: Changes to GitHub aren’t possible right now.",
   "Mit Komma trennen": "Separate with commas",
   "Schlüssel": "Key",
-  "Zum direkten Verschieben muss Jira genau einen Übergang ins Ziel anbieten. Er darf keine weiteren Angaben erfordern.": "To move a card directly, Jira must offer exactly one transition to the destination and require no additional information."
+  "Zum direkten Verschieben muss Jira genau einen Übergang ins Ziel anbieten. Er darf keine weiteren Angaben erfordern.": "To move a card directly, Jira must offer exactly one transition to the destination and require no additional information.",
+  "Remote, Anmelden, Abmelden, Konto, Projekte, Boards, Filter": "Remote, Sign in, Sign out, Account, Projects, Boards, Filters",
+  "Remote, Benachrichtigungen, Aufgaben, Fristen": "Remote, Notifications, Tasks, Deadlines"
 }

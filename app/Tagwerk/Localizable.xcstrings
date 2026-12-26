@@ -35171,6 +35171,26 @@
         }
       }
     },
+    "Remote, Anmelden, Abmelden, Konto, Projekte, Boards, Filter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote, Sign in, Sign out, Account, Projects, Boards, Filters"
+          }
+        }
+      }
+    },
+    "Remote, Benachrichtigungen, Aufgaben, Fristen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote, Notifications, Tasks, Deadlines"
+          }
+        }
+      }
+    },
     "Rendite je Jahr": {
       "localizations": {
         "en": {
