@@ -23,6 +23,7 @@ struct SetupModelTests {
     /// German UI text says "Projekt", not "Project" (G1).
     @Test func githubExplanation_writesProjekt() {
         #expect(SetupStep.github.explanation.contains("GitHub-Projekten"))
+        #expect(SetupStep.github.explanation.contains("unzugewiesene Issues"))
         #expect(SetupStep.github.explanation.contains("Jira Cloud"))
         #expect(!SetupStep.github.explanation.contains("Project"))
     }

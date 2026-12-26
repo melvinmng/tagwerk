@@ -41562,22 +41562,22 @@
         }
       }
     },
+    "Verbinde Aufgaben aus GitHub-Projekten oder Jira Cloud. Bei GitHub siehst du auch unzugewiesene Issues. Den zweiten Dienst kannst du später in den Einstellungen hinzufügen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect tasks from GitHub projects or Jira Cloud. GitHub tasks include unassigned issues. You can add the other service later in Settings."
+          }
+        }
+      }
+    },
     "Verbinde GitHub oder Jira oder erlaube Erinnerungen unter Einstellungen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Connect GitHub or Jira, or allow Reminders in Settings."
-          }
-        }
-      }
-    },
-    "Verbinde GitHub-Projekte oder Jira Cloud. Bei GitHub siehst du eigene und unzugewiesene Issues. Den zweiten Dienst kannst du später in den Einstellungen hinzufügen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect GitHub Projects or Jira Cloud. GitHub shows your issues and unassigned ones. You can add the other service later in Settings."
           }
         }
       }
