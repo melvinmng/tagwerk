@@ -26,11 +26,13 @@ struct HoldMoveState: Equatable {
 
     /// Only one edge can own the gesture. The strip takes priority over the side edges,
     /// and resting in a corner must never page and scroll at the same time.
-    static func edge(at point: CGPoint, in viewport: CGRect) -> Edge {
+    static func edge(at point: CGPoint, in viewport: CGRect, stripWidth: CGFloat? = nil) -> Edge {
         guard !viewport.isEmpty else { return .none }
         let stripBottom = viewport.minY + dayStripHeight
         if point.y <= stripBottom {
-            let column = Int((point.x - viewport.minX) * 7 / viewport.width)
+            let width = stripWidth ?? viewport.width
+            guard width > 0 else { return .none }
+            let column = Int((point.x - viewport.midX + width / 2) * 7 / width)
             return .weekday(min(6, max(0, column)))
         }
         if point.x < viewport.minX + dayEdgeWidth { return .changeDay(-1) }
@@ -46,15 +48,16 @@ struct HoldMoveState: Equatable {
     private(set) var phase: Phase = .idle
     /// Vertical movement since the hold began, in points.
     private(set) var delta: CGFloat = 0
-    private var startY: CGFloat = 0
+    private var start: CGPoint = .zero
+    private var travel = CGRect.null
     private var initialGridOffset: CGFloat = 0
 
     var blocksScroll: Bool { phase != .idle }
 
-    /// The hold was recognised with the finger at `y` (any fixed coordinate space).
-    mutating func begin(atY y: CGFloat, gridOffset: CGFloat = 0) {
+    mutating func begin(at point: CGPoint, gridOffset: CGFloat = 0) {
         phase = .held
-        startY = y
+        start = point
+        travel = CGRect(origin: point, size: .zero)
         initialGridOffset = gridOffset
         delta = 0
     }
@@ -65,11 +68,29 @@ struct HoldMoveState: Equatable {
         return delta + gridOffset - initialGridOffset
     }
 
-    /// The held finger moved to `y`; ignored without a hold.
-    mutating func move(toY y: CGFloat) {
-        guard phase != .idle else { return }
+    /// The weekday strip appears under a finger that picked up the first visible entry.
+    /// Only activate an edge after travelling towards it. Track the extremes so that the
+    /// user can also leave an edge and deliberately return to it in the same gesture.
+    mutating func move(to point: CGPoint, in viewport: CGRect, stripWidth: CGFloat? = nil) -> Edge {
+        guard phase != .idle else { return .none }
         phase = .moving
-        delta = y - startY
+        delta = point.y - start.y
+        travel = travel.union(CGRect(origin: point, size: .zero))
+        let edge = Self.edge(at: point, in: viewport, stripWidth: stripWidth)
+        let distance = TaskGripDrag.startDistance
+        switch edge {
+        case .weekday:
+            let alongStrip = delta <= 0 && abs(point.x - start.x) >= distance
+            return alongStrip || travel.maxY - point.y >= distance ? edge : .none
+        case .scroll(let direction):
+            let approach = direction < 0 ? travel.maxY - point.y : point.y - travel.minY
+            return approach >= distance ? edge : .none
+        case .changeDay(let direction):
+            let approach = direction < 0 ? travel.maxX - point.x : point.x - travel.minX
+            return approach >= distance ? edge : .none
+        case .none:
+            return .none
+        }
     }
 
     /// Released or cancelled: back to idle, scrolling is free again.

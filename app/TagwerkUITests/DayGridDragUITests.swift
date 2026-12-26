@@ -5,7 +5,11 @@ import XCTest
 /// to the deadlines), and the drop after the end of work (18:00) must land there. The clock is pinned to the morning, the working
 /// hours of the demo data are 09:00–18:00, but the grid covers the entire day.
 final class DayGridDragUITests: UITestCase {
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    override var extraLaunchArguments: [String] {
+        // Tuesday, so the third column of the weekday strip is tomorrow.
+        if name.contains("WeekdayColumn") { return ["-TagwerkUITestNow", "2026-12-15T09:30"] }
+        return Self.morningClockArguments
+    }
 
     private static let gripLabel = "Ins Raster ziehen"
     /// The label of an entry in the grid: title, then the time range ("Literatur sichten, 18:45–19:45").
@@ -167,7 +171,8 @@ final class DayGridDragUITests: UITestCase {
     func testHeldAppointmentScrollsTo23AndSurvivesADayChange() throws {
         prepareAppointment()
         XCTAssertTrue(onScreenElements(label: "23:00").isEmpty)
-        moveAppointment(to: CGPoint(x: appointment.frame.midX, y: panel.frame.minY - 8), hold: Self.restAtTheEnd)
+        // At the scroll limit the card's centre sits half an hour above midnight.
+        moveAppointment(to: CGPoint(x: appointment.frame.midX, y: panel.frame.minY - 32), hold: Self.restAtTheEnd)
         waitForDayCaption("Heute")
         let moved = onScreen(label: "Sprechstunde, 23:00–00:00.*", matching: true)
         let hour = onScreen(.staticText, label: "23:00")
@@ -183,6 +188,29 @@ final class DayGridDragUITests: UITestCase {
         waitUntilScreenIsStable()
         for _ in 0..<12 where !appointment.isHittable { dragPage(towardsTop: false, inUpperHalf: true) }
         _ = onScreen(label: "Sprechstunde, 23:00–00:00.*", matching: true)
+    }
+
+    func testLongAppointmentCanStartAt23AndContinueTomorrow() throws {
+        waitFor("Sprechstunde")
+        waitUntilScreenIsStable()
+        closePanel()
+        let seminar = onScreen(label: "Seminar, 10:00–12:30.*", matching: true)
+        // Pick it up half an hour from the start, then rest half an hour above midnight.
+        let start = seminar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        let end = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: seminar.frame.midX, dy: panel.frame.minY - 32))
+        start.press(forDuration: 0.8, thenDragTo: end, withVelocity: .default, thenHoldForDuration: Self.restAtTheEnd)
+        waitUntilScreenIsStable()
+        waitForDayCaption("Heute")
+        let moved = onScreen(label: "Seminar, 23:00–01:30.*", matching: true)
+        XCTAssertEqual(moved.frame.minY, onScreen(.staticText, label: "23:00").frame.midY, accuracy: 2)
+        try Self.exportLayout(app, screen: "Planen › Seminar über Mitternacht")
+        tapButton("Nächster Tag")
+        waitForDayCaption("Morgen")
+        for _ in 0..<18 where onScreenElements(label: "00:00").isEmpty { dragPage(towardsTop: true) }
+        let continuation = onScreen(label: "Seminar, 23:00–01:30.*", matching: true)
+        XCTAssertEqual(continuation.frame.minY, onScreen(.staticText, label: "00:00").frame.midY, accuracy: 2)
+        XCTAssertEqual(continuation.frame.height, 96, accuracy: 2)
     }
 
     func testHeldAppointmentScrollsUpToMidnightBelowTheWeekdayStrip() {
@@ -201,6 +229,16 @@ final class DayGridDragUITests: UITestCase {
         prepareAppointment()
         // Hold past the first change (350 ms), release before the next one (1.2 s).
         moveAppointment(to: CGPoint(x: windowFrame.maxX - 16, y: appointment.frame.midY), hold: 0.65)
+        waitForDayCaption("Morgen")
+        XCTAssertTrue(appointment.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(appointment.label.contains("15:00–16:00"), appointment.label)
+    }
+
+    func testChoosingAWeekdayColumnKeepsTheTime() {
+        prepareAppointment()
+        let header = app.buttons["Nächster Tag"].firstMatch.frame.maxY
+        let wednesday = windowFrame.minX + windowFrame.width * 2.5 / 7
+        moveAppointment(to: CGPoint(x: wednesday, y: header + 30), hold: 0.5)
         waitForDayCaption("Morgen")
         XCTAssertTrue(appointment.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(appointment.label.contains("15:00–16:00"), appointment.label)

@@ -5,11 +5,13 @@ import XCTest
 final class NowMarkerUITests: UITestCase {
     override var launchesInSetUp: Bool { false }
 
-    private func openToday(at time: String) {
-        launchApp(extraArguments: ["-TagwerkUITestNow", time])
+    private func openToday(at time: String) throws {
+        // A Monday, so an accidental weekday selection under the middle of a card is observable.
+        launchApp(extraArguments: ["-TagwerkUITestNow", "2026-12-14T\(time)"])
         waitFor("Sprechstunde")
         waitFor("Jetzt, \(time)")
         waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Planen › Heute um \(time)")
     }
 
     private func assertAtTop(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -20,25 +22,38 @@ final class NowMarkerUITests: UITestCase {
         XCTAssertEqual(distance, 22, accuracy: 10, "\(label) did not open just below the header", file: file, line: line)
     }
 
-    func testOpeningWithoutARunningEventStartsAtTheCurrentMinute() {
-        openToday(at: "09:30")
+    func testOpeningWithoutARunningEventStartsAtTheCurrentMinute() throws {
+        try openToday(at: "09:30")
         assertAtTop("Jetzt, 09:30")
     }
 
-    func testLastMinuteCanStillOpenAtTheTop() {
-        openToday(at: "23:59")
+    func testLastMinuteCanStillOpenAtTheTop() throws {
+        try openToday(at: "23:59")
         assertAtTop("Jetzt, 23:59")
         dragPage(towardsTop: true)
         waitUntilScreenIsStable()
         _ = onScreen(.staticText, label: "23:00")
     }
 
+    func testDraggingTheRunningAppointmentDownKeepsTheDay() throws {
+        try openToday(at: "15:30")
+        assertAtTop("15:00")
+        let entry = onScreen(label: "Sprechstunde, läuft, noch 30 Minuten.*", matching: true)
+        // Pick up where the weekday strip will appear and drag exactly two hours down.
+        let start = entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        let end = start.withOffset(CGVector(dx: 0, dy: 128))
+        start.press(forDuration: 0.8, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        waitUntilScreenIsStable()
+        waitForDayCaption("Heute")
+        _ = onScreen(label: "Sprechstunde, 17:00–18:00.*", matching: true)
+    }
+
     /// "Heute" aligns the grid to "now" again (PL4b): the page is dragged down to its top, which moves the capsule into the
     /// lower half of the screen; a trip to tomorrow and back aligns to the start of the seminar again.
     /// The day view is paged: the neighbouring days stay beside the window in the tree, each with its own copy of the capsule and of the
     /// day caption, so the checks only look at the copy that is inside the window (frame) or that can be hit.
-    func testHeuteAlignsTheGridToNowAgain() {
-        openToday(at: "10:30")
+    func testHeuteAlignsTheGridToNowAgain() throws {
+        try openToday(at: "10:30")
         assertAtTop("10:00")
         let start = onScreen(.staticText, label: "10:00")
         let now = onScreen(.any, label: "Jetzt, 10:30")

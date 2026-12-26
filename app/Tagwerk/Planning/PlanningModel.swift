@@ -752,9 +752,15 @@ final class PlanningModel {
         if hiddenSince == nil { hiddenSince = time }
     }
 
-    /// The plan tab is back; after a longer absence the day view of today aligns to "now" again.
+    /// Follow today across midnight, even on a short absence. Keep any other day
+    /// the reader selected, including an explicit jump while the tab was hidden.
     func planBecameVisible(at time: Date) {
         defer { hiddenSince = nil }
+        if scope == .day, let hiddenSince, pendingOpeningDay == nil,
+           anchor == PlanDay(date: hiddenSince, calendar: calendar), anchor != today {
+            showToday()
+            return
+        }
         guard anchor == today, NowMarker.realignsOnReturn(hiddenSince: hiddenSince, now: time) else { return }
         nowAlignmentToken += 1
     }
@@ -1183,7 +1189,9 @@ final class PlanningModel {
         event.isEditable && !event.isInvitation && !event.isAllDay
     }
 
-    func moveAcrossDays(_ event: CalendarEvent, days: Int, minutes: Int, span: EventSpan, undo: UndoCenter? = nil) async {
+    /// Shift the original event, including any part outside the visible day. A vertical
+    /// move keeps the scroll position. Only moving to another day opens a new page.
+    func moveEvent(_ event: CalendarEvent, days: Int, minutes: Int, span: EventSpan, undo: UndoCenter? = nil) async {
         guard canDrag(event),
               let destination = calendar.date(byAdding: .day, value: days, to: event.start.addingTimeInterval(Double(minutes) * 60))
         else { return }
@@ -1191,6 +1199,7 @@ final class PlanningModel {
         draft.moveStart(to: destination)
         do {
             let updated = try await updateEventReportingErrors(event, with: draft, span: span)
+            guard days != 0 else { return }
             showDay(of: updated)
             if let undo, !event.isRecurring {
                 var notice = UndoCenter.Notice(title: event.title) { [weak self] in
