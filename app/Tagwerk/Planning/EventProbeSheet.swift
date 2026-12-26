@@ -130,14 +130,9 @@ struct EventProbeSheet: View {
                 .accessibilityIdentifier(AccessibilityID.EventProbe.title)
                 .id(AccessibilityID.EventProbe.title)
             Toggle("Ganztägig", isOn: allDay).accessibilityIdentifier(AccessibilityID.EventProbe.allDay)
-            DatePicker("Tag", selection: day, displayedComponents: .date)
+            EventTimeFields(draft: Bindable(model).draft, calendar: calendar)
             if !model.draft.isAllDay {
-                DatePicker(selection: start, displayedComponents: .hourAndMinute) {
-                    WrappingTextLabel(text: String(localized: "Beginn"), compact: true)
-                }
-                .accessibilityLabel("Beginn")
-                ValueStepper("Dauer", value: duration, in: 15...(24 * 60), kind: .durationMinutes,
-                             unit: "min", buttonStep: 15, display: { CapacityText.duration($0) })
+                LabeledContent("Dauer", value: CapacityText.duration(model.durationMinutes))
                     .accessibilityIdentifier(AccessibilityID.EventProbe.duration)
             }
             TextField(form: "Ort", text: location).accessibilityIdentifier(AccessibilityID.EventProbe.location)
@@ -319,18 +314,6 @@ struct EventProbeSheet: View {
     }
 
     // MARK: Input bindings
-
-    private var day: Binding<Date> {
-        Binding(get: { model.draft.start }, set: { model.setDay(to: $0) })
-    }
-
-    private var start: Binding<Date> {
-        Binding(get: { model.draft.start }, set: { model.draft.moveStart(to: $0) })
-    }
-
-    private var duration: Binding<Int> {
-        Binding(get: { model.durationMinutes }, set: { model.setDuration(minutes: $0) })
-    }
 
     private var allDay: Binding<Bool> {
         Binding(get: { model.draft.isAllDay }, set: { model.setAllDay($0) })

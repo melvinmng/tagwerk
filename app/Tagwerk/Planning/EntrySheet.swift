@@ -2,7 +2,7 @@ import RemindersKit
 import SwiftUI
 import TagwerkCore
 
-/// One sheet for events, Tagwerk blocks and the lunch break (design §13.15 U1): head, time with ±15 min,
+/// One sheet for events, Tagwerk blocks and the lunch break (design §13.15 U1): head, start and end,
 /// "Zählt als", task and actions in the same order; locked rows stay visible and say why.
 struct EntrySheet: View {
     let entry: DayEntry
@@ -20,6 +20,9 @@ struct EntrySheet: View {
     @State private var askingReminderReach = false
     /// Why the last write of the alarms failed; the change stays in the model for a second attempt.
     @State private var reminderError: String?
+    @State private var timeDraft: EventDraft?
+    @State private var savingTime = false
+    @State private var timeError: String?
     @State private var editing = false
     @State private var movingDay = false
     @State private var askingDelete = false
@@ -30,11 +33,11 @@ struct EntrySheet: View {
 
     /// A change of a series occurrence waiting for "Nur diesen / alle folgenden".
     private enum SeriesChange: Identifiable {
-        case time(Range<Int>)
+        case time(EventDraft)
         case availability(free: Bool)
         var id: String {
             switch self {
-            case .time(let range): "time-\(range)"
+            case .time: "time"
             case .availability(let free): "free-\(free)"
             }
         }
@@ -51,12 +54,20 @@ struct EntrySheet: View {
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
-            .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    SheetToolbarButton(.done) {
+                        if let timeDraft, let event = current.calendarEvent { saveTime(timeDraft, event: event) }
+                        else { dismiss() }
+                    }
+                    .disabled(savingTime || (timeDraft.map { $0.end <= $0.start } ?? false))
+                }
+            }
         }
         // "Erledigt" for the linked task leaves the sheet open: the capsule with "Rückgängig" belongs inside it.
         .undoCapsuleHost(.sheet)
         // Unsaved changes of the page "Erinnerungen" would be lost or written without the question for a series.
-        .interactiveDismissDisabled(eventReminders?.hasChanges == true)
+        .interactiveDismissDisabled(eventReminders?.hasChanges == true || timeDraft != nil)
         .formSheetPresentation()
     }
 
@@ -88,7 +99,20 @@ struct EntrySheet: View {
         Section {
             let relative = deadline.map { DeadlineText(calendar: model.calendar).relative($0.day, today: model.today) }
             eventHeader(event, deadline: relative)
-            if let calendar = model.calendarTitle(event.calendarID) {
+            if !isBlock, lockReason(event) == nil, model.writableCalendars.contains(where: { $0.id == event.calendarID }) {
+                Picker("Kalender", selection: Binding(get: { timeDraft?.calendarID ?? event.calendarID }, set: { id in
+                    var draft = timeDraft ?? EventDraft(event)
+                    draft.calendarID = id
+                    timeDraft = draft
+                })) {
+                    ForEach(model.writableCalendars) { Text($0.title).tag($0.id) }
+                }
+                .disabled(savingTime)
+                if let timeDraft, timeDraft.calendarID != event.calendarID {
+                    Text("Alle mit Zugriff auf den Zielkalender können den Termin einschließlich Notizen sehen.")
+                        .foregroundStyle(Color.secondaryText)
+                }
+            } else if let calendar = model.calendarTitle(event.calendarID) {
                 eventAttribute("Kalender", value: calendar, locked: !event.isEditable)
             }
             if event.isRecurring {
@@ -103,19 +127,18 @@ struct EntrySheet: View {
             }
         }
 
-        if !event.isAllDay {
-            Section {
-                stepRow(.start, value: EventProbeText.clock(event.start, calendar: model.calendar), enabled: model.canDrag(event)) { step in
-                    let range = minutesRange(event)
-                    change(event, to: (range.lowerBound + step)..<(range.upperBound + step))
-                }
-                stepRow(.duration, value: CapacityText.duration(minutesRange(event).count), enabled: model.canDrag(event)) { step in
-                    let range = minutesRange(event)
-                    change(event, to: range.lowerBound..<max(range.lowerBound + 15, range.upperBound + step))
-                }
-            } footer: {
-                if let reason = lockReason(event) { Text(reason).foregroundStyle(.secondaryText) }
+        Section {
+            EventTimeFields(draft: Binding(get: { timeDraft ?? EventDraft(event) }, set: { timeDraft = $0 }),
+                            calendar: model.calendar)
+                .disabled(lockReason(event) != nil || savingTime)
+            if let timeError { Text(timeError).foregroundStyle(Color.redText) }
+            if let timeDraft {
+                Button("Änderung verwerfen") { self.timeDraft = nil; timeError = nil }.disabled(savingTime)
+                Button("Änderung sichern") { saveTime(timeDraft, event: event) }
+                    .disabled(timeDraft.end <= timeDraft.start || savingTime)
             }
+        } footer: {
+            if let reason = lockReason(event) { Text(reason).foregroundStyle(.secondaryText) }
         }
 
         if let eventReminders {
@@ -186,6 +209,11 @@ struct EntrySheet: View {
         }
 
         Section {
+            ShareLink(item: CalendarAttachment(draft: timeDraft ?? EventDraft(event)),
+                      preview: SharePreview(Text(verbatim: event.title), icon: Image(systemName: "calendar"))) {
+                Label("Termin teilen", systemImage: "square.and.arrow.up")
+            }
+            .disabled(timeDraft.map { $0.end <= $0.start } ?? false)
             if let linked = model.linkedTask(eventID: event.id) {
                 // A linked calendar event starts the timer for its task; a time block also sizes the session to the block.
                 if isBlock { FocusStartButton(block: event) } else { FocusStartButton(task: linked) }
@@ -404,11 +432,28 @@ struct EntrySheet: View {
         }
     }
 
-    private func change(_ event: CalendarEvent, to range: Range<Int>) {
-        if event.isRecurring {
-            pendingSeriesChange = .time(range)
-        } else {
-            Task { await model.setTime(of: event, startMinutes: range.lowerBound, endMinutes: range.upperBound, span: .thisEvent) }
+    private func saveTime(_ draft: EventDraft, event: CalendarEvent) {
+        if event.isRecurring { pendingSeriesChange = .time(draft) }
+        else { writeTime(draft, event: event, span: .thisEvent) }
+    }
+
+    private func writeTime(_ draft: EventDraft, event: CalendarEvent, span: EventSpan) {
+        guard !savingTime, draft.end > draft.start else { return }
+        savingTime = true
+        Task {
+            defer { savingTime = false }
+            do {
+                var updated = EventDraft(event)
+                updated.calendarID = draft.calendarID
+                updated.start = draft.start
+                updated.end = draft.end
+                let result = try await model.updateEventReportingErrors(event, with: updated, span: span)
+                timeDraft = nil
+                if !model.calendar.isDate(event.start, inSameDayAs: result.start) { model.showDay(of: result) }
+                dismiss()
+            } catch {
+                timeError = error.localizedDescription
+            }
         }
     }
 
@@ -422,9 +467,8 @@ struct EntrySheet: View {
 
     private func apply(_ change: SeriesChange, to event: CalendarEvent, series: Bool) {
         switch change {
-        case .time(let range):
-            Task { await model.setTime(of: event, startMinutes: range.lowerBound, endMinutes: range.upperBound,
-                                       span: series ? .futureEvents : .thisEvent) }
+        case .time(let draft):
+            writeTime(draft, event: event, span: series ? .futureEvents : .thisEvent)
         case .availability(let free):
             Task { await model.setFree([event], free: free, series: series) }
         }
@@ -476,60 +520,6 @@ struct EntrySheet: View {
     }
 
     // MARK: Helpers
-
-    private enum TimeControl {
-        case start, duration
-
-        var title: String {
-            switch self {
-            case .start: String(localized: "Beginn")
-            case .duration: String(localized: "Dauer")
-            }
-        }
-
-        func action(increasing: Bool) -> String {
-            switch (self, increasing) {
-            case (.start, false): String(localized: "Beginn 15 Minuten früher")
-            case (.start, true): String(localized: "Beginn 15 Minuten später")
-            case (.duration, false): String(localized: "Dauer um 15 Minuten kürzen")
-            case (.duration, true): String(localized: "Dauer um 15 Minuten verlängern")
-            }
-        }
-    }
-
-    private func stepRow(_ control: TimeControl, value: String, enabled: Bool, step: @escaping (Int) -> Void) -> some View {
-        AdaptiveValueRow {
-            WrappingTextLabel(text: control.title)
-        } value: {
-            HStack(spacing: 8) {
-                stepButton(control, increasing: false, enabled: enabled) { step(-15) }
-                WrappingTextLabel(text: value, compact: true, alignment: .center, digitWeight: .medium)
-                    .frame(minWidth: 64)
-                stepButton(control, increasing: true, enabled: enabled) { step(15) }
-            }
-        }
-    }
-
-    private func stepButton(_ control: TimeControl, increasing: Bool, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: increasing ? "plus" : "minus")
-                .font(.body.weight(.medium))
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                // Medium sheets scale the content slightly. Keep a full 44 pt hit area on screen.
-                .frame(width: 48, height: 48)
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .disabled(!enabled)
-        .accessibilityLabel(control.action(increasing: increasing))
-    }
-
-    private func minutesRange(_ event: CalendarEvent) -> Range<Int> {
-        let dayStart = PlanDay(date: event.start, calendar: model.calendar).startDate(in: model.calendar)
-        let start = Int(event.start.timeIntervalSince(dayStart) / 60)
-        return start..<(start + max(15, Int(event.end.timeIntervalSince(event.start) / 60)))
-    }
 
     /// The start of the lunch break as a time of day for the time picker; a change moves the break and keeps its length.
     private func lunchStart(_ range: Range<Int>, on day: PlanDay) -> Binding<Date> {

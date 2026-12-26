@@ -33,7 +33,7 @@ struct RescheduleDateSheet: View {
                         .accessibilityElement(children: .combine)
                     }
                     DatePicker("Datum", selection: $date, displayedComponents: .date)
-                        .datePickerStyle(.graphical)
+                        .datePickerStyle(.compact)
                     Text(planning ? String(localized: "Nur der Plantag ändert sich.") : String(localized: "Nur die Fälligkeit ändert sich."))
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }.padding()

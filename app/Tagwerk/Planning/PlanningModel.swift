@@ -1183,6 +1183,38 @@ final class PlanningModel {
         event.isEditable && !event.isInvitation && !event.isAllDay
     }
 
+    func moveAcrossDays(_ event: CalendarEvent, days: Int, minutes: Int, span: EventSpan, undo: UndoCenter? = nil) async {
+        guard canDrag(event),
+              let destination = calendar.date(byAdding: .day, value: days, to: event.start.addingTimeInterval(Double(minutes) * 60))
+        else { return }
+        var draft = EventDraft(event)
+        draft.moveStart(to: destination)
+        do {
+            let updated = try await updateEventReportingErrors(event, with: draft, span: span)
+            showDay(of: updated)
+            if let undo, !event.isRecurring {
+                var notice = UndoCenter.Notice(title: event.title) { [weak self] in
+                    guard let self else { return }
+                    Task {
+                        do {
+                            let restored = try await self.updateEventReportingErrors(updated, with: EventDraft(event), span: .thisEvent)
+                            self.showDay(of: restored)
+                        } catch {
+                            self.lastError = TaskListModel.message(for: error)
+                        }
+                    }
+                }
+                notice.caption = "Termin verschoben"
+                notice.actionHint = "Ursprüngliche Zeit wiederherstellen"
+                notice.symbol = "calendar"
+                undo.show(notice)
+            }
+        } catch {
+            lastError = TaskListModel.message(for: error)
+            pendingClearToken &+= 1
+        }
+    }
+
     /// Sets start and end of an event on its day in one write (snapped to 15 min, at least 15 min, inside the
     /// day). Other fields stay. A Tagwerk block keeps its task's planned day in step.
     func setTime(of event: CalendarEvent, startMinutes: Int, endMinutes: Int, span: EventSpan) async {
@@ -2163,6 +2195,13 @@ final class PlanningModel {
     var defaultEventCalendarID: String? { calendarStore.planCalendar(id: settings.planCalendarID)?.id }
 
     @discardableResult
+    func containsCopy(_ draft: EventDraft) -> Bool {
+        let interval = DateInterval(start: draft.start, duration: 60)
+        return calendarStore.events(in: interval, calendarIDs: [draft.calendarID]).contains {
+            $0.start == draft.start && $0.end == draft.end && $0.title == draft.title && !$0.isCancelled
+        }
+    }
+
     func createEvent(_ draft: EventDraft) async -> CalendarEvent? {
         var created: CalendarEvent?
         do {

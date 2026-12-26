@@ -40,6 +40,8 @@ struct MinuteTimeline<Content: View>: View {
 struct CanvasCommit: Equatable {
     let entry: DayEntry
     let range: Range<Int>
+    var dayOffset = 0
+    var minuteOffset = 0
 }
 
 /// To-scale hour grid of one day (design §13.15 G1, S1, D1). Entries follow the finger without rounding;
@@ -58,6 +60,12 @@ struct TimelineCanvas: View {
     let onCommit: (CanvasCommit) -> Void
     @Binding var isDragging: Bool
     var clearToken: Int = 0
+    var viewport: CGRect = .zero
+    var stripTop: CGFloat = 0
+    @State private var dayOffset = 0
+    @State private var edgeDirection = 0
+    @State private var choosingDay = false
+    @State private var edgeTask: Task<Void, Never>?
 
     static let hourHeight = TimelineGridMetrics.hourHeight
     static let lineInset: CGFloat = 8
@@ -122,6 +130,7 @@ struct TimelineCanvas: View {
             .onChange(of: clearToken) { _, _ in pending.removeAll() }
             .onChange(of: entries) { _, new in
                 if let id = session?.id, !new.contains(where: { $0.id == id }) {
+                    stopDaySelection()
                     hold.end()
                     session = nil
                     isDragging = false
@@ -131,6 +140,7 @@ struct TimelineCanvas: View {
             .onChange(of: plan.day) { _, _ in newEventPreview = nil }
             .onDisappear {
                 newEventPreview = nil
+                stopDaySelection()
                 hold.end()
                 session = nil
                 isDragging = false
@@ -270,6 +280,13 @@ struct TimelineCanvas: View {
                         .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(range.lowerBound, shown))
                         .allowsHitTesting(false)
                         .zIndex(4)
+                }
+                if let session, session.mode == .move, session.id != "lunch" {
+                    dayStrip
+                        .frame(width: geometry.size.width)
+                        .offset(y: stripTop)
+                        .allowsHitTesting(false)
+                        .zIndex(6)
                 }
                 NowLine(model: model, minute: minute, day: plan.day, shown: shown, labelWidth: labelWidth, width: geometry.size.width)
                     .zIndex(3)
@@ -455,7 +472,10 @@ struct TimelineCanvas: View {
             .opacity(selectingIDs != nil && !style.isSelectable ? 0.45 : 1)
             .contentShape(Rectangle())
             .onTapGesture { tap(entry) }
-            .gesture(HoldToMoveRecognizer(isEnabled: selectingIDs == nil && style.canMove) { handleHold($0, entry: entry) })
+            .gesture(HoldToMoveRecognizer(isEnabled: selectingIDs == nil && style.canMove,
+                                          onPosition: { point in
+                                              if entry.calendarEvent != nil { selectDay(at: point) }
+                                          }, onEvent: { handleHold($0, entry: entry) }))
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(style.canMove ? "Halten, dann ziehen zum Verschieben" : "")
@@ -488,6 +508,60 @@ struct TimelineCanvas: View {
         onTap(entry)
     }
 
+    private var weekStart: Int {
+        let weekday = plan.day.adding(days: dayOffset, calendar: model.calendar).weekday(in: model.calendar)
+        return dayOffset - (weekday + 5) % 7
+    }
+
+    private var dayStrip: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { index in
+                let offset = weekStart + index
+                let day = plan.day.adding(days: offset, calendar: model.calendar)
+                VStack(spacing: 2) {
+                    Text(day.startDate(in: model.calendar), format: .dateTime.weekday(.abbreviated))
+                    Text(day.startDate(in: model.calendar), format: .dateTime.day().month())
+                }
+                .font(.caption2.weight(.medium))
+                .minimumScaleFactor(0.65)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(offset == dayOffset ? Color.accentColor.opacity(0.28) : Color.clear, in: .rect(cornerRadius: 10))
+            }
+        }
+        .background(.regularMaterial, in: .rect(cornerRadius: 12))
+        .sensoryFeedback(.selection, trigger: dayOffset)
+    }
+
+    private func selectDay(at point: CGPoint) {
+        guard viewport.width > 0 else { return }
+        choosingDay = point.y <= viewport.minY + 52
+        let x = point.x - viewport.minX
+        let direction = choosingDay ? 0 : (x < 36 ? -1 : (x > viewport.width - 36 ? 1 : 0))
+        if choosingDay {
+            dayOffset = weekStart + min(6, max(0, Int(x * 7 / viewport.width)))
+        }
+        guard direction != edgeDirection else { return }
+        edgeTask?.cancel()
+        edgeDirection = direction
+        guard direction != 0 else { return }
+        edgeTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            while !Task.isCancelled {
+                dayOffset += direction
+                try? await Task.sleep(for: .milliseconds(850))
+            }
+        }
+    }
+
+    private func stopDaySelection() {
+        edgeTask?.cancel()
+        edgeTask = nil
+        edgeDirection = 0
+        choosingDay = false
+        dayOffset = 0
+    }
+
     /// Hold 0.3 s to select (grips appear) and block scrolling; keep holding and move to drag (SR1, path B).
     private func handleHold(_ event: HoldToMoveRecognizer.Event, entry: DayEntry) {
         switch event {
@@ -501,11 +575,13 @@ struct TimelineCanvas: View {
             if session == nil {
                 session = Session(id: entry.id, mode: .move, original: displayRange(entry), delta: 0)
             }
-            session?.delta = hold.delta
+            session?.delta = choosingDay ? 0 : hold.delta
         case .ended:
             hold.end()
             finishSession(entry)
+            stopDaySelection()
         case .cancelled:
+            stopDaySelection()
             hold.end()
             if session?.id == entry.id { session = nil }
         }
@@ -530,6 +606,11 @@ struct TimelineCanvas: View {
         guard let current = session, current.id == entry.id else { return }
         let target = snappedRange(current)
         session = nil
+        if dayOffset != 0, current.mode == .move, entry.calendarEvent != nil {
+            onCommit(CanvasCommit(entry: entry, range: target, dayOffset: dayOffset,
+                                  minuteOffset: target.lowerBound - current.original.lowerBound))
+            return
+        }
         guard target != current.original else { return }
         withAnimation(.snappy(duration: 0.2)) { pending[entry.id] = target }
         onCommit(CanvasCommit(entry: entry, range: target))

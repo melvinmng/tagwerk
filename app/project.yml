@@ -79,6 +79,11 @@ targets:
         GitHubClientID: $(GITHUB_CLIENT_ID)
         UIBackgroundModes: [fetch, audio]
         NSSupportsLiveActivities: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: iCalendar
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.apple.ical.ics]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         UTExportedTypeDeclarations:

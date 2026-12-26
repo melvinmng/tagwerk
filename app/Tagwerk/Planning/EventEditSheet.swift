@@ -228,6 +228,14 @@ struct EventEditSheet: View {
                     }
                     .accessibilityLabel(isStart ? Text("Startdatum") : Text("Enddatum"))
                     .accessibilityValue(date)
+                    .popover(isPresented: Binding(get: { expanded == day }, set: { if !$0 { expanded = nil } })) {
+                        DatePicker(title, selection: selection, in: earliest..., displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .frame(idealWidth: 340)
+                            .padding(8)
+                            .presentationCompactAdaptation(.popover)
+                            .onChange(of: selection.wrappedValue) { _, _ in expanded = nil }
+                    }
                     .accessibilityIdentifier(isStart ? AccessibilityID.EventEdit.startDate : AccessibilityID.EventEdit.endDate)
                     if !draft.isAllDay {
                         let clock = selection.wrappedValue.formatted(date: .omitted, time: .shortened)
@@ -244,10 +252,7 @@ struct EventEditSheet: View {
                 .font(.subheadline.monospacedDigit())
                 .buttonStyle(.bordered)
             }
-            if expanded == day {
-                DatePicker(title, selection: selection, in: earliest..., displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-            } else if expanded == time && !draft.isAllDay {
+            if expanded == time && !draft.isAllDay {
                 DatePicker(title, selection: selection, in: earliest..., displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden()
             }

@@ -3,6 +3,7 @@ import TagwerkCore
 
 struct RootView: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var calendarImport: CalendarImport?
     @State private var selectedTab = 0
     @Environment(\.scenePhase) private var scenePhase
     @State private var editingTask: TaskItem?
@@ -223,7 +224,14 @@ struct RootView: View {
         .onChange(of: environment.notificationNavigator.receivedCount) { _, _ in openNotificationTarget() }
         .onChange(of: environment.router.receivedCount) { _, _ in openRouterTarget() }
         .onChange(of: environment.settings.setupCompleted) { _, _ in openRouterTarget() }
-        .onOpenURL { url in if !environment.focus.open(url: url) { environment.router.open(url) } }
+        .sheet(item: $calendarImport) { CalendarImportSheet(request: $0) }
+        .onOpenURL { url in
+            if url.isFileURL && url.pathExtension.lowercased() == "ics" {
+                calendarImport = CalendarImport(url: url)
+            } else if !environment.focus.open(url: url) {
+                environment.router.open(url)
+            }
+        }
         // An intent may set the route before the first render; then `onChange` never fires.
         .onAppear { openRouterTarget() }
         // A tap on a cold start arrives before the tasks are there. Local tasks load within one update, so the

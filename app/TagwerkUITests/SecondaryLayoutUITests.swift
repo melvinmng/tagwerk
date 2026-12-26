@@ -91,7 +91,11 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     }
     func testDueDate() throws { try inspect("dueDate", title: "Fälligkeit ändern") }
     func testPlanDate() throws { try inspect("planDate", title: "Einplanen", largeText: true) }
-    func testBulkDate() throws { try inspect("bulkDate", title: "Datum wählen") }
+    func testBulkDate() throws {
+        try inspect("bulkDate", title: "Datum wählen")
+        let date = app.datePickers.firstMatch.buttons.firstMatch
+        XCTAssertTrue(date.isHittable, "The selected date must open the calendar")
+    }
     func testPlanResult() throws {
         try inspect("planResult", title: "Ergebnis der Planung")
         let title = onScreenElement("suggestion.row")
