@@ -106,14 +106,16 @@ enum ProjectBoardTexts {
         }
         switch layout.kind {
         case .field:
-            if !layout.canMove { notes.leading.append(readOnlyNote) }
+            if kind == .jira {
+                notes.trailing.append(String(localized: "Nur eindeutige Jira-Übergänge ohne weitere Pflichtangaben sind direkt verschiebbar."))
+            } else if !layout.canMove { notes.leading.append(readOnlyNote) }
         case .completion:
             switch kind {
             case .gitHubProject:
                 notes.leading.append(String(localized: "Dieses Projekt hat kein Feld „Status“. Das Board zeigt offene und erledigte Issues."))
             case .gitHubRepository:
                 notes.leading.append(String(localized: "Ein Repository hat keinen Status. Das Board zeigt offene und erledigte Issues."))
-            case .remindersList, .local: break
+            case .jira, .remindersList, .local: break
             }
         }
         if hiddenNotPlanned > 0 {

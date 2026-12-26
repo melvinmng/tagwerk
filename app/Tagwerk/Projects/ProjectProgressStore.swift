@@ -7,6 +7,7 @@ struct ProjectCatalog: Equatable {
     var references: [ProjectProgressReference] = []
     /// GitHub is signed in; without it no GitHub project or repository is listed.
     var gitHubConnected = false
+    var jiraConnected = false
     /// Full access to Reminders; without it no reminder list is listed.
     var remindersAccess = false
 }
@@ -41,6 +42,7 @@ struct ProjectFactsLoad: Equatable, Codable {
 
 /// Why the items of a project could not be loaded.
 enum ProjectLoadFailure: Error, Equatable {
+    case jira(String)
     case notConnected
     case noAccess
     case offline
@@ -55,6 +57,7 @@ extension ProjectProgressReference.Kind {
     /// The source of the tasks the project lists; a card of the project has the `rawValue` of its `TaskID` as `ProjectItemFact.id`.
     var taskSource: TaskSource {
         switch self {
+        case .jira: .jira
         case .gitHubProject, .gitHubRepository: .github
         case .remindersList: .reminders
         case .local: .local
@@ -80,6 +83,7 @@ protocol ProjectProgressCache: AnyObject {
 /// EventKit and the network in tests and in the UI test mode.
 struct ProjectProgressSources {
     var catalog: @MainActor () async -> ProjectCatalog
+    var jiraCache: @MainActor () -> JiraCache? = { nil }
     var facts: @MainActor (ProjectProgressReference) async throws -> ProjectFactsLoad
     /// The time recorded for the given tasks (`TaskID.key`) inside a range: planned blocks, focus sessions, measured completions. It
     /// depends on the period, so it is not part of the loaded facts. Without a source no time is known.
@@ -131,7 +135,7 @@ final class ProjectProgressStore {
     /// Advances when a project load starts, even if it finishes before a waiting caller resumes.
     @ObservationIgnored private var loadGenerations: [String: Int] = [:]
     /// Counts the sign-outs: a load that was started before one must neither show nor store its result.
-    @ObservationIgnored private var signOutCount = 0
+    @ObservationIgnored private var signOutCounts: [TaskSource: Int] = [:]
     /// How many readings a change of a task has caused, and the number of the latest one per project (`changeMark`).
     @ObservationIgnored private(set) var changeRefreshCount = 0
     @ObservationIgnored private var changeRefreshes: [String: ChangeRefresh] = [:]
@@ -160,7 +164,10 @@ final class ProjectProgressStore {
     }
 
     func reloadCatalog() async {
-        catalog = await sources.catalog()
+        let initialCounts = signOutCounts
+        let result = await sources.catalog()
+        guard initialCounts == signOutCounts else { return }
+        catalog = result
         isCatalogLoaded = true
         // A project that left the list (closed, no longer chosen) takes its stored state with it. Without a GitHub connection the list
         // has no GitHub projects at all, which says nothing about them.
@@ -171,11 +178,22 @@ final class ProjectProgressStore {
 
     /// Forgets everything of GitHub after signing out: the loaded states, the stored states and the GitHub entries of the list.
     func clearGitHub() {
-        signOutCount += 1
+        signOutCounts[.github, default: 0] += 1
         for key in Array(states.keys) where Self.isGitHubKey(key) { states[key] = nil }
         catalog.references.removeAll { $0.kind.isGitHub }
         catalog.gitHubConnected = false
         cache?.clear()
+    }
+
+    func clearJira() {
+        signOutCounts[.jira, default: 0] += 1
+        for key in Array(states.keys) where key.hasPrefix("jira:") {
+            running[key]?.cancel()
+            running[key] = nil
+            states[key] = nil
+        }
+        catalog.references.removeAll { $0.kind == .jira }
+        catalog.jiraConnected = false
     }
 
     private static func isGitHubKey(_ key: String) -> Bool {
@@ -255,6 +273,7 @@ final class ProjectProgressStore {
         var stale = state(of: reference).load
         // The first load of a GitHub project after a start begins with what the device kept: it counts like an earlier result, so it is
         // shown at once, loaded again when older than `maxAge`, and stays when the load fails.
+        if case .idle = state(of: reference), reference.kind == .jira { stale = sources.jiraCache()?.board(key) }
         if case .idle = state(of: reference), reference.kind.isGitHub, let stored = cache?.load(key: key) {
             if !force, now().timeIntervalSince(stored.fetchedAt) < Self.maxAge {
                 states[key] = .loaded(stored)
@@ -264,21 +283,28 @@ final class ProjectProgressStore {
         }
         if !force, case .loaded(let load) = state(of: reference), now().timeIntervalSince(load.fetchedAt) < Self.maxAge { return }
         states[key] = .loading(stale: stale)
-        let signOutCount = signOutCount
+        let source = reference.kind.taskSource
+        let signOutCount = signOutCounts[source]
         let task = Task { @MainActor [sources] in
             do {
                 let result = try await sources.facts(reference)
-                guard signOutCount == self.signOutCount else { return }
+                guard signOutCount == self.signOutCounts[source] else { return }
                 self.states[key] = .loaded(result)
                 if reference.kind.isGitHub { self.cache?.store(result, key: key) }
+                if reference.kind == .jira { sources.jiraCache()?.storeBoard(result, key: key) }
             } catch is CancellationError {
-                guard signOutCount == self.signOutCount else { return }
+                guard signOutCount == self.signOutCounts[source] else { return }
                 self.states[key] = stale.map { .loaded($0) }
             } catch let failure as ProjectLoadFailure {
-                guard signOutCount == self.signOutCount else { return }
+                guard signOutCount == self.signOutCounts[source] else { return }
+                if reference.kind == .jira, case .jira(let text) = failure,
+                   [JiraFailure.access.message, JiraFailure.missing.message].contains(text) {
+                    sources.jiraCache()?.forgetBoard(key)
+                    stale = nil
+                }
                 self.states[key] = .failed(failure, stale: stale)
             } catch {
-                guard signOutCount == self.signOutCount else { return }
+                guard signOutCount == self.signOutCounts[source] else { return }
                 self.states[key] = .failed(.other, stale: stale)
             }
         }
@@ -348,10 +374,10 @@ final class ProjectProgressStore {
         if reference.kind.isGitHub, case .loaded(let load) = states[key] { cache?.store(load, key: key) }
         var isCompletion = false
         if case .completion = before.layout.kind { isCompletion = true }
-        if move.stateChange != nil || isCompletion { await reloadAfterWrite(reference) }
+        if move.stateChange != nil || isCompletion || reference.kind == .jira { await reloadAfterWrite(reference) }
         // The move closed or reopened the issue: its card in the other loaded projects (a second project, the repository) changes too.
         // A move in the completion layout goes through the task list, which reports it to `refreshLoaded(containingTask:)` itself.
-        if move.stateChange != nil, reference.kind.isGitHub {
+        if (move.stateChange != nil && reference.kind.isGitHub) || reference.kind == .jira {
             await refreshLoaded(source: reference.kind.taskSource, rawValue: fact.id, except: key)
         }
         return nil

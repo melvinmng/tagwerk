@@ -54,7 +54,7 @@ struct ReminderDefaultsModelTests {
 
     @Test func kindTitle_forEveryKind() {
         let titles = ReminderKind.allCases.map { ReminderDefaultsModel.kindTitle($0) }
-        #expect(titles == ["Kalendertermine", "Zeitblöcke", "Apple Erinnerungen", "GitHub-Issues", "Lokale Aufgaben", "Deadline-Termine"])
+        #expect(titles == ["Kalendertermine", "Zeitblöcke", "Apple Erinnerungen", "GitHub-Issues", "Jira-Vorgänge", "Lokale Aufgaben", "Deadline-Termine"])
     }
 
     @Test func slotTitle_namesTheTimeOfDay() {
@@ -86,7 +86,7 @@ struct ReminderDefaultsModelTests {
     @Test func slots_timeBlock_hasOnlyTheTimedList() {
         let slots = ReminderDefaultsModel.slots.filter { $0.kind == .timeBlock }
         #expect(slots == [.init(kind: .timeBlock, isAllDay: false)])
-        #expect(ReminderDefaultsModel.slots.count == 11)
+        #expect(ReminderDefaultsModel.slots.count == 13)
     }
 
     @Test func timeBlockList_startsEmptyAndIsWrittenIntoTheDefaults() {

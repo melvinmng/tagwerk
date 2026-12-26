@@ -276,7 +276,7 @@ struct TaskListModelTests {
         await model.reload()
         #expect(model.sourceStates[.github] == .offline(since: since))
         #expect(model.items.map(\.title) == ["#42 Login"])
-        #expect(model.availableFilters.contains(.github))
+        #expect(model.availableFilters.contains(.remote))
     }
 
     @Test func reload_providerSignedOut_removesProviderAndKeepsSignedOutState() async {
@@ -289,7 +289,7 @@ struct TaskListModelTests {
         #expect(model.provider(for: .github) == nil)
         #expect(model.sourceStates[.github] == .signedOut)
         #expect(lost == [.github])
-        #expect(!model.availableFilters.contains(.github))
+        #expect(!model.availableFilters.contains(.remote))
         await model.reload()
         #expect(model.sourceStates[.github] == .signedOut)
     }
@@ -692,13 +692,13 @@ struct CreationTargetTests {
         let all: Set<TaskSource> = [.reminders, .github, .local]
         #expect(TaskFilter.all.creationTarget(available: all) == .reminders)
         #expect(TaskFilter.reminders.creationTarget(available: all) == .reminders)
-        #expect(TaskFilter.github.creationTarget(available: all) == .github)
+        #expect(TaskFilter.remote.creationTarget(available: all) == .github)
         #expect(TaskFilter.local.creationTarget(available: all) == .local)
     }
 
     @Test func creationTarget_unavailableSource_fallsBackToLocal() {
         #expect(TaskFilter.all.creationTarget(available: [.local]) == .local)
-        #expect(TaskFilter.github.creationTarget(available: [.local, .reminders]) == .local)
+        #expect(TaskFilter.remote.creationTarget(available: [.local, .reminders]) == .local)
     }
 }
 

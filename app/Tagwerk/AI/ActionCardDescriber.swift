@@ -55,6 +55,7 @@ struct ActionCardDescriber {
                 switch TaskSource(rawValue: source) {
                 case .local: parts.append(text("Lokal"))
                 case .reminders: parts.append(text("Erinnerungen"))
+                case .jira: parts.append(text("als Jira-Vorgang"))
                 case .github: parts.append(text("als GitHub-Issue"))
                 case nil: parts.append(source)
                 }

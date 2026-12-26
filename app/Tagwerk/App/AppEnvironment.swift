@@ -49,6 +49,7 @@ final class AppEnvironment {
     let travelTimes: TravelTimeService
     /// Address completion for the home address in the settings; the simulator can answer with fixed suggestions.
     let addressSuggester: any AddressSuggesting
+    let jira: JiraConnection
     let gitHubTokens: TokenManager
     let gitHubLoginClient: DeviceFlowClient
     let gitHub: GitHubTaskProvider
@@ -195,6 +196,7 @@ final class AppEnvironment {
     static let catalogMaxAge: TimeInterval = 5 * 60
     @ObservationIgnored private var changeObservation: Task<Void, Never>?
     @ObservationIgnored private var reconnectWatch: Task<Void, Never>?
+    @ObservationIgnored private var jiraReconnectWatch: Task<Void, Never>?
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
     @ObservationIgnored private var routineUpdates: Task<Void, Never>?
     @ObservationIgnored private var focusUpdates: Task<Void, Never>?
@@ -280,7 +282,21 @@ final class AppEnvironment {
         self.shopping = ShoppingModel(store: reminderStore, settings: settings, categories: shoppingCategories)
         // UI tests with `-TagwerkUITestGitHubTasks` have a GitHub source with invented issues in memory (no account, no network).
         let demoGitHubIssues = UITestMode.isGitHubTasksRequested ? DemoGitHubIssues(now: { UITestMode.now() }) : nil
+        #if DEBUG && targetEnvironment(simulator)
+        let jira = UITestMode.isActive
+            ? JiraConnection(settings: settings, store: DemoJira.MemoryOnly(), transport: DemoJira.Service(), origin: "")
+            : JiraConnection(settings: settings)
+        #else
+        let jira = JiraConnection(settings: settings)
+        #endif
+        self.jira = jira
         var taskProviders: [any TaskProvider] = [reminders, LocalTaskProvider(context: context)]
+        if !UITestMode.isActive, let source = jira.restore() { taskProviders.append(source) }
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestJiraTasks") {
+            taskProviders.append(jira.installDemo())
+        }
+        #endif
         if let demoGitHubIssues { taskProviders.append(DemoGitHubTaskProvider(issues: demoGitHubIssues)) }
         let taskList = TaskListModel(providers: taskProviders, now: { UITestMode.now() })
         self.taskList = taskList
@@ -598,15 +614,15 @@ final class AppEnvironment {
         }
         // The UI test mode shows fixed demo data and keeps nothing on the device.
         let projectProgress = ProjectProgressStore(
-            sources: UITestMode.isActive
-                ? .demo(now: { UITestMode.now() }, gitHubIssues: demoGitHubIssues)
-                : .live(taskList: taskList, settings: settings, reminderStore: reminderStore, gitHub: gitHubProvider,
+            sources: (UITestMode.isActive
+                ? ProjectProgressSources.demo(now: { UITestMode.now() }, gitHubIssues: demoGitHubIssues)
+                : ProjectProgressSources.live(taskList: taskList, settings: settings, reminderStore: reminderStore, gitHub: gitHubProvider,
                         estimates: SwiftDataEstimateStore(context: context),
                         time: ProjectTimeReader(focusStore: focusStore,
                                                 blocks: { blockPlanner.blocks(forTaskKeys: $0, in: $1) },
                                                 calendarAvailable: { gateway.calendarAccessState == .fullAccess }),
                         activity: { taskActivity.entries() },
-                        context: context, recordActivity: { taskActivity.record($0) }),
+                        context: context, recordActivity: { taskActivity.record($0) })).includingJira(taskList: taskList),
             cache: UITestMode.isActive ? nil : SwiftDataProjectProgressCache(context: context),
             now: { UITestMode.now() })
         self.projectProgress = projectProgress
@@ -628,7 +644,12 @@ final class AppEnvironment {
         // mark of a reopened task is back before the plan reads again.
         WaitingWiring.connect(store: waitingStore, taskList: taskList, defaultDays: { [settings] in settings.waitingDefaultDays })
         // An ended GitHub sign-in (expired or revoked) forgets the cached issues of that account.
-        taskList.onSignedOut = { source in
+        taskList.onSignedOut = { [weak self] source in
+            if source == .jira {
+                jira.disconnect(expired: true)
+                projectProgress.clearJira()
+                Task { await self?.notifications.removeNotifications(of: .jira) }
+            }
             if source == .github {
                 cache.clear()
                 catalogStore.clear()
@@ -680,7 +701,7 @@ final class AppEnvironment {
             var notice = UndoCenter.Notice(id: UUID(), title: handedOver.title, action: { taskList.dismissHandedOver() })
             notice.caption = handedOver.caption
             notice.symbol = handedOver.symbol
-            notice.actionTitle = "Auf GitHub öffnen"
+            notice.actionTitle = handedOver.id.source == .jira ? "In Jira öffnen" : "Auf GitHub öffnen"
             notice.actionSymbol = "arrow.up.right"
             notice.actionHint = "Öffnet das Issue im Browser"
             notice.announcement = handedOver.announcement
@@ -795,6 +816,20 @@ final class AppEnvironment {
         await taskList.unregister(.github)
         // After a voluntary sign-out GitHub has no state, so the scheduler would keep its notifications.
         await notifications.removeNotifications(of: .github)
+    }
+
+    func activateJiraIfUnlocked() async {
+        guard !UITestMode.isActive, jira.retryUnlock, let provider = jira.restore() else { return }
+        await taskList.register(provider, reloadOnlySource: true)
+    }
+
+    func deactivateJira() async {
+        guard jira.disconnect() else { return }
+        projectProgress.clearJira()
+        await taskList.unregister(.jira)
+        await notifications.removeNotifications(of: .jira)
+        activeSearch?.evaluate()
+        writeSnapshot()
     }
 
     var isGitHubActive: Bool { taskList.provider(for: .github) != nil }
@@ -1264,10 +1299,23 @@ final class AppEnvironment {
                 try? await Task.sleep(for: .seconds(15))
             }
         }
+        let jiraReconnector = Reconnector(model: taskList, source: .jira)
+        jiraReconnectWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                if let self, ReconnectPolicy.needsRetry(self.taskList.sourceStates[.jira]) {
+                    await jiraReconnector.runUntilOnline()
+                }
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
             Task { @MainActor in await self?.retryGitHubIfNeeded() }
+            Task { @MainActor in
+                guard let self, ReconnectPolicy.needsRetry(self.taskList.sourceStates[.jira]) else { return }
+                await self.taskList.reload(only: [.jira])
+            }
         }
         monitor.start(queue: DispatchQueue(label: "de.tagwerk.network"))
         pathMonitor = monitor

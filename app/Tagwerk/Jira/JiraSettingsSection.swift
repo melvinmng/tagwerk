@@ -1,0 +1,145 @@
+import SwiftUI
+import TagwerkCore
+
+struct JiraSettingsSection: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var confirmingSignOut = false
+
+    var body: some View {
+        let connection = environment.jira
+        Section {
+            if let provider = connection.provider {
+                LabeledContent("Angemeldet als") { Text(verbatim: provider.account.displayName) }
+                LabeledContent("Instanz") { Text(verbatim: provider.account.site.name) }
+                NavigationLink {
+                    JiraSelectionView(provider: provider)
+                } label: {
+                    LabeledContent("Projekte, Boards und Filter") {
+                        if let ids = provider.selection { Text(verbatim: String(ids.count)) }
+                        else { Text("Alle") }
+                    }
+                }
+                Button("Bei Jira abmelden", role: .destructive) { confirmingSignOut = true }
+                    .confirmationDialog("Bei Jira abmelden?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+                        Button("Abmelden", role: .destructive) { Task { await environment.deactivateJira() } }
+                    } message: {
+                        Text("Die zwischengespeicherten Jira-Vorgänge werden von diesem Gerät entfernt.")
+                    }
+            } else {
+                JiraLoginContent()
+            }
+            if let message = connection.error {
+                Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
+            }
+        } header: {
+            Text("Remote · Jira").foregroundStyle(.secondaryText)
+        } footer: {
+            Text("Du siehst deine offenen Vorgänge aus Jira Cloud. Den Zugriff kannst du unter „Verbundene Apps“ bei Atlassian widerrufen.")
+                .foregroundStyle(.secondaryText)
+        }
+    }
+}
+
+struct JiraLoginContent: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let connection = environment.jira
+        if connection.working {
+            ProgressView("Jira wird verbunden …")
+        } else if connection.sites.isEmpty {
+            Button("Mit Jira anmelden") {
+                Task { await connection.start(in: environment.taskList) }
+            }
+            .accessibilityIdentifier("jira.signIn")
+        } else {
+            Text("Instanz wählen").font(.headline)
+            ForEach(connection.sites) { site in
+                Button {
+                    Task { await connection.select(site, in: environment.taskList) }
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(verbatim: site.name)
+                        Text(verbatim: site.url.host() ?? "").font(.caption).foregroundStyle(.secondaryText)
+                    }
+                }
+            }
+            Button("Abbrechen", role: .cancel) { connection.cancelChoice() }
+        }
+    }
+}
+
+extension JiraScope.Kind {
+    var heading: String {
+        switch self {
+        case .project: String(localized: "Projekte")
+        case .board: String(localized: "Boards")
+        case .filter: String(localized: "Gespeicherte Filter")
+        }
+    }
+}
+
+struct JiraSelectionView: View {
+    let provider: JiraTaskProvider
+    @State private var selected: Set<String>
+    @State private var all: Bool
+    @State private var query = ""
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+
+    init(provider: JiraTaskProvider) {
+        self.provider = provider
+        _all = State(initialValue: provider.selection == nil)
+        _selected = State(initialValue: provider.selection ?? [])
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("Alle mir zugewiesenen Vorgänge", isOn: $all)
+            } footer: {
+                Text("Ohne diese Option zählen die ausgewählten Projekte, Boards und Filter zusammen. Ein Vorgang erscheint nur einmal.")
+            }
+            if !all {
+                ForEach(JiraScope.Kind.allCases, id: \.self) { kind in
+                    Section {
+                        let scopes = provider.catalog.scopes.filter {
+                            $0.kind == kind && (query.isEmpty || $0.title.localizedStandardContains(query))
+                        }
+                        if provider.catalog.unavailable.contains(kind) {
+                            Text("Diese Auswahl ist für deine Jira-Instanz gerade nicht verfügbar.").foregroundStyle(.secondaryText)
+                        } else if scopes.isEmpty {
+                            Text("Keine Einträge").foregroundStyle(.secondaryText)
+                        }
+                        ForEach(scopes) { entry in
+                            Toggle(isOn: Binding(get: { selected.contains(entry.id) }, set: { include in
+                                if include { selected.insert(entry.id) } else { selected.remove(entry.id) }
+                            })) {
+                                Text(verbatim: entry.title)
+                            }
+                        }
+                    } header: { Text(kind.heading) }
+                }
+                let missing = selected.subtracting(provider.catalog.scopes.map(\.id))
+                if !missing.isEmpty {
+                    Button("Nicht verfügbare Einträge aus der Auswahl entfernen") { selected.subtract(missing) }
+                }
+            }
+        }
+        .searchable(text: $query)
+        .navigationTitle("Jira")
+        .refreshable { await environment.taskList.reload(only: [.jira]) }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                SheetToolbarButton(.done) {
+                    provider.choose(all ? nil : selected)
+                    dismiss()
+                    Task {
+                        await environment.taskList.reload(only: [.jira])
+                        await environment.projectProgress.reloadCatalog()
+                    }
+                }
+            }
+        }
+    }
+}

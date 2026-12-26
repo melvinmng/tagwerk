@@ -7,14 +7,14 @@ extension TaskListModel {
     /// Tasks whose follow-up day is reached, the longest overdue first. Without a mark nothing is here.
     var followUpItems: [TaskItem] {
         let today = waitingToday
-        let rows = sortedTasks(items.filter { filter.sources.contains($0.id.source) && waitingState(of: $0, today: today) == .followUpDue }, calendar: calendar)
+        let rows = sortedTasks(items.filter { shownSources.contains($0.id.source) && waitingState(of: $0, today: today) == .followUpDue }, calendar: calendar)
         return WaitingRule.followUpOrder(rows) { waitingMarks[$0.id.key]?.followUp }
     }
 
     /// Resting tasks, the earliest follow-up day first and tasks without a day last.
     var waitingItems: [TaskItem] {
         let today = waitingToday
-        let rows = sortedTasks(items.filter { filter.sources.contains($0.id.source) && waitingState(of: $0, today: today) == .dormant }, calendar: calendar)
+        let rows = sortedTasks(items.filter { shownSources.contains($0.id.source) && waitingState(of: $0, today: today) == .dormant }, calendar: calendar)
         return WaitingRule.dormantOrder(rows) { waitingMarks[$0.id.key]?.followUp }
     }
 
@@ -46,7 +46,7 @@ extension TaskListModel {
         if info?.isGitHubFollowUp == true { info?.personName = blockerPeople(for: item) }
         let manual = WaitingText.badge(info: info, state: waitingState(of: item), due: item.due, today: waitingToday,
                           calendar: calendar, locale: locale)
-        guard item.id.source == .github, !item.isCompleted else { return manual }
+        guard item.id.source.isRemote, !item.isCompleted else { return manual }
         guard item.blockerLogins != nil || item.hasBlockedProjectStatus else { return manual }
         let people = blockerPeople(for: item)
         if waitingMarks[item.id.key]?.isGitHubFollowUp == true, let manual { return manual }
@@ -58,6 +58,7 @@ extension TaskListModel {
     }
 
     func blockerPeople(for item: TaskItem) -> String {
+        if item.id.source == .jira { return (item.blockerLogins ?? []).joined(separator: ", ") }
         var contacts = Set<String>()
         return (item.blockerLogins ?? []).compactMap { login -> String? in
             guard let contact = blockerContact(login) else { return "@" + login }
@@ -66,7 +67,7 @@ extension TaskListModel {
     }
 
     private var shownDetachedMarks: [WaitingMarkValue] {
-        detachedWaitingMarks.filter { mark in mark.taskID.map { filter.sources.contains($0.source) } ?? false }
+        detachedWaitingMarks.filter { mark in mark.taskID.map { shownSources.contains($0.source) } ?? false }
     }
 }
 

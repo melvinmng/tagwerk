@@ -22,6 +22,7 @@ struct TaskListView: View {
     @State private var editingContainers: [TaskContainer] = []
     @State private var openingTaskID: TaskID?
     @State private var gitHubLogin: GitHubLoginModel?
+    @State private var showsJiraLogin = false
     @State private var deleting: TaskItem?
     @State private var showsOfflineInfo = false
     @State private var planningDateFor: TaskItem?
@@ -73,6 +74,25 @@ struct TaskListView: View {
                     }
                 }
 
+                if model.filter == .remote, model.remoteSources.count > 1 {
+                    Picker("Dienst", selection: $model.remoteFilter) {
+                        Text("Beide Dienste").tag(TaskSource?.none)
+                        Text("GitHub").tag(Optional(TaskSource.github))
+                        Text("Jira").tag(Optional(TaskSource.jira))
+                    }
+                    .accessibilityIdentifier("remote.service")
+                }
+                if model.shownSources.contains(.jira), let jira = model.provider(for: .jira) as? JiraTaskProvider {
+                    if let warning = jira.scopeWarning { Text(warning).foregroundStyle(.orangeText) }
+                    if case .offline(let since, let reason) = model.sourceStates[.jira] {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Jira offline", systemImage: "icloud.slash")
+                            Text("Stand \(since.formatted(.dateTime.day().month().hour().minute()))")
+                            if let reason { Text(reason).foregroundStyle(.secondaryText) }
+                            Button("Erneut versuchen") { Task { await model.reload(only: [.jira]) } }
+                        }
+                    }
+                }
                 if waitingCount > 0 && !isSelecting {
                     Button {
                         environment.settings.waitingSectionExpanded = true
@@ -98,7 +118,10 @@ struct TaskListView: View {
                         state: model.sourceStates[source],
                         canRequest: environment.accessState(for: source) == .notDetermined,
                         requestAccess: { Task { await environment.requestAccess(for: source) } },
-                        signIn: { gitHubLogin = environment.makeGitHubLoginModel() },
+                        signIn: {
+                            if source == .jira { showsJiraLogin = true }
+                            else { gitHubLogin = environment.makeGitHubLoginModel() }
+                        },
                         openSettings: {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
@@ -124,9 +147,11 @@ struct TaskListView: View {
                 // A row instead of an overlay: the entry section above always has rows the overlay would cover.
                 if sections.isEmpty && followUps.isEmpty && followUpHints.isEmpty && waitingCount == 0 && problemSources.isEmpty {
                     Group {
-                        if !model.loadingSources.isDisjoint(with: model.filter.sources) {
+                        if !model.loadingSources.isDisjoint(with: model.shownSources) {
                             ProgressView("Aufgaben werden geladen …")
-                        } else if model.filter == .github {
+                        } else if model.filter == .remote && model.shownSources.contains(.jira) && model.provider(for: .jira) != nil {
+                            ContentUnavailableView("Keine offenen Vorgänge in deiner Auswahl", systemImage: "checkmark.circle")
+                        } else if model.filter == .remote {
                             ContentUnavailableView("Keine zugewiesenen Issues in offenen Projekten", systemImage: "checkmark.circle")
                         } else {
                             ContentUnavailableView {
@@ -284,6 +309,13 @@ struct TaskListView: View {
                     }
                 }
             }
+            .sheet(isPresented: $showsJiraLogin) {
+                NavigationStack {
+                    Form { JiraSettingsSection() }
+                        .navigationTitle("Jira")
+                        .toolbar { SheetToolbarButton(.close) { showsJiraLogin = false } }
+                }
+            }
             .sheet(isPresented: isSigningIn) {
                 if let gitHubLogin {
                     NavigationStack {
@@ -353,7 +385,9 @@ struct TaskListView: View {
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
                 waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), onOpen: { openOrSelect(item) }) {
-            if isWritable(item) { Task { await model.complete(item.id) } } else { showsOfflineInfo = true }
+            if isWritable(item) { Task { await model.complete(item.id) } }
+            else if item.id.source == .jira { openOrSelect(item) }
+            else { showsOfflineInfo = true }
         }
         .modifier(ListReadingRow(scope: model.filter, rowID: item.id, anchor: readingAnchor))
         .tag(item.id)
@@ -381,7 +415,7 @@ struct TaskListView: View {
             Button(Self.deleteTitle(for: item), role: .destructive) { Task { await model.delete(item.id) } }
         }
         .swipeActions(edge: .leading) {
-            if isWritable(item) {
+            if isWritable(item), item.canToggleCompletion {
                 Button { Task { await model.complete(item.id) } } label: {
                     Label("Erledigt", systemImage: "checkmark")
                 }
@@ -407,14 +441,18 @@ struct TaskListView: View {
                 }
                 .tint(.orange)
             } else if isWritable(item) {
-                Button { reschedulingItem = item } label: {
-                    Label("Verschieben", systemImage: "calendar")
+                if item.id.source != .jira || item.editableFields.contains(.due) {
+                    Button { reschedulingItem = item } label: {
+                        Label("Verschieben", systemImage: "calendar")
+                    }
+                    .tint(.orange)
                 }
-                .tint(.orange)
-                Button { deleting = item } label: {
-                    Label(Self.deleteTitle(for: item), systemImage: "trash")
+                if item.id.source != .jira {
+                    Button { deleting = item } label: {
+                        Label(Self.deleteTitle(for: item), systemImage: "trash")
+                    }
+                    .tint(.red)
                 }
-                .tint(.red)
             }
         }
     }
@@ -490,6 +528,7 @@ struct TaskListView: View {
             Button("Löschen", role: .destructive) { runBulk(writableOnly: true) { ids in await model.delete(ids) } }
         } message: {
             Text("Erinnerungen und lokale Aufgaben werden gelöscht, GitHub-Issues als „nicht geplant“ geschlossen.")
+            if selection.contains(where: { $0.source == .jira }) { Text("Jira-Vorgänge bleiben unverändert.") }
         }
     }
 
@@ -522,7 +561,9 @@ struct TaskListView: View {
         }
         Section {
             Button("Erledigt", systemImage: "checkmark.circle") { runBulk(writableOnly: true) { ids in await model.complete(ids) } }
-            Button("Löschen …", systemImage: "trash", role: .destructive) { confirmsBulkDelete = true }
+            if selection.contains(where: { $0.source != .jira }) {
+                Button("Löschen …", systemImage: "trash", role: .destructive) { confirmsBulkDelete = true }
+            }
         }
     }
 
@@ -627,8 +668,7 @@ struct TaskListView: View {
     }
 
     private func commentAction(for provider: any TaskProvider) -> TaskEditorModel.CommentAction? {
-        guard let gitHub = provider as? GitHubTaskProvider else { return nil }
-        return { id, text, version in try await gitHub.addComment(to: id, body: text, expectedVersion: version) }
+        AppTaskEditorSheet.commentAction(for: provider)
     }
 
     /// Text copied from a mail, read from the clipboard only now: iOS asks once, nothing is read in the background.
@@ -649,7 +689,7 @@ struct TaskListView: View {
     /// Sources in the current filter that could not be loaded.
     private var problemSources: [TaskSource] {
         TaskSource.allCases.filter { source in
-            guard model.filter.sources.contains(source), let state = model.sourceStates[source] else { return false }
+            guard model.shownSources.contains(source), let state = model.sourceStates[source] else { return false }
             // Offline is a quiet state shown in the toolbar, not a row (mockup 4A).
             return state != .loaded && !state.isOffline
         }
@@ -721,7 +761,8 @@ private struct SourceProblemRow: View {
                 Text("Melde dich neu an, damit Tagwerk deine Issues wieder anzeigt.")
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)
-                Button("Mit GitHub anmelden", action: signIn)
+                if source == .jira { Button("Mit Jira anmelden", action: signIn) }
+                else { Button("Mit GitHub anmelden", action: signIn) }
             }
         case .offline, .loaded, nil:
             EmptyView()
@@ -731,6 +772,7 @@ private struct SourceProblemRow: View {
     private var name: String {
         switch source {
         case .reminders: String(localized: "Erinnerungen")
+        case .jira: "Jira"
         case .github: "GitHub"
         case .local: String(localized: "lokale Aufgaben")
         }

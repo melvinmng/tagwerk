@@ -22,8 +22,8 @@ struct ProjectProgressTextsTests {
 
     @Test func sourceFilter_includesTheKinds() {
         #expect(ProjectSourceFilter.all.includes(.local))
-        #expect(ProjectSourceFilter.gitHub.includes(.gitHubProject) && ProjectSourceFilter.gitHub.includes(.gitHubRepository))
-        #expect(!ProjectSourceFilter.gitHub.includes(.remindersList))
+        #expect(ProjectSourceFilter.remote.includes(.gitHubProject) && ProjectSourceFilter.remote.includes(.gitHubRepository))
+        #expect(!ProjectSourceFilter.remote.includes(.remindersList))
         #expect(ProjectSourceFilter.reminders.includes(.remindersList) && !ProjectSourceFilter.reminders.includes(.local))
         #expect(ProjectSourceFilter.local.includes(.local) && !ProjectSourceFilter.local.includes(.gitHubProject))
     }

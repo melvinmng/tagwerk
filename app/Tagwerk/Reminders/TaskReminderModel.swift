@@ -68,7 +68,7 @@ final class TaskReminderModel {
         switch item.id.source {
         case .reminders:
             try saveAppleReminder(key: key)
-        case .github, .local:
+        case .github, .jira, .local:
             try saveTagwerk(key: key, due: due, recurring: recurring)
         }
     }

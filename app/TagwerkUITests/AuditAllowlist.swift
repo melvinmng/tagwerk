@@ -690,7 +690,7 @@ enum AuditAllowlist {
 
         // MARK: Data backup pages (DS1, DS3, DS4)
         Entry(auditType: .contrast, labels: [
-            "(?s)Gilt für „Jetzt sichern“.*", "Was wird gesichert\\?", "Anmeldung bei ChatGPT und GitHub", "Zugriff auf Kalender, Erinnerungen und Health",
+            "(?s)Gilt für „Jetzt sichern“.*", "Was wird gesichert\\?", "Anmeldung bei ChatGPT, GitHub und Jira", "Zugriff auf Kalender, Erinnerungen und Health",
             "Zwischenspeicher \\(GitHub, Vorschläge der Planung\\)",
         ], screens: backupScreens, reason:
             "What is left of the backup pages after decision D1 (2026-11-25): the section headers and footers are in `secondaryText` now (they were "

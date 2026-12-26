@@ -4,13 +4,13 @@ import TagwerkCore
 
 /// Which sources the overview shows.
 enum ProjectSourceFilter: String, CaseIterable, Identifiable {
-    case all, gitHub, reminders, local
+    case all, remote, reminders, local
     var id: String { rawValue }
 
     var title: LocalizedStringResource {
         switch self {
         case .all: "Alle"
-        case .gitHub: "GitHub"
+        case .remote: "Remote"
         case .reminders: "Erinnerungen"
         case .local: "Lokal"
         }
@@ -19,7 +19,7 @@ enum ProjectSourceFilter: String, CaseIterable, Identifiable {
     func includes(_ kind: ProjectProgressReference.Kind) -> Bool {
         switch self {
         case .all: true
-        case .gitHub: kind == .gitHubProject || kind == .gitHubRepository
+        case .remote: kind.taskSource.isRemote
         case .reminders: kind == .remindersList
         case .local: kind == .local
         }
@@ -56,6 +56,7 @@ enum ProjectPeriodChoice: String, CaseIterable, Identifiable {
 enum ProjectProgressTexts {
     static func sourceLabel(_ kind: ProjectProgressReference.Kind) -> String {
         switch kind {
+        case .jira: "Jira"
         case .gitHubProject: String(localized: "GitHub-Projekt")
         case .gitHubRepository: String(localized: "GitHub-Repository")
         case .remindersList: String(localized: "Erinnerungsliste")
@@ -65,6 +66,7 @@ enum ProjectProgressTexts {
 
     static func sourceSymbol(_ kind: ProjectProgressReference.Kind) -> String {
         switch kind {
+        case .jira: "rectangle.3.group.bubble"
         case .gitHubProject: "rectangle.3.group"
         case .gitHubRepository: "shippingbox"
         case .remindersList: "checklist"
@@ -195,6 +197,7 @@ enum ProjectProgressTexts {
 
     static func failureText(_ failure: ProjectLoadFailure) -> String {
         switch failure {
+        case .jira(let text): text
         case .notConnected: String(localized: "GitHub ist nicht verbunden.")
         case .noAccess: String(localized: "Tagwerk darf nicht auf Erinnerungen zugreifen.")
         case .offline: String(localized: "GitHub ist gerade nicht erreichbar.")

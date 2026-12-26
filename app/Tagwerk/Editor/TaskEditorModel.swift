@@ -51,7 +51,25 @@ final class TaskEditorModel {
         self.targetProjects = Set(item.subContainers.map(\.id))
     }
 
-    var canComment: Bool { addComment != nil }
+    var canComment: Bool {
+        guard addComment != nil else { return false }
+        guard let jira = provider as? JiraTaskProvider else { return true }
+        return jira.record(for: original.id)?.permissions?.contains("ADD_COMMENTS") == true && jira.offlineSince == nil
+    }
+
+    /// The search and offline snapshots may omit screen metadata. Only replace a pristine draft.
+    func prepareJira() async {
+        guard let jira = provider as? JiraTaskProvider, jira.offlineSince == nil else { return }
+        do {
+            guard let current = try await jira.task(id: original.id), !hasChanges, !isSaving,
+                  !isPostingComment, conflict == nil, !Task.isCancelled else { return }
+            original = current
+            draft = current
+            targetProjects = Set(current.subContainers.map(\.id))
+        } catch {
+            if !Task.isCancelled { errorMessage = TaskListModel.message(for: error) }
+        }
+    }
 
     /// Fields changed at the source since opening, for the conflict card.
     var conflictChanges: [ConflictChange] {
@@ -66,7 +84,7 @@ final class TaskEditorModel {
     }
 
     /// GitHub's "Due date" field holds a date only.
-    var supportsDueTime: Bool { original.id.source != .github }
+    var supportsDueTime: Bool { !original.id.source.isRemote }
 
     func postComment() async {
         let text = comment.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -114,12 +132,16 @@ final class TaskEditorModel {
     /// The user was assigned when the editor opened and is not in the draft any more.
     var handsOver: Bool {
         guard let viewerLogin else { return false }
+        if original.id.source == .jira {
+            return original.assignees?.contains(viewerLogin) == true && draft.assignees?.contains(viewerLogin) == false
+        }
         return AssigneeRules.contains(original.assignees, viewerLogin) && !AssigneeRules.contains(draft.assignees, viewerLogin)
     }
 
     /// Logins this save adds; handed to the list for the comparison after writing.
     var requestedAssignees: [String] {
-        AssigneeRules.change(original: original.assignees, edited: draft.assignees)?.add ?? []
+        guard case .set(let change) = TaskEdit.diff(from: original, to: draft).assignees else { return [] }
+        return change.add
     }
 
     /// False when the saved item no longer belongs to the user's lists (handed over).

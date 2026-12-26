@@ -45,6 +45,7 @@ extension ProjectProgressSources {
             },
             facts: { reference in
                 switch reference.kind {
+                case .jira: throw ProjectLoadFailure.jira(JiraFailure.expired.message)
                 case .gitHubProject, .gitHubRepository:
                     guard taskList.provider(for: .github) != nil else { throw ProjectLoadFailure.notConnected }
                     let keys = Set(taskList.items.filter { $0.id.source == .github }.map(\.id.key))
@@ -89,6 +90,7 @@ extension ProjectProgressSources {
             move: { reference, move, layout in
                 guard let route = move.route(reference: reference, layout: layout) else { throw ProjectMoveFailure.notAllowed }
                 switch route {
+                case .jira: throw ProjectMoveFailure.notAllowed
                 case .gitHubItem(let itemMove):
                     do {
                         try await gitHub.moveProjectItem(itemMove)

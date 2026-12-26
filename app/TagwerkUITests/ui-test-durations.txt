@@ -47,6 +47,8 @@ FoodLookupUITests 410
 GitHubProjectPickerUITests 55
 GitHubRepositoryPickerUITests 70
 GitHubSearchUITests 450
+# Initial estimate for four source, editor and workflow flows.
+JiraRemoteUITests 155
 GoalPlanningUITests 95
 HabitUITests 65
 KeyboardDismissalUITests 75

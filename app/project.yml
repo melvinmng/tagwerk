@@ -16,6 +16,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     TAGWERK_BUNDLE_ID: local.tagwerk.app
     GITHUB_CLIENT_ID: ""
+    JIRA_OAUTH_ORIGIN: ""
 packages:
   TagwerkCore:
     path: Packages/TagwerkCore
@@ -77,6 +78,7 @@ targets:
         NSFaceIDUsageDescription: "Tagwerk entsperrt damit gesperrte Notizen, private Ordner und den Bereich Finanzen."
         NSCameraUsageDescription: "Tagwerk nutzt die Kamera für Fotos, Strichcodes und lokale Weckaufgaben."
         GitHubClientID: $(GITHUB_CLIENT_ID)
+        JiraOAuthOrigin: $(JIRA_OAUTH_ORIGIN)
         UIBackgroundModes: [fetch, audio]
         NSSupportsLiveActivities: true
         UIFileSharingEnabled: true

@@ -1,0 +1,142 @@
+// Confidential half of Jira 3LO. Run one instance behind HTTPS. No credentials in redirects or access logs.
+import { createServer } from 'node:http'
+import { createHash, randomBytes } from 'node:crypto'
+import { pathToFileURL } from 'node:url'
+
+const nonce = () => randomBytes(32).toString('base64url')
+const valid = value => typeof value === 'string' && /^[\w-]{43}$/.test(value)
+const scopes = [
+  'read:jira-user', 'read:jira-work', 'write:jira-work', 'offline_access',
+  'read:board-scope:jira-software', 'read:board-scope.admin:jira-software',
+  'read:project:jira', 'read:issue-details:jira'
+]
+
+function redirect(response, location) {
+  response.writeHead(302, { Location: String(location) })
+  response.end()
+}
+
+function reply(response, status, data = {}) {
+  response.writeHead(status, { 'Content-Type': 'application/json' })
+  response.end(JSON.stringify(data))
+}
+
+async function bodyOf(request) {
+  if (request.headers['content-type']?.split(';')[0] !== 'application/json') return null
+  const parts = []
+  let length = 0
+  for await (const chunk of request) {
+    length += chunk.length
+    if (length > 16384) return null
+    parts.push(chunk)
+  }
+  try {
+    return JSON.parse(Buffer.concat(parts).toString('utf8'))
+  } catch {
+    return null
+  }
+}
+
+export function createJiraBroker({ origin, clientId, clientSecret, fetchToken = fetch, now = Date.now }) {
+  if (!clientId || !clientSecret || !origin || new URL(origin).origin !== origin ||
+      !origin.startsWith('https://')) throw new Error('Configure an HTTPS origin and Jira OAuth credentials.')
+  const redirectURI = origin + '/callback'
+  const attempts = new Map()
+  const tickets = new Map()
+
+  async function exchange(response, grant) {
+    const upstream = await fetchToken('https://auth.atlassian.com/oauth/token', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ ...grant, client_id: clientId, client_secret: clientSecret })
+    })
+    if (upstream.status === 429) return reply(response, 429)
+    const result = await upstream.json()
+    if (!upstream.ok) return reply(response, result.error === 'invalid_grant' ? 401 : 502)
+    const { access_token, refresh_token, expires_in } = result
+    if (typeof access_token !== 'string' || !access_token || typeof refresh_token !== 'string' ||
+        !refresh_token || !Number.isSafeInteger(expires_in) || expires_in < 1) return reply(response, 502)
+    reply(response, 200, { access_token, refresh_token, expires_in })
+  }
+
+  async function handle(request, response) {
+    response.setHeader('Cache-Control', 'no-store')
+    response.setHeader('Referrer-Policy', 'no-referrer')
+    response.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+    response.setHeader('X-Content-Type-Options', 'nosniff')
+    for (const entries of [attempts, tickets]) {
+      for (const [key, entry] of entries) if (entry.expires <= now()) entries.delete(key)
+    }
+    const url = new URL(request.url, origin)
+    if (url.origin !== origin || request.headers.origin) return reply(response, 403)
+    const params = url.searchParams
+    if (request.method === 'GET' && url.pathname === '/authorize') {
+      const state = params.get('state')
+      const challenge = params.get('challenge')
+      if (!valid(state) || !valid(challenge)) return reply(response, 400)
+      if (attempts.size + tickets.size >= 4096) return reply(response, 429)
+      const csrf = nonce()
+      const binding = nonce()
+      attempts.set(csrf, { state, challenge, binding, expires: now() + 600000 })
+      response.setHeader('Set-Cookie',
+        '__Host-jira-' + csrf + '=' + binding + '; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax')
+      const authorize = new URL('https://auth.atlassian.com/authorize')
+      authorize.search = new URLSearchParams({
+        audience: 'api.atlassian.com', client_id: clientId, scope: scopes.join(' '),
+        redirect_uri: redirectURI, state: csrf, response_type: 'code', prompt: 'consent'
+      })
+      return redirect(response, authorize)
+    }
+    if (request.method === 'GET' && url.pathname === '/callback') {
+      const csrf = params.get('state')
+      const entry = attempts.get(csrf)
+      if (!entry || !request.headers.cookie?.split(/;\s*/).includes('__Host-jira-' + csrf + '=' + entry.binding)) {
+        return reply(response, 400)
+      }
+      attempts.delete(csrf)
+      response.setHeader('Set-Cookie',
+        '__Host-jira-' + csrf + '=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax')
+      const callback = new URL('tagwerk://jira/callback')
+      callback.searchParams.set('state', entry.state)
+      const code = params.get('code')
+      if (!code || params.has('error')) {
+        callback.searchParams.set('error', 'denied')
+      } else {
+        const ticket = nonce()
+        tickets.set(ticket, { challenge: entry.challenge, code, expires: now() + 90000 })
+        callback.searchParams.set('ticket', ticket)
+      }
+      return redirect(response, callback)
+    }
+    if (request.method === 'POST' && !url.search) {
+      const body = await bodyOf(request)
+      if (url.pathname === '/exchange') {
+        const ticket = tickets.get(body?.ticket)
+        if (!ticket || !valid(body.verifier) ||
+            createHash('sha256').update(body.verifier).digest('base64url') !== ticket.challenge) {
+          return reply(response, 400)
+        }
+        // Consume before awaiting the upstream response to make a concurrent replay impossible.
+        tickets.delete(body.ticket)
+        return exchange(response, { grant_type: 'authorization_code', code: ticket.code, redirect_uri: redirectURI })
+      }
+      if (url.pathname === '/refresh') {
+        if (typeof body?.refresh_token !== 'string' || !body.refresh_token) return reply(response, 400)
+        return exchange(response, { grant_type: 'refresh_token', refresh_token: body.refresh_token })
+      }
+    }
+    reply(response, 404)
+  }
+
+  return createServer((request, response) => {
+    handle(request, response).catch(() => {
+      if (!response.headersSent) reply(response, 502)
+      else response.end()
+    })
+  })
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { JIRA_ORIGIN: origin, JIRA_CLIENT_ID: clientId, JIRA_CLIENT_SECRET: clientSecret, PORT } = process.env
+  createJiraBroker({ origin, clientId, clientSecret }).listen(Number(PORT || 8080), '127.0.0.1')
+}

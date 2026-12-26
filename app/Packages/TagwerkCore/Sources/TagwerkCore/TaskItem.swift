@@ -2,7 +2,9 @@ import Foundation
 
 /// Origin of a task.
 public enum TaskSource: String, Sendable, Hashable, Codable, CaseIterable {
-    case reminders, github, local
+    case reminders, github, jira, local
+
+    public var isRemote: Bool { self == .github || self == .jira }
 }
 
 /// Stable identity of a task across reloads: the source plus the source's own identifier.
@@ -40,7 +42,7 @@ public struct TaskContainer: Sendable, Hashable, Codable {
 
 /// Fields the editor can show and change. A source lists only the fields it supports.
 public enum TaskField: Sendable, Hashable, Codable {
-    case title, notes, due, priority, estimate, container, labels, recurrence, assignees, status
+    case title, notes, due, priority, estimate, container, labels, recurrence, assignees, status, parent
 }
 
 /// Status of a task in one sub-container (for GitHub: the Status field of one Project).
@@ -95,6 +97,14 @@ public struct TaskItem: Identifiable, Sendable, Hashable {
     /// Direct open dependencies only. An empty list means no visible assignee.
     public var blockerLogins: [String]?
     public var openBlockerReferences: [String]?
+    /// A native priority can carry more information than the five planning ranks.
+    public var priorityID: String?
+    public var priorityName: String?
+    public var parentKey: String?
+    public var assigneeNames: [String: String] = [:]
+    public var canToggleCompletion = true
+
+    public var jiraKey: String? { id.source == .jira ? url?.lastPathComponent : nil }
 
     public init(
         id: TaskID, title: String, notes: String?, due: DueDate?, priority: Priority?,
@@ -143,6 +153,10 @@ public struct TaskDraft: Sendable, Hashable {
     public var assignees: [String]?
     /// Initial stage in every target sub-container; `nil` lets the source choose its default.
     public var startStatus: String?
+    public var issueTypeID: String?
+    public var parentKey: String?
+    public var priorityID: String?
+    public var labels: [String] = []
 
     public init(title: String, notes: String? = nil, due: DueDate? = nil, priority: Priority? = nil,
                 estimateMinutes: Int? = nil, containerID: String? = nil, subContainerIDs: [String] = [],

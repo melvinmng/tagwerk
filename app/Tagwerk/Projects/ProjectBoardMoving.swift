@@ -40,6 +40,7 @@ enum ProjectMoveFailure: Error, Equatable {
 enum ProjectMoveRoute: Equatable {
     /// A field of an item of a GitHub Project and, for the Status field, the state of the issue.
     case gitHubItem(ProjectItemMove)
+    case jira
     /// A reminder or a local task is completed.
     case complete(TaskID)
     /// A reminder or a local task is opened again.
@@ -50,6 +51,7 @@ extension ProjectBoardMove {
     /// The way to write the move for a project; `nil` when the combination has none (a repository, a project without a column field).
     func route(reference: ProjectProgressReference, layout: ProjectBoardLayout) -> ProjectMoveRoute? {
         switch (reference.kind, layout.kind) {
+        case (.jira, .field): return .jira
         case (.gitHubProject, .field(let field)):
             guard let itemID = fact.projectItemID, case .option(let optionID) = to else { return nil }
             func value(_ id: String) -> ProjectItemMove.Value {

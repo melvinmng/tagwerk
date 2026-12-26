@@ -16,6 +16,9 @@ final class AppSettings {
     var deadlineCalendarNotifications: Bool = true
     /// Notifications for tasks of each source; the Reminders app alerts only at the due moment, if at all.
     var githubTaskNotifications: Bool = true
+    var jiraTaskNotifications: Bool = true
+    /// Per account and site. No tokens or issue contents.
+    var jiraSelectionsData: Data? = nil
     var reminderTaskNotifications: Bool = true
     var localTaskNotifications: Bool = true
     /// `nil` means the default selection (see `CalendarSelection.defaultSelected`).
@@ -574,6 +577,7 @@ extension AppSettings {
     /// Task sources whose switch for notifications is on.
     var notifiedTaskSources: Set<TaskSource> {
         var sources: Set<TaskSource> = []
+        if jiraTaskNotifications { sources.insert(.jira) }
         if githubTaskNotifications { sources.insert(.github) }
         if reminderTaskNotifications { sources.insert(.reminders) }
         if localTaskNotifications { sources.insert(.local) }

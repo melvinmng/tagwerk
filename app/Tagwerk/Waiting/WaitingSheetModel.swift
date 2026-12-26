@@ -285,6 +285,7 @@ final class WaitingSheetModel {
         let base = String(localized: "Nur in Tagwerk. Es wird nichts gesendet.")
         let sources = Set(tasks.map(\.id.source))
         if sources == [.reminders] { return base + " " + String(localized: "Die Erinnerungen-App zeigt die Aufgabe unverändert.") }
+        if sources == [.jira] { return base + " " + String(localized: "Der Jira-Vorgang bleibt unverändert.") }
         if sources == [.github] { return base + " " + String(localized: "GitHub zeigt das Issue unverändert.") }
         if sources.count > 1 || sources.contains(.reminders) || sources.contains(.github) {
             return base + " " + String(localized: "Die Quellen zeigen die Aufgaben unverändert.")

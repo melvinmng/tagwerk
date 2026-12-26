@@ -618,6 +618,16 @@
         }
       }
     },
+    "%@ ist nicht in deiner Jira-Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ isn’t in your Jira selection."
+          }
+        }
+      }
+    },
     "%@ ist schon bei %@ vergeben und hier nicht wählbar.": {
       "localizations": {
         "de": {
@@ -7164,6 +7174,16 @@
         }
       }
     },
+    "Alle mir zugewiesenen Vorgänge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All issues assigned to me"
+          }
+        }
+      }
+    },
     "Alle nacheinander": {
       "localizations": {
         "en": {
@@ -8124,12 +8144,12 @@
         }
       }
     },
-    "Anmeldung bei ChatGPT und GitHub": {
+    "Anmeldung bei ChatGPT, GitHub und Jira": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-in to ChatGPT and GitHub"
+            "value": "Sign-in to ChatGPT, GitHub and Jira"
           }
         }
       }
@@ -10324,6 +10344,36 @@
         }
       }
     },
+    "Bei Jira abmelden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out of Jira"
+          }
+        }
+      }
+    },
+    "Bei Jira abmelden?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out of Jira?"
+          }
+        }
+      }
+    },
+    "Bei Jira zählen alle sichtbaren Vorgänge der jeweiligen Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira includes all visible issues in each selection."
+          }
+        }
+      }
+    },
     "Bei Stille wird nichts gesendet.": {
       "localizations": {
         "en": {
@@ -10401,6 +10451,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "When you select Estimate task demand, ChatGPT receives the identifier, title, duration, priority and due date of open, unrated tasks. When you choose to plan with AI, it can also estimate demand for the tasks you send."
+          }
+        }
+      }
+    },
+    "Beide Dienste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both services"
           }
         }
       }
@@ -11404,6 +11464,16 @@
         }
       }
     },
+    "Boards": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boards"
+          }
+        }
+      }
+    },
     "Brain Dump": {
       "localizations": {
         "en": {
@@ -12052,6 +12122,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The argument note_ids is missing."
+          }
+        }
+      }
+    },
+    "Das Board oder der Filter entscheidet anhand seiner Regeln, ob der neue Vorgang dort erscheint.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The board or filter rules determine whether the new issue appears there."
           }
         }
       }
@@ -13177,6 +13257,16 @@
         }
       }
     },
+    "Der Eintrag ist in Jira nicht mehr verfügbar oder für dich nicht sichtbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is no longer available or visible to you in Jira."
+          }
+        }
+      }
+    },
     "Der Entwurf überschneidet den Termin der Frist.": {
       "localizations": {
         "en": {
@@ -13193,6 +13283,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Focus is already running."
+          }
+        }
+      }
+    },
+    "Der Jira-Vorgang bleibt unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Jira issue stays unchanged."
+          }
+        }
+      }
+    },
+    "Der Jira-Vorgang hat sich inzwischen geändert. Lade ihn erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Jira issue has changed. Reload it."
+          }
+        }
+      }
+    },
+    "Der Jira-Workflow bietet dafür gerade keinen direkten Übergang an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Jira workflow has no direct transition for this action right now."
           }
         }
       }
@@ -13356,6 +13476,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The key could not be saved in the Keychain. Encryption was not turned on."
+          }
+        }
+      }
+    },
+    "Der Schlüsselbund ist gerade nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Keychain is currently unavailable."
           }
         }
       }
@@ -13908,6 +14038,16 @@
         }
       }
     },
+    "Die Antwort von Jira ist unvollständig.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The response from Jira is incomplete."
+          }
+        }
+      }
+    },
     "Die Arbeitszeit änderst du im Vorschlag selbst.": {
       "localizations": {
         "en": {
@@ -14034,6 +14174,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recording failed. You can keep typing."
+          }
+        }
+      }
+    },
+    "Die Bestätigung von Jira fehlt. Prüfe den Vorgang vor einem weiteren Versuch.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira hasn’t confirmed the change. Check the issue before trying again."
           }
         }
       }
@@ -14169,6 +14319,16 @@
         }
       }
     },
+    "Die Felder wurden gespeichert. Prüfe den Status in Jira, bevor du den Übergang wiederholst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fields were saved. Check the status in Jira before retrying the transition."
+          }
+        }
+      }
+    },
     "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.": {
       "localizations": {
         "en": {
@@ -14221,6 +14381,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The habit and its checkmarks will be deleted."
+          }
+        }
+      }
+    },
+    "Die Jira-Anmeldung ist abgelaufen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Jira session has expired."
+          }
+        }
+      }
+    },
+    "Die Jira-Anmeldung wurde nicht bestätigt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira sign-in wasn’t confirmed."
           }
         }
       }
@@ -15094,6 +15274,16 @@
         }
       }
     },
+    "Die formatierte Beschreibung kannst du in Jira bearbeiten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can edit the formatted description in Jira."
+          }
+        }
+      }
+    },
     "Die gewählte Liste erscheint als Einkaufsliste. Ihre Einträge stehen nicht mehr unter „Aufgaben“, werden nicht eingeplant, zählen nicht im Wochenrückblick und lösen keine Tagwerk-Mitteilungen aus. In der App „Erinnerungen“ ändert sich nichts.": {
       "localizations": {
         "en": {
@@ -15134,6 +15324,16 @@
         }
       }
     },
+    "Die zwischengespeicherten Jira-Vorgänge werden von diesem Gerät entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cached Jira issues will be removed from this device."
+          }
+        }
+      }
+    },
     "Die Übersetzung passt nicht zur Liste. Versuch es noch einmal.": {
       "localizations": {
         "en": {
@@ -15150,6 +15350,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The translation doesn’t match the note. Try again."
+          }
+        }
+      }
+    },
+    "Dienst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service"
           }
         }
       }
@@ -15190,6 +15400,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "These tasks don’t fit the proposal. The planner doesn’t change them."
+          }
+        }
+      }
+    },
+    "Diese Auswahl ist für deine Jira-Instanz gerade nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This selection is currently unavailable for your Jira site."
           }
         }
       }
@@ -15550,6 +15770,26 @@
         }
       }
     },
+    "Dieser Übergang verlangt weitere Angaben. Öffne den Vorgang in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This transition requires more information. Open the issue in Jira."
+          }
+        }
+      }
+    },
+    "Dieses Feld lässt sich bei diesem Vorgang in Jira nicht ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This field can’t be edited for this Jira issue."
+          }
+        }
+      }
+    },
     "Dieses Gespräch betrifft nur eine Notiz.": {
       "localizations": {
         "en": {
@@ -15566,6 +15806,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This conversation is about another note."
+          }
+        }
+      }
+    },
+    "Dieses Projekt erlaubt die Notiz oder Fälligkeit nicht. Entferne den Wert oder wähle ein anderes Projekt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This project doesn’t allow the note or due date. Remove the value or choose a different project."
           }
         }
       }
@@ -15627,6 +15877,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dictation, German, English, language, recipes, voice chat"
+          }
+        }
+      }
+    },
+    "Dir fehlt die Berechtigung für Statuswechsel in diesem Projekt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You don’t have permission to change status in this project."
+          }
+        }
+      }
+    },
+    "Dir fehlt die Berechtigung für diese Aktion in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You don’t have permission for this action in Jira."
           }
         }
       }
@@ -15834,6 +16104,16 @@
         }
       }
     },
+    "Du kannst die Felder dieses Vorgangs in Jira nur lesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have read-only access to the fields of this Jira issue."
+          }
+        }
+      }
+    },
     "Du kannst die Nummer unter dem Strichcode auch von Hand eingeben.": {
       "localizations": {
         "en": {
@@ -15870,6 +16150,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You’ll send the pending suggestions and your changes to ChatGPT."
+          }
+        }
+      }
+    },
+    "Du siehst deine offenen Vorgänge aus Jira Cloud. Den Zugriff kannst du unter „Verbundene Apps“ bei Atlassian widerrufen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your open issues come from Jira Cloud. You can revoke access under Connected apps in your Atlassian account."
           }
         }
       }
@@ -16181,6 +16471,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A dash means unknown, not 0."
+          }
+        }
+      }
+    },
+    "Ein Teil deiner Jira-Auswahl ist nicht mehr verfügbar. Prüfe die Quellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of your Jira selection is no longer available. Check your sources."
           }
         }
       }
@@ -20180,6 +20480,16 @@
         }
       }
     },
+    "Für diese App-Version ist die Jira-Anmeldung noch nicht eingerichtet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira sign-in hasn’t been configured for this app version."
+          }
+        }
+      }
+    },
     "Für diese Aufgabe gibt es geplante Zeitblöcke im Kalender.": {
       "localizations": {
         "en": {
@@ -21219,6 +21529,16 @@
         }
       }
     },
+    "Gespeicherte Filter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved filters"
+          }
+        }
+      }
+    },
     "Gesperrt": {
       "localizations": {
         "en": {
@@ -21917,6 +22237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applies to all GitHub issues without reminders of their own."
+          }
+        }
+      }
+    },
+    "Gilt für alle Jira-Vorgänge ohne eigene Erinnerungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to all Jira issues without reminders of their own."
           }
         }
       }
@@ -23737,6 +24067,26 @@
         }
       }
     },
+    "In Jira sind keine Projekte sichtbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No projects are visible in Jira."
+          }
+        }
+      }
+    },
+    "In Jira öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Jira"
+          }
+        }
+      }
+    },
     "In Kalender": {
       "localizations": {
         "en": {
@@ -24157,6 +24507,26 @@
         }
       }
     },
+    "Instanz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site"
+          }
+        }
+      }
+    },
+    "Instanz wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a site"
+          }
+        }
+      }
+    },
     "Interner Zinsfuß": {
       "localizations": {
         "en": {
@@ -24398,6 +24768,16 @@
         }
       }
     },
+    "Jetzt in Jira senden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to Jira now"
+          }
+        }
+      }
+    },
     "Jetzt melden": {
       "localizations": {
         "en": {
@@ -24454,6 +24834,126 @@
           "stringUnit": {
             "state": "translated",
             "value": "Now, %@"
+          }
+        }
+      }
+    },
+    "Jira": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira"
+          }
+        }
+      }
+    },
+    "Jira akzeptiert diese Werte nicht. Prüfe die Felder und den Workflow im Vorgang.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira didn’t accept these values. Check the issue fields and workflow."
+          }
+        }
+      }
+    },
+    "Jira begrenzt gerade die Anfragen. Versuche es später erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira is limiting requests. Try again later."
+          }
+        }
+      }
+    },
+    "Jira hat %@ angelegt. Lade die Liste neu, bevor du weitere Vorgänge anlegst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira created %@. Reload the list before creating more issues."
+          }
+        }
+      }
+    },
+    "Jira hat nicht alle Seiten geliefert. Der letzte vollständige Stand bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira didn’t return all pages. The last complete snapshot has been kept."
+          }
+        }
+      }
+    },
+    "Jira ist gerade nicht erreichbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira is currently unavailable."
+          }
+        }
+      }
+    },
+    "Jira offline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira offline"
+          }
+        }
+      }
+    },
+    "Jira wird verbunden …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to Jira…"
+          }
+        }
+      }
+    },
+    "Jira-Vorgang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira issue"
+          }
+        }
+      }
+    },
+    "Jira-Vorgänge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira issues"
+          }
+        }
+      }
+    },
+    "Jira-Vorgänge bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira issues will stay unchanged."
+          }
+        }
+      }
+    },
+    "Jira-Workflow anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Jira workflow"
           }
         }
       }
@@ -24589,12 +25089,12 @@
         }
       }
     },
-    "Kalender, Listen, GitHub und Berechtigungen": {
+    "Kalender, Listen, Remote und Berechtigungen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calendars, lists, GitHub and permissions"
+            "value": "Calendars, lists, Remote and permissions"
           }
         }
       }
@@ -25686,6 +26186,16 @@
         }
       }
     },
+    "Keine Verbindung zu Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No connection to Jira."
+          }
+        }
+      }
+    },
     "Keine Verbindung · pausiert": {
       "localizations": {
         "en": {
@@ -25916,6 +26426,16 @@
         }
       }
     },
+    "Keine offenen Vorgänge in deiner Auswahl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No open issues in your selection"
+          }
+        }
+      }
+    },
     "Keine passende Alternative im Vorschlag.": {
       "localizations": {
         "en": {
@@ -25993,6 +26513,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No assignees found for open blocking issues."
+          }
+        }
+      }
+    },
+    "Keine zuweisbaren Personen gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No assignable people found."
           }
         }
       }
@@ -28067,6 +28597,16 @@
         }
       }
     },
+    "Mehrere Übergänge sind möglich. Wähle den gewünschten Schritt im Statusmenü.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Several transitions are available. Choose the action in the status menu."
+          }
+        }
+      }
+    },
     "Mehrfachauswahl": {
       "localizations": {
         "en": {
@@ -28730,6 +29270,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sign in with GitHub"
+          }
+        }
+      }
+    },
+    "Mit Jira anmelden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with Jira"
           }
         }
       }
@@ -30266,12 +30816,12 @@
         }
       }
     },
-    "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT und GitHub.": {
+    "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not affected: chat history, sign-in to ChatGPT and GitHub."
+            "value": "Unaffected: chat history and sign-in to ChatGPT, GitHub and Jira."
           }
         }
       }
@@ -30427,6 +30977,16 @@
         }
       }
     },
+    "Nicht mehr in deiner Jira-Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer in your Jira selection."
+          }
+        }
+      }
+    },
     "Nicht nach Health geschrieben werden: %@. Deine Einträge bleiben in Tagwerk.": {
       "localizations": {
         "en": {
@@ -30484,6 +31044,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not supported"
+          }
+        }
+      }
+    },
+    "Nicht verfügbare Einträge aus der Auswahl entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove unavailable items from selection"
           }
         }
       }
@@ -31623,6 +32193,16 @@
         }
       }
     },
+    "Nur eindeutige Jira-Übergänge ohne weitere Pflichtangaben sind direkt verschiebbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can move a Jira issue directly when there’s a single transition that requires no additional information."
+          }
+        }
+      }
+    },
     "Nur für die Entwicklung: Der Mitschnitt schickt eine Testanfrage ohne persönliche Daten an OpenAI.": {
       "shouldTranslate": false
     },
@@ -31662,6 +32242,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Read-only, GitHub offline"
+          }
+        }
+      }
+    },
+    "Nur lesbar, Jira offline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read only, Jira offline"
           }
         }
       }
@@ -32029,16 +32619,6 @@
         }
       }
     },
-    "Offline: Änderungen an GitHub sind gerade nicht möglich.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offline: Changes to GitHub aren’t possible right now."
-          }
-        }
-      }
-    },
     "Offline: Änderungen sind gerade nicht möglich.": {
       "localizations": {
         "en": {
@@ -32387,6 +32967,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Without access to the calendar, Tagwerk cannot calculate the consequences. The probe reads your events and changes nothing."
+          }
+        }
+      }
+    },
+    "Ohne diese Option zählen die ausgewählten Projekte, Boards und Filter zusammen. Ein Vorgang erscheint nur einmal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When this is off, the selected projects, boards and filters are combined. Each issue appears only once."
           }
         }
       }
@@ -33602,6 +34192,16 @@
         }
       }
     },
+    "Projekt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
+          }
+        }
+      }
+    },
     "Projekt %@": {
       "localizations": {
         "en": {
@@ -33668,6 +34268,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading projects…"
+          }
+        }
+      }
+    },
+    "Projekte, Boards und Filter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects, boards and filters"
           }
         }
       }
@@ -34187,6 +34797,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usually at %@"
+          }
+        }
+      }
+    },
+    "Remote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote"
+          }
+        }
+      }
+    },
+    "Remote · GitHub": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote · GitHub"
+          }
+        }
+      }
+    },
+    "Remote · Jira": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote · Jira"
           }
         }
       }
@@ -37224,12 +37864,12 @@
         }
       }
     },
-    "Status · ändert GitHub": {
+    "Status · ändert %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Status · changes GitHub"
+            "value": "Status · changes %@"
           }
         }
       }
@@ -39806,6 +40446,16 @@
         }
       }
     },
+    "Typ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        }
+      }
+    },
     "Täglich": {
       "localizations": {
         "en": {
@@ -40028,6 +40678,16 @@
         }
       }
     },
+    "Unteraufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtasks"
+          }
+        }
+      }
+    },
     "Unterbrechen": {
       "localizations": {
         "en": {
@@ -40118,12 +40778,12 @@
         }
       }
     },
-    "Verbinde GitHub oder erlaube Erinnerungen unter Einstellungen.": {
+    "Verbinde GitHub oder Jira oder erlaube Erinnerungen unter Einstellungen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect GitHub or allow Reminders under Settings."
+            "value": "Connect GitHub or Jira, or allow Reminders in Settings."
           }
         }
       }
@@ -40694,6 +41354,16 @@
         }
       }
     },
+    "Version": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version"
+          }
+        }
+      }
+    },
     "Verstanden": {
       "localizations": {
         "en": {
@@ -40720,6 +41390,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel contract"
+          }
+        }
+      }
+    },
+    "Verwende den passenden Statusübergang in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the appropriate status transition in Jira."
           }
         }
       }
@@ -41108,6 +41788,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preferences are sent to ChatGPT as text with every plan. Tagwerk doesn’t check whether the result follows them. Fixed times for everything belong in your working hours."
+          }
+        }
+      }
+    },
+    "Vorgang anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create issue"
+          }
+        }
+      }
+    },
+    "Vorgangsschlüssel, zum Beispiel APP-42": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue key, for example APP-42"
+          }
+        }
+      }
+    },
+    "Vorgangstyp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue type"
           }
         }
       }
@@ -42257,6 +42967,16 @@
         }
       }
     },
+    "Weitere Angaben in Jira erforderlich für %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Additional information required in Jira for %@."
+          }
+        }
+      }
+    },
     "Weitere Fotos auswählen": {
       "localizations": {
         "en": {
@@ -42304,6 +43024,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "More options …"
+          }
+        }
+      }
+    },
+    "Weitere Pflichtfelder in Jira: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Additional required fields in Jira: %@"
           }
         }
       }
@@ -42891,6 +43621,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Repetitions"
+          }
+        }
+      }
+    },
+    "Wiederholungen werden in Jira verwaltet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurrence is managed in Jira."
           }
         }
       }
@@ -44459,6 +45199,16 @@
         }
       }
     },
+    "Zugewiesen an": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assigned to"
+          }
+        }
+      }
+    },
     "Zugewiesen: %@": {
       "localizations": {
         "en": {
@@ -45307,6 +46057,16 @@
         }
       }
     },
+    "Zuweisung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assignee"
+          }
+        }
+      }
+    },
     "Zuweisung ändern: %@": {
       "localizations": {
         "en": {
@@ -45347,12 +46107,12 @@
         }
       }
     },
-    "Zwischenspeicher (GitHub, Vorschläge der Planung)": {
+    "Zwischenspeicher (GitHub, Jira, Vorschläge der Planung)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cache (GitHub, planning suggestions)"
+            "value": "Cache (GitHub, Jira, planning suggestions)"
           }
         }
       }
@@ -45517,6 +46277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "as GitHub issue"
+          }
+        }
+      }
+    },
+    "als Jira-Vorgang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "as Jira issue"
           }
         }
       }
@@ -48718,6 +49488,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Overdue: due %@"
+          }
+        }
+      }
+    },
+    "Übergeordnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parent"
+          }
+        }
+      }
+    },
+    "Übergeordneter Vorgang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parent issue"
           }
         }
       }
