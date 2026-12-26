@@ -14,7 +14,7 @@ struct EventDragGrid: View {
                     .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
                     .id(page.plan.day)
                     .transition(reduceMotion ? .identity : .opacity)
-                    .background(Color(.systemBackground), ignoresSafeAreaEdges: [])
+                    .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: [])
             }
             if drag.isHeld {
                 VStack(spacing: 0) {

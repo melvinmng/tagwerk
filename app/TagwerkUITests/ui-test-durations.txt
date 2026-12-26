@@ -85,7 +85,8 @@ PlanHeaderLayoutUITests 245
 PlanOverlapUITests 50
 ReminderDefaultsLargeTextUITests 70
 TravelContrastUITests 35
-DayGridDragUITests 120
+# Run 51951946524 measured 300 seconds for all five grid gestures, including both day changes.
+DayGridDragUITests 300
 FriendsUITests 475
 FriendsManageUITests 1005
 FriendsMorningUITests 450

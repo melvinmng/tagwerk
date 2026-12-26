@@ -2017,6 +2017,37 @@ struct PlanningModelTests {
         #expect(calendarStore.writes.isEmpty)
     }
 
+    @Test func holdingAtTheEdgePagesTwiceBeforePlacingTheEventAtADifferentTime() async throws {
+        let held = timetableEvent("held", "Workshop", start: at(18, 15), minutes: 60, calendarID: "work")
+        let existing = timetableEvent("existing", "Review", start: at(20, 14), minutes: 60, calendarID: "work")
+        calendarStore.storedEvents = [held, existing]
+        let planner = await model()
+        await planner.loadNeighbours()
+        let drag = EventDayDrag(model: planner, entry: .event(held, nil), origin: today,
+                                original: 900..<960, startY: 210)
+        defer { drag.cancel() }
+        let viewport = CGRect(x: 0, y: 120, width: 390, height: 500)
+
+        // A stationary finger sends no further position events. Navigation must continue on its own.
+        drag.track(CGPoint(x: 380, y: 362), in: viewport)
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(10))
+        while drag.offset < 2, clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        drag.track(CGPoint(x: 210, y: 298), in: viewport)
+        drag.delta = -64
+        try #require(drag.offset == 2)
+        #expect(drag.page?.plan.events.map(\.id) == [existing.id])
+        #expect(drag.displayEntry.calendarEvent?.start == at(20, 14))
+        #expect(calendarStore.writes.isEmpty)
+        drag.release()
+        await planner.moveAcrossDays(held, days: drag.offset, minutes: drag.minuteOffset, span: .thisEvent)
+        #expect(calendarStore.event(id: held.id)?.start == at(20, 14))
+        #expect(calendarStore.event(id: existing.id) == existing)
+        #expect(calendarStore.writes == [.updateEvent])
+    }
+
     @Test func destinationScrollMovesTimeUnderTheFingerUntilRelease() async throws {
         let held = timetableEvent("held", "Workshop", start: at(18, 15), minutes: 60, calendarID: "work")
         calendarStore.storedEvents = [held]
