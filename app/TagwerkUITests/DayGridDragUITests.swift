@@ -173,6 +173,18 @@ final class DayGridDragUITests: UITestCase {
         XCTAssertEqual(existing.frame.minY, moved.frame.maxY, accuracy: 2)
         XCTAssertFalse(entryLabels().contains { $0.hasPrefix("Seminar, ") })
         try Self.exportLayout(app, screen: "Planen › Termin am Folgetag")
+
+        // The Today button disappears on the way back. On narrow devices this
+        // changes the height of the pinned controls in the opposite direction.
+        let leftEdge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 10, dy: targetY))
+        moved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: leftEdge, withVelocity: .fast, thenHoldForDuration: 0.7)
+        waitForDayCaption("Heute")
+        waitUntilScreenIsStable()
+        let returned = onScreen(label: "Sprechstunde, 16:00–17:00.*", matching: true)
+        XCTAssertEqual(returned.frame.midY, targetY, accuracy: 10, "The grid jumped on the return to today")
+        XCTAssertFalse(existing.exists)
+        try Self.exportLayout(app, screen: "Planen › Termin zurück auf heute")
     }
 
     /// An existing series asks for a scope before any write. The destination must already be on screen

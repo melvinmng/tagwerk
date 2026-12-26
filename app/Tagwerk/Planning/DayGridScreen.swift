@@ -133,8 +133,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     /// A jump to another day scrolls to its first entry, else the start of work.
     @State private var openingDay: PlanDay?
     @State private var openingEnds = Date.distantPast
-    /// Keep a drop at its screen position as the new day's summary is measured.
-    @State private var dropPosition: (minute: Int, y: CGFloat)?
+    /// The controls can gain or lose a row when the Today button appears.
+    /// Keep the drop in window coordinates across that change and the new summary.
+    @State private var viewportScreenY: CGFloat = 0
+    @State private var dropPosition: (minute: Int, screenY: CGFloat)?
 
     var body: some View {
         ScrollView {
@@ -196,6 +198,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         // The parent has already laid out this frame between the calendar controls
         // and the tab bar. Subtracting the safe area again would shrink both edges.
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { scrollFrame = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { viewportScreenY = $0 }
         .scrollDisabled(isDragging || taskDrag != nil || eventDrag != nil)
         .onChange(of: isDragging || taskDrag != nil || eventDrag != nil) { _, locked in
             isLocked.wrappedValue = locked
@@ -227,7 +230,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .task(id: OpenKey(day: plan.day, openingMinute: openingMinute, canvasTop: Int(canvasTopInContent.rounded()),
                           contentLimit: Int(scrollExtent.maxY.rounded()), suggestions: suggestionFrames,
                           isMeasured: canvasFrame.height > 0 && visibleHeight > 0,
-                          viewport: Int(visibleHeight.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
+                          viewport: Int(visibleHeight.rounded()), viewportTop: Int(viewportScreenY.rounded()),
+                          nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
             scrollToNowOnOpening()
         }
         .task(id: edgeScroll) {
@@ -290,6 +294,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let isMeasured: Bool
         /// A relayout of the controls changes the space available for alignment.
         let viewport: Int
+        let viewportTop: Int
         /// "Heute" or a return after a longer absence: aligns to "now" again.
         let nowToken: Int
         /// A jump to a day that is not today: the day to open.
@@ -347,7 +352,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         guard plan.day == openingDay else { return true }
         if let dropPosition {
             let top = canvasTopInContent + TimelineCanvas.y(dropPosition.minute, canvas.shownRange)
-            scrollPosition.scrollTo(y: max(0, top - dropPosition.y))
+            let yInViewport = dropPosition.screenY - viewportScreenY
+            scrollPosition.scrollTo(y: max(0, top - yInViewport))
             return true
         }
         let dayStart = plan.day.startDate(in: model.calendar)
@@ -411,7 +417,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                     openingDay = drag.day
                     openingTime = nil
                     openingEnds = Date.now.addingTimeInterval(3)
-                    dropPosition = (change.range.lowerBound, drag.dropY)
+                    dropPosition = (change.range.lowerBound, viewportScreenY + drag.dropY)
                     userScrolled = false
                 }
                 await model.moveEvent(event, days: change.dayOffset, minutes: minutes, span: span, undo: environment.undo)
