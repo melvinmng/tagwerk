@@ -41,6 +41,15 @@ struct JiraIsolationTests {
         #expect(model.items.isEmpty)
     }
 
+    @Test func errorsNameOnlyTheAffectedServiceAndRespectJiraVisibility() {
+        let offline = TaskWriteError.offline
+        #expect(TaskListModel.message(for: offline, from: .github).contains("GitHub"))
+        #expect(TaskListModel.message(for: offline, from: .jira) == JiraFailure.network.message)
+        #expect(TaskListModel.message(for: TaskWriteError.notFound, from: .jira) == JiraFailure.missing.message)
+        #expect(TaskListModel.message(for: TaskWriteError.signedOut, from: .jira) == JiraFailure.expired.message)
+        #expect(TaskListModel.message(for: offline, from: .local) == TaskListModel.message(for: offline))
+    }
+
     @Test func jiraOfflineStateCannotDisableGitHubOrChangeTheLastSnapshot() async throws {
         let jira = DemoJira.provider(transport: network)
         let tasks = TaskListModel(providers: [jira, github], now: testNow, calendar: testCalendar())

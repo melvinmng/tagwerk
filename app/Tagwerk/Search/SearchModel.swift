@@ -330,7 +330,7 @@ final class SearchModel {
             jiraResults = hits
             jiraState = .loaded
         case .failure(let failure):
-            jiraState = .failed(TaskListModel.message(for: failure))
+            jiraState = .failed(TaskListModel.message(for: failure, from: .jira))
         }
     }
 

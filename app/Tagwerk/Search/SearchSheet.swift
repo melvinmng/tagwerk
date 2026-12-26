@@ -200,7 +200,7 @@ struct SearchSheet: View {
 
     private func complete(_ task: TaskItem) {
         guard environment.taskList.sourceStates[task.id.source]?.isOffline != true else {
-            notice = TaskListModel.message(for: TaskWriteError.offline)
+            notice = TaskListModel.message(for: TaskWriteError.offline, from: task.id.source)
             return
         }
         Task {

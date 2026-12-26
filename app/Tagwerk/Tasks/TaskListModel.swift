@@ -374,7 +374,7 @@ final class TaskListModel {
             lastLoaded[source] = nil
         case .failure(let error):
             items.removeAll { $0.id.source == source }
-            sourceStates[source] = .failed(Self.message(for: error))
+            sourceStates[source] = .failed(Self.message(for: error, from: source))
             lastLoaded[source] = nil
         }
     }
@@ -645,7 +645,7 @@ final class TaskListModel {
         } catch TaskWriteError.signedOut {
             signOut(id.source)
         } catch {
-            lastError = Self.message(for: error)
+            lastError = Self.message(for: error, from: id.source)
         }
         return nil
     }
@@ -681,7 +681,7 @@ final class TaskListModel {
         } catch TaskWriteError.signedOut {
             signOut(id.source)
         } catch {
-            lastError = Self.message(for: error)
+            lastError = Self.message(for: error, from: id.source)
         }
     }
 
@@ -749,7 +749,7 @@ final class TaskListModel {
             return created
         } catch {
             onFailure?(error)
-            lastError = Self.message(for: error)
+            lastError = Self.message(for: error, from: source)
             return nil
         }
     }
@@ -893,7 +893,7 @@ final class TaskListModel {
         } catch TaskWriteError.signedOut {
             signOut(id.source)
         } catch {
-            lastError = Self.message(for: error)
+            lastError = Self.message(for: error, from: id.source)
         }
         return (nil, false)
     }
@@ -953,6 +953,17 @@ final class TaskListModel {
         }
         refreshReminderMarks()
         refreshWaitingMarks()
+    }
+
+    static func message(for error: Error, from source: TaskSource) -> String {
+        switch (source, error) {
+        case (.jira, TaskWriteError.notFound): JiraFailure.missing.message
+        case (.jira, TaskWriteError.accessDenied): JiraFailure.access.message
+        case (.jira, TaskWriteError.signedOut): JiraFailure.expired.message
+        case (.jira, TaskWriteError.offline): JiraFailure.network.message
+        case (.github, TaskWriteError.offline): String(localized: "Offline: Änderungen an GitHub sind gerade nicht möglich.")
+        default: message(for: error)
+        }
     }
 
     static func message(for error: Error) -> String {

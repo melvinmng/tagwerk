@@ -36,7 +36,7 @@ final class TaskEditorModel {
     typealias CommentAction = (TaskID, String, String) async throws -> TaskItem?
     private let addComment: CommentAction?
 
-    /// Login of the signed-in GitHub user; `nil` for other sources or while it is still unknown
+    /// GitHub login or Jira account identifier. Absent for other sources or while the identity is unknown
     /// (start from the offline cache). Without it, nobody is shown as "Ich" and no hand-over is asked.
     var viewerLogin: String?
 
@@ -69,7 +69,7 @@ final class TaskEditorModel {
             draft = current
             targetProjects = Set(current.subContainers.map(\.id))
         } catch {
-            if !Task.isCancelled { errorMessage = TaskListModel.message(for: error) }
+            if !Task.isCancelled { errorMessage = TaskListModel.message(for: error, from: original.id.source) }
         }
     }
 
@@ -107,7 +107,7 @@ final class TaskEditorModel {
                 commentSent = true
             }
         } catch {
-            commentError = TaskListModel.message(for: error)
+            commentError = TaskListModel.message(for: error, from: original.id.source)
         }
     }
 
@@ -274,7 +274,7 @@ final class TaskEditorModel {
             conflict = nil
             errorMessage = nil
         } catch {
-            errorMessage = TaskListModel.message(for: error)
+            errorMessage = TaskListModel.message(for: error, from: original.id.source)
         }
     }
 
@@ -323,7 +323,7 @@ final class TaskEditorModel {
             conflict = current
             return false
         } catch {
-            errorMessage = TaskListModel.message(for: error)
+            errorMessage = TaskListModel.message(for: error, from: original.id.source)
             return false
         }
     }

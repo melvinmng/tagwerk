@@ -32939,6 +32939,16 @@
         }
       }
     },
+    "Offline: Änderungen an GitHub sind gerade nicht möglich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline: Changes to GitHub aren’t possible right now."
+          }
+        }
+      }
+    },
     "Offline: Änderungen sind gerade nicht möglich.": {
       "localizations": {
         "en": {
