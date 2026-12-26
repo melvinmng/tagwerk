@@ -755,6 +755,8 @@ struct BulkDateSheet: View {
             ScrollView {
                 DatePicker(title, selection: $date, displayedComponents: .date)
                     .datePickerStyle(.compact)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .environment(\.calendar, calendar)
                     .padding()
             }
