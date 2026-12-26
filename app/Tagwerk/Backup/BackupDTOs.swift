@@ -2072,7 +2072,7 @@ struct AppSettingsBackup: Codable, Equatable {
         leadTimeMinutes = record.leadTimeMinutes
         deadlineCalendarNotifications = record.deadlineCalendarNotifications
         jiraTaskNotifications = record.jiraTaskNotifications
-        jiraSelectionsData = record.jiraSelectionsData
+        jiraSelectionsData = record.jiraSelectionsData ?? Data("{}".utf8)
         githubTaskNotifications = record.githubTaskNotifications
         reminderTaskNotifications = record.reminderTaskNotifications
         localTaskNotifications = record.localTaskNotifications

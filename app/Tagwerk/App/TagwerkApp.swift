@@ -117,7 +117,7 @@ struct TagwerkApp: App {
                             Task { await environment.refreshGitHubOnForeground() }
                             Task {
                                 await environment.activateJiraIfUnlocked()
-                                await environment.taskList.reloadOnForeground(.jira)
+                                await environment.taskList.reloadOnForeground(.jira, maxAge: ForegroundRefreshPolicy.defaultMaxAge)
                             }
                             // Remaining time and "today" move on while the app is in the background.
                             await environment.planning.reload()

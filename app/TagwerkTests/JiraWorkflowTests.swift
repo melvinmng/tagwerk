@@ -1,0 +1,172 @@
+#if DEBUG && targetEnvironment(simulator)
+import Foundation
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+@MainActor
+struct JiraWorkflowTests {
+    private let network = JiraFixture()
+    private var site: JiraSite { DemoJira.site }
+
+    @Test func adfKeepsBlankParagraphsAndProtectsStructuredDescriptions() throws {
+        let text = "Einleitung\n\nAbsatz 2\n"
+        #expect(JiraDocument.plainText(JiraDocument.make(text)) == text)
+        #expect(JiraDocument.canEdit(JiraDocument.make(text)))
+        let link: JiraJSON = .object(["type": .string("text"), "text": .string("Link"),
+                                      "marks": .array([.object(["type": .string("link")])])])
+        let description: JiraJSON = .object(["type": .string("doc"), "content": .array([
+            .object(["type": .string("paragraph"), "content": .array([link])])
+        ])])
+        let original = DemoJira.Service.issue(changes: ["description": description])
+        let record = try JiraRecord(original, site: site)
+        #expect(record.richText)
+        #expect(record.notes == "Link")
+        #expect(!record.item(site: site, priorities: []).editableFields.contains(.notes))
+        var edit = TaskEdit()
+        edit.notes = .set("Plain text")
+        #expect(throws: JiraFailure.readOnly) { try JiraWrite.edit(edit, current: record, site: site, priorities: []) }
+        edit.notes = .unchanged
+        edit.title = .set("Neue Überschrift")
+        let plan = try JiraWrite.edit(edit, current: record, site: site, priorities: [])
+        #expect(plan.fields == ["summary": .string("Neue Überschrift")])
+    }
+
+    @Test func permissionsRestrictOnlyTheAffectedFieldsAndTransitions() throws {
+        var record = try JiraRecord(DemoJira.Service.issue(), site: site)
+        record.permissions = ["EDIT_ISSUES"]
+        let item = record.item(site: site, priorities: [])
+        #expect(item.editableFields.contains(.title))
+        #expect(!item.editableFields.contains(.due))
+        #expect(!item.editableFields.contains(.status))
+        #expect(!item.editableFields.contains(.assignees))
+        #expect(!item.canToggleCompletion)
+        var edit = TaskEdit()
+        edit.due = .set(DueDate(year: 2027, month: 1, day: 1))
+        #expect(throws: JiraFailure.readOnly) { try JiraWrite.edit(edit, current: record, site: site, priorities: []) }
+        record.permissions = ["TRANSITION_ISSUES"]
+        let workflowOnly = record.item(site: site, priorities: [])
+        #expect(workflowOnly.editableFields == [.status])
+        #expect(workflowOnly.canToggleCompletion)
+        edit = TaskEdit()
+        edit.isCompleted = .set(true)
+        let plan = try JiraWrite.edit(edit, current: record, site: site, priorities: [])
+        #expect(plan.transition?.id == "21")
+    }
+
+    @Test func duplicateDestinationsRequireExplicitChoiceAndRequiredScreensStopBeforeAPut() async throws {
+        let source = DemoJira.provider(transport: network)
+        let items = try await source.openTasks()
+        let original = try #require(items.first)
+        let first = try #require(DemoJira.Service.actions(done: false).values?.first)
+        let second = first.replacing("id", with: .string("22")).replacing("name", with: .string("Abbrechen"))
+        let choices = JiraTransition.available([first, second], expanded: true)
+        #expect(Set(choices.map(\.label)).count == 2)
+        #expect(throws: JiraFailure.multipleTransitions) { try JiraTransition.unique(choices) }
+        var record = try JiraRecord(DemoJira.Service.issue(), site: site)
+        record.transitions = choices
+        #expect(!record.item(site: site, priorities: []).canToggleCompletion)
+        var explicit = TaskEdit()
+        explicit.statusChanges[record.project.id] = choices[1].label
+        let plan = try JiraWrite.edit(explicit, current: record, site: site, priorities: [])
+        #expect(plan.transition?.id == "22")
+        let columns = [JiraBoard.Column(name: "Erledigt", statuses: ["2"])]
+        let fact = JiraBoard.fact(record, site: site, columns: columns, priorities: [], loaded: [])
+        #expect(fact.allowedColumnIDs == [])
+        let form = first.replacing("hasScreen", with: .bool(true))
+            .replacing("fields", with: .object(["resolution": .object(["required": .bool(true)])]))
+        try await network.respond("/transitions", .object(["transitions": .array([form])]))
+        var change = TaskEdit()
+        change.title = .set("Geänderter Titel")
+        change.isCompleted = .set(true)
+        await #expect(throws: TaskWriteError.failed(JiraFailure.transitionForm.message)) {
+            try await source.apply(change, to: original.id, expectedVersion: original.version)
+        }
+        let writes = await network.writes()
+        #expect(writes.isEmpty)
+    }
+
+    @Test func transitionWithRequiredDefaultStillWorksAndNeverChoosesAnUnavailableStep() throws {
+        let first = try #require(DemoJira.Service.actions(done: false).values?.first)
+        let action = first.replacing("hasScreen", with: .bool(true))
+            .replacing("fields", with: .object(["resolution": .object(["required": .bool(true), "hasDefaultValue": .bool(true)])]))
+        let disabled = first.replacing("id", with: .string("22")).replacing("isAvailable", with: .bool(false))
+        #expect(JiraTransition.available([action], expanded: false).first?.needsForm == true)
+        let expanded = JiraTransition.available([action, disabled], expanded: true)
+        #expect(try JiraTransition.unique(expanded).id == "21")
+        #expect(throws: JiraFailure.noTransition) { try JiraTransition.unique([]) }
+    }
+
+    @Test func requiredCreateFieldsAndNullEditsCannotBeSilentlyDropped() throws {
+        let required = JiraJSON.object(["required": .bool(true), "operations": .array([.string("set")]), "name": .string("Kunde")])
+        var fields = DemoJira.Service.metadata
+        fields["customfield_298"] = required
+        let meta = JiraFields(fields)
+        #expect(meta.unsupported == ["Kunde"])
+        let record = try JiraRecord(DemoJira.Service.issue(), site: site)
+        let type = JiraChoice(id: "1", name: "Aufgabe")
+        var draft = TaskDraft(title: "Bericht", containerID: record.project.id)
+        #expect(throws: JiraFailure.required(["Kunde"])) {
+            try JiraWrite.create(draft, project: record.project, type: type, meta: meta, account: DemoJira.account, priorities: [])
+        }
+        fields["customfield_298"] = required.replacing("hasDefaultValue", with: .bool(true))
+        #expect(try JiraWrite.create(draft, project: record.project, type: type, meta: JiraFields(fields),
+                                     account: DemoJira.account, priorities: [])["customfield_298"] == nil)
+        draft.due = DueDate(year: 2026, month: 12, day: 23, hour: 10, minute: 0)
+        #expect(throws: JiraFailure.invalidInput) {
+            try JiraWrite.create(draft, project: record.project, type: type, meta: meta, account: DemoJira.account, priorities: [])
+        }
+        #expect(throws: JiraFailure.required(["Kunde"])) { try meta.validate(["customfield_298": .null], creating: false) }
+    }
+
+    @Test func priorityRankNeverOverwritesAnAmbiguousNativePriority() throws {
+        let scale = (0..<8).map { JiraChoice(id: String($0), name: "Stufe \($0)") }
+        #expect(JiraRecord.rank("0", in: scale) == .p1)
+        #expect(JiraRecord.rank("7", in: scale) == .p5)
+        #expect(JiraRecord.rank("99", in: scale) == nil)
+        var current = try JiraRecord(DemoJira.Service.issue(), site: site)
+        current.fields = JiraFields(["priority": .object(["operations": .array([.string("set")])])])
+        var edit = TaskEdit()
+        edit.priority = .set(.p2)
+        #expect(throws: JiraFailure.invalidInput) { try JiraWrite.edit(edit, current: current, site: site, priorities: scale) }
+        edit.priorityID = .set("2")
+        let native = try JiraWrite.edit(edit, current: current, site: site, priorities: scale)
+        #expect(native.fields["priority"]?["id"].text == "2")
+    }
+
+    @Test func successfulEditAndFailedTransitionAreReportedAsPartialAndNeverReplayed() async throws {
+        let source = DemoJira.provider(transport: network)
+        let tasks = try await source.openTasks()
+        let task = try #require(tasks.first)
+        try await network.respond("/transitions", method: "POST", status: 403)
+        var edit = TaskEdit()
+        edit.title = .set("Gespeichert")
+        edit.isCompleted = .set(true)
+        await #expect(throws: TaskWriteError.failed(JiraFailure.partialWrite.message)) {
+            try await source.apply(edit, to: task.id, expectedVersion: task.version)
+        }
+        let readBack = try await source.task(id: task.id)
+        #expect(readBack?.title == "Gespeichert")
+        #expect(readBack?.isCompleted == false)
+        let writes = await network.writes()
+        #expect(writes.map(\.method) == ["PUT", "POST"])
+    }
+
+    @Test func timeoutDoesNotReplayCreatesOrComments() async throws {
+        let source = DemoJira.provider(transport: network)
+        let tasks = try await source.openTasks()
+        let task = try #require(tasks.first)
+        try await network.respond("/comment", method: "POST", status: 502)
+        await #expect(throws: TaskWriteError.failed(JiraFailure.unknownWrite.message)) {
+            try await source.comment(to: task.id, body: "Test", expectedVersion: task.version)
+        }
+        await network.fail("/issue", method: "POST")
+        var draft = TaskDraft(title: "Test", containerID: task.container.id)
+        draft.issueTypeID = "1"
+        await #expect(throws: TaskWriteError.failed(JiraFailure.unknownWrite.message)) { try await source.create(draft) }
+        let writes = await network.writes()
+        #expect(writes.count == 2)
+        #expect(writes.allSatisfy { $0.method == "POST" })
+    }
+}
+#endif

@@ -1,0 +1,140 @@
+#if DEBUG && targetEnvironment(simulator)
+import Foundation
+import SwiftData
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+@MainActor
+struct JiraAuthenticationTests {
+    private let network = JiraFixture()
+    private let store = JiraTestStore()
+    private let origin = "https://broker.example.invalid"
+    private var oauth: JiraOAuth { JiraOAuth(origin: origin, transport: network) }
+    private var rotated: JiraJSON {
+        .object(["access_token": .string("new-access"), "refresh_token": .string("new-refresh"), "expires_in": .integer(3600)])
+    }
+
+    private func credentials(expires: Date = .distantPast) -> JiraCredentials {
+        let token = JiraToken(access: "old-access", refresh: "old-refresh", expires: expires, issuer: oauth.base!)
+        return JiraCredentials(account: DemoJira.account, token: token)
+    }
+
+    @Test func loginUsesAPublicChallengeAndRejectsMismatchedOrAmbiguousCallbacks() throws {
+        for base in ["", "http://example.org", "https://user@example.org", "https://example.org/other",
+                     "https://example.org?a", "https://example.org#b", "https://example.org:8080"] {
+            #expect(JiraOAuth(origin: base, transport: network).base == nil)
+        }
+        let attempt = JiraAuthorization()
+        let url = attempt.url(base: try #require(oauth.base))
+        #expect(url.host() == "broker.example.invalid")
+        #expect(!url.absoluteString.contains(attempt.verifier))
+        #expect(url.absoluteString.contains("challenge="))
+        #expect(attempt.verifier != JiraAuthorization().verifier)
+        let ticket = String(repeating: "A", count: 43)
+        let valid = "tagwerk://jira/callback?state=\(attempt.state)&ticket=\(ticket)"
+        #expect(try attempt.ticket(from: URL(string: valid)!) == ticket)
+        for link in [
+            valid.replacingOccurrences(of: "tagwerk:", with: "https:"),
+            valid.replacingOccurrences(of: "//jira", with: "//github"),
+            valid.replacingOccurrences(of: "/callback", with: "/other"),
+            valid.replacingOccurrences(of: attempt.state, with: "wrong"),
+            valid + "&ticket=\(ticket)", valid + "#more", valid + "&error=denied"
+        ] {
+            #expect(throws: JiraFailure.denied) { try attempt.ticket(from: URL(string: link)!) }
+        }
+    }
+
+    @Test func loginSelectsOnlyAuthorizedCloudSitesAndUsesTheirGateway() async throws {
+        let attempt = JiraAuthorization()
+        let ticket = String(repeating: "T", count: 43)
+        let callback = try #require(URL(string: "tagwerk://jira/callback?state=\(attempt.state)&ticket=\(ticket)"))
+        try await network.respond("/exchange", rotated, method: "POST")
+        let token = try await oauth.exchange(attempt, callback: callback)
+        let resource = JiraJSON.object(["id": .string(DemoJira.site.id), "name": .string("Team"),
+                                        "url": .string(DemoJira.site.url.absoluteString), "scopes": .array([.string("read:jira-work")])])
+        try await network.respond("/accessible-resources", .array([
+            resource.replacing("scopes", with: .array([])), resource.replacing("id", with: .string("bad/id")),
+            resource.replacing("url", with: .string("http://insecure.example.invalid")), resource, resource
+        ]))
+        let sites = try await oauth.sites(using: token)
+        #expect(sites == [DemoJira.site])
+        try await network.respond("/myself", DemoJira.Service.person)
+        let account = try await oauth.identify(DemoJira.site, using: token)
+        #expect(account.account == DemoJira.account)
+        let calls = await network.recorded()
+        #expect(calls.last?.path == "/ex/jira/\(DemoJira.site.id)/rest/api/3/myself")
+        #expect(calls.count == 3)
+    }
+
+    @Test func onlyOneRefreshIsPersistedAcrossConcurrentQueries() async throws {
+        let session = JiraSession(credentials: credentials(), store: store, oauth: oauth)
+        try await network.respond("/refresh", rotated, method: "POST")
+        await network.pause("/refresh")
+        let first = Task { try await session.access() }
+        try await network.waitForPause()
+        let second = Task { try await session.access() }
+        await network.resume()
+        let a = try await first.value
+        let b = try await second.value
+        #expect(a == "new-access")
+        #expect(a == b)
+        #expect(store.saves == 1)
+        #expect(try store.load()?.token.refresh == "new-refresh")
+        let calls = await network.recorded()
+        #expect(calls.count == 1)
+        #expect(calls.first?.path == "/refresh")
+    }
+
+    @Test func disconnectDuringRotationNeverRestoresCredentials() async throws {
+        let session = JiraSession(credentials: credentials(), store: store, oauth: oauth)
+        try await network.respond("/refresh", rotated, method: "POST")
+        await network.pause("/refresh")
+        let refresh = Task { try await session.access() }
+        try await network.waitForPause()
+        session.invalidate()
+        await network.resume()
+        let result = try? await refresh.value
+        #expect(result == nil)
+        #expect(!session.active)
+        #expect(store.saves == 0)
+    }
+
+    @Test func keychainLockedAtLaunchPreservesTheExistingAccountAndTheGitHubSelection() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let settings = try AppSettings.current(in: container.mainContext)
+        settings.selectedProjectIDs = ["GH-Project"]
+        settings.jiraSelections = [DemoJira.account.namespace: []]
+        try store.save(credentials(expires: .distantFuture))
+        let connection = JiraConnection(settings: settings, store: store, transport: network, origin: origin)
+        store.lock(true)
+        #expect(connection.restore() == nil)
+        #expect(connection.retryUnlock)
+        #expect(connection.error == JiraFailure.keychain.message)
+        store.lock(false)
+        let source = try #require(connection.restore())
+        #expect(source.account == DemoJira.account)
+        #expect(source.selection == [])
+        store.lock(true)
+        #expect(connection.disconnect() == false)
+        #expect(connection.provider === source)
+        store.lock(false)
+        #expect(connection.disconnect())
+        #expect(try store.load() == nil)
+        #expect(!source.api.session.active)
+        #expect(settings.selectedProjectIDs == ["GH-Project"])
+        #expect(settings.jiraSelections[DemoJira.account.namespace] == [])
+    }
+
+    @Test func permissionAndRateLimitResponsesAreNeverMisreportedAsARevokedGrant() async throws {
+        let source = DemoJira.provider(transport: network)
+        try await network.respond("/mypermissions", status: 403)
+        await #expect(throws: JiraFailure.access) { try await source.api.permissions("42") }
+        try await network.respond("/issue/42", status: 429)
+        await #expect(throws: JiraFailure.rateLimit) { try await source.api.issue("42") }
+        #expect(source.api.session.active)
+        let calls = await network.recorded()
+        #expect(!calls.contains { $0.path.hasSuffix("/refresh") })
+    }
+}
+#endif

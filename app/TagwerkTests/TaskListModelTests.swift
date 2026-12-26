@@ -240,7 +240,7 @@ struct TaskListModelTests {
 
     @Test func availableFilters_withoutGitHub_hidesGitHub() {
         #expect(makeModel().availableFilters == [.all, .reminders, .local])
-        #expect(TaskFilter.allCases.map(\.title) == ["Alle", "Erinnerungen", "GitHub", "Lokal"])
+        #expect(TaskFilter.allCases.map(\.title) == ["Alle", "Erinnerungen", "Remote", "Lokal"])
     }
 
     @Test func reload_providerThrowsAccessDenied_marksNoAccessAndKeepsOthers() async {

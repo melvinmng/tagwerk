@@ -11087,6 +11087,16 @@
         }
       }
     },
+    "Bis zu 100 Vorgänge der verbundenen Instanz, einschließlich abgeschlossener und anderen Personen zugewiesener Vorgänge.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 100 issues from the connected site, including closed issues and issues assigned to other people."
+          }
+        }
+      }
+    },
     "Bis zum nächsten Tag ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
       "localizations": {
         "en": {
@@ -14998,6 +15008,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search is not available."
+          }
+        }
+      }
+    },
+    "Die Suche nach Jira-Projekten, Boards und Filtern bleibt auf dem Gerät. Eine Online-Suche startest du für jeden Dienst einzeln.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searches for Jira projects, boards and filters stay on this device. You can start an online search separately for each service."
           }
         }
       }
@@ -21353,6 +21373,16 @@
         }
       }
     },
+    "Geschlossene Vorgänge findest du in der Online-Suche des jeweiligen Dienstes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use each service’s online search to find closed issues."
+          }
+        }
+      }
+    },
     "Geschlossenes Buch": {
       "localizations": {
         "en": {
@@ -24067,12 +24097,32 @@
         }
       }
     },
+    "In Jira gelöst: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolved in Jira: %lld"
+          }
+        }
+      }
+    },
     "In Jira sind keine Projekte sichtbar.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "No projects are visible in Jira."
+          }
+        }
+      }
+    },
+    "In Jira suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Jira"
           }
         }
       }
@@ -24908,12 +24958,52 @@
         }
       }
     },
+    "Jira wird durchsucht …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searching Jira…"
+          }
+        }
+      }
+    },
+    "Jira wird geladen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading Jira…"
+          }
+        }
+      }
+    },
     "Jira wird verbunden …": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Connecting to Jira…"
+          }
+        }
+      }
+    },
+    "Jira · Online": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira · Online"
+          }
+        }
+      }
+    },
+    "Jira · Projekte, Boards und Filter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira · Projects, boards and filters"
           }
         }
       }
@@ -24954,6 +25044,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Jira workflow"
+          }
+        }
+      }
+    },
+    "Jira: Stand von %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira: As of %@"
           }
         }
       }
@@ -26482,6 +26582,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No further results on GitHub."
+          }
+        }
+      }
+    },
+    "Keine weiteren Treffer in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No more results in Jira."
           }
         }
       }

@@ -540,6 +540,10 @@ final class AppEnvironment {
             closedIssueCount: { [taskList] in
                 guard let gitHub = taskList.provider(for: .github) as? GitHubTaskProvider else { return nil }
                 return { interval in try await gitHub.closedIssueCount(in: interval) }
+            },
+            jiraClosedCount: { [taskList] in
+                guard let jira = taskList.provider(for: .jira) as? JiraTaskProvider else { return nil }
+                return { interval in try await jira.closedIssueDates(in: interval).count }
             })
         let routinesModel = self.routines
         self.advice = AdviceModel(
@@ -1253,6 +1257,7 @@ final class AppEnvironment {
             friends: Self.searchFriendsSource(store: friendsStore),
             settings: { SettingsSearchIndex.searchItems(for: $0) },
             githubTargets: githubTargets,
+            jira: { [weak taskList] in taskList?.provider(for: .jira) as? JiraTaskProvider },
             searchOnline: searchOnline)
         if settings.shoppingListID != nil {
             // A failed write leaves the item on the list; the model reads the rows again either way.
@@ -1509,6 +1514,10 @@ final class AppEnvironment {
         if let gitHub = taskList.provider(for: .github) as? GitHubTaskProvider {
             closedIssueDates = { interval in try await gitHub.closedIssueDates(in: interval) }
         }
+        var jiraClosedDates: (@MainActor (DateInterval) async throws -> [Date])?
+        if let source = taskList.provider(for: .jira) as? JiraTaskProvider {
+            jiraClosedDates = { interval in try await source.closedIssueDates(in: interval) }
+        }
         return WeekReviewModel(store: intake, health: health, settings: settings, budgets: budgets, calendar: capture.calendar,
                                now: { UITestMode.now() }, weights: capture.weights,
                                completedReminders: { [weak self] interval in
@@ -1523,7 +1532,7 @@ final class AppEnvironment {
                                    requestedTab = 0
                                },
                                // Closed GitHub issues of the week; `nil` while GitHub is not connected.
-                               closedIssueDates: closedIssueDates)
+                               closedIssueDates: closedIssueDates, jiraClosedDates: jiraClosedDates)
     }
 
     /// The guided weekly planning (#164): the weekly review moved to the reviewed week, plus the deadlines of the planned one.

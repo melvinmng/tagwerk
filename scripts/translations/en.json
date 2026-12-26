@@ -4900,5 +4900,16 @@
   "Zwischenspeicher (GitHub, Jira, Vorschläge der Planung)": "Cache (GitHub, Jira, planning suggestions)",
   "als Jira-Vorgang": "as Jira issue",
   "Übergeordnet": "Parent",
-  "Übergeordneter Vorgang": "Parent issue"
+  "Übergeordneter Vorgang": "Parent issue",
+  "Bis zu 100 Vorgänge der verbundenen Instanz, einschließlich abgeschlossener und anderen Personen zugewiesener Vorgänge.": "Up to 100 issues from the connected site, including closed issues and issues assigned to other people.",
+  "Die Suche nach Jira-Projekten, Boards und Filtern bleibt auf dem Gerät. Eine Online-Suche startest du für jeden Dienst einzeln.": "Searches for Jira projects, boards and filters stay on this device. You can start an online search separately for each service.",
+  "Geschlossene Vorgänge findest du in der Online-Suche des jeweiligen Dienstes.": "Use each service’s online search to find closed issues.",
+  "In Jira gelöst: %lld": "Resolved in Jira: %lld",
+  "In Jira suchen": "Search Jira",
+  "Jira wird durchsucht …": "Searching Jira…",
+  "Jira wird geladen …": "Loading Jira…",
+  "Jira · Online": "Jira · Online",
+  "Jira · Projekte, Boards und Filter": "Jira · Projects, boards and filters",
+  "Jira: Stand von %@": "Jira: As of %@",
+  "Keine weiteren Treffer in Jira.": "No more results in Jira."
 }
