@@ -7174,16 +7174,6 @@
         }
       }
     },
-    "Alle mir zugewiesenen Vorgänge": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All issues assigned to me"
-          }
-        }
-      }
-    },
     "Alle nacheinander": {
       "localizations": {
         "en": {
@@ -29329,6 +29319,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assigned to me"
+          }
+        }
+      }
+    },
+    "Mir zugewiesene Vorgänge aus allen Projekten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issues assigned to me across all projects"
           }
         }
       }

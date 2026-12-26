@@ -101,7 +101,7 @@ struct JiraSelectionView: View {
     var body: some View {
         List {
             Section {
-                Toggle("Alle mir zugewiesenen Vorgänge", isOn: $all)
+                Toggle("Mir zugewiesene Vorgänge aus allen Projekten", isOn: $all)
             } footer: {
                 Text("Ohne diese Option zählen die ausgewählten Projekte, Boards und Filter zusammen. Ein Vorgang erscheint nur einmal.")
             }
