@@ -114,7 +114,11 @@ struct JiraIsolationTests {
         #expect(first.load() == nil)
         #expect(first.board(project.key) == nil)
         #expect(!FileManager.default.fileExists(atPath: folder.path))
-        #expect(JiraCache(account: otherUser, directory: temp).board(project.key) == result)
+        for isolated in [otherUser, otherSite] {
+            let remaining = try #require(JiraCache(account: isolated, directory: temp).board(project.key))
+            #expect(remaining == storedBoard)
+            #expect(remaining.facts.allSatisfy { $0.assignees.isEmpty })
+        }
     }
 
     @Test(arguments: [403, 404])

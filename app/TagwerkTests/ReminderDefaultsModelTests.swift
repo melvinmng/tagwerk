@@ -111,14 +111,15 @@ struct ReminderDefaultsModelTests {
         #expect(model.rowSummary(for: .init(kind: .timeBlock, isAllDay: false), locale: german) == "Keine")
     }
 
-    @Test func changingOneList_keepsTheOtherTen() {
+    @Test func changingOneList_preservesAllOtherSlots() {
         let before = ReminderDefaultsModel(defaults: .legacy(leadTimeMinutes: 120))
         let model = ReminderDefaultsModel(defaults: .legacy(leadTimeMinutes: 120))
         let changed = ReminderDefaultsModel.Slot(kind: .deadline, isAllDay: false)
         model.list(changed).toggle(.before(amount: 1, unit: .weeks))
         #expect(model.list(changed).offsets != before.list(changed).offsets)
         let others = ReminderDefaultsModel.slots.filter { $0 != changed }
-        #expect(others.count == 10)
+        #expect(others.count == ReminderDefaultsModel.slots.count - 1)
+        #expect(others.filter { $0.kind == .jiraIssue }.count == 2)
         for slot in others { #expect(model.list(slot).offsets == before.list(slot).offsets) }
     }
 }
