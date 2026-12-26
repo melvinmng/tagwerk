@@ -1978,6 +1978,94 @@ struct PlanningModelTests {
         #expect(try #require(model.days.first).events.count == 2)
     }
 
+    @Test func heldEventShowsTheDestinationCalendarBeforeAnyWrite() async throws {
+        let held = timetableEvent("held", "Workshop", start: at(18, 15), minutes: 60, calendarID: "work")
+        let events = [
+            held, timetableEvent("source", "Source", start: at(18, 13)),
+            timetableEvent("next", "Next", start: at(19, 16)),
+            timetableEvent("later", "Later", start: at(21, 17)),
+            timetableEvent("previous", "Previous", start: at(17, 14)),
+        ]
+        calendarStore.storedEvents = events
+        let planner = await model()
+        await planner.loadNeighbours()
+        let drag = EventDayDrag(model: planner, entry: .event(held, nil), origin: today,
+                                original: 900..<960, startY: 210)
+
+        for (offset, day, expected) in [(1, 19, "next"), (3, 21, "later"), (-1, 17, "previous")] {
+            await drag.show(offset: offset)
+            let page = try #require(drag.page)
+            #expect(page.plan.day == PlanDay(year: 2026, month: 11, day: day))
+            #expect(planner.titleAnchor == page.plan.day)
+            #expect(page.plan.events.map(\.id) == [expected])
+            #expect(drag.targetRange == 900..<960)
+        }
+        drag.delta = 64
+        #expect(drag.targetRange == 960..<1020)
+        #expect(drag.displayEntry.calendarEvent?.start == at(17, 16))
+        #expect(drag.displayEntry.calendarEvent?.end == at(17, 17))
+        #expect(planner.days.first?.day == today)
+        #expect(calendarStore.storedEvents == events)
+        await drag.show(offset: 0)
+        #expect(drag.page == nil)
+        #expect(planner.titleAnchor == today)
+        await drag.show(offset: 2)
+        drag.cancel()
+        #expect(drag.page == nil)
+        #expect(planner.titlePreviewStep == nil)
+        #expect(calendarStore.storedEvents == events)
+        #expect(calendarStore.writes.isEmpty)
+    }
+
+    @Test func destinationScrollMovesTimeUnderTheFingerUntilRelease() async throws {
+        let held = timetableEvent("held", "Workshop", start: at(18, 15), minutes: 60, calendarID: "work")
+        calendarStore.storedEvents = [held]
+        let planner = await model()
+        let drag = EventDayDrag(model: planner, entry: .event(held, nil), origin: today,
+                                original: 900..<960, startY: 210)
+        let viewport = CGRect(x: 0, y: 120, width: 390, height: 500)
+        await drag.show(offset: 1)
+        drag.track(CGPoint(x: 210, y: 600), in: viewport)
+        #expect(drag.scroll(by: 64))
+        #expect(drag.targetRange == 960..<1020)
+        #expect(drag.dropY == 210)
+        drag.track(CGPoint(x: 210, y: 350), in: viewport)
+        #expect(!drag.scroll(by: 64))
+        drag.track(CGPoint(x: 210, y: 185), in: viewport)
+        #expect(drag.scroll(by: 128))
+        #expect(drag.targetRange == 840..<900)
+        #expect(drag.dropY == 210)
+        drag.release()
+        #expect(!drag.scroll(by: 64))
+        await drag.show(offset: -1)
+        #expect(drag.offset == 1)
+        #expect(calendarStore.writes.isEmpty)
+    }
+
+    @Test func dragUsesTheDestinationClockOnAShortDay() async throws {
+        let saturday = PlanDay(year: 2026, month: 3, day: 28)
+        let sunday = PlanDay(year: 2026, month: 3, day: 29)
+        let held = timetableEvent("held", "Workshop", start: saturday.date(wallMinutes: 90, calendar: calendar),
+                                  minutes: 45, calendarID: "work")
+        calendarStore.storedEvents = [held]
+        let planner = await model()
+        planner.anchor = saturday
+        await planner.reload()
+        let drag = EventDayDrag(model: planner, entry: .event(held, nil), origin: saturday, original: 90..<135, startY: 210)
+        await drag.show(offset: 1)
+        // On this Sunday the clock jumps from 01:59 to 03:00. Two rows down from 01:30 is 04:30.
+        drag.delta = 128
+        #expect(drag.targetRange == 210..<255)
+        let expected = sunday.date(wallMinutes: 270, calendar: calendar)
+        #expect(drag.displayEntry.calendarEvent?.start == expected)
+        await planner.moveAcrossDays(held, days: drag.offset, minutes: drag.minuteOffset, span: .thisEvent)
+        #expect(calendarStore.event(id: "held")?.start == expected)
+        #expect(calendarStore.event(id: "held")?.end == sunday.date(wallMinutes: 315, calendar: calendar))
+        #expect(calendarStore.writes == [.updateEvent])
+        #expect(planner.anchor == sunday)
+        #expect(planner.pendingOpeningDay == nil)
+    }
+
     @Test func crossDayMoveKeepsDurationAndChecksCopiesInTargetCalendar() async throws {
         let event = CalendarEvent(id: "s", externalID: nil, calendarID: "work", title: "Seminar",
                                   start: at(18, 23, 30), end: at(19, 1, 5), isAllDay: false,

@@ -150,6 +150,33 @@ final class DayGridDragUITests: UITestCase {
         XCTAssertFalse(entryLabels().contains { $0.hasPrefix("Seminar, ") })
     }
 
+    /// An existing series asks for a scope before any write. The destination must already be on screen
+    /// while the question is open. Cancelling restores the original day and occurrence.
+    func testDraggingARecurringEventLeftShowsTodayBeforeConfirmingAndRestoresTomorrowOnCancel() throws {
+        waitFor("Sprechstunde")
+        tapButton("Nächster Tag")
+        waitForDayCaption("Morgen")
+        waitUntilScreenIsStable()
+        let sport = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sport, 17:00–18:00")).firstMatch
+        guard revealInDayView(sport) else { return }
+        let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 10, dy: sport.frame.midY - 64))
+        sport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: edge, withVelocity: .fast, thenHoldForDuration: 0.7)
+
+        XCTAssertTrue(app.buttons["Nur diesen Termin"].waitForExistence(timeout: Self.timeout))
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde, 15:00–16:00")).firstMatch
+        XCTAssertTrue(today.exists, "The original day is still behind the series question")
+        let preview = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sport, 16:00–17:00")).firstMatch
+        XCTAssertTrue(preview.exists)
+        XCTAssertEqual(today.frame.maxY, preview.frame.minY, accuracy: 2)
+        try Self.exportLayout(app, screen: "Planen › Serientermin am Vortag")
+        tapButton("Abbrechen")
+        waitForDayCaption("Morgen")
+        XCTAssertTrue(sport.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(today.exists)
+        XCTAssertFalse(preview.exists)
+    }
+
     /// An entry of the grid that is already there is dragged down to the end of work. The grid does not scroll while an entry is held
     /// (scrolling is blocked), so the page is moved to the end of the grid first.
     func testBlockDraggedAfterWorkStaysInTheGrid() {
