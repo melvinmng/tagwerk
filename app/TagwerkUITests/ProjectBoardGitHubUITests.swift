@@ -3,11 +3,41 @@ import XCTest
 /// The cards of GitHub issues on the board of "Beispiel-Projekt" (#355, rule 16): what a tap opens, and what completing and reopening
 /// an issue does to the board. UI tests have no GitHub account, so the class starts the app with `-TagwerkUITestGitHubTasks`: a GitHub
 /// task source with invented issues in memory (`DemoGitHubIssues`, taken from the cards of the board) is registered in the task list,
-/// as it is for a connected account. The cards of the open issues of the user ("Sprachmodell wechseln" and three more) are tasks of
+/// as it is for a connected account. Open cards that are unassigned or assigned to the demo user are tasks of
 /// Tagwerk and open in the editor; the completed ones are read from the source by their node ID and open there too, where they can be
 /// reopened. No test taps the link "Auf GitHub öffnen", which would leave the app.
 final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     override var extraLaunchArguments: [String] { ["-TagwerkUITestGitHubTasks"] }
+
+    func testUnassignedTaskIsVisibleBeforeOpeningInboxAndPickingFilters() throws {
+        tab("Aufgaben")
+        let task = app.buttons[AccessibilityID.Tasks.row("Widget-Größen prüfen")].firstMatch
+        scrollTo(task)
+        XCTAssertTrue(task.label.contains("Unzugewiesen"))
+        try Self.exportLayout(app, screen: "GitHub › Unzugewiesene Aufgabe")
+        let entry = app.buttons["github.inbox"].firstMatch
+        for _ in 0..<10 where !entry.isHittable { dragPage(towardsTop: true) }
+        XCTAssertTrue(entry.isHittable)
+        entry.tap()
+        let row = app.buttons["github.inbox.issue.t10"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "GitHub › Posteingang")
+        for (filter, title) in [("project", "Beispiel-Projekt"), ("repository", "melvinmng/tagwerk-beispiel")] {
+            let picker = app.descendants(matching: .any)["github.inbox.\(filter)"].firstMatch
+            XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+            picker.tap()
+            let choice = app.buttons[title].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: Self.timeout))
+            choice.tap()
+            eventually("The issue must remain accessible under both filters") { row.isHittable }
+        }
+        try Self.exportLayout(app, screen: "GitHub › Posteingang gefiltert")
+        row.tap()
+        let claim = app.buttons["github.inbox.claim"].firstMatch
+        XCTAssertTrue(claim.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["github.inbox.assign.lea-m"].exists)
+        try Self.exportLayout(app, screen: "GitHub › Zuweisen")
+    }
 
     private func openInboxIssue() {
         tab("Aufgaben")
