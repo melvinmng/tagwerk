@@ -89,7 +89,7 @@ struct TaskRow: View {
             }
             .accessibilityLabel(TaskRowText.accessibilityLabel(item: item, isRecurring: isRecurring, now: now, calendar: calendar,
                                                                reminderMark: reminderMark, waiting: waiting?.spoken))
-            .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
+            .accessibilityAction(named: completionActionName, item.canToggleCompletion ? onComplete : onOpen)
             .waitingRowActions(waitingActions)
             .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
             .accessibilitySortPriority(1)
@@ -100,17 +100,23 @@ struct TaskRow: View {
         .accessibilityElement(children: .contain)
     }
 
+    private var completionActionName: Text {
+        if isReadOnly { return item.id.source == .jira ? Text("Nur lesbar, Jira offline") : Text("Nur lesbar, GitHub offline") }
+        if !item.canToggleCompletion { return Text("Jira-Workflow anzeigen") }
+        return Text("Erledigt")
+    }
+
     private var completionButton: some View {
-        Button(action: onComplete) {
+        Button(action: item.canToggleCompletion ? onComplete : onOpen) {
             if isSelecting {
-                Image(systemName: isReadOnly ? "icloud.slash" : "checkmark")
+                Image(systemName: isReadOnly ? "icloud.slash" : item.canToggleCompletion ? "checkmark" : "arrow.triangle.branch")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(isReadOnly ? Color.secondaryText : Color.accentColor)
                     .frame(minWidth: 32, minHeight: 32)
                     .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
                     .touchTargetLabel()
             } else {
-                Image(systemName: isReadOnly ? "circle.dashed" : "circle")
+                Image(systemName: isReadOnly ? "circle.dashed" : item.canToggleCompletion ? "circle" : "arrow.triangle.branch")
                     .font(.title3)
                     .foregroundStyle(.secondaryText)
                     .opacity(isReadOnly ? 0.45 : 1)
@@ -119,7 +125,7 @@ struct TaskRow: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .fixedSize()
-        .accessibilityLabel(isReadOnly ? Text("Nur lesbar, GitHub offline") : Text("„\(item.title)“ abhaken"))
+        .accessibilityLabel(isReadOnly || !item.canToggleCompletion ? completionActionName : Text("„\(item.title)“ abhaken"))
         .accessibilityIdentifier(AccessibilityID.Tasks.completion(item.title))
     }
 
@@ -139,7 +145,11 @@ struct TaskRow: View {
                 Circle()
                     .fill(Color(hex: item.container.colorHex) ?? .accentColor)
                     .frame(width: 7, height: 7)
-                WrappingTextLabel(text: item.container.name, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+                WrappingTextLabel(text: item.id.source == .github ? "GitHub · " + item.container.name : item.container.name,
+                                  style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+            }
+            if let status = item.statuses.first?.current, item.id.source == .jira {
+                Text(verbatim: status)
             }
             if item.isUnassignedGitHubIssue {
                 Label("Unzugewiesen", systemImage: "person.crop.circle.badge.questionmark")
@@ -187,14 +197,14 @@ struct TaskRow: View {
 
     /// "#42 " for GitHub issues, otherwise empty.
     private var issuePrefix: String {
+        if let key = item.jiraKey { return key + " " }
         guard item.id.source == .github, let number = item.url?.lastPathComponent, Int(number) != nil else { return "" }
         return "#\(number) "
     }
 
     /// GitHub issues show their number, as in "#42 Login-Fehler beheben".
     private var displayTitle: String {
-        guard item.id.source == .github, let number = item.url?.lastPathComponent, Int(number) != nil else { return item.title }
-        return "#\(number) \(item.title)"
+        issuePrefix + item.title
     }
 
     /// GitHub issues in work show the stage of their project (GH4c).
@@ -216,6 +226,7 @@ enum TaskRowText {
     static func accessibilityLabel(item: TaskItem, isRecurring: Bool, now: Date, calendar: Calendar,
                                    reminderMark: ReminderMark? = nil, waiting: String? = nil, locale: Locale = .current) -> String {
         var parts = [item.title]
+        if let key = item.jiraKey { parts += [key] + item.statuses.compactMap(\.current) }
         if let due = item.due {
             let dueText = DueText.text(due, now: now, calendar: calendar, locale: locale)
             parts.append(String(localized: "fällig \(dueText)"))

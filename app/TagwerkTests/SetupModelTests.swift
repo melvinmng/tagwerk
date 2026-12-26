@@ -23,6 +23,7 @@ struct SetupModelTests {
     /// German UI text says "Projekt", not "Project" (G1).
     @Test func githubExplanation_writesProjekt() {
         #expect(SetupStep.github.explanation.contains("GitHub-Projekten"))
+        #expect(SetupStep.github.explanation.contains("Jira Cloud"))
         #expect(!SetupStep.github.explanation.contains("Project"))
     }
 
@@ -151,7 +152,7 @@ struct SetupModelTests {
     }
 
     @Test func steps_haveGermanTitles() {
-        #expect(SetupStep.allCases.map(\.title) == ["Erinnerungen", "Kalender", "Plan-Kalender", "GitHub", "ChatGPT",
+        #expect(SetupStep.allCases.map(\.title) == ["Erinnerungen", "Kalender", "Plan-Kalender", "Remote", "ChatGPT",
                                                     "Benachrichtigungen"])
     }
 

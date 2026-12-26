@@ -7,6 +7,7 @@ struct ProjectProgressOverviewView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var filter = ProjectSourceFilter.all
+    @State private var service: TaskSource?
 
     private var store: ProjectProgressStore { environment.projectProgress }
     private var calendar: Calendar { environment.planning.calendar }
@@ -21,7 +22,10 @@ struct ProjectProgressOverviewView: View {
     }
 
     private var rows: [Row] {
-        store.catalog.references.filter { filter.includes($0.kind) }.map { reference in
+        store.catalog.references.filter {
+            filter.includes($0.kind) && (filter != .remote || !store.catalog.jiraConnected || !store.catalog.gitHubConnected ||
+                                        service == nil || service == $0.kind.taskSource)
+        }.map { reference in
             let state = store.state(of: reference)
             let summary = state.load.map {
                 ProjectProgress.summary(facts: $0.facts, period: .fourWeeks, now: now, calendar: calendar)
@@ -49,6 +53,13 @@ struct ProjectProgressOverviewView: View {
                         .accessibilityIdentifier(AccessibilityID.ProjectProgress.sourceFilter)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                    }
+                }
+                if filter == .remote, store.catalog.jiraConnected, store.catalog.gitHubConnected {
+                    Picker("Dienst", selection: $service) {
+                        Text("Beide Dienste").tag(TaskSource?.none)
+                        Text("GitHub").tag(Optional(TaskSource.github))
+                        Text("Jira").tag(Optional(TaskSource.jira))
                     }
                 }
                 if rows.contains(where: { $0.summary != nil }) { headerSection(rows) }
@@ -152,7 +163,7 @@ struct ProjectProgressOverviewView: View {
         let kinds = Set(rows.map(\.reference.kind))
         let truncated = rows.filter { $0.state.load?.isTruncated == true }.map(\.reference.title)
         Section {
-            if filter.includes(.gitHubProject) && !store.catalog.gitHubConnected {
+            if filter.includes(.gitHubProject) && !store.catalog.gitHubConnected && !store.catalog.jiraConnected {
                 note(ProjectProgressTexts.failureText(.notConnected))
             }
             if filter.includes(.remindersList) && !store.catalog.remindersAccess {
@@ -160,6 +171,9 @@ struct ProjectProgressOverviewView: View {
             }
             if kinds.contains(.remindersList) {
                 note(String(localized: "Gelöschte Erinnerungen fehlen im Verlauf, wiederkehrende zählen als eine offene Aufgabe."))
+            }
+            if kinds.contains(.jira) {
+                note(String(localized: "Bei Jira zählen alle sichtbaren Vorgänge der jeweiligen Auswahl."))
             }
             if kinds.contains(.gitHubProject) || kinds.contains(.gitHubRepository) {
                 note(String(localized: "Bei GitHub zählen alle Issues des Projekts, auch die anderer Personen."))
@@ -179,7 +193,7 @@ struct ProjectProgressOverviewView: View {
         ContentUnavailableView {
             Label("Noch keine Projekte", systemImage: "chart.line.uptrend.xyaxis")
         } description: {
-            Text("Verbinde GitHub oder erlaube Erinnerungen unter Einstellungen.")
+            Text("Verbinde GitHub oder Jira oder erlaube Erinnerungen unter Einstellungen.")
         } actions: {
             Button("Einstellungen öffnen") { environment.requestedTab = 2 }
         }

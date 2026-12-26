@@ -39,6 +39,24 @@ struct ImportantDeadlineTests {
         #expect(result.first?.day == PlanDay(year: 2026, month: 11, day: 25))
     }
 
+    @Test func deadlines_remoteEpicPreparationsDoNotCollideAcrossProvidersOrSites() {
+        let due = DueDate(year: 2026, month: 11, day: 25)
+        let parent = EpicInfo(id: "site:42", number: 42, title: "Plan", due: due, isEpic: true)
+        let other = EpicInfo(id: "other:42", number: 42, title: "Plan", due: due, isEpic: true)
+        let child = task("Jira", priority: nil, due: nil, epic: parent, source: .jira)
+        let items = [
+            task("GitHub", priority: nil, due: nil, epic: parent), child,
+            task("Jira 2", priority: nil, due: nil, epic: other, source: .jira),
+            TaskItem(id: TaskID(source: .jira, rawValue: "site:42"), title: "Plan", notes: nil,
+                     due: due, priority: nil, estimateMinutes: nil, isCompleted: false, container: child.container,
+                     url: nil, version: "1", editableFields: [], isEpic: true)
+        ]
+        let result = importantDeadlines(tasks: items, events: [], deadlineCalendarIDs: [], in: range, calendar: calendar)
+        #expect(result.count == 3)
+        #expect(Set(result.map(\.preparationKey)) == ["epic:site:42", "epic:jira:site:42", "epic:jira:other:42"])
+        #expect(result.first { $0.preparationKey == "epic:jira:site:42" }?.taskID?.source == .jira)
+    }
+
     @Test func deadlines_assignedEpicTaskAndParentAreOneEntry() {
         let epic = EpicInfo(id: "E_1", number: 1, title: "Phase 2", due: DueDate(year: 2026, month: 11, day: 25), isEpic: true)
         var epicTask = task("Phase 2", priority: .p2, due: DueDate(year: 2026, month: 11, day: 25), isEpic: true)

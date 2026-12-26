@@ -32,7 +32,8 @@ struct ActionCardDescriber {
         func string(_ key: String) -> String? { (args[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
         func text(_ key: String.LocalizationValue) -> String { Localized.string(key, in: language, bundle: .main) }
         let task = string("id").flatMap { id in planning.taskList.items.first { $0.id.key == id } }
-        let title = task?.title ?? string("title") ?? text("Änderung")
+        let plainTitle = task?.title ?? string("title") ?? text("Änderung")
+        let title = task?.jiraKey.map { "Jira · \($0) · \(plainTitle)" } ?? plainTitle
         func dayText(_ value: String?) -> String {
             guard let value, let day = AIPlanner.planDay(String(value.prefix(10))) else { return text("keine") }
             return day.startDate(in: planning.calendar)
@@ -40,6 +41,36 @@ struct ActionCardDescriber {
         }
         func duration(_ minutes: Int) -> String { CapacityText.duration(minutes) }
         switch call.name {
+        case "create_jira_issue":
+            let source = planning.taskList.provider(for: .jira) as? JiraTaskProvider
+            let project = source?.catalog.projects.first { $0.id == string("project_id") }
+            var parts = [text("Jira-Vorgang anlegen")]
+            if let site = source?.account.site.name { parts.append(site) }
+            if let project { parts.append(project.title) }
+            if let type = string("issue_type") { parts.append(type) }
+            if let parent = string("parent") { parts.append(text("Übergeordnet: \(parent)")) }
+            if let due = string("due") { parts.append(text("fällig \(dayText(due))")) }
+            if let priority = string("priority") { parts.append(text("Priorität: \(priority)")) }
+            if let minutes = args["minutes"] as? Int { parts.append(duration(minutes)) }
+            if let labels = args["labels"] as? [String], !labels.isEmpty {
+                parts.append(text("Labels: \(labels.joined(separator: ", "))"))
+            }
+            if let notes = string("notes") { parts.append(text("Notizen: „\(notes)“")) }
+            return AssistantModel.ActionCard(title: title, change: parts.joined(separator: " · "),
+                                              warning: project == nil ? text("Dieses Jira-Projekt ist nicht verfügbar.") : nil,
+                                              blocksConfirmation: project == nil)
+        case "transition_jira_issue":
+            let current = task?.statuses.first?.current ?? "–"
+            let step = string("transition") ?? "–"
+            return AssistantModel.ActionCard(title: title, change: text("Status: \(current) → \(step)"))
+        case "assign_jira_issue":
+            let name = string("name") ?? "–"
+            let count = task.map { planning.futureBlockCount(for: $0.id) } ?? 0
+            let warning = count == 0 ? text("Bei der Übergabe verlässt der Vorgang deine Aufgaben.")
+                : text("Bei der Übergabe werden \(count) zukünftige Zeitblöcke entfernt.")
+            let change = text("Zuweisen an \(name)")
+            return AssistantModel.ActionCard(title: title, change: spoken ? change + ". " + warning : change,
+                                              warning: spoken ? nil : warning, confirmTitle: text("Abgeben"), isDestructive: true)
         case "create_task" where string("source") == "github":
             var parts = [text("Issue anlegen")] + (showsIssueTarget ? issueTarget(args, text: text) : [])
             if let due = string("due") { parts.append(text("fällig \(dayText(due))")) }
@@ -55,6 +86,7 @@ struct ActionCardDescriber {
                 switch TaskSource(rawValue: source) {
                 case .local: parts.append(text("Lokal"))
                 case .reminders: parts.append(text("Erinnerungen"))
+                case .jira: parts.append(text("als Jira-Vorgang"))
                 case .github: parts.append(text("als GitHub-Issue"))
                 case nil: parts.append(source)
                 }

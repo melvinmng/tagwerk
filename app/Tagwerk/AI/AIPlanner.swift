@@ -645,7 +645,7 @@ final class AIPlanner {
         let estimates = planning.suggestionBatches.reduce(into: [String: Int]()) { $0.merge($1.estimates) { first, _ in first } }
         for suggestion in accepted {
             guard let minutes = estimates[suggestion.taskKey], let task = task(for: suggestion),
-                  task.estimateMinutes == nil, task.id.source != .github,
+                  task.estimateMinutes == nil, !task.id.source.isRemote,
                   let provider = planning.taskList.provider(for: task.id.source) else { continue }
             var edit = TaskEdit()
             edit.estimateMinutes = .set(minutes)

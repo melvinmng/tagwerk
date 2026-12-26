@@ -107,6 +107,7 @@ struct ReminderDefaultsKindPage: View {
         // Time blocks open the selection page directly (see the overview); this page is never shown for them.
         case .timeBlock: "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert."
         case .appleReminder: "Gilt für alle Apple Erinnerungen ohne eigene Erinnerungen."
+        case .jiraIssue: "Gilt für alle Jira-Vorgänge ohne eigene Erinnerungen."
         case .githubIssue: "Gilt für alle GitHub-Issues ohne eigene Erinnerungen."
         case .localTask: "Gilt für alle lokalen Aufgaben ohne eigene Erinnerungen."
         case .deadline: "Gilt für alle Deadline-Termine ohne eigene Erinnerungen."

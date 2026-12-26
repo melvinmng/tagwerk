@@ -17,7 +17,8 @@ final class WeekReviewModel {
     var reflection = WeekReflection()
     private(set) var isLoadingReflection = false
     /// Whether the GitHub issues closed in the shown week are part of "Erledigt" (D6): the local numbers show first.
-    private(set) var gitHub: GitHubClosed = .notConnected
+    private(set) var gitHub: RemoteClosed = .notConnected
+    private(set) var jira: RemoteClosed = .notConnected
     @ObservationIgnored private var loadedReflectionWeekStart: PlanDay?
     @ObservationIgnored private var reloadID = 0
     /// The weight figures of a week and the target weight that held then.
@@ -51,6 +52,7 @@ final class WeekReviewModel {
     @ObservationIgnored private let openPlanWeek: ((PlanDay) -> Void)?
     /// Closing moments of the issues assigned to the user that count as completed within an interval; `nil` while GitHub
     /// is not connected.
+    @ObservationIgnored private let jiraClosedDates: (@MainActor (DateInterval) async throws -> [Date])?
     @ObservationIgnored private let closedIssueDates: (@MainActor (DateInterval) async throws -> [Date])?
 
     init(store: IntakeStore, health: any HealthStoring, settings: AppSettings, budgets: DayBudgets? = nil,
@@ -58,7 +60,9 @@ final class WeekReviewModel {
          completedReminders: @escaping (DateInterval) async -> [Date],
          completedLocalTasks: @escaping (DateInterval) -> [Date],
          habits: HabitsModel? = nil, routineStore: RoutineStore? = nil, openPlanWeek: ((PlanDay) -> Void)? = nil,
-         closedIssueDates: (@MainActor (DateInterval) async throws -> [Date])? = nil) {
+         closedIssueDates: (@MainActor (DateInterval) async throws -> [Date])? = nil,
+         jiraClosedDates: (@MainActor (DateInterval) async throws -> [Date])? = nil) {
+        self.jiraClosedDates = jiraClosedDates
         self.closedIssueDates = closedIssueDates
         self.weights = weights
         self.habits = habits
@@ -212,25 +216,27 @@ final class WeekReviewModel {
                                                   calendar: calendar)
             loadedWeight = WeekWeight(weekStart: requested, figures: figures, targetKg: goalPlan.targetWeightKg)
         }
-        guard let closedIssueDates else {
-            gitHub = .notConnected
-            return
-        }
-        gitHub = .loading
-        do {
-            let closed = try await closedIssueDates(interval)
-            // The answer belongs to the week that was asked for; the week on screen may be another one by now.
-            guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
-            review = makeReview(completedDates: completed + closed)
-            gitHub = .counted(closed.count)
-        } catch {
-            guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
-            gitHub = .unavailable
+        gitHub = closedIssueDates == nil ? .notConnected : .loading
+        jira = jiraClosedDates == nil ? .notConnected : .loading
+        let sources = [(\WeekReviewModel.gitHub, closedIssueDates), (\WeekReviewModel.jira, jiraClosedDates)]
+        var all = completed
+        for (key, load) in sources {
+            guard let load else { continue }
+            do {
+                let closed = try await load(interval)
+                guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
+                all += closed
+                review = makeReview(completedDates: all)
+                self[keyPath: key] = .counted(closed.count)
+            } catch {
+                guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
+                self[keyPath: key] = .unavailable
+            }
         }
     }
 
     /// The footer under "Erledigt".
-    static func completedFooter(_ state: GitHubClosed) -> String {
+    static func completedFooter(_ state: RemoteClosed) -> String {
         switch state {
         case .notConnected: String(localized: "Erinnerungen und lokale Aufgaben")
         case .loading: String(localized: "Erinnerungen und lokale Aufgaben. GitHub wird geladen …")

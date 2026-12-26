@@ -130,6 +130,19 @@ check "uses the local signing team"       DEVELOPMENT_TEAM=ABCDE12345 "${BUILD_S
 check "uses the local bundle ID"          TAGWERK_BUNDLE_ID=org.example.tagwerk "${BUILD_SETTINGS[2]}"
 check "uses the local GitHub client ID"   GITHUB_CLIENT_ID=example-client "${BUILD_SETTINGS[3]}"
 
+check "Jira is optional in existing configurations" JIRA_OAUTH_ORIGIN= "${BUILD_SETTINGS[4]}"
+config="$HOME/Library/Application Support/Tagwerk/config"
+print -r -- 'JIRA_OAUTH_ORIGIN=https://login.example.org' >> "$config"
+source "${0:A:h}/../install-config.zsh" || exit 1
+check "only the public Jira origin is passed to the build" JIRA_OAUTH_ORIGIN=https://login.example.org "${BUILD_SETTINGS[4]}"
+for invalid in 'http://example.org' 'https://user@example.org' 'https://example.org/path' 'https://example.org:9000'; do
+  print -r -- "JIRA_OAUTH_ORIGIN=$invalid" >> "$config"
+  if (source "${0:A:h}/../install-config.zsh" 2>/dev/null); then
+    echo "An invalid Jira origin was accepted." >&2
+    exit 1
+  fi
+done
+
 # Use synthetic IORegistry snapshots, including the absent lock flag on an unlocked Mac.
 session_allowed() {
   local user_id="$1" on_console="$2" lock_flag="$3"

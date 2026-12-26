@@ -2,7 +2,9 @@ import Foundation
 
 /// Origin of a task.
 public enum TaskSource: String, Sendable, Hashable, Codable, CaseIterable {
-    case reminders, github, local
+    case reminders, github, jira, local
+
+    public var isRemote: Bool { self == .github || self == .jira }
 }
 
 /// Stable identity of a task across reloads: the source plus the source's own identifier.
@@ -40,7 +42,7 @@ public struct TaskContainer: Sendable, Hashable, Codable {
 
 /// Fields the editor can show and change. A source lists only the fields it supports.
 public enum TaskField: Sendable, Hashable, Codable {
-    case title, notes, due, priority, estimate, container, labels, recurrence, assignees, status
+    case title, notes, due, priority, estimate, container, labels, recurrence, assignees, status, parent
 }
 
 /// Status of a task in one sub-container (for GitHub: the Status field of one Project).
@@ -63,6 +65,21 @@ public struct SubContainerStatus: Hashable, Sendable {
     }
 }
 
+/// An independent board metric such as story points. Only time estimates feed the calendar.
+public struct BoardEstimate: Identifiable, Hashable, Codable, Sendable {
+    public let id: String
+    public let name: String
+    public var value: Double?
+    public var isWritable: Bool
+
+    public init(id: String, name: String, value: Double?, isWritable: Bool) {
+        self.id = id
+        self.name = name
+        self.value = value
+        self.isWritable = isWritable
+    }
+}
+
 /// Source-independent view of a task.
 public struct TaskItem: Identifiable, Sendable, Hashable {
     public let id: TaskID
@@ -71,6 +88,7 @@ public struct TaskItem: Identifiable, Sendable, Hashable {
     public var due: DueDate?
     public var priority: Priority?
     public var estimateMinutes: Int?
+    public var boardEstimates: [BoardEstimate] = []
     public var isCompleted: Bool
     public var container: TaskContainer
     public var url: URL?
@@ -99,6 +117,14 @@ public struct TaskItem: Identifiable, Sendable, Hashable {
     /// Direct open dependencies only. An empty list means no visible assignee.
     public var blockerLogins: [String]?
     public var openBlockerReferences: [String]?
+    /// A native priority can carry more information than the five planning ranks.
+    public var priorityID: String?
+    public var priorityName: String?
+    public var parentKey: String?
+    public var assigneeNames: [String: String] = [:]
+    public var canToggleCompletion = true
+
+    public var jiraKey: String? { id.source == .jira ? url?.lastPathComponent : nil }
 
     public init(
         id: TaskID, title: String, notes: String?, due: DueDate?, priority: Priority?,
@@ -137,6 +163,7 @@ public struct TaskDraft: Sendable, Hashable {
     public var due: DueDate?
     public var priority: Priority?
     public var estimateMinutes: Int?
+    public var boardEstimates: [BoardEstimate] = []
     /// Target container; `nil` lets the source pick its default.
     public var containerID: String?
     /// Secondary targets, such as the GitHub Projects of a new issue.
@@ -147,6 +174,12 @@ public struct TaskDraft: Sendable, Hashable {
     public var assignees: [String]?
     /// Initial stage in every target sub-container; `nil` lets the source choose its default.
     public var startStatus: String?
+    public var issueTypeID: String?
+    public var parentKey: String?
+    public var priorityID: String?
+    public var labels: [String] = []
+    /// Values requested by the source’s current creation form, keyed by field ID.
+    public var creationFields: [String: String] = [:]
 
     public init(title: String, notes: String? = nil, due: DueDate? = nil, priority: Priority? = nil,
                 estimateMinutes: Int? = nil, containerID: String? = nil, subContainerIDs: [String] = [],

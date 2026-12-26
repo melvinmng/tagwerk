@@ -6,7 +6,7 @@ import TagwerkCore
 /// a hit is a way to reach a task, not a place to rework it (review focus 8).
 enum SearchTaskMenu {
     enum Entry: Hashable, CaseIterable {
-        case open, showInTasks, showInPlan, planToday, planTomorrow, planOnDate, waitFor, editWaiting, startFocus, openOnGitHub, complete
+        case open, showInTasks, showInPlan, planToday, planTomorrow, planOnDate, waitFor, editWaiting, startFocus, openOnGitHub, openInJira, complete
     }
 
     /// - Parameters:
@@ -22,7 +22,8 @@ enum SearchTaskMenu {
         }
         if TaskContextMenu.showsFocusStart(for: item) { result.append(.startFocus) }
         if item.id.source == .github, item.url != nil { result.append(.openOnGitHub) }
-        if !isOffline { result.append(.complete) }
+        if item.id.source == .jira, item.url != nil { result.append(.openInJira) }
+        if !isOffline, item.canToggleCompletion { result.append(.complete) }
         return result
     }
 
@@ -48,7 +49,7 @@ struct SearchTaskMenuActions {
     var planOnDate: () -> Void
     var waiting: () -> Void
     var startFocus: () -> Void
-    var openOnGitHub: () -> Void
+    var openRemote: () -> Void
     var complete: () -> Void
 }
 
@@ -87,8 +88,11 @@ struct SearchTaskMenuContent: View {
             // The search sheet closes first, then the start sheet follows (no sheet over a sheet).
             Section { FocusStartButton(task: item, action: actions.startFocus) }
         }
+        if entries.contains(.openInJira) {
+            Button("In Jira öffnen", systemImage: "arrow.up.right.square") { actions.openRemote() }
+        }
         if entries.contains(.openOnGitHub) {
-            Button("Auf GitHub öffnen", systemImage: "arrow.up.right.square") { actions.openOnGitHub() }
+            Button("Auf GitHub öffnen", systemImage: "arrow.up.right.square") { actions.openRemote() }
         }
         if entries.contains(.complete) {
             Button("Erledigt", systemImage: "checkmark.circle") { actions.complete() }
@@ -122,6 +126,7 @@ struct SearchTaskAccessibilityActions: ViewModifier {
         case .waitFor: String(localized: "Warte auf")
         case .editWaiting: String(localized: "Vermerk bearbeiten")
         case .startFocus: isFocusRunning ? String(localized: "Fokus öffnen") : String(localized: "Fokus starten")
+        case .openInJira: String(localized: "In Jira öffnen")
         case .openOnGitHub: String(localized: "Auf GitHub öffnen")
         case .complete: String(localized: "Erledigt")
         }
@@ -136,7 +141,7 @@ struct SearchTaskAccessibilityActions: ViewModifier {
         case .planOnDate: actions.planOnDate()
         case .waitFor, .editWaiting: actions.waiting()
         case .startFocus: actions.startFocus()
-        case .openOnGitHub: actions.openOnGitHub()
+        case .openOnGitHub, .openInJira: actions.openRemote()
         case .complete: actions.complete()
         }
     }

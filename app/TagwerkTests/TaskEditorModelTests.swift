@@ -353,6 +353,13 @@ struct TaskEditorAssigneeTests {
         let released = makeModel()
         released.draft.assignees = []
         #expect(!released.handsOver)
+
+        var jira = makeTask("Ticket", source: .jira)
+        jira.assignees = ["octo"]
+        let jiraEditor = TaskEditorModel(item: jira, provider: FakeTaskProvider(source: .jira, tasks: [jira]), viewerLogin: "octo")
+        jiraEditor.draft.assignees = []
+        #expect(jiraEditor.handsOver)
+
         var free = issue
         free.assignees = []
         let delegated = makeModel(free)
@@ -396,6 +403,8 @@ struct TaskEditorAssigneeTests {
             .hasSuffix("1 geplanter Zeitblock wird gelöscht."))
         #expect(TaskEditorModel.handOverMessage(number: nil, futureBlocks: 0)
             == "Das Issue verschwindet aus Aufgaben und Planung.")
+        #expect(TaskEditorModel.handOverMessage(number: nil, futureBlocks: 0, leavesUnassigned: true)
+            .hasSuffix("Das Issue ist dann niemandem zugewiesen."))
     }
 
     @Test func assigneeCandidates_keepAssignedPeopleWhoAreNoLongerAssignable() {

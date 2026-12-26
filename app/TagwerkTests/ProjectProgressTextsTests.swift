@@ -22,8 +22,8 @@ struct ProjectProgressTextsTests {
 
     @Test func sourceFilter_includesTheKinds() {
         #expect(ProjectSourceFilter.all.includes(.local))
-        #expect(ProjectSourceFilter.gitHub.includes(.gitHubProject) && ProjectSourceFilter.gitHub.includes(.gitHubRepository))
-        #expect(!ProjectSourceFilter.gitHub.includes(.remindersList))
+        #expect(ProjectSourceFilter.remote.includes(.gitHubProject) && ProjectSourceFilter.remote.includes(.gitHubRepository))
+        #expect(!ProjectSourceFilter.remote.includes(.remindersList))
         #expect(ProjectSourceFilter.reminders.includes(.remindersList) && !ProjectSourceFilter.reminders.includes(.local))
         #expect(ProjectSourceFilter.local.includes(.local) && !ProjectSourceFilter.local.includes(.gitHubProject))
     }
@@ -113,9 +113,10 @@ struct ProjectProgressTextsTests {
 
     @Test func statusHistoryNote_saysWhatTheLogCoversAndSince() {
         let none = ProjectProgressTexts.statusHistoryNote(since: nil)
-        #expect(none.contains("noch keine Einträge") && none.contains("GitHub und Erinnerungen"))
+        #expect(none.contains("noch keine Einträge") && none.contains("Änderungen außerhalb dieser App"))
         let since = ProjectProgressTexts.statusHistoryNote(since: now)
         #expect(since.contains("in Tagwerk auf diesem Gerät") && since.contains("seit"))
         #expect(since.contains(now.formatted(date: .abbreviated, time: .omitted)))
+        #expect(since.contains("Änderungen außerhalb dieser App werden nicht importiert."))
     }
 }

@@ -8,6 +8,7 @@ public struct ProjectProgressReference: Hashable, Codable, Sendable, Identifiabl
     public enum Kind: String, Hashable, Codable, Sendable, CaseIterable {
         case gitHubProject
         case gitHubRepository
+        case jira
         case remindersList
         case local
     }
@@ -42,6 +43,7 @@ extension ProjectProgressReference {
     public static func keys(of item: TaskItem) -> [String] {
         var keys: [String] = []
         switch item.id.source {
+        case .jira: return ([item.container] + item.subContainers).map { "\(Kind.jira.rawValue):\($0.id)" }
         case .github: keys.append("\(Kind.gitHubRepository.rawValue):\(item.container.id)")
         case .reminders: keys.append("\(Kind.remindersList.rawValue):\(item.container.id)")
         case .local: keys.append("\(Kind.local.rawValue):\(localID)")

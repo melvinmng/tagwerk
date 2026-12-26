@@ -65,7 +65,7 @@ public enum TaskActivityRules {
             guard let previous = before.statuses.first(where: { $0.subContainerID == status.subContainerID }),
                   previous.current != status.current else { continue }
             entries.append(entry(.statusChanged, from: previous.current, to: status.current,
-                                 keys: ["\(ProjectProgressReference.Kind.gitHubProject.rawValue):\(status.subContainerID)"]))
+                                 keys: after.id.source == .jira ? projectKeys : ["\(ProjectProgressReference.Kind.gitHubProject.rawValue):\(status.subContainerID)"]))
         }
         if before.due != after.due {
             entries.append(entry(.rescheduled, from: before.due.map(dueText), to: after.due.map(dueText)))

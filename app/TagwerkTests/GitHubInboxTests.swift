@@ -25,8 +25,10 @@ struct GitHubInboxTests {
         completed.isCompleted = true
         var local = makeTask("Test", source: .local)
         local.assignees = []
+        var jira = makeTask("Ticket", source: .jira)
+        jira.assignees = []
         let web = issue(4, repository: "team/web", projects: ["Website"])
-        let issues = [web, shared, issue(6, assignees: ["me"]), completed, local, issue(7, assignees: nil), doneInWebsite]
+        let issues = [web, shared, issue(6, assignees: ["me"]), completed, local, jira, issue(7, assignees: nil), doneInWebsite]
         let inbox = GitHubInbox(issues: issues)
         #expect(inbox.projects.map(\.id) == ["App", "Website"])
         #expect(inbox.repositories == ["team/app", "team/web"])

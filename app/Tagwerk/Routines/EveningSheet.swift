@@ -53,7 +53,8 @@ struct EveningSheet: View {
                     Text("Heute")
                         .foregroundStyle(.secondaryText)
                 } footer: {
-                    WrappingTextLabel(text: RoutinesModel.reviewFooter(review?.gitHub ?? .notConnected, isToday: day == model.today),
+                    let local = RoutinesModel.reviewFooter(review?.gitHub ?? .notConnected, isToday: day == model.today)
+                    WrappingTextLabel(text: (review?.jira ?? .notConnected).addingJira(to: local),
                                       style: .footnote, color: UIColor(Color.secondaryText))
                 }
 
@@ -164,7 +165,7 @@ struct EveningSheet: View {
                 // The local numbers show at once; the closed GitHub issues follow when GitHub answered.
                 let local = await model.dayReview(day)
                 review = local
-                review = await model.addingClosedIssues(to: local, day: day)
+                review = await model.addingClosedIssues(to: local, day: day) { review = $0 }
             }
             .noteFieldSheets(model: note, session: noteSession)
             .sheet(item: $journalSheet) { target in NoteEditorSheet(noteID: target.id) }
@@ -245,7 +246,7 @@ struct EveningSheet: View {
                 Button("Erledigt", systemImage: "checkmark.circle") {
                     resolve(task.id) { await model.taskList.complete(task.id); await model.planning.reload() }
                 }
-                .disabled(task.id.source == .github)
+                .disabled(task.id.source.isRemote)
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3).minimumTapTarget().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }

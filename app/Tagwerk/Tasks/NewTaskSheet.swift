@@ -2,7 +2,7 @@ import GitHubKit
 import SwiftUI
 import TagwerkCore
 
-/// Creates a local task, reminder or GitHub issue.
+/// Creates a task in the selected source.
 struct NewTaskSheet: View {
     let model: TaskListModel
     /// Called after the task was created (the thoughts note counts it as derived).
@@ -36,7 +36,7 @@ struct NewTaskSheet: View {
         _dueDate = State(initialValue: dueFields.date)
         _hasTime = State(initialValue: dueFields.hasTime)
         let available = Set(Self.availableTargets(in: model))
-        var initialTarget = model.filter.creationTarget(available: available)
+        var initialTarget = model.creationTarget(available: available)
         // A project decides the source, also when the source is not among the available ones (a UI test without GitHub account).
         if let destination { initialTarget = destination.source }
         _target = State(initialValue: initialTarget)
@@ -51,6 +51,8 @@ struct NewTaskSheet: View {
     @State private var hasTime = false
     @State private var dueDate = Date()
     @State private var priority: Priority?
+    @State private var jiraForm = JiraCreationModel()
+    private var jira: JiraTaskProvider? { model.provider(for: .jira) as? JiraTaskProvider }
     @State private var listID: String?
     @State private var reminderLists: [TaskContainer] = []
     @State private var catalog: GitHubCatalog?
@@ -74,6 +76,9 @@ struct NewTaskSheet: View {
     /// Set when the task was created but its reminders could not be written: the sheet then only offers to close.
     @State private var remindersError: String?
     @State private var saveError: String?
+    @State private var jiraCreated = false
+    @State private var jiraUnconfirmed = false
+    @State private var jiraChecked = false
     @State private var isSaving = false
 
     private var gitHub: GitHubTaskProvider? { model.provider(for: .github) as? GitHubTaskProvider }
@@ -95,7 +100,7 @@ struct NewTaskSheet: View {
 
     /// Sources a task can be created in right now (registered and loaded; Local always).
     static func availableTargets(in model: TaskListModel) -> [TaskSource] {
-        [.local, .reminders, .github].filter { source in
+        [.local, .reminders, .github, .jira].filter { source in
             guard model.provider(for: source) != nil, let state = model.sourceStates[source] else {
                 return source == .local
             }
@@ -105,6 +110,13 @@ struct NewTaskSheet: View {
 
     private var canSave: Bool {
         guard !isSaving, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        if target == .jira {
+            guard !jiraCreated, !jiraUnconfirmed || jiraChecked else { return false }
+            return jira != nil && jiraForm.ready && (notes.isEmpty || jiraForm.fields?.permits("description") == true)
+                && (!hasDue || jiraForm.fields?.permits("duedate") == true)
+                && (hasDue || jiraForm.fields?.requiredWithoutDefault.contains("duedate") != true)
+                && (!notes.isEmpty || jiraForm.fields?.requiredWithoutDefault.contains("description") != true)
+        }
         // A GitHub issue needs a repository; a project is optional (#153).
         return target != .github || repository != nil
     }
@@ -136,6 +148,9 @@ struct NewTaskSheet: View {
                 } else if let saveError {
                     Section {
                         Label(saveError, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
+                        if target == .jira && jiraUnconfirmed {
+                            Toggle("Ich habe in Jira geprüft, dass der Vorgang noch fehlt.", isOn: $jiraChecked)
+                        }
                     }
                 }
                 if targets.count > 1 {
@@ -154,7 +169,7 @@ struct NewTaskSheet: View {
                     } else {
                         TextField(form: "Titel", text: $title)
                     }
-                    if target != .github {
+                    if !target.isRemote || (target == .jira && (jiraForm.fields?.permits("description") == true || !notes.isEmpty)) {
                         TextField(form: "Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
                     }
                 }
@@ -228,6 +243,15 @@ struct NewTaskSheet: View {
                     }
                 }
 
+                if target == .jira, let jira {
+                    JiraCreationFields(source: jira, destination: destination, form: jiraForm)
+                    if let meta = jiraForm.fields,
+                       (!notes.isEmpty && !meta.permits("description")) || (hasDue && !meta.permits("duedate")) {
+                        Text("Dieses Projekt erlaubt die Notiz oder Fälligkeit nicht. Entferne den Wert oder wähle ein anderes Projekt.")
+                            .foregroundStyle(.secondaryText)
+                    }
+                }
+
                 if target == .reminders, !reminderLists.isEmpty {
                     FormChoiceRow(title: "Liste", selection: $listID, options: [nil] + reminderLists.map { Optional($0.id) }) { id in
                         reminderLists.first { $0.id == id }?.name ?? String(localized: "Standard")
@@ -235,16 +259,18 @@ struct NewTaskSheet: View {
                 }
 
                 Section {
-                    Toggle("Fällig", isOn: $hasDue.animation())
+                    if target != .jira || jiraForm.fields?.permits("duedate") == true || hasDue {
+                        Toggle("Fällig", isOn: $hasDue.animation())
+                    }
                     if hasDue {
-                        if target != .github { Toggle("Uhrzeit", isOn: $hasTime) }
-                        FormDateTimePicker(title: "Datum", selection: $dueDate, includesTime: hasTime)
+                        if !target.isRemote { Toggle("Uhrzeit", isOn: $hasTime) }
+                        FormDateTimePicker(title: "Datum", selection: $dueDate, includesTime: hasTime && !target.isRemote)
                             .environment(\.calendar, model.calendar)
                             .environment(\.timeZone, model.calendar.timeZone)
                     }
                     if hasDue, let reminders { remindersRow(reminders) }
                     recurrenceRow
-                    PriorityPicker(priority: $priority, choices: TaskEditorModel.priorityChoices(for: target))
+                    if target != .jira { PriorityPicker(priority: $priority, choices: TaskEditorModel.priorityChoices(for: target)) }
                 } footer: {
                     if target == .reminders, recurrence != nil {
                         Text("Wird als Regel in Erinnerungen gespeichert und ist dort ebenfalls sichtbar.")
@@ -263,6 +289,7 @@ struct NewTaskSheet: View {
                     }
                 }
             }
+            .disabled(isSaving || jiraCreated)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Neue Aufgabe")
             .navigationBarTitleDisplayMode(.inline)
@@ -271,7 +298,7 @@ struct NewTaskSheet: View {
                     SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if remindersError != nil {
+                    if remindersError != nil || jiraCreated {
                         SheetToolbarButton(.done) { dismiss() }
                     } else {
                         SheetToolbarButton(.add) { Task { await save() } }
@@ -293,7 +320,7 @@ struct NewTaskSheet: View {
             }
             .task {
                 if reminders == nil {
-                    reminders = NewTaskReminders(defaults: environment.settings.reminderDefaults, source: target, hasTime: hasTime && target != .github)
+                    reminders = NewTaskReminders(defaults: environment.settings.reminderDefaults, source: target, hasTime: hasTime && !target.isRemote)
                 }
             }
             .onChange(of: hasTime) { _, _ in configureReminders() }
@@ -310,13 +337,13 @@ struct NewTaskSheet: View {
     }
 
     private func save() async {
-        guard !isSaving else { return }
+        guard canSave else { return }
         isSaving = true
         saveError = nil
-        let draft = TaskDraft(
+        var draft = TaskDraft(
             title: title.trimmingCharacters(in: .whitespaces),
             notes: notes.isEmpty ? nil : notes,
-            due: hasDue ? DueDate(date: dueDate, includeTime: hasTime && target != .github, calendar: model.calendar) : nil,
+            due: hasDue ? DueDate(date: dueDate, includeTime: hasTime && !target.isRemote, calendar: model.calendar) : nil,
             priority: priority,
             containerID: target == .reminders ? listID : target == .github ? repository : nil,
             subContainerIDs: target == .github ? selectedProjects.map(\.id) : [],
@@ -326,9 +353,21 @@ struct NewTaskSheet: View {
             assignees: target == .github ? AssigneeSelection.draftAssignees(selected: selectedAssignees, chosen: assigneesChosen) : nil,
             startStatus: target == .github && !projectIDs.isEmpty ? startStatus : nil
         )
-        guard let created = await model.create(draft, in: target) else {
+        if target == .jira { jiraForm.configure(&draft) }
+        let destination = target
+        let created = await model.create(draft, in: destination, onFailure: { error in
+            guard destination == .jira else { return }
+            if case JiraFailure.created = error { jiraCreated = true }
+            if case JiraFailure.unknownWrite = error {
+                jiraUnconfirmed = true
+                jiraChecked = false
+            }
+        })
+        guard let created else {
             isSaving = false
             saveError = model.lastError
+            if jiraCreated { onCreated?() }
+            if destination == .jira, jiraCreated || jiraUnconfirmed { await model.reload(only: [.jira]) }
             return
         }
         onCreated?()
@@ -349,13 +388,13 @@ struct NewTaskSheet: View {
     /// The reminders follow the source and the time of day of the new task.
     private func configureReminders(source: TaskSource? = nil) {
         let source = source ?? target
-        reminders?.configure(source: source, hasTime: hasTime && source != .github)
+        reminders?.configure(source: source, hasTime: hasTime && !source.isRemote)
     }
 
     /// What the hint "kommt 07:00" needs. An own list for the Reminders app becomes alarms there, which quiet hours do not hold back.
     private func quietContext(_ reminders: NewTaskReminders) -> (anchor: Date, quietHours: QuietHours?)? {
         if target == .reminders, !reminders.list.isUsingDefault { return nil }
-        let due = DueDate(date: dueDate, includeTime: hasTime && target != .github, calendar: model.calendar)
+        let due = DueDate(date: dueDate, includeTime: hasTime && !target.isRemote, calendar: model.calendar)
         return (due.startDate(in: model.calendar), environment.settings.quietHours)
     }
 
@@ -426,7 +465,8 @@ extension NewTaskSheet {
         switch source {
         case .local: String(localized: "Lokal")
         case .reminders: String(localized: "Erinnerung")
-        case .github: String(localized: "GitHub-Issue")
+        case .github: targets.count > 3 ? "GitHub" : String(localized: "GitHub-Issue")
+        case .jira: targets.count > 3 ? "Jira" : String(localized: "Jira-Vorgang")
         }
     }
 

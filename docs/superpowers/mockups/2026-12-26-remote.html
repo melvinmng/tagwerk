@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote · Tagwerk</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --ink: var(--foreground, light-dark(#16171a, #f8f8fc));
+  --quiet: color-mix(in srgb, var(--ink) 74%, var(--group));
+  --paper: var(--card, light-dark(#fff, #202126));
+  --group: var(--secondary, light-dark(#f2f2f7, #101114));
+  --line: var(--border, light-dark(#dadddf, #41444a));
+  --tint: var(--info, light-dark(#005db9, #74bcff));
+  --corners: var(--radius, 16px);
+  --selected: color-mix(in srgb, var(--tint) 9%, var(--paper));
+}
+* { box-sizing: border-box }
+body { margin: 0 auto; max-width: 860px; color: var(--ink); font: 15px/1.35 var(--font-sans,-apple-system,BlinkMacSystemFont,system-ui,sans-serif) }
+[hidden] { display: none !important }
+button,select { color: inherit; font: inherit; cursor: pointer; border: 0; background: transparent }
+button:focus-visible,select:focus-visible { outline: 2px solid var(--tint); outline-offset: -3px }
+header,nav,.line,.adjust,.pair,.label,.service { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.adjust { flex-wrap: wrap; margin-bottom: 12px; font-size: 13px }
+.adjust label { color: var(--quiet) }
+.adjust select { font-weight: 550; color: var(--ink); padding: 8px 0 }
+nav { border-radius: 10px; padding: 3px; background: color-mix(in srgb,var(--quiet) 13%,transparent); gap: 2px; font-size: 13px }
+nav button,nav span { padding: 7px 10px; font-weight: 500; border-radius: 8px }
+[aria-pressed=true],nav .active { background: var(--paper); box-shadow: 0 1px 3px #0001; font-weight: 650 }
+main { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: stretch }
+article { background: var(--group); border: 1px solid var(--line); border-radius: var(--corners); padding: 16px }
+h1 { margin: 4px 0 0; letter-spacing: -.8px; font-size: 28px }
+h2 { font-size: 16px; margin: 6px auto; font-weight: 650; letter-spacing: -.25px }
+h3 { font-size: 13px; font-weight: 520; color: var(--quiet); margin: 17px 9px 5px }
+small { color: var(--quiet); display: block; font-size: 12px; margin-top: 4px; line-height: 1.4 }
+section,.service { margin-top: 8px; overflow: hidden; background: var(--paper); border-radius: 14px }
+header { min-height: 42px; margin-bottom: 8px }
+header span { color: var(--tint); font-size: 14px }
+header .plus { font-size: 27px }
+.filters { margin: 8px 0 12px; gap: 0; font-size: 12px }
+.filters span { padding: 6px 5px; text-align: center; flex: 1 }
+.service,.line { padding: 11px 12px; min-height: 44px }
+.service select { color: var(--tint); font-weight: 520; max-width: 70% }
+.line + .line, .task + .task { border-top: 1px solid var(--line) }
+.line span:last-child:not(:only-child) { text-align: right; color: var(--quiet); max-width: 62%; overflow-wrap: anywhere }
+.task { width: 100%; text-align: left; padding: 13px 10px 13px 13px; display: grid; grid-template-columns: 19px 1fr auto; gap: 10px; align-items: center }
+.task:hover,.task[aria-current=true] { background: var(--selected) }
+.task::before { content: ""; height: 16px; width: 16px; border: 1.6px solid var(--quiet); border-radius: 50%; align-self: start; margin-top: 2px }
+.task::after { content: "›"; font: 22px/1 system-ui; color: var(--quiet) }
+.task[aria-current=true]::after,strong { color: var(--tint) }
+strong { font-weight: 530 }
+.task b { font-size: 14px; font-weight: 590 }
+.foot { margin: 8px 10px 0; line-height: 1.45; color: var(--quiet); font-size: 12px }
+.pair { min-height: 22px; margin: 0; flex-wrap: wrap; font-size: 12px }
+.pair button { padding: 6px 8px; flex:1; color: var(--quiet) }
+.pair button[aria-pressed=true] { color: var(--ink) }
+.pill { display:inline-block; width:36px; height:22px; border-radius:20px; padding:2px; background:color-mix(in srgb,var(--quiet) 22%,transparent) }
+.pill::before { content:""; display:block; border-radius:50%; width:18px; height:18px; background:var(--paper); box-shadow:0 1px 2px #0002 }
+.warn { color: var(--destructive,light-dark(#a11a28,#ff9191)) }
+@media(max-width: 624px) {
+  main { grid-template-columns: 1fr }
+  .adjust { gap:3px; align-items: stretch }
+  .adjust nav { flex: 1; min-width: min(290px,100%) }
+  .adjust nav button { flex:1; padding-inline: 5px }
+  header { min-height:30px }
+  .filters { font-size: 11px }
+}
+</style>
+</head>
+<body>
+<div class="adjust">
+  <label>Beispieldaten · verbunden
+    <select id="accounts" aria-label="Verbundene Dienste">
+      <option value="both">GitHub und Jira</option>
+      <option value="github">Nur GitHub</option>
+      <option value="jira">Nur Jira</option>
+    </select>
+  </label>
+  <nav aria-label="Ansicht im Entwurf">
+    <button data-view="edit" aria-pressed="true">Aufgabe</button>
+    <button data-view="board" aria-pressed="false">Board</button>
+    <button data-view="sources" aria-pressed="false">Quellen</button>
+  </nav>
+</div>
+<main>
+  <article>
+    <header><h1>Aufgaben</h1><span class="plus">＋</span></header>
+    <nav class="filters" aria-label="Quellenfilter"><span>Alle</span><span>Erinnerungen</span><span class="active">Remote</span><span>Lokal</span></nav>
+    <label class="service">Dienst
+      <select id="service" aria-label="Aufgaben nach Dienst filtern">
+        <option value="both">Beide Dienste</option>
+        <option value="github">GitHub</option>
+        <option value="jira">Jira</option>
+      </select>
+    </label>
+    <section><div class="line"><b>Projektfortschritt</b><span>›</span></div></section>
+    <h3>Heute</h3>
+    <section id="today"></section>
+    <h3>Morgen</h3>
+    <section id="tomorrow"></section>
+    <p class="foot">Wähle eine Aufgabe, um ihre Felder oder ihr Board zu sehen.</p>
+  </article>
+  <article id="detail" aria-live="polite"></article>
+</main>
+<script>
+const data = [
+  { key: '#42', name: 'Kalender prüfen', source: 'github', status: 'In progress', project: 'mobile/app', priority: 'P2', day: 'Heute' },
+  { key: 'APP-42', name: 'Freigabe prüfen', source: 'jira', status: 'In Arbeit', project: 'App', priority: 'Hoch', day: 'Heute' },
+  { key: 'APP-57', name: 'Abnahme vorbereiten', source: 'jira', status: 'Offen', project: 'App', priority: 'Normal', day: 'Morgen' },
+  { key: '#51', name: 'Hinweise ergänzen', source: 'github', status: 'Ready', project: 'mobile/app', priority: 'P3', day: 'Morgen' }
+]
+const accounts = document.querySelector('#accounts')
+const service = document.querySelector('#service')
+const detail = document.querySelector('#detail')
+let selected = data[1], view = 'edit'
+const label = item => item.source === 'jira' ? 'Jira' : 'GitHub'
+const line = (left,right = '') => '<div class="line">' + left + (right ? '<span>' + right + '</span>' : '') + '</div>'
+const group = (name,rows) => (name ? '<h3>' + name + '</h3>' : '') + '<section>' + rows.join('') + '</section>'
+const header = title => '<header><h2>' + title + '</h2></header>'
+function editor(item) {
+  const jira = item.source === 'jira'
+  return '<header><span>Abbrechen</span><h2>Aufgabe</h2><span>Sichern</span></header>' +
+    group(label(item) + ' · ' + item.key, [
+      line('<b>' + item.name + '</b>'),
+      line(jira ? 'Projekt' : 'Repository', item.project),
+      jira ? line('Vorgangstyp','Aufgabe') : line('Erledigt','<i class="pill"></i>'),
+      line('Zugewiesen an','Alex'),
+      line('Priorität',item.priority + ' ⌄')
+    ]) +
+    group('', [line('Fällig',item.day), line('Geschätzt','0,75 h')]) +
+    group(jira ? 'Workflow' : 'Projekt', [line('Status',item.status + ' ⌄')]) +
+    (jira ? '<p class="foot">Weitere Angaben in Jira erforderlich für „Abgelehnt“.</p>' : '') +
+    group('', [line('<strong>' + (jira ? 'In Jira öffnen ↗' : 'Auf GitHub öffnen ↗') + '</strong>')]) +
+    (jira ? '' : group('',[line('<span class="warn">Als nicht geplant schließen</span>')]))
+}
+function board(item) {
+  const jira = item.source === 'jira'
+  return header('Board') + '<div class="pair">' + label(item) + ' · ' + item.project + '</div>' +
+    '<nav class="filters"><span class="active">' + item.status + '</span><span>Review</span><span>' +
+    (jira ? 'Fertig' : 'Done') + '</span></nav>' +
+    group(item.status, [line('<b>' + item.key + ' ' + item.name + '</b>','•••'),line('Priorität',item.priority),
+      line('Fällig',item.day),line('Geschätzt','0,75 h'),jira ? line('Story Points','3,5') : line('Iteration','Sprint 12')]) +
+    '<p class="foot">' + (jira ? 'Nur eindeutige Jira-Übergänge ohne weitere Pflichtangaben sind direkt verschiebbar.' :
+      'Spalten und Felder wie in der Ansicht „Planung“ auf GitHub.') + '</p>'
+}
+function sources() {
+  const gh = accounts.value !== 'jira', jira = accounts.value !== 'github'
+  return header('Quellen und Zugriff') +
+    group('Remote · GitHub',gh ? [line('Projekte','3 von 4 ›'),line('GitHub-Kontakte','›'),line('<span class="warn">Abmelden</span>')] :
+      [line('<strong>Mit GitHub anmelden</strong>')]) +
+    group('Remote · Jira',jira ? [line('Angemeldet als','Alex'),line('Instanz','Beispiel'),line('Projekte, Boards und Filter','3 ›'),
+      line('<span class="warn">Bei Jira abmelden</span>')] : [line('<strong>Mit Jira anmelden</strong>')]) +
+    '<p class="foot">Du siehst deine offenen Vorgänge aus Jira Cloud. Den Zugriff kannst du unter „Verbundene Apps“ bei Atlassian widerrufen.</p>'
+}
+function update() {
+  const both = accounts.value === 'both'
+  service.parentElement.hidden = !both
+  const filter = both ? service.value : accounts.value
+  const visible = data.filter(item => filter === 'both' || filter === item.source)
+  if (!visible.includes(selected)) selected = visible[0]
+  for (const [id,day] of [['today','Heute'],['tomorrow','Morgen']]) {
+    const list = document.getElementById(id)
+    list.replaceChildren()
+    for (const item of visible.filter(item => item.day === day)) {
+      const row = document.createElement('button')
+      row.className = 'task'
+      row.setAttribute('aria-current',String(selected === item))
+      row.innerHTML = '<span><b>' + item.key + ' ' + item.name + '</b><small>' + label(item) +
+        ' · ' + item.project + ' · ' + item.status + '</small></span>'
+      row.onclick = () => {
+        selected = item
+        if (view === 'sources') view = 'edit'
+        update()
+        document.querySelector('[aria-current=true]')?.focus({preventScroll:true})
+      }
+      list.append(row)
+    }
+  }
+  for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-pressed',String(button.dataset.view === view))
+  detail.innerHTML = view === 'sources' ? sources() : view === 'board' ? board(selected) : editor(selected)
+}
+accounts.onchange = () => { service.value = 'both'; update() }
+service.onchange = update
+for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => { view = button.dataset.view; update() }
+update()
+</script>
+</body>
+</html>

@@ -11,7 +11,7 @@ extension ReminderKind {
         switch self {
         case .event, .timeBlock: .event
         case .deadline: .deadline
-        case .appleReminder, .githubIssue, .localTask: .task
+        case .appleReminder, .githubIssue, .jiraIssue, .localTask: .task
         }
     }
 }

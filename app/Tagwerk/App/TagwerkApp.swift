@@ -116,6 +116,10 @@ struct TagwerkApp: App {
                             await environment.activateGitHubIfSignedIn()
                             // Own task: a slow GitHub answer must not hold up the steps below.
                             Task { await environment.refreshGitHubOnForeground() }
+                            Task {
+                                await environment.activateJiraIfUnlocked()
+                                await environment.taskList.reloadOnForeground(.jira, maxAge: ForegroundRefreshPolicy.defaultMaxAge)
+                            }
                             // Remaining time and "today" move on while the app is in the background.
                             await environment.planning.reload()
                             environment.eventAlarmDefaults.requestRun()

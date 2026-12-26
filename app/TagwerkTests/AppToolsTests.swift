@@ -74,6 +74,101 @@ struct AppToolsTests {
         }
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    @Test func jiraToolsFollowTheConnectionAndDisplayTheExactWriteTarget() async throws {
+        let (tools, planning) = await make()
+        let names = Set(AppTools.jiraDefinitions.map(\.name))
+        #expect(names.isDisjoint(with: tools.definitions.map(\.name)))
+        let network = JiraFixture()
+        let source = DemoJira.provider(transport: network)
+        await taskList.register(source, reloadOnlySource: true)
+        #expect(names.isSubset(of: Set(tools.definitions.map(\.name))))
+        #expect(!tools.definitions.contains { $0.name == "list_github_targets" })
+        for definition in AppTools.jiraDefinitions {
+            let schema = try #require(try JSONSerialization.jsonObject(with: definition.parameters) as? [String: Any])
+            let properties = try #require(schema["properties"] as? [String: Any])
+            #expect(schema["additionalProperties"] as? Bool == false && definition.strict)
+            #expect(Set(schema["required"] as? [String] ?? []) == Set(properties.keys))
+            if definition.name.hasSuffix("_jira_issue") {
+                #expect(tools.kind(of: definition.name) == .write)
+                #expect(AssistantModel.singleConfirmationTools.contains(definition.name))
+            } else {
+                #expect(tools.kind(of: definition.name) == .read)
+            }
+        }
+        let targets = await run(tools, "list_jira_targets", "{}")
+        let projects = try #require(targets["projects"] as? [[String: String]])
+        let projectID = try #require(projects.first?["id"])
+        let metadata = await run(tools, "list_jira_targets", AppTools.json(["project_id": projectID, "issue_type": "Aufgabe"]))
+        #expect((metadata["priorities"] as? [String]) == ["Hoch", "Normal", "Niedrig"])
+        let arguments = AppTools.json(["project_id": projectID, "issue_type": "Aufgabe", "title": "Planung",
+                                       "minutes": 60, "priority": "Hoch", "labels": ["intern"], "due": "2027-01-19"])
+        let call = ToolCall(id: "create", name: "create_jira_issue", arguments: Data(arguments.utf8))
+        let card = ActionCardDescriber(planning: planning).describe(call)
+        #expect(card.title == "Planung" && !card.blocksConfirmation)
+        #expect(card.change.contains("Entwicklung") && card.change.contains("Hoch") && card.change.contains("intern"))
+        #expect(await network.writes().isEmpty)
+        let created = await run(tools, call.name, arguments)
+        #expect(created["ok"] as? Bool == true)
+        let item = try #require(source.cachedTasks.first(where: { $0.title == "Planung" }))
+        #expect(item.priorityName == "Hoch" && item.estimateMinutes == 60)
+        let details = AppTools.detail(item)
+        #expect(details["key"] as? String == "APP-43")
+        #expect(!AppTools.json(details).contains(DemoJira.account.accountID))
+        let invalid = await run(tools, "transition_jira_issue", AppTools.json(["id": item.id.key, "transition": "Unknown"]))
+        #expect(invalid["error"] != nil)
+        #expect(await network.writes().count == 1)
+        let step = try #require(item.statuses.first?.options.first)
+        let result = await run(tools, "transition_jira_issue", AppTools.json(["id": item.id.key, "transition": step]))
+        #expect(result["ok"] as? Bool == true)
+        #expect(!taskList.items.contains { $0.id == item.id })
+        await taskList.unregister(.jira)
+        #expect(names.isDisjoint(with: tools.definitions.map(\.name)))
+        let replay = await run(tools, call.name, arguments)
+        #expect(replay["error"] != nil)
+        #expect(await network.writes().count == 2)
+    }
+
+    @Test func jiraAssignmentNeedsTheDisplayedCandidateAndCommentsStayOutOfStoredChats() async throws {
+        let (tools, _) = await make()
+        let network = JiraFixture()
+        let source = DemoJira.provider(transport: network)
+        await taskList.register(source, reloadOnlySource: true)
+        let issue = try #require(source.cachedTasks.first)
+        let alice: JiraJSON = .object(["accountId": .string("other-account"), "displayName": .string("Alice")])
+        let sameName = alice.replacing("accountId", with: .string("different-account"))
+        let query = AppTools.json(["id": issue.id.key, "query": "Alice"])
+        try await network.respond("/assignable/search", .array([alice, sameName]))
+        let ambiguous = await run(tools, "list_jira_assignees", query)
+        #expect(ambiguous["ambiguous"] as? Bool == true)
+        #expect((ambiguous["assignees"] as? [Any])?.isEmpty == true)
+        try await network.respond("/assignable/search", .array([alice]))
+        let choices = await run(tools, "list_jira_assignees", query)
+        #expect(!AppTools.json(choices).contains("other-account"))
+        let handle = try #require((choices["assignees"] as? [[String: String]])?.first?["candidate"])
+        let mismatch = AppTools.json(["id": issue.id.key, "candidate": handle, "name": "Bob"])
+        let refusal = await run(tools, "assign_jira_issue", mismatch)
+        #expect(refusal["error"] != nil)
+        let comment = JiraJSON.object(["author": alice, "body": JiraDocument.make("Feedback")])
+        try await network.respond("/comment", .object(["comments": .array([comment])]))
+        let call = ToolCall(id: "read", name: "read_jira_comments", arguments: Data(query.utf8))
+        let result = await tools.run(call)
+        #expect(result.contains("Feedback") && !result.contains("other-account"))
+        #expect(tools.storedForm(of: call, output: result).output == nil)
+        let child = DemoJira.Service.issue(id: "73", changes: ["summary": .string("Teilaufgabe")])
+        try await network.respond("/search/jql", .issueList([child]), method: "POST")
+        let related = ToolCall(id: "related", name: "read_jira_related", arguments: Data(query.utf8))
+        let output = await tools.run(related)
+        #expect(output.contains("APP-73") && output.contains("Teilaufgabe"))
+        #expect(!output.contains("test-user") && !output.contains("Prüfung der Ansicht"))
+        #expect(tools.storedForm(of: related, output: output).output == nil)
+        let calls = await network.recorded()
+        #expect(calls.last?.body["jql"].text == "(parent = APP-42)")
+        #expect(taskList.items.filter { $0.id.source == .jira }.count == 1)
+        #expect(await network.writes().isEmpty)
+    }
+    #endif
+
     // MARK: search
 
     private func makeSearch(events: [CalendarEvent] = [], completed: [CompletedTask] = [], access: Bool = true,
