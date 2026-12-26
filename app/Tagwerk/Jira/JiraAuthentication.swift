@@ -198,6 +198,7 @@ final class JiraSession {
     private let oauth: JiraOAuth
     private var token: JiraToken?
     private var rotation: Task<JiraToken, Error>?
+    private var needsPersistence = false
 
     init(credentials: JiraCredentials, store: any JiraCredentialStore, oauth: JiraOAuth) {
         self.account = credentials.account
@@ -210,22 +211,31 @@ final class JiraSession {
 
     func invalidate() {
         token = nil
+        needsPersistence = false
         rotation?.cancel()
         rotation = nil
+    }
+
+    /// A temporarily locked Keychain must not cause another exchange of a consumed refresh token.
+    private func persist(_ value: JiraToken) throws {
+        do { try store.save(JiraCredentials(account: account, token: value)) }
+        catch { throw JiraFailure.keychain }
+        needsPersistence = false
     }
 
     func access(rejected: String? = nil) async throws -> String {
         guard let token else { throw CancellationError() }
         if let rotation { return try await rotation.value.access }
+        if needsPersistence { try persist(token) }
         if token.access != rejected, token.expires.timeIntervalSinceNow > 60 { return token.access }
         // A rotating refresh token has only one successor. All concurrent calls await the same persisted value.
         let work = Task { @MainActor [self] in
             let updated = try await oauth.refresh(token)
             try Task.checkCancellation()
             guard active else { throw CancellationError() }
-            do { try store.save(JiraCredentials(account: account, token: updated)) }
-            catch { throw JiraFailure.keychain }
             self.token = updated
+            needsPersistence = true
+            try persist(updated)
             return updated
         }
         rotation = work

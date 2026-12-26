@@ -12446,12 +12446,12 @@
         }
       }
     },
-    "Das Protokoll hat noch keine Einträge. Es hält nur Änderungen fest, die du in Tagwerk auf diesem Gerät machst. GitHub und Erinnerungen speichern keinen Verlauf.": {
+    "Das Protokoll hat noch keine Einträge. Es hält nur Änderungen fest, die du in Tagwerk auf diesem Gerät machst. Änderungen außerhalb dieser App werden nicht importiert.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The log has no entries yet. It only records changes you make in Tagwerk on this device. GitHub and Reminders keep no history."
+            "value": "The log has no entries yet. It only records changes you make in Tagwerk on this device. Changes outside this app are not imported."
           }
         }
       }
@@ -14968,6 +14968,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The backup can’t be read."
+          }
+        }
+      }
+    },
+    "Die Spalten entsprechen den Jira-Status.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columns are grouped by Jira status."
           }
         }
       }
@@ -23622,6 +23632,16 @@
         }
       }
     },
+    "Ich habe in Jira geprüft, dass der Vorgang noch fehlt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I checked Jira and confirmed the issue is missing."
+          }
+        }
+      }
+    },
     "Ich habe keinen Artikel verstanden.": {
       "localizations": {
         "en": {
@@ -25034,6 +25054,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jira is currently unavailable."
+          }
+        }
+      }
+    },
+    "Jira ist offline. Planung und Erinnerungen kannst du auf diesem Gerät ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira is offline. You can edit planning and reminders on this device."
           }
         }
       }
@@ -28918,6 +28948,16 @@
         }
       }
     },
+    "Melde dich neu an, damit Tagwerk deine Jira-Vorgänge wieder anzeigt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in again to see your Jira work items in Tagwerk."
+          }
+        }
+      }
+    },
     "Melde dich unter Einstellungen › KI bei ChatGPT an, um Mahlzeiten schätzen zu lassen.": {
       "localizations": {
         "en": {
@@ -32566,12 +32606,12 @@
         }
       }
     },
-    "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit %@. GitHub und Erinnerungen speichern keinen Verlauf.": {
+    "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit %@. Änderungen außerhalb dieser App werden nicht importiert.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only changes you made in Tagwerk on this device, since %@. GitHub and Reminders keep no history."
+            "value": "Only changes you made in Tagwerk on this device since %@. Changes outside this app are not imported."
           }
         }
       }
@@ -37280,6 +37320,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Columns and fields as in the view “%@” on GitHub."
+          }
+        }
+      }
+    },
+    "Spalten wie im Jira-Board „%@“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columns match the Jira board “%@”."
           }
         }
       }

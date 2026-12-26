@@ -1,7 +1,7 @@
 import XCTest
 
 /// Each run uses in-memory services and starts with a new account and issue set.
-final class JiraRemoteUITests: UITestCase {
+final class JiraRemoteUITests: ProjectBoardUITestCase {
     override var extraLaunchArguments: [String] {
         let jira = name.contains("GitHubOnly") ? [] : ["-TagwerkUITestJiraTasks"]
         let github = name.contains("JiraOnly") ? [] : ["-TagwerkUITestGitHubTasks"]
@@ -42,6 +42,42 @@ final class JiraRemoteUITests: UITestCase {
         waitUntilGone(jiraRow)
         tapButton("Rückgängig")
         XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testJiraOnlyCreatesAnIssueWithTheAvailableProjectAndType() throws {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        tapButton("Neue Aufgabe")
+        XCTAssertTrue(app.navigationBars["Neue Aufgabe"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Jira-Vorgang"].firstMatch.isSelected)
+        typeIn("Titel", text: "Neue Prüfung")
+        let add = app.buttons["Hinzufügen"].firstMatch
+        eventually("The project and issue type must be loaded before saving") { add.exists && add.isEnabled }
+        try Self.exportLayout(app, screen: "Remote › Jira › Neuer Vorgang")
+        add.tap()
+        let created = app.buttons[AccessibilityID.Tasks.row("Neue Prüfung")].firstMatch
+        XCTAssertTrue(created.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(created.label.contains("APP-43"), created.label)
+        XCTAssertTrue(jiraRow.exists)
+    }
+
+    func testJiraOnlyProjectBoardOpensTheSameIssue() throws {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        openOverview()
+        selectSegment("Remote")
+        openProject("APP · Entwicklung")
+        let entry = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.entryRow].firstMatch
+        scrollTo(entry, what: "Jira board entry")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Board"].waitForExistence(timeout: Self.timeout))
+        let issue = card("APP-42 Beispielvorgang")
+        XCTAssertTrue(issue.waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Remote › Jira › Board")
+        issue.tap()
+        let title = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, "Beispielvorgang")
     }
 
     func testGitHubOnlyKeepsTheIssueEditorAndCompletionSwitch() {

@@ -3335,10 +3335,8 @@
   "investiert": "invested",
   "%lld Tage": "%lld days",
   "Arbeitstag verschoben": "Work day moved",
-  "Das Protokoll hat noch keine Einträge. Es hält nur Änderungen fest, die du in Tagwerk auf diesem Gerät machst. GitHub und Erinnerungen speichern keinen Verlauf.": "The log has no entries yet. It only records changes you make in Tagwerk on this device. GitHub and Reminders keep no history.",
   "Frist verschoben": "Due date moved",
   "Im Zeitraum wurde keine Änderung aus Tagwerk protokolliert.": "No change made in Tagwerk was logged in the period.",
-  "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit %@. GitHub und Erinnerungen speichern keinen Verlauf.": "Only changes you made in Tagwerk on this device, since %@. GitHub and Reminders keep no history.",
   "Statuswechsel": "Status changes",
   "Wieder geöffnet": "Reopened",
   "Änderungen in Tagwerk": "Changes in Tagwerk",
@@ -4931,5 +4929,12 @@
   "Priorität: %@": "Priority: %@",
   "JJJJ-MM-TT": "YYYY-MM-DD",
   "Gleichnamige Personen kannst du direkt in Jira zuweisen.": "Assign people with identical names directly in Jira.",
-  "Mir zugewiesen": "Assigned to me"
+  "Mir zugewiesen": "Assigned to me",
+  "Jira ist offline. Planung und Erinnerungen kannst du auf diesem Gerät ändern.": "Jira is offline. You can edit planning and reminders on this device.",
+  "Melde dich neu an, damit Tagwerk deine Jira-Vorgänge wieder anzeigt.": "Sign in again to see your Jira work items in Tagwerk.",
+  "Spalten wie im Jira-Board „%@“.": "Columns match the Jira board “%@”.",
+  "Die Spalten entsprechen den Jira-Status.": "Columns are grouped by Jira status.",
+  "Das Protokoll hat noch keine Einträge. Es hält nur Änderungen fest, die du in Tagwerk auf diesem Gerät machst. Änderungen außerhalb dieser App werden nicht importiert.": "The log has no entries yet. It only records changes you make in Tagwerk on this device. Changes outside this app are not imported.",
+  "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit %@. Änderungen außerhalb dieser App werden nicht importiert.": "Only changes you made in Tagwerk on this device since %@. Changes outside this app are not imported.",
+  "Ich habe in Jira geprüft, dass der Vorgang noch fehlt.": "I checked Jira and confirmed the issue is missing."
 }

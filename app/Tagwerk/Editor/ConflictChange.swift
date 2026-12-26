@@ -24,7 +24,7 @@ struct ConflictChange: Equatable, Identifiable {
             (String(localized: "Liste"), { $0.container.name }),
             (String(localized: "Labels"), { ($0.labels ?? []).joined(separator: ", ").ifEmpty("–") }),
             (String(localized: "Zugewiesen"), { task in
-                (task.assignees ?? []).map { task.assigneeNames[$0] ?? $0 }.joined(separator: ", ").ifEmpty("–")
+                (task.assignees ?? []).compactMap { task.id.source == .jira ? task.assigneeNames[$0] : $0 }.joined(separator: ", ").ifEmpty("–")
             }),
             (String(localized: "Notiz"), { ($0.notes ?? "").ifEmpty("–") }),
             (String(localized: "Erledigt"), { $0.isCompleted ? String(localized: "ja") : String(localized: "nein") }),

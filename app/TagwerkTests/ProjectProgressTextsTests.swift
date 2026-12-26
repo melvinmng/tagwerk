@@ -113,7 +113,7 @@ struct ProjectProgressTextsTests {
 
     @Test func statusHistoryNote_saysWhatTheLogCoversAndSince() {
         let none = ProjectProgressTexts.statusHistoryNote(since: nil)
-        #expect(none.contains("noch keine Einträge") && none.contains("GitHub und Erinnerungen"))
+        #expect(none.contains("noch keine Einträge") && none.contains("Änderungen außerhalb dieser App"))
         let since = ProjectProgressTexts.statusHistoryNote(since: now)
         #expect(since.contains("in Tagwerk auf diesem Gerät") && since.contains("seit"))
         #expect(since.contains(now.formatted(date: .abbreviated, time: .omitted)))

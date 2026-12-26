@@ -228,6 +228,40 @@ struct JiraWorkflowTests {
         #expect(writes.map(\.method) == ["PUT", "POST"])
     }
 
+    @Test func successfulResponseWithoutTheTargetStatusDoesNotReportCompletionOrRepeatTheMove() async throws {
+        let source = DemoJira.provider(transport: network)
+        let tasks = try await source.openTasks()
+        let task = try #require(tasks.first)
+        try await network.respond("/transitions", method: "POST", status: 204)
+        var edit = TaskEdit()
+        edit.isCompleted = .set(true)
+        await #expect(throws: TaskWriteError.failed(JiraFailure.unknownWrite.message)) {
+            try await source.apply(edit, to: task.id, expectedVersion: task.version)
+        }
+        let writes = await network.writes()
+        #expect(writes.count == 1 && source.cachedTasks.first?.isCompleted == false)
+        let reason = ProjectBoardTexts.failureText(.jira(JiraFailure.unknownWrite.message), repository: nil, from: "A", to: "B")
+        #expect(reason == JiraFailure.unknownWrite.message)
+    }
+
+    @Test func confirmedCreationWithFailedReadbackHasAReceiptAndIsNotReplayed() async throws {
+        let source = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [source], now: testNow, calendar: testCalendar())
+        await model.reload()
+        let item = try #require(model.items.first)
+        var draft = TaskDraft(title: "Bericht", containerID: item.container.id)
+        draft.issueTypeID = "1"
+        await network.fail("/issue/43")
+        var notice: JiraFailure?
+        let created = await model.create(draft, in: .jira) { notice = $0 as? JiraFailure }
+        #expect(created == nil && notice == .created("APP-43"))
+        #expect(model.lastError == JiraFailure.created("APP-43").message)
+        await model.reload(only: [.jira])
+        let writes = await network.writes()
+        #expect(writes.count == 1)
+        #expect(model.items.filter { $0.jiraKey == "APP-43" }.count == 1)
+    }
+
     @Test func timeoutDoesNotReplayCreatesOrComments() async throws {
         let source = DemoJira.provider(transport: network)
         let tasks = try await source.openTasks()
@@ -239,7 +273,7 @@ struct JiraWorkflowTests {
         await network.fail("/issue", method: "POST")
         var draft = TaskDraft(title: "Test", containerID: task.container.id)
         draft.issueTypeID = "1"
-        await #expect(throws: TaskWriteError.failed(JiraFailure.unknownWrite.message)) { try await source.create(draft) }
+        await #expect(throws: JiraFailure.unknownWrite) { try await source.create(draft) }
         let writes = await network.writes()
         #expect(writes.count == 2)
         #expect(writes.allSatisfy { $0.method == "POST" })

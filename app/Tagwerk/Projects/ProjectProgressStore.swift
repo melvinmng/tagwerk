@@ -127,7 +127,7 @@ final class ProjectProgressStore {
     private(set) var isCatalogLoaded = false
     private(set) var states: [String: LoadState] = [:]
     /// The cards (`ProjectItemFact.id`) whose move is being written; they show a progress indicator and take no further move.
-    private(set) var movingIDs: Set<String> = []
+    private(set) var movingIDs: Set<TaskID> = []
     @ObservationIgnored private let sources: ProjectProgressSources
     @ObservationIgnored private let cache: ProjectProgressCache?
     @ObservationIgnored private let now: () -> Date
@@ -217,7 +217,7 @@ final class ProjectProgressStore {
     /// list it are read (one request per GitHub project); the others stay as they are. A card that is being moved from the board is
     /// left to that move, which reads the project again itself.
     func refreshLoaded(containingTask id: TaskID) async {
-        guard !movingIDs.contains(id.rawValue) else { return }
+        guard !movingIDs.contains(id) else { return }
         await refreshLoaded(source: id.source, rawValue: id.rawValue)
     }
 
@@ -304,7 +304,7 @@ final class ProjectProgressStore {
                 guard signOutCount == self.signOutCounts[source], self.running[key] != nil else { return }
                 self.states[key] = stale.map { .loaded($0) }
             } catch let failure as ProjectLoadFailure {
-                guard signOutCount == self.signOutCounts[source] else { return }
+                guard signOutCount == self.signOutCounts[source], !Task.isCancelled else { return }
                 if reference.kind == .jira, case .jira(let reason) = failure,
                    [.access, .missing, .expired].contains(reason) {
                     sources.jiraCache()?.forgetBoard(key)
@@ -312,7 +312,7 @@ final class ProjectProgressStore {
                 }
                 self.states[key] = .failed(failure, stale: stale)
             } catch {
-                guard signOutCount == self.signOutCounts[source] else { return }
+                guard signOutCount == self.signOutCounts[source], !Task.isCancelled else { return }
                 self.states[key] = .failed(.other, stale: stale)
             }
         }
@@ -329,7 +329,8 @@ final class ProjectProgressStore {
     /// (the project is loading or shows an older state after a failed load, or the card is being written). The menu, the VoiceOver
     /// actions and the dragging of a card all ask this, so no way offers a move the store rejects.
     func moveTargets(for fact: ProjectItemFact, in reference: ProjectProgressReference, columns: [ProjectBoardColumn]) -> [ProjectBoardColumn.Key] {
-        guard case .loaded(let load) = state(of: reference), !movingIDs.contains(fact.id) else { return [] }
+        let id = TaskID(source: reference.kind.taskSource, rawValue: fact.id)
+        guard case .loaded(let load) = state(of: reference), !movingIDs.contains(id) else { return [] }
         return ProjectBoardRules.targets(for: fact, in: columns, layout: load.layout)
     }
 
@@ -345,7 +346,9 @@ final class ProjectProgressStore {
     /// card stays locked and shown in the target column meanwhile, and the read that follows shows the settled state.
     func move(_ fact: ProjectItemFact, in reference: ProjectProgressReference, to target: ProjectBoardColumn.Key) async -> ProjectMoveFailure? {
         let key = reference.key
-        guard case .loaded(let before) = state(of: reference), !movingIDs.contains(fact.id) else { return .notAllowed }
+        let id = TaskID(source: reference.kind.taskSource, rawValue: fact.id)
+        let signOutCount = signOutCounts[id.source]
+        guard case .loaded(let before) = state(of: reference), !movingIDs.contains(id) else { return .notAllowed }
         let original = before.facts.first { $0.id == fact.id } ?? fact
         let move: ProjectBoardMove
         do {
@@ -358,17 +361,18 @@ final class ProjectProgressStore {
         var shown = before
         shown.facts = ProjectBoardRules.applying(move, to: before.facts, layout: before.layout, now: now())
         states[key] = .loaded(shown)
-        movingIDs.insert(fact.id)
+        movingIDs.insert(id)
         var failure: ProjectMoveFailure?
         do {
             try await sources.move(reference, move, before.layout)
         } catch {
             failure = ProjectMoveFailure(error)
         }
-        movingIDs.remove(fact.id)
+        movingIDs.remove(id)
+        guard signOutCount == signOutCounts[id.source] else { return .notAllowed }
 
         if let failure {
-            if failure.isHalfWritten {
+            if failure.isHalfWritten || reference.kind == .jira {
                 await reloadAfterWrite(reference)
             } else {
                 // Only this card goes back, and only while the shown state is the one of the move: a load that arrived meanwhile wins.

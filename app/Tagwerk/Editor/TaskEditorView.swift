@@ -82,8 +82,13 @@ struct TaskEditorView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if isReadOnly {
-                    Label("Offline: Änderungen sind gerade nicht möglich.", systemImage: "wifi.slash")
-                        .foregroundStyle(.secondaryText)
+                    if jira != nil {
+                        Label("Jira ist offline. Planung und Erinnerungen kannst du auf diesem Gerät ändern.", systemImage: "wifi.slash")
+                            .foregroundStyle(.secondaryText)
+                    } else {
+                        Label("Offline: Änderungen sind gerade nicht möglich.", systemImage: "wifi.slash")
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
                 if let message = model.errorMessage {
                     Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
@@ -106,7 +111,13 @@ struct TaskEditorView: View {
                     if model.isVisible(.labels) {
                         TextField(form: "Labels (kommagetrennt)", text: $labelText)
                             .textInputAutocapitalization(.never)
+                            .disabled(isReadOnly && jira != nil)
                             .onChange(of: labelText) { _, text in
+                                guard !isReadOnly || jira == nil else { return }
+                                if jira != nil && text == (model.original.labels ?? []).joined(separator: ", ") {
+                                    model.draft.labels = model.original.labels
+                                    return
+                                }
                                 model.draft.labels = text.split(separator: ",")
                                     .map { $0.trimmingCharacters(in: .whitespaces) }
                                     .filter { !$0.isEmpty }
@@ -130,8 +141,8 @@ struct TaskEditorView: View {
                             ForEach(model.original.subContainers, id: \.id) { Text($0.name).tag(Optional($0.id)) }
                         }
                     }
-                    if model.isVisible(.due) { dueFields }
-                    if model.isVisible(.due) { remindersRow }
+                    if model.isVisible(.due) { dueFields.disabled(isReadOnly && jira != nil) }
+                    if offersReminders { remindersRow }
                     if model.showsRecurrenceRow { recurrenceRow }
                     if model.removesRecurrenceWithDue {
                         Text("Ohne Fälligkeit entfällt die Wiederholung.")
@@ -144,7 +155,7 @@ struct TaskEditorView: View {
                         Text(recurringEffortHint)
                             .font(.caption).foregroundStyle(.secondaryText)
                     } else if model.isVisible(.estimate) {
-                        EstimateField(minutes: $model.draft.estimateMinutes)
+                        EstimateField(minutes: $model.draft.estimateMinutes).disabled(isReadOnly && jira != nil)
                     }
                 }
 
@@ -162,6 +173,7 @@ struct TaskEditorView: View {
                 if model.isVisible(.notes) {
                     Section {
                         TextField(form: "Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
+                            .disabled(isReadOnly && jira != nil)
                     } header: {
                         WrappingTextLabel(text: model.original.id.source == .github
                             ? String(localized: "Beschreibung (Markdown)") : String(localized: "Notiz"), style: .headline)
@@ -323,7 +335,7 @@ struct TaskEditorView: View {
                             Task { await finish(model.save()) }
                         }
                     }
-                    .disabled(isReadOnly || model.isSaving || model.isPostingComment || !model.jiraInputsComplete ||
+                    .disabled((isReadOnly && (jira == nil || model.hasChanges)) || model.isSaving || model.isPostingComment || !model.jiraInputsComplete ||
                               model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -351,8 +363,12 @@ struct TaskEditorView: View {
 
     // MARK: Reminders (plan P4)
 
+    private var offersReminders: Bool {
+        model.isVisible(.due) || (jira != nil && model.original.due != nil)
+    }
+
     private func prepareReminders() {
-        guard reminders == nil, model.isVisible(.due) else { return }
+        guard reminders == nil, offersReminders else { return }
         let created = TaskReminderModel(item: model.original, overrides: environment.reminderOverrides,
                                         reminderStore: environment.reminderStore, defaults: environment.settings.reminderDefaults)
         created.dueChanged(to: model.draft.due)

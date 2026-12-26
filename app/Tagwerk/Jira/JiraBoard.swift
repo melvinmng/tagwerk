@@ -117,9 +117,11 @@ extension JiraTaskProvider {
             catch JiraFailure.access { statuses = .null }
         }
         let records = rows.values.sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+        let boardName = columns.isEmpty ? nil : scope.name
         if columns.isEmpty { columns = JiraBoard.statusColumns(projectStatuses: statuses, records: records) }
         let facts = records.map { JiraBoard.fact($0, site: account.site, columns: columns, priorities: catalog.priorities, loaded: loaded) }
-        let layout = JiraBoard.layout(columns: columns, canMove: facts.contains { $0.allowedColumnIDs?.isEmpty == false })
+        var layout = JiraBoard.layout(columns: columns, canMove: facts.contains { $0.allowedColumnIDs?.isEmpty == false })
+        layout.viewName = boardName
         return ProjectFactsLoad(facts: facts, isTruncated: page.truncated, fetchedAt: now, layout: layout)
     }
 
@@ -134,6 +136,7 @@ extension JiraTaskProvider {
         let statuses = Set(option.split(separator: ",").map(String.init))
         let step = try JiraTransition.unique(current.transitions.filter { statuses.contains($0.target) })
         var edit = TaskEdit()
+        edit.transitionID = step.id
         edit.statusChanges[current.project.id] = step.label
         let updated = try await apply(edit, to: id, expectedVersion: current.version)
         if tasks.items.contains(where: { $0.id == id }) {
@@ -181,9 +184,11 @@ extension ProjectProgressSources {
             do {
                 try await source.moveCard(movement, in: reference, tasks: taskList, now: taskList.now())
             } catch let failure as JiraFailure {
-                throw ProjectMoveFailure.other(failure.message)
+                throw ProjectMoveFailure.jira(failure.message)
+            } catch TaskWriteError.failed(let message) {
+                throw ProjectMoveFailure.jira(message)
             } catch TaskWriteError.conflict {
-                throw ProjectMoveFailure.other(JiraFailure.changed.message)
+                throw ProjectMoveFailure.jira(JiraFailure.changed.message)
             }
         }
         return combined

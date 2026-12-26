@@ -106,6 +106,20 @@ struct JiraAuthenticationTests {
         #expect(calls.first?.path == "/refresh")
     }
 
+    @Test func temporarilyLockedKeychainRetriesStorageWithoutReusingAConsumedRefreshToken() async throws {
+        let session = JiraSession(credentials: credentials(), store: store, oauth: oauth)
+        try await network.respond("/refresh", rotated, method: "POST")
+        store.lock(true)
+        await #expect(throws: JiraFailure.keychain) { try await session.access() }
+        await #expect(throws: JiraFailure.keychain) { try await session.access() }
+        store.lock(false)
+        let saved = try await session.access()
+        let calls = await network.recorded()
+        #expect(saved == "new-access" && calls.count == 1)
+        #expect(try store.load()?.token.refresh == "new-refresh")
+        #expect(store.saves == 1)
+    }
+
     @Test func disconnectDuringRotationNeverRestoresCredentials() async throws {
         let session = JiraSession(credentials: credentials(), store: store, oauth: oauth)
         try await network.respond("/refresh", rotated, method: "POST")

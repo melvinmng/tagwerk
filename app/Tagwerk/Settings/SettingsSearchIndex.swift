@@ -243,6 +243,7 @@ enum SettingsSearchIndex {
         .init("finance.lock", "Finanzen mit Face ID schützen", on: .finance, keywords: "Sperre, Gerätecode, Entsperren"),
         .init("finance.deleteAll", "Alle Finanzdaten löschen", on: .finance, keywords: "Entfernen, Zurücksetzen"),
         .init("notifications.github", "GitHub-Issues", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben, Fristen"),
+        .init("notifications.jira", "Jira-Vorgänge", anchor: .notifications, keywords: "Remote, Benachrichtigungen, Aufgaben, Fristen"),
         .init("notifications.reminders", "Erinnerungen", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.local", "Lokale Aufgaben", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.deadlines", "Deadline-Termine", anchor: .notifications, keywords: "Benachrichtigungen, Fristen, Klausuren"),

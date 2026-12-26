@@ -76,7 +76,9 @@ final class JiraAPI {
                 continue
             }
             if write, response.status >= 500 { throw JiraFailure.unknownWrite }
-            let value = try await response.checked()
+            let value: JiraJSON
+            do { value = try await response.checked() }
+            catch JiraFailure.invalidResponse where write { throw JiraFailure.unknownWrite }
             guard session.active else { throw CancellationError() }
             return value
         }

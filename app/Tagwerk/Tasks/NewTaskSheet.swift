@@ -76,6 +76,9 @@ struct NewTaskSheet: View {
     /// Set when the task was created but its reminders could not be written: the sheet then only offers to close.
     @State private var remindersError: String?
     @State private var saveError: String?
+    @State private var jiraCreated = false
+    @State private var jiraUnconfirmed = false
+    @State private var jiraChecked = false
     @State private var isSaving = false
 
     private var gitHub: GitHubTaskProvider? { model.provider(for: .github) as? GitHubTaskProvider }
@@ -108,6 +111,7 @@ struct NewTaskSheet: View {
     private var canSave: Bool {
         guard !isSaving, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         if target == .jira {
+            guard !jiraCreated, !jiraUnconfirmed || jiraChecked else { return false }
             return jira != nil && jiraForm.ready && (notes.isEmpty || jiraForm.fields?.permits("description") == true)
                 && (!hasDue || jiraForm.fields?.permits("duedate") == true)
                 && (hasDue || jiraForm.fields?.requiredWithoutDefault.contains("duedate") != true)
@@ -144,6 +148,9 @@ struct NewTaskSheet: View {
                 } else if let saveError {
                     Section {
                         Label(saveError, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
+                        if target == .jira && jiraUnconfirmed {
+                            Toggle("Ich habe in Jira geprüft, dass der Vorgang noch fehlt.", isOn: $jiraChecked)
+                        }
                     }
                 }
                 if targets.count > 1 {
@@ -282,6 +289,7 @@ struct NewTaskSheet: View {
                     }
                 }
             }
+            .disabled(isSaving || jiraCreated)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Neue Aufgabe")
             .navigationBarTitleDisplayMode(.inline)
@@ -290,7 +298,7 @@ struct NewTaskSheet: View {
                     SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if remindersError != nil {
+                    if remindersError != nil || jiraCreated {
                         SheetToolbarButton(.done) { dismiss() }
                     } else {
                         SheetToolbarButton(.add) { Task { await save() } }
@@ -329,7 +337,7 @@ struct NewTaskSheet: View {
     }
 
     private func save() async {
-        guard !isSaving else { return }
+        guard canSave else { return }
         isSaving = true
         saveError = nil
         var draft = TaskDraft(
@@ -346,9 +354,20 @@ struct NewTaskSheet: View {
             startStatus: target == .github && !projectIDs.isEmpty ? startStatus : nil
         )
         if target == .jira { jiraForm.configure(&draft) }
-        guard let created = await model.create(draft, in: target) else {
+        let destination = target
+        let created = await model.create(draft, in: destination, onFailure: { error in
+            guard destination == .jira else { return }
+            if case JiraFailure.created = error { jiraCreated = true }
+            if case JiraFailure.unknownWrite = error {
+                jiraUnconfirmed = true
+                jiraChecked = false
+            }
+        })
+        guard let created else {
             isSaving = false
             saveError = model.lastError
+            if jiraCreated { onCreated?() }
+            if destination == .jira, jiraCreated || jiraUnconfirmed { await model.reload(only: [.jira]) }
             return
         }
         onCreated?()

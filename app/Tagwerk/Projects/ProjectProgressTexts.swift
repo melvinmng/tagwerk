@@ -189,10 +189,10 @@ enum ProjectProgressTexts {
     /// The note under the status history: it only covers what the user changed through Tagwerk on this device since the log began.
     static func statusHistoryNote(since: Date?) -> String {
         guard let since else {
-            return String(localized: "Das Protokoll hat noch keine Einträge. Es hält nur Änderungen fest, die du in Tagwerk auf diesem Gerät machst. GitHub und Erinnerungen speichern keinen Verlauf.")
+            return String(localized: "Das Protokoll hat noch keine Einträge. Es hält nur Änderungen fest, die du in Tagwerk auf diesem Gerät machst. Änderungen außerhalb dieser App werden nicht importiert.")
         }
         let date = since.formatted(date: .abbreviated, time: .omitted)
-        return String(localized: "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit \(date). GitHub und Erinnerungen speichern keinen Verlauf.")
+        return String(localized: "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit \(date). Änderungen außerhalb dieser App werden nicht importiert.")
     }
 
     static func failureText(_ failure: ProjectLoadFailure) -> String {

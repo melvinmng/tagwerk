@@ -293,7 +293,7 @@ final class AppEnvironment {
         var taskProviders: [any TaskProvider] = [reminders, LocalTaskProvider(context: context)]
         if !UITestMode.isActive, let source = jira.restore() { taskProviders.append(source) }
         #if DEBUG && targetEnvironment(simulator)
-        if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestJiraTasks") {
+        if UITestMode.isJiraTasksRequested {
             taskProviders.append(jira.installDemo())
         }
         #endif
@@ -619,7 +619,8 @@ final class AppEnvironment {
         // The UI test mode shows fixed demo data and keeps nothing on the device.
         let projectProgress = ProjectProgressStore(
             sources: (UITestMode.isActive
-                ? ProjectProgressSources.demo(now: { UITestMode.now() }, gitHubIssues: demoGitHubIssues)
+                ? ProjectProgressSources.demo(now: { UITestMode.now() }, gitHubIssues: demoGitHubIssues,
+                                              includeGitHub: !UITestMode.isJiraTasksRequested || UITestMode.isGitHubTasksRequested)
                 : ProjectProgressSources.live(taskList: taskList, settings: settings, reminderStore: reminderStore, gitHub: gitHubProvider,
                         estimates: SwiftDataEstimateStore(context: context),
                         time: ProjectTimeReader(focusStore: focusStore,

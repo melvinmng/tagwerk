@@ -271,8 +271,8 @@ struct ProjectBoardTextsTests {
     @Test func loadTexts_forAnOldAndForNoState() {
         #expect(ProjectBoardTexts.unloadedText(.offline) == "Keine Verbindung. Dieses Projekt wurde auf diesem Gerät noch nicht geladen.")
         #expect(ProjectBoardTexts.unloadedText(.rateLimited) == ProjectProgressTexts.failureText(.rateLimited))
-        #expect(ProjectBoardTexts.staleNote(.offline, isGitHub: true).hasSuffix("Verschieben geht erst wieder mit Verbindung."))
-        #expect(ProjectBoardTexts.staleNote(.offline, isGitHub: false) == ProjectProgressTexts.failureText(.offline))
+        #expect(ProjectBoardTexts.staleNote(.offline, isRemote: true).hasSuffix("Verschieben geht erst wieder mit Verbindung."))
+        #expect(ProjectBoardTexts.staleNote(.offline, isRemote: false) == ProjectProgressTexts.failureText(.offline))
         #expect(!ProjectBoardTexts.title.isEmpty && !ProjectBoardTexts.columnPickerTitle.isEmpty && !ProjectBoardTexts.moveMenuTitle.isEmpty)
         #expect(!ProjectBoardTexts.moveButtonTitle.isEmpty && !ProjectBoardTexts.moveFailedTitle.isEmpty && !ProjectBoardTexts.notLoadedTitle.isEmpty)
     }

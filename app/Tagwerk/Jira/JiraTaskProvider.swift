@@ -124,7 +124,7 @@ final class JiraTaskProvider: TaskProvider {
                 guard profile.namespace == account.namespace else { throw JiraFailure.expired }
                 account = profile
             }
-            let fresh = try await api.catalog(previous: catalog)
+            var fresh = try await api.catalog(previous: catalog)
             let targets = try scopes(in: fresh)
             var missing = targets.count != selection?.count && selection != nil
             var merged: [String: JiraRecord] = [:]
@@ -142,6 +142,8 @@ final class JiraTaskProvider: TaskProvider {
                         merged[record.id] = record
                     }
                 } catch let error as JiraFailure where target != nil && (error == .access || error == .missing) {
+                    // A directory entry can outlive permission to list its issues.
+                    fresh.scopes.removeAll { $0.id == target?.id }
                     missing = true
                 }
             }
@@ -167,6 +169,9 @@ final class JiraTaskProvider: TaskProvider {
             guard epoch == generation, api.session.active else { return cachedTasks }
             if error as? JiraFailure == .access {
                 cache.clear()
+                catalog = JiraCatalog()
+                offlineSince = nil
+                offlineReason = nil
                 remember([])
                 fetchedAt = nil
                 throw TaskWriteError.failed(JiraFailure.access.message)
@@ -313,7 +318,9 @@ final class JiraTaskProvider: TaskProvider {
         }
         do {
             let actual = try await fresh(before.taskID)
-            return try await adopt(actual)
+            let result = try await adopt(actual)
+            if let transition = plan.transition, actual.statusID != transition.target { throw JiraFailure.unknownWrite }
+            return result
         } catch { throw JiraFailure.unknownWrite }
     }
 
@@ -334,6 +341,11 @@ final class JiraTaskProvider: TaskProvider {
                 let id = TaskID(source: .jira, rawValue: "\(account.site.id):\(number)")
                 return try await adopt(fresh(id))
             } catch { throw JiraFailure.created(result["key"].text ?? number) }
+        } catch JiraFailure.created(let key) {
+            // A confirmed POST is never a failed form validation. The sheet can close without sending it again.
+            throw JiraFailure.created(key)
+        } catch JiraFailure.unknownWrite {
+            throw JiraFailure.unknownWrite
         } catch { throw JiraFailure.mapped(error) }
     }
 

@@ -683,9 +683,9 @@ final class TaskListModel {
         } else { replace(updated) }
     }
 
-    /// Creates the task; returns it, or `nil` if nothing was created (the reason is in `lastError`).
+    /// A remote creation can succeed without returning a readable task. Preserve the typed receipt for the sheet.
     @discardableResult
-    func create(_ draft: TaskDraft, in source: TaskSource) async -> TaskItem? {
+    func create(_ draft: TaskDraft, in source: TaskSource, onFailure: ((Error) -> Void)? = nil) async -> TaskItem? {
         guard let provider = provider(for: source) else { return nil }
         do {
             let created = try await provider.create(draft)
@@ -699,6 +699,7 @@ final class TaskListModel {
             }
             return created
         } catch {
+            onFailure?(error)
             lastError = Self.message(for: error)
             return nil
         }

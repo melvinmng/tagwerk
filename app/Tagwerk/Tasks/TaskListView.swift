@@ -592,6 +592,7 @@ struct TaskListView: View {
 
     /// Time of the cached GitHub data while GitHub is offline.
     private var gitHubOfflineSince: Date? {
+        guard model.filter != .remote || model.shownSources.contains(.github) else { return nil }
         if case .offline(let since, _) = model.sourceStates[.github] { return since }
         return nil
     }
@@ -759,9 +760,12 @@ private struct SourceProblemRow: View {
         case .signedOut:
             VStack(alignment: .leading, spacing: 8) {
                 Text("\(name): Anmeldung abgelaufen").font(.headline)
-                Text("Melde dich neu an, damit Tagwerk deine Issues wieder anzeigt.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                Group {
+                    if source == .jira { Text("Melde dich neu an, damit Tagwerk deine Jira-Vorgänge wieder anzeigt.") }
+                    else { Text("Melde dich neu an, damit Tagwerk deine Issues wieder anzeigt.") }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
                 if source == .jira { Button("Mit Jira anmelden", action: signIn) }
                 else { Button("Mit GitHub anmelden", action: signIn) }
             }

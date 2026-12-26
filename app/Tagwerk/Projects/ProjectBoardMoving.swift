@@ -14,6 +14,8 @@ enum ProjectMoveFailure: Error, Equatable {
     case movedButStillClosed
     /// Any other reason; the text is the one GitHub or the task list gave, if there is one.
     case other(String?)
+    /// A Jira write can have an uncertain outcome. Preserve the remedy given by that provider.
+    case jira(String)
 
     /// Maps what the write paths throw to the reason the card shows.
     init(_ error: Error) {

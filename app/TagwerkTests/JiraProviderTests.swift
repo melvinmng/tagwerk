@@ -75,6 +75,25 @@ struct JiraProviderTests {
         #expect(source.catalog.projects.count == 1)
     }
 
+    @Test func issueAccessRevokedWhileBoardRemainsInTheDirectoryPurgesItsContents() async throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let cache = JiraCache(account: DemoJira.account, directory: temp)
+        let source = DemoJira.provider(transport: network, cache: cache, selection: ["\(site.id):board:10"])
+        let tasks = try await source.openTasks()
+        let board = try #require(source.projectReferences.first)
+        let load = try await source.projectFacts(board, loaded: Set(tasks.map(\.id)), now: testNow())
+        cache.storeBoard(load, key: board.key)
+        try await network.respond("/board/10/issue", status: 403)
+        let refreshed = try await source.openTasks()
+        #expect(refreshed.isEmpty)
+        #expect(source.scopeWarning != nil && source.projectReferences.isEmpty)
+        #expect(cache.board(board.key) == nil && cache.load()?.records.isEmpty == true)
+        #expect(source.catalog.projects.count == 1)
+        let restored = try await source.openTasks()
+        #expect(restored.count == 1 && source.scopeWarning == nil)
+    }
+
     @Test func permissionLossEvictsTheBoardAndItsIssuesEvenWhenCached() async throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: temp) }
@@ -171,9 +190,13 @@ struct JiraProviderTests {
         #expect(fact.taskKey == tasks.items.first?.id.key)
         #expect(fact.allowedColumnIDs == ["2"])
         let layout = load.layout
+        #expect(layout.viewName == board.name)
+        let notes = ProjectBoardTexts.notes(layout: layout, kind: .jira, hiddenNotPlanned: 0)
+        #expect(notes.trailing.contains { $0.contains(board.name) })
+        #expect(!notes.trailing.contains { $0.contains("GitHub") })
         let columns = ProjectBoardRules.columns(facts: load.facts, layout: layout)
-        #expect(ProjectBoardRules.targets(for: fact, in: columns, layout: layout) == [.option("2")])
-        let move = try ProjectBoardRules.move(fact, to: .option("2"), layout: layout)
+        #expect(ProjectBoardRules.targets(for: fact, in: columns, layout: layout) == [.option(id: "2")])
+        let move = try ProjectBoardRules.move(fact, to: .option(id: "2"), layout: layout)
         try await source.moveCard(move, in: board.reference, tasks: tasks, now: testNow())
         #expect(tasks.items.isEmpty)
         #expect(tasks.lastCompleted?.jiraKey == "APP-42")
