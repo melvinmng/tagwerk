@@ -2,14 +2,10 @@
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
+import { callbackURL, requestedScopes, serviceConfig } from './config.mjs'
 
 const nonce = () => randomBytes(32).toString('base64url')
 const valid = value => typeof value === 'string' && /^[\w-]{43}$/.test(value)
-const scopes = [
-  'read:jira-user', 'read:jira-work', 'write:jira-work', 'offline_access',
-  'read:board-scope:jira-software', 'read:board-scope.admin:jira-software',
-  'read:project:jira', 'read:issue-details:jira'
-]
 
 function redirect(response, location) {
   response.writeHead(302, { Location: String(location) })
@@ -37,12 +33,12 @@ async function bodyOf(request) {
   }
 }
 
-export function createJiraBroker({ origin, clientId, clientSecret, fetchToken = fetch, now = Date.now }) {
-  const host = /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/
-  if (!clientId || !clientSecret || !host.test(origin) || new URL(origin).origin !== origin) {
-    throw new Error('Configure an HTTPS origin and Jira OAuth credentials.')
+export function createJiraBroker({ origin, clientId, clientSecret, boardAccess, issueAccess, fetchToken = fetch, now = Date.now }) {
+  if (![clientId, clientSecret].every(value => typeof value === 'string' && value.length && !/\s/.test(value))) {
+    throw new Error('Configure Jira OAuth credentials.')
   }
-  const redirectURI = origin + '/callback'
+  const redirectURI = callbackURL(origin)
+  const scopes = requestedScopes({ boardAccess, issueAccess })
   const attempts = new Map()
   const tickets = new Map()
 
@@ -58,7 +54,8 @@ export function createJiraBroker({ origin, clientId, clientSecret, fetchToken = 
     const { access_token, refresh_token, expires_in } = result
     if (typeof access_token !== 'string' || !access_token || typeof refresh_token !== 'string' ||
         !refresh_token || !Number.isSafeInteger(expires_in) || expires_in < 1) return reply(response, 502)
-    reply(response, 200, { access_token, refresh_token, expires_in })
+    // Atlassian can report an older, broader grant for the same client. Bound app actions to this deployment.
+    reply(response, 200, { access_token, refresh_token, expires_in, requested_scopes: scopes })
   }
 
   function expire() {
@@ -154,6 +151,18 @@ export function createJiraBroker({ origin, clientId, clientSecret, fetchToken = 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { JIRA_ORIGIN: origin, JIRA_CLIENT_ID: clientId, JIRA_CLIENT_SECRET: clientSecret, PORT } = process.env
-  createJiraBroker({ origin, clientId, clientSecret }).listen(Number(PORT || 8080), '127.0.0.1')
+  try {
+    const port = Number(process.env.PORT ?? 8080)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid port.')
+    const broker = createJiraBroker(serviceConfig(process.env))
+    broker.on('error', () => {
+      console.error('Jira OAuth listener failed.')
+      process.exitCode = 1
+      broker.close()
+    })
+    broker.listen(port, '127.0.0.1')
+  } catch {
+    console.error('Check the Jira OAuth origin, access policy, credentials and port.')
+    process.exitCode = 1
+  }
 }

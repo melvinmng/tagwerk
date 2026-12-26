@@ -132,6 +132,28 @@ struct JiraAuthenticationTests {
         #expect(calls.count == 1 && calls.first?.path.hasSuffix("/accessible-resources") == true)
     }
 
+    @Test func broaderPreviousConsentCannotOverrideTheDeploymentsReadOnlyPolicy() async throws {
+        let restricted = rotated.replacing("requested_scopes", with: .array([.string("read:jira-work"), .string("read:jira-user")]))
+        try await network.respond("/refresh", restricted, method: "POST")
+        let token = try await oauth.refresh(credentials().token)
+        try await network.respond("/accessible-resources", .array([.object([
+            "id": .string(DemoJira.site.id), "name": .string("Team"), "url": .string(DemoJira.site.url.absoluteString),
+            "scopes": .array(DemoJira.scopes.map(JiraJSON.string))
+        ])]))
+        let sites = try await oauth.sites(using: token)
+        let site = try #require(sites.first)
+        #expect(!site.canWrite && !site.canReadBoards && !site.canReadBoardConfiguration)
+
+        let session = JiraSession(credentials: credentials(), store: store, oauth: oauth)
+        let api = JiraAPI(session: session, transport: network)
+        try await network.respond("/refresh", restricted, method: "POST")
+        await #expect(throws: JiraFailure.expired) {
+            try await api.request("rest/api/3/issue/42", method: "PUT", write: true)
+        }
+        let writes = await network.writes()
+        #expect(writes.isEmpty && !session.active && store.saves == 0)
+    }
+
     @Test func onlyOneRefreshIsPersistedAcrossConcurrentQueries() async throws {
         let session = JiraSession(credentials: credentials(), store: store, oauth: oauth)
         try await network.respond("/refresh", rotated, method: "POST")

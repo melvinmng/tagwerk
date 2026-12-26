@@ -8,10 +8,15 @@ struct JiraGrant: Codable, Hashable, Sendable {
     let boards: Bool
     let boardConfiguration: Bool
 
-    init(scopes: Set<String>) {
-        write = scopes.contains("write:jira-work")
-        boards = scopes.isSuperset(of: ["read:board-scope:jira-software", "read:project:jira", "read:issue-details:jira"])
-        boardConfiguration = boards && scopes.contains("read:board-scope.admin:jira-software")
+    init(scopes: Set<String>, maximum: JiraGrant? = nil) {
+        write = maximum?.write != false && scopes.contains("write:jira-work")
+        boards = maximum?.boards != false &&
+            scopes.isSuperset(of: ["read:board-scope:jira-software", "read:project:jira", "read:issue-details:jira"])
+        boardConfiguration = boards && maximum?.boardConfiguration != false && scopes.contains("read:board-scope.admin:jira-software")
+    }
+
+    func permits(_ grant: JiraGrant) -> Bool {
+        (!grant.write || write) && (!grant.boards || boards) && (!grant.boardConfiguration || boardConfiguration)
     }
 }
 
@@ -85,6 +90,7 @@ struct JiraToken: Codable, Sendable {
     let refresh: String
     let expires: Date
     let issuer: URL
+    var policy: JiraGrant?
 }
 
 struct JiraCredentials: Codable, Sendable {
@@ -185,7 +191,13 @@ struct JiraOAuth: Sendable {
         guard let access = result["access_token"].text, !access.isEmpty,
               let refresh = result["refresh_token"].text, !refresh.isEmpty,
               let lifetime = result["expires_in"].number, lifetime > 0 else { throw JiraFailure.invalidResponse }
-        return JiraToken(access: access, refresh: refresh, expires: Date().addingTimeInterval(TimeInterval(lifetime)), issuer: base)
+        var token = JiraToken(access: access, refresh: refresh, expires: Date().addingTimeInterval(TimeInterval(lifetime)), issuer: base)
+        if let requested = result.fields?["requested_scopes"] {
+            let scopes = Set(requested.values?.compactMap(\.text) ?? [])
+            guard scopes.isSuperset(of: ["read:jira-work", "read:jira-user"]) else { throw JiraFailure.invalidResponse }
+            token.policy = JiraGrant(scopes: scopes)
+        }
+        return token
     }
 
     func sites(using token: JiraToken) async throws -> [JiraSite] {
@@ -198,7 +210,7 @@ struct JiraOAuth: Sendable {
                   let url = URL(string: link) else { return nil }
             let scopes = Set(values.compactMap(\.text))
             guard scopes.isSuperset(of: ["read:jira-work", "read:jira-user"]),
-                  let site = JiraSite(id: id, name: name, url: url, grant: JiraGrant(scopes: scopes)),
+                  let site = JiraSite(id: id, name: name, url: url, grant: JiraGrant(scopes: scopes, maximum: token.policy)),
                   seen.insert(site.id).inserted else { return nil }
             return site
         }
@@ -277,6 +289,8 @@ final class JiraSession {
             let updated = try await oauth.refresh(token)
             try Task.checkCancellation()
             guard active else { throw CancellationError() }
+            // A narrower policy needs a fresh site selection before retrying any in-flight action.
+            if let grant = account.site.grant, updated.policy?.permits(grant) == false { throw JiraFailure.expired }
             self.token = updated
             needsPersistence = true
             try persist(updated)
