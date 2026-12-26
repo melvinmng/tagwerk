@@ -48,8 +48,8 @@ GitHubProjectPickerUITests 55
 GitHubRepositoryPickerUITests 70
 GitHubSearchUITests 450
 # Initial estimate for four source, editor and workflow flows.
-# Run 51904367334 measured 411 seconds for six cases. Allow 240 seconds for the three additional flows.
-JiraRemoteUITests 650
+# Run 51908509107 measured 562 seconds for all nine Remote cases.
+JiraRemoteUITests 565
 GoalPlanningUITests 95
 HabitUITests 65
 KeyboardDismissalUITests 75
