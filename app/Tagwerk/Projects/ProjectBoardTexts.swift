@@ -106,20 +106,28 @@ enum ProjectBoardTexts {
         }
         switch layout.kind {
         case .field:
-            if !layout.canMove { notes.leading.append(readOnlyNote) }
+            if kind == .jira {
+                notes.trailing.append(String(localized: "Zum direkten Verschieben muss Jira genau einen Übergang ins Ziel anbieten. Er darf keine weiteren Angaben erfordern."))
+            } else if !layout.canMove { notes.leading.append(readOnlyNote) }
         case .completion:
             switch kind {
             case .gitHubProject:
                 notes.leading.append(String(localized: "Dieses Projekt hat kein Feld „Status“. Das Board zeigt offene und erledigte Issues."))
             case .gitHubRepository:
                 notes.leading.append(String(localized: "Ein Repository hat keinen Status. Das Board zeigt offene und erledigte Issues."))
-            case .remindersList, .local: break
+            case .jira, .remindersList, .local: break
             }
         }
         if hiddenNotPlanned > 0 {
             notes.leading.append(String(localized: "\(hiddenNotPlanned) nicht geplante(s) Issue(s) ausgeblendet"))
         }
-        if let view = layout.viewName {
+        if kind == .jira {
+            if let view = layout.viewName {
+                notes.trailing.append(String(localized: "Spalten wie im Jira-Board „\(view)“."))
+            } else {
+                notes.trailing.append(String(localized: "Die Spalten entsprechen den Jira-Status."))
+            }
+        } else if let view = layout.viewName {
             notes.trailing.append(String(localized: "Spalten und Felder wie in der Ansicht „\(view)“ auf GitHub."))
         }
         return notes
@@ -132,10 +140,10 @@ enum ProjectBoardTexts {
             : ProjectProgressTexts.failureText(failure)
     }
 
-    /// The orange note above an old state after a failed load (Z1); GitHub boards say that moving needs a connection.
-    static func staleNote(_ failure: ProjectLoadFailure, isGitHub: Bool) -> String {
+    /// The orange note above an old state after a failed load (Z1); remote boards say that moving needs a connection.
+    static func staleNote(_ failure: ProjectLoadFailure, isRemote: Bool) -> String {
         let reason = ProjectProgressTexts.failureText(failure)
-        return isGitHub ? reason + " " + movingNeedsConnection : reason
+        return isRemote ? reason + " " + movingNeedsConnection : reason
     }
 
     /// Why a card was not moved. `from` and `to` are the names of the columns of the move: a half-written move names the column the
@@ -155,6 +163,7 @@ enum ProjectBoardTexts {
             return String(localized: "Das Issue ist geschlossen, steht aber noch in „\(from)“. Bitte prüfe es auf GitHub.")
         case .movedButStillClosed:
             return String(localized: "Das Issue steht in „\(to)“, ist aber noch geschlossen. Bitte prüfe es auf GitHub.")
+        case .jira(let text): return text
         case .other(let text):
             guard let text, !text.isEmpty else { return plain }
             return plain + " " + text

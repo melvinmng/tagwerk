@@ -383,7 +383,7 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
         if targetDay == nil { fill[3].append(task) }
     }
 
-    let sourceOrder: [TaskSource: Int] = [.github: 0, .reminders: 1, .local: 2]
+    let sourceOrder: [TaskSource: Int] = [.github: 0, .jira: 1, .reminders: 2, .local: 3]
     func ordered(_ list: [TaskItem]) -> [TaskItem] {
         list.sorted { lhs, rhs in
             func bucket(_ task: TaskItem) -> Int {

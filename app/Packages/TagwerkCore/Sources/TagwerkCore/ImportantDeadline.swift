@@ -1,12 +1,19 @@
 import Foundation
 
-/// The parent issue of a GitHub sub-issue.
+extension TaskID {
+    /// Preserve existing GitHub preparation links. Jira also includes the provider before the site and issue ID.
+    public var epicPreparationKey: String {
+        "epic:" + (source == .jira ? key : rawValue)
+    }
+}
+
+/// A parent issue in the same source as its child.
 public struct EpicInfo: Sendable, Hashable, Codable {
     public let id: String
     public let number: Int
     public let title: String
     public let due: DueDate?
-    /// True when the parent carries the label `epic`.
+    /// Set by the provider from the issue type or its labels.
     public let isEpic: Bool
 
     public init(id: String, number: Int, title: String, due: DueDate?, isEpic: Bool) {
@@ -53,7 +60,8 @@ public struct ImportantDeadline: Sendable, Hashable, Identifiable {
     public var preparationKey: String {
         if let eventID { return "event:\(eventID)" }
         if kind == .epic {
-            return "epic:" + (taskID?.rawValue ?? String(id.dropFirst(id.hasPrefix("epic:") ? 5 : 0)))
+            if let taskID { return taskID.epicPreparationKey }
+            return id.hasPrefix("epic:") ? id : "epic:" + id
         }
         return id
     }
@@ -75,7 +83,7 @@ public func importantDeadlines(tasks: [TaskItem], events: [CalendarEvent], deadl
         guard let due = task.due else { continue }
         let time = due.hasTime ? due.startDate(in: calendar) : nil
         if task.isEpic {
-            seenEpics.insert(task.id.rawValue)
+            seenEpics.insert(task.id.epicPreparationKey)
             result.append(ImportantDeadline(id: "task:\(task.id.key)", title: task.title, day: PlanDay(due), time: time,
                                             kind: .epic, taskID: task.id, eventID: nil))
         } else if task.priority == .p1 {
@@ -84,9 +92,10 @@ public func importantDeadlines(tasks: [TaskItem], events: [CalendarEvent], deadl
         }
     }
     for task in tasks {
-        guard let epic = task.epic, epic.isEpic, let due = epic.due, !seenEpics.contains(epic.id) else { continue }
-        seenEpics.insert(epic.id)
-        result.append(ImportantDeadline(id: "epic:\(epic.id)", title: epic.title, day: PlanDay(due),
+        guard let epic = task.epic, epic.isEpic, let due = epic.due else { continue }
+        let key = TaskID(source: task.id.source, rawValue: epic.id).epicPreparationKey
+        guard seenEpics.insert(key).inserted else { continue }
+        result.append(ImportantDeadline(id: key, title: epic.title, day: PlanDay(due),
                                         time: due.hasTime ? due.startDate(in: calendar) : nil,
                                         kind: .epic, taskID: nil, eventID: nil))
     }

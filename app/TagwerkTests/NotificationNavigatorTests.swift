@@ -30,7 +30,7 @@ struct NotificationNavigatorTests {
         local.tasks = [makeTask("A", source: .local, due: nil)]
         let list = TaskListModel(providers: [local, github])
         await list.reload()
-        list.filter = .github
+        list.filter = .remote
         let navigator = NotificationNavigator()
         navigator.receive(NotificationPayload.userInfo(for: .task(TaskID(source: .local, rawValue: "A"))))
         _ = navigator.takeRoute(taskList: list)

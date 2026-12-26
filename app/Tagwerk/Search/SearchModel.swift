@@ -21,6 +21,8 @@ struct SearchSources {
     /// The repositories and projects of the signed-in GitHub account, read once per search from what is stored on the device (a
     /// request only when nothing is stored yet); `nil` while GitHub is not connected. The text of a search never leaves the device.
     var githubTargets: (@MainActor () async -> [GitHubTargetSearchItem])?
+    /// Jira targets are found locally. Issue text leaves the device only on a separate, explicit action.
+    var jira: @MainActor () -> JiraTaskProvider? = { nil }
     /// Checks a shopping item off; `nil` while no shopping list is set up.
     var checkOffShopping: (@MainActor (String) async -> Void)?
     /// GitHub issue search for one text; `nil` while GitHub is not connected.
@@ -32,6 +34,14 @@ struct SearchSources {
 @MainActor
 @Observable
 final class SearchModel {
+    enum JiraState: Equatable { case idle, loading, loaded, failed(String) }
+    private(set) var jiraState: JiraState = .idle
+    private var jiraResults: [TaskItem] = []
+    private var jiraOwner: JiraTaskProvider?
+    private var jiraAccessRevision = 0
+    private var jiraLimit = SearchModel.pageSize
+    private var targetLimit = SearchModel.pageSize
+
     enum EventState: Equatable { case idle, loading, loaded, noAccess }
     enum OnlineState: Equatable { case idle, loading, loaded, failed(IssueSearchError) }
 
@@ -97,6 +107,7 @@ final class SearchModel {
             query = newQuery
             online = nil
             onlineState = .idle
+            clearJiraSearch()
             onlineGeneration += 1
             resetPaging()
         }
@@ -192,6 +203,11 @@ final class SearchModel {
         guard !isClosed else { return }
         if eventState == .loaded { await refetchEvents() }
         if includeCompleted, completedLoaded { await reloadCompleted() }
+        if jiraState == .loaded {
+            if let provider = jiraOwner, provider === sources.jira() {
+                jiraResults = jiraResults.map { item in provider.record(for: item.id).map { provider.item($0) } ?? item }
+            } else { clearJiraSearch() }
+        }
         evaluate()
     }
 
@@ -265,6 +281,57 @@ final class SearchModel {
             onlineState = .failed((error as? IssueSearchError) ?? .failed(error.localizedDescription))
         }
         evaluate()
+    }
+
+    // MARK: Jira Cloud
+
+    var hasJira: Bool { sources.jira() != nil }
+    var showsJiraSearch: Bool { hasJira && query != nil && filter != .events }
+    var jiraTargets: [JiraScope] {
+        guard !isClosed, filter == .all, let query, let provider = sources.jira() else { return [] }
+        return provider.catalog.scopes.filter {
+            query.match(SearchDocument(noteText: $0.title, kindLabel: "Jira " + $0.kind.heading)) != nil
+        }
+    }
+
+    var jiraHits: [TaskItem] {
+        guard showsJiraSearch, let jiraOwner, jiraOwner === sources.jira() else { return [] }
+        let current = Set(sources.openTasks().map(\.id))
+        return jiraResults.filter { !current.contains($0.id) && jiraOwner.canUse($0.id, since: jiraAccessRevision) }
+    }
+
+    var visibleJiraHits: [TaskItem] { Array(jiraHits.prefix(jiraLimit)) }
+    var visibleJiraTargets: [JiraScope] { Array(jiraTargets.prefix(targetLimit)) }
+    func moreJiraHits() { jiraLimit += Self.pageSize }
+    func moreJiraTargets() { targetLimit += Self.pageSize }
+
+    private func clearJiraSearch() {
+        jiraResults.removeAll()
+        jiraOwner = nil
+        jiraState = .idle
+        jiraLimit = Self.pageSize
+        targetLimit = Self.pageSize
+    }
+
+    func searchJira() async {
+        guard !isClosed, showsJiraSearch, let provider = sources.jira(), let query, jiraState != .loading else { return }
+        let generation = onlineGeneration
+        jiraOwner = provider
+        jiraAccessRevision = provider.accessRevision
+        jiraState = .loading
+        let result: Result<[TaskItem], Error>
+        do {
+            result = .success(try await provider.searchOnline(query.text, excluding: Set(sources.openTasks().map(\.id))))
+        } catch { result = .failure(error) }
+        guard !isClosed, generation == onlineGeneration else { return }
+        guard provider === sources.jira() else { clearJiraSearch(); return }
+        switch result {
+        case .success(let hits):
+            jiraResults = hits
+            jiraState = .loaded
+        case .failure(let failure):
+            jiraState = .failed(TaskListModel.message(for: failure, from: .jira))
+        }
     }
 
     // MARK: GitHub repositories and projects
@@ -342,6 +409,7 @@ final class SearchModel {
         githubTargets = []
         completed = []
         online = nil
+        clearJiraSearch()
         results = .empty
     }
 

@@ -4,13 +4,13 @@ import TagwerkCore
 
 /// Source filter of the task list.
 enum TaskFilter: CaseIterable, Hashable {
-    case all, reminders, github, local
+    case all, reminders, remote, local
 
     var title: String {
         switch self {
         case .all: String(localized: "Alle")
         case .reminders: String(localized: "Erinnerungen")
-        case .github: "GitHub"
+        case .remote: "Remote"
         case .local: String(localized: "Lokal")
         }
     }
@@ -19,7 +19,7 @@ enum TaskFilter: CaseIterable, Hashable {
     func creationTarget(available: Set<TaskSource>) -> TaskSource {
         let preferred: TaskSource = switch self {
         case .all, .reminders: .reminders
-        case .github: .github
+        case .remote: available.contains(.github) ? .github : .jira
         case .local: .local
         }
         return available.contains(preferred) ? preferred : .local
@@ -29,7 +29,7 @@ enum TaskFilter: CaseIterable, Hashable {
         switch self {
         case .all: Set(TaskSource.allCases)
         case .reminders: [.reminders]
-        case .github: [.github]
+        case .remote: [.github, .jira]
         case .local: [.local]
         }
     }
@@ -72,6 +72,23 @@ extension Calendar {
 @Observable
 final class TaskListModel {
     var filter: TaskFilter = .all
+    var remoteFilter: TaskSource?
+
+    var remoteSources: [TaskSource] {
+        [.github, .jira].filter { provider(for: $0) != nil }
+    }
+
+    var shownSources: Set<TaskSource> {
+        if filter == .remote, remoteSources.count > 1, let remoteFilter, remoteFilter.isRemote { return [remoteFilter] }
+        return filter.sources
+    }
+
+    func creationTarget(available: Set<TaskSource>) -> TaskSource {
+        if filter == .remote, let remoteFilter, remoteSources.count > 1 {
+            return available.contains(remoteFilter) ? remoteFilter : .local
+        }
+        return filter.creationTarget(available: available)
+    }
     private(set) var items: [TaskItem] = []
     /// What each task row says about reminders (plan g1, ER4b), by task key: only tasks whose list differs from the default.
     /// Rebuilt after a reload, after a task was written and after the editor saved reminders (`refreshReminderMarks`).
@@ -114,6 +131,7 @@ final class TaskListModel {
     @ObservationIgnored private var activeLoads: [TaskSource: Set<Int>] = [:]
     /// Called once when a source reports that its sign-in ended.
     @ObservationIgnored var onSignedOut: ((TaskSource) -> Void)?
+    @ObservationIgnored var onIssueAccessLost: ((TaskID) -> Void)?
     /// Called after a task was completed (`true`) or reopened (`false`) through Tagwerk.
     @ObservationIgnored var onCompletionChanged: ((TaskID, Bool) async -> Void)?
     /// A task was completed, with the item as written and the moment (effort measuring, plan P3). Runs before
@@ -166,6 +184,28 @@ final class TaskListModel {
         self.providers = providers
         self.now = now
         self.calendar = calendar
+        for provider in providers { observeJira(provider) }
+    }
+
+    private func observeJira(_ provider: any TaskProvider) {
+        guard let jira = provider as? JiraTaskProvider else { return }
+        jira.onSessionEnded = { [weak self, weak jira] in
+            guard let self, let jira, (self.provider(for: .jira) as? JiraTaskProvider) === jira else { return }
+            self.signOut(.jira)
+        }
+        jira.onIssueAccessLost = { [weak self, weak jira] id in
+            guard let self, let jira, (self.provider(for: .jira) as? JiraTaskProvider) === jira else { return }
+            self.nextGeneration(for: .jira)
+            self.items.removeAll { $0.id == id }
+            for index in self.items.indices where self.items[index].id.source == .jira && self.items[index].epic?.id == id.rawValue {
+                self.items[index].epic = nil
+            }
+            if self.lastCompleted?.id == id { self.withdrawUndo() }
+            if self.lastHandedOver?.id == id { self.dismissHandedOver() }
+            self.refreshReminderMarks()
+            self.refreshWaitingMarks()
+            self.onIssueAccessLost?(id)
+        }
     }
 
     /// Filters offered in the list; GitHub only appears once a GitHub source is registered.
@@ -179,7 +219,7 @@ final class TaskListModel {
     var sections: [(TaskSection, [TaskItem])] {
         let today = waitingToday
         let visible = items.filter { item in
-            guard filter.sources.contains(item.id.source) else { return false }
+            guard shownSources.contains(item.id.source) else { return false }
             guard !waitingMarks.isEmpty else { return true }
             let state = waitingState(of: item, today: today)
             return state != .dormant && state != .followUpDue
@@ -334,7 +374,7 @@ final class TaskListModel {
             lastLoaded[source] = nil
         case .failure(let error):
             items.removeAll { $0.id.source == source }
-            sourceStates[source] = .failed(Self.message(for: error))
+            sourceStates[source] = .failed(Self.message(for: error, from: source))
             lastLoaded[source] = nil
         }
     }
@@ -347,12 +387,13 @@ final class TaskListModel {
     }
 
     /// Adds a source (e.g. after signing in) and loads the list.
-    func register(_ provider: any TaskProvider) async {
+    func register(_ provider: any TaskProvider, reloadOnlySource: Bool = false) async {
         providers.removeAll { $0.source == provider.source }
         providers.append(provider)
+        observeJira(provider)
         signedOutSources.remove(provider.source)
         nextGeneration(for: provider.source)
-        await reload()
+        await reload(only: reloadOnlySource ? [provider.source] : nil)
     }
 
     /// Removes a source after a voluntary sign-out.
@@ -362,7 +403,11 @@ final class TaskListModel {
         providers.removeAll { $0.source == source }
         signedOutSources.remove(source)
         lastLoaded[source] = nil
-        await reload()
+        if source.isRemote { clearRemoteActions(for: source) }
+        if !availableFilters.contains(filter) { filter = .all }
+        // Disconnecting either remote service cannot require a successful request to the other.
+        let remaining = Set(providers.map(\.source))
+        await reload(only: source == .jira ? [] : source == .github ? remaining.subtracting([.jira]) : nil)
     }
 
     /// Foreground rule for one source: reloads it (and only it) when it is registered, no load of it is running, and it either
@@ -381,11 +426,20 @@ final class TaskListModel {
         return true
     }
 
+    private func clearRemoteActions(for source: TaskSource) {
+        remoteFilter = nil
+        if lastCompleted?.id.source == source { withdrawUndo() }
+        if lastHandedOver?.id.source == source { dismissHandedOver() }
+    }
+
     private func signOut(_ source: TaskSource) {
+        guard !signedOutSources.contains(source) else { return }
         nextGeneration(for: source)
         loadingSources.remove(source)
         providers.removeAll { $0.source == source }
         items.removeAll { $0.id.source == source }
+        if source.isRemote { clearRemoteActions(for: source) }
+        if !availableFilters.contains(filter) { filter = .all }
         signedOutSources.insert(source)
         sourceStates[source] = .signedOut
         lastLoaded[source] = nil
@@ -399,6 +453,10 @@ final class TaskListModel {
     @discardableResult
     func complete(_ id: TaskID) async -> TaskItem? {
         guard provider(for: id.source) != nil, let before = items.first(where: { $0.id == id }) else { return nil }
+        guard id.source != .jira || before.canToggleCompletion else {
+            lastError = String(localized: "Wähle für diesen Vorgang den passenden Status in Jira.")
+            return nil
+        }
         var edit = TaskEdit()
         edit.isCompleted = .set(true)
         // Loads that started before this moment must not bring the row back with their older snapshot.
@@ -406,8 +464,14 @@ final class TaskListModel {
         let token = beginUndoOffer(title: before.title)
         items.removeAll { $0.id == id }
         let previous = completionWrite
-        let write = Task { @MainActor [self] in
+        let jira = provider(for: id.source) as? JiraTaskProvider
+        let write = Task<TaskItem?, Never> { @MainActor [self] in
             _ = await previous?.value
+            if let jira, (provider(for: .jira) as? JiraTaskProvider) !== jira {
+                onUndoWithdrawn?(token)
+                await onCompletionFailed?(id)
+                return nil
+            }
             return await finishCompletion(edit, of: before, token: token)
         }
         completionWrite = write
@@ -421,7 +485,9 @@ final class TaskListModel {
         let (written, conflicted) = await performWrite(edit, to: id, version: before.version, previous: before)
         guard let updated = written else {
             // The row comes back (after a conflict the reload decided what the source lists) and the offer is void.
-            if !conflicted, provider(for: id.source) != nil, !items.contains(where: { $0.id == id }) {
+            let source = provider(for: id.source)
+            let stillVisible = (source as? JiraTaskProvider)?.isListed(before) ?? true
+            if !conflicted, source != nil, stillVisible, !items.contains(where: { $0.id == id }) {
                 items.append(before)
                 refreshReminderMarks()
                 refreshWaitingMarks()
@@ -454,6 +520,10 @@ final class TaskListModel {
     /// Makes `completed` the task "Rückgängig" reopens.
     private func commitUndo(of completed: TaskItem, loggedFrom before: TaskItem?, token: UUID) {
         guard undoToken == token else { return }
+        guard completed.id.source != .jira || completed.canToggleCompletion else {
+            onUndoWithdrawn?(token)
+            return
+        }
         lastCompleted = completed
         completionActivity = TaskActivityRules.entries(before: before, after: completed, at: now())
         completionDueToRestore = Self.dueToRestore(completing: before, result: completed)
@@ -461,6 +531,7 @@ final class TaskListModel {
 
     /// Offers "Rückgängig" for a completion that was written already (editor, status).
     private func offerUndo(of completed: TaskItem, loggedFrom before: TaskItem?) {
+        guard completed.id.source != .jira || completed.canToggleCompletion else { return }
         let token = beginUndoOffer(title: completed.title)
         commitUndo(of: completed, loggedFrom: before, token: token)
     }
@@ -521,16 +592,20 @@ final class TaskListModel {
         _ = await completionWrite?.value
         guard let completed = lastCompleted else { return }
         let completionLog = completionActivity
+        let session = provider(for: completed.id.source) as? JiraTaskProvider
         let dueToRestore = completionDueToRestore
         lastCompleted = nil
         // The hooks of the completion (focus timer, effort, calendar blocks) end first; their report of the completion must not arrive
         // after the report of the reopening.
         await completionHooks?.value
+        if let session, (provider(for: .jira) as? JiraTaskProvider) !== session { return }
         var edit = TaskEdit()
         edit.isCompleted = .set(false)
         if let dueToRestore { edit.due = .set(dueToRestore) }
         guard let reopened = await writeUndo(edit, to: completed.id, completed: completed) else { return }
-        replace(reopened)
+        if completed.id.source == .jira, let jira = provider(for: .jira) {
+            await settle(reopened, provider: jira, announce: true)
+        } else { replace(reopened) }
         if !completionLog.isEmpty { onActivityReverted?(completionLog) }
         await onCompletionChanged?(completed.id, false)
     }
@@ -548,6 +623,7 @@ final class TaskListModel {
             do {
                 reopened = try await provider.apply(edit, to: id, expectedVersion: completed.version)
             } catch TaskWriteError.conflict(let current) {
+                if id.source == .jira { throw TaskWriteError.conflict(current: current) }
                 guard current.isCompleted || !completed.isCompleted else {
                     nextGeneration(for: id.source)
                     return current
@@ -560,11 +636,11 @@ final class TaskListModel {
             return reopened
         } catch TaskWriteError.conflict {
             lastError = String(localized: "Die Aufgabe wurde inzwischen geändert. Die Liste ist jetzt aktuell.")
-            await reload()
+            await reload(only: id.source == .jira ? [.jira] : nil)
         } catch TaskWriteError.signedOut {
             signOut(id.source)
         } catch {
-            lastError = Self.message(for: error)
+            lastError = Self.message(for: error, from: id.source)
         }
         return nil
     }
@@ -600,7 +676,7 @@ final class TaskListModel {
         } catch TaskWriteError.signedOut {
             signOut(id.source)
         } catch {
-            lastError = Self.message(for: error)
+            lastError = Self.message(for: error, from: id.source)
         }
     }
 
@@ -615,7 +691,7 @@ final class TaskListModel {
     }
 
     func delete(_ ids: [TaskID]) async {
-        for id in ids { await delete(id) }
+        for id in ids where id.source != .jira { await delete(id) }
     }
 
     func highlight(_ id: TaskID) {
@@ -624,6 +700,11 @@ final class TaskListModel {
 
     func clearHighlight() {
         highlightedTaskID = nil
+    }
+
+    private func withdrawUndo() {
+        onUndoWithdrawn?(undoToken)
+        dismissUndo()
     }
 
     func dismissUndo() {
@@ -646,12 +727,14 @@ final class TaskListModel {
         var edit = TaskEdit()
         edit.due = .set(rescheduled(item.due, option: option, now: now(), calendar: calendar))
         guard let updated = await write(edit, to: id) else { return }
-        replace(updated)
+        if id.source == .jira, let provider = provider(for: .jira) {
+            await settle(updated, provider: provider, announce: true)
+        } else { replace(updated) }
     }
 
-    /// Creates the task; returns it, or `nil` if nothing was created (the reason is in `lastError`).
+    /// A remote creation can succeed without returning a readable task. Preserve the typed receipt for the sheet.
     @discardableResult
-    func create(_ draft: TaskDraft, in source: TaskSource) async -> TaskItem? {
+    func create(_ draft: TaskDraft, in source: TaskSource, onFailure: ((Error) -> Void)? = nil) async -> TaskItem? {
         guard let provider = provider(for: source) else { return nil }
         do {
             let created = try await provider.create(draft)
@@ -659,13 +742,14 @@ final class TaskListModel {
             onActivity?([TaskActivityRules.created(created, at: now())])
             await settle(created, provider: provider, announce: true)
             // The source may drop people silently (GitHub: logins that cannot be assigned).
-            let missing = AssigneeRules.missing(requested: draft.assignees, actual: created.assignees)
+            let missing = Self.missingAssignees(requested: draft.assignees ?? [], on: created)
             if !missing.isEmpty {
                 lastError = Self.unassignedMessage(number: created.issueNumber, created: true, missing: missing)
             }
             return created
         } catch {
-            lastError = Self.message(for: error)
+            onFailure?(error)
+            lastError = Self.message(for: error, from: source)
             return nil
         }
     }
@@ -680,7 +764,7 @@ final class TaskListModel {
     /// reopening it then reports the completion change like a task from the list.
     func didSave(_ item: TaskItem, requestedAssignees: [String] = [], wasCompleted: Bool = false) {
         nextGeneration(for: item.id.source)
-        let missing = AssigneeRules.missing(requested: requestedAssignees, actual: item.assignees)
+        let missing = Self.missingAssignees(requested: requestedAssignees, on: item)
         if !missing.isEmpty {
             lastError = Self.unassignedMessage(number: item.issueNumber, created: false, missing: missing)
         }
@@ -703,7 +787,7 @@ final class TaskListModel {
             if previousCompletion == false { offerUndo(of: item, loggedFrom: earlier) }
         } else if let provider = provider(for: item.id.source), let reason = provider.unlistedReason(item) {
             handOver(item, reason: reason, announce: true)
-            if let hook = onHandedOver {
+            if (item.id.source != .jira || (displayed != nil && reason == .handedOver)), let hook = onHandedOver {
                 Task { await hook(item.id) }
             }
         } else {
@@ -734,7 +818,8 @@ final class TaskListModel {
                 await settle(updated, provider: provider, announce: false)
             }
             // Also when a repeating local task stays open with its next occurrence.
-            if case .set(true) = edit.isCompleted, !item.isCompleted {
+            let explicitlyCompleted = edit.isCompleted == .set(true)
+            if !item.isCompleted, explicitlyCompleted || (id.source == .jira && updated.isCompleted) {
                 await onCompletedItem?(updated, now())
                 await onCompletionChanged?(id, true)
             }
@@ -803,12 +888,12 @@ final class TaskListModel {
             return (updated, false)
         } catch TaskWriteError.conflict {
             lastError = String(localized: "Die Aufgabe wurde inzwischen geändert. Die Liste ist jetzt aktuell.")
-            await reload()
+            await reload(only: id.source == .jira ? [.jira] : nil)
             return (nil, true)
         } catch TaskWriteError.signedOut {
             signOut(id.source)
         } catch {
-            lastError = Self.message(for: error)
+            lastError = Self.message(for: error, from: id.source)
         }
         return (nil, false)
     }
@@ -827,8 +912,9 @@ final class TaskListModel {
             replace(item)
             return true
         }
+        let wasListed = items.contains { $0.id == item.id }
         handOver(item, reason: reason, announce: announce)
-        await onHandedOver?(item.id)
+        if item.id.source != .jira || (wasListed && reason == .handedOver) { await onHandedOver?(item.id) }
         return false
     }
 
@@ -841,6 +927,13 @@ final class TaskListModel {
             lastHandedOver = notice
             onHandedOverNotice?(notice)
         }
+    }
+
+    private static func missingAssignees(requested: [String], on item: TaskItem) -> [String] {
+        if item.id.source == .jira {
+            return requested.filter { item.assignees?.contains($0) != true }.map { _ in String(localized: "Jira-Konto") }
+        }
+        return AssigneeRules.missing(requested: requested, actual: item.assignees)
     }
 
     /// Warning for people the source dropped silently. `created` names the new issue number first.
@@ -862,13 +955,25 @@ final class TaskListModel {
         refreshWaitingMarks()
     }
 
+    static func message(for error: Error, from source: TaskSource) -> String {
+        switch (source, error) {
+        case (.jira, TaskWriteError.notFound): JiraFailure.missing.message
+        case (.jira, TaskWriteError.accessDenied): JiraFailure.access.message
+        case (.jira, TaskWriteError.signedOut): JiraFailure.expired.message
+        case (.jira, TaskWriteError.offline): JiraFailure.network.message
+        case (.github, TaskWriteError.offline): String(localized: "Offline: Änderungen an GitHub sind gerade nicht möglich.")
+        default: message(for: error)
+        }
+    }
+
     static func message(for error: Error) -> String {
         switch error {
         case TaskWriteError.failed(let message): message
         case TaskWriteError.accessDenied: String(localized: "Kein Zugriff auf diese Quelle.")
         case TaskWriteError.signedOut: String(localized: "Die Anmeldung ist abgelaufen. Bitte melde dich neu an.")
         case TaskWriteError.notFound: String(localized: "Die Aufgabe existiert nicht mehr.")
-        case TaskWriteError.offline: String(localized: "Offline: Änderungen an GitHub sind gerade nicht möglich.")
+        case TaskWriteError.offline: String(localized: "Offline: Änderungen sind gerade nicht möglich.")
+        case let failure as JiraFailure: failure.message
         case TaskWriteError.conflict: String(localized: "Die Aufgabe wurde inzwischen geändert.")
         default: error.localizedDescription
         }

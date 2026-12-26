@@ -20,8 +20,8 @@ enum WaitingWiring {
         taskList.onUnlisted = { item, reason in store.taskUnlisted(item, reason: reason) }
         taskList.onSourceLoadedLive = { [weak taskList] source, items in
             store.reconcile(source: source, liveItems: items)
-            if source == .github, let taskList {
-                store.syncGitHubFollowUps(items, defaultDays: defaultDays(), people: taskList.blockerPeople(for:))
+            if source.isRemote, let taskList {
+                store.syncRemoteFollowUps(items, defaultDays: defaultDays(), people: taskList.blockerPeople(for:))
             }
         }
         taskList.refreshWaitingMarks()

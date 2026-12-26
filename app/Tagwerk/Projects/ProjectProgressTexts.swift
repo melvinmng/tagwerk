@@ -4,13 +4,13 @@ import TagwerkCore
 
 /// Which sources the overview shows.
 enum ProjectSourceFilter: String, CaseIterable, Identifiable {
-    case all, gitHub, reminders, local
+    case all, remote, reminders, local
     var id: String { rawValue }
 
     var title: LocalizedStringResource {
         switch self {
         case .all: "Alle"
-        case .gitHub: "GitHub"
+        case .remote: "Remote"
         case .reminders: "Erinnerungen"
         case .local: "Lokal"
         }
@@ -19,7 +19,7 @@ enum ProjectSourceFilter: String, CaseIterable, Identifiable {
     func includes(_ kind: ProjectProgressReference.Kind) -> Bool {
         switch self {
         case .all: true
-        case .gitHub: kind == .gitHubProject || kind == .gitHubRepository
+        case .remote: kind.taskSource.isRemote
         case .reminders: kind == .remindersList
         case .local: kind == .local
         }
@@ -56,6 +56,7 @@ enum ProjectPeriodChoice: String, CaseIterable, Identifiable {
 enum ProjectProgressTexts {
     static func sourceLabel(_ kind: ProjectProgressReference.Kind) -> String {
         switch kind {
+        case .jira: "Jira"
         case .gitHubProject: String(localized: "GitHub-Projekt")
         case .gitHubRepository: String(localized: "GitHub-Repository")
         case .remindersList: String(localized: "Erinnerungsliste")
@@ -65,6 +66,7 @@ enum ProjectProgressTexts {
 
     static func sourceSymbol(_ kind: ProjectProgressReference.Kind) -> String {
         switch kind {
+        case .jira: "rectangle.3.group.bubble"
         case .gitHubProject: "rectangle.3.group"
         case .gitHubRepository: "shippingbox"
         case .remindersList: "checklist"
@@ -187,14 +189,15 @@ enum ProjectProgressTexts {
     /// The note under the status history: it only covers what the user changed through Tagwerk on this device since the log began.
     static func statusHistoryNote(since: Date?) -> String {
         guard let since else {
-            return String(localized: "Das Protokoll hat noch keine Einträge. Es hält nur Änderungen fest, die du in Tagwerk auf diesem Gerät machst. GitHub und Erinnerungen speichern keinen Verlauf.")
+            return String(localized: "Das Protokoll hat noch keine Einträge. Es hält nur Änderungen fest, die du in Tagwerk auf diesem Gerät machst. Änderungen außerhalb dieser App werden nicht importiert.")
         }
         let date = since.formatted(date: .abbreviated, time: .omitted)
-        return String(localized: "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit \(date). GitHub und Erinnerungen speichern keinen Verlauf.")
+        return String(localized: "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit \(date). Änderungen außerhalb dieser App werden nicht importiert.")
     }
 
     static func failureText(_ failure: ProjectLoadFailure) -> String {
         switch failure {
+        case .jira(let failure): failure.message
         case .notConnected: String(localized: "GitHub ist nicht verbunden.")
         case .noAccess: String(localized: "Tagwerk darf nicht auf Erinnerungen zugreifen.")
         case .offline: String(localized: "GitHub ist gerade nicht erreichbar.")

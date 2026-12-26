@@ -12,7 +12,9 @@ import TagwerkCore
 @MainActor
 final class AppTools: ToolHandler {
     static let readTools: Set<String> = ["list_tasks", "list_events", "list_calendars", "get_task",
-                                         "list_github_targets", "list_assignees", "list_shopping", "search", "read_note"]
+                                         "list_github_targets", "list_assignees", "list_shopping", "search", "read_note",
+                                         "list_jira_targets", "search_jira", "read_jira_comments", "read_jira_related", "list_jira_assignees"]
+    var jiraCandidates: [String: JiraCandidate] = [:]
     static let maxListedTasks = 60
     static let maxSearchResults = 20
     /// The longest period one search may cover (a single EventKit request reads at most four years).
@@ -61,9 +63,13 @@ final class AppTools: ToolHandler {
         self.events = events
     }
 
-    /// The GitHub read tools are only registered while GitHub is signed in.
+    /// Remote tools are available only while their corresponding service is connected.
     var definitions: [ToolDefinition] {
-        Self.allDefinitions + (gitHub() != nil ? Self.gitHubDefinitions : []) + (offersNotes ? Self.noteDefinitions : [])
+        var result = Self.allDefinitions
+        if gitHub() != nil { result += Self.gitHubDefinitions }
+        if jira != nil { result += Self.jiraDefinitions }
+        if offersNotes { result += Self.noteDefinitions }
+        return result
     }
 
     func kind(of name: String) -> ToolKind { Self.readTools.contains(name) ? .read : .write }
@@ -75,6 +81,7 @@ final class AppTools: ToolHandler {
         switch call.name {
         case "search": return (arguments, Self.redactedSearchOutput(output))
         case "read_note": return (arguments, Self.storedReadNoteOutput(output))
+        case "read_jira_comments", "read_jira_related", "list_jira_assignees", "search_jira": return (arguments, nil)
         default: return (arguments, output)
         }
     }
@@ -105,12 +112,15 @@ final class AppTools: ToolHandler {
             var detail = Self.detail(found)
             detail.merge(waitingFields(for: found)) { _, new in new }
             var answer: [String: Any] = ["task": detail]
-            if let me = gitHub()?.login { answer["me"] = me }
+            if found.id.source != .jira, let me = gitHub()?.login { answer["me"] = me }
             return Self.json(answer)
         case "list_events": return try listEvents(from: args.day("from"), to: args.day("to"))
         case "search": return try await runSearch(args)
         case "read_note": return try readNote(args)
         case "list_calendars": return listCalendars()
+        case "list_jira_targets", "search_jira", "read_jira_comments", "read_jira_related", "list_jira_assignees",
+             "create_jira_issue", "assign_jira_issue", "transition_jira_issue":
+            return try await runJira(name, args)
         case "list_github_targets": return try await listGitHubTargets()
         case "list_assignees": return try await listAssignees(repository: args.require("repository"))
         case "list_shopping": return try await listShopping(includeCompleted: args.bool("include_completed") ?? false)
@@ -344,7 +354,7 @@ final class AppTools: ToolHandler {
         let available = Set(TaskSource.allCases.filter { taskList.provider(for: $0) != nil })
         let source = args.string("source").flatMap(TaskSource.init(rawValue:))
             ?? (available.contains(.reminders) ? .reminders : .local)
-        guard available.contains(source) else { throw ToolError(String(localized: "Diese Quelle ist nicht verfügbar.")) }
+        guard source != .jira, available.contains(source) else { throw ToolError(String(localized: "Diese Quelle ist nicht verfügbar.")) }
         let repository = args.string("repository"), projectIDs = args.optionalStrings("project_ids")
         let assignees = args.optionalStrings("assignees")
         if source == .github {
@@ -435,6 +445,11 @@ final class AppTools: ToolHandler {
 
     static func summary(_ task: TaskItem) -> [String: Any] {
         var item: [String: Any] = ["id": task.id.key, "title": task.title, "source": task.id.source.rawValue]
+        if task.id.source == .jira {
+            item["key"] = task.jiraKey
+            item["native_priority"] = task.priorityName
+            item["status"] = task.statuses.first?.current
+        }
         if let due = task.due { item["due"] = dueString(due) }
         if let priority = task.priority { item["priority"] = priority.label }
         if let minutes = task.estimateMinutes { item["minutes"] = minutes }
@@ -446,9 +461,23 @@ final class AppTools: ToolHandler {
         item["container"] = task.container.name
         if let notes = task.notes, !notes.isEmpty { item["notes"] = notes }
         if let labels = task.labels, !labels.isEmpty { item["labels"] = labels }
-        if let assignees = task.assignees { item["assignees"] = assignees }
+        if task.id.source == .jira {
+            item["assignees"] = (task.assignees ?? []).compactMap { task.assigneeNames[$0] }
+            item["parent"] = task.parentKey
+            item["transitions"] = task.statuses.filter(\.isWritable).flatMap(\.options)
+            item["blocked_by"] = task.openBlockerReferences
+            if !task.boardEstimates.isEmpty {
+                item["board_estimates"] = task.boardEstimates.compactMap { metric -> [String: Any]? in
+                    guard let value = metric.value else { return nil }
+                    return ["name": metric.name, "value": value]
+                }
+            }
+        } else if let assignees = task.assignees { item["assignees"] = assignees }
         if let url = task.url { item["url"] = url.absoluteString }
-        if let epic = task.epic { item["epic"] = "#\(epic.number) \(epic.title)" }
+        if let epic = task.epic {
+            let key = task.parentKey ?? "#\(epic.number)"
+            item[epic.isEpic ? "epic" : "parent_title"] = "\(key) \(epic.title)"
+        }
         return item
     }
 
@@ -506,7 +535,7 @@ final class AppTools: ToolHandler {
         func due(_ key: String) throws -> DueDate? {
             guard let text = string(key) else { return nil }
             let parts = text.split(separator: "T")
-            guard let day = AIPlanner.planDay(String(parts[0])) else { throw ToolError(String(localized: "Das Datum \(key) ist ungültig.")) }
+            guard let first = parts.first, let day = AIPlanner.planDay(String(first)) else { throw ToolError(String(localized: "Das Datum \(key) ist ungültig.")) }
             if parts.count == 2, let minutes = AIPlanner.minutes(String(parts[1])) {
                 return DueDate(year: day.year, month: day.month, day: day.day, hour: minutes / 60, minute: minutes % 60)
             }

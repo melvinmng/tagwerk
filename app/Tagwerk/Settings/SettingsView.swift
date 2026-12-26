@@ -41,7 +41,7 @@ struct SettingsView: View {
                     guard let anchor else { return }
                     switch anchor {
                     case .planning, .lunch, .buffer: expanded = .planning
-                    case .github, .access: expanded = .sources
+                    case .github, .jira, .access: expanded = .sources
                     case .notifications, .waitingFollowUp: expanded = .notifications
                     case .setup: expanded = nil
                     }
@@ -89,7 +89,7 @@ struct SettingsView: View {
         return Form {
             area(.planning, "Planung und Zeiten", icon: "calendar", detail: "Arbeitszeit, Tagesplaner und Pausen")
             if expanded == .planning { planningRows }
-            area(.sources, "Quellen und Zugriff", icon: "rectangle.connected.to.line.below", detail: "Kalender, Listen, GitHub und Berechtigungen")
+            area(.sources, "Quellen und Zugriff", icon: "rectangle.connected.to.line.below", detail: "Kalender, Listen, Remote und Berechtigungen")
             if expanded == .sources { sourcesRows }
             area(.modules, "Routinen und Module", icon: "square.grid.2x2", detail: "KI, Erfassen, Routinen und Plugins")
             if expanded == .modules { modulesRows }
@@ -212,6 +212,8 @@ struct SettingsView: View {
 
         GitHubSettingsSection()
             .id(SettingsAnchor.github)
+        JiraSettingsSection()
+            .id(SettingsAnchor.jira)
 
         Section {
             accessRow("Erinnerungen", state: environment.gateway.accessState) {
@@ -307,6 +309,7 @@ struct SettingsView: View {
             }
             Toggle("GitHub-Issues", isOn: $settings.githubTaskNotifications)
                 .id(SettingsAnchor.notifications)
+            Toggle("Jira-Vorgänge", isOn: $settings.jiraTaskNotifications)
             Toggle("Erinnerungen", isOn: $settings.reminderTaskNotifications)
             Toggle("Lokale Aufgaben", isOn: $settings.localTaskNotifications)
             Toggle("Deadline-Termine", isOn: $settings.deadlineCalendarNotifications)

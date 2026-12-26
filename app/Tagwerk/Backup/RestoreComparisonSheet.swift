@@ -83,7 +83,7 @@ struct RestoreComparisonSheet: View {
                             Text(verbatim: String(row.device)).foregroundStyle(.secondaryText)
                         }
                     }
-                    WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT und GitHub."),
+                    WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
                     WrappingTextLabel(text: addedLater, style: .subheadline)
                     if warnsAboutFinance {

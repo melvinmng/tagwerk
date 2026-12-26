@@ -16,7 +16,8 @@ extension ProjectProgressSources {
     /// With `gitHubIssues` the cards of "Beispiel-Projekt" are backed by invented GitHub issues (`-TagwerkUITestGitHubTasks`): the issues
     /// are taken from the cards, and the cards follow what happens to the issues (completing, reopening) when the project is read again.
     @MainActor
-    static func demo(now: @escaping () -> Date, gitHubIssues: DemoGitHubIssues? = nil) -> ProjectProgressSources {
+    static func demo(now: @escaping () -> Date, gitHubIssues: DemoGitHubIssues? = nil,
+                     includeGitHub: Bool = true) -> ProjectProgressSources {
         let calendar = Calendar.tagwerk
         func ago(_ days: Int, hour: Int = 10) -> Date {
             let day = calendar.date(byAdding: .day, value: -days, to: calendar.startOfDay(for: now())) ?? now()
@@ -103,7 +104,7 @@ extension ProjectProgressSources {
                 item("l2", "Notizen sortieren", created: 2),
             ],
         ])
-        let references = [tagwerk, home, studies, local]
+        let references = includeGitHub ? [tagwerk, home, studies, local] : [home, studies, local]
         gitHubIssues?.seed(from: items.facts[tagwerk.key] ?? [])
         // Time of the demo project "Beispiel-Projekt", all inside the last three weeks and before now, so the numbers are the same
         // on every run: planned 3 h + 2 h + 2 h = 7 h (one block was cut at completion: planned until 12:00, ended 11:00),
@@ -140,7 +141,7 @@ extension ProjectProgressSources {
             entry(.replanned, "t8", 4, from: "2026-11-23", to: "2026-11-27"),
         ]
         return ProjectProgressSources(
-            catalog: { ProjectCatalog(references: references, gitHubConnected: true, remindersAccess: true) },
+            catalog: { ProjectCatalog(references: references, gitHubConnected: includeGitHub, remindersAccess: true) },
             facts: { reference in
                 guard var facts = items.facts[reference.key] else { throw ProjectLoadFailure.other }
                 // "Beispiel-Projekt" has the board of a GitHub view; the other projects show open and done.

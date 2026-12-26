@@ -42,6 +42,9 @@ public struct SearchDocument: Sendable {
         var fields: [(SearchField, String?)] = [(.notes, task.notes), (.container, task.container.name)]
         fields += task.subContainers.map { (.project, $0.name) }
         fields += (task.labels ?? []).map { (.label, $0) }
+        if let key = task.jiraKey {
+            fields += [(.issueNumber, key), (.kind, "Jira"), (.project, task.parentKey)]
+        }
         let number = task.id.source == .github ? task.url.flatMap { Int($0.lastPathComponent) } : nil
         self.init(title: task.title, issueNumber: number, fields: fields)
     }

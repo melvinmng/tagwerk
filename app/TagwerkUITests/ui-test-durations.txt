@@ -47,6 +47,9 @@ FoodLookupUITests 410
 GitHubProjectPickerUITests 55
 GitHubRepositoryPickerUITests 70
 GitHubSearchUITests 450
+# Initial estimate for four source, editor and workflow flows.
+# Run 51908509107 measured 562 seconds for all nine Remote cases.
+JiraRemoteUITests 565
 GoalPlanningUITests 95
 HabitUITests 65
 KeyboardDismissalUITests 75
