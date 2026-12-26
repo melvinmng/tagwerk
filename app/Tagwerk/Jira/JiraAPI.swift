@@ -33,6 +33,13 @@ struct JiraChoice: Codable, Hashable, Identifiable, Sendable {
 struct JiraCatalog: Codable, Sendable {
     var scopes: [JiraScope] = []
     var priorities: [JiraChoice] = []
+    var estimatesByBoard: [String: JiraChoice] = [:]
+    var estimateFields: [JiraChoice] { estimates(for: scopes) }
+
+    func estimates(for memberships: [JiraScope]) -> [JiraChoice] {
+        var seen = Set<String>()
+        return memberships.compactMap { estimatesByBoard[$0.id] }.filter { seen.insert($0.id).inserted }
+    }
     var unavailable: [JiraScope.Kind] = []
     var incomplete: Set<JiraScope.Kind> = []
 
@@ -154,12 +161,26 @@ final class JiraAPI {
         "updated", "created", "resolutiondate", "labels", "assignee", "timetracking", "timeoriginalestimate",
         "issuelinks", "subtasks", "fixVersions"
     ]
+    private static func fields(including boardFields: [JiraChoice]) -> [String] {
+        issueFields + boardFields.map(\.id).filter(JiraBoard.isEstimateID)
+    }
+
+    /// The estimation field is configured per board. Its display name is not an identifier.
+    func configuration(for board: JiraScope) async throws -> JiraJSON {
+        guard board.kind == .board, board.cloud == account.site.id,
+              JiraJSON.string(board.number).numericID != nil else { throw JiraFailure.invalidInput }
+        do { return try await request("rest/agile/1.0/board/\(board.number)/configuration") }
+        catch JiraFailure.access { return .null }
+        catch JiraFailure.missing { return .null }
+    }
+
     static let mine = "assignee = currentUser() AND statusCategory != Done"
 
     /// Board membership comes from the enhanced Software endpoint, including its subfilter and column mapping.
     /// Project and filter IDs are numeric. Untrusted text is never accepted as a JQL fragment from the search UI.
     func search(scope: JiraScope?, condition: String, limit: Int? = nil,
-                reconcile: String? = nil, expand: Bool = true) async throws -> JiraPage {
+                reconcile: String? = nil, expand: Bool = true, boardFields: [JiraChoice] = []) async throws -> JiraPage {
+        let fields = Self.fields(including: boardFields)
         var clauses = condition.isEmpty ? [] : ["(\(condition))"]
         var board: String?
         if let scope {
@@ -183,7 +204,7 @@ final class JiraAPI {
             if let board {
                 var query: [URLQueryItem] = [
                     .init(name: "maxResults", value: String(count)),
-                    .init(name: "fields", value: Self.issueFields.joined(separator: ","))
+                    .init(name: "fields", value: fields.joined(separator: ","))
                 ]
                 if !jql.isEmpty { query.append(.init(name: "jql", value: jql)) }
                 if let token { query.append(.init(name: "nextPageToken", value: token)) }
@@ -191,7 +212,7 @@ final class JiraAPI {
                 response = try await request("rest/software/1.0/board/\(board)/issue", query: query)
             } else {
                 var body: [String: JiraJSON] = [
-                    "jql": .string(jql), "maxResults": .integer(count), "fields": .array(Self.issueFields.map(JiraJSON.string))
+                    "jql": .string(jql), "maxResults": .integer(count), "fields": .array(fields.map(JiraJSON.string))
                 ]
                 if expand { body["expand"] = .string("editmeta,transitions") }
                 if let token { body["nextPageToken"] = .string(token) }
@@ -214,10 +235,10 @@ final class JiraAPI {
         throw JiraFailure.incomplete
     }
 
-    func issue(_ id: String) async throws -> JiraJSON {
+    func issue(_ id: String, boardFields: [JiraChoice] = []) async throws -> JiraJSON {
         guard JiraJSON.string(id).numericID != nil else { throw JiraFailure.invalidInput }
         return try await request("rest/api/3/issue/\(id)", query: [
-            .init(name: "fields", value: Self.issueFields.joined(separator: ",")),
+            .init(name: "fields", value: Self.fields(including: boardFields).joined(separator: ",")),
             .init(name: "expand", value: "editmeta,transitions")
         ])
     }

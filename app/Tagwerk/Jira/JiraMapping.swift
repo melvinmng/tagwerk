@@ -44,11 +44,13 @@ struct JiraFields: Codable, Equatable, Sendable {
     var priorities: [JiraChoice] = []
     var explicitPriorities = false
     var requiredWithoutDefault = Set<String>()
+    var numberFields = Set<String>()
     var additional: [JiraRequiredField] = []
 
     init(_ values: [String: JiraJSON]) {
         for (key, meta) in values {
             if meta["operations"].values?.contains(.string("set")) == true { writable.insert(key) }
+            if meta["schema"]["type"].text == "number", JiraBoard.isEstimateID(key) { numberFields.insert(key) }
             if meta["required"].flag == true {
                 required[key] = meta["name"].text ?? key
                 if meta["hasDefaultValue"].flag != true { requiredWithoutDefault.insert(key) }
@@ -159,14 +161,19 @@ struct JiraRecord: Codable, Sendable {
     var transitions: [JiraTransition]
     var permissions: Set<String>?
     var memberships: [JiraScope] = []
+    var boardEstimates: [BoardEstimate] = []
 
     var taskID: TaskID { TaskID(source: .jira, rawValue: "\(project.cloud):\(id)") }
     var version: String { "\(updated)|\(statusID)" }
 
-    init(_ issue: JiraJSON, site: JiraSite) throws {
+    static func validKey(_ key: String) -> Bool {
+        key.range(of: #"^[A-Za-z][A-Za-z0-9_]*-[0-9]+$"#, options: .regularExpression) != nil
+    }
+
+    init(_ issue: JiraJSON, site: JiraSite, boardFields: [JiraChoice] = []) throws {
         let data = issue["fields"]
         guard let id = issue["id"].numericID, let key = issue["key"].text,
-              key.range(of: #"^[A-Za-z][A-Za-z0-9_]*-[0-9]+$"#, options: .regularExpression) != nil,
+              Self.validKey(key),
               let projectID = data["project"]["id"].numericID, let projectName = data["project"]["name"].text,
               let summary = data["summary"].text, let updated = data["updated"].text, !updated.isEmpty,
               let status = data["status"]["name"].text, let statusID = data["status"]["id"].numericID,
@@ -211,7 +218,21 @@ struct JiraRecord: Codable, Sendable {
             $0["fields"]["status"]["statusCategory"]["key"].text == "done"
         }.count)
         milestone = data["fixVersions"].values?.compactMap { $0["name"].text }.first
-        fields = JiraFields(issue["editmeta"]["fields"].fields ?? [:])
+        let metadata = JiraFields(issue["editmeta"]["fields"].fields ?? [:])
+        fields = metadata
+        boardEstimates = boardFields.compactMap { field in
+            guard JiraBoard.isEstimateID(field.id), let raw = data.fields?[field.id] else { return nil }
+            let value: Double?
+            switch raw {
+            case .integer(let number): value = Double(number)
+            case .decimal(let number): value = number
+            case .null: value = nil
+            default: return nil
+            }
+            let editable = metadata.numberFields.contains(field.id) && metadata.permits(field.id)
+            guard value != nil || editable else { return nil }
+            return BoardEstimate(id: field.id, name: field.name, value: value, isWritable: editable)
+        }
         transitions = JiraTransition.available(issue["transitions"].values ?? [], expanded: false)
     }
 
@@ -274,6 +295,11 @@ struct JiraRecord: Codable, Sendable {
             subContainers: targets, labels: labels, epic: parent, isEpic: isEpic, assignees: assignee.map { [$0.id] } ?? [],
             statuses: [statusRow], blockerLogins: blockers.isEmpty ? nil : blockerNames,
             openBlockerReferences: blockers.isEmpty ? nil : blockers)
+        task.boardEstimates = boardEstimates.map { estimate in
+            var value = estimate
+            value.isWritable = estimate.isWritable && permissions?.contains("EDIT_ISSUES") != false
+            return value
+        }
         task.priorityID = priority?.id
         task.priorityName = priority?.name
         task.parentKey = parentKey

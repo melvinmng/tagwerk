@@ -41,6 +41,11 @@ struct JiraWrite {
             try requireField(.estimate)
             result.fields["timetracking"] = try estimate(minutes)
         }
+        for change in edit.boardEstimates {
+            guard task.boardEstimates.contains(where: { $0.id == change.id && $0.isWritable }),
+                  result.fields[change.id] == nil else { throw JiraFailure.readOnly }
+            result.fields[change.id] = try boardValue(change, fields: current.fields)
+        }
         if case .set(let labels) = edit.labels {
             try requireField(.labels)
             result.fields["labels"] = try labelList(labels)
@@ -87,7 +92,7 @@ struct JiraWrite {
     }
 
     static func create(_ draft: TaskDraft, project: JiraScope, type: JiraChoice, meta: JiraFields,
-                       account: JiraAccount, priorities: [JiraChoice]) throws -> [String: JiraJSON] {
+                       account: JiraAccount, priorities: [JiraChoice], boardFields: [JiraChoice] = []) throws -> [String: JiraJSON] {
         guard project.cloud == account.site.id, project.kind == .project, project.id == draft.containerID,
               draft.recurrence == nil, draft.startStatus == nil, draft.subContainerIDs.isEmpty else { throw JiraFailure.invalidInput }
         var values: [String: JiraJSON] = [
@@ -97,6 +102,12 @@ struct JiraWrite {
         if let text = draft.notes, !text.isEmpty { values["description"] = JiraDocument.make(text) }
         if let due = draft.due { values["duedate"] = try date(due) }
         if let minutes = draft.estimateMinutes { values["timetracking"] = try estimate(minutes) }
+        for estimate in draft.boardEstimates where estimate.value != nil {
+            guard boardFields.contains(where: { $0.id == estimate.id }), values[estimate.id] == nil else {
+                throw JiraFailure.readOnly
+            }
+            values[estimate.id] = try boardValue(estimate, fields: meta)
+        }
         if !draft.labels.isEmpty { values["labels"] = try labelList(draft.labels) }
         if let parent = draft.parentKey { values["parent"] = try parentValue(parent) }
         else if type.isSubtask { throw JiraFailure.required([String(localized: "Übergeordneter Vorgang")]) }
@@ -112,6 +123,14 @@ struct JiraWrite {
         values.merge(extra) { existing, _ in existing }
         try meta.validate(values, creating: true)
         return values
+    }
+
+    private static func boardValue(_ estimate: BoardEstimate, fields: JiraFields) throws -> JiraJSON {
+        guard JiraBoard.isEstimateID(estimate.id), fields.numberFields.contains(estimate.id),
+              fields.permits(estimate.id) else { throw JiraFailure.readOnly }
+        guard let value = estimate.value else { return .null }
+        guard value.isFinite && value >= 0 else { throw JiraFailure.invalidInput }
+        return .decimal(value)
     }
 
     private static func summary(_ text: String) throws -> JiraJSON {

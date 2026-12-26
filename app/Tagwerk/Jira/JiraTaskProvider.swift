@@ -126,6 +126,17 @@ final class JiraTaskProvider: TaskProvider {
             }
             var fresh = try await api.catalog(previous: catalog)
             let targets = try scopes(in: fresh)
+            for case let board? in targets where board.kind == .board {
+                do {
+                    let configuration = try await api.configuration(for: board)
+                    fresh.estimatesByBoard[board.id] = JiraBoard.estimateField(configuration)
+                } catch JiraFailure.expired { throw JiraFailure.expired }
+                catch is CancellationError { throw CancellationError() }
+                catch {
+                    // A missing optional board metric cannot hide the issues that are still accessible.
+                    continue
+                }
+            }
             var missing = targets.count != selection?.count && selection != nil
             var merged: [String: JiraRecord] = [:]
             for target in targets {
@@ -147,7 +158,7 @@ final class JiraTaskProvider: TaskProvider {
                     missing = true
                 }
             }
-            try await enrich(&merged)
+            try await enrich(&merged, catalog: fresh)
             try Task.checkCancellation()
             guard epoch == generation, api.session.active else { return cachedTasks }
             for scope in catalog.scopes where !fresh.scopes.contains(where: { $0.id == scope.id }) {
@@ -184,7 +195,7 @@ final class JiraTaskProvider: TaskProvider {
     }
 
     /// The Software representation can omit edit metadata and parent due dates. Hydrate those IDs in bounded batches.
-    private func enrich(_ merged: inout [String: JiraRecord]) async throws {
+    private func enrich(_ merged: inout [String: JiraRecord], catalog: JiraCatalog) async throws {
         var ids = Set(merged.values.filter { $0.memberships.contains { $0.kind == .board } }.map(\.id))
         ids.formUnion(merged.values.compactMap { $0.parent?.id.split(separator: ":").last.map(String.init) }
             .filter { merged[$0] == nil })
@@ -192,9 +203,11 @@ final class JiraTaskProvider: TaskProvider {
         var parents: [String: JiraRecord] = [:]
         for start in stride(from: 0, to: ordered.count, by: 50) {
             let batch = ordered[start..<min(start + 50, ordered.count)]
-            let page = try await api.search(scope: nil, condition: "id in (\(batch.joined(separator: ",")))")
+            let page = try await api.search(scope: nil, condition: "id in (\(batch.joined(separator: ",")))",
+                                            boardFields: catalog.estimateFields)
             for raw in page.issues {
-                var record = try JiraRecord(raw, site: account.site)
+                let scopes = raw["id"].numericID.flatMap { merged[$0]?.memberships } ?? []
+                var record = try JiraRecord(raw, site: account.site, boardFields: catalog.estimates(for: scopes))
                 if let original = merged[record.id] {
                     record.memberships = original.memberships
                     merged[record.id] = !record.done && record.assignee?.id == account.accountID ? record : nil
@@ -222,7 +235,10 @@ final class JiraTaskProvider: TaskProvider {
             catch JiraFailure.access { steps = [] }
         }
         // Read the version last so that metadata requests do not extend the window for concurrent edits.
-        var record = try await JiraRecord(api.issue(number), site: account.site)
+        let placements = records[id.rawValue]?.memberships
+        let boardFields = placements.map { catalog.estimates(for: $0) } ?? catalog.estimateFields
+        let response = try await api.issue(number, boardFields: boardFields)
+        var record = try JiraRecord(response, site: account.site, boardFields: boardFields)
         guard record.taskID == id else { throw JiraFailure.invalidResponse }
         if let steps { record.transitions = steps }
         record.permissions = rights
@@ -276,11 +292,25 @@ final class JiraTaskProvider: TaskProvider {
         return item(value)
     }
 
+    /// A board administrator can change the estimation field without modifying the issue version.
+    private func verifyEstimates(_ changes: [BoardEstimate]) async throws {
+        for change in changes {
+            let boards = catalog.scopes.filter { catalog.estimatesByBoard[$0.id]?.id == change.id }
+            var matches = false
+            for board in boards {
+                let config = try await api.configuration(for: board)
+                if JiraBoard.estimateField(config)?.id == change.id { matches = true; break }
+            }
+            guard matches else { throw JiraFailure.changed }
+        }
+    }
+
     func apply(_ edit: TaskEdit, to id: TaskID, expectedVersion: String?) async throws -> TaskItem {
         try checkWritable()
         guard writes.insert(id.rawValue).inserted else { throw TaskWriteError.failed(JiraFailure.changed.message) }
         defer { writes.remove(id.rawValue) }
         do {
+            try await verifyEstimates(edit.boardEstimates)
             let before = try await fresh(id)
             if let expectedVersion, expectedVersion != before.version {
                 records[id.rawValue] = before
@@ -331,9 +361,11 @@ final class JiraTaskProvider: TaskProvider {
                   let type = try await api.types(project: project.number).first(where: { $0.id == draft.issueTypeID }) else {
                 throw JiraFailure.invalidInput
             }
+            try await verifyEstimates(draft.boardEstimates)
             let fields = try await api.createFields(project: project.number, type: type.id)
             let values = try JiraWrite.create(draft, project: project, type: type, meta: fields,
-                                              account: account, priorities: catalog.priorities)
+                                              account: account, priorities: catalog.priorities,
+                                              boardFields: catalog.estimateFields)
             let result = try await api.request("rest/api/3/issue", method: "POST",
                                                body: .object(["fields": .object(values)]), write: true)
             guard let number = result["id"].numericID else { throw JiraFailure.unknownWrite }

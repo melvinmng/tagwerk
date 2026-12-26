@@ -13,7 +13,7 @@ import TagwerkCore
 final class AppTools: ToolHandler {
     static let readTools: Set<String> = ["list_tasks", "list_events", "list_calendars", "get_task",
                                          "list_github_targets", "list_assignees", "list_shopping", "search", "read_note",
-                                         "list_jira_targets", "search_jira", "read_jira_comments", "list_jira_assignees"]
+                                         "list_jira_targets", "search_jira", "read_jira_comments", "read_jira_related", "list_jira_assignees"]
     var jiraCandidates: [String: JiraCandidate] = [:]
     static let maxListedTasks = 60
     static let maxSearchResults = 20
@@ -81,7 +81,7 @@ final class AppTools: ToolHandler {
         switch call.name {
         case "search": return (arguments, Self.redactedSearchOutput(output))
         case "read_note": return (arguments, Self.storedReadNoteOutput(output))
-        case "read_jira_comments", "list_jira_assignees", "search_jira": return (arguments, nil)
+        case "read_jira_comments", "read_jira_related", "list_jira_assignees", "search_jira": return (arguments, nil)
         default: return (arguments, output)
         }
     }
@@ -118,7 +118,7 @@ final class AppTools: ToolHandler {
         case "search": return try await runSearch(args)
         case "read_note": return try readNote(args)
         case "list_calendars": return listCalendars()
-        case "list_jira_targets", "search_jira", "read_jira_comments", "list_jira_assignees",
+        case "list_jira_targets", "search_jira", "read_jira_comments", "read_jira_related", "list_jira_assignees",
              "create_jira_issue", "assign_jira_issue", "transition_jira_issue":
             return try await runJira(name, args)
         case "list_github_targets": return try await listGitHubTargets()
@@ -466,6 +466,12 @@ final class AppTools: ToolHandler {
             item["parent"] = task.parentKey
             item["transitions"] = task.statuses.filter(\.isWritable).flatMap(\.options)
             item["blocked_by"] = task.openBlockerReferences
+            if !task.boardEstimates.isEmpty {
+                item["board_estimates"] = task.boardEstimates.compactMap { metric -> [String: Any]? in
+                    guard let value = metric.value else { return nil }
+                    return ["name": metric.name, "value": value]
+                }
+            }
         } else if let assignees = task.assignees { item["assignees"] = assignees }
         if let url = task.url { item["url"] = url.absoluteString }
         if let epic = task.epic {

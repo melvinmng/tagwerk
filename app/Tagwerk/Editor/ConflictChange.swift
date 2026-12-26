@@ -29,7 +29,15 @@ struct ConflictChange: Equatable, Identifiable {
             (String(localized: "Notiz"), { ($0.notes ?? "").ifEmpty("–") }),
             (String(localized: "Erledigt"), { $0.isCompleted ? String(localized: "ja") : String(localized: "nein") }),
         ]
-        return (fields + statusFields(original: original, current: current)).compactMap { name, value in
+        var seen = Set<String>()
+        let estimates = (original.boardEstimates + current.boardEstimates).filter { seen.insert($0.id).inserted }
+        let estimateFields: [(String, (TaskItem) -> String)] = estimates.map { estimate in
+            (estimate.name, { item in
+                item.boardEstimates.first { $0.id == estimate.id }?.value?.formatted() ?? "–"
+            })
+        }
+        let allFields = fields + estimateFields + statusFields(original: original, current: current)
+        return allFields.compactMap { name, value in
             let before = value(original), after = value(current), mine = value(draft)
             guard before != after else { return nil }
             return ConflictChange(field: name, before: before, after: after, mine: mine != before ? mine : nil)

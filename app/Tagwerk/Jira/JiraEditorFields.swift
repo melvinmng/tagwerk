@@ -48,6 +48,7 @@ struct JiraEditorFields: View {
                 LabeledContent("Priorität") { Text(verbatim: priority.name).foregroundStyle(.secondaryText) }
             }
         }
+        JiraBoardEstimates(estimates: $model.draft.boardEstimates)
         if !model.isVisible(.labels), let labels = model.original.labels, !labels.isEmpty {
             LabeledContent("Labels") { Text(verbatim: labels.joined(separator: ", ")).foregroundStyle(.secondaryText) }
         }

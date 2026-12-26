@@ -93,6 +93,30 @@ struct JiraPriorityRow: View {
     }
 }
 
+/// Board numbers have no fixed relation to elapsed time. Keep their native label and value separate.
+struct JiraBoardEstimates: View {
+    @Binding var estimates: [BoardEstimate]
+
+    var body: some View {
+        ForEach($estimates) { $estimate in
+            LabeledContent {
+                if estimate.isWritable {
+                    TextField(estimate.name, value: $estimate.value, format: .number)
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(.decimalPad)
+                        .keyboardDoneButton()
+                        .accessibilityLabel(Text(verbatim: estimate.name))
+                        .accessibilityIdentifier("jira.estimate." + estimate.id)
+                } else {
+                    Text(verbatim: estimate.value?.formatted() ?? "–").foregroundStyle(.secondaryText)
+                }
+            } label: {
+                Text(verbatim: estimate.name)
+            }
+        }
+    }
+}
+
 struct JiraParentRow: View {
     @Binding var key: String?
 
@@ -120,6 +144,7 @@ final class JiraCreationModel {
     var priorityID: String?
     var person: JiraChoice?
     var estimate: Int?
+    var boardEstimates: [BoardEstimate] = []
     var parent: String?
     var labels = ""
     var inputs: [String: String] = [:]
@@ -171,6 +196,7 @@ final class JiraCreationModel {
         revision += 1
         let request = revision
         self.type = type
+        boardEstimates.removeAll()
         inputs.removeAll()
         fields = nil
         priorityID = nil
@@ -181,6 +207,11 @@ final class JiraCreationModel {
             let meta = try await source.api.createFields(project: project.number, type: type.id)
             guard request == revision else { return }
             if meta.permits("assignee") { person = JiraChoice(id: source.account.accountID, name: source.account.displayName) }
+            boardEstimates = source.catalog.estimateFields.compactMap { field in
+                guard meta.permits(field.id), meta.numberFields.contains(field.id),
+                      !meta.requiredWithoutDefault.contains(field.id) else { return nil }
+                return BoardEstimate(id: field.id, name: field.name, value: nil, isWritable: true)
+            }
             fields = meta
             if !meta.unsupported.isEmpty { errorText = JiraFailure.required(meta.unsupported).message }
             else if !meta.permits("summary") { errorText = JiraFailure.access.message }
@@ -195,6 +226,7 @@ final class JiraCreationModel {
         draft.containerID = project?.id
         draft.issueTypeID = type?.id
         draft.creationFields = inputs
+        draft.boardEstimates = boardEstimates.filter { $0.value != nil }
         draft.priority = nil
         draft.priorityID = priorityID
         if fields?.permits("assignee") == true { draft.assignees = person.map { [$0.id] } ?? [] }
@@ -242,6 +274,7 @@ struct JiraCreationFields: View {
                         TextField(form: "Labels (kommagetrennt)", text: $form.labels).textInputAutocapitalization(.never)
                     }
                     if meta.permits("timetracking") { EstimateField(minutes: $form.estimate) }
+                    JiraBoardEstimates(estimates: $form.boardEstimates)
                     JiraRequiredControls(fields: meta.additional, inputs: $form.inputs)
                 }
             }

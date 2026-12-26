@@ -60,6 +60,68 @@ struct JiraProviderTests {
         #expect(!extra.contains { $0.path.hasSuffix("/search/jql") || $0.path.hasSuffix("/issue") })
     }
 
+    @Test func boardEstimatesAreIndependentOfTimeAndUseTheConfiguredField() async throws {
+        let source = DemoJira.provider(transport: network, selection: ["\(site.id):board:10"])
+        let items = try await source.openTasks()
+        let original = try #require(items.first)
+        let metric = try #require(original.boardEstimates.first)
+        #expect(metric.id == "customfield_12001" && metric.name == "Story Points")
+        #expect(metric.value == 3.5 && metric.isWritable)
+        #expect(original.estimateMinutes == 30)
+        let board = try #require(source.projectReferences.first)
+        let page = try await source.projectFacts(board, loaded: [original.id], now: testNow())
+        let field = try #require(page.facts.first?.values.first { $0.fieldID == metric.id })
+        #expect(field.content == .number(3.5))
+
+        var edited = original
+        edited.boardEstimates[0].value = 8.5
+        let edit = TaskEdit.diff(from: original, to: edited)
+        #expect(!edit.isEmpty && edit.estimateMinutes.isUnchanged)
+        let updated = try await source.apply(edit, to: original.id, expectedVersion: original.version)
+        #expect(updated.boardEstimates.first?.value == 8.5 && updated.estimateMinutes == 30)
+        let writes = await network.writes()
+        #expect(writes.first?.body["fields"] == .object([metric.id: .decimal(8.5)]))
+        var another = original
+        another.boardEstimates[0].value = 2
+        let conflict = ConflictChange.changes(original: original, draft: edited, current: another)
+        #expect(conflict.first?.field == metric.name && conflict.first?.mine != nil)
+
+        let project = try #require(source.catalog.projects.first)
+        let form = JiraCreationModel()
+        await form.select(project, in: source)
+        #expect(form.boardEstimates.first?.id == metric.id)
+        var new = TaskDraft(title: "Bericht")
+        form.boardEstimates = [metric]
+        form.configure(&new)
+        let created = try await source.create(new)
+        #expect(created.boardEstimates.first?.value == 3.5)
+        let requests = await network.writes()
+        #expect(requests.last?.body["fields"][metric.id] == .decimal(3.5))
+        #expect(requests.last?.body["fields"].fields?["timetracking"] == nil)
+    }
+
+    @Test func changedBoardEstimateConfigurationRejectsTheOldFieldBeforeWriting() async throws {
+        let source = DemoJira.provider(transport: network, selection: ["\(site.id):board:10"])
+        let items = try await source.openTasks()
+        let original = try #require(items.first)
+        var metric = try #require(original.boardEstimates.first)
+        metric.value = 13
+        var edit = TaskEdit()
+        edit.boardEstimates = [metric]
+        try await network.respond("/configuration", .object(["estimation": .object(["type": .string("issueCount")])]))
+        do {
+            _ = try await source.apply(edit, to: original.id, expectedVersion: original.version)
+            Issue.record("An obsolete board field was accepted")
+        } catch TaskWriteError.conflict { }
+        let writes = await network.writes()
+        #expect(writes.isEmpty)
+        let record = try #require(source.record(for: original.id))
+        edit.boardEstimates = [.init(id: "summary", name: "Story Points", value: 3, isWritable: true)]
+        #expect(throws: JiraFailure.readOnly) {
+            try JiraWrite.edit(edit, current: record, site: site, priorities: source.catalog.priorities)
+        }
+    }
+
     @Test func missingOrRevokedScopeNeverExpandsToAllIssues() async throws {
         let source = DemoJira.provider(transport: network, selection: ["\(site.id):project:999"])
         let tasks = try await source.openTasks()

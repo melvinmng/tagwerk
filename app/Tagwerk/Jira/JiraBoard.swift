@@ -8,6 +8,17 @@ enum JiraBoard {
         var id: String { statuses.sorted().joined(separator: ",") }
     }
 
+    static func isEstimateID(_ key: String) -> Bool {
+        key.range(of: #"^customfield_[0-9]+$"#, options: .regularExpression) != nil
+    }
+
+    static func estimateField(_ config: JiraJSON) -> JiraChoice? {
+        let estimation = config["estimation"]
+        guard estimation["type"].text == "field", let id = estimation["field"]["fieldId"].text, isEstimateID(id),
+              let name = estimation["field"]["displayName"].text, !name.isEmpty else { return nil }
+        return JiraChoice(id: id, name: name)
+    }
+
     static func columns(_ config: JiraJSON) -> [Column] {
         let values = config["columnConfig"]["columns"].values ?? []
         var used = Set<String>()
@@ -36,11 +47,11 @@ enum JiraBoard {
         return result
     }
 
-    static func layout(columns: [Column], canMove: Bool) -> ProjectBoardLayout {
+    static func layout(columns: [Column], canMove: Bool, estimateField: JiraChoice? = nil) -> ProjectBoardLayout {
         // A Jira column can contain several statuses. Only the server's target category decides completion.
         let field = ProjectBoardColumnField(id: "jira.status", name: "Status", kind: .singleSelect, isStatus: false,
                                             options: columns.map { .init(id: $0.id, name: $0.name) })
-        let cardFields: [ProjectBoardCardField] = [
+        var cardFields: [ProjectBoardCardField] = [
             .init(kind: .repository, name: String(localized: "Projekt")),
             .init(kind: .assignees, name: String(localized: "Zuweisung")),
             .init(kind: .issueType, name: String(localized: "Typ")),
@@ -52,6 +63,9 @@ enum JiraBoard {
             .init(kind: .due, name: String(localized: "Fällig")),
             .init(kind: .estimate, name: String(localized: "Aufwand"))
         ]
+        if let estimateField {
+            cardFields.append(.init(kind: .value, name: estimateField.name, fieldID: estimateField.id))
+        }
         return ProjectBoardLayout(kind: .field(field), canMove: canMove, cardFields: cardFields)
     }
 
@@ -63,6 +77,9 @@ enum JiraBoard {
         }
         if let priority = record.priority { values.append(.init(fieldID: "jira.priority", content: .text(priority.name))) }
         if let key = record.parentKey { values.append(.init(fieldID: "jira.parent", content: .text(key))) }
+        for estimate in record.boardEstimates {
+            if let value = estimate.value { values.append(.init(fieldID: estimate.id, content: .number(value))) }
+        }
         let task = record.item(site: site, priorities: priorities)
         var fact = ProjectItemFact(
             id: task.id.rawValue, title: "\(record.key) \(record.title)", createdAt: record.created,
@@ -91,27 +108,28 @@ extension JiraTaskProvider {
 
     func projectFacts(_ reference: ProjectProgressReference, loaded: Set<TaskID>, now: Date) async throws -> ProjectFactsLoad {
         guard let scope = catalog.scopes.first(where: { $0.id == reference.id }) else { throw JiraFailure.missing }
-        let page = try await api.search(scope: scope, condition: "", limit: 1000)
+        let configuration = scope.kind == .board ? try await api.configuration(for: scope) : JiraJSON.null
+        let estimation = JiraBoard.estimateField(configuration)
+        let boardFields = estimation.map { [$0] } ?? []
+        let page = try await api.search(scope: scope, condition: "", limit: 1000, boardFields: boardFields)
         var rows: [String: JiraRecord] = [:]
         for issue in page.issues {
-            let record = try JiraRecord(issue, site: account.site)
+            let record = try JiraRecord(issue, site: account.site, boardFields: boardFields)
             rows[record.id] = record
         }
-        var columns: [JiraBoard.Column] = []
+        var columns = JiraBoard.columns(configuration)
         var statuses = JiraJSON.null
         if scope.kind == .board {
             let ids = Array(rows.keys).sorted()
             for start in stride(from: 0, to: ids.count, by: 50) {
                 let batch = ids[start..<min(start + 50, ids.count)]
-                let data = try await api.search(scope: nil, condition: "id in (\(batch.joined(separator: ",")))")
+                let data = try await api.search(scope: nil, condition: "id in (\(batch.joined(separator: ",")))",
+                                                boardFields: boardFields)
                 for raw in data.issues {
-                    let record = try JiraRecord(raw, site: account.site)
+                    let record = try JiraRecord(raw, site: account.site, boardFields: boardFields)
                     if rows[record.id] != nil { rows[record.id] = record }
                 }
             }
-            do { columns = JiraBoard.columns(try await api.request("rest/agile/1.0/board/\(scope.number)/configuration")) }
-            catch JiraFailure.access { columns = [] }
-            catch JiraFailure.missing { columns = [] }
         } else if scope.kind == .project {
             do { statuses = try await api.request("rest/api/3/project/\(scope.number)/statuses") }
             catch JiraFailure.access { statuses = .null }
@@ -120,7 +138,8 @@ extension JiraTaskProvider {
         let boardName = columns.isEmpty ? nil : scope.name
         if columns.isEmpty { columns = JiraBoard.statusColumns(projectStatuses: statuses, records: records) }
         let facts = records.map { JiraBoard.fact($0, site: account.site, columns: columns, priorities: catalog.priorities, loaded: loaded) }
-        var layout = JiraBoard.layout(columns: columns, canMove: facts.contains { $0.allowedColumnIDs?.isEmpty == false })
+        var layout = JiraBoard.layout(columns: columns, canMove: facts.contains { $0.allowedColumnIDs?.isEmpty == false },
+                                     estimateField: estimation)
         layout.viewName = boardName
         return ProjectFactsLoad(facts: facts, isTruncated: page.truncated, fetchedAt: now, layout: layout)
     }

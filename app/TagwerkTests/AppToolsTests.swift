@@ -155,6 +155,16 @@ struct AppToolsTests {
         let result = await tools.run(call)
         #expect(result.contains("Feedback") && !result.contains("other-account"))
         #expect(tools.storedForm(of: call, output: result).output == nil)
+        let child = DemoJira.Service.issue(id: "73", changes: ["summary": .string("Teilaufgabe")])
+        try await network.respond("/search/jql", .issueList([child]), method: "POST")
+        let related = ToolCall(id: "related", name: "read_jira_related", arguments: Data(query.utf8))
+        let output = await tools.run(related)
+        #expect(output.contains("APP-73") && output.contains("Teilaufgabe"))
+        #expect(!output.contains("test-user") && !output.contains("Prüfung der Ansicht"))
+        #expect(tools.storedForm(of: related, output: output).output == nil)
+        let calls = await network.recorded()
+        #expect(calls.last?.body["jql"].text == "(parent = APP-42)")
+        #expect(taskList.items.filter { $0.id.source == .jira }.count == 1)
         #expect(await network.writes().isEmpty)
     }
     #endif

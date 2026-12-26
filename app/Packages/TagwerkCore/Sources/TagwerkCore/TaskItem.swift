@@ -65,6 +65,21 @@ public struct SubContainerStatus: Hashable, Sendable {
     }
 }
 
+/// An independent board metric such as story points. Only time estimates feed the calendar.
+public struct BoardEstimate: Identifiable, Hashable, Codable, Sendable {
+    public let id: String
+    public let name: String
+    public var value: Double?
+    public var isWritable: Bool
+
+    public init(id: String, name: String, value: Double?, isWritable: Bool) {
+        self.id = id
+        self.name = name
+        self.value = value
+        self.isWritable = isWritable
+    }
+}
+
 /// Source-independent view of a task.
 public struct TaskItem: Identifiable, Sendable, Hashable {
     public let id: TaskID
@@ -73,6 +88,7 @@ public struct TaskItem: Identifiable, Sendable, Hashable {
     public var due: DueDate?
     public var priority: Priority?
     public var estimateMinutes: Int?
+    public var boardEstimates: [BoardEstimate] = []
     public var isCompleted: Bool
     public var container: TaskContainer
     public var url: URL?
@@ -143,6 +159,7 @@ public struct TaskDraft: Sendable, Hashable {
     public var due: DueDate?
     public var priority: Priority?
     public var estimateMinutes: Int?
+    public var boardEstimates: [BoardEstimate] = []
     /// Target container; `nil` lets the source pick its default.
     public var containerID: String?
     /// Secondary targets, such as the GitHub Projects of a new issue.

@@ -154,6 +154,9 @@ enum IssueContext {
         if let priority = task.priorityName ?? task.priority?.label { lines.append("Priorität: \(priority)") }
         if task.id.source == .jira {
             lines.append(task.container.name)
+            for estimate in task.boardEstimates {
+                if let value = estimate.value { lines.append("\(estimate.name): \(value.formatted())") }
+            }
             if let current = task.statuses.first?.current { lines.append("Status: \(current)") }
             if let parent = task.parentKey { lines.append("Übergeordnet: \(parent)") }
             if let blockers = task.openBlockerReferences { lines.append("Blockiert durch: \(blockers.joined(separator: ", "))") }

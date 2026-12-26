@@ -20,6 +20,7 @@ public struct TaskEdit: Sendable, Equatable {
     public var priorityID: FieldChange<String?> = .unchanged
     public var parentKey: FieldChange<String?> = .unchanged
     public var estimateMinutes: FieldChange<Int?> = .unchanged
+    public var boardEstimates: [BoardEstimate] = []
     public var containerID: FieldChange<String> = .unchanged
     public var isCompleted: FieldChange<Bool> = .unchanged
     public var labels: FieldChange<[String]> = .unchanged
@@ -40,7 +41,8 @@ public struct TaskEdit: Sendable, Equatable {
 
     public var isEmpty: Bool {
         title.isUnchanged && notes.isUnchanged && due.isUnchanged && priority.isUnchanged
-            && priorityID.isUnchanged && parentKey.isUnchanged && estimateMinutes.isUnchanged && containerID.isUnchanged && isCompleted.isUnchanged
+            && priorityID.isUnchanged && parentKey.isUnchanged && estimateMinutes.isUnchanged && boardEstimates.isEmpty
+            && containerID.isUnchanged && isCompleted.isUnchanged
             && labels.isUnchanged && recurrence.isUnchanged && assignees.isUnchanged && statusChanges.isEmpty
             && transitionID == nil && transitionFields.isEmpty
     }
@@ -55,6 +57,10 @@ public struct TaskEdit: Sendable, Equatable {
         if edited.parentKey != original.parentKey { edit.parentKey = .set(edited.parentKey) }
         if edited.priority != original.priority { edit.priority = .set(edited.priority) }
         if edited.estimateMinutes != original.estimateMinutes { edit.estimateMinutes = .set(edited.estimateMinutes) }
+        edit.boardEstimates = edited.boardEstimates.filter { value in
+            guard let before = original.boardEstimates.first(where: { $0.id == value.id }) else { return false }
+            return value.value != before.value
+        }
         if edited.container.id != original.container.id { edit.containerID = .set(edited.container.id) }
         if edited.isCompleted != original.isCompleted { edit.isCompleted = .set(edited.isCompleted) }
         if edited.labels != original.labels { edit.labels = .set(edited.labels ?? []) }

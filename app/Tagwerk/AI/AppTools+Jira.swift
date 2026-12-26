@@ -23,6 +23,7 @@ extension AppTools {
             tool("search_jira", "Searches Jira online by issue key or words only when the user requests it. Includes completed and unassigned issues. Only tasks in list_tasks can be edited.", [
                 "query": string()
             ]),
+            tool("read_jira_related", "Only on request, show visible children and siblings of this Jira issue. No changes or enrollment in the task list.", ["id": taskID]),
             tool("read_jira_comments", "Returns up to 15 recent comments for one listed Jira task when needed.", ["id": taskID]),
             tool("list_jira_assignees", "Only on a request to reassign a listed Jira issue, find assignable people by name. Ask when ambiguous. Never infer identity from a name.", [
                 "id": taskID, "query": string()
@@ -63,6 +64,8 @@ extension AppTools {
             let item = try task(args.require("id"))
             guard item.id.source == .jira, let record = source.record(for: item.id) else { throw JiraFailure.invalidInput }
             switch name {
+            case "read_jira_related":
+                return try await jiraRelated(record, source: source)
             case "read_jira_comments":
                 let result = try await source.api.request("rest/api/3/issue/\(record.id)/comment", query: [
                     .init(name: "orderBy", value: "-created"), .init(name: "maxResults", value: "15")
@@ -108,6 +111,27 @@ extension AppTools {
         } catch let failure as JiraFailure {
             throw ToolError(failure.message)
         }
+    }
+
+    /// Keep relationship reads scoped to an existing task. Only return the titles and status needed for context.
+    private func jiraRelated(_ record: JiraRecord, source: JiraTaskProvider) async throws -> String {
+        func related(to key: String) async throws -> [String: Any] {
+            guard JiraRecord.validKey(key) else { throw JiraFailure.invalidInput }
+            let page = try await source.api.search(scope: nil, condition: "parent = \(key)", limit: 21, expand: false)
+            let others = page.issues.filter { $0["id"].numericID != record.id }
+            let rows = try others.prefix(20).map { raw -> [String: Any] in
+                let child = try JiraRecord(raw, site: source.account.site)
+                return ["key": child.key, "title": child.title, "status": child.status, "completed": child.done]
+            }
+            return ["issues": rows, "more": page.truncated || others.count > 20]
+        }
+        var result: [String: Any] = ["children": try await related(to: record.key)]
+        if let key = record.parentKey {
+            result["parent"] = key
+            result["siblings"] = try await related(to: key)
+        }
+        guard jira === source else { throw JiraFailure.expired }
+        return Self.json(result)
     }
 
     private func jiraTargets(_ args: Arguments, source: JiraTaskProvider) async throws -> String {

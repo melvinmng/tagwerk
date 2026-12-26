@@ -35,11 +35,12 @@ enum DemoJira {
             JiraJSON.object(["id": .string(String(index + 1)), "name": .string(name)])
         }
         static let metadata: [String: JiraJSON] = {
-            let keys = ["summary", "description", "duedate", "priority", "assignee", "parent", "labels", "timetracking"]
+            let keys = ["summary", "description", "duedate", "priority", "assignee", "parent", "labels", "timetracking", "customfield_12001"]
             return Dictionary(uniqueKeysWithValues: keys.map { key in
                 var field: [String: JiraJSON] = ["fieldId": .string(key), "operations": .array([.string("set")]),
                                                   "name": .string(key), "required": .bool(key == "summary")]
                 if key == "priority" { field["allowedValues"] = .array(priorities) }
+                if key == "customfield_12001" { field["schema"] = .object(["type": .string("number")]) }
                 return (key, .object(field))
             })
         }()
@@ -59,7 +60,7 @@ enum DemoJira {
             var fields: [String: JiraJSON] = [
                 "summary": .string("Beispielvorgang"), "description": JiraDocument.make("Prüfung der Ansicht"),
                 "project": project, "issuetype": type, "assignee": person, "priority": priorities[1], "labels": .array([.string("App")]),
-                "timetracking": .object(["originalEstimateSeconds": .integer(1800)]),
+                "timetracking": .object(["originalEstimateSeconds": .integer(1800)]), "customfield_12001": .decimal(3.5),
                 "created": .string("2026-01-01T10:00:00.000+0000")
             ]
             fields.merge(changes) { _, value in value }
@@ -104,7 +105,9 @@ enum DemoJira {
                 let columns = [false, true].map { done in
                     JiraJSON.object(["name": Self.status(done: done)["name"], "statuses": .array([Self.status(done: done)])])
                 }
-                return try reply(.object(["columnConfig": .object(["columns": .array(columns)])]))
+                let measure = JiraJSON.object(["fieldId": .string("customfield_12001"), "displayName": .string("Story Points")])
+                return try reply(.object(["columnConfig": .object(["columns": .array(columns)]),
+                                          "estimation": .object(["type": .string("field"), "field": measure])]))
             }
             if path.hasSuffix("/search/jql") || path.hasSuffix("/board/10/issue") {
                 return try reply(.object(["issues": .array(Array(issues.values)), "isLast": .bool(true)]))
