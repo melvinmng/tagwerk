@@ -85,8 +85,7 @@ struct GitHubInboxView: View {
                     .labelsHidden()
                     .buttonStyle(.borderless)
                 } footer: {
-                    Text("Wähle ein Issue aus, um es selbst zu übernehmen oder einer Person zuzuweisen.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Wähle ein Issue aus, um es selbst zu übernehmen oder einer Person zuzuweisen.")
                 }
             }
             if inbox.groups.isEmpty {
@@ -224,8 +223,7 @@ private struct GitHubInboxAssignmentView: View {
                 } header: {
                     Text("Person aus \(issue.container.name)").textCase(nil).foregroundStyle(.secondaryText)
                 } footer: {
-                    Text("Bei eigener Übernahme bleibt das Issue in deinen Aufgaben. Bei Übergabe an eine andere Person verschwindet es aus deiner Liste.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Bei eigener Übernahme bleibt das Issue in deinen Aufgaben. Bei Übergabe an eine andere Person verschwindet es aus deiner Liste.")
                 }
                 .disabled(writing)
             }

@@ -47,8 +47,7 @@ struct FocusShieldSection: View {
         } header: {
             Text("App-Sperre").foregroundStyle(.secondaryText)
         } footer: {
-            Text("Mit deiner Bildschirmzeit-Freigabe sperrt Tagwerk während der Arbeitsphasen alle sperrbaren Apps außer deinen Ausnahmen. In Pausen und nach dem Ende sind sie wieder frei. Die Auswahl bleibt auf diesem Gerät und wird beim Ausschalten gelöscht.")
-                .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Mit deiner Bildschirmzeit-Freigabe sperrt Tagwerk während der Arbeitsphasen alle sperrbaren Apps außer deinen Ausnahmen. In Pausen und nach dem Ende sind sie wieder frei. Die Auswahl bleibt auf diesem Gerät und wird beim Ausschalten gelöscht.")
         }
     }
 }
