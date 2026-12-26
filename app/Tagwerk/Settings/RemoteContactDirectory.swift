@@ -16,16 +16,18 @@ struct RemoteContactDirectory: View {
     var body: some View {
         List {
             if let source = environment.jira.provider, !source.catalog.projects.isEmpty {
-                Section("Jira") {
+                Section {
                     ForEach(source.catalog.projects.filter { matches($0.title) }) { project in
                         NavigationLink {
                             RemoteContactCandidates(directory: .jira(source, project), groups: groups)
                         } label: { Text(verbatim: project.title) }
                     }
+                } header: {
+                    Text("Jira").foregroundStyle(.secondaryText)
                 }
             }
             if let github {
-                Section("GitHub") {
+                Section {
                     if loading { ProgressView() }
                     else if repositories.isEmpty { Text("Keine Einträge").foregroundStyle(.secondaryText) }
                     ForEach(repositories.filter(matches), id: \.self) { repository in
@@ -33,6 +35,8 @@ struct RemoteContactDirectory: View {
                             RemoteContactCandidates(directory: .github(github, repository), groups: groups)
                         } label: { Text(verbatim: repository) }
                     }
+                } header: {
+                    Text("GitHub").foregroundStyle(.secondaryText)
                 }
             }
         }
