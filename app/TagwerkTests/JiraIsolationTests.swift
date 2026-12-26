@@ -165,6 +165,22 @@ struct JiraIsolationTests {
         #expect(await network.writes().isEmpty)
     }
 
+    @Test func disconnectingJiraWithdrawsOnlyTheMatchingUndoOffer() async throws {
+        let jira = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, jira], now: testNow)
+        var withdrawn: [UUID] = []
+        model.onUndoWithdrawn = { withdrawn.append($0) }
+        await model.reload()
+        let item = try #require(jira.cachedTasks.first)
+        _ = await model.complete(item.id)
+        let token = try #require(model.undoOffer)
+        await model.unregister(.github)
+        #expect(withdrawn.isEmpty && model.undoOffer == token)
+        await model.unregister(.jira)
+        #expect(withdrawn == [token])
+        #expect(model.undoOffer == nil && model.lastCompleted == nil)
+    }
+
     @Test func undoHonorsTheNewJiraSelectionWithoutEnrollingTheReopenedTask() async throws {
         let source = DemoJira.provider(transport: network)
         let model = TaskListModel(providers: [github, source], now: testNow)

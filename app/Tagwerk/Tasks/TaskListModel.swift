@@ -200,7 +200,7 @@ final class TaskListModel {
             for index in self.items.indices where self.items[index].id.source == .jira && self.items[index].epic?.id == id.rawValue {
                 self.items[index].epic = nil
             }
-            if self.lastCompleted?.id == id { self.dismissUndo() }
+            if self.lastCompleted?.id == id { self.withdrawUndo() }
             if self.lastHandedOver?.id == id { self.dismissHandedOver() }
             self.refreshReminderMarks()
             self.refreshWaitingMarks()
@@ -428,11 +428,7 @@ final class TaskListModel {
 
     private func clearRemoteActions(for source: TaskSource) {
         remoteFilter = nil
-        if lastCompleted?.id.source == source {
-            if let undoToken { onUndoWithdrawn?(undoToken) }
-            undoToken = nil
-            dismissUndo()
-        }
+        if lastCompleted?.id.source == source { withdrawUndo() }
         if lastHandedOver?.id.source == source { dismissHandedOver() }
     }
 
@@ -525,7 +521,6 @@ final class TaskListModel {
     private func commitUndo(of completed: TaskItem, loggedFrom before: TaskItem?, token: UUID) {
         guard undoToken == token else { return }
         guard completed.id.source != .jira || completed.canToggleCompletion else {
-            undoToken = nil
             onUndoWithdrawn?(token)
             return
         }
@@ -705,6 +700,11 @@ final class TaskListModel {
 
     func clearHighlight() {
         highlightedTaskID = nil
+    }
+
+    private func withdrawUndo() {
+        onUndoWithdrawn?(undoToken)
+        dismissUndo()
     }
 
     func dismissUndo() {
