@@ -62,8 +62,10 @@ struct TimelineCanvas: View {
     @Binding var isDragging: Bool
     var clearToken: Int = 0
     var viewport: CGRect = .zero
-    var stripWidth: CGFloat = 0
-    var stripTop: CGFloat = 0
+    /// The recognizer can retain the callback from the beginning of a hold. Read the
+    /// live frame on release, even if the finger stayed still while the grid scrolled.
+    @Binding var canvasFrame: CGRect = .constant(.zero)
+    private var stripTop: CGFloat { viewport.minY - canvasFrame.minY }
     var onMoveEdge: (Int) -> Void = { _ in }
     @State private var dayOffset = 0
     @State private var edgeDirection = 0
@@ -575,7 +577,7 @@ struct TimelineCanvas: View {
             if selectedID != entry.id { selectedAt = .now }
             selectedID = entry.id
         case .changed(let point):
-            let edge = hold.move(to: point, in: viewport, stripWidth: stripWidth)
+            let edge = hold.move(to: point, in: viewport, stripWidth: canvasFrame.width)
             if entry.calendarEvent != nil { applyEdge(edge) }
             if session == nil {
                 let canSpanMidnight = entry.calendarEvent.map { !model.canEditAsBlock($0) } ?? false

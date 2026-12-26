@@ -92,9 +92,10 @@ struct HoldMoveStateTests {
         _ = hold.move(to: CGPoint(x: 180, y: 600), in: viewport)
         #expect(hold.translation(gridOffset: 500) == 200)
         // Moving the finger 200 pt and scrolling 312 pt takes 15:00 to 23:00 at 64 pt per hour.
-        #expect(hold.translation(gridOffset: 812) == 8 * 64)
+        let eightHours: CGFloat = 8 * 64
+        #expect(hold.translation(gridOffset: 812) == eightHours)
         _ = hold.move(to: CGPoint(x: 180, y: 600), in: viewport)
-        #expect(hold.translation(gridOffset: 812) == 8 * 64)
+        #expect(hold.translation(gridOffset: 812) == eightHours)
         _ = hold.move(to: CGPoint(x: 180, y: 300), in: viewport)
         #expect(hold.translation(gridOffset: 280) == -320)
         hold.end()

@@ -190,12 +190,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         // alone allows focused text and the scroll indicator to slide behind them.
         .contentMargins(.bottom, bottomMargin, for: .scrollContent)
         .padding(.bottom, bottomInset)
-        .onGeometryChange(for: CGRect.self) { proxy in
-            let frame = proxy.frame(in: .named("screen"))
-            let insets = proxy.safeAreaInsets
-            return CGRect(x: frame.minX, y: frame.minY + insets.top, width: frame.width,
-                          height: max(0, frame.height - insets.top - insets.bottom))
-        } action: { scrollFrame = $0 }
+        // The parent has already laid out this frame between the calendar controls
+        // and the tab bar. Subtracting the safe area again would shrink both edges.
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { scrollFrame = $0 }
         .scrollDisabled(isDragging || taskDrag != nil)
         .onChange(of: isDragging || taskDrag != nil) { _, locked in
             isLocked.wrappedValue = locked
@@ -235,7 +232,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 let now = clock.now
                 let elapsed = previous.duration(to: now)
                 previous = now
-                extent.maxY = max(0, scrollExtent.maxY - openingSpace)
+                // Align the end of the last hour with the panel. The bottom content
+                // margin and extra space for late openings are not drag destinations.
+                extent.maxY = max(0, canvasTopInContent + canvasFrame.height - visibleHeight)
                 let step = TaskGripDrag.edgeScrollDistance(elapsed: Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
                 // Stop with midnight in reach below the weekday strip, before scrolling into the day summary.
                 let top = taskDrag == nil ? max(0, canvasTopInContent - HoldMoveState.dayStripHeight - TaskGripDrag.edgeMargin) : 0
@@ -363,8 +362,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         TimelineCanvas(model: model, plan: plan, entries: entries, selectingIDs: selection, taskPreview: taskPreview,
                        onTap: onOpenEntry, onToggleSelection: toggle, onCommit: commit, isDragging: $isDragging,
                        clearToken: model.pendingClearToken + localClearToken, viewport: gridViewport,
-                       stripWidth: canvasFrame.width, stripTop: gridViewport.minY - canvasFrame.minY,
-                       onMoveEdge: { moveEdge = $0 })
+                       canvasFrame: $canvasFrame, onMoveEdge: { moveEdge = $0 })
     }
 
     private func commit(_ change: CanvasCommit) {
