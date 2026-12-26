@@ -184,11 +184,13 @@ final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testSiri() throws { try inspect(.siri) }
     func testFocus() throws { try inspect(.focus) }
 
-    func testFocusAppLockStartsOffAndRemainsOffWithoutScreenTime() {
+    func testFocusAppLockStartsOffAndRemainsOffWithoutScreenTime() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.focus"])
         let toggle = app.switches["focus.shield.toggle"].firstMatch
         scrollTo(toggle)
+        if toggle.frame.maxY >= app.tabBars.firstMatch.frame.minY { dragPage(towardsTop: false) }
         XCTAssertEqual(toggle.value as? String, "0")
+        try Self.exportLayout(app, screen: "Einstellungen › App-Sperre im Fokus")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         let message = app.staticTexts["focus.shield.problem"].firstMatch
         scrollTo(message)

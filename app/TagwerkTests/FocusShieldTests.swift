@@ -14,18 +14,18 @@ struct FocusShieldTests {
         var blocked = false
         var requests = 0
         var registered: FocusShieldPlan?
-        var gate: CheckedContinuation<Void, Never>?
 
         var store: FocusShieldStore {
             FocusShieldStore(directory: directory) { [weak self] in self?.blocked = $0 != nil }
         }
 
-        @MainActor func controller(_ clock: FocusTestClock, delay: Bool = false) -> FocusShieldController {
-            FocusShieldController(store: store, approved: { self.granted }, authorize: { self.requests += 1 },
-                                  register: { plan in
-                if delay, plan != nil {
-                    await withCheckedContinuation { self.gate = $0 }
-                }
+        @MainActor func controller(_ clock: FocusTestClock, registrationGate: Gate? = nil,
+                                   authorizationGate: Gate? = nil) -> FocusShieldController {
+            FocusShieldController(store: store, approved: { self.granted }, authorize: {
+                self.requests += 1
+                await authorizationGate?.wait()
+            }, register: { plan in
+                if plan != nil { await registrationGate?.wait() }
                 if self.fails && plan != nil { throw CocoaError(.fileWriteUnknown) }
                 self.registered = plan
             }, now: { clock.now })
@@ -169,17 +169,41 @@ struct FocusShieldTests {
         #expect(!probe.blocked && probe.registered != nil)
     }
 
-    @Test func delayedRegistrationCannotRearmAfterStop() async {
-        let shield = probe.controller(clock, delay: true)
+    @Test func lateAuthorizationCannotReactivateADisabledShield() async throws {
+        let gate = Gate()
+        let shield = probe.controller(clock, authorizationGate: gate)
         shield.sync(running)
         shield.setEnabled(true)
-        for _ in 0..<1_000 where probe.gate == nil { await Task.yield() }
-        guard let gate = probe.gate else {
-            Issue.record("Registration did not start")
-            return
-        }
+        await gate.waitUntilEntered()
+        shield.setEnabled(false)
+        gate.open()
+        await shield.settle()
+        #expect(!shield.isEnabled && !shield.isRequesting && !probe.blocked)
+        #expect(probe.registered == nil)
+        #expect(try probe.store.read() == nil)
+    }
+
+    @Test func registrationThatFinishesAfterTheLastPhaseLeavesAppsAvailable() async throws {
+        let gate = Gate()
+        let shield = probe.controller(clock, registrationGate: gate)
+        shield.sync(running)
+        shield.setEnabled(true)
+        await gate.waitUntilEntered()
+        clock.advance(minutes: 55)
+        gate.open()
+        await shield.settle()
+        #expect(!probe.blocked && shield.plan == nil)
+        #expect(try probe.store.read()?.plan == nil)
+    }
+
+    @Test func delayedRegistrationCannotRearmAfterStop() async {
+        let gate = Gate()
+        let shield = probe.controller(clock, registrationGate: gate)
+        shield.sync(running)
+        shield.setEnabled(true)
+        await gate.waitUntilEntered()
         shield.sync(nil)
-        gate.resume()
+        gate.open()
         await shield.settle()
         #expect(!probe.blocked && shield.plan == nil)
     }
