@@ -148,6 +148,7 @@ final class DayGridDragUITests: UITestCase {
         XCTAssertEqual(moved.frame.midY, targetY, accuracy: 10, "The grid jumped away from the drop")
         XCTAssertEqual(existing.frame.minY, moved.frame.maxY, accuracy: 2)
         XCTAssertFalse(entryLabels().contains { $0.hasPrefix("Seminar, ") })
+        try Self.exportLayout(app, screen: "Planen › Termin am Folgetag")
     }
 
     /// An existing series asks for a scope before any write. The destination must already be on screen
@@ -170,7 +171,14 @@ final class DayGridDragUITests: UITestCase {
         XCTAssertTrue(preview.exists)
         XCTAssertEqual(today.frame.maxY, preview.frame.minY, accuracy: 2)
         try Self.exportLayout(app, screen: "Planen › Serientermin am Vortag")
-        tapButton("Abbrechen")
+        // In a popover the system replaces the cancel button with the area outside the choices.
+        let dismiss = app.otherElements["PopoverDismissRegion"].firstMatch
+        if dismiss.exists {
+            dismiss.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75)).tap()
+        } else {
+            tapButton("Abbrechen")
+        }
+        XCTAssertTrue(app.buttons["Nur diesen Termin"].waitForNonExistence(timeout: Self.timeout))
         waitForDayCaption("Morgen")
         XCTAssertTrue(sport.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(today.exists)

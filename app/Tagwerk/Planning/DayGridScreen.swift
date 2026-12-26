@@ -58,7 +58,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var isDragging = false
     @State private var eventDrag: EventDayDrag?
     @State private var writingEvent = false
-    @State private var topInset: CGFloat = 0
     @State private var canvasFrame: CGRect = .zero
     /// The task dragged from the panel. A gesture state: the system resets it when the drag ends or is cancelled (for
     /// example by a context menu or an interruption), so the scroll lock and the edge scrolling cannot get stuck (#304).
@@ -158,7 +157,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, offset in
             offsetBox?.y = offset
         }
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in topInset = inset }
         .onScrollGeometryChange(for: TaskGripDrag.EdgeScrollExtent.self) {
             TaskGripDrag.EdgeScrollExtent(contentOffsetY: $0.contentOffset.y, topInset: $0.contentInsets.top,
                                           contentHeight: $0.contentSize.height, containerHeight: $0.containerSize.height)
@@ -179,7 +177,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             if let eventDrag {
                 EventDragGrid(drag: eventDrag)
                     .frame(height: eventViewport.height)
-                    .offset(y: topInset)
             }
         }
         .overlay(alignment: .bottom) {
@@ -345,7 +342,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private var entries: [DayEntry] { model.gridEntries(for: plan) }
 
     private var eventViewport: CGRect {
-        let top = scrollFrame.minY + topInset
+        // The overlay and the gesture share the screen's origin below the navigation controls.
+        // Adding the scroll content's top inset again would expose a strip of the source day.
+        let top = scrollFrame.minY
         let bottom = min(scrollFrame.maxY - bottomInset, controlsHeight > 8 ? panelHeaderMinY : scrollFrame.maxY)
         return CGRect(x: scrollFrame.minX, y: top, width: scrollFrame.width, height: max(0, bottom - top))
     }
