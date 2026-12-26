@@ -7,7 +7,7 @@ final class NowMarkerUITests: UITestCase {
     override var extraLaunchArguments: [String] { ["-TagwerkUITestNow", "10:30"] }
 
     /// "Heute" aligns the grid to "now" again (PL4b): the page is dragged down to its top, which moves the capsule into the
-    /// lower half of the screen; a trip to tomorrow and back puts it at a third of the visible height again.
+    /// lower half of the screen; a trip to tomorrow and back aligns to the start of the seminar again.
     /// The day view is paged: the neighbouring days stay beside the window in the tree, each with its own copy of the capsule and of the
     /// day caption, so the checks only look at the copy that is inside the window (frame) or that can be hit.
     func testHeuteAlignsTheGridToNowAgain() {

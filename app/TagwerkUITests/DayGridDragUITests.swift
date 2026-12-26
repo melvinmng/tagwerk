@@ -3,7 +3,7 @@ import XCTest
 /// Dragging into the hour grid of "Planen" up to the end of the day. A task dragged from "Ohne Uhrzeit" scrolls the grid on its own
 /// while the finger rests near the lower edge; at the end of the grid the page must stay where it is (it used to jump to the top, up
 /// to the deadlines), and the drop after the end of work (18:00) must land there. The clock is pinned to the morning, the working
-/// hours of the demo data are 09:00–18:00, so the grid shows 08:00 to 19:00.
+/// hours of the demo data are 09:00–18:00, but the grid covers the entire day.
 final class DayGridDragUITests: UITestCase {
     override var extraLaunchArguments: [String] { Self.morningClockArguments }
 
@@ -118,8 +118,19 @@ final class DayGridDragUITests: UITestCase {
         XCTAssertEqual(entryLabels(), before)
     }
 
-    /// An entry of the grid that is already there is dragged down to the end of work. The grid does not scroll while an entry is held
-    /// (scrolling is blocked), so the page is moved to the end of the grid first.
+    /// The hour labels remain one hour apart at the original scale, including after work.
+    func testFullDayGridKeepsHourlyScale() {
+        waitFor("Sprechstunde")
+        for _ in 0..<18 where onScreenElements(label: "00:00").isEmpty { dragPage(towardsTop: true) }
+        waitUntilScreenIsStable()
+        XCTAssertFalse(onScreenElements(label: "00:00").isEmpty)
+        for _ in 0..<24 where onScreenElements(label: "23:00").isEmpty { dragPage(towardsTop: false, inUpperHalf: true) }
+        waitUntilScreenIsStable()
+        guard let last = onScreenElements(label: "23:00").first,
+              let previous = onScreenElements(label: "22:00").first else { return XCTFail("Missing late hours") }
+        XCTAssertEqual(last.frame.midY - previous.frame.midY, 64, accuracy: 1)
+    }
+
     func testBlockDraggedAfterWorkStaysInTheGrid() {
         waitFor("Sprechstunde")
         waitUntilScreenIsStable()

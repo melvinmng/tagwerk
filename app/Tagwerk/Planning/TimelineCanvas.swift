@@ -62,6 +62,8 @@ struct TimelineCanvas: View {
     var clearToken: Int = 0
     var viewport: CGRect = .zero
     var stripTop: CGFloat = 0
+    var onMoveEdge: (Int) -> Void = { _ in }
+    @State private var initialStripTop: CGFloat = 0
     @State private var dayOffset = 0
     @State private var edgeDirection = 0
     @State private var choosingDay = false
@@ -138,6 +140,10 @@ struct TimelineCanvas: View {
             }
             .sensoryFeedback(.selection, trigger: newEventPreview?.lowerBound)
             .onChange(of: plan.day) { _, _ in newEventPreview = nil }
+            .onChange(of: stripTop) { _, top in
+                guard session?.mode == .move, !choosingDay else { return }
+                session?.delta = hold.delta + top - initialStripTop
+            }
             .onDisappear {
                 newEventPreview = nil
                 stopDaySelection()
@@ -321,16 +327,8 @@ struct TimelineCanvas: View {
 
     private var dayLength: Int { plan.day.dayLengthMinutes(in: model.calendar) }
 
-    /// Visible hours: working time widened to every entry, with an hour of margin.
-    var shownRange: Range<Int> {
-        let wallHours = model.workHours(on: plan.day) ?? WorkHours(startMinutes: 540, endMinutes: 1080)
-        let hoursStart = plan.day.elapsedMinutes(forWallMinutes: wallHours.startMinutes, calendar: model.calendar)
-        let hoursEnd = plan.day.elapsedMinutes(forWallMinutes: wallHours.endMinutes, calendar: model.calendar)
-        let ranges = entries.map(baseRange) + blockSuggestions.map(Self.range) + extensionRanges + plan.travel.map(\.range)
-        let lower = min(hoursStart, ranges.map(\.lowerBound).min() ?? hoursStart)
-        let upper = max(hoursEnd, ranges.map(\.upperBound).max() ?? hoursEnd)
-        return max(0, (lower / 60 - 1) * 60)..<min(dayLength, ((upper + 59) / 60 + 1) * 60)
-    }
+    /// Elapsed minutes between local midnights, including short and long DST days.
+    var shownRange: Range<Int> { 0..<dayLength }
 
     /// Open AI time-block suggestions of the day (mockup W1).
     private var blockSuggestions: [PlanSuggestion] {
@@ -541,6 +539,10 @@ struct TimelineCanvas: View {
         if choosingDay {
             dayOffset = weekStart + min(6, max(0, Int(x * 7 / viewport.width)))
         }
+        // Keep the weekday strip and horizontal day changes independent of vertical scrolling.
+        let vertical = TaskGripDrag.edgeScrollDirection(atY: point.y, upperLimit: viewport.minY + 52,
+                                                        lowerLimit: viewport.maxY)
+        onMoveEdge(choosingDay || direction != 0 ? 0 : vertical)
         guard direction != edgeDirection else { return }
         edgeTask?.cancel()
         edgeDirection = direction
@@ -555,6 +557,7 @@ struct TimelineCanvas: View {
     }
 
     private func stopDaySelection() {
+        onMoveEdge(0)
         edgeTask?.cancel()
         edgeTask = nil
         edgeDirection = 0
@@ -566,6 +569,7 @@ struct TimelineCanvas: View {
     private func handleHold(_ event: HoldToMoveRecognizer.Event, entry: DayEntry) {
         switch event {
         case .began(let y):
+            initialStripTop = stripTop
             hold.begin(atY: y)
             // The release of this hold must not count as a tap.
             if selectedID != entry.id { selectedAt = .now }
@@ -575,7 +579,7 @@ struct TimelineCanvas: View {
             if session == nil {
                 session = Session(id: entry.id, mode: .move, original: displayRange(entry), delta: 0)
             }
-            session?.delta = choosingDay ? 0 : hold.delta
+            session?.delta = choosingDay ? 0 : hold.delta + stripTop - initialStripTop
         case .ended:
             hold.end()
             finishSession(entry)

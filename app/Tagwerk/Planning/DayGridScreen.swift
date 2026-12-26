@@ -88,8 +88,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var scrollExtent = TaskGripDrag.EdgeScrollExtent()
     /// -1 scrolls up, 1 down while a dragged task is near the edge of the visible grid; derived from the drag, so it
     /// ends with it.
+    @State private var moveEdge = 0
     private var edgeScroll: Int {
-        guard let taskDrag else { return 0 }
+        guard let taskDrag else { return moveEdge }
         return TaskGripDrag.edgeScrollDirection(atY: taskDrag.location.y, upperLimit: scrollFrame.minY, lowerLimit: dropLimitY)
     }
     @State private var drops = 0
@@ -184,14 +185,15 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             nowAlignmentEnds = Date.now.addingTimeInterval(3)
             scrollToNowOnOpening()
         }
-        .task(id: OpenKey(day: plan.day, canvasTop: Int(canvasTopInContent.rounded()), suggestions: suggestionFrames,
+        .task(id: OpenKey(day: plan.day, runningStart: runningStart, canvasTop: Int(canvasTopInContent.rounded()), suggestions: suggestionFrames,
                           isMeasured: canvasFrame.height > 0 && visibleHeight > 0,
                           viewport: Int(visibleHeight.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
             scrollToNowOnOpening()
         }
         .task(id: edgeScroll) {
-            // Scrolls the grid while a dragged task rests near its top or bottom edge.
+            // Scroll while an event or task rests near a vertical edge.
             guard edgeScroll != 0 else { return }
+            userScrolled = true
             // The position is tracked here instead of read back after every step: the scroll geometry follows a frame later.
             var extent = scrollExtent
             let clock = ContinuousClock()
@@ -233,6 +235,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private struct OpenKey: Equatable {
         let day: PlanDay
+        let runningStart: Date?
         /// Grid top in the scroll content, rounded: changes when the content above it grows.
         let canvasTop: Int
         let suggestions: [CGRect]
@@ -246,7 +249,14 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let opening: PlanDay?
     }
 
-    /// Opening today puts the current time at a third of the visible height. It repeats while the content above
+    private var runningStart: Date? {
+        let now = model.now()
+        return (plan.events + plan.blocks)
+            .filter { !$0.isAllDay && $0.start <= now && now < $0.end }
+            .map(\.start).min()
+    }
+
+    /// Align today to the running event or current minute. Repeat while the content above
     /// the grid is still loading (a few seconds at most) and stops at the first scroll by the user.
     private func scrollToNowOnOpening() {
         guard !isPreview else { return }
@@ -254,8 +264,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         guard canvasFrame.height > 0, visibleHeight > 0, taskDrag == nil, !isDragging else { return }
         if scrollToOpeningPosition() { return }
         if openedDay == nil { openedDay = plan.day }
-        guard NowMarker.alignsOnOpening(openedDay: openedDay, shownDay: plan.day, today: model.today),
-              let minutes = NowMarker.minutes(now: model.now(), day: plan.day, calendar: model.calendar) else { return }
+        guard NowMarker.alignsOnOpening(openedDay: openedDay, shownDay: plan.day, today: model.today) else { return }
+        let minutes = NowMarker.gridOpeningMinutes(now: model.now(), runningStart: runningStart,
+                                                   dayStart: plan.day.startDate(in: model.calendar))
         if nowAlignedDay != plan.day {
             nowAlignedDay = plan.day
             nowAlignmentEnds = Date.now.addingTimeInterval(3)
@@ -264,11 +275,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         guard Date.now < nowAlignmentEnds, !userScrolled else { return }
         let shown = canvas.shownRange
         guard NowMarker.position(nowMinutes: minutes, shown: shown) != nil else { return }
-        let target = NowMarker.scrollTarget(nowMinutes: minutes, shown: shown, hourHeight: Double(TimelineCanvas.hourHeight),
-                                            inset: Double(TimelineCanvas.lineInset), canvasTop: Double(canvasTopInContent),
-                                            viewportHeight: Double(visibleHeight))
-        scrollPosition.scrollTo(y: DayPanelLayout.openingOffset(ideal: CGFloat(target), viewport: visibleHeight,
-                                                               suggestions: suggestionFrames))
+        let target = canvasTopInContent + TimelineCanvas.y(minutes, shown)
+        // Leave room for the hour label and the current-time capsule.
+        scrollPosition.scrollTo(y: max(0, target - 16))
     }
 
     /// "Heute" and the return after a longer absence align to "now" as when the day was opened (PL4b); a jump to
@@ -284,7 +293,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         }
         if let day = model.pendingOpeningDay {
             model.openingHandled()
-            openingDay = day
+            openingDay = day == model.today ? nil : day
+            if day == model.today {
+                openedDay = day
+                nowAlignedDay = nil
+            }
             openingEnds = Date.now.addingTimeInterval(3)
             userScrolled = false
         }
@@ -331,7 +344,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         TimelineCanvas(model: model, plan: plan, entries: entries, selectingIDs: selection, taskPreview: taskPreview,
                        onTap: onOpenEntry, onToggleSelection: toggle, onCommit: commit, isDragging: $isDragging,
                        clearToken: model.pendingClearToken + localClearToken, viewport: scrollFrame,
-                       stripTop: scrollFrame.minY - canvasFrame.minY)
+                       stripTop: scrollFrame.minY - canvasFrame.minY, onMoveEdge: { moveEdge = $0 })
     }
 
     private func commit(_ change: CanvasCommit) {

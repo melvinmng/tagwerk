@@ -6,6 +6,23 @@ struct NowMarkerTests {
     let calendar = makeCalendar()
     let today = PlanDay(year: 2026, month: 11, day: 19)
 
+    @Test func gridOpensAtCurrentMinuteOrRunningStart() {
+        let start = today.startDate(in: calendar)
+        let now = start.addingTimeInterval(23 * 3600 + 59 * 60 + 59)
+        #expect(NowMarker.gridOpeningMinutes(now: now, runningStart: nil, dayStart: start) == 1439)
+        #expect(NowMarker.gridOpeningMinutes(now: now, runningStart: start.addingTimeInterval(82800), dayStart: start) == 1380)
+        #expect(NowMarker.gridOpeningMinutes(now: now, runningStart: start.addingTimeInterval(-3600), dayStart: start) == 0)
+    }
+
+    @Test func gridDistinguishesRepeatedHour() {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let start = PlanDay(year: 2026, month: 10, day: 25).startDate(in: berlin)
+        let secondOccurrence = start.addingTimeInterval(210 * 60)
+        #expect(berlin.component(.hour, from: secondOccurrence) == 2)
+        #expect(NowMarker.gridOpeningMinutes(now: secondOccurrence, runningStart: nil, dayStart: start) == 210)
+    }
+
     @Test func alignsOnOpening_firstOpenOnToday_aligns() {
         #expect(NowMarker.alignsOnOpening(openedDay: nil, shownDay: today, today: today))
         #expect(NowMarker.alignsOnOpening(openedDay: today, shownDay: today, today: today))
