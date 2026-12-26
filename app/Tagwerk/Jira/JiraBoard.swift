@@ -108,6 +108,7 @@ extension JiraTaskProvider {
 
     func projectFacts(_ reference: ProjectProgressReference, loaded: Set<TaskID>, now: Date) async throws -> ProjectFactsLoad {
         guard let scope = catalog.scopes.first(where: { $0.id == reference.id }) else { throw JiraFailure.missing }
+        let revision = accessRevision
         let configuration = scope.kind == .board ? try await api.configuration(for: scope) : JiraJSON.null
         let estimation = JiraBoard.estimateField(configuration)
         let boardFields = estimation.map { [$0] } ?? []
@@ -134,6 +135,7 @@ extension JiraTaskProvider {
             do { statuses = try await api.request("rest/api/3/project/\(scope.number)/statuses") }
             catch JiraFailure.access { statuses = .null }
         }
+        guard revision == accessRevision, api.session.active else { throw CancellationError() }
         let records = rows.values.sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
         let boardName = columns.isEmpty ? nil : scope.name
         if columns.isEmpty { columns = JiraBoard.statusColumns(projectStatuses: statuses, records: records) }

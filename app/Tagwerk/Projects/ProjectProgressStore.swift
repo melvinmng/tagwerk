@@ -204,6 +204,19 @@ final class ProjectProgressStore {
         catalog.jiraConnected = false
     }
 
+    /// Losing read access is neither a deletion nor a completion. Keep all other cards and their local plans.
+    func removeInaccessibleIssue(_ id: TaskID) {
+        guard id.source == .jira else { return }
+        for key in Array(states.keys) where key.hasPrefix("jira:") {
+            guard var load = states[key]?.load, load.facts.contains(where: { $0.id == id.rawValue }) else { continue }
+            running[key]?.cancel()
+            running[key] = nil
+            load.facts.removeAll { $0.id == id.rawValue }
+            if case .failed(let reason, _) = states[key] { states[key] = .failed(reason, stale: load) }
+            else { states[key] = .loaded(load) }
+        }
+    }
+
     private static func isGitHubKey(_ key: String) -> Bool {
         ProjectProgressReference.Kind.allCases.contains { $0.isGitHub && key.hasPrefix($0.rawValue + ":") }
     }

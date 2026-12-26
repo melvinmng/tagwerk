@@ -20,6 +20,9 @@ final class JiraTaskProvider: TaskProvider {
     private var generation = 0
     private var fetchedAt: Date?
     private var writes = Set<String>()
+    @ObservationIgnored var onIssueAccessLost: ((TaskID) -> Void)?
+    @ObservationIgnored var onSessionEnded: (() -> Void)?
+    private(set) var accessRevision = 0
     private let persistSelection: (Set<String>?) -> Void
     private let now: () -> Date
 
@@ -33,6 +36,10 @@ final class JiraTaskProvider: TaskProvider {
         self.now = now
         let saved = cache.load()
         self.catalog = saved?.catalog ?? JiraCatalog()
+        api.onExpired = { [weak self] in
+            self?.clear()
+            self?.onSessionEnded?()
+        }
         if let saved, saved.selection == selection {
             remember(saved.records)
             fetchedAt = saved.fetchedAt
@@ -222,6 +229,17 @@ final class JiraTaskProvider: TaskProvider {
         }
     }
 
+    private func removeInaccessibleIssue(_ id: TaskID) {
+        generation += 1
+        accessRevision += 1
+        records[id.rawValue] = nil
+        listed.remove(id.rawValue)
+        for key in Array(records.keys) where records[key]?.parent?.id == id.rawValue { records[key]?.parent = nil }
+        cache.removeIssueFromBoards(id.rawValue)
+        persist()
+        onIssueAccessLost?(id)
+    }
+
     /// All mutations obtain their own current copy. A cached task is never a substitute for this check.
     func fresh(_ id: TaskID, transitions: Bool = true, permissions: Bool = true) async throws -> JiraRecord {
         let number = try issueID(id)
@@ -229,16 +247,25 @@ final class JiraTaskProvider: TaskProvider {
         if permissions {
             do { rights = try await api.permissions(number) }
             catch JiraFailure.access { rights = [] }
+            catch JiraFailure.missing { rights = [] }
         }
         var steps: [JiraTransition]?
         if transitions {
             do { steps = try await api.transitions(number) }
             catch JiraFailure.access { steps = [] }
+            catch JiraFailure.missing { steps = [] }
         }
         // Read the version last so that metadata requests do not extend the window for concurrent edits.
         let placements = records[id.rawValue]?.memberships
         let boardFields = placements.map { catalog.estimates(for: $0) } ?? catalog.estimateFields
-        let response = try await api.issue(number, boardFields: boardFields)
+        let response: JiraJSON
+        do {
+            response = try await api.issue(number, boardFields: boardFields)
+        } catch let failure as JiraFailure where failure == .access || failure == .missing {
+            // Only a definitive denial of the issue itself revokes its content. A forbidden field is not enough.
+            removeInaccessibleIssue(id)
+            throw failure
+        }
         var record = try JiraRecord(response, site: account.site, boardFields: boardFields)
         guard record.taskID == id else { throw JiraFailure.invalidResponse }
         if let steps { record.transitions = steps }

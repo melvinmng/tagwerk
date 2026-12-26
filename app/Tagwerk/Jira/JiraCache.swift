@@ -71,6 +71,20 @@ final class JiraCache {
         if let folder { try? FileManager.default.removeItem(at: folder.appending(path: boardFile(key))) }
     }
 
+    /// A card can also be present in previously visited filters outside the active selection.
+    func removeIssueFromBoards(_ id: String) {
+        guard let folder, let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else {
+            return
+        }
+        for file in files where file.lastPathComponent.hasPrefix("board-") && file.pathExtension == "json" {
+            guard let data = try? Data(contentsOf: file),
+                  var board = try? JSONDecoder().decode(ProjectFactsLoad.self, from: data),
+                  board.facts.contains(where: { $0.id == id }) else { continue }
+            board.facts.removeAll { $0.id == id }
+            save(board, as: file.lastPathComponent)
+        }
+    }
+
     func clear() {
         memory = nil
         if let folder { try? FileManager.default.removeItem(at: folder) }

@@ -28,7 +28,10 @@ struct JiraIsolationTests {
         #expect(model.creationTarget(available: [.github, .local]) == .local)
         model.remoteFilter = .github
         #expect(model.sections.flatMap(\.1).map(\.title) == ["Build"])
+        let beforeDisconnect = await network.recorded().count
         await model.unregister(.github)
+        let afterDisconnect = await network.recorded().count
+        #expect(beforeDisconnect == afterDisconnect)
         #expect(model.filter == .remote)
         #expect(model.remoteFilter == nil)
         #expect(model.creationTarget(available: [.jira]) == .jira)
@@ -103,6 +106,85 @@ struct JiraIsolationTests {
         #expect(first.board(project.key) == nil)
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         #expect(JiraCache(account: otherUser, directory: temp).board(project.key) == result)
+    }
+
+    @Test(arguments: [403, 404])
+    func deniedIssueIsRemovedFromTheListAndBoardsWithoutCompletingOrHandingItOver(_ status: Int) async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = JiraCache(account: DemoJira.account, directory: directory)
+        let source = DemoJira.provider(transport: network, cache: cache)
+        let model = TaskListModel(providers: [github, source], now: testNow)
+        let sources = ProjectProgressSources.demo(now: testNow).includingJira(taskList: model)
+        let boards = ProjectProgressStore(sources: sources, now: testNow)
+        model.onIssueAccessLost = { boards.removeInaccessibleIssue($0) }
+        var changes: [TaskID] = []
+        model.onCompletionChanged = { id, _ in changes.append(id) }
+        model.onHandedOver = { id in changes.append(id) }
+        await model.reload()
+        let item = try #require(source.cachedTasks.first)
+        let project = try #require(source.projectReferences.first)
+        await boards.load(project)
+        #expect(boards.facts(of: project)?.facts.first?.id == item.id.rawValue)
+        #expect(cache.board(project.key)?.facts.first?.id == item.id.rawValue)
+        try await network.respond("/issue/42", status: status)
+        do {
+            _ = try await source.task(id: item.id)
+            Issue.record("The issue should no longer be readable")
+        } catch let failure as TaskWriteError {
+            let expected: TaskWriteError = status == 403 ? .failed(JiraFailure.access.message) : .notFound
+            #expect(failure == expected)
+        }
+        #expect(changes.isEmpty && model.items.map(\.title) == ["Build"])
+        #expect(source.cachedTasks.isEmpty && source.record(for: item.id) == nil)
+        #expect(boards.facts(of: project)?.facts.isEmpty == true)
+        let restored = JiraCache(account: DemoJira.account, directory: directory)
+        #expect(restored.load()?.records.isEmpty == true)
+        #expect(restored.board(project.key)?.facts.isEmpty == true)
+        #expect(model.sourceStates[.github] == .loaded && model.sourceStates[.jira] == .loaded)
+    }
+
+    @Test func aRevokedTaskDoesNotReappearWhenAnOptimisticCompletionFails() async throws {
+        let source = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, source], now: testNow)
+        await model.reload()
+        let item = try #require(source.cachedTasks.first)
+        try await network.respond("/issue/42", status: 404)
+        let result = await model.complete(item.id)
+        #expect(result == nil && model.lastCompleted == nil)
+        #expect(model.items.map(\.title) == ["Build"])
+        #expect(await network.writes().isEmpty)
+    }
+
+    @Test func undoHonorsTheNewJiraSelectionWithoutEnrollingTheReopenedTask() async throws {
+        let source = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, source], now: testNow)
+        await model.reload()
+        let item = try #require(source.cachedTasks.first)
+        _ = await model.complete(item.id)
+        #expect(model.lastCompleted?.id == item.id)
+        source.choose([])
+        await model.reload(only: [.jira])
+        await model.undoComplete()
+        #expect(model.items.map(\.title) == ["Build"])
+        #expect(model.lastHandedOver?.reason == .noProject(others: []))
+        #expect(source.record(for: item.id)?.done == false)
+    }
+
+    @Test func expiredSessionDetectedBySearchIsRevokedWithoutWaitingForAnotherListLoad() async throws {
+        let source = DemoJira.provider(transport: network)
+        let model = TaskListModel(providers: [github, source], now: testNow)
+        var lost: [TaskSource] = []
+        model.onSignedOut = { lost.append($0) }
+        await model.reload()
+        try await network.respond("/search/jql", method: "POST", status: 401)
+        try await network.respond("/refresh", method: "POST", status: 401)
+        await #expect(throws: JiraFailure.expired) {
+            try await source.searchOnline("APP-42", excluding: [])
+        }
+        #expect(lost == [.jira])
+        #expect(source.cache.load() == nil && source.cachedTasks.isEmpty)
+        #expect(model.items.map(\.title) == ["Build"] && model.sourceStates[.github] == .loaded)
     }
 
     @Test func anExpiredJiraSessionLeavesTheGitHubConnectionAndRowsAlone() async throws {

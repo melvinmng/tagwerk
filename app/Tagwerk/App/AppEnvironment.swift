@@ -648,7 +648,11 @@ final class AppEnvironment {
         // The waiting marks follow the task list (completing, deleting, handing over, complete loads). After the hooks above, so the
         // mark of a reopened task is back before the plan reads again.
         WaitingWiring.connect(store: waitingStore, taskList: taskList, defaultDays: { [settings] in settings.waitingDefaultDays })
-        // An ended GitHub sign-in (expired or revoked) forgets the cached issues of that account.
+        taskList.onIssueAccessLost = { [weak self] id in
+            projectProgress.removeInaccessibleIssue(id)
+            self?.notifications.scheduleSoon()
+        }
+        // Each service forgets only its own cached data after an expired or revoked sign-in.
         taskList.onSignedOut = { [weak self] source in
             if source == .jira {
                 jira.disconnect(expired: true)

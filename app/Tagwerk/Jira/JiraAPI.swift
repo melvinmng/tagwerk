@@ -54,6 +54,7 @@ struct JiraPage: Sendable {
 @MainActor
 final class JiraAPI {
     let session: JiraSession
+    var onExpired: (() -> Void)?
     private let transport: any JiraTransport
     var account: JiraAccount { session.account }
 
@@ -65,6 +66,19 @@ final class JiraAPI {
     /// Sends only to the API gateway for the connected cloud. A rejected bearer token can be refreshed once.
     func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET",
                  body: JiraJSON? = nil, write: Bool = false) async throws -> JiraJSON {
+        do {
+            return try await send(path, query: query, method: method, body: body, write: write)
+        } catch JiraFailure.expired {
+            // Search, comments and board reads can discover revocation ahead of the task-list refresh.
+            if session.active {
+                session.invalidate()
+                onExpired?()
+            }
+            throw JiraFailure.expired
+        }
+    }
+
+    private func send(_ path: String, query: [URLQueryItem], method: String, body: JiraJSON?, write: Bool) async throws -> JiraJSON {
         let endpoint = account.site.endpoint
         guard path.hasPrefix("rest/"), !path.contains(".."), !path.contains("%") else { throw JiraFailure.invalidInput }
         let url = endpoint.appending(path: path).appending(queryItems: query)
