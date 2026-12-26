@@ -117,19 +117,38 @@ struct JiraBoardEstimates: View {
     }
 }
 
+struct JiraLabelsRow: View {
+    @Binding var text: String
+
+    var body: some View {
+        LabeledContent("Labels") {
+            TextField(form: "Mit Komma trennen", text: $text, axis: .vertical)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .multilineTextAlignment(.trailing)
+                .keyboardDoneButton()
+                .accessibilityLabel("Labels (kommagetrennt)")
+        }
+    }
+}
+
 struct JiraParentRow: View {
     @Binding var key: String?
 
     var body: some View {
-        TextField(form: "Übergeordneter Vorgang", text: Binding(
-            get: { key ?? "" },
-            set: {
-                let value = $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                key = value.isEmpty ? nil : value
-            }))
-            .textInputAutocapitalization(.characters)
-            .autocorrectionDisabled()
-            .accessibilityHint("Vorgangsschlüssel, zum Beispiel APP-42")
+        LabeledContent("Übergeordnet") {
+            TextField(form: "Schlüssel", text: Binding(
+                get: { key ?? "" },
+                set: {
+                    let value = $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                    key = value.isEmpty ? nil : value
+                }))
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .multilineTextAlignment(.trailing)
+                .accessibilityLabel("Übergeordneter Vorgang")
+                .accessibilityHint("Vorgangsschlüssel, zum Beispiel APP-42")
+        }
     }
 }
 
@@ -271,7 +290,7 @@ struct JiraCreationFields: View {
                     }
                     if meta.permits("parent") { JiraParentRow(key: $form.parent) }
                     if meta.permits("labels") {
-                        TextField(form: "Labels (kommagetrennt)", text: $form.labels).textInputAutocapitalization(.never)
+                        JiraLabelsRow(text: $form.labels)
                     }
                     if meta.permits("timetracking") { EstimateField(minutes: $form.estimate) }
                     JiraBoardEstimates(estimates: $form.boardEstimates)

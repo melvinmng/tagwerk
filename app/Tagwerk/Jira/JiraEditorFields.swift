@@ -18,8 +18,12 @@ struct JiraEditorFields: View {
 
     var body: some View {
         let record = source.record(for: model.original.id)
-        LabeledContent("Projekt") { Text(verbatim: record?.project.title ?? model.original.container.name) }
-        if let type = record?.type { LabeledContent("Vorgangstyp") { Text(verbatim: type) } }
+        LabeledContent("Projekt") {
+            Text(verbatim: record?.project.title ?? model.original.container.name).foregroundStyle(.secondaryText)
+        }
+        if let type = record?.type {
+            LabeledContent("Vorgangstyp") { Text(verbatim: type).foregroundStyle(.secondaryText) }
+        }
         if let record, model.isVisible(.assignees) {
             JiraAssigneeRow(source: source, project: record.project, issue: record.key, person: person,
                             required: record.fields.required["assignee"] != nil)
@@ -32,7 +36,7 @@ struct JiraEditorFields: View {
         }
         if model.isVisible(.parent) { JiraParentRow(key: $model.draft.parentKey) }
         else if let key = model.original.parentKey {
-            LabeledContent("Übergeordneter Vorgang") { Text(verbatim: key) }
+            LabeledContent("Übergeordneter Vorgang") { Text(verbatim: key).foregroundStyle(.secondaryText) }
         }
         if let record {
             let choices = record.fields.choices(defaults: source.catalog.priorities)

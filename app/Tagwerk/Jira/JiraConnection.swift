@@ -90,7 +90,8 @@ final class JiraConnection {
 
     #if DEBUG && targetEnvironment(simulator)
     func installDemo() -> JiraTaskProvider {
-        let demo = DemoJira.provider()
+        let due = UITestMode.isGitHubTasksRequested ? PlanDay(date: UITestMode.now(), calendar: .tagwerk) : nil
+        let demo = DemoJira.provider(transport: DemoJira.Service(due: due))
         provider = demo
         return demo
     }

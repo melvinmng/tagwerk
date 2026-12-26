@@ -107,7 +107,7 @@ enum ProjectBoardTexts {
         switch layout.kind {
         case .field:
             if kind == .jira {
-                notes.trailing.append(String(localized: "Nur eindeutige Jira-Übergänge ohne weitere Pflichtangaben sind direkt verschiebbar."))
+                notes.trailing.append(String(localized: "Zum direkten Verschieben muss Jira genau einen Übergang ins Ziel anbieten. Er darf keine weiteren Angaben erfordern."))
             } else if !layout.canMove { notes.leading.append(readOnlyNote) }
         case .completion:
             switch kind {

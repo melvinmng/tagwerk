@@ -465,8 +465,8 @@ extension NewTaskSheet {
         switch source {
         case .local: String(localized: "Lokal")
         case .reminders: String(localized: "Erinnerung")
-        case .github: String(localized: "GitHub-Issue")
-        case .jira: String(localized: "Jira-Vorgang")
+        case .github: targets.count > 3 ? "GitHub" : String(localized: "GitHub-Issue")
+        case .jira: targets.count > 3 ? "Jira" : String(localized: "Jira-Vorgang")
         }
     }
 

@@ -25,8 +25,13 @@ enum DemoJira {
     }
 
     actor Service: JiraTransport {
-        private var issues: [String: JiraJSON] = ["42": issue()]
+        private var issues: [String: JiraJSON]
         private var revision = 1
+
+        init(due: PlanDay? = nil) {
+            let changes = due.map { ["duedate": JiraJSON.string(TaskActivityRules.dayText($0))] } ?? [:]
+            issues = ["42": Self.issue(changes: changes)]
+        }
 
         static let project = JiraJSON.object(["id": .string("10"), "key": .string("APP"), "name": .string("Entwicklung")])
         static let person = JiraJSON.object(["accountId": .string("test-user"), "displayName": .string("Alex")])

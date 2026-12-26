@@ -29614,6 +29614,16 @@
         }
       }
     },
+    "Mit Komma trennen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separate with commas"
+          }
+        }
+      }
+    },
     "Mit Optic ID schützen": {
       "localizations": {
         "en": {
@@ -32499,16 +32509,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only this day"
-          }
-        }
-      }
-    },
-    "Nur eindeutige Jira-Übergänge ohne weitere Pflichtangaben sind direkt verschiebbar.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can move a Jira issue directly when there’s a single transition that requires no additional information."
           }
         }
       }
@@ -36016,6 +36016,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Snooze: %lld×"
+          }
+        }
+      }
+    },
+    "Schlüssel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key"
           }
         }
       }
@@ -46070,6 +46080,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Say something about the suggestion …"
+          }
+        }
+      }
+    },
+    "Zum direkten Verschieben muss Jira genau einen Übergang ins Ziel anbieten. Er darf keine weiteren Angaben erfordern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To move a card directly, Jira must offer exactly one transition to the destination and require no additional information."
           }
         }
       }

@@ -4871,7 +4871,6 @@
   "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira.": "Unaffected: chat history and sign-in to ChatGPT, GitHub and Jira.",
   "Nicht mehr in deiner Jira-Auswahl.": "No longer in your Jira selection.",
   "Nicht verfügbare Einträge aus der Auswahl entfernen": "Remove unavailable items from selection",
-  "Nur eindeutige Jira-Übergänge ohne weitere Pflichtangaben sind direkt verschiebbar.": "You can move a Jira issue directly when there’s a single transition that requires no additional information.",
   "Nur lesbar, Jira offline": "Read only, Jira offline",
   "Ohne diese Option zählen die ausgewählten Projekte, Boards und Filter zusammen. Ein Vorgang erscheint nur einmal.": "When this is off, the selected projects, boards and filters are combined. Each issue appears only once.",
   "Projekt": "Project",
@@ -4938,5 +4937,8 @@
   "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit %@. Änderungen außerhalb dieser App werden nicht importiert.": "Only changes you made in Tagwerk on this device since %@. Changes outside this app are not imported.",
   "Ich habe in Jira geprüft, dass der Vorgang noch fehlt.": "I checked Jira and confirmed the issue is missing.",
   "Die gespeicherte Jira-Auswahl ist nicht lesbar. Wähle die Quellen erneut.": "The saved Jira selection could not be read. Select the sources again.",
-  "Offline: Änderungen an GitHub sind gerade nicht möglich.": "Offline: Changes to GitHub aren’t possible right now."
+  "Offline: Änderungen an GitHub sind gerade nicht möglich.": "Offline: Changes to GitHub aren’t possible right now.",
+  "Mit Komma trennen": "Separate with commas",
+  "Schlüssel": "Key",
+  "Zum direkten Verschieben muss Jira genau einen Übergang ins Ziel anbieten. Er darf keine weiteren Angaben erfordern.": "To move a card directly, Jira must offer exactly one transition to the destination and require no additional information."
 }

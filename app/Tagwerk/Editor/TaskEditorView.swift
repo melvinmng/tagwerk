@@ -109,19 +109,21 @@ struct TaskEditorView: View {
                         assigneeRow
                     }
                     if model.isVisible(.labels) {
-                        TextField(form: "Labels (kommagetrennt)", text: $labelText)
-                            .textInputAutocapitalization(.never)
-                            .disabled(isReadOnly && jira != nil)
-                            .onChange(of: labelText) { _, text in
-                                guard !isReadOnly || jira == nil else { return }
-                                if jira != nil && text == (model.original.labels ?? []).joined(separator: ", ") {
-                                    model.draft.labels = model.original.labels
-                                    return
-                                }
-                                model.draft.labels = text.split(separator: ",")
-                                    .map { $0.trimmingCharacters(in: .whitespaces) }
-                                    .filter { !$0.isEmpty }
+                        Group {
+                            if jira != nil { JiraLabelsRow(text: $labelText) }
+                            else { TextField(form: "Labels (kommagetrennt)", text: $labelText).textInputAutocapitalization(.never) }
+                        }
+                        .disabled(isReadOnly && jira != nil)
+                        .onChange(of: labelText) { _, text in
+                            guard !isReadOnly || jira == nil else { return }
+                            if jira != nil && text == (model.original.labels ?? []).joined(separator: ", ") {
+                                model.draft.labels = model.original.labels
+                                return
                             }
+                            model.draft.labels = text.split(separator: ",")
+                                .map { $0.trimmingCharacters(in: .whitespaces) }
+                                .filter { !$0.isEmpty }
+                        }
                     }
                     if model.isVisible(.container), !containers.isEmpty {
                         FormChoiceRow(title: "Liste", selection: containerID, options: containers.map(\.id)) { id in
