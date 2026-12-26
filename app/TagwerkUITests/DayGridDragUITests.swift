@@ -12,6 +12,7 @@ final class DayGridDragUITests: UITestCase {
     }
 
     private static let gripLabel = "Ins Raster ziehen"
+    private static let hourHeight: CGFloat = 64
     /// The label of an entry in the grid: title, then the time range ("Literatur sichten, 18:45–19:45").
     private static let blockLabelPattern = "[^,]+, \\d{2}:\\d{2}–\\d{2}:\\d{2}.*"
 
@@ -31,14 +32,15 @@ final class DayGridDragUITests: UITestCase {
         }
     }
 
-    /// Begin from a visible appointment with room above and below it. The destination hour
-    /// is deliberately off screen, so only scrolling during the hold can reach it.
-    private func prepareAppointment() {
+    /// Centre the part of the drag that must fit on screen. For an edge gesture
+    /// only the original card is visible. A normal drag needs room for both ends.
+    private func prepareAppointment(visibleTravelHours: Int = 0) {
         waitFor("Sprechstunde")
         waitUntilScreenIsStable()
         closePanel()
         let header = app.buttons["Nächster Tag"].firstMatch.frame.maxY
-        let center = (header + panel.frame.minY) / 2
+        let travel = CGFloat(visibleTravelHours) * Self.hourHeight
+        let center = (header + panel.frame.minY - travel) / 2
         let navigation = app.navigationBars.firstMatch
         let top = center - appointment.frame.height / 2 - (navigation.exists ? navigation.frame.maxY : 0)
         dragPage(toPlace: appointment, atTopBelowNavigationBar: top)
@@ -160,19 +162,19 @@ final class DayGridDragUITests: UITestCase {
         waitUntilScreenIsStable()
         guard let midnight = onScreenElements(label: "00:00").first,
               let one = onScreenElements(label: "01:00").first else { return XCTFail("Missing early hours") }
-        XCTAssertEqual(one.frame.midY - midnight.frame.midY, 64, accuracy: 1)
+        XCTAssertEqual(one.frame.midY - midnight.frame.midY, Self.hourHeight, accuracy: 1)
         for _ in 0..<24 where onScreenElements(label: "23:00").isEmpty { dragPage(towardsTop: false, inUpperHalf: true) }
         waitUntilScreenIsStable()
         guard let last = onScreenElements(label: "23:00").first,
               let previous = onScreenElements(label: "22:00").first else { return XCTFail("Missing late hours") }
-        XCTAssertEqual(last.frame.midY - previous.frame.midY, 64, accuracy: 1)
+        XCTAssertEqual(last.frame.midY - previous.frame.midY, Self.hourHeight, accuracy: 1)
     }
 
     func testHeldAppointmentScrollsTo23AndSurvivesADayChange() throws {
         prepareAppointment()
         XCTAssertTrue(onScreenElements(label: "23:00").isEmpty)
         // At the scroll limit the card's centre sits half an hour above midnight.
-        moveAppointment(to: CGPoint(x: appointment.frame.midX, y: panel.frame.minY - 32), hold: Self.restAtTheEnd)
+        moveAppointment(to: CGPoint(x: appointment.frame.midX, y: panel.frame.minY - Self.hourHeight / 2), hold: Self.restAtTheEnd)
         waitForDayCaption("Heute")
         let moved = onScreen(label: "Sprechstunde, 23:00–00:00.*", matching: true)
         let hour = onScreen(.staticText, label: "23:00")
@@ -198,7 +200,7 @@ final class DayGridDragUITests: UITestCase {
         // Pick it up half an hour from the start, then rest half an hour above midnight.
         let start = seminar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
         let end = app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: seminar.frame.midX, dy: panel.frame.minY - 32))
+            .withOffset(CGVector(dx: seminar.frame.midX, dy: panel.frame.minY - Self.hourHeight / 2))
         start.press(forDuration: 0.8, thenDragTo: end, withVelocity: .default, thenHoldForDuration: Self.restAtTheEnd)
         waitUntilScreenIsStable()
         waitForDayCaption("Heute")
@@ -247,9 +249,10 @@ final class DayGridDragUITests: UITestCase {
     /// Both hours are visible. A hittable hour label alone is insufficient because
     /// the centre of its card can still lie inside the edge zone or behind the panel.
     func testBlockDraggedAfterWorkStaysInTheGrid() {
-        prepareAppointment()
+        prepareAppointment(visibleTravelHours: 3)
         let hourLine = onScreen(.staticText, label: "18:00").frame.midY
-        let target = CGPoint(x: appointment.frame.midX, y: hourLine + 32)
+        let target = CGPoint(x: appointment.frame.midX, y: hourLine + Self.hourHeight / 2)
+        XCTAssertEqual(target.y - appointment.frame.midY, 3 * Self.hourHeight, accuracy: 2)
         XCTAssertLessThan(target.y, panel.frame.minY - 60)
         moveAppointment(to: target, hold: 1)
 
