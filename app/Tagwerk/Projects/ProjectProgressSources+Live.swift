@@ -45,7 +45,7 @@ extension ProjectProgressSources {
             },
             facts: { reference in
                 switch reference.kind {
-                case .jira: throw ProjectLoadFailure.jira(JiraFailure.expired.message)
+                case .jira: throw ProjectLoadFailure.jira(.expired)
                 case .gitHubProject, .gitHubRepository:
                     guard taskList.provider(for: .github) != nil else { throw ProjectLoadFailure.notConnected }
                     let keys = Set(taskList.items.filter { $0.id.source == .github }.map(\.id.key))

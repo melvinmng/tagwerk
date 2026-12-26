@@ -216,6 +216,7 @@ struct TaskListView: View {
             .contentMargins(.bottom, environment.undo.notice == nil || isSelecting ? nil : undoClearance, for: .scrollContent)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
             // Initial too: after a cold start the list may appear only after the task was marked.
+            .onChange(of: model.shownSources) { _, _ in selection.removeAll() }
             .onChange(of: model.highlightedTaskID, initial: true) { _, id in
                 guard let id else { return }
                 model.filter = .all

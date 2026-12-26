@@ -14,7 +14,7 @@ struct HandedOverNotice: Equatable, Identifiable {
     init(item: TaskItem, reason: UnlistedReason) {
         id = item.id
         number = item.issueNumber
-        assignees = (item.assignees ?? []).map { item.assigneeNames[$0] ?? $0 }
+        assignees = (item.assignees ?? []).compactMap { item.id.source == .jira ? item.assigneeNames[$0] : $0 }
         url = item.url
         self.reason = reason
     }
@@ -29,7 +29,8 @@ struct HandedOverNotice: Equatable, Identifiable {
     }
 
     var caption: LocalizedStringResource {
-        switch reason {
+        if id.source == .jira, case .noProject = reason { return "Außerhalb deiner Jira-Auswahl" }
+        return switch reason {
         case .handedOver: "Vergeben"
         case .noProject: "Angelegt · nicht in Aufgaben"
         case .doneInSelection(let doneIn, _):

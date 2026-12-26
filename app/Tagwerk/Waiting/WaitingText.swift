@@ -127,6 +127,7 @@ enum WaitingText {
                 ? String(localized: "Vergeben · nicht mehr in deinen Listen.")
                 : String(localized: "Vergeben an \(mark.detachedDetail) · nicht mehr in deinen Listen.")
         case .noProject?:
+            if mark.taskID?.source == .jira { return String(localized: "Nicht mehr in deiner Jira-Auswahl.") }
             return String(localized: "In keinem Projekt mehr.")
         case .doneInSelection?:
             return String(localized: "In der Auswahl erledigt.")

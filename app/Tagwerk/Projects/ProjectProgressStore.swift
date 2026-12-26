@@ -42,7 +42,7 @@ struct ProjectFactsLoad: Equatable, Codable {
 
 /// Why the items of a project could not be loaded.
 enum ProjectLoadFailure: Error, Equatable {
-    case jira(String)
+    case jira(JiraFailure)
     case notConnected
     case noAccess
     case offline
@@ -167,6 +167,14 @@ final class ProjectProgressStore {
         let initialCounts = signOutCounts
         let result = await sources.catalog()
         guard initialCounts == signOutCounts else { return }
+        let availableJiraKeys = Set(result.references.filter { $0.kind == .jira }.map(\.key))
+        let previousJiraKeys = Set(catalog.references.filter { $0.kind == .jira }.map(\.key))
+        for key in previousJiraKeys.subtracting(availableJiraKeys) {
+            running[key]?.cancel()
+            running[key] = nil
+            states[key] = nil
+            sources.jiraCache()?.forgetBoard(key)
+        }
         catalog = result
         isCatalogLoaded = true
         // A project that left the list (closed, no longer chosen) takes its stored state with it. Without a GitHub connection the list
@@ -288,17 +296,17 @@ final class ProjectProgressStore {
         let task = Task { @MainActor [sources] in
             do {
                 let result = try await sources.facts(reference)
-                guard signOutCount == self.signOutCounts[source] else { return }
+                guard signOutCount == self.signOutCounts[source], !Task.isCancelled else { return }
                 self.states[key] = .loaded(result)
                 if reference.kind.isGitHub { self.cache?.store(result, key: key) }
                 if reference.kind == .jira { sources.jiraCache()?.storeBoard(result, key: key) }
             } catch is CancellationError {
-                guard signOutCount == self.signOutCounts[source] else { return }
+                guard signOutCount == self.signOutCounts[source], self.running[key] != nil else { return }
                 self.states[key] = stale.map { .loaded($0) }
             } catch let failure as ProjectLoadFailure {
                 guard signOutCount == self.signOutCounts[source] else { return }
-                if reference.kind == .jira, case .jira(let text) = failure,
-                   [JiraFailure.access.message, JiraFailure.missing.message].contains(text) {
+                if reference.kind == .jira, case .jira(let reason) = failure,
+                   [.access, .missing, .expired].contains(reason) {
                     sources.jiraCache()?.forgetBoard(key)
                     stale = nil
                 }

@@ -83,7 +83,10 @@ enum JiraBoard {
 
 extension JiraTaskProvider {
     var projectReferences: [ProjectProgressReference] {
-        catalog.scopes.filter { scope in selection?.contains(scope.id) ?? (scope.kind == .project) }.map(\.reference)
+        // With the default "assigned to me" selection, load progress for active projects only.
+        // Search and creation still offer the full catalog, including projects with no assigned tasks.
+        let active = Set(cachedTasks.map { $0.container.id })
+        return catalog.scopes.filter { selection?.contains($0.id) ?? active.contains($0.id) }.map(\.reference)
     }
 
     func projectFacts(_ reference: ProjectProgressReference, loaded: Set<TaskID>, now: Date) async throws -> ProjectFactsLoad {
@@ -164,12 +167,12 @@ extension ProjectProgressSources {
         }
         combined.facts = { reference in
             guard reference.kind == .jira else { return try await facts(reference) }
-            guard let source = connected() else { throw ProjectLoadFailure.jira(JiraFailure.expired.message) }
-            guard source.offlineSince == nil else { throw ProjectLoadFailure.jira(JiraFailure.network.message) }
+            guard let source = connected() else { throw ProjectLoadFailure.jira(.expired) }
+            guard source.offlineSince == nil else { throw ProjectLoadFailure.jira(.network) }
             do {
                 return try await source.projectFacts(reference, loaded: Set(taskList.items.map(\.id)), now: taskList.now())
             } catch let failure as JiraFailure {
-                throw ProjectLoadFailure.jira(failure.message)
+                throw ProjectLoadFailure.jira(failure)
             }
         }
         combined.move = { reference, movement, layout in

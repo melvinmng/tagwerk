@@ -197,7 +197,7 @@ enum ProjectProgressTexts {
 
     static func failureText(_ failure: ProjectLoadFailure) -> String {
         switch failure {
-        case .jira(let text): text
+        case .jira(let failure): failure.message
         case .notConnected: String(localized: "GitHub ist nicht verbunden.")
         case .noAccess: String(localized: "Tagwerk darf nicht auf Erinnerungen zugreifen.")
         case .offline: String(localized: "GitHub ist gerade nicht erreichbar.")

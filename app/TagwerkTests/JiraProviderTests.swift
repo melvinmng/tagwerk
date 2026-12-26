@@ -75,6 +75,70 @@ struct JiraProviderTests {
         #expect(source.catalog.projects.count == 1)
     }
 
+    @Test func permissionLossEvictsTheBoardAndItsIssuesEvenWhenCached() async throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let cache = JiraCache(account: DemoJira.account, directory: temp)
+        let source = DemoJira.provider(transport: network, cache: cache, selection: ["\(site.id):board:10"])
+        let before = try await source.openTasks()
+        let board = try #require(source.projectReferences.first)
+        let load = try await source.projectFacts(board, loaded: Set(before.map(\.id)), now: testNow())
+        cache.storeBoard(load, key: board.key)
+        #expect(!before.isEmpty && cache.board(board.key) != nil)
+        await network.disconnect()
+        let offline = try await source.openTasks()
+        #expect(offline == before && source.offlineSince != nil)
+        #expect(cache.board(board.key) != nil)
+
+        await network.disconnect(false)
+        try await network.respond("/board", status: 403)
+        let refreshed = try await source.openTasks()
+        #expect(refreshed.isEmpty && source.scopeWarning != nil && source.offlineSince == nil)
+        #expect(source.projectReferences.isEmpty && cache.board(board.key) == nil)
+        #expect(cache.load()?.records.isEmpty == true)
+        #expect(source.selection == ["\(site.id):board:10"])
+        #expect(!source.catalog.projects.isEmpty)
+    }
+
+    @Test func workflowPermissionLossDoesNotDisableAnUnrelatedField() async throws {
+        let source = DemoJira.provider(transport: network)
+        let items = try await source.openTasks()
+        let task = try #require(items.first)
+        try await network.respond("/transitions", status: 403)
+        let read = try await source.fresh(task.id)
+        #expect(!source.item(read).canToggleCompletion)
+        #expect(source.item(read).editableFields.contains(.title))
+        try await network.respond("/mypermissions", status: 403)
+        let restricted = try await source.fresh(task.id)
+        #expect(source.item(restricted).editableFields.isEmpty)
+        let actions = await network.writes()
+        #expect(actions.isEmpty)
+    }
+
+    @Test func parentDeadlineAndBlockingLinksAreResolvedWithoutMutatingTheParent() async throws {
+        let source = DemoJira.provider(transport: network)
+        let blockedBy: JiraJSON = .object(["type": .object(["name": .string("Blocks")]),
+                                            "inwardIssue": DemoJira.Service.issue(id: "81")])
+        let closed: JiraJSON = .object(["type": .object(["name": .string("Blocks")]),
+                                         "inwardIssue": DemoJira.Service.issue(id: "82", done: true)])
+        let parent: JiraJSON = .object(["id": .string("100"), "key": .string("APP-100")])
+        let child = DemoJira.Service.issue(changes: ["parent": parent, "issuelinks": .array([blockedBy, closed])])
+        let raw = DemoJira.Service.issue(id: "100", changes: ["duedate": .string("2027-01-16"), "summary": .string("Etappe")])
+        let custom = JiraJSON.object(["name": .string("Initiative"), "hierarchyLevel": .integer(1)])
+        let epic = raw.replacing("fields", with: raw["fields"].replacing("issuetype", with: custom))
+        try await network.respond("/search/jql", .issueList([child]), method: "POST")
+        try await network.respond("/search/jql", .issueList([epic]), method: "POST")
+        let tasks = try await source.openTasks()
+        let item = try #require(tasks.first)
+        #expect(tasks.count == 1)
+        #expect(item.epic?.title == "Etappe" && item.epic?.isEpic == true)
+        #expect(item.epic?.due == DueDate(year: 2027, month: 1, day: 16))
+        #expect(item.openBlockerReferences == ["APP-81"] && item.blockerLogins == ["Alex"])
+        #expect(item.parentKey == "APP-100")
+        let actions = await network.writes()
+        #expect(actions.isEmpty)
+    }
+
     @Test func catalogAndSearchUseTheirDifferentPagingProtocols() async throws {
         let source = DemoJira.provider(transport: network)
         let a = DemoJira.Service.project

@@ -9,7 +9,7 @@ final class JiraTaskProvider: TaskProvider {
     let source = TaskSource.jira
     let api: JiraAPI
     let cache: JiraCache
-    var account: JiraAccount { api.account }
+    private(set) var account: JiraAccount
     private(set) var catalog: JiraCatalog
     private(set) var selection: Set<String>?
     private(set) var offlineSince: Date?
@@ -26,6 +26,7 @@ final class JiraTaskProvider: TaskProvider {
     init(api: JiraAPI, cache: JiraCache, selection: Set<String>? = nil,
          persistSelection: @escaping (Set<String>?) -> Void = { _ in }, now: @escaping () -> Date = Date.init) {
         self.api = api
+        self.account = api.account
         self.cache = cache
         self.selection = selection
         self.persistSelection = persistSelection
@@ -105,7 +106,12 @@ final class JiraTaskProvider: TaskProvider {
         guard let selection else { return [nil] }
         let selected = catalog.scopes.filter { selection.contains($0.id) }
         // Never widen a missing or empty selection to the whole instance.
-        if selected.count != selection.count, !catalog.unavailable.isEmpty { throw JiraFailure.incomplete }
+        for id in selection.subtracting(selected.map(\.id)) {
+            let parts = id.split(separator: ":")
+            if parts.count == 3, let kind = JiraScope.Kind(rawValue: String(parts[1])), catalog.incomplete.contains(kind) {
+                throw JiraFailure.incomplete
+            }
+        }
         return selected
     }
 
@@ -113,6 +119,11 @@ final class JiraTaskProvider: TaskProvider {
         generation += 1
         let epoch = generation
         do {
+            if account.accountID.isEmpty {
+                let profile = try await JiraAccount.profile(api.request("rest/api/3/myself"), site: account.site)
+                guard profile.namespace == account.namespace else { throw JiraFailure.expired }
+                account = profile
+            }
             let fresh = try await api.catalog(previous: catalog)
             let targets = try scopes(in: fresh)
             var missing = targets.count != selection?.count && selection != nil
@@ -137,6 +148,9 @@ final class JiraTaskProvider: TaskProvider {
             try await enrich(&merged)
             try Task.checkCancellation()
             guard epoch == generation, api.session.active else { return cachedTasks }
+            for scope in catalog.scopes where !fresh.scopes.contains(where: { $0.id == scope.id }) {
+                cache.forgetBoard(scope.reference.key)
+            }
             catalog = fresh
             scopeWarning = missing ? String(localized: "Ein Teil deiner Jira-Auswahl ist nicht mehr verfügbar. Prüfe die Quellen.") : nil
             remember(Array(merged.values))
@@ -192,10 +206,21 @@ final class JiraTaskProvider: TaskProvider {
     /// All mutations obtain their own current copy. A cached task is never a substitute for this check.
     func fresh(_ id: TaskID, transitions: Bool = true, permissions: Bool = true) async throws -> JiraRecord {
         let number = try issueID(id)
+        var rights: Set<String>?
+        if permissions {
+            do { rights = try await api.permissions(number) }
+            catch JiraFailure.access { rights = [] }
+        }
+        var steps: [JiraTransition]?
+        if transitions {
+            do { steps = try await api.transitions(number) }
+            catch JiraFailure.access { steps = [] }
+        }
+        // Read the version last so that metadata requests do not extend the window for concurrent edits.
         var record = try await JiraRecord(api.issue(number), site: account.site)
         guard record.taskID == id else { throw JiraFailure.invalidResponse }
-        if transitions { record.transitions = try await api.transitions(number) }
-        if permissions { record.permissions = try await api.permissions(number) }
+        if let steps { record.transitions = steps }
+        record.permissions = rights
         if let previous = records[id.rawValue] {
             record.memberships = previous.memberships
             if let parent = previous.parent, record.parent?.id == parent.id, record.parent?.due == nil { record.parent = parent }
@@ -216,7 +241,7 @@ final class JiraTaskProvider: TaskProvider {
 
     private func checkWritable() throws {
         guard api.session.active else { throw TaskWriteError.signedOut }
-        guard offlineSince == nil else { throw TaskWriteError.offline }
+        guard offlineSince == nil, !account.accountID.isEmpty else { throw TaskWriteError.offline }
     }
 
     /// The search index may lag a write. Reconcile only the modified ID against dynamic filters and boards.
@@ -332,9 +357,8 @@ final class JiraTaskProvider: TaskProvider {
                                       body: .object(["body": JiraDocument.make(body)]), write: true)
             // A successful POST is conclusive. A failed readback must never invite sending the same comment twice.
             guard let after = try? await fresh(id), let updated = try? await adopt(after) else { return nil }
-            var previous = item(before)
-            previous.version = updated.version
-            return before.version == expectedVersion && previous == updated ? updated : nil
+            let unchanged = TaskEdit.diff(from: item(before), to: updated).isEmpty
+            return before.version == expectedVersion && unchanged ? updated : nil
         } catch { throw JiraFailure.mapped(error) }
     }
 

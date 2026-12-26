@@ -28,7 +28,15 @@ final class JiraCache {
 
     func store(_ snapshot: JiraSnapshot) {
         memory = snapshot
-        save(snapshot, as: "tasks.json")
+        // Cache work items without copies of the profile directory. Restore names from a live response.
+        let minimized = snapshot.records.map { record in
+            var value = record
+            value.assignee = nil
+            value.blockerNames = []
+            return value
+        }
+        save(JiraSnapshot(selection: snapshot.selection, catalog: snapshot.catalog, records: minimized,
+                          fetchedAt: snapshot.fetchedAt), as: "tasks.json")
     }
 
     private func save(_ value: some Encodable, as name: String) {
@@ -54,7 +62,9 @@ final class JiraCache {
     }
 
     func storeBoard(_ value: ProjectFactsLoad, key: String) {
-        save(value, as: boardFile(key))
+        var minimized = value
+        for index in minimized.facts.indices { minimized.facts[index].assignees = [] }
+        save(minimized, as: boardFile(key))
     }
 
     func forgetBoard(_ key: String) {

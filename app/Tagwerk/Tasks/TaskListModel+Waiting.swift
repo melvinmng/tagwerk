@@ -58,7 +58,10 @@ extension TaskListModel {
     }
 
     func blockerPeople(for item: TaskItem) -> String {
-        if item.id.source == .jira { return (item.blockerLogins ?? []).joined(separator: ", ") }
+        if item.id.source == .jira {
+            let names = item.blockerLogins ?? []
+            return (names.isEmpty ? item.openBlockerReferences ?? [] : names).joined(separator: ", ")
+        }
         var contacts = Set<String>()
         return (item.blockerLogins ?? []).compactMap { login -> String? in
             guard let contact = blockerContact(login) else { return "@" + login }

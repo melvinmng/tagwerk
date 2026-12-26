@@ -9,7 +9,7 @@ struct JiraEditorFields: View {
     private var person: Binding<JiraChoice?> {
         Binding(get: {
             guard let id = model.draft.assignees?.first else { return nil }
-            return JiraChoice(id: id, name: model.draft.assigneeNames[id] ?? id)
+            return JiraChoice(id: id, name: model.draft.assigneeNames[id] ?? String(localized: "Jira-Konto"))
         }, set: { choice in
             model.draft.assignees = choice.map { [$0.id] } ?? []
             if let choice { model.draft.assigneeNames[choice.id] = choice.name }

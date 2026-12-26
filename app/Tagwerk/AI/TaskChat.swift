@@ -148,10 +148,16 @@ enum IssueContext {
     @MainActor
     static func load(task: TaskItem, reference: IssueReference?, reader: RepositoryReading?) async -> String {
         var lines: [String] = []
-        let id = reference.map { "#\($0.number) in \($0.repository)" } ?? task.id.key
+        let id = reference.map { "#\($0.number) in \($0.repository)" } ?? task.jiraKey ?? task.id.key
         lines.append("Das Gespräch betrifft die Aufgabe „\(task.title)“ (\(id), id \(task.id.key)).")
         if let due = task.due { lines.append("Fällig: \(AppTools.dueString(due))") }
-        if let priority = task.priority { lines.append("Priorität: \(priority.label)") }
+        if let priority = task.priorityName ?? task.priority?.label { lines.append("Priorität: \(priority)") }
+        if task.id.source == .jira {
+            lines.append(task.container.name)
+            if let current = task.statuses.first?.current { lines.append("Status: \(current)") }
+            if let parent = task.parentKey { lines.append("Übergeordnet: \(parent)") }
+            if let blockers = task.openBlockerReferences { lines.append("Blockiert durch: \(blockers.joined(separator: ", "))") }
+        }
         if let minutes = task.estimateMinutes { lines.append("Aufwand: \(CapacityText.duration(minutes))") }
         if let labels = task.labels, !labels.isEmpty { lines.append("Labels: \(labels.joined(separator: ", "))") }
         if !task.subContainers.isEmpty { lines.append("Projects: \(task.subContainers.map(\.name).joined(separator: ", "))") }

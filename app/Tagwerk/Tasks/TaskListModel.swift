@@ -84,7 +84,9 @@ final class TaskListModel {
     }
 
     func creationTarget(available: Set<TaskSource>) -> TaskSource {
-        if filter == .remote, let remoteFilter, remoteSources.count > 1, available.contains(remoteFilter) { return remoteFilter }
+        if filter == .remote, let remoteFilter, remoteSources.count > 1 {
+            return available.contains(remoteFilter) ? remoteFilter : .local
+        }
         return filter.creationTarget(available: available)
     }
     private(set) var items: [TaskItem] = []
@@ -418,6 +420,10 @@ final class TaskListModel {
     @discardableResult
     func complete(_ id: TaskID) async -> TaskItem? {
         guard provider(for: id.source) != nil, let before = items.first(where: { $0.id == id }) else { return nil }
+        guard id.source != .jira || before.canToggleCompletion else {
+            lastError = String(localized: "Wähle für diesen Vorgang den passenden Status in Jira.")
+            return nil
+        }
         var edit = TaskEdit()
         edit.isCompleted = .set(true)
         // Loads that started before this moment must not bring the row back with their older snapshot.
@@ -473,6 +479,11 @@ final class TaskListModel {
     /// Makes `completed` the task "Rückgängig" reopens.
     private func commitUndo(of completed: TaskItem, loggedFrom before: TaskItem?, token: UUID) {
         guard undoToken == token else { return }
+        guard completed.id.source != .jira || completed.canToggleCompletion else {
+            undoToken = nil
+            onUndoWithdrawn?(token)
+            return
+        }
         lastCompleted = completed
         completionActivity = TaskActivityRules.entries(before: before, after: completed, at: now())
         completionDueToRestore = Self.dueToRestore(completing: before, result: completed)
@@ -480,6 +491,7 @@ final class TaskListModel {
 
     /// Offers "Rückgängig" for a completion that was written already (editor, status).
     private func offerUndo(of completed: TaskItem, loggedFrom before: TaskItem?) {
+        guard completed.id.source != .jira || completed.canToggleCompletion else { return }
         let token = beginUndoOffer(title: completed.title)
         commitUndo(of: completed, loggedFrom: before, token: token)
     }
@@ -666,7 +678,9 @@ final class TaskListModel {
         var edit = TaskEdit()
         edit.due = .set(rescheduled(item.due, option: option, now: now(), calendar: calendar))
         guard let updated = await write(edit, to: id) else { return }
-        replace(updated)
+        if id.source == .jira, let provider = provider(for: .jira) {
+            await settle(updated, provider: provider, announce: true)
+        } else { replace(updated) }
     }
 
     /// Creates the task; returns it, or `nil` if nothing was created (the reason is in `lastError`).
@@ -679,7 +693,7 @@ final class TaskListModel {
             onActivity?([TaskActivityRules.created(created, at: now())])
             await settle(created, provider: provider, announce: true)
             // The source may drop people silently (GitHub: logins that cannot be assigned).
-            let missing = AssigneeRules.missing(requested: draft.assignees, actual: created.assignees)
+            let missing = Self.missingAssignees(requested: draft.assignees ?? [], on: created)
             if !missing.isEmpty {
                 lastError = Self.unassignedMessage(number: created.issueNumber, created: true, missing: missing)
             }
@@ -700,7 +714,7 @@ final class TaskListModel {
     /// reopening it then reports the completion change like a task from the list.
     func didSave(_ item: TaskItem, requestedAssignees: [String] = [], wasCompleted: Bool = false) {
         nextGeneration(for: item.id.source)
-        let missing = AssigneeRules.missing(requested: requestedAssignees, actual: item.assignees)
+        let missing = Self.missingAssignees(requested: requestedAssignees, on: item)
         if !missing.isEmpty {
             lastError = Self.unassignedMessage(number: item.issueNumber, created: false, missing: missing)
         }
@@ -723,7 +737,7 @@ final class TaskListModel {
             if previousCompletion == false { offerUndo(of: item, loggedFrom: earlier) }
         } else if let provider = provider(for: item.id.source), let reason = provider.unlistedReason(item) {
             handOver(item, reason: reason, announce: true)
-            if (item.id.source != .jira || reason == .handedOver), let hook = onHandedOver {
+            if (item.id.source != .jira || (displayed != nil && reason == .handedOver)), let hook = onHandedOver {
                 Task { await hook(item.id) }
             }
         } else {
@@ -754,7 +768,8 @@ final class TaskListModel {
                 await settle(updated, provider: provider, announce: false)
             }
             // Also when a repeating local task stays open with its next occurrence.
-            if case .set(true) = edit.isCompleted, !item.isCompleted {
+            let explicitlyCompleted = edit.isCompleted == .set(true)
+            if !item.isCompleted, explicitlyCompleted || (id.source == .jira && updated.isCompleted) {
                 await onCompletedItem?(updated, now())
                 await onCompletionChanged?(id, true)
             }
@@ -847,8 +862,9 @@ final class TaskListModel {
             replace(item)
             return true
         }
+        let wasListed = items.contains { $0.id == item.id }
         handOver(item, reason: reason, announce: announce)
-        if item.id.source != .jira || reason == .handedOver { await onHandedOver?(item.id) }
+        if item.id.source != .jira || (wasListed && reason == .handedOver) { await onHandedOver?(item.id) }
         return false
     }
 
@@ -861,6 +877,13 @@ final class TaskListModel {
             lastHandedOver = notice
             onHandedOverNotice?(notice)
         }
+    }
+
+    private static func missingAssignees(requested: [String], on item: TaskItem) -> [String] {
+        if item.id.source == .jira {
+            return requested.filter { item.assignees?.contains($0) != true }.map { _ in String(localized: "Jira-Konto") }
+        }
+        return AssigneeRules.missing(requested: requested, actual: item.assignees)
     }
 
     /// Warning for people the source dropped silently. `created` names the new issue number first.

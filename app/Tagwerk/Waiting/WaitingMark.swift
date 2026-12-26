@@ -10,6 +10,7 @@ final class WaitingMark {
     @Attribute(.unique) var taskKey: String
     /// Display name of the person; empty when nobody is named.
     var personName: String = ""
+    /// Persisted under its original name for migration. Applies to dependency follow-ups from both remote sources.
     var isGitHubFollowUp: Bool = false
     /// Positive values track the deadline. Zero pins a GitHub override, nil also supports legacy records.
     var leadDays: Int?

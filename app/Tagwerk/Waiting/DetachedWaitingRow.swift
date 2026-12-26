@@ -36,7 +36,8 @@ struct DetachedWaitingRow: View {
                 WrappingActionButton(title: String(localized: "Vermerk entfernen"),
                                       identifier: AccessibilityID.Waiting.removeDetached(mark.title), action: onRemove)
                 if let url = mark.url {
-                    WrappingActionButton(title: String(localized: "Auf GitHub öffnen")) { openURL(url) }
+                    let action = mark.taskID?.source == .jira ? String(localized: "In Jira öffnen") : String(localized: "Auf GitHub öffnen")
+                    WrappingActionButton(title: action) { openURL(url) }
                 }
             }
         }

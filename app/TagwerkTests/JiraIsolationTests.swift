@@ -25,6 +25,7 @@ struct JiraIsolationTests {
         model.remoteFilter = .jira
         #expect(model.sections.flatMap(\.1).map(\.title) == ["Beispielvorgang"])
         #expect(model.creationTarget(available: [.github, .jira]) == .jira)
+        #expect(model.creationTarget(available: [.github, .local]) == .local)
         model.remoteFilter = .github
         #expect(model.sections.flatMap(\.1).map(\.title) == ["Build"])
         await model.unregister(.github)
@@ -76,7 +77,10 @@ struct JiraIsolationTests {
         first.storeBoard(result, key: project.key)
         let secondSession = JiraCache(account: account, directory: temp)
         #expect(secondSession.load()?.records.first?.key == "APP-42")
-        #expect(secondSession.board(project.key) == result)
+        let storedBoard = try #require(secondSession.board(project.key))
+        #expect(storedBoard.facts.first?.id == result.facts.first?.id)
+        #expect(storedBoard.facts.first?.assignees.isEmpty == true)
+        #expect(storedBoard.layout == result.layout)
         let otherUser = JiraAccount(site: account.site, accountID: "different", displayName: "Alex")
         let site = try #require(JiraSite(id: "99999999-2222-3333-4444-555555555555", name: "Team", url: account.site.url))
         let otherSite = JiraAccount(site: site, accountID: account.accountID, displayName: "Alex")
@@ -91,6 +95,7 @@ struct JiraIsolationTests {
         let folder = temp.appending(path: "jira-v1/\(account.namespace)", directoryHint: .isDirectory)
         let encoded = try String(contentsOf: folder.appending(path: "tasks.json"), encoding: .utf8)
         #expect(!encoded.contains("fixture"))
+        #expect(!encoded.contains(account.accountID) && !encoded.contains(account.displayName))
         #expect(!encoded.contains("access_token"))
         #expect(!encoded.contains("refresh_token"))
         source.clear()

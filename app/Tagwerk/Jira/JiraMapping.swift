@@ -138,13 +138,13 @@ struct JiraRecord: Codable, Sendable {
     let due: DueDate?
     let estimate: Int?
     let priority: JiraChoice?
-    let assignee: JiraChoice?
+    var assignee: JiraChoice?
     let type: String?
     let isEpic: Bool
     var parent: EpicInfo?
     let parentKey: String?
     let blockers: [String]
-    let blockerNames: [String]
+    var blockerNames: [String]
     let blocking: Int
     let children: ProjectSubIssueProgress?
     let milestone: String?
@@ -182,7 +182,7 @@ struct JiraRecord: Codable, Sendable {
         estimate = seconds.flatMap { $0 > 0 ? max(1, $0 / 60) : nil }
         priority = JiraAPI.choice(data["priority"])
         if let accountID = data["assignee"]["accountId"].text {
-            assignee = JiraChoice(id: accountID, name: data["assignee"]["displayName"].text ?? accountID)
+            assignee = JiraChoice(id: accountID, name: data["assignee"]["displayName"].text ?? String(localized: "Jira-Konto"))
         } else { assignee = nil }
         type = data["issuetype"]["name"].text
         isEpic = Self.epicType(data["issuetype"])

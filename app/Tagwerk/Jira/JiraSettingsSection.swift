@@ -27,6 +27,7 @@ struct JiraSettingsSection: View {
                     }
             } else {
                 JiraLoginContent()
+                    .onDisappear { connection.cancelChoice() }
             }
             if let message = connection.error {
                 Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
@@ -52,6 +53,10 @@ struct JiraLoginContent: View {
                 Task { await connection.start(in: environment.taskList) }
             }
             .accessibilityIdentifier("jira.signIn")
+            .disabled(!connection.isConfigured || connection.retryUnlock)
+            if !connection.isConfigured {
+                Text(JiraFailure.configuration.message).font(.footnote).foregroundStyle(.secondaryText)
+            }
         } else {
             Text("Instanz wählen").font(.headline)
             ForEach(connection.sites) { site in

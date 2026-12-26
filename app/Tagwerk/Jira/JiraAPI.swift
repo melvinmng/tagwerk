@@ -14,7 +14,12 @@ struct JiraScope: Codable, Hashable, Identifiable, Sendable {
     var title: String { key.map { "\($0) · \(name)" } ?? name }
 
     var reference: ProjectProgressReference {
-        ProjectProgressReference(kind: .jira, id: id, title: title)
+        let name: String = switch kind {
+        case .project: title
+        case .board: String(localized: "Board · \(title)")
+        case .filter: String(localized: "Filter · \(title)")
+        }
+        return ProjectProgressReference(kind: .jira, id: id, title: name)
     }
 }
 
@@ -29,6 +34,7 @@ struct JiraCatalog: Codable, Sendable {
     var scopes: [JiraScope] = []
     var priorities: [JiraChoice] = []
     var unavailable: [JiraScope.Kind] = []
+    var incomplete: Set<JiraScope.Kind> = []
 
     var projects: [JiraScope] { scopes.filter { $0.kind == .project } }
 }
@@ -123,6 +129,7 @@ final class JiraAPI {
                 // Jira Software can be missing on a Platform site. Projects and saved filters remain usable.
                 catalog.unavailable.append(kind)
                 if error as? JiraFailure != .access && error as? JiraFailure != .missing {
+                    catalog.incomplete.insert(kind)
                     catalog.scopes += previous.scopes.filter { $0.kind == kind }
                 }
             }

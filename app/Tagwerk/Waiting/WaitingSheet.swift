@@ -96,7 +96,9 @@ struct WaitingFormSections: View {
     var body: some View {
         Section {
             if model.isGitHubFollowUp {
-                WrappingTextLabel(text: model.personName.isEmpty ? String(localized: "Offene GitHub-Abhängigkeit") : model.personName,
+                let label = model.tasks.first?.id.source == .jira
+                    ? String(localized: "Offene Jira-Abhängigkeit") : String(localized: "Offene GitHub-Abhängigkeit")
+                WrappingTextLabel(text: model.personName.isEmpty ? label : model.personName,
                                   identifier: AccessibilityID.Waiting.sheetPerson)
             } else {
                 WrappingFieldPrompt("Name", isEmpty: model.personName.isEmpty) {
@@ -118,7 +120,7 @@ struct WaitingFormSections: View {
             }
         } header: {
             if model.isGitHubFollowUp {
-                Text("GitHub").foregroundStyle(.secondaryText)
+                Text(verbatim: model.tasks.first?.id.source == .jira ? "Jira" : "GitHub").foregroundStyle(.secondaryText)
             } else {
                 Text("Zuständig (optional)").foregroundStyle(.secondaryText)
             }
@@ -179,10 +181,14 @@ struct WaitingFormSections: View {
 
     /// Names used before, friends and the other assignees, narrowed by what is typed. Friends are read here, on the device only.
     private var suggestions: [WaitingPersonSuggestions.Suggestion] {
-        let assignees = model.tasks.count == 1 ? (model.tasks[0].assignees ?? []) : []
+        let task = model.tasks.count == 1 ? model.tasks.first : nil
+        let assignees = task?.id.source == .github ? (task?.assignees ?? []) : []
+        let jiraAccount = environment.jira.provider?.account.accountID
+        let jiraPeople: [String] = task?.id.source == .jira
+            ? (task?.assignees ?? []).filter { $0 != jiraAccount }.compactMap { task?.assigneeNames[$0] } : []
         let viewer = (environment.taskList.provider(for: .github) as? GitHubTaskProvider)?.login
         return WaitingPersonSuggestions.make(
-            recent: environment.waitingStore.recentPersonNames(limit: WaitingPersonSuggestions.limit),
+            recent: environment.waitingStore.recentPersonNames(limit: WaitingPersonSuggestions.limit) + jiraPeople,
             friends: environment.friendsStore.friends().map { (id: $0.id, name: $0.displayName) },
             assignees: assignees, viewer: viewer, query: model.personName)
     }

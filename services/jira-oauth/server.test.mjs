@@ -91,8 +91,23 @@ test('refresh rotates tokens and distinguishes an expired grant from service err
   assert.equal((await refresh()).status, 502)
 })
 
+test('conflicting callbacks and concurrent exchanges produce at most one grant', async t => {
+  const { get, post, begin, grants } = await fixture(t)
+  const { path, cookie } = await begin()
+  assert.equal((await get(path + '&state=' + state, { cookie })).status, 400)
+  assert.equal((await get(path + '&code=other', { cookie })).status, 400)
+  const result = await get(path, { cookie })
+  assert.equal(result.headers.get('referrer-policy'), 'no-referrer')
+  const ticket = new URL(result.headers.get('location')).searchParams.get('ticket')
+  const requests = await Promise.all([post('/exchange', { ticket, verifier }), post('/exchange', { ticket, verifier })])
+  assert.deepEqual(requests.map(r => r.status).sort(), [200, 400])
+  assert.equal(grants.length, 1)
+})
+
 test('rejects insecure origins and untrusted destinations', async t => {
-  assert.throws(() => createJiraBroker({ ...options, origin: 'http://example.org' }))
+  for (const origin of ['http://example.org', 'https://example.org/a', 'https://user@example.org', 'https://example.org:9000']) {
+    assert.throws(() => createJiraBroker({ ...options, origin }))
+  }
   const { get, post } = await fixture(t)
   assert.equal((await get('/authorize?state=bad&challenge=' + challenge)).status, 400)
   assert.equal((await post('/refresh?redirect=https://example.com', { refresh_token: 'bad' })).status, 404)

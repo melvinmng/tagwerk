@@ -38,8 +38,10 @@ async function bodyOf(request) {
 }
 
 export function createJiraBroker({ origin, clientId, clientSecret, fetchToken = fetch, now = Date.now }) {
-  if (!clientId || !clientSecret || !origin || new URL(origin).origin !== origin ||
-      !origin.startsWith('https://')) throw new Error('Configure an HTTPS origin and Jira OAuth credentials.')
+  const host = /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/
+  if (!clientId || !clientSecret || !host.test(origin) || new URL(origin).origin !== origin) {
+    throw new Error('Configure an HTTPS origin and Jira OAuth credentials.')
+  }
   const redirectURI = origin + '/callback'
   const attempts = new Map()
   const tickets = new Map()
@@ -59,21 +61,27 @@ export function createJiraBroker({ origin, clientId, clientSecret, fetchToken = 
     reply(response, 200, { access_token, refresh_token, expires_in })
   }
 
+  function expire() {
+    const current = now()
+    for (const entries of [attempts, tickets]) {
+      for (const [key, entry] of entries) if (entry.expires <= current) entries.delete(key)
+    }
+  }
+
   async function handle(request, response) {
     response.setHeader('Cache-Control', 'no-store')
     response.setHeader('Referrer-Policy', 'no-referrer')
     response.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
     response.setHeader('X-Content-Type-Options', 'nosniff')
-    for (const entries of [attempts, tickets]) {
-      for (const [key, entry] of entries) if (entry.expires <= now()) entries.delete(key)
-    }
+    response.setHeader('Strict-Transport-Security', 'max-age=31536000')
+    expire()
     const url = new URL(request.url, origin)
     if (url.origin !== origin || request.headers.origin) return reply(response, 403)
     const params = url.searchParams
     if (request.method === 'GET' && url.pathname === '/authorize') {
       const state = params.get('state')
       const challenge = params.get('challenge')
-      if (!valid(state) || !valid(challenge)) return reply(response, 400)
+      if (params.size !== 2 || !valid(state) || !valid(challenge)) return reply(response, 400)
       if (attempts.size + tickets.size >= 4096) return reply(response, 429)
       const csrf = nonce()
       const binding = nonce()
@@ -90,7 +98,8 @@ export function createJiraBroker({ origin, clientId, clientSecret, fetchToken = 
     if (request.method === 'GET' && url.pathname === '/callback') {
       const csrf = params.get('state')
       const entry = attempts.get(csrf)
-      if (!entry || !request.headers.cookie?.split(/;\s*/).includes('__Host-jira-' + csrf + '=' + entry.binding)) {
+      if (!entry || params.getAll('state').length !== 1 || params.getAll('code').length > 1 ||
+          !request.headers.cookie?.split(/;\s*/).includes('__Host-jira-' + csrf + '=' + entry.binding)) {
         return reply(response, 400)
       }
       attempts.delete(csrf)
@@ -128,12 +137,20 @@ export function createJiraBroker({ origin, clientId, clientSecret, fetchToken = 
     reply(response, 404)
   }
 
-  return createServer((request, response) => {
+  const server = createServer((request, response) => {
     handle(request, response).catch(() => {
       if (!response.headersSent) reply(response, 502)
       else response.end()
     })
   })
+  // Discard expired codes even during idle periods.
+  const cleanup = setInterval(expire, 15000).unref()
+  server.once('close', () => {
+    clearInterval(cleanup)
+    attempts.clear()
+    tickets.clear()
+  })
+  return server
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

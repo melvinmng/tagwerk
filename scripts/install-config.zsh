@@ -65,6 +65,11 @@ if [[ ! "${TAGWERK_BUNDLE_ID:-}" =~ '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$' ]]; then
   return 64
 fi
 
+if [[ -n "$JIRA_OAUTH_ORIGIN" && ! "$JIRA_OAUTH_ORIGIN" =~ '^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' ]]; then
+  echo "JIRA_OAUTH_ORIGIN must be an HTTPS origin without a path, credentials or port." >&2
+  return 64
+fi
+
 BUILD_SETTINGS=(
   "DEVELOPMENT_TEAM=$DEVELOPMENT_TEAM"
   "TAGWERK_BUNDLE_ID=$TAGWERK_BUNDLE_ID"

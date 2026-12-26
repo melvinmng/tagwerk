@@ -10007,6 +10007,16 @@
         }
       }
     },
+    "Außerhalb deiner Jira-Auswahl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outside your Jira selection"
+          }
+        }
+      }
+    },
     "Backup, Sicherung, Passwort, Verschlüsseln, Wiederherstellen, Export": {
       "localizations": {
         "en": {
@@ -10380,6 +10390,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing is sent during silence."
+          }
+        }
+      }
+    },
+    "Bei der Übergabe verlässt der Vorgang deine Aufgaben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handing over this work item removes it from your tasks."
+          }
+        }
+      }
+    },
+    "Bei der Übergabe werden %lld zukünftige Zeitblöcke entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handing over this work item removes %lld future time blocks."
           }
         }
       }
@@ -11470,6 +11500,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Board not loaded"
+          }
+        }
+      }
+    },
+    "Board · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Board · %@"
           }
         }
       }
@@ -15830,6 +15870,16 @@
         }
       }
     },
+    "Dieses Jira-Projekt ist nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Jira project is unavailable."
+          }
+        }
+      }
+    },
     "Dieses Projekt erlaubt die Notiz oder Fälligkeit nicht. Entferne den Wert oder wähle ein anderes Projekt.": {
       "localizations": {
         "en": {
@@ -18937,6 +18987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filter"
+          }
+        }
+      }
+    },
+    "Filter · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter · %@"
           }
         }
       }
@@ -23211,6 +23271,16 @@
         }
       }
     },
+    "Hier kannst du Aufgaben aus GitHub-Projekten oder Jira Cloud verbinden. Den zweiten Dienst kannst du später in den Einstellungen hinzufügen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect tasks from GitHub projects or Jira Cloud here. You can add the other service in Settings later."
+          }
+        }
+      }
+    },
     "Hier siehst du deine Morgennotizen und wofür du dankbar bist.": {
       "localizations": {
         "en": {
@@ -25008,12 +25078,32 @@
         }
       }
     },
+    "Jira-Konto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira account"
+          }
+        }
+      }
+    },
     "Jira-Vorgang": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Jira issue"
+          }
+        }
+      }
+    },
+    "Jira-Vorgang anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create Jira work item"
           }
         }
       }
@@ -25044,6 +25134,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Jira workflow"
+          }
+        }
+      }
+    },
+    "Jira-Änderungen und weitere geschützte Vorschläge bestätigst du einzeln.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm Jira changes and other protected proposals individually."
           }
         }
       }
@@ -27454,6 +27554,16 @@
         }
       }
     },
+    "Labels: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Labels: %@"
+          }
+        }
+      }
+    },
     "Lampe": {
       "localizations": {
         "en": {
@@ -29390,6 +29500,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sign in with Jira"
+          }
+        }
+      }
+    },
+    "Mit Jira fortfahren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue with Jira"
           }
         }
       }
@@ -32709,6 +32829,16 @@
         }
       }
     },
+    "Offene Jira-Abhängigkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Jira dependency"
+          }
+        }
+      }
+    },
     "Offene Schätzungen": {
       "localizations": {
         "en": {
@@ -34157,6 +34287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Priority %lld"
+          }
+        }
+      }
+    },
+    "Priorität: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Priority: %@"
           }
         }
       }
@@ -38004,6 +38144,16 @@
         }
       }
     },
+    "Status: %@ → %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status: %@ → %@"
+          }
+        }
+      }
+    },
     "Statuswechsel": {
       "localizations": {
         "en": {
@@ -38971,12 +39121,12 @@
         }
       }
     },
-    "Tagwerk erinnert dich vor der Fälligkeit an GitHub- und lokale Aufgaben und an Termine aus deinen Deadline-Kalendern. Erinnerungen aus der App „Erinnerungen“ melden sich weiterhin selbst.": {
+    "Tagwerk erinnert dich vor der Fälligkeit an lokale Aufgaben, GitHub-Issues und Jira-Vorgänge und an Termine aus deinen Deadline-Kalendern. Erinnerungen aus der App „Erinnerungen“ melden sich weiterhin selbst.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk reminds you before the due date of GitHub and local tasks and of events from your deadline calendars. Reminders from the Reminders app still notify you on their own."
+            "value": "Tagwerk reminds you about local tasks, GitHub issues, Jira work items and events in your deadline calendars before they are due. Reminders from the Reminders app still use their own alerts."
           }
         }
       }
@@ -39254,16 +39404,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk shows you assigned issues from your open GitHub Projects and can edit them."
-          }
-        }
-      }
-    },
-    "Tagwerk zeigt dir zugewiesene Issues aus deinen offenen GitHub-Projekten und kann sie bearbeiten.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tagwerk shows you assigned issues from your open GitHub projects and can edit them."
           }
         }
       }
@@ -44328,6 +44468,16 @@
         }
       }
     },
+    "Wähle für diesen Vorgang den passenden Status in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the appropriate status in Jira for this work item."
+          }
+        }
+      }
+    },
     "Wähle für „Warte auf“ eine Person aus „Freunde“ oder aus deinen Kontakten. Die Zuordnung bleibt auf diesem Gerät.": {
       "localizations": {
         "en": {
@@ -46153,6 +46303,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Paste the ingredients or the entire recipe"
+          }
+        }
+      }
+    },
+    "Zuweisen an %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to %@"
           }
         }
       }
@@ -49608,6 +49768,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parent"
+          }
+        }
+      }
+    },
+    "Übergeordnet: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parent: %@"
           }
         }
       }

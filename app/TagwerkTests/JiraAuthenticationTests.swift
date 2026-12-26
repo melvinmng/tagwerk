@@ -20,6 +20,26 @@ struct JiraAuthenticationTests {
         return JiraCredentials(account: DemoJira.account, token: token)
     }
 
+    @Test func restoredIdentityIsResolvedFromTheSiteAndNeverSubstitutesAnotherAccount() async throws {
+        let data = try JSONEncoder().encode(credentials(expires: .distantFuture))
+        let encoded = String(decoding: data, as: UTF8.self)
+        #expect(!encoded.contains(DemoJira.account.displayName))
+        #expect(!encoded.contains(DemoJira.account.accountID))
+        let stored = try JSONDecoder().decode(JiraCredentials.self, from: data)
+        #expect(stored.account.namespace == DemoJira.account.namespace)
+        #expect(stored.account.accountID.isEmpty)
+        let source = DemoJira.provider(transport: network, account: stored.account)
+        _ = try await source.openTasks()
+        #expect(source.account == DemoJira.account)
+        let mismatch = DemoJira.provider(transport: network, account: stored.account)
+        try await network.respond("/myself", DemoJira.Service.person.replacing("accountId", with: .string("other")))
+        do {
+            _ = try await mismatch.openTasks()
+            Issue.record("A different Jira account replaced the original identity.")
+        } catch TaskWriteError.signedOut {}
+        #expect(mismatch.cachedTasks.isEmpty)
+    }
+
     @Test func loginUsesAPublicChallengeAndRejectsMismatchedOrAmbiguousCallbacks() throws {
         for base in ["", "http://example.org", "https://user@example.org", "https://example.org/other",
                      "https://example.org?a", "https://example.org#b", "https://example.org:8080"] {

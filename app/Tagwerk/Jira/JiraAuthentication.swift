@@ -27,8 +27,36 @@ struct JiraAccount: Codable, Hashable, Sendable {
     let accountID: String
     let displayName: String
 
-    var namespace: String {
-        SHA256.hash(data: Data("\(site.id):\(accountID)".utf8)).map { String(format: "%02x", $0) }.joined()
+    let namespace: String
+
+    init(site: JiraSite, accountID: String, displayName: String) {
+        self.site = site
+        self.accountID = accountID
+        self.displayName = displayName
+        namespace = SHA256.hash(data: Data("\(site.id):\(accountID)".utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The keychain needs a stable cache key, not a stored user profile. Resolve the current identity on first contact.
+    private enum CodingKeys: String, CodingKey { case site, namespace }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let stored = try values.decode(JiraSite.self, forKey: .site)
+        let key = try values.decode(String.self, forKey: .namespace)
+        guard let site = JiraSite(id: stored.id, name: stored.name, url: stored.url), key.utf8.count == 64,
+              key.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+            throw JiraFailure.invalidResponse
+        }
+        self.site = site
+        namespace = key
+        accountID = ""
+        displayName = String(localized: "Jira-Konto")
+    }
+
+    static func profile(_ me: JiraJSON, site: JiraSite) throws -> JiraAccount {
+        guard let id = me["accountId"].text, !id.isEmpty, let name = me["displayName"].text,
+              me["active"].flag != false else { throw JiraFailure.access }
+        return JiraAccount(site: site, accountID: id, displayName: name)
     }
 }
 
@@ -158,9 +186,7 @@ struct JiraOAuth: Sendable {
     func identify(_ site: JiraSite, using token: JiraToken) async throws -> JiraCredentials {
         let url = site.endpoint.appending(path: "rest/api/3/myself")
         let me = try await transport.send(.jira(url, token: token.access)).checked()
-        guard let accountID = me["accountId"].text, !accountID.isEmpty, let name = me["displayName"].text,
-              me["active"].flag != false else { throw JiraFailure.access }
-        return JiraCredentials(account: JiraAccount(site: site, accountID: accountID, displayName: name), token: token)
+        return try JiraCredentials(account: JiraAccount.profile(me, site: site), token: token)
     }
 }
 

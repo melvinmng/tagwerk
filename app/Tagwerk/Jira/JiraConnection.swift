@@ -70,6 +70,7 @@ final class JiraConnection {
     private let store: any JiraCredentialStore
     private let browser = JiraBrowser()
     private(set) var provider: JiraTaskProvider?
+    var isConfigured: Bool { oauth.base != nil }
     private(set) var working = false
     private(set) var error: String?
     private(set) var sites: [JiraSite] = []
@@ -120,7 +121,7 @@ final class JiraConnection {
     }
 
     func start(in tasks: TaskListModel) async {
-        guard !working, provider == nil else { return }
+        guard !working, provider == nil, sites.isEmpty, !retryUnlock else { return }
         guard let base = oauth.base else { error = JiraFailure.configuration.message; return }
         working = true
         error = nil

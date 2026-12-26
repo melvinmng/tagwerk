@@ -87,6 +87,7 @@ enum DemoJira {
             func page(_ values: [JiraJSON]) throws -> JiraReply {
                 try reply(.object(["values": .array(values), "isLast": .bool(true)]))
             }
+            if path.hasSuffix("/myself") { return try reply(Self.person) }
             if path.hasSuffix("/project/search") { return try page([Self.project]) }
             if path.hasSuffix("/board") { return try page([.object(["id": .integer(10), "name": .string("Sprint")])]) }
             if path.hasSuffix("/filter/search") { return try page([.object(["id": .string("10"), "name": .string("Wichtig")])]) }

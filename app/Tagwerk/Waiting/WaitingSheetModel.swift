@@ -39,9 +39,9 @@ final class WaitingSheetModel {
     private var blockCounts: [TaskID: Int] = [:]
     private var editorDue: DueDate?
 
-    /// The GitHub dependency is read-only. Only the local follow-up can be changed here.
+    /// The remote dependency is read-only. Only the local follow-up can be changed here.
     var isGitHubFollowUp: Bool {
-        guard tasks.count == 1, let task = tasks.first, task.id.source == .github else { return false }
+        guard tasks.count == 1, let task = tasks.first, task.id.source.isRemote else { return false }
         return existing?.isGitHubFollowUp ?? (task.blockerLogins != nil)
     }
 
