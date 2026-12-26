@@ -3,6 +3,16 @@ import SwiftUI
 import TagwerkCore
 
 enum DayPanelLayout {
+    /// Leave the hour label and the current-time capsule fully visible below the controls.
+    static let openingInset: CGFloat = 16
+
+    /// A late opening still needs enough scroll range to put its first minute near the top.
+    /// This space contains no additional time slots and is excluded from drag destinations.
+    static func openingSpace(viewport: CGFloat, remainingMinutes: Int, bottomMargin: CGFloat) -> CGFloat {
+        let remainingHeight = CGFloat(remainingMinutes) / 60 * TimelineGridMetrics.hourHeight
+        return max(0, viewport - openingInset - remainingHeight - bottomMargin)
+    }
+
     static func listHeight(viewport: CGFloat, header: CGFloat) -> CGFloat {
         min(max(0, viewport - header - 16), max(160, viewport * 0.45))
     }
@@ -82,31 +92,44 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     }
 
     private var visibleHeight: CGFloat { scrollFrame.height - bottomInset }
+    private var gridViewport: CGRect {
+        CGRect(x: scrollFrame.minX, y: scrollFrame.minY, width: scrollFrame.width, height: visibleHeight)
+    }
+
+    private var bottomMargin: CGFloat { max(12, 80 - bottomInset) }
+
+    private var openingMinute: Int? {
+        guard let openingTime, !isPreview, plan.day == model.today,
+              PlanDay(date: openingTime, calendar: model.calendar) == plan.day else { return nil }
+        return NowMarker.gridOpeningMinutes(now: openingTime, events: plan.events + plan.blocks,
+                                            dayStart: plan.day.startDate(in: model.calendar))
+    }
+
+    private var openingSpace: CGFloat {
+        guard let openingMinute else { return 0 }
+        let remaining = plan.day.dayLengthMinutes(in: model.calendar) - openingMinute
+        return DayPanelLayout.openingSpace(viewport: visibleHeight, remainingMinutes: remaining, bottomMargin: bottomMargin)
+    }
 
     @State private var scrollPosition = ScrollPosition()
     /// Where the grid is and how far it can go, in the coordinates of `scrollTo(y:)` (the content offset starts below the top inset).
     @State private var scrollExtent = TaskGripDrag.EdgeScrollExtent()
-    /// -1 scrolls up, 1 down while a dragged task is near the edge of the visible grid; derived from the drag, so it
-    /// ends with it.
+    /// Vertical edge requested by a held appointment, cleared on either release or cancellation.
     @State private var moveEdge = 0
     private var edgeScroll: Int {
         guard let taskDrag else { return moveEdge }
         return TaskGripDrag.edgeScrollDirection(atY: taskDrag.location.y, upperLimit: scrollFrame.minY, lowerLimit: dropLimitY)
     }
     @State private var drops = 0
-    /// The day whose grid is being aligned to the current time, until `nowAlignmentEnds` or the first touch scroll.
-    /// The content above the grid can still grow while it loads, so the alignment repeats in that window only.
     @State private var canvasTopInContent: CGFloat = 0
     @State private var suggestionFrames: [CGRect] = []
-    /// The day this screen showed when it first appeared: only that day is aligned to the current time, and only
-    /// when it is today. Paging to another day never scrolls.
-    @State private var openedDay: PlanDay?
-    @State private var nowAlignedDay: PlanDay?
-    @State private var nowAlignmentEnds = Date.distantPast
+    /// Keep a fixed instant while the calendar and the cards above it load. A clock tick must not move the page.
+    @State private var hasOpened = false
+    @State private var openingTime: Date?
     @State private var userScrolled = false
     /// The last `nowAlignmentToken` this screen acted on ("Heute", return after a longer absence).
     @State private var seenNowToken = 0
-    /// A day opened by a jump: scrolls to its first entry (else the work start) within `openingEnds`, like "now".
+    /// A jump to another day scrolls to its first entry, else the start of work.
     @State private var openingDay: PlanDay?
     @State private var openingEnds = Date.distantPast
 
@@ -147,6 +170,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("gridContent")).minY } action: { canvasTopInContent = $0 }
             }
             .padding(.horizontal)
+            .padding(.bottom, openingSpace)
             .coordinateSpace(.named("gridContent"))
             .onPreferenceChange(SuggestionFrames.self) { suggestionFrames = $0 }
         }
@@ -164,11 +188,19 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .onScrollPhaseChange { _, phase in if phase == .interacting { userScrolled = true } }
         // The fixed controls must sit outside the scroll view. A content margin
         // alone allows focused text and the scroll indicator to slide behind them.
-        .contentMargins(.bottom, max(12, 80 - bottomInset), for: .scrollContent)
+        .contentMargins(.bottom, bottomMargin, for: .scrollContent)
         .padding(.bottom, bottomInset)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { scrollFrame = $0 }
+        .onGeometryChange(for: CGRect.self) { proxy in
+            let frame = proxy.frame(in: .named("screen"))
+            let insets = proxy.safeAreaInsets
+            return CGRect(x: frame.minX, y: frame.minY + insets.top, width: frame.width,
+                          height: max(0, frame.height - insets.top - insets.bottom))
+        } action: { scrollFrame = $0 }
         .scrollDisabled(isDragging || taskDrag != nil)
-        .onChange(of: isDragging || taskDrag != nil) { _, locked in isLocked.wrappedValue = locked }
+        .onChange(of: isDragging || taskDrag != nil) { _, locked in
+            isLocked.wrappedValue = locked
+            if locked { userScrolled = true }
+        }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if lunchChanged { lunchBar }
@@ -181,11 +213,12 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .onAppear {
             // A tab can reappear with a different safe area and more content above the grid.
             // Reapply only the automatic position. A drag belongs to the reader.
-            guard !isPreview, !userScrolled, nowAlignedDay == plan.day, plan.day == model.today else { return }
-            nowAlignmentEnds = Date.now.addingTimeInterval(3)
+            guard !isPreview, !userScrolled, openingTime != nil, plan.day == model.today else { return }
+            openingTime = model.now()
             scrollToNowOnOpening()
         }
-        .task(id: OpenKey(day: plan.day, runningStart: runningStart, canvasTop: Int(canvasTopInContent.rounded()), suggestions: suggestionFrames,
+        .task(id: OpenKey(day: plan.day, openingMinute: openingMinute, canvasTop: Int(canvasTopInContent.rounded()),
+                          contentLimit: Int(scrollExtent.maxY.rounded()), suggestions: suggestionFrames,
                           isMeasured: canvasFrame.height > 0 && visibleHeight > 0,
                           viewport: Int(visibleHeight.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
             scrollToNowOnOpening()
@@ -202,10 +235,12 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 let now = clock.now
                 let elapsed = previous.duration(to: now)
                 previous = now
-                extent.maxY = scrollExtent.maxY
+                extent.maxY = max(0, scrollExtent.maxY - openingSpace)
                 let step = TaskGripDrag.edgeScrollDistance(elapsed: Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+                // Stop with midnight in reach below the weekday strip, before scrolling into the day summary.
+                let top = taskDrag == nil ? max(0, canvasTopInContent - HoldMoveState.dayStripHeight - TaskGripDrag.edgeMargin) : 0
                 // At an end of the grid the drag rests there; the task ends and starts again when the finger leaves the edge.
-                guard let target = extent.target(direction: edgeScroll, step: step) else { return }
+                guard let target = extent.target(direction: edgeScroll, step: step, minimumY: top) else { return }
                 extent.y = target
                 scrollPosition.scrollTo(y: target)
                 try? await Task.sleep(for: .milliseconds(16))
@@ -235,13 +270,13 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private struct OpenKey: Equatable {
         let day: PlanDay
-        let runningStart: Date?
+        let openingMinute: Int?
         /// Grid top in the scroll content, rounded: changes when the content above it grows.
         let canvasTop: Int
+        let contentLimit: Int
         let suggestions: [CGRect]
         let isMeasured: Bool
-        /// Height of the visible grid, rounded: the target is a third of it, so a change of it while aligning aligns again.
-        /// Without it "Heute" aligned to a stale height when the bar re-laid out after the title width was measured (PL16b).
+        /// A relayout of the controls changes the space available for alignment.
         let viewport: Int
         /// "Heute" or a return after a longer absence: aligns to "now" again.
         let nowToken: Int
@@ -249,59 +284,41 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let opening: PlanDay?
     }
 
-    private var runningStart: Date? {
-        let now = model.now()
-        return (plan.events + plan.blocks)
-            .filter { !$0.isAllDay && $0.start <= now && now < $0.end }
-            .map(\.start).min()
-    }
-
-    /// Align today to the running event or current minute. Repeat while the content above
-    /// the grid is still loading (a few seconds at most) and stops at the first scroll by the user.
+    /// A late calendar load can move the grid or reveal a running appointment.
+    /// Honor the original opening time until the user scrolls, drags or pages away.
     private func scrollToNowOnOpening() {
         guard !isPreview else { return }
         takeOverAlignmentRequests()
         guard canvasFrame.height > 0, visibleHeight > 0, taskDrag == nil, !isDragging else { return }
         if scrollToOpeningPosition() { return }
-        if openedDay == nil { openedDay = plan.day }
-        guard NowMarker.alignsOnOpening(openedDay: openedDay, shownDay: plan.day, today: model.today) else { return }
-        let minutes = NowMarker.gridOpeningMinutes(now: model.now(), runningStart: runningStart,
-                                                   dayStart: plan.day.startDate(in: model.calendar))
-        if nowAlignedDay != plan.day {
-            nowAlignedDay = plan.day
-            nowAlignmentEnds = Date.now.addingTimeInterval(3)
-            userScrolled = false
-        }
-        guard Date.now < nowAlignmentEnds, !userScrolled else { return }
+        guard !userScrolled, let minutes = openingMinute else { return }
         let shown = canvas.shownRange
         guard NowMarker.position(nowMinutes: minutes, shown: shown) != nil else { return }
         let target = canvasTopInContent + TimelineCanvas.y(minutes, shown)
-        // Leave room for the hour label and the current-time capsule.
-        scrollPosition.scrollTo(y: max(0, target - 16))
+        scrollPosition.scrollTo(y: max(0, target - DayPanelLayout.openingInset))
     }
 
     /// "Heute" and the return after a longer absence align to "now" as when the day was opened (PL4b); a jump to
     /// another day is taken over from the model, which hands it out once.
     private func takeOverAlignmentRequests() {
-        if seenNowToken != model.nowAlignmentToken {
+        if !hasOpened || seenNowToken != model.nowAlignmentToken {
+            hasOpened = true
             seenNowToken = model.nowAlignmentToken
             if model.anchor == model.today {
-                openedDay = model.anchor
-                nowAlignedDay = nil
+                openingTime = model.now()
+                openingDay = nil
                 userScrolled = false
             }
         }
         if let day = model.pendingOpeningDay {
             model.openingHandled()
             openingDay = day == model.today ? nil : day
-            if day == model.today {
-                openedDay = day
-                nowAlignedDay = nil
-            }
+            openingTime = day == model.today ? model.now() : nil
             openingEnds = Date.now.addingTimeInterval(3)
             userScrolled = false
         }
         // Paging away from the opened day ends the request.
+        if model.anchor != model.today { openingTime = nil }
         if let openingDay, openingDay != model.anchor { self.openingDay = nil }
     }
 
@@ -317,8 +334,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let dayStart = plan.day.startDate(in: model.calendar)
         let firstStart = (plan.events.filter { !$0.isAllDay } + plan.blocks)
             .map { max(0, Int($0.start.timeIntervalSince(dayStart) / 60)) }.min()
-        guard let minutes = NowMarker.openingMinutes(firstEntryStart: firstStart,
-                                                     workStart: model.workHours(on: plan.day)?.startMinutes) else { return true }
+        let workStart = model.workHours(on: plan.day).map {
+            plan.day.elapsedMinutes(forWallMinutes: $0.startMinutes, calendar: model.calendar)
+        }
+        guard let minutes = NowMarker.openingMinutes(firstEntryStart: firstStart, workStart: workStart) else { return true }
         let shown = canvas.shownRange
         guard NowMarker.position(nowMinutes: minutes, shown: shown) != nil else { return true }
         let target = NowMarker.scrollTarget(nowMinutes: minutes, shown: shown, hourHeight: Double(TimelineCanvas.hourHeight),
@@ -343,8 +362,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private var canvas: TimelineCanvas {
         TimelineCanvas(model: model, plan: plan, entries: entries, selectingIDs: selection, taskPreview: taskPreview,
                        onTap: onOpenEntry, onToggleSelection: toggle, onCommit: commit, isDragging: $isDragging,
-                       clearToken: model.pendingClearToken + localClearToken, viewport: scrollFrame,
-                       stripTop: scrollFrame.minY - canvasFrame.minY, onMoveEdge: { moveEdge = $0 })
+                       clearToken: model.pendingClearToken + localClearToken, viewport: gridViewport,
+                       stripTop: gridViewport.minY - canvasFrame.minY, onMoveEdge: { moveEdge = $0 })
     }
 
     private func commit(_ change: CanvasCommit) {

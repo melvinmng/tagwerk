@@ -6,12 +6,27 @@ struct NowMarkerTests {
     let calendar = makeCalendar()
     let today = PlanDay(year: 2026, month: 11, day: 19)
 
-    @Test func gridOpensAtCurrentMinuteOrRunningStart() {
+    private func appointment(_ start: Int, _ end: Int, allDay: Bool = false) -> CalendarEvent {
+        let midnight = today.startDate(in: calendar)
+        return CalendarEvent(id: "\(start)", externalID: nil, calendarID: "work", title: "Appointment",
+                             start: midnight.addingTimeInterval(TimeInterval(start * 60)),
+                             end: midnight.addingTimeInterval(TimeInterval(end * 60)),
+                             isAllDay: allDay, url: nil, isBusy: true, version: "1")
+    }
+
+    @Test func gridOpensAtCurrentMinuteUnlessATimedEntryIsRunning() {
         let start = today.startDate(in: calendar)
-        let now = start.addingTimeInterval(23 * 3600 + 59 * 60 + 59)
-        #expect(NowMarker.gridOpeningMinutes(now: now, runningStart: nil, dayStart: start) == 1439)
-        #expect(NowMarker.gridOpeningMinutes(now: now, runningStart: start.addingTimeInterval(82800), dayStart: start) == 1380)
-        #expect(NowMarker.gridOpeningMinutes(now: now, runningStart: start.addingTimeInterval(-3600), dayStart: start) == 0)
+        let now = start.addingTimeInterval(630 * 60)
+        var cancelled = appointment(480, 720)
+        cancelled.isCancelled = true
+        let inactive = [appointment(0, 1440, allDay: true), cancelled, appointment(540, 630), appointment(631, 720)]
+        #expect(NowMarker.gridOpeningMinutes(now: now, events: inactive, dayStart: start) == 630)
+        let overlapping = inactive + [appointment(630, 690), appointment(615, 660), appointment(600, 645)]
+        #expect(NowMarker.gridOpeningMinutes(now: now, events: overlapping, dayStart: start) == 600)
+        #expect(NowMarker.gridOpeningMinutes(now: start, events: [appointment(-60, 30)], dayStart: start) == 0)
+        let lastSecond = start.addingTimeInterval(24 * 3600 - 1)
+        #expect(NowMarker.gridOpeningMinutes(now: lastSecond, events: [], dayStart: start) == 1439)
+        #expect(NowMarker.gridOpeningMinutes(now: lastSecond, events: [appointment(1380, 1440)], dayStart: start) == 1380)
     }
 
     @Test func gridDistinguishesRepeatedHour() {
@@ -20,7 +35,19 @@ struct NowMarkerTests {
         let start = PlanDay(year: 2026, month: 10, day: 25).startDate(in: berlin)
         let secondOccurrence = start.addingTimeInterval(210 * 60)
         #expect(berlin.component(.hour, from: secondOccurrence) == 2)
-        #expect(NowMarker.gridOpeningMinutes(now: secondOccurrence, runningStart: nil, dayStart: start) == 210)
+        #expect(NowMarker.gridOpeningMinutes(now: secondOccurrence, events: [], dayStart: start) == 210)
+    }
+
+    @Test func gridIncludesTheLastMinuteOfShortAndLongLocalDays() {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        for (month, day, hours) in [(3, 29, 23), (10, 25, 25)] {
+            let date = PlanDay(year: 2026, month: month, day: day)
+            let now = date.date(wallMinutes: 23 * 60 + 59, calendar: berlin)
+            let minutes = NowMarker.gridOpeningMinutes(now: now, events: [], dayStart: date.startDate(in: berlin))
+            #expect(minutes == hours * 60 - 1)
+            #expect(minutes == date.dayLengthMinutes(in: berlin) - 1)
+        }
     }
 
     @Test func alignsOnOpening_firstOpenOnToday_aligns() {

@@ -63,7 +63,6 @@ struct TimelineCanvas: View {
     var viewport: CGRect = .zero
     var stripTop: CGFloat = 0
     var onMoveEdge: (Int) -> Void = { _ in }
-    @State private var initialStripTop: CGFloat = 0
     @State private var dayOffset = 0
     @State private var edgeDirection = 0
     @State private var choosingDay = false
@@ -139,10 +138,12 @@ struct TimelineCanvas: View {
                 }
             }
             .sensoryFeedback(.selection, trigger: newEventPreview?.lowerBound)
-            .onChange(of: plan.day) { _, _ in newEventPreview = nil }
-            .onChange(of: stripTop) { _, top in
-                guard session?.mode == .move, !choosingDay else { return }
-                session?.delta = hold.delta + top - initialStripTop
+            .onChange(of: plan.day) { _, _ in
+                newEventPreview = nil
+                selectedID = nil
+                stopDaySelection()
+                hold.end()
+                session = nil
             }
             .onDisappear {
                 newEventPreview = nil
@@ -523,7 +524,7 @@ struct TimelineCanvas: View {
                 .font(.caption2.weight(.medium))
                 .minimumScaleFactor(0.65)
                 .lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: HoldMoveState.dayStripHeight)
                 .background(offset == dayOffset ? Color.accentColor.opacity(0.28) : Color.clear, in: .rect(cornerRadius: 10))
             }
         }
@@ -532,17 +533,15 @@ struct TimelineCanvas: View {
     }
 
     private func selectDay(at point: CGPoint) {
-        guard viewport.width > 0 else { return }
-        choosingDay = point.y <= viewport.minY + 52
-        let x = point.x - viewport.minX
-        let direction = choosingDay ? 0 : (x < 36 ? -1 : (x > viewport.width - 36 ? 1 : 0))
-        if choosingDay {
-            dayOffset = weekStart + min(6, max(0, Int(x * 7 / viewport.width)))
+        let edge = HoldMoveState.edge(at: point, in: viewport)
+        if case .weekday(let index) = edge {
+            choosingDay = true
+            dayOffset = weekStart + index
+        } else {
+            choosingDay = false
         }
-        // Keep the weekday strip and horizontal day changes independent of vertical scrolling.
-        let vertical = TaskGripDrag.edgeScrollDirection(atY: point.y, upperLimit: viewport.minY + 52,
-                                                        lowerLimit: viewport.maxY)
-        onMoveEdge(choosingDay || direction != 0 ? 0 : vertical)
+        onMoveEdge(edge.scrollDirection)
+        let direction = edge.dayDirection
         guard direction != edgeDirection else { return }
         edgeTask?.cancel()
         edgeDirection = direction
@@ -569,8 +568,7 @@ struct TimelineCanvas: View {
     private func handleHold(_ event: HoldToMoveRecognizer.Event, entry: DayEntry) {
         switch event {
         case .began(let y):
-            initialStripTop = stripTop
-            hold.begin(atY: y)
+            hold.begin(atY: y, gridOffset: stripTop)
             // The release of this hold must not count as a tap.
             if selectedID != entry.id { selectedAt = .now }
             selectedID = entry.id
@@ -579,10 +577,9 @@ struct TimelineCanvas: View {
             if session == nil {
                 session = Session(id: entry.id, mode: .move, original: displayRange(entry), delta: 0)
             }
-            session?.delta = choosingDay ? 0 : hold.delta + stripTop - initialStripTop
         case .ended:
-            hold.end()
             finishSession(entry)
+            hold.end()
             stopDaySelection()
         case .cancelled:
             stopDaySelection()
@@ -636,11 +633,15 @@ struct TimelineCanvas: View {
         pending[entry.id] ?? baseRange(entry)
     }
 
+    private func minuteDelta(_ session: Session) -> Int {
+        let points = session.mode == .move ? (choosingDay ? 0 : hold.translation(gridOffset: stripTop)) : session.delta
+        return Int((points / Self.hourHeight * 60).rounded())
+    }
+
     /// Unrounded position while dragging (follows the finger), else the stored range.
     private func liveRange(_ entry: DayEntry) -> Range<Int> {
         guard let session, session.id == entry.id else { return displayRange(entry) }
-        let delta = Int((session.delta / Self.hourHeight * 60).rounded())
-        return apply(delta, to: session)
+        return apply(minuteDelta(session), to: session)
     }
 
     private func apply(_ delta: Int, to session: Session) -> Range<Int> {
@@ -660,8 +661,7 @@ struct TimelineCanvas: View {
     }
 
     private func snappedRange(_ session: Session) -> Range<Int> {
-        let delta = snapped(minutes: Int((session.delta / Self.hourHeight * 60).rounded()))
-        return apply(delta, to: session)
+        apply(snapped(minutes: minuteDelta(session)), to: session)
     }
 
     /// Start (or end for the end grip) the dragged entry will snap to.

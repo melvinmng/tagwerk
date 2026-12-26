@@ -25,7 +25,15 @@ struct DayPanelTextTests {
         #expect(DayPanelLayout.bottomInset(viewport: 0, controls: 60, hiddenBody: 0) == 0)
     }
 
-    @Test func openingTodayAvoidsCuttingThroughMergeDecisions() {
+    @Test func onlyLateOpeningsNeedSpaceAfterTheLastMinute() {
+        #expect(DayPanelLayout.openingSpace(viewport: 540, remainingMinutes: 600, bottomMargin: 20) == 0)
+        #expect(DayPanelLayout.openingSpace(viewport: 540, remainingMinutes: 60, bottomMargin: 20) == 440)
+        let last = DayPanelLayout.openingSpace(viewport: 540, remainingMinutes: 1, bottomMargin: 20)
+        #expect(abs(last + 64.0 / 60 + 20 + 16 - 540) < 0.001)
+        #expect(DayPanelLayout.openingSpace(viewport: 0, remainingMinutes: 1, bottomMargin: 20) == 0)
+    }
+
+    @Test func openingAnotherDayAvoidsCuttingThroughMergeDecisions() {
         let cards = [CGRect(x: 0, y: 440, width: 360, height: 190),
                      CGRect(x: 0, y: 642, width: 360, height: 530)]
         func opening(_ ideal: CGFloat) -> CGFloat {

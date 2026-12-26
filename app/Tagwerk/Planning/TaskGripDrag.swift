@@ -59,9 +59,9 @@ enum TaskGripDrag {
 
         /// The position for the next step towards `direction` (-1 up, 1 down), never beyond the ends; `nil` when there is no step
         /// to take (no direction, or the grid is at that end already).
-        func target(direction: Int, step: CGFloat = TaskGripDrag.edgeScrollStep) -> CGFloat? {
+        func target(direction: Int, step: CGFloat = TaskGripDrag.edgeScrollStep, minimumY: CGFloat = 0) -> CGFloat? {
             if direction > 0, y < maxY { return min(maxY, y + step) }
-            if direction < 0, y > 0 { return max(0, y - step) }
+            if direction < 0, y > minimumY { return max(minimumY, y - step) }
             return nil
         }
     }

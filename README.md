@@ -146,7 +146,9 @@ Du kannst Titel, Beschreibung, Labels und Project-Felder bearbeiten, Kommentare 
 
 Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe liegt nur in Tagwerk; die Fälligkeit in Erinnerungen oder GitHub ändert sich dabei nicht. Fälligkeiten verschiebst du gesondert über **Fälligkeit verschieben**.
 
-- **Tag:** Stundenraster (oder Liste) mit Terminen, Zeitblöcken und Mittagspause. Halten wählt einen Eintrag aus und zeigt Griffe für Beginn und Ende; halten und ziehen verschiebt ihn. Das Panel **Ohne Uhrzeit** unten enthält die für den Tag festgelegten Aufgaben sowie **Heute offen** und **Überfällig**; am Griff ≡ ziehst du eine Aufgabe auf eine Uhrzeit.
+- **Tag** zeigt Termine, Zeitblöcke und Mittagspause im Stundenraster oder als Liste. Im Raster kannst du bei gleichbleibendem Maßstab von 00:00 bis 23:59 Uhr scrollen. Beim Öffnen von **Heute** steht die aktuelle Uhrzeit oben. Läuft bereits ein Termin oder Zeitblock, beginnt der Ausschnitt bei dessen Start. Bei mehreren laufenden Einträgen zählt der früheste Beginn.
+- **Verschieben im Stundenraster** funktioniert durch Halten und Ziehen. Halte den Termin knapp über dem Aufgabenpanel, bis die gewünschte Abendzeit erscheint. Unterhalb der Wochentage scrollt das Raster zurück zum Morgen. Am linken oder rechten Rand wechselst du den Tag. Mit den Griffen am ausgewählten Eintrag änderst du Beginn und Ende.
+- **Ohne Uhrzeit** enthält die für den Tag festgelegten Aufgaben sowie **Heute offen** und **Überfällig**. Am Griff ≡ ziehst du eine Aufgabe auf eine Uhrzeit.
 - **Freie Zeit:** Arbeitszeit des Wochentags (oder abweichend für einen Tag) minus Termine mit Puffer, Mittagspause und wiederkehrendem Aufwand. Heute zählt nur die Zeit ab jetzt.
 - **Zeitblöcke** sind Termine im Plan-Kalender „Tagwerk“ mit `tagwerk://task/…` im URL-Feld. Termine mit `#<Nummer>` eines Issues oder mit dem genauen Titel einer Erinnerung werden automatisch verknüpft.
 - **Termine** aller beschreibbaren Kalender lassen sich in Tagwerk anlegen, ändern und löschen. **Frei** markiert Termine nur in Tagwerk, sie belegen dann keine Zeit.

@@ -15,6 +15,39 @@ final class DayGridDragUITests: UITestCase {
     private static let restAtTheEnd: TimeInterval = 12
 
     private var windowFrame: CGRect { app.windows.firstMatch.frame }
+    private var panel: XCUIElement { app.buttons["planning.day.untimed"].firstMatch }
+    private var appointment: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde, ")).firstMatch
+    }
+
+    private func closePanel() {
+        if !onScreenElements(label: Self.gripLabel).isEmpty {
+            panel.tap()
+            waitUntilScreenIsStable()
+        }
+    }
+
+    /// Begin from a visible appointment with room above and below it. The destination hour
+    /// is deliberately off screen, so only scrolling during the hold can reach it.
+    private func prepareAppointment() {
+        waitFor("Sprechstunde")
+        waitUntilScreenIsStable()
+        closePanel()
+        let header = app.buttons["Nächster Tag"].firstMatch.frame.maxY
+        let center = (header + panel.frame.minY) / 2
+        let navigation = app.navigationBars.firstMatch
+        let top = center - appointment.frame.height / 2 - (navigation.exists ? navigation.frame.maxY : 0)
+        dragPage(toPlace: appointment, atTopBelowNavigationBar: top)
+        XCTAssertTrue(appointment.isHittable)
+        XCTAssertTrue(appointment.label.contains("15:00–16:00"))
+    }
+
+    private func moveAppointment(to point: CGPoint, hold: TimeInterval) {
+        let target = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y))
+        appointment.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: target, withVelocity: .default, thenHoldForDuration: hold)
+        waitUntilScreenIsStable()
+    }
 
     /// The elements with this label that lie inside the window and can be hit (an element of the grid scrolled out of view can stay in the
     /// tree).
@@ -90,11 +123,7 @@ final class DayGridDragUITests: UITestCase {
     func testHoldEmptyGridAndDragOpensNewEventOnRelease() {
         waitFor("Sprechstunde")
         waitUntilScreenIsStable()
-        if !onScreenElements(label: Self.gripLabel).isEmpty {
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch.tap()
-            waitUntilScreenIsStable()
-        }
-        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        closePanel()
         for _ in 0..<12 {
             if let hour = onScreenElements(label: "14:00").first, hour.frame.midY < panel.frame.minY - 30 { break }
             dragPage(towardsTop: false, inUpperHalf: true)
@@ -121,14 +150,60 @@ final class DayGridDragUITests: UITestCase {
     /// The hour labels remain one hour apart at the original scale, including after work.
     func testFullDayGridKeepsHourlyScale() {
         waitFor("Sprechstunde")
+        waitUntilScreenIsStable()
+        closePanel()
         for _ in 0..<18 where onScreenElements(label: "00:00").isEmpty { dragPage(towardsTop: true) }
         waitUntilScreenIsStable()
-        XCTAssertFalse(onScreenElements(label: "00:00").isEmpty)
+        guard let midnight = onScreenElements(label: "00:00").first,
+              let one = onScreenElements(label: "01:00").first else { return XCTFail("Missing early hours") }
+        XCTAssertEqual(one.frame.midY - midnight.frame.midY, 64, accuracy: 1)
         for _ in 0..<24 where onScreenElements(label: "23:00").isEmpty { dragPage(towardsTop: false, inUpperHalf: true) }
         waitUntilScreenIsStable()
         guard let last = onScreenElements(label: "23:00").first,
               let previous = onScreenElements(label: "22:00").first else { return XCTFail("Missing late hours") }
         XCTAssertEqual(last.frame.midY - previous.frame.midY, 64, accuracy: 1)
+    }
+
+    func testHeldAppointmentScrollsTo23AndSurvivesADayChange() throws {
+        prepareAppointment()
+        XCTAssertTrue(onScreenElements(label: "23:00").isEmpty)
+        moveAppointment(to: CGPoint(x: appointment.frame.midX, y: panel.frame.minY - 8), hold: Self.restAtTheEnd)
+        waitForDayCaption("Heute")
+        let moved = onScreen(label: "Sprechstunde, 23:00–00:00.*", matching: true)
+        let hour = onScreen(.staticText, label: "23:00")
+        XCTAssertEqual(moved.frame.minY, hour.frame.midY, accuracy: 2)
+        XCTAssertLessThanOrEqual(moved.frame.maxY, panel.frame.minY + 1)
+        try Self.exportLayout(app, screen: "Planen › Sprechstunde um 23 Uhr")
+
+        // A pending preview alone cannot survive the round trip through another day.
+        tapButton("Nächster Tag")
+        waitForDayCaption("Morgen")
+        tapButton("Heute")
+        waitForDayCaption("Heute")
+        waitUntilScreenIsStable()
+        for _ in 0..<12 where !appointment.isHittable { dragPage(towardsTop: false, inUpperHalf: true) }
+        _ = onScreen(label: "Sprechstunde, 23:00–00:00.*", matching: true)
+    }
+
+    func testHeldAppointmentScrollsUpToMidnightBelowTheWeekdayStrip() {
+        prepareAppointment()
+        XCTAssertTrue(onScreenElements(label: "00:00").isEmpty)
+        let header = app.buttons["Nächster Tag"].firstMatch.frame.maxY
+        moveAppointment(to: CGPoint(x: appointment.frame.midX, y: header + 82), hold: Self.restAtTheEnd)
+        waitForDayCaption("Heute")
+        let moved = onScreen(label: "Sprechstunde, 00:00–01:00.*", matching: true)
+        let midnight = onScreen(.staticText, label: "00:00")
+        XCTAssertEqual(moved.frame.minY, midnight.frame.midY, accuracy: 2)
+        XCTAssertGreaterThan(moved.frame.minY, header)
+    }
+
+    func testHoldingAtTheSideChangesDayWithoutChangingTime() {
+        prepareAppointment()
+        // Hold past the first change (350 ms), release before the next one (1.2 s).
+        moveAppointment(to: CGPoint(x: windowFrame.maxX - 16, y: appointment.frame.midY), hold: 0.65)
+        waitForDayCaption("Morgen")
+        XCTAssertTrue(appointment.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(appointment.label.contains("15:00–16:00"), appointment.label)
     }
 
     func testBlockDraggedAfterWorkStaysInTheGrid() {
