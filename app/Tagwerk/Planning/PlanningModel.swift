@@ -1193,14 +1193,22 @@ final class PlanningModel {
     /// move keeps the scroll position. Only moving to another day opens a new page.
     func moveEvent(_ event: CalendarEvent, days: Int, minutes: Int, span: EventSpan, undo: UndoCenter? = nil) async {
         guard canDrag(event),
-              let destination = calendar.date(byAdding: .day, value: days, to: event.start.addingTimeInterval(Double(minutes) * 60))
+              let shifted = calendar.date(byAdding: .day, value: days, to: event.start)
         else { return }
         var draft = EventDraft(event)
-        draft.moveStart(to: destination)
+        // The finger moved along the destination's time axis, including its daylight-saving transition.
+        draft.moveStart(to: shifted.addingTimeInterval(TimeInterval(minutes * 60)))
         do {
-            let updated = try await updateEventReportingErrors(event, with: draft, span: span)
+            let updated = try calendarStore.updateEvent(id: event.id, with: draft, span: span, expectedVersion: event.version)
+            if days != 0 {
+                // A drop keeps the visible slot. A date jump would scroll to the first event or to "now".
+                scope = .day
+                titlePreviewStep = nil
+                pendingOpeningDay = nil
+                anchor = anchor.adding(days: days, calendar: calendar)
+            }
+            await reload()
             guard days != 0 else { return }
-            showDay(of: updated)
             if let undo, !event.isRecurring {
                 var notice = UndoCenter.Notice(title: event.title) { [weak self] in
                     guard let self else { return }

@@ -51,6 +51,8 @@ struct HoldMoveStateTests {
         hold.begin(at: CGPoint(x: 180, y: 150))
         #expect(hold.move(to: CGPoint(x: 80, y: 150), in: viewport, stripWidth: 280) == .weekday(0))
         #expect(hold.move(to: CGPoint(x: 86, y: 150), in: viewport, stripWidth: 280) == .weekday(1))
+        #expect(hold.move(to: CGPoint(x: 22, y: 150), in: viewport, stripWidth: 280) == .changeDay(-1))
+        #expect(hold.move(to: CGPoint(x: 348, y: 150), in: viewport, stripWidth: 280) == .changeDay(1))
     }
 
     @Test func idle_doesNotBlockScroll() {

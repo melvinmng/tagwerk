@@ -32,8 +32,11 @@ struct HoldMoveState: Equatable {
         if point.y <= stripBottom {
             let width = stripWidth ?? viewport.width
             guard width > 0 else { return .none }
-            let column = Int((point.x - viewport.midX + width / 2) * 7 / width)
-            return .weekday(min(6, max(0, column)))
+            let x = point.x - viewport.midX + width / 2
+            // The outside margins beside the strip still belong to previous/next day.
+            if x < 0 { return .changeDay(-1) }
+            if x > width { return .changeDay(1) }
+            return .weekday(min(6, Int(x * 7 / width)))
         }
         if point.x < viewport.minX + dayEdgeWidth { return .changeDay(-1) }
         if point.x > viewport.maxX - dayEdgeWidth { return .changeDay(1) }

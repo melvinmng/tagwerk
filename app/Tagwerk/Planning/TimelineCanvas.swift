@@ -60,17 +60,15 @@ struct TimelineCanvas: View {
     let onToggleSelection: (CalendarEvent) -> Void
     let onCommit: (CanvasCommit) -> Void
     @Binding var isDragging: Bool
+    @Binding var eventDrag: EventDayDrag?
     var clearToken: Int = 0
     var viewport: CGRect = .zero
     /// The recognizer can retain the callback from the beginning of a hold. Read the
     /// live frame on release, even if the finger stayed still while the grid scrolled.
     @Binding var canvasFrame: CGRect
     private var stripTop: CGFloat { viewport.minY - canvasFrame.minY }
-    var onMoveEdge: (Int) -> Void = { _ in }
-    @State private var dayOffset = 0
-    @State private var edgeDirection = 0
-    @State private var choosingDay = false
-    @State private var edgeTask: Task<Void, Never>?
+    /// Only the read-only destination canvas shows a projected copy of the held event.
+    var destination: EventDayDrag?
 
     static let hourHeight = TimelineGridMetrics.hourHeight
     static let lineInset: CGFloat = 8
@@ -130,7 +128,7 @@ struct TimelineCanvas: View {
         // are rebuilt once a minute, so a running entry changes its state on time (PL2b) without a timer per entry (#310).
         MinuteTimeline { minute in grid(minute: minute) }
             .frame(height: height(shownRange.count) + Self.lineInset)
-            .sensoryFeedback(.selection, trigger: snapLine)
+            .sensoryFeedback(.selection, trigger: snapLine) { _, _ in eventDrag?.page == nil }
             .sensoryFeedback(.impact(weight: .light), trigger: selectedID) { _, new in new != nil }
             .onChange(of: plan) { _, _ in pending.removeAll() }
             .onChange(of: clearToken) { _, _ in pending.removeAll() }
@@ -244,7 +242,7 @@ struct TimelineCanvas: View {
                     entryContent(entry, range: range, columnWidth: TimelineGridMetrics.blockWidth(columnWidth), entryHeight: entryHeight)
                         .frame(width: TimelineGridMetrics.blockWidth(columnWidth), height: entryHeight)
                         .offset(x: labelWidth + TimelineGridMetrics.labelGap + columns[index].offset(in: width), y: y(range.lowerBound, shown))
-                        .zIndex(session?.id == entry.id ? 2 : (selectedID == entry.id ? 1 : 0))
+                        .zIndex(layer(of: entry))
                 }
                 // Mockup AR1: the added time of a suggested longer day, outlined in blue.
                 ForEach(extensionRanges, id: \.lowerBound) { range in
@@ -293,13 +291,6 @@ struct TimelineCanvas: View {
                         .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(range.lowerBound, shown))
                         .allowsHitTesting(false)
                         .zIndex(4)
-                }
-                if let session, session.mode == .move, session.id != "lunch" {
-                    dayStrip
-                        .frame(width: geometry.size.width)
-                        .offset(y: stripTop)
-                        .allowsHitTesting(false)
-                        .zIndex(6)
                 }
                 NowLine(model: model, minute: minute, day: plan.day, shown: shown, labelWidth: labelWidth, width: geometry.size.width)
                     .zIndex(3)
@@ -387,6 +378,7 @@ struct TimelineCanvas: View {
     private func collapsedGroups(ranges: [Range<Int>], columns: [TimelineColumn], width: CGFloat) -> [[Int]] {
         guard selectingIDs == nil else { return [] }
         return TagwerkCore.overlapGroups(for: ranges).filter { group in
+            if let destination, group.contains(where: { entries[$0].id == destination.entry.id }) { return false }
             let columnCount = group.map { columns[$0].count }.max() ?? 1
             return group.count > 1 && GridCollapse.collapses(columnCount: columnCount, availableWidth: Double(width),
                                                             minimumColumnWidth: Double(minimumColumnWidth))
@@ -421,6 +413,12 @@ struct TimelineCanvas: View {
 
     // MARK: Entries
 
+    private func layer(of entry: DayEntry) -> Double {
+        if destination?.entry.id == entry.id { return 4 }
+        if session?.id == entry.id { return 2 }
+        return selectedID == entry.id ? 1 : 0
+    }
+
     /// Minutes left when the entry is running now (a break and calendar events, also time blocks; never all-day).
     private func runningRemaining(_ entry: DayEntry) -> Int? {
         switch entry {
@@ -439,8 +437,9 @@ struct TimelineCanvas: View {
             selectingIDs == nil && !isPreview && model.focusBlockID(in: plan) == event.id ? event : nil
         }
         let narrow = columnWidth < Self.narrowColumnWidth
-        let isSelected = selectedID == entry.id
-        let remaining = session?.id == entry.id || pending[entry.id] != nil ? nil : runningRemaining(entry)
+        let isMoving = destination?.entry.id == entry.id
+        let isSelected = selectedID == entry.id || isMoving
+        let remaining = isMoving || session?.id == entry.id || pending[entry.id] != nil ? nil : runningRemaining(entry)
         let interval = timeText(for: entry, range: range)
         let isPicked = { if case .event(let event, _) = entry { selectingIDs?.contains(event.id) == true } else { false } }()
         let detail = trimmed.map { FocusTimerText.trimDetail($0, short: narrow) }
@@ -478,13 +477,13 @@ struct TimelineCanvas: View {
             .opacity(selectingIDs != nil && !style.isSelectable ? 0.45 : 1)
             .contentShape(Rectangle())
             .onTapGesture { tap(entry) }
-            .gesture(HoldToMoveRecognizer(isEnabled: selectingIDs == nil && style.canMove,
+            .gesture(HoldToMoveRecognizer(isEnabled: !isPreview && selectingIDs == nil && style.canMove,
                                           onEvent: { handleHold($0, entry: entry) }))
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(style.canMove ? "Halten, dann ziehen zum Verschieben" : "")
 
-            if isSelected && style.canMove {
+            if isSelected && style.canMove && !isMoving {
                 VStack {
                     grip(entry, mode: .start, color: style.color, alignment: .trailing, label: String(localized: "Beginn ändern"))
                         .offset(y: -8)
@@ -512,60 +511,9 @@ struct TimelineCanvas: View {
         onTap(entry)
     }
 
-    private var weekStart: Int {
-        let weekday = plan.day.adding(days: dayOffset, calendar: model.calendar).weekday(in: model.calendar)
-        return dayOffset - (weekday + 5) % 7
-    }
-
-    private var dayStrip: some View {
-        HStack(spacing: 0) {
-            ForEach(0..<7, id: \.self) { index in
-                let offset = weekStart + index
-                let day = plan.day.adding(days: offset, calendar: model.calendar)
-                VStack(spacing: 2) {
-                    Text(day.startDate(in: model.calendar), format: .dateTime.weekday(.abbreviated))
-                    Text(day.startDate(in: model.calendar), format: .dateTime.day().month())
-                }
-                .font(.caption2.weight(.medium))
-                .minimumScaleFactor(0.65)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: HoldMoveState.dayStripHeight)
-                .background(offset == dayOffset ? Color.accentColor.opacity(0.28) : Color.clear, in: .rect(cornerRadius: 10))
-            }
-        }
-        .background(.regularMaterial, in: .rect(cornerRadius: 12))
-        .sensoryFeedback(.selection, trigger: dayOffset)
-    }
-
-    private func applyEdge(_ edge: HoldMoveState.Edge) {
-        if case .weekday(let index) = edge {
-            choosingDay = true
-            dayOffset = weekStart + index
-        } else {
-            choosingDay = false
-        }
-        onMoveEdge(edge.scrollDirection)
-        let direction = edge.dayDirection
-        guard direction != edgeDirection else { return }
-        edgeTask?.cancel()
-        edgeDirection = direction
-        guard direction != 0 else { return }
-        edgeTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-            while !Task.isCancelled {
-                dayOffset += direction
-                try? await Task.sleep(for: .milliseconds(850))
-            }
-        }
-    }
-
     private func stopDaySelection() {
-        onMoveEdge(0)
-        edgeTask?.cancel()
-        edgeTask = nil
-        edgeDirection = 0
-        choosingDay = false
-        dayOffset = 0
+        eventDrag?.cancel()
+        eventDrag = nil
     }
 
     /// Hold 0.3 s to select (grips appear) and block scrolling; keep holding and move to drag (SR1, path B).
@@ -577,18 +525,29 @@ struct TimelineCanvas: View {
             if selectedID != entry.id { selectedAt = .now }
             selectedID = entry.id
         case .changed(let point):
-            let edge = hold.move(to: point, in: viewport, stripWidth: canvasFrame.width)
-            if entry.calendarEvent != nil { applyEdge(edge) }
+            guard hold.blocksScroll else { return }
+            let edge = hold.move(to: point, in: viewport, stripWidth: viewport.width - 2 * EventDayDrag.stripInset)
             if session == nil {
                 let canSpanMidnight = entry.calendarEvent.map { !model.canEditAsBlock($0) } ?? false
                 session = Session(id: entry.id, mode: .move, original: displayRange(entry), delta: 0,
                                   canSpanMidnight: canSpanMidnight)
             }
+            if let session, session.id == entry.id, entry.calendarEvent != nil {
+                if eventDrag == nil {
+                    eventDrag = EventDayDrag(model: model, entry: entry, origin: plan.day, original: session.original,
+                                             startY: y(session.original.lowerBound, shownRange) - stripTop,
+                                             viewportHeight: viewport.height)
+                }
+                if let drag = eventDrag {
+                    drag.track(edge, sourceScroll: hold.translation(gridOffset: stripTop) - hold.delta)
+                    drag.delta = drag.choosingDay ? 0 : hold.delta
+                }
+            }
         case .ended:
             finishSession(entry)
             hold.end()
-            stopDaySelection()
         case .cancelled:
+            guard hold.blocksScroll, selectedID == entry.id else { return }
             stopDaySelection()
             hold.end()
             if session?.id == entry.id { session = nil }
@@ -614,13 +573,19 @@ struct TimelineCanvas: View {
         guard let current = session, current.id == entry.id else { return }
         let target = snappedRange(current)
         session = nil
-        let movingEvent = current.mode == .move && entry.calendarEvent != nil
-        let days = movingEvent ? dayOffset : 0
-        guard days != 0 || target != current.original else { return }
-        if days == 0 {
-            withAnimation(.snappy(duration: 0.2)) { pending[entry.id] = target }
+        if let drag = eventDrag, current.mode == .move {
+            drag.release()
+            if drag.page != nil {
+                onCommit(CanvasCommit(entry: drag.entry, range: drag.targetRange, dayOffset: drag.offset,
+                                      minuteOffset: drag.minuteOffset))
+                return
+            }
+            eventDrag = nil
         }
-        onCommit(CanvasCommit(entry: entry, range: target, dayOffset: days,
+        guard target != current.original else { return }
+        withAnimation(.snappy(duration: 0.2)) { pending[entry.id] = target }
+        let movingEvent = current.mode == .move && entry.calendarEvent != nil
+        onCommit(CanvasCommit(entry: entry, range: target, dayOffset: 0,
                               minuteOffset: movingEvent ? target.lowerBound - current.original.lowerBound : nil))
     }
 
@@ -641,7 +606,7 @@ struct TimelineCanvas: View {
     }
 
     private func minuteDelta(_ session: Session) -> Int {
-        let points = session.mode == .move ? (choosingDay ? 0 : hold.translation(gridOffset: stripTop)) : session.delta
+        let points = session.mode == .move ? (eventDrag?.choosingDay == true ? 0 : hold.translation(gridOffset: stripTop)) : session.delta
         return Int((points / Self.hourHeight * 60).rounded())
     }
 
@@ -668,15 +633,15 @@ struct TimelineCanvas: View {
 
     private func snappedRange(_ session: Session) -> Range<Int> {
         let delta = minuteDelta(session)
-        if session.mode == .move, snapped(minutes: delta) != 0 {
-            let start = session.original.lowerBound
-            return apply(snapped(minutes: start + delta) - start, to: session)
+        if session.mode == .move {
+            return apply(TimelineGridMetrics.snappedMoveDelta(from: session.original.lowerBound, by: delta), to: session)
         }
         return apply(snapped(minutes: delta), to: session)
     }
 
     /// Start (or end for the end grip) the dragged entry will snap to.
     private var snapLine: Int? {
+        if let destination { return destination.targetRange.lowerBound }
         guard let session else { return nil }
         let range = snappedRange(session)
         return session.mode == .end ? range.upperBound : range.lowerBound
@@ -824,6 +789,11 @@ struct EntryStyle {
 enum TimelineGridMetrics {
     static let hourHeight: CGFloat = 64
     static let quarterHourHeight = hourHeight / 4
+
+    /// Preserve non-quarter-hour starts on a pure day change or a small finger tremor.
+    static func snappedMoveDelta(from start: Int, by delta: Int) -> Int {
+        snapped(minutes: delta) == 0 ? 0 : snapped(minutes: start + delta) - start
+    }
 
     /// An appointment can start in the last slot, just like a newly created event.
     /// Lunch and planned task blocks stay inside their assigned day.
