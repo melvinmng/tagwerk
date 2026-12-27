@@ -2002,6 +2002,81 @@ struct PlanningModelTests {
         #expect(planner.anchor == tomorrow)
     }
 
+    @Test func draggingBackAfterACalendarRefreshKeepsTheDestinationTime() async throws {
+        let event = timetableEvent("visit", "Sprechstunde", start: at(18, 15), minutes: 60, calendarID: "work")
+        calendarStore.storedEvents = [event]
+        let planner = await model()
+        await planner.moveEvent(event, days: 1, minutes: 60, span: .thisEvent)
+        let displayed = try #require(planner.days.first { $0.day == tomorrow }?.events.first)
+        #expect(displayed.start == at(19, 16))
+        calendarStore.storedEvents[0].version = "refreshed"
+
+        await planner.moveEvent(displayed, days: -1, minutes: 0, span: .thisEvent)
+        let returned = try #require(calendarStore.event(id: event.id))
+        #expect(returned.start == at(18, 16))
+        #expect(returned.end == at(18, 17))
+        #expect(planner.anchor == today)
+        #expect(planner.pendingOpeningDay == nil)
+        #expect(planner.lastError == nil)
+        #expect(calendarStore.writes == [.updateEvent, .updateEvent])
+    }
+
+    @Test(arguments: [false, true])
+    func undoingACrossDayMoveAcceptsOnlyAnUnchangedAppointment(edited: Bool) async {
+        let event = timetableEvent("visit", "Sprechstunde", start: at(18, 15), minutes: 60, calendarID: "work")
+        calendarStore.storedEvents = [event]
+        let planner = await model()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        await planner.moveEvent(event, days: 1, minutes: 60, span: .thisEvent, undo: undo)
+        calendarStore.storedEvents[0].version = "refreshed"
+        if edited { calendarStore.storedEvents[0].title = "Termin geändert" }
+        undo.perform()
+        await waitUntil { planner.anchor == today || planner.lastError != nil }
+        if edited {
+            #expect(planner.lastError != nil)
+            #expect(planner.anchor == tomorrow)
+            #expect(calendarStore.event(id: event.id)?.start == at(19, 16))
+            #expect(calendarStore.event(id: event.id)?.title == "Termin geändert")
+            return
+        }
+        #expect(planner.lastError == nil)
+        #expect(planner.anchor == today)
+        #expect(calendarStore.event(id: event.id)?.start == event.start)
+        #expect(calendarStore.event(id: event.id)?.end == event.end)
+    }
+
+    @Test(arguments: [false, true])
+    func draggingDoesNotOverwriteAnEditBeforeOrDuringTheWrite(editDuringWrite: Bool) async {
+        let event = timetableEvent("visit", "Sprechstunde", start: at(18, 15), minutes: 60, calendarID: "work")
+        calendarStore.storedEvents = [event]
+        let planner = await model()
+        calendarStore.storedEvents[0].version = "refreshed"
+        let edit = { [calendarStore] in
+            calendarStore.storedEvents[0].notes = "Raum 2"
+            calendarStore.storedEvents[0].version = "edited"
+        }
+        if editDuringWrite { calendarStore.beforeUpdate = edit } else { edit() }
+        defer { calendarStore.beforeUpdate = nil }
+
+        await planner.moveEvent(event, days: 1, minutes: 60, span: .thisEvent)
+        #expect(planner.lastError != nil)
+        #expect(planner.anchor == today)
+        #expect(calendarStore.updateSpans.isEmpty)
+        #expect(calendarStore.event(id: event.id)?.notes == "Raum 2")
+        #expect(calendarStore.event(id: event.id)?.start == event.start)
+    }
+
+    @Test func draggingASeriesKeepsTheOriginalVersionCheck() async {
+        let event = timetableEvent("series", "Seminar", start: at(18, 15), calendarID: "work", recurring: true)
+        calendarStore.storedEvents = [event]
+        let planner = await model()
+        calendarStore.storedEvents[0].version = "changed"
+        await planner.moveEvent(event, days: 1, minutes: 0, span: .futureEvents)
+        #expect(planner.lastError != nil)
+        #expect(planner.anchor == today)
+        #expect(calendarStore.updateSpans.isEmpty)
+    }
+
     @Test func heldEventShowsTheDestinationCalendarBeforeAnyWrite() async throws {
         let held = timetableEvent("held", "Workshop", start: at(18, 15), minutes: 60, calendarID: "work")
         let events = [
