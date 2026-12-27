@@ -1,22 +1,22 @@
 import SwiftUI
 import TagwerkCore
 
-struct ExperimentReviewSection: View {
-    let planning: PlanningModel
-    @State private var route: Route?
-    private var store: ExperimentStore { planning.experiments }
+enum ExperimentDestination: Identifiable {
+    case create, report(UUID), history
 
-    private enum Route: Identifiable {
-        case create, report(UUID), history
-
-        var id: String {
-            switch self {
-            case .create: "create"
-            case .report(let id): id.uuidString
-            case .history: "history"
-            }
+    var id: String {
+        switch self {
+        case .create: "create"
+        case .report(let id): id.uuidString
+        case .history: "history"
         }
     }
+}
+
+struct ExperimentReviewSection: View {
+    let planning: PlanningModel
+    @Binding var route: ExperimentDestination?
+    private var store: ExperimentStore { planning.experiments }
 
     var body: some View {
         Section {
@@ -49,31 +49,41 @@ struct ExperimentReviewSection: View {
                     .foregroundStyle(.secondaryText)
             }
         }
-        .sheet(item: $route) { destination in
-            NavigationStack {
-                switch destination {
-                case .create:
-                    ExperimentSetup(planning: planning)
-                case .report(let id):
-                    ExperimentReport(planning: planning, id: id)
-                        .toolbar { closeButton }
-                case .history:
-                    List(history) { experiment in
-                        NavigationLink {
-                            ExperimentReport(planning: planning, id: experiment.id)
-                        } label: {
-                            ExperimentReviewRow(experiment: experiment, today: store.today)
-                        }
-                    }
-                    .overlay {
-                        if history.isEmpty {
-                            ContentUnavailableView("Keine früheren Experimente", systemImage: "flask")
-                        }
-                    }
-                    .navigationTitle("Frühere Experimente")
-                    .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var history: [PersonalExperiment] { store.experiments.filter { !$0.isActive(on: store.today) } }
+}
+
+struct ExperimentSheet: View {
+    let planning: PlanningModel
+    let destination: ExperimentDestination
+    @Environment(\.dismiss) private var dismiss
+    private var store: ExperimentStore { planning.experiments }
+
+    var body: some View {
+        NavigationStack {
+            switch destination {
+            case .create:
+                ExperimentSetup(planning: planning)
+            case .report(let id):
+                ExperimentReport(planning: planning, id: id)
                     .toolbar { closeButton }
+            case .history:
+                List(history) { experiment in
+                    NavigationLink {
+                        ExperimentReport(planning: planning, id: experiment.id)
+                    } label: {
+                        ExperimentReviewRow(experiment: experiment, today: store.today)
+                    }
                 }
+                .overlay {
+                    if history.isEmpty {
+                        ContentUnavailableView("Keine früheren Experimente", systemImage: "flask")
+                    }
+                }
+                .navigationTitle("Frühere Experimente")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { closeButton }
             }
         }
     }
@@ -81,7 +91,7 @@ struct ExperimentReviewSection: View {
     private var history: [PersonalExperiment] { store.experiments.filter { !$0.isActive(on: store.today) } }
 
     private var closeButton: some ToolbarContent {
-        ToolbarItem(placement: .confirmationAction) { Button("Fertig") { route = nil } }
+        ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
     }
 }
 

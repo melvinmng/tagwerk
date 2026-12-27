@@ -119,7 +119,8 @@ extension AIPlanningTests {
         let lectures = [event("Lecture", 15, to: 16), event("Group", 17, to: 18)]
         let original = PlanInputDay(day: today, hours: WorkHours(startMinutes: 900, endMinutes: 1080), lunch: nil,
                                     events: lectures, linkedEventIDs: [], deadlineCalendarIDs: [], blocks: [],
-                                    untimedPlannedMinutes: 25, bufferMinutes: 5, calendar: calendar)
+                                    untimedPlannedMinutes: 25, bufferMinutes: 5, calendar: calendar,
+                                    countedTaskMinutes: ["local:study": 25])
         let local = original.reserving(960..<990)
         #expect(original.reservation == nil)
         #expect(original.events == local.events)
@@ -129,11 +130,16 @@ extension AIPlanningTests {
         #expect(freeGaps(local, fromMinutes: nil) == [990..<1015])
         #expect(original.freeMinutes - local.freeMinutes == 25)
         #expect(local.withHours(WorkHours(startMinutes: 960, endMinutes: 1020)).freeMinutes == 25)
-        let request = input(days: [local], tasks: [task("study", minutes: 25)])
+        let request = input(days: [local], tasks: [task("study", minutes: 25, plannedDay: today), task("extra", minutes: 25)])
         let tooEarly = validate(dayOutput([block("study", "16:05", 25)]), input: request)
         #expect(acceptedBlocks(tooEarly.accepted).isEmpty)
         let exactFit = validate(dayOutput([block("study", "16:30", 25)]), input: request)
+        #expect(exactFit.violations.isEmpty)
         #expect(acceptedBlocks(exactFit.accepted) == ["local:study"])
+        // A different task would add 25 minutes rather than replace the load already assigned to study.
+        let extra = validate(dayOutput([block("extra", "16:30", 25)]), input: request)
+        #expect(acceptedBlocks(extra.accepted).isEmpty)
+        #expect(extra.violations == [PlanViolation(taskId: "local:extra", reason: .overCapacity)])
     }
 
     @Test func overlappingExistingBlocksTravelAndReservationsAreCountedExactlyOnce() {
