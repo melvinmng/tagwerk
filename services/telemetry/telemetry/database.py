@@ -1,0 +1,80 @@
+"""Role-scoped database operations. Never include a connection, query, payload or exception in a log."""
+
+from collections.abc import Callable
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from .contract import Batch
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    today: date
+    healthy: bool
+    daily: list[dict]
+    monthly: list[dict]
+
+
+class NotReady(Exception):
+    pass
+
+
+class Store:
+    def __init__(self, connect: Callable[[], psycopg.Connection]):
+        self.connect = connect
+
+    @contextmanager
+    def transaction(self):
+        with self.connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("SET LOCAL TIME ZONE 'UTC'")
+            yield cursor
+
+    def ready(self):
+        with self.transaction() as cursor:
+            cursor.execute("SELECT 1")
+
+    def accept(self, batch: Batch):
+        with self.transaction() as cursor:
+            cursor.execute(
+                "SELECT metrics.accept_batch(%s, %s, %s, %s, %s) AS accepted",
+                (
+                    batch.session,
+                    batch.channel,
+                    batch.version,
+                    batch.build,
+                    Jsonb(batch.events),
+                ),
+            )
+            if not cursor.fetchone()["accepted"]:
+                raise NotReady
+
+    def maintain(self):
+        with self.transaction() as cursor:
+            cursor.execute("SELECT metrics.maintain()")
+
+    def snapshot(self, *, enabled: bool) -> Snapshot:
+        with self.transaction() as cursor:
+            cursor.execute(
+                "SELECT CURRENT_DATE AS today, "
+                "EXISTS (SELECT FROM metrics.health WHERE maintained_at > now() - interval '3 hours') AS healthy"
+            )
+            status = cursor.fetchone()
+            daily, monthly = [], []
+            if enabled and status["healthy"]:
+                cursor.execute(
+                    "SELECT period, version, build, channel, kind, n, histogram FROM metrics.daily "
+                    "WHERE period > CURRENT_DATE - 89 AND period < CURRENT_DATE ORDER BY period, build, kind"
+                )
+                daily = cursor.fetchall()
+                cursor.execute(
+                    "SELECT period, version, build, channel, kind, n, histogram FROM metrics.monthly "
+                    "WHERE period >= date_trunc('month', CURRENT_DATE) - interval '22 months' "
+                    "AND period < date_trunc('month', CURRENT_DATE) ORDER BY period, build, kind"
+                )
+                monthly = cursor.fetchall()
+            return Snapshot(status["today"], status["healthy"], daily, monthly)
