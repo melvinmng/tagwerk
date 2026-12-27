@@ -17,9 +17,10 @@ struct NewEventSheet: View {
 
     var body: some View {
         if let request {
-            SystemEventEditor(store: request.store, event: request.event) { saved in
-                creation?.finish(saved ? .calendarSystemSaved : .calendarCancelled)
-                if saved { Task { await model.reload() } }
+            SystemEventEditor(store: request.store, event: request.event) { action in
+                if let outcome = action.telemetryOutcome { creation?.finish(outcome) }
+                creation = nil
+                if action != .canceled { Task { await model.reload() } }
                 dismiss()
             }
             .ignoresSafeArea()
@@ -194,10 +195,11 @@ struct EventEditSheet: View {
                 Button("Diesen und alle folgenden") { save(span: .futureEvents) }
             }
             .sheet(item: $systemEditor) { request in
-                SystemEventEditor(store: request.store, event: request.event) { saved in
-                    editing?.finish(saved ? .calendarSystemSaved : .calendarCancelled)
+                SystemEventEditor(store: request.store, event: request.event) { action in
+                    if let outcome = action.telemetryOutcome { editing?.finish(outcome) }
+                    editing = nil
                     systemEditor = nil
-                    if saved { Task { await model.reload() } }
+                    if action != .canceled { Task { await model.reload() } }
                     dismiss()
                 }
                 .ignoresSafeArea()
@@ -349,12 +351,23 @@ struct SystemEditorRequest: Identifiable {
     let event: EKEvent
 }
 
+extension EKEventEditViewAction {
+    /// A deletion refreshes the calendar but is outside the save and cancellation metrics.
+    var telemetryOutcome: TelemetryOutcome? {
+        switch self {
+        case .saved: .calendarSystemSaved
+        case .canceled: .calendarCancelled
+        case .deleted: nil
+        @unknown default: nil
+        }
+    }
+}
+
 /// Apple's full event editor (repeat rules, attendees, alerts).
 struct SystemEventEditor: UIViewControllerRepresentable {
     let store: EKEventStore
     let event: EKEvent
-    /// `true` when the user saved, `false` when cancelled.
-    let onFinish: (Bool) -> Void
+    let onFinish: (EKEventEditViewAction) -> Void
 
     func makeUIViewController(context: Context) -> EKEventEditViewController {
         let controller = EKEventEditViewController()
@@ -369,14 +382,14 @@ struct SystemEventEditor: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
 
     final class Coordinator: NSObject, EKEventEditViewDelegate {
-        let onFinish: (Bool) -> Void
+        let onFinish: (EKEventEditViewAction) -> Void
 
-        init(onFinish: @escaping (Bool) -> Void) {
+        init(onFinish: @escaping (EKEventEditViewAction) -> Void) {
             self.onFinish = onFinish
         }
 
         func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
-            onFinish(action != .canceled)
+            onFinish(action)
         }
     }
 }

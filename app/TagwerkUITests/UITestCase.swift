@@ -190,6 +190,14 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(element.exists && element.isHittable, "\(element) is not reachable by scrolling", file: file, line: line)
     }
 
+    /// EventKit can present an empty sheet before its editor has finished launching. Wait for the
+    /// native controls before checking the date pickers, independently of the app's animation state.
+    func waitForSystemEventEditor(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let cancel = app.buttons["cancel-button"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 30), "The system calendar editor did not load", file: file, line: line)
+        return cancel
+    }
+
     /// Waits until the caption of the shown day ("Heute", "Morgen") can be hit; the captions of the neighbouring days are not hittable.
     func waitForDayCaption(_ caption: String, file: StaticString = #filePath, line: UInt = #line) {
         let captions = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", caption))

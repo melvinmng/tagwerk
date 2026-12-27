@@ -62,6 +62,7 @@ scripts/ci-remote-test.py --where github TelemetryUITests SetupLayoutUITests \
   SettingsNavigationUITests/testSettingsSearch_opensNestedPage \
   DayPlannerUITests/testApplyThenUndoRestoresDay \
   TaskFlowUITests/testCreateEditCompleteUndo \
+  EventProbeUITests/testPlusMenuOffersNewEventAndProbe \
   DayGridDragUITests/testHoldEmptyGridAndDragOpensNewEventOnRelease --fast yes
 ```
 

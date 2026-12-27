@@ -1,8 +1,16 @@
+import EventKitUI
 import Foundation
+import TagwerkTelemetry
 import Testing
 @testable import Tagwerk
 
 struct TelemetryBoundaryTests {
+    @Test func systemCalendarDeletionsDoNotCountAsSavesOrCancellations() {
+        #expect(EKEventEditViewAction.saved.telemetryOutcome == .calendarSystemSaved)
+        #expect(EKEventEditViewAction.canceled.telemetryOutcome == .calendarCancelled)
+        #expect(EKEventEditViewAction.deleted.telemetryOutcome == nil)
+    }
+
     private var appRoot: URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     }
