@@ -2,7 +2,9 @@
 
 Stand 27. Dezember 2026. Die Funktion ist für die Abnahme mit synthetischen Daten eingerichtet. Im regulären Projekt gibt es kein Versandziel. Die beiden Schalter sind ausgeschaltet und gesperrt. Weder die Veröffentlichung der App noch die Erhebung bei Testpersonen ist damit freigegeben.
 
-[Einrichtung und Betrieb](../services/telemetry/README.md) · [Swift-Paket](../app/Packages/TagwerkTelemetry/) · [Datenvertrag](../services/telemetry/telemetry/contract.py) · [Datenschutzerklärung DE](../website/privacy/de.html) · [Privacy Policy EN](../website/privacy/index.html)
+[Einrichtung und Betrieb](../services/telemetry/README.md) · [Swift-Paket](../app/Packages/TagwerkTelemetry/) · [Datenvertrag](../services/telemetry/telemetry/contract.py) · [Entwurf DE](drafts/telemetry-privacy/de.html) · [Draft EN](drafts/telemetry-privacy/index.html)
+
+Die beiden Entwürfe sind im öffentlichen Quellcode einsehbar. Sie liegen außerhalb von `website/` und gehören damit nicht zur veröffentlichten Datenschutzerklärung. Die App verlinkt weiterhin die geltenden Seiten. Eine Veröffentlichung erfordert eine gesonderte Freigabe und eine eigene Änderung an der Website.
 
 ## Entscheidungen in der App
 
@@ -83,7 +85,7 @@ Dies ist eine technische Einordnung. Die folgenden Prüfpunkte bleiben beim Vera
 
 ### Apple und App Store Connect
 
-[App Review Guidelines 5.1.1 und 5.1.2](https://developer.apple.com/app-store/review/guidelines/#privacy) verlangen unter anderem einen gut erreichbaren Datenschutzhinweis, eine klare Zweckbeschreibung und einen einfachen Widerruf. Den DE/EN-Stand vor einer Freischaltung veröffentlichen und die URL in App Store Connect sowie beide Links in der ausgelieferten App prüfen. Der Branch allein ändert keine öffentliche Seite.
+[App Review Guidelines 5.1.1 und 5.1.2](https://developer.apple.com/app-store/review/guidelines/#privacy) verlangen unter anderem einen gut erreichbaren Datenschutzhinweis, eine klare Zweckbeschreibung und einen einfachen Widerruf. Vor einer Freischaltung die freigegebenen deutschen und englischen Fassungen veröffentlichen und die URL in App Store Connect sowie beide Links in der ausgelieferten App prüfen.
 
 Die [reguläre Manifestdatei](../app/Tagwerk/PrivacyInfo.xcprivacy) enthält die bisherigen Gründe für erforderliche APIs und meldet für diese Funktion keine Übertragung. Das [separate Testmanifest](../app/TelemetryTest/PrivacyInfo.xcprivacy) enthält dieselben API-Gründe und die folgende vorsorgliche Einordnung für eine Version mit Übertragung. Apples [Definitionen der App-Datenschutzangaben](https://developer.apple.com/app-store/app-privacy-details/) behandeln rechtlich personenbezogene Daten als mit dem Nutzer verknüpft. Deshalb ist die Angabe hier konservativ, obwohl der Dienst selbst keine Konten, Nutzer- oder Gerätekennungen erfasst. Eine abweichende Einstufung braucht eine überprüfte Begründung.
 

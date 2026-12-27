@@ -5,6 +5,23 @@ import Testing
 @testable import Tagwerk
 
 struct TelemetryBoundaryTests {
+    @Test @MainActor
+    func standardAppCannotStartCollectionWithEitherPermission() throws {
+        let client = AppTelemetry.makeClient()
+        try #require(!client.available)
+        client.setActive(true)
+        for channel in TelemetryChannel.allCases {
+            client.setEnabled(channel, true)
+            #expect(client.begin() == nil)
+            for outcome in TelemetryOutcome.allCases { client.record(outcome) }
+        }
+        for lane in [client.usage, client.diagnostics] {
+            #expect(!lane.isEnabled)
+            #expect(lane.pendingCount == 0)
+            #expect(lane.lastReceipt == nil)
+        }
+    }
+
     @Test func systemCalendarDeletionsDoNotCountAsSavesOrCancellations() {
         #expect(EKEventEditViewAction.saved.telemetryOutcome == .calendarSystemSaved)
         #expect(EKEventEditViewAction.canceled.telemetryOutcome == .calendarCancelled)
@@ -62,12 +79,17 @@ struct TelemetryBoundaryTests {
             let NSPrivacyCollectedDataTypes: [Declaration]
             let NSPrivacyAccessedAPITypes: [Reason]
         }
-        func read(_ directory: String) throws -> Manifest {
-            let data = try Data(contentsOf: appRoot.appending(path: directory + "/PrivacyInfo.xcprivacy"))
+        func read(_ url: URL) throws -> Manifest {
+            let data = try Data(contentsOf: url)
             return try PropertyListDecoder().decode(Manifest.self, from: data)
         }
-        let standard = try read("Tagwerk")
-        let privateTest = try read("TelemetryTest")
+        let standard = try read(appRoot.appending(path: "Tagwerk/PrivacyInfo.xcprivacy"))
+        let privateTest = try read(appRoot.appending(path: "TelemetryTest/PrivacyInfo.xcprivacy"))
+        let resource = try #require(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
+        let packaged = try read(resource)
+        #expect(!packaged.NSPrivacyTracking)
+        #expect(packaged.NSPrivacyCollectedDataTypes.isEmpty)
+        #expect(packaged.NSPrivacyAccessedAPITypes == standard.NSPrivacyAccessedAPITypes)
         #expect(!standard.NSPrivacyTracking && !privateTest.NSPrivacyTracking)
         #expect(standard.NSPrivacyCollectedDataTypes.isEmpty)
         #expect(standard.NSPrivacyAccessedAPITypes == privateTest.NSPrivacyAccessedAPITypes)

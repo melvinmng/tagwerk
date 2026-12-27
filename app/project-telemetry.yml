@@ -7,6 +7,13 @@ settings:
     TAGWERK_BUNDLE_ID: local.tagwerk.telemetry.test
 targets:
   Tagwerk:
+    settings:
+      base:
+        SUPPORTED_PLATFORMS: iphonesimulator
+        SKIP_INSTALL: YES
+      configs:
+        Debug:
+          "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphonesimulator*]": "$(inherited) TAGWERK_TELEMETRY_TEST"
     sources:REPLACE:
       - path: Tagwerk
         excludes:
