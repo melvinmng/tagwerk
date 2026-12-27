@@ -24,6 +24,7 @@ struct JiraServiceSetup: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
+                    .accessibilityLabel("HTTPS-Adresse")
                     .accessibilityIdentifier("jira.service.address")
                     .onChange(of: address) {
                         checkTask?.cancel()
