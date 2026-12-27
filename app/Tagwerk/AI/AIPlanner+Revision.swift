@@ -27,6 +27,7 @@ extension AIPlanner {
         }
         var revised = batch.suggestions
         revised[index].place(at: target, fromDay: batch.days.first)
+        if batch.origin == .rules, planning.conflictsWithReservation(revised[index]) { return PlanningModel.reservationConflict }
         if revised[index].aiPosition == nil { revised[index].aiPosition = original.position }
         if revised[index].position == revised[index].aiPosition { revised[index].aiPosition = nil }
         revised[index].previousPosition = nil
@@ -45,6 +46,10 @@ extension AIPlanner {
               let index = batch.suggestions.firstIndex(where: { $0.id == suggestion.id }),
               let position = batch.suggestions[index].aiPosition else { return }
         batch.suggestions[index].place(at: position, fromDay: batch.suggestions[index].fromDay ?? batch.days.first)
+        if batch.origin == .rules, planning.conflictsWithReservation(batch.suggestions[index]) {
+            notice = PlanningModel.reservationConflict
+            return
+        }
         batch.suggestions[index].aiPosition = nil
         var revised = batch.suggestions
         _ = await newViolations(in: batch, revised: &revised, changed: [])
@@ -265,7 +270,7 @@ extension AIPlanner {
             guard let day = inputs.first else { return [] }
             var input = makeInput(scope: .day, only: ids)
             _ = planning.taskList.separateWaitingTasks(from: &input)
-            input.days = [day]
+            input.days = [batch.origin == .rules ? planning.localPlanningInput(day) : day]
             let output = PlanOutput.day(DayPlanOutput(blocks: blocks.map {
                 PlanBlock(taskId: $0.taskKey, start: Self.time($0.startMinutes ?? 0), minutes: $0.minutes ?? 0, reason: $0.reason)
             }, unscheduled: [], risks: [], estimates: []))

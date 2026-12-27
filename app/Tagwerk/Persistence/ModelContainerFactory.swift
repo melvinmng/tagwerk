@@ -29,7 +29,7 @@ enum ModelContainerFactory {
 
     /// Every model of the app.
     static var modelTypes: [any PersistentModel.Type] {
-        baseModelTypes + financeModelTypes + [TaskLoadRecord.self, AppliedDayPlanRecord.self]
+        baseModelTypes + financeModelTypes + [TaskLoadRecord.self, AppliedDayPlanRecord.self, ExperimentRecord.self, ExperimentDayRecord.self]
     }
 
     static let schema = Schema(modelTypes)
