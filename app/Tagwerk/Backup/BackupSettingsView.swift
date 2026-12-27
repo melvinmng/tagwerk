@@ -34,6 +34,7 @@ struct BackupSettingsView: View {
             statusSection(service)
             actionsSection(service)
             contentSection(service)
+            if let cloud = environment.cloud { CloudSection(cloud: cloud) }
             automaticSection(service)
             safetyCopySection(service)
         }

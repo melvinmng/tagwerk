@@ -410,7 +410,7 @@ struct WakeEditor: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var plan: WakePlan
+    @State private var draft: WakePlan
     let once: Bool
     @State private var preview: WakeRun?
     @State private var deleting = false
@@ -422,8 +422,19 @@ struct WakeEditor: View {
     @State private var issue: String?
     private let store = WakeStore.shared
     init(plan: WakePlan, once: Bool = false) {
-        _plan = State(initialValue: once ? plan : plan.editingDraft(now: .now))
+        _draft = State(initialValue: once ? plan : plan.editingDraft(now: .now))
         self.once = once
+    }
+
+    // A real edit reactivates the alarm immediately, including edits in a nested step.
+    // The enabled switch and adjustments from the system clock bypass this binding.
+    private var plan: WakePlan {
+        get { draft }
+        nonmutating set { draft = once ? newValue : draft.applyingEdit(newValue, now: .now) }
+    }
+
+    private var edits: Binding<WakePlan> {
+        Binding(get: { plan }, set: { plan = $0 })
     }
 
     private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
@@ -475,7 +486,7 @@ struct WakeEditor: View {
             }
             .navigationDestination(item: $selectedStep) { id in
                 if let index = plan.options.steps.firstIndex(where: { $0.id == id }) {
-                    WakeStepEditor(step: $plan.options.steps[index])
+                    WakeStepEditor(step: edits.options.steps[index])
                 }
             }
             .navigationDestination(isPresented: $editingSteps) { stepList }
@@ -487,7 +498,7 @@ struct WakeEditor: View {
         }
         .undoCapsuleHost(.sheet)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-            if !once { plan = plan.editingDraft(now: .now) }
+            if !once { draft = plan.editingDraft(now: .now) }
         }
         .onDisappear {
             if let stepUndoID { environment.undo.dismiss(stepUndoID) }
@@ -497,10 +508,10 @@ struct WakeEditor: View {
     private var schedule: some View {
         Section {
             if !once {
-                TextField(form: "Titel", text: $plan.title)
+                TextField(form: "Titel", text: edits.title)
                 Toggle("Aktiv", isOn: Binding(
                     get: { plan.enabled },
-                    set: { plan = plan.settingEnabled($0, now: .now) }
+                    set: { draft = plan.settingEnabled($0, now: .now) }
                 ))
             }
             DatePicker("Uhrzeit", selection: time, displayedComponents: .hourAndMinute).datePickerStyle(.wheel)
@@ -528,7 +539,7 @@ struct WakeEditor: View {
                     }
                 }
                 if plan.weekdays.isEmpty {
-                    DatePicker("Tag", selection: $plan.date, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                    DatePicker("Tag", selection: edits.date, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                 }
                 if let skipped = plan.skippedDays, !skipped.isEmpty {
                     Button("Übersprungene Termine wieder aktivieren") { plan.skippedDays = nil }
@@ -590,7 +601,7 @@ struct WakeEditor: View {
                     }
                 }
                 if plan.options.steps.count > 1 {
-                    Picker("Modus", selection: $plan.options.random) {
+                    Picker("Modus", selection: edits.options.random) {
                         Text("Alle nacheinander").tag(false)
                         Text("Eine zufällig auswählen").tag(true)
                     }
@@ -745,9 +756,9 @@ struct WakeEditor: View {
 
     private var check: some View {
         Section {
-            Toggle("Wach-Prüfung", isOn: $plan.options.verify)
+            Toggle("Wach-Prüfung", isOn: edits.options.verify)
             if plan.options.verify {
-                ValueStepper("Nach", value: $plan.options.delay, in: 1...30, display: ValueStepper.minutesText)
+                ValueStepper("Nach", value: edits.options.delay, in: 1...30, display: ValueStepper.minutesText)
                     .accessibilityIdentifier("wake.check.delay")
                 Picker("Prüfung", selection: Binding<WakeChallenge?>(get: { plan.options.verificationStep?.kind }, set: {
                     plan.options.verificationStep = $0.map { WakeStep(kind: $0) }
@@ -755,7 +766,7 @@ struct WakeEditor: View {
                     Text("Bestätigen").tag(nil as WakeChallenge?)
                     ForEach(WakeChallenge.allCases) { Text($0.name).tag(Optional($0)) }
                 }
-                if let step = Binding($plan.options.verificationStep) {
+                if let step = Binding(edits.options.verificationStep) {
                     NavigationLink { WakeStepEditor(step: step) } label: { Text(step.wrappedValue.kind.name) }
                 }
             }
@@ -766,7 +777,7 @@ struct WakeEditor: View {
 
     @ViewBuilder private var sound: some View {
         Section {
-            let choices = Picker("Ton", selection: $plan.options.sound) {
+            let choices = Picker("Ton", selection: edits.options.sound) {
                 ForEach(WakeSound.allCases, id: \.rawValue) { tone in
                     Text(tone.title).tag(tone.rawValue)
                 }
@@ -790,8 +801,8 @@ struct WakeEditor: View {
                 Text(verbatim: plan.options.volume.formatted(.percent.precision(.fractionLength(0))))
                     .foregroundStyle(.secondaryText)
             }
-            Slider(value: $plan.options.volume, in: 0.1...1) { Text("Lautstärke") }
-            Toggle(isOn: $plan.options.boost) {
+            Slider(value: edits.options.volume, in: 0.1...1) { Text("Lautstärke") }
+            Toggle(isOn: edits.options.boost) {
                 WrappingTextLabel(text: String(localized: "Lautstärke steigern"))
             }
             .accessibilityLabel("Lautstärke steigern")
@@ -802,8 +813,8 @@ struct WakeEditor: View {
                 .foregroundStyle(.secondaryText)
         }
         Section {
-            ValueStepper("Schlummern", value: $plan.options.limit, in: 0...5, display: { "\($0)×" })
-            if plan.options.limit > 0 { ValueStepper("Dauer", value: $plan.options.snooze, in: 1...20, display: ValueStepper.minutesText) }
+            ValueStepper("Schlummern", value: edits.options.limit, in: 0...5, display: { "\($0)×" })
+            if plan.options.limit > 0 { ValueStepper("Dauer", value: edits.options.snooze, in: 1...20, display: ValueStepper.minutesText) }
         }
     }
 

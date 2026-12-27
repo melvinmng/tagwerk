@@ -92,6 +92,37 @@ struct WakeTests {
         #expect(original.next(after: now, calendar: calendar) == nil)
     }
 
+    @Test func changingTimeReactivatesDisabledAlarmsAndPicksTheNextValidDay() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 28, hour: 10)))
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
+        let plan = WakePlan(enabled: false, time: 420, date: now)
+        var edit = plan
+        edit.time = 480
+        let earlier = plan.applyingEdit(edit, now: now, calendar: calendar)
+        #expect(earlier.enabled)
+        #expect(earlier.next(after: now, calendar: calendar) == WakePlan.at(480, on: tomorrow, calendar: calendar))
+        edit.time = 720
+        let later = plan.applyingEdit(edit, now: now, calendar: calendar)
+        #expect(later.next(after: now, calendar: calendar) == WakePlan.at(720, on: now, calendar: calendar))
+        #expect(!later.settingEnabled(false, now: now, calendar: calendar).enabled)
+        #expect(plan.applyingEdit(plan, now: now, calendar: calendar) == plan)
+        edit = plan
+        edit.title = "Morning"
+        #expect(plan.applyingEdit(edit, now: now, calendar: calendar).enabled)
+        edit = plan
+        edit.options.steps.append(WakeStep(kind: .math))
+        #expect(plan.applyingEdit(edit, now: now, calendar: calendar).enabled)
+        edit = plan
+        edit.options.volume = 0.1
+        #expect(plan.applyingEdit(edit, now: now, calendar: calendar).enabled)
+        let weekly = WakePlan(enabled: false, time: 420, weekdays: [2, 4], date: now, skippedDays: [tomorrow])
+        edit = weekly
+        edit.time = 500
+        let updated = weekly.applyingEdit(edit, now: now, calendar: calendar)
+        #expect(updated.enabled && updated.weekdays == weekly.weekdays && updated.skippedDays == nil)
+        #expect(updated.next(after: now, calendar: calendar) == WakePlan.at(500, on: tomorrow, calendar: calendar))
+    }
+
     @Test func editingPreservesExplicitDatesAndDoesNotActivateDisabledAlarms() throws {
         let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 28, hour: 23, minute: 59)))
         let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))

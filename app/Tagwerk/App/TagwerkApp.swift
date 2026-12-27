@@ -23,12 +23,18 @@ struct TagwerkApp: App {
             // The UI tests start the app itself, so they get the same protection through their launch argument.
             let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
             if UITestMode.isActive { UIView.setAnimationsEnabled(false) }
+            let freshInstall = try container.mainContext.fetchCount(FetchDescriptor<AppSettings>()) == 0
             let environment = try AppEnvironment(modelContainer: container, health: health,
                                                  snapshotWriter: isTestHost ? nil : .live(),
                                                  shareInbox: isTestHost ? nil : AppGroup.shareInboxDirectory.map { ShareInbox(directory: $0) },
                                                  controlState: isTestHost ? nil : .live(),
                                                  controlReloader: isTestHost ? nil : SystemControlReloader(),
                                                  adviceWidgetReloader: isTestHost ? { _ in } : { WidgetCenter.shared.reloadTimelines(ofKind: $0) })
+            if !isTestHost, health == nil,
+               let identifier = Bundle.main.object(forInfoDictionaryKey: "TagwerkCloudContainer") as? String,
+               identifier.hasPrefix("iCloud.") {
+                environment.configureCloud(identifier: identifier, freshInstall: freshInstall)
+            }
             _environment = State(initialValue: environment)
             // App Intents run in this process and share the one model container (phase 4 design §8).
             let services = IntentServices(environment: environment)
@@ -102,6 +108,13 @@ struct TagwerkApp: App {
                     #endif
                     if demoDataCreated { environment.isDemoDataReady = true }
                 }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active, let cloud = environment.cloud else { return }
+                    while !Task.isCancelled {
+                        await cloud.sync()
+                        do { try await Task.sleep(for: .seconds(120)) } catch { return }
+                    }
+                }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
@@ -146,6 +159,7 @@ struct TagwerkApp: App {
                         environment.backup.runAutomaticBackupIfDue()
                         Task {
                             defer { backgroundTask.end() }
+                            let cloudSync = Task { await environment.cloud?.sync() }
                             if UIApplication.shared.applicationState == .background {
                                 await WakeStore.shared.setBackgrounded(true)
                             }
@@ -157,6 +171,7 @@ struct TagwerkApp: App {
                             await environment.capture.syncPending()
                             // Again after the reload, in case Health catch-up or the new day changed something.
                             environment.writeSnapshot()
+                            _ = await cloudSync.value
                         }
                     default:
                         break

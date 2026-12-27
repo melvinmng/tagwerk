@@ -16,7 +16,7 @@ struct FinanceIntroSheet: View {
                     Image(systemName: "eurosign.circle.fill").font(.system(size: 44)).foregroundStyle(.tint)
                         .frame(maxWidth: .infinity)
                         .accessibilityHidden(true)
-                    DisclosurePoint("iphone", title: "Bleibt auf diesem iPhone", detail: "Die Daten liegen nur in Tagwerk. In der Sicherung stehen sie nur verschlüsselt.")
+                    DisclosurePoint("iphone", title: "Auf dem Gerät und optional in iCloud", detail: "Der iCloud-Abgleich umfasst auch deine Finanzen. Sicherungsdateien enthalten sie nur verschlüsselt.")
                     DisclosurePoint("eye.slash", title: "Für die KI unsichtbar", detail: "Assistent, Planung, Suche, Widgets und Siri sehen keine Finanzdaten.")
                     DisclosurePoint(lock.biometry.protectionSymbol, title: Self.protectionText(lock.biometry))
                     if !lock.canAuthenticate {

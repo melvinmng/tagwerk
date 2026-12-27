@@ -80,6 +80,8 @@
 	<true/>
 	<key>TagwerkAppGroup</key>
 	<string>group.$(TAGWERK_BUNDLE_ID)</string>
+	<key>TagwerkCloudContainer</key>
+	<string>$(TAGWERK_CONTAINER_$(TAGWERK_CLOUD))</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

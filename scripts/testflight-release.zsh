@@ -85,7 +85,7 @@ else
   print "Archiving. Logs: $run"
   xcodebuild -project Tagwerk.xcodeproj -scheme Tagwerk -configuration Release \
     -destination generic/platform=iOS -archivePath "$archive" -derivedDataPath "$temp/DerivedData" \
-    -jobs 4 -allowProvisioningUpdates "${BUILD_SETTINGS[@]}" archive >"$run/archive.log" 2>&1 || fail "Archive failed. See $run/archive.log"
+    -jobs 4 -allowProvisioningUpdates "${BUILD_SETTINGS[@]}" TAGWERK_CLOUD=YES archive >"$run/archive.log" 2>&1 || fail "Archive failed. See $run/archive.log"
 fi
 app="$archive/Products/Applications/Tagwerk.app"
 codesign --verify --deep --strict "$app"

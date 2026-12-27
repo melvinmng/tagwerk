@@ -105,7 +105,9 @@ struct SettingsSearchHit: Identifiable, Equatable {
 /// The maintained list of everything that can be found in the settings. A page has an entry because a test requires one for every
 /// `SettingsDestination`; single settings are listed by hand and only the ones people look for.
 enum SettingsSearchIndex {
-    static let entries: [SettingsSearchEntry] = pages + settings
+    static let entries: [SettingsSearchEntry] = pages + settings.filter {
+        $0.id != "backup.cloud" || (Bundle.main.object(forInfoDictionaryKey: "TagwerkCloudContainer") as? String)?.hasPrefix("iCloud.") == true
+    }
 
     /// The entries that match `query`, best first (title and word starts before other hits), at most `limit`. A blank query has no hits.
     static func hits(for query: String, limit: Int? = nil, in entries: [SettingsSearchEntry] = SettingsSearchIndex.entries) -> [SettingsSearchHit] {
@@ -217,6 +219,7 @@ enum SettingsSearchIndex {
         .init("notes.notionImport", "Aus Notion importieren", on: .notes, keywords: "Import, Notion"),
         .init("notes.lockFolders", "Private Ordner sperren", on: .notes, keywords: "Face ID, Code, Sperre, Privat"),
         // Datensicherung
+        .init("backup.cloud", "iCloud-Synchronisation", on: .backup, keywords: "Gerätewechsel, Neuinstallation, Abgleich"),
         .init("backup.folder", "Sicherungsordner", on: .backup, keywords: "iCloud, Speicherort, Backup"),
         .init("backup.encrypt", "Mit Passwort verschlüsseln", on: .backup, keywords: "Passwort, Verschlüsselung, Backup"),
         .init("backup.diary", "Tagebuch und Bible Study einschließen", on: .backup, keywords: "Tagebuch, Privat, Backup"),

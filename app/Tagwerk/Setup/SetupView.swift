@@ -80,6 +80,7 @@ struct SetupView: View {
                         WrappingTextLabel.footnote("Du kannst das später in den Einstellungen ändern.")
                     }
                     .disabled(model.busy)
+                    if step == .reminders, let cloud = environment.cloud { CloudSection(cloud: cloud) }
                     Section {
                         DisclosureGroup("Alle Schritte") {
                             ForEach(Array(steps.enumerated()), id: \.element) { index, item in

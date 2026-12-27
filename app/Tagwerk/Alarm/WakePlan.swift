@@ -150,6 +150,13 @@ struct WakePlan: Identifiable, Codable, Equatable {
         return copy
     }
 
+    /// Only user edits pass through here. Reusing the switch logic also moves a past
+    /// one-shot to its next valid date and clears skips on a reactivated series.
+    func applyingEdit(_ edited: WakePlan, now: Date, calendar: Calendar = .current) -> WakePlan {
+        guard !enabled, edited != self else { return edited }
+        return edited.settingEnabled(true, now: now, calendar: calendar)
+    }
+
     func settingEnabled(_ value: Bool, now: Date, calendar: Calendar = .current) -> WakePlan {
         var result = self
         result.enabled = value

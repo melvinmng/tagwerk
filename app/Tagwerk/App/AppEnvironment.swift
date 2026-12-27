@@ -34,6 +34,7 @@ final class AppEnvironment {
     /// Notes stored on this device only (phase 5); never sent to ChatGPT.
     let notes: NoteStore
     let backup: BackupService
+    private(set) var cloud: CloudSync?
     /// The lock session of the notes (NL1a): hides locked notes and private folders until the device owner is checked.
     let noteLock: NoteLock
     /// The lock session of the finance area; separate from the one of the notes.
@@ -1269,6 +1270,21 @@ final class AppEnvironment {
             sources.checkOffShopping = { id in try? await shopping.checkOff(id: id) }
         }
         return SearchModel(sources: sources, calendar: planning.calendar)
+    }
+
+    func configureCloud(identifier: String, freshInstall: Bool) {
+        guard let attachments = notes.attachments else { return }
+        let context = modelContainer.mainContext
+        let store = CloudLocalStore(context: context, settings: settings, attachments: attachments,
+                                    canProtect: { [noteLock] in noteLock.canAuthenticate })
+        let service = CloudSync(local: store, database: PrivateCloudDatabase(identifier: identifier), freshInstall: freshInstall,
+                                flush: { [notes] in notes.flushPendingEdits() }, refresh: { [weak self] in
+            guard let self else { return }
+            self.notes.ensureDefaultFolders()
+            await self.reloadAfterRestore()
+        })
+        service.observe(context)
+        cloud = service
     }
 
     /// After a restore replaced the data: everything that keeps a copy in memory reads again.
