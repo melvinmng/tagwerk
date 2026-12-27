@@ -146,10 +146,7 @@ final class EventProbeUITests: EventProbeUITestCase {
         XCTAssertFalse(app.buttons["Folgen prüfen"].exists)
         XCTAssertTrue(app.buttons["Termin testen"].exists, "The entry Termin testen is missing")
         tapButton("Neuer Termin")
-        let end = app.buttons.matching(identifier: "end-date-picker-cell")
-        XCTAssertTrue(end.element(boundBy: 1).waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(end.element(boundBy: 0).isHittable)
-        XCTAssertTrue(end.element(boundBy: 1).isHittable)
+        systemEventTimeButton(in: "end-date-picker-cell")
         app.buttons["cancel-button"].tap()
     }
 
