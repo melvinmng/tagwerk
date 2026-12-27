@@ -271,13 +271,33 @@ struct DayView: View {
                       time: clock(segment.range.lowerBound, on: plan.day),
                       event: (plan.events + plan.blocks).first { $0.id == segment.eventID }, model: model)
         case .gap(let range):
-            GapLine(text: String(localized: "frei \(clock(range.lowerBound, on: plan.day))–\(clock(range.upperBound, on: plan.day))"))
-                .dropDestination(for: String.self) { keys, _ in
-                    guard let key = keys.first else { return false }
-                    Task { await model.dropTask(key: key, atMinutes: range.lowerBound, on: plan.day) }
-                    return true
+            if let hold = model.experiments.buffer(on: plan.day), hold.overlaps(range) {
+                let overlap = hold.clamped(to: range)
+                if range.lowerBound < overlap.lowerBound {
+                    gapLine(range.lowerBound..<overlap.lowerBound, on: plan.day)
                 }
+                gapLine(overlap, on: plan.day, reserved: true)
+                if overlap.upperBound < range.upperBound {
+                    gapLine(overlap.upperBound..<range.upperBound, on: plan.day)
+                }
+            } else {
+                gapLine(range, on: plan.day)
+            }
         }
+    }
+
+    /// A deliberate drop is still a manual edit. Only the local automatic proposal must avoid this interval.
+    private func gapLine(_ range: Range<Int>, on day: PlanDay, reserved: Bool = false) -> some View {
+        let start = clock(range.lowerBound, on: day)
+        let end = clock(range.upperBound, on: day)
+        let title = reserved ? String(localized: "Intern frei gehalten") + " · \(start)–\(end)"
+                             : String(localized: "frei \(start)–\(end)")
+        return GapLine(text: title, reserved: reserved)
+            .dropDestination(for: String.self) { keys, _ in
+                guard let key = keys.first else { return false }
+                Task { await model.dropTask(key: key, atMinutes: range.lowerBound, on: day) }
+                return true
+            }
     }
 
     /// The event menu of list mode and the all-day row (DL2).
@@ -590,6 +610,7 @@ struct TaskSections: View {
 /// A free stretch in the timeline; tasks can be dropped on it (mockup C2).
 private struct GapLine: View {
     let text: String
+    let reserved: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption) private var timeColumnWidth: CGFloat = 48
 
@@ -597,7 +618,7 @@ private struct GapLine: View {
         HStack(spacing: 10) {
             WrappingTextLabel(text: text, style: .caption1, color: UIColor(Color.secondaryText))
                 .padding(.leading, 14)
-            Image(systemName: "plus.circle.dashed")
+            Image(systemName: reserved ? "pause.circle" : "plus.circle.dashed")
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

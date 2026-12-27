@@ -36,6 +36,12 @@ struct ExperimentSetup: View {
     private var calendar: Calendar { planning.calendar }
     private var custom: Bool { draft.kind == .custom }
     private var buffer: Bool { draft.kind == .buffer }
+    private var earliest: PlanDay { planning.experiments.earliestStart(for: draft) }
+    private var scheduled: ExperimentPlan {
+        var result = draft
+        result.start = max(draft.start, earliest)
+        return result
+    }
 
     var body: some View {
         Form {
@@ -64,15 +70,10 @@ struct ExperimentSetup: View {
     private var templateSection: some View {
         Section {
             ForEach(ExperimentKind.allCases, id: \.self) { kind in
-                Button { select(kind) } label: {
-                    HStack {
-                        Label(kind.title, systemImage: kind.symbol).foregroundStyle(.primary)
-                        Spacer()
-                        if draft.kind == kind { Image(systemName: "checkmark").fontWeight(.semibold) }
-                    }
-                    .contentShape(Rectangle())
+                FormSelectionButton(isSelected: draft.kind == kind, action: { select(kind) }) {
+                    Label(kind.title, systemImage: kind.symbol).foregroundStyle(.primary)
                 }
-                .accessibilityAddTraits(draft.kind == kind ? .isSelected : [])
+                .accessibilityLabel(kind.title)
                 .accessibilityIdentifier("experiment.template.\(kind.rawValue)")
             }
         } header: {
@@ -146,7 +147,9 @@ struct ExperimentSetup: View {
 
     private var lectureEnd: Binding<Date> {
         Binding {
-            PlanDay(year: 2027, month: 1, day: 15).date(wallMinutes: draft.lectureEnd, calendar: calendar)
+            // A stable winter date keeps this wall-clock picker independent of changes on the selected day.
+            PlanDay(date: Date(timeIntervalSinceReferenceDate: 0), calendar: calendar)
+                .date(wallMinutes: draft.lectureEnd, calendar: calendar)
         } set: { value in
             draft.lectureEnd = calendar.component(.hour, from: value) * 60 + calendar.component(.minute, from: value)
         }
@@ -155,9 +158,13 @@ struct ExperimentSetup: View {
     private var scheduleSection: some View {
         Section {
             DatePicker("Beginn", selection: Binding(
-                get: { draft.start.startDate(in: calendar) },
+                get: { scheduled.start.startDate(in: calendar) },
                 set: { draft.start = PlanDay(date: $0, calendar: calendar) }
-            ), in: planning.today.startDate(in: calendar)..., displayedComponents: .date)
+            ), in: earliest.startDate(in: calendar)..., displayedComponents: .date)
+            if draft.start < earliest {
+                Text("Für heute ist die erste mögliche Uhrzeit schon vorbei. Der Vergleich beginnt frühestens morgen.")
+                    .font(.footnote).foregroundStyle(.secondaryText)
+            }
             Picker("Dauer", selection: $draft.weeks) {
                 Text("4 Wochen").tag(4)
                 Text("6 Wochen").tag(6)
@@ -226,11 +233,11 @@ struct ExperimentSetup: View {
 
     private var startSection: some View {
         Section {
-            if let days = ExperimentDay.schedule(start: draft.start, weekdays: draft.weekdays, weeks: draft.weeks,
+            if let days = ExperimentDay.schedule(start: scheduled.start, weekdays: draft.weekdays, weeks: draft.weeks,
                                                   calendar: calendar, aFirst: { true }), let last = days.last {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("\(days.count) Tage · \(days.count / 2) Paare").font(.headline)
-                    Text(draft.period(through: last.day, calendar: calendar)).foregroundStyle(.secondaryText)
+                    Text(scheduled.period(through: last.day, calendar: calendar)).foregroundStyle(.secondaryText)
                 }
             }
             if !draft.isValid {
@@ -243,7 +250,7 @@ struct ExperimentSetup: View {
                 Label("Experiment starten", systemImage: "play.circle.fill")
                     .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .disabled(!draft.isValid || draft.start < planning.today)
+            .disabled(!draft.isValid)
             .accessibilityIdentifier("experiment.start")
             .confirmationDialog("Puffer intern frei halten?", isPresented: $confirmsHold, titleVisibility: .visible) {
                 Button("Intern frei halten und starten") { start() }
@@ -258,7 +265,7 @@ struct ExperimentSetup: View {
 
     private func start() {
         do {
-            try planning.experiments.start(draft)
+            try planning.experiments.start(scheduled)
             dismiss()
         } catch {
             failed = true

@@ -21548,6 +21548,16 @@
         }
       }
     },
+    "Für heute ist die erste mögliche Uhrzeit schon vorbei. Der Vergleich beginnt frühestens morgen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today’s first possible time has passed. The comparison can start tomorrow at the earliest."
+          }
+        }
+      }
+    },
     "Für morgen eingeplant": {
       "localizations": {
         "en": {

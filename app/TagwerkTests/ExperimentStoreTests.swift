@@ -17,7 +17,7 @@ struct ExperimentStoreTests {
         container = try ModelContainerFactory.make(inMemory: true)
         let clock = self.clock
         start = PlanDay(date: clock.now, calendar: calendar)
-        clock.now = start.date(wallMinutes: 600, calendar: calendar)
+        clock.now = start.date(wallMinutes: 450, calendar: calendar)
         store = ExperimentStore(container: container, now: { clock.now }, calendar: calendar)
     }
 
@@ -80,6 +80,23 @@ struct ExperimentStoreTests {
         #expect(try context.fetchCount(FetchDescriptor<ExperimentRecord>()) == 1)
         let rows = try context.fetch(FetchDescriptor<ExperimentDayRecord>())
         #expect(rows.count == 4 && rows.allSatisfy { $0.experimentID == second })
+    }
+
+    @Test func doNotAssignAlreadyElapsedTimesOrReleaseCompletedBreaks() throws {
+        let tomorrow = start.adding(days: 1, calendar: calendar)
+        clock.now = start.date(wallMinutes: 481, calendar: calendar)
+        #expect(store.earliestStart(for: plan(.studyTime)) == tomorrow)
+        #expect(throws: ExperimentStore.Failure.invalidPlan) { try store.start(plan(.studyTime)) }
+        #expect(store.earliestStart(for: plan(.focusLength)) == start)
+        let id = try store.start(plan()) { true }
+        clock.now = start.date(wallMinutes: 989, calendar: calendar)
+        #expect(store.canToggleRelease(id: id, on: start))
+        clock.now.addTimeInterval(60)
+        #expect(!store.canToggleRelease(id: id, on: start))
+        #expect(throws: ExperimentStore.Failure.unavailable) { try store.toggleRelease(id: id, on: start) }
+        #expect(store.active?.entry(on: start)?.released == false)
+        #expect(store.earliestStart(for: plan()) == tomorrow)
+        #expect(store.earliestStart(for: plan(.custom)) == start)
     }
 
     @Test func lastEveningStaysOpenUntilTheRoutineDayChanges() throws {

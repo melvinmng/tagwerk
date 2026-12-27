@@ -27,25 +27,48 @@ struct ExperimentDayCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                if entry.omission == nil, entry.arm == .a, experiment.plan.kind == .buffer, plan.day >= planning.today {
-                    Button {
-                        do { try store.toggleRelease(id: experiment.id, on: plan.day) } catch { failed = true }
-                    } label: {
-                        Text(releaseTitle(entry)).frame(minHeight: 40)
+                if entry.omission == nil, entry.arm == .a, experiment.plan.kind == .buffer {
+                    TimelineView(.everyMinute) { _ in
+                        if store.canToggleRelease(id: experiment.id, on: plan.day) {
+                            Button {
+                                do { try store.toggleRelease(id: experiment.id, on: plan.day) } catch { failed = true }
+                            } label: {
+                                Text(releaseTitle(entry)).frame(minHeight: 44)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("experiment.release")
+                        }
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("experiment.release")
                 }
                 if plan.day == store.today {
                     Divider()
-                    Button { environment.routines.openEvening(plan.day) } label: {
-                        Label(entry.rating == nil ? String(localized: "Zum Tagesabschluss") : String(localized: "Bewertung ansehen"),
-                              systemImage: "moon.stars")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
+                    if entry.omission != nil {
+                        Button("Tag wieder aufnehmen") { update(.restore, id: experiment.id) }
+                            .frame(minHeight: 44).buttonStyle(.borderless)
+                            .accessibilityIdentifier("experiment.day.restore")
+                    } else {
+                        HStack(spacing: 8) {
+                            Button { environment.routines.openEvening(plan.day) } label: {
+                                Label(entry.rating == nil ? String(localized: "Zum Tagesabschluss") : String(localized: "Bewertung ansehen"),
+                                      systemImage: "moon.stars")
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("experiment.evening")
+                            // Once any observation exists, clearing it needs the confirmation in the evening sheet.
+                            if entry.rating == nil && entry.actual == nil && entry.context == nil {
+                                Menu {
+                                    Button(experiment.plan.kind.cancelled) { update(.omit(.cancelled), id: experiment.id) }
+                                    Button("Tag auslassen") { update(.omit(.skipped), id: experiment.id) }
+                                } label: {
+                                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                                }
+                                .accessibilityLabel("Tag auslassen")
+                                .accessibilityIdentifier("experiment.day.omit")
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("experiment.evening")
                 }
             }
             .font(.subheadline)
@@ -53,6 +76,10 @@ struct ExperimentDayCard: View {
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
             .alert(ExperimentText.saveError, isPresented: $failed) { Button("OK", role: .cancel) {} }
         }
+    }
+
+    private func update(_ entry: ExperimentEntry, id: UUID) {
+        do { try store.record(entry, id: id, on: plan.day) } catch { failed = true }
     }
 
     private func releaseTitle(_ entry: ExperimentDay) -> String {

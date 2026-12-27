@@ -606,7 +606,11 @@ extension DayPlannerFlowTests {
 
     @Test func experimentHoldsOnlyTheRulePlannerAndNeverWritesAnEvent() async throws {
         let original = calendarStore.storedEvents
+        let requestBefore = try planner.makeInput(scope: .day, only: nil).modelJSON()
         let id = try experiment(at: 540)
+        try planning.experiments.record(.rating(4), id: id, on: today)
+        let requestAfter = try planner.makeInput(scope: .day, only: nil).modelJSON()
+        #expect(requestBefore == requestAfter)
         let day = try #require(planning.days.first)
         #expect(planning.localCapacity(day).freeMinutes == day.capacity.freeMinutes - 30)
         #expect(planning.experimentConflict(in: day) == false)

@@ -5117,5 +5117,6 @@
   "Die Daten bleiben in Tagwerk auf diesem Gerät. Sie fehlen in Tagwerk-Sicherungen und beim Abgleich. Gerätesicherungen des Systems können sie enthalten.": "Your data stays in Tagwerk on this device. Tagwerk backups and sync exclude it. System backups may include it.",
   "%@ zusätzlich frei gehalten": "%@ additionally kept free",
   "Die freie Zeit hat sich geändert. Bitte plane den Tag erneut.": "Available time changed. Please plan the day again.",
-  "Intern frei gehalten": "Kept free in Tagwerk"
+  "Intern frei gehalten": "Kept free in Tagwerk",
+  "Für heute ist die erste mögliche Uhrzeit schon vorbei. Der Vergleich beginnt frühestens morgen.": "Today’s first possible time has passed. The comparison can start tomorrow at the earliest."
 }

@@ -37,6 +37,16 @@ struct ExperimentPlan: Codable, Equatable {
     }
 
     func label(_ arm: ExperimentArm) -> String { arm == .a ? a : b }
+
+    /// The earlier option must still be possible when the order is drawn.
+    var firstOpportunity: Int? {
+        switch kind {
+        case .buffer: lectureEnd
+        case .studyTime: 8 * 60
+        case .focusLength: 15 * 60
+        case .custom: nil
+        }
+    }
 }
 
 private extension String {
@@ -161,10 +171,18 @@ final class ExperimentStore {
         return experiment.entry(on: day)?.buffer(startMinutes: experiment.plan.lectureEnd, calendar: calendar)
     }
 
+    func earliestStart(for plan: ExperimentPlan) -> PlanDay {
+        let instant = now()
+        let current = PlanDay(date: instant, calendar: calendar)
+        guard plan.weekdays.contains(current.weekday(in: calendar)), let cutoff = plan.firstOpportunity,
+              instant > current.date(wallMinutes: cutoff, calendar: calendar) else { return current }
+        return current.adding(days: 1, calendar: calendar)
+    }
+
     @discardableResult
     func start(_ plan: ExperimentPlan, aFirst: () -> Bool = { Bool.random() }) throws -> UUID {
         guard active == nil else { throw Failure.alreadyRunning }
-        guard plan.isValid, plan.start >= calendarDay,
+        guard plan.isValid, plan.start >= earliestStart(for: plan),
               let days = ExperimentDay.schedule(start: plan.start, weekdays: plan.weekdays, weeks: plan.weeks,
                                                 calendar: calendar, aFirst: aFirst) else { throw Failure.invalidPlan }
         let details = PersonalExperiment.Details(plan: plan, createdAt: now())
@@ -183,10 +201,17 @@ final class ExperimentStore {
         try editDay(id: id, on: day) { $0.record(entry, at: timestamp, conflict: conflict) }
     }
 
-    func toggleRelease(id: UUID, on day: PlanDay) throws {
+    func canToggleRelease(id: UUID, on day: PlanDay) -> Bool {
         guard let experiment = active, experiment.id == id, experiment.plan.kind == .buffer,
-              day >= calendarDay, let entry = experiment.entry(on: day), entry.arm == .a,
-              entry.omission == nil else { throw Failure.unavailable }
+              day >= calendarDay, var entry = experiment.entry(on: day) else { return false }
+        if entry.released { entry.toggleRelease() }
+        guard let window = entry.buffer(startMinutes: experiment.plan.lectureEnd, calendar: calendar) else { return false }
+        let end = day.startDate(in: calendar).addingTimeInterval(TimeInterval(window.upperBound * 60))
+        return now() < end
+    }
+
+    func toggleRelease(id: UUID, on day: PlanDay) throws {
+        guard canToggleRelease(id: id, on: day) else { throw Failure.unavailable }
         try editDay(id: id, on: day) { $0.toggleRelease() }
     }
 
