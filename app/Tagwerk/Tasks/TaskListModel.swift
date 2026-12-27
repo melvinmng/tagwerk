@@ -851,15 +851,14 @@ final class TaskListModel {
         }
     }
 
-    /// Applies an assignee change to a GitHub issue that is not in `items` (found by the online search). No version
-    /// check: the provider reads the issue fresh. The issue joins the list when it is listed afterwards (the user
-    /// took it over). `onHandedOver` is not called: an issue that was never in the lists has no blocks to plan away.
+    /// Only a takeover of an online result that now belongs in the list can add a row.
+    /// GitHub reads the latest issue. Jira also checks the version displayed for confirmation.
     @discardableResult
-    func assignUnlisted(_ change: AssigneeChange, to id: TaskID) async throws -> TaskItem {
+    func assignUnlisted(_ change: AssigneeChange, to id: TaskID, expectedVersion: String? = nil) async throws -> TaskItem {
         guard let provider = provider(for: id.source) else { throw TaskWriteError.accessDenied }
         var edit = TaskEdit()
         edit.assignees = .set(change)
-        let updated = try await provider.apply(edit, to: id, expectedVersion: nil)
+        let updated = try await provider.apply(edit, to: id, expectedVersion: expectedVersion)
         nextGeneration(for: id.source)
         if provider.isListed(updated), !updated.isCompleted {
             replace(updated)

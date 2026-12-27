@@ -190,6 +190,24 @@ struct TimelineCanvas: View {
                     .onTapGesture { selectedID = nil }
                     .gesture(HoldToMoveRecognizer(isEnabled: !isPreview && selectingIDs == nil && taskPreview == nil,
                                                   useCanvasCoordinates: true, onEvent: handleNewEvent))
+                if let hold = model.experiments.buffer(on: plan.day) {
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.accentColor.opacity(0.08))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        }
+                        .overlay(alignment: .leading) {
+                            Label("Intern frei gehalten", systemImage: "pause.circle")
+                                .font(.caption.weight(.medium)).padding(.horizontal, 6)
+                                .dynamicTypeSize(...DynamicTypeSize.large)
+                                .lineLimit(1)
+                        }
+                        .frame(width: width, height: height(hold.count))
+                        .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(hold.lowerBound, shown))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 if let line = snapLine {
                     snapIndicator(minutes: line, shown: shown, width: geometry.size.width)
                 }
@@ -322,7 +340,8 @@ struct TimelineCanvas: View {
         let wallHours = model.workHours(on: plan.day) ?? WorkHours(startMinutes: 540, endMinutes: 1080)
         let hoursStart = plan.day.elapsedMinutes(forWallMinutes: wallHours.startMinutes, calendar: model.calendar)
         let hoursEnd = plan.day.elapsedMinutes(forWallMinutes: wallHours.endMinutes, calendar: model.calendar)
-        let ranges = entries.map(baseRange) + blockSuggestions.map(Self.range) + extensionRanges + plan.travel.map(\.range)
+        var ranges = entries.map(baseRange) + blockSuggestions.map(Self.range) + extensionRanges + plan.travel.map(\.range)
+        if let hold = model.experiments.buffer(on: plan.day) { ranges.append(hold) }
         let lower = min(hoursStart, ranges.map(\.lowerBound).min() ?? hoursStart)
         let upper = max(hoursEnd, ranges.map(\.upperBound).max() ?? hoursEnd)
         return max(0, (lower / 60 - 1) * 60)..<min(dayLength, ((upper + 59) / 60 + 1) * 60)

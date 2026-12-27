@@ -34,12 +34,12 @@ struct DayWaitingPreview: View {
                 Label("Warte auf", systemImage: "hourglass").foregroundStyle(.orangeText)
                 ForEach(items) { item in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.title).bold()
+                        Text(verbatim: item.jiraKey.map { "\($0) · \(item.title)" } ?? item.title).bold()
                         if let due = item.due {
                             Text(deadline(due)).foregroundStyle(.orangeText)
                         }
                         if item.blockerLogins != nil {
-                            Text("Offene GitHub-Abhängigkeit")
+                            Text(verbatim: WaitingText.openDependency(for: item.id.source))
                             ForEach(item.openBlockerReferences ?? [], id: \.self) { reference in
                                 Text(verbatim: reference)
                             }
@@ -70,7 +70,8 @@ struct DayWaitingPreview: View {
 
     @ViewBuilder private var alternatives: some View {
         let eligible = Set(list.activeItems.filter { !$0.isCompleted && !list.waitsForDayPlan($0) }.map { $0.id.key })
-        let free = plan.capacity.remainingMinutes ?? plan.capacity.freeMinutes
+        let capacity = batch.origin == .rules ? environment.planning.localCapacity(plan) : plan.capacity
+        let free = capacity.remainingMinutes ?? capacity.freeMinutes
         let choices = batch.alternatives(on: plan.day, freeMinutes: free, eligible: eligible)
         if batch.origin == .rules && environment.dayPlanner.isOutdated(batch) {
             Text("Alternativen bitte neu berechnen.").foregroundStyle(.secondaryText)

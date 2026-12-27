@@ -11,6 +11,10 @@ struct JiraSettingsSection: View {
             if let provider = connection.provider {
                 LabeledContent("Angemeldet als") { Text(verbatim: provider.account.displayName) }
                 LabeledContent("Instanz") { Text(verbatim: provider.account.site.name) }
+                if let grant = provider.account.site.grant, !grant.write {
+                    Text("Jira ist nur zum Lesen verbunden. Du kannst Vorgänge auf diesem Gerät planen.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                }
                 NavigationLink {
                     JiraSelectionView(provider: provider)
                 } label: {
@@ -18,6 +22,9 @@ struct JiraSettingsSection: View {
                         if let ids = provider.selection { Text(verbatim: String(ids.count)) }
                         else { Text("Alle") }
                     }
+                }
+                if !environment.isGitHubActive {
+                    NavigationLink("Jira-Kontakte") { RemoteContactLinksPage() }
                 }
                 Button("Bei Jira abmelden", role: .destructive) { confirmingSignOut = true }
                     .confirmationDialog("Bei Jira abmelden?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
@@ -35,7 +42,7 @@ struct JiraSettingsSection: View {
         } header: {
             Text("Remote · Jira").foregroundStyle(.secondaryText)
         } footer: {
-            Text("Du siehst deine offenen Vorgänge aus Jira Cloud. Den Zugriff kannst du unter „Verbundene Apps“ bei Atlassian widerrufen.")
+            Text("Tagwerk speichert deine Jira-Anmeldung im Schlüsselbund dieses Geräts und erneuert sie automatisch. Bei Atlassian kannst du den Zugriff unter „Verbundene Apps“ widerrufen.")
                 .foregroundStyle(.secondaryText)
         }
     }
@@ -43,19 +50,29 @@ struct JiraSettingsSection: View {
 
 struct JiraLoginContent: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var showsService = false
 
     var body: some View {
         let connection = environment.jira
         if connection.working {
             ProgressView("Jira wird verbunden …")
         } else if connection.sites.isEmpty {
-            Button("Mit Jira anmelden") {
-                Task { await connection.start(in: environment.taskList) }
+            if let origin = connection.serviceOrigin {
+                Button("Mit Jira anmelden") {
+                    Task { await connection.start(in: environment.taskList) }
+                }
+                .accessibilityIdentifier("jira.signIn")
+                .disabled(connection.retryUnlock)
+                Text(verbatim: origin.host() ?? "").font(.footnote).foregroundStyle(.secondaryText)
             }
-            .accessibilityIdentifier("jira.signIn")
-            .disabled(!connection.isConfigured || connection.retryUnlock)
-            if !connection.isConfigured {
-                Text(JiraFailure.configuration.message).font(.footnote).foregroundStyle(.secondaryText)
+            Button { showsService = true } label: {
+                if connection.isConfigured { Text("Anmeldedienst ändern") }
+                else { Text("Jira-Anmeldung einrichten") }
+            }
+            .accessibilityIdentifier("jira.service")
+            .disabled(connection.retryUnlock)
+            .sheet(isPresented: $showsService) {
+                JiraServiceSetup(connection: connection)
             }
         } else {
             Text("Instanz wählen").font(.headline)
@@ -115,6 +132,9 @@ struct JiraSelectionView: View {
                             Text("Diese Auswahl ist für deine Jira-Instanz gerade nicht verfügbar.").foregroundStyle(.secondaryText)
                         } else if scopes.isEmpty {
                             Text("Keine Einträge").foregroundStyle(.secondaryText)
+                        } else if kind == .board && !provider.account.site.canReadBoardConfiguration {
+                            Text("Ohne Zugriff auf die Board-Konfiguration zeigt Tagwerk den Status der Vorgänge. Die Board-Schätzung fehlt.")
+                                .font(.footnote).foregroundStyle(.secondaryText)
                         }
                         ForEach(scopes) { entry in
                             Toggle(isOn: Binding(get: { selected.contains(entry.id) }, set: { include in

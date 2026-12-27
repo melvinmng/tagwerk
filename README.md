@@ -146,7 +146,9 @@ Ohne Einschränkung siehst du alle dir zugewiesenen offenen Jira-Vorgänge. Unte
 
 Die Fälligkeit ist ein Datum. Aufwand bezeichnet die ursprüngliche Zeitschätzung. Hat ein ausgewähltes Board ein eigenes numerisches Schätzfeld wie Story Points, zeigt Tagwerk es getrennt an und prüft vor Änderungen die Board-Konfiguration und die Schreibrechte für das Feld. Aus Punkten werden keine Stunden berechnet. Ein geplanter Arbeitstag und Kalenderblöcke bleiben in Tagwerk. Beim Abhaken verwendet Tagwerk einen eindeutigen zulässigen Übergang. Für mehrere mögliche Schritte öffnest du den Status im Editor. Bei fehlenden Rechten oder einem nicht unterstützten Formular führt der Link direkt zum Vorgang. Ein unklarer Speicherausgang muss vor einem erneuten Versuch in Jira geprüft werden.
 
-Jira Cloud benötigt eine für Tagwerk eingerichtete [OAuth-Anmeldung](services/jira-oauth/README.md). In die lokale Installationskonfiguration gehört ausschließlich die öffentliche Adresse `JIRA_OAUTH_ORIGIN=https://login.example.org` des eigenen Dienstes. Ohne diese Einstellung bleibt die Jira-Anmeldung deaktiviert. Verwende weder API-Token noch eine persönliche OAuth-Anwendung für die Installation. Abmelden entfernt den lokalen Jira-Zugang und Cache. Den Zugriff der Anwendung kannst du zusätzlich in den [verbundenen Apps bei Atlassian](https://id.atlassian.com/manage-profile/apps) widerrufen.
+Unter **Einstellungen → Remote · Jira** meldest du dich mit deinem persönlichen Atlassian-Konto an. Ist kein Dienst vorgegeben, öffne **Jira-Anmeldung einrichten**. Gib die HTTPS-Adresse des [Anmeldedienstes](services/jira-oauth/README.md) deiner Organisation ein, prüfe die Rechte und bestätige den Betreiber. Dort kannst du auch eine ZIP-Vorlage mit Anleitung für den Betrieb des Dienstes teilen. Auf dem iPhone gehören weder ein Client-Secret noch ein persönlicher API-Token in dieses Formular. Der iOS-Schlüsselbund bewahrt den Anmeldedienst und die Sitzung auf diesem Gerät auf. Tagwerk erneuert sie automatisch, solange Atlassian den Zugriff erlaubt. Abmelden entfernt den lokalen Jira-Zugang und Cache. Den Zugriff kannst du zusätzlich in den [verbundenen Apps bei Atlassian](https://id.atlassian.com/manage-profile/apps) widerrufen.
+
+Unter **Remote-Kontakte** kannst du ein GitHub-Konto und ein oder mehrere Jira-Konten ausdrücklich derselben Person zuordnen. Bei nur einem verbundenen Dienst findest du die Funktion unter **GitHub-Kontakte** oder **Jira-Kontakte**. Ein gemeinsamer Anzeigename löst keine Zuordnung aus. Im Bereich **Warte auf** kannst du unabhängig von beiden Diensten eigene Vermerke und Nachfassdaten setzen. Bei einer offenen Abhängigkeit bleibt die Aufgabe manuell planbar. Tagwerk lässt sie beim automatischen Planen aus und zeigt sie am Nachfassdatum oben an.
 
 ## Projektfortschritt und Board
 
@@ -165,6 +167,18 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - **Termine** aller beschreibbaren Kalender lassen sich in Tagwerk anlegen, ändern und löschen. **Frei** markiert Termine nur in Tagwerk, sie belegen dann keine Zeit.
 - **Gleiche Termine** in mehreren Kalendern fasst Tagwerk nur nach deiner Zustimmung zusammen. **Einstellungen → Planen → Kalender-Diagnose** zeigt je Kalender, welche Termine gelesen und gezeigt werden.
 - **Wichtige Deadlines:** P1-Aufgaben, GitHub-Epics (Label `epic`) und Termine aus Deadline-Kalendern.
+
+## Persönliche Experimente
+
+Unter **Erfassen → Wochenrückblick → Experiment anlegen** kannst du eine Frage zum Vorlesungspuffer, zur Lernzeit oder zur Länge eines Fokusblocks wählen oder eine eigene Frage formulieren. Lege zwei Varianten, die Abendfrage und eine Skala von 1 bis 5 fest. Ein höherer Wert sollte für dich besser sein. Es kann jeweils ein Experiment laufen.
+
+Wähle für vier oder sechs Wochen einen oder zwei Wochentage, an denen beide Varianten möglich sind. Je zwei aufeinanderfolgende gleiche Wochentage bilden ein Paar. Tagwerk lost vorab pro Paar aus, ob A oder B zuerst kommt. Die Tagesansicht zeigt die jeweilige Variante.
+
+Beim **Vorlesungspuffer** hält „Tag planen“ nach deiner einmaligen Bestätigung an A-Tagen 30 Minuten ab der eingestellten Uhrzeit intern frei. Der übliche Terminabstand zählt mit. Tagwerk legt dafür keinen Termin an und verschiebt keine bestehenden Einträge. „Heute freigeben“ hebt die Freihaltung für diesen Tag auf. Die Zuordnung zu A bleibt bestehen. An B-Tagen gilt die normale Planung. Eine spontane Pause ist immer möglich. Die übrigen Vorlagen geben Hinweise und starten keinen Timer.
+
+Im **Tagesabschluss** kannst du eine Bewertung, den tatsächlichen Ablauf und eine Besonderheit eintragen. Du kannst einen Tag auch auslassen oder einen ausgefallenen Anlass kennzeichnen. Im Wochenrückblick siehst du die Werte über den gesamten Versuch und kannst sie korrigieren. Nur vollständige Paare zählen. „Ohne Besonderheiten“ blendet Paare mit mindestens einem markierten Tag für den Vergleich aus. Kleine Fallzahlen, Erwartungen und fehlende Antworten begrenzen die Aussagekraft. Die Beobachtung belegt keine Ursache.
+
+Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
 
 ## Aus anderen Apps teilen
 

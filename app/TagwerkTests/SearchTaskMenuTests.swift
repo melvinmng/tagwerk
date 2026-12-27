@@ -24,6 +24,27 @@ struct SearchTaskMenuTests {
         #expect(entries(issue()).contains(.openOnGitHub))
     }
 
+    @Test func remoteMenusSharePlanningFocusAndWaitingButUseTheRightLinkAndPermissions() {
+        var jira = makeTask("Login", source: .jira)
+        jira.url = URL(string: "https://team.example.invalid/browse/APP-1")
+        for offline in [false, true] {
+            for planned in [false, true] {
+                for state: WaitingState in [.none, .dormant, .followUpDue] {
+                    let git = SearchTaskMenu.entries(for: issue(), isPlanned: planned, isOffline: offline, waitingState: state)
+                    let actual = SearchTaskMenu.entries(for: jira, isPlanned: planned, isOffline: offline, waitingState: state)
+                    let expected: [SearchTaskMenu.Entry] = git.map { $0 == .openOnGitHub ? .openInJira : $0 }
+                    #expect(actual == expected)
+                    #expect(actual.contains(.complete) == !offline)
+                    #expect(actual.contains(.startFocus) && actual.contains(.planTomorrow))
+                    #expect(actual.contains(state == .none ? .waitFor : .editWaiting))
+                }
+            }
+        }
+        jira.canToggleCompletion = false
+        #expect(!entries(jira).contains(.complete))
+        #expect(entries(issue()).contains(.complete))
+    }
+
     @Test func entries_issueWithoutURL_hasNoGitHubEntry() {
         #expect(!entries(issue(url: nil)).contains(.openOnGitHub))
     }

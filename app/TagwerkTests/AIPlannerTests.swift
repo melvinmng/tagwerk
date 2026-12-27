@@ -415,6 +415,24 @@ struct AIPlannerTests {
         #expect(calendarStore.storedEvents.count == 1)
     }
 
+    @Test func accept_jiraCreatesTheLinkedBlockWithoutChangingEitherRemoteEstimate() async throws {
+        var item = makeTask("cloud:42", source: .jira, due: DueDate(year: 2026, month: 11, day: 18))
+        item.title = "Login"
+        item.url = URL(string: "https://team.example.invalid/browse/APP-42")
+        let jira = FakeTaskProvider(source: .jira, tasks: [item])
+        await taskList.register(jira, reloadOnlySource: true)
+        responder.enqueue(Self.dayAnswer(Self.block(item.id.key, "14:00"), estimates: #"{"taskId":"jira:cloud:42","minutes":60}"#))
+        let (planner, planning) = await make()
+        await planner.plan(scope: .day, anchor: today)
+        let suggestion = try #require(planning.days.first?.suggestions.first { $0.taskKey == item.id.key })
+        await planner.accept(suggestion)
+        #expect(jira.appliedEdits.isEmpty && github.appliedEdits.isEmpty)
+        let event = try #require(calendarStore.storedEvents.first)
+        #expect(event.title == "APP-42 Login")
+        let link = try #require(event.url)
+        #expect(TaskLinkURL.parse(link) == item.id)
+    }
+
     @Test func accept_staleSuggestion_overNewEvent_rejected() async throws {
         responder.enqueue(Self.dayAnswer(Self.block("local:Fahrrad", "14:00")))
         let (planner, planning) = await make()

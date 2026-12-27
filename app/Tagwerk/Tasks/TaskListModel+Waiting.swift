@@ -40,11 +40,15 @@ extension TaskListModel {
         return ids
     }
 
-    /// The badge of a task row; `nil` without a mark.
-    func waitingBadge(for item: TaskItem, locale: Locale = .current) -> WaitingBadge? {
+    /// Resolve people for the current screen without saving Jira display names in the waiting store.
+    func waitingDisplayInfo(for item: TaskItem) -> WaitingInfo? {
         var info = waitingMarks[item.id.key]
         if info?.isGitHubFollowUp == true { info?.personName = blockerPeople(for: item) }
-        let manual = WaitingText.badge(info: info, state: waitingState(of: item), due: item.due, today: waitingToday,
+        return info
+    }
+
+    func waitingBadge(for item: TaskItem, locale: Locale = .current) -> WaitingBadge? {
+        let manual = WaitingText.badge(info: waitingDisplayInfo(for: item), state: waitingState(of: item), due: item.due, today: waitingToday,
                           calendar: calendar, locale: locale)
         guard item.id.source.isRemote, !item.isCompleted else { return manual }
         guard item.blockerLogins != nil || item.hasBlockedProjectStatus else { return manual }
@@ -58,13 +62,30 @@ extension TaskListModel {
     }
 
     func blockerPeople(for item: TaskItem) -> String {
+        var contacts = Set<String>()
         if item.id.source == .jira {
             let names = item.blockerLogins ?? []
-            return (names.isEmpty ? item.openBlockerReferences ?? [] : names).joined(separator: ", ")
+            let references = item.openBlockerReferences ?? []
+            if names.isEmpty { return references.joined(separator: ", ") }
+            var accounts = Set<String>()
+            let labels = names.enumerated().compactMap { index, name -> (Int, String)? in
+                if item.blockerContactKeys.indices.contains(index), let key = item.blockerContactKeys[index] {
+                    guard accounts.insert(key).inserted else { return nil }
+                    if let contact = blockerContact(key) {
+                        guard contacts.insert(contact.id).inserted else { return nil }
+                        return (index, contact.name)
+                    }
+                }
+                return (index, name)
+            }
+            let counts = Dictionary(grouping: labels, by: { $0.1.lowercased() })
+            return labels.map { index, name in
+                guard counts[name.lowercased()]?.count != 1, references.indices.contains(index) else { return name }
+                return "\(name) (\(references[index]))"
+            }.joined(separator: ", ")
         }
-        var contacts = Set<String>()
         return (item.blockerLogins ?? []).compactMap { login -> String? in
-            guard let contact = blockerContact(login) else { return "@" + login }
+            guard let contact = blockerContact(login.lowercased()) else { return "@" + login }
             return contacts.insert(contact.id).inserted ? contact.name : nil
         }.joined(separator: ", ")
     }
@@ -81,7 +102,7 @@ private extension PlanDay {
 
 extension TaskItem {
     var hasBlockedProjectStatus: Bool {
-        id.source == .github && statuses.contains { status in
+        id.source.isRemote && statuses.contains { status in
             ["blocked", "blockiert"].contains(status.current?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "")
         }
     }
