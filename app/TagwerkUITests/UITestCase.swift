@@ -444,6 +444,18 @@ class UITestCase: XCTestCase {
 // MARK: Screens shared by several tests
 
 extension UITestCase {
+    /// EventKit can present an empty sheet before its date and time controls load.
+    /// The controls took over 13 seconds on CI. Wait for the actual time button.
+    @discardableResult
+    func systemEventTimeButton(in row: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let controls = app.buttons.matching(identifier: row)
+        let time = controls.element(boundBy: 1)
+        XCTAssertTrue(time.waitForExistence(timeout: 30), "EventKit did not load \(row)", file: file, line: line)
+        XCTAssertTrue(controls.element(boundBy: 0).isHittable, file: file, line: line)
+        XCTAssertTrue(time.isHittable, file: file, line: line)
+        return time
+    }
+
     /// The button with a label that starts with `prefix` and can be hit now; the page of "Erfassen" scrolls until it is there:
     /// up while the row is below the screen, then down when a drag moved it past the top (a row above the screen may not be in the
     /// tree any more, so scrolling in one direction only would never find the row again). The drags have a fixed length and no

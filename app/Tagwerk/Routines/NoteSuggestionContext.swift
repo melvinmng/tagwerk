@@ -77,6 +77,29 @@ struct NoteSuggestionContext: Equatable {
     }
 }
 
+/// A local prefill only. Account, destination, type and assignee are chosen in the normal creation form.
+struct JiraNoteDraft: Identifiable, Equatable {
+    static let tool = "draft_jira_issue"
+    let id: String
+    let title: String
+    let notes: String?
+    let due: DueDate?
+
+    init?(_ call: ToolCall) {
+        guard call.name == Self.tool, let arguments = ProposalArguments.decode(call.arguments),
+              Set(arguments.keys).isSubset(of: ["title", "notes", "due"]),
+              let title = arguments["title"] as? String, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              arguments["notes"] == nil || arguments["notes"] is NSNull || arguments["notes"] is String else { return nil }
+        id = call.id
+        self.title = title
+        notes = arguments["notes"] as? String
+        if let value = arguments["due"], !(value is NSNull) {
+            guard let text = value as? String, let day = JiraRecord.day(text) else { return nil }
+            due = day
+        } else { due = nil }
+    }
+}
+
 /// Which function calls of the answer may become cards (design §9.3).
 @MainActor
 enum NoteSuggestionRules {
@@ -87,13 +110,15 @@ enum NoteSuggestionRules {
     /// outside the context are dropped silently. `update_event` is limited to Tagwerk's time blocks. `create_task` for
     /// GitHub is kept only with `gitHub` (signed in and a catalog stored): the target of such an issue is resolved on the
     /// device by `issueDraft`, never taken from the model.
-    static func accepted(_ calls: [ToolCall], context: NoteSuggestionContext, gitHub: Bool = false) -> [ToolCall] {
+    static func accepted(_ calls: [ToolCall], context: NoteSuggestionContext, gitHub: Bool = false, jira: Bool = false) -> [ToolCall] {
         let valid = calls.filter { call in
+            if call.name == JiraNoteDraft.tool { return jira && JiraNoteDraft(call) != nil }
             guard allowedTools.contains(call.name),
                   let arguments = try? JSONSerialization.jsonObject(with: call.arguments) as? [String: Any] else { return false }
             switch call.name {
             case "create_task":
-                return gitHub || (arguments["source"] as? String) != "github"
+                let source = arguments["source"] as? String
+                return source != "jira" && (gitHub || source != "github")
             case "update_event":
                 return (arguments["event_id"] as? String).map(context.blockEventIDs.contains) ?? false
             default:
@@ -158,8 +183,8 @@ enum NoteSuggestionRules {
     /// The function definitions of the request. With GitHub, `create_task` is described for what happens here: the model
     /// names a GitHub issue and, at most, the repository from the note; the target is resolved on the device and the
     /// list functions of the chat are not offered.
-    static func definitions(from all: [ToolDefinition], gitHub: Bool) -> [ToolDefinition] {
-        all.filter { allowedTools.contains($0.name) }.map { definition in
+    static func definitions(from all: [ToolDefinition], gitHub: Bool, jira: Bool = false) -> [ToolDefinition] {
+        var definitions = all.filter { allowedTools.contains($0.name) }.map { definition in
             guard gitHub, definition.name == "create_task",
                   var schema = try? JSONSerialization.jsonObject(with: definition.parameters) as? [String: Any],
                   var properties = schema["properties"] as? [String: Any] else { return definition }
@@ -179,5 +204,12 @@ enum NoteSuggestionRules {
             updated.parameters = (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])) ?? definition.parameters
             return updated
         }
+        if jira {
+            definitions.append(AppTools.tool(JiraNoteDraft.tool, "Prepare a Jira issue draft only when explicitly requested. The user chooses all project fields on this device.", [
+                "title": AppTools.string(), "notes": AppTools.string(nullable: true),
+                "due": AppTools.string("YYYY-MM-DD", nullable: true)
+            ]))
+        }
+        return definitions
     }
 }

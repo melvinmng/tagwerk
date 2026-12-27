@@ -92,6 +92,7 @@ enum JiraFailure: Error, Equatable, Sendable {
 struct JiraReply: Sendable {
     let status: Int
     let data: Data
+    var location: URL? = nil
 
     func checked() async throws -> JiraJSON {
         switch status {
@@ -137,7 +138,8 @@ final class JiraHTTPS: NSObject, JiraTransport, URLSessionTaskDelegate {
         do {
             let (body, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw JiraFailure.invalidResponse }
-            return JiraReply(status: http.statusCode, data: body)
+            let location = http.statusCode == 302 ? http.value(forHTTPHeaderField: "Location").flatMap { URL(string: $0) } : nil
+            return JiraReply(status: http.statusCode, data: body, location: location)
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {

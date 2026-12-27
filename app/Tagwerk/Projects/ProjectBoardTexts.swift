@@ -8,6 +8,9 @@ enum ProjectBoardTexts {
 
     /// The row on the project page and the title of the board page.
     static var title: String { String(localized: "Board") }
+    static func openTitle(for source: TaskSource) -> String {
+        source == .jira ? String(localized: "In Jira öffnen") : String(localized: "Auf GitHub öffnen")
+    }
     /// The picker that replaces the column bar at accessibility text sizes.
     static var columnPickerTitle: String { String(localized: "Spalte") }
     static var moveMenuTitle: String { String(localized: "Verschieben nach") }

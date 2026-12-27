@@ -255,8 +255,8 @@ enum SettingsSearchIndex {
         .init("waiting.defaultFollowUp", "Nachfassen vorausgewählt", anchor: .waitingFollowUp,
               keywords: "Warte auf, Wiedervorlage, Nachfassdatum, Vorauswahl, Morgen, Woche"),
         .init("access.permissions", "Zugriff", anchor: .access, keywords: "Health, Kalender, Erinnerungen, Benachrichtigungen, Berechtigungen, Erlauben"),
-        .init("jira.account", "Jira", anchor: .jira, keywords: "Remote, Anmelden, Abmelden, Konto, Projekte, Boards, Filter"),
-        .init("github.account", "GitHub", anchor: .github, keywords: "Anmelden, Abmelden, Konto, Issues, Login"),
+        .init("jira.account", "Jira", anchor: .jira, keywords: "Remote, Anmelden, Abmelden, Konto, Projekte, Boards, Filter, Kontakte, Warte auf"),
+        .init("github.account", "GitHub", anchor: .github, keywords: "Remote, Anmelden, Abmelden, Konto, Issues, Login, Kontakte, Warte auf"),
         .init("setup.restart", "Einrichtung erneut starten", anchor: .setup, keywords: "Einrichtung, Willkommen, Neu starten"),
         // Einkaufsliste
         .init("shopping.categories", "Kategorien verwalten", on: .shopping, keywords: "Sortierung, Einkauf"),

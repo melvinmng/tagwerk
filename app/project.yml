@@ -37,7 +37,11 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Tagwerk
+      - path: Tagwerk
+        excludes:
+          - Jira/Tagwerk-Jira.zip
+      - path: Tagwerk/Jira/Tagwerk-Jira.zip
+        buildPhase: resources
       - Design/Colors.xcassets
       # The simulator can exercise the extension's real form without reading an extension context.
       - path: TagwerkShare/ShareView.swift

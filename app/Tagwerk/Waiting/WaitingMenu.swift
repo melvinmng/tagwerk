@@ -70,7 +70,7 @@ struct WaitingMenuSection: View {
         let entries = WaitingMenu.entries(state: state, isRecurring: waiting.isRecurring(item), isCompleted: item.isCompleted)
         if !entries.isEmpty {
             Section("Warte auf · nur in Tagwerk") {
-                if let info = taskList.waitingMarks[item.id.key] {
+                if let info = taskList.waitingDisplayInfo(for: item) {
                     Text(summary(of: info, today: taskList.waitingToday))
                     if !info.note.isEmpty { Text(info.note) }
                 }

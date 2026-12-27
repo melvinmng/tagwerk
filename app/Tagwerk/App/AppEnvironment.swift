@@ -469,8 +469,8 @@ final class AppEnvironment {
         if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubWaiting") {
             settings.gitHubContactLinks["alex"] = .addressBook(identifier: "demo-alex", name: "Alex Weber")
         }
-        taskList.blockerContact = { [settings, friendsStore] login in
-            settings.gitHubContactLinks[login.lowercased()]?.resolve(in: friendsStore)
+        taskList.blockerContact = { [settings, friendsStore] key in
+            settings.remoteContactLinks[key]?.resolve(in: friendsStore)
         }
         let friends = FriendsModel(store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
                                    showNotice: { [undo = self.undo] in undo.show($0) }, settings: settings,
@@ -650,12 +650,14 @@ final class AppEnvironment {
         // mark of a reopened task is back before the plan reads again.
         WaitingWiring.connect(store: waitingStore, taskList: taskList, defaultDays: { [settings] in settings.waitingDefaultDays })
         taskList.onIssueAccessLost = { [weak self] id in
+            if id.source == .jira { self?.assistant.tools.clearJiraResults() }
             projectProgress.removeInaccessibleIssue(id)
             self?.notifications.scheduleSoon()
         }
         // Each service forgets only its own cached data after an expired or revoked sign-in.
         taskList.onSignedOut = { [weak self] source in
             if source == .jira {
+                self?.assistant.tools.clearJiraResults()
                 jira.disconnect(expired: true)
                 projectProgress.clearJira()
                 Task { await self?.notifications.removeNotifications(of: .jira) }
@@ -835,6 +837,7 @@ final class AppEnvironment {
 
     func deactivateJira() async {
         guard jira.disconnect() else { return }
+        assistant.tools.clearJiraResults()
         projectProgress.clearJira()
         await taskList.unregister(.jira)
         await notifications.removeNotifications(of: .jira)

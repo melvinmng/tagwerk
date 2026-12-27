@@ -5,6 +5,7 @@ import TagwerkCore
 /// in front of the value of a single-select field; the text keeps its own tone.
 struct ProjectBoardCard: View {
     let fact: ProjectItemFact
+    let source: TaskSource
     let layout: ProjectBoardLayout
     /// The name of the column the card is in, for the VoiceOver label.
     let column: String
@@ -62,7 +63,7 @@ struct ProjectBoardCard: View {
                         Button(ProjectBoardTexts.moveAction(to: entry.title)) { onMove(entry.key) }
                     }
                 }
-                if let url = fact.url { Button("Auf GitHub öffnen") { openURL(url) } }
+                if let url = fact.url { Button(ProjectBoardTexts.openTitle(for: source)) { openURL(url) } }
             }
             .contentShape(Rectangle())
             .onTapGesture { onOpen?() }
@@ -101,7 +102,7 @@ struct ProjectBoardCard: View {
             }
         }
         if let url = fact.url {
-            Button { openURL(url) } label: { Label("Auf GitHub öffnen", systemImage: "arrow.up.right.square") }
+            Button { openURL(url) } label: { Label(ProjectBoardTexts.openTitle(for: source), systemImage: "arrow.up.right.square") }
         }
     }
 

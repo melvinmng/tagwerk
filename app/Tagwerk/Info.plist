@@ -8,6 +8,8 @@
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Tagwerk</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -23,8 +25,6 @@
 			</array>
 		</dict>
 	</array>
-	<key>CFBundleDisplayName</key>
-	<string>Tagwerk</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -52,6 +52,8 @@
 	<string>1</string>
 	<key>GitHubClientID</key>
 	<string>$(GITHUB_CLIENT_ID)</string>
+	<key>JiraOAuthOrigin</key>
+	<string>$(JIRA_OAUTH_ORIGIN)</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSAlarmKitUsageDescription</key>

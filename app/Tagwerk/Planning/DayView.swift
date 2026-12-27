@@ -516,7 +516,7 @@ struct TaskSections: View {
 
     /// The waiting badge of a task that stays on the page although it waits: "wartet auf …", or the follow-up line when that is due.
     private func waitingNote(for task: TaskItem) -> String? {
-        DayWaitingText.rowNote(state: model.taskList.waitingState(of: task), info: model.taskList.waitingMarks[task.id.key],
+        DayWaitingText.rowNote(state: model.taskList.waitingState(of: task), info: model.taskList.waitingDisplayInfo(for: task),
                                today: model.today, calendar: model.calendar)
     }
 

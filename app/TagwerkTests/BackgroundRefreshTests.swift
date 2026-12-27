@@ -64,6 +64,31 @@ struct BackgroundRefreshTests {
         #expect(local.openTasksCalls == 1)
     }
 
+    @Test func remoteNotificationsStaySeparateDuringRefreshAndSignOut() async {
+        let day = DueDate(year: 2026, month: 11, day: 20)
+        let jira = FakeTaskProvider(source: .jira, tasks: [makeTask("same:42", source: .jira, due: day)])
+        github.tasks = [makeTask("same:42", source: .github, due: day)]
+        let list = TaskListModel(providers: [github, jira])
+        let notifications = scheduler(list)
+        let refresh = BackgroundRefresh(prepare: { false }, reload: { await list.reload() },
+                                        reschedule: { await notifications.reschedule() }, submit: { _ in },
+                                        now: { testNow() })
+        await refresh.run()
+        #expect(github.openTasksCalls == 1 && jira.openTasksCalls == 1)
+        let githubID = "tagwerk.task.github:same:42#0"
+        let jiraID = "tagwerk.task.jira:same:42#0"
+        #expect(Set(center.pendingIDs) == [githubID, jiraID])
+        await list.unregister(.github)
+        await notifications.removeNotifications(of: .github)
+        await refresh.run()
+        #expect(center.pendingIDs == [jiraID])
+        await list.register(github, reloadOnlySource: true)
+        await notifications.reschedule()
+        await list.unregister(.jira)
+        await notifications.removeNotifications(of: .jira)
+        #expect(center.pendingIDs == [githubID])
+    }
+
     @Test func run_withoutGitHubProvider_keepsGitHubNotifications() async {
         center.seed("tagwerk.task.github:Issue", fireDate: testNow().addingTimeInterval(86_400))
         let list = TaskListModel(providers: [local])

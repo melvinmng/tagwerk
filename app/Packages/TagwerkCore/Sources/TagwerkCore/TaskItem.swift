@@ -112,6 +112,8 @@ public struct TaskItem: Identifiable, Sendable, Hashable {
     public var statuses: [SubContainerStatus]
     /// Direct open dependencies only. An empty list means no visible assignee.
     public var blockerLogins: [String]?
+    /// Opaque local lookup keys aligned with the visible blockers. Never use these for a remote assignment.
+    public var blockerContactKeys: [String?] = []
     public var openBlockerReferences: [String]?
     /// A native priority can carry more information than the five planning ranks.
     public var priorityID: String?
