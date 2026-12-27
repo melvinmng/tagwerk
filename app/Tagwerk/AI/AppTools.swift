@@ -15,6 +15,8 @@ final class AppTools: ToolHandler {
                                          "list_github_targets", "list_assignees", "list_shopping", "search", "read_note",
                                          "list_jira_targets", "search_jira", "read_jira_comments", "read_jira_related", "list_jira_assignees"]
     var jiraCandidates: [String: JiraCandidate] = [:]
+    var jiraSearchHits: [String: JiraSearchHit] = [:]
+    var jiraSearchID = UUID()
     static let maxListedTasks = 60
     static let maxSearchResults = 20
     /// The longest period one search may cover (a single EventKit request reads at most four years).
@@ -67,7 +69,11 @@ final class AppTools: ToolHandler {
     var definitions: [ToolDefinition] {
         var result = Self.allDefinitions
         if gitHub() != nil { result += Self.gitHubDefinitions }
-        if jira != nil { result += Self.jiraDefinitions }
+        if let jira {
+            result += Self.jiraDefinitions.filter {
+                jira.account.site.canWrite || (Self.readTools.contains($0.name) && $0.name != "list_jira_assignees")
+            }
+        }
         if offersNotes { result += Self.noteDefinitions }
         return result
     }

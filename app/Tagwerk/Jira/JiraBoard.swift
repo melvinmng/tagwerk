@@ -91,6 +91,7 @@ enum JiraBoard {
             labels: record.labels, milestone: record.milestone, issueType: record.type, subIssues: record.children)
         fact.sourceVersion = record.version
         fact.allowedColumnIDs = Set(columns.compactMap { column in
+            guard site.canWrite, record.permissions?.contains("TRANSITION_ISSUES") != false else { return nil }
             let matches = record.transitions.filter { column.statuses.contains($0.target) }
             return matches.count == 1 && matches.first?.needsForm == false ? column.id : nil
         })
@@ -152,7 +153,7 @@ extension JiraTaskProvider {
             throw JiraFailure.noTransition
         }
         let id = TaskID(source: .jira, rawValue: move.fact.id)
-        let current = try await fresh(id)
+        let current = try await fresh(id, resolvingBlockers: false)
         guard current.version == move.fact.sourceVersion else { throw JiraFailure.changed }
         let statuses = Set(option.split(separator: ",").map(String.init))
         let step = try JiraTransition.unique(current.transitions.filter { statuses.contains($0.target) })

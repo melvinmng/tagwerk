@@ -154,6 +154,7 @@ struct JiraRecord: Codable, Sendable {
     let parentKey: String?
     let blockers: [String]
     var blockerNames: [String]
+    var blockerContactKeys: [String?]?
     let blocking: Int
     let children: ProjectSubIssueProgress?
     let milestone: String?
@@ -170,7 +171,11 @@ struct JiraRecord: Codable, Sendable {
         key.range(of: #"^[A-Za-z][A-Za-z0-9_]*-[0-9]+$"#, options: .regularExpression) != nil
     }
 
-    init(_ issue: JiraJSON, site: JiraSite, boardFields: [JiraChoice] = []) throws {
+    static func blockingLinks(in issue: JiraJSON) -> [JiraJSON] {
+        (issue["fields"]["issuelinks"].values ?? []).filter { $0["type"]["name"].text?.lowercased() == "blocks" }
+    }
+
+    init(_ issue: JiraJSON, site: JiraSite, boardFields: [JiraChoice] = [], blockerDetails: [String: JiraJSON] = [:]) throws {
         let data = issue["fields"]
         guard let id = issue["id"].numericID, let key = issue["key"].text,
               Self.validKey(key),
@@ -208,10 +213,26 @@ struct JiraRecord: Codable, Sendable {
                               due: Self.day(parentData["fields"]["duedate"].text),
                               isEpic: Self.epicType(parentData["fields"]["issuetype"]))
         }
-        let links = (data["issuelinks"].values ?? []).filter { $0["type"]["name"].text?.lowercased() == "blocks" }
-        let open = links.map { $0["inwardIssue"] }.filter(Self.isOpen)
-        blockers = open.compactMap { $0["key"].text }
-        blockerNames = open.compactMap { $0["fields"]["assignee"]["displayName"].text }
+        let links = Self.blockingLinks(in: issue)
+        var seen = Set<String>()
+        var keys: [String] = []
+        var people: [String] = []
+        var contactKeys: [String?] = []
+        for link in links {
+            let stub = link["inwardIssue"]
+            let detail = stub["id"].numericID.flatMap { blockerDetails[$0] }
+            let blocker = detail.flatMap { $0["fields"]["status"]["statusCategory"]["key"].text == nil ? nil : $0 } ?? stub
+            guard Self.isOpen(blocker), let key = blocker["key"].text ?? stub["key"].text,
+                  Self.validKey(key), seen.insert(key).inserted else { continue }
+            keys.append(key)
+            let name = blocker["fields"]["assignee"]["displayName"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
+            people.append(name.flatMap { $0.isEmpty ? nil : $0 } ?? key)
+            let account = blocker["fields"]["assignee"]["accountId"].text
+            contactKeys.append(account.flatMap { RemoteContactAccount.jiraKey(cloud: site.id, accountID: $0) })
+        }
+        blockers = keys
+        blockerNames = people
+        blockerContactKeys = contactKeys
         blocking = links.map { $0["outwardIssue"] }.filter(Self.isOpen).count
         let subtasks = data["subtasks"].values ?? []
         children = subtasks.isEmpty ? nil : ProjectSubIssueProgress(total: subtasks.count, completed: subtasks.filter {
@@ -233,7 +254,8 @@ struct JiraRecord: Codable, Sendable {
             guard value != nil || editable else { return nil }
             return BoardEstimate(id: field.id, name: field.name, value: value, isWritable: editable)
         }
-        transitions = JiraTransition.available(issue["transitions"].values ?? [], expanded: false)
+        transitions = site.canWrite ? JiraTransition.available(issue["transitions"].values ?? [], expanded: false) : []
+        if !site.canWrite { permissions = [] }
     }
 
     private static func isOpen(_ issue: JiraJSON) -> Bool {
@@ -274,14 +296,14 @@ struct JiraRecord: Codable, Sendable {
     func item(site: JiraSite, priorities: [JiraChoice]) -> TaskItem {
         let mapping: [String: TaskField] = ["summary": .title, "description": .notes, "duedate": .due, "priority": .priority,
                                             "assignee": .assignees, "labels": .labels, "timetracking": .estimate, "parent": .parent]
-        var editable = Set(fields.writable.compactMap { mapping[$0] })
+        var editable: Set<TaskField> = site.canWrite ? Set(fields.writable.compactMap { mapping[$0] }) : []
         if let permissions {
             if !permissions.contains("EDIT_ISSUES") { editable.removeAll() }
             if !permissions.contains("SCHEDULE_ISSUES") { editable.remove(.due) }
             if !permissions.contains("ASSIGN_ISSUES") { editable.remove(.assignees) }
         }
         if richText { editable.remove(.notes) }
-        let options = transitions.filter { !$0.needsForm }.map(\.label)
+        let options = site.canWrite ? transitions.filter { !$0.needsForm }.map(\.label) : []
         if !options.isEmpty, permissions?.contains("TRANSITION_ISSUES") != false { editable.insert(.status) }
         let statusRow = SubContainerStatus(subContainerID: project.id, subContainerName: project.title, current: status,
                                            options: options, isWritable: editable.contains(.status))
@@ -295,9 +317,10 @@ struct JiraRecord: Codable, Sendable {
             subContainers: targets, labels: labels, epic: parent, isEpic: isEpic, assignees: assignee.map { [$0.id] } ?? [],
             statuses: [statusRow], blockerLogins: blockers.isEmpty ? nil : blockerNames,
             openBlockerReferences: blockers.isEmpty ? nil : blockers)
+        task.blockerContactKeys = blockerContactKeys ?? []
         task.boardEstimates = boardEstimates.map { estimate in
             var value = estimate
-            value.isWritable = estimate.isWritable && permissions?.contains("EDIT_ISSUES") != false
+            value.isWritable = site.canWrite && estimate.isWritable && permissions?.contains("EDIT_ISSUES") != false
             return value
         }
         task.priorityID = priority?.id

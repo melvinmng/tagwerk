@@ -6,6 +6,8 @@ import XCTest
 final class WaitingManageUITests: WaitingUITestCase {
     /// The hint row of a handed-over issue only shows while the in-memory GitHub source is registered.
     override var waitingArguments: [String] {
+        if name.contains("JiraDependency") { return ["-TagwerkUITestJiraTasks", "-TagwerkUITestJiraWaiting"] }
+        if name.contains("JiraManual") { return ["-TagwerkUITestJiraTasks"] }
         if name.contains("GitHubContact") { return ["-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting"] }
         return super.waitingArguments + (name.contains("HandedOver") ? ["-TagwerkUITestGitHubTasks"] : [])
     }
@@ -25,6 +27,53 @@ final class WaitingManageUITests: WaitingUITestCase {
         scrollClearOfTabBar(row(title)).tap()
         XCTAssertTrue(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.waitForExistence(timeout: Self.timeout),
                       "The editor of \(title) did not open")
+    }
+
+    func testJiraDependencyShowsThePersonAndRetainsALocalFollowUp() throws {
+        openTasks()
+        selectSegment("Remote")
+        let title = "Beispielvorgang"
+        _ = scrollClearOfTabBar(row(title))
+        XCTAssertTrue(label(of: title).contains("APP-42"))
+        XCTAssertTrue(label(of: title).contains("Kim Berger"), label(of: title))
+        XCTAssertFalse(label(of: title).contains("@Kim"))
+        openEditor(of: title)
+        let person = app.staticTexts[AccessibilityID.Waiting.sheetPerson].firstMatch
+        scrollTo(person)
+        XCTAssertEqual(person.label, "Kim Berger")
+        XCTAssertFalse(app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch.exists)
+        let week = app.buttons[AccessibilityID.Waiting.followUpChoice("7")].firstMatch
+        scrollTo(week)
+        week.tap()
+        XCTAssertTrue(week.isSelected)
+        try Self.exportLayout(app, screen: "Remote › Jira › Warte auf")
+        tapButton("Sichern")
+        waitUntilGone(week)
+        openEditor(of: title)
+        scrollTo(week)
+        XCTAssertTrue(week.isSelected)
+    }
+
+    func testJiraManualWaitingMarkMovesToWaitingAndCanReturnToTheList() {
+        openTasks()
+        selectSegment("Remote")
+        let title = "Beispielvorgang"
+        scrollClearOfTabBar(row(title)).press(forDuration: 1.0)
+        menuButton("Warte auf …").tap()
+        let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
+        XCTAssertTrue(person.waitForExistence(timeout: Self.timeout))
+        person.tap()
+        person.typeText("Sam")
+        tapButton(AccessibilityID.Waiting.sheetSave)
+        waitUntilGone(person)
+        expandWaiting()
+        _ = scrollClearOfTabBar(row(title))
+        XCTAssertTrue(label(of: title).contains("Sam"), label(of: title))
+        row(title).press(forDuration: 1.0)
+        menuButton("Zurück in den Ablauf").tap()
+        eventually("The Jira issue must return without the local waiting mark") {
+            self.row(title).exists && !self.label(of: title).contains("Sam") && self.label(of: title).contains("APP-42")
+        }
     }
 
     func testGitHubContactAndDefaultFollowUpInEditor() {

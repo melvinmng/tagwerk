@@ -8,14 +8,23 @@ import UIKit
 private final class JiraBrowser: NSObject, ASWebAuthenticationPresentationContextProviding {
     private var session: ASWebAuthenticationSession?
     private var continuation: CheckedContinuation<URL, Error>?
-    private var window: UIWindow?
+    private let window: UIWindow
 
-    func open(_ url: URL) async throws -> URL {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow), session == nil else {
-            throw JiraFailure.denied
-        }
+    private init(window: UIWindow) {
         self.window = window
+        super.init()
+    }
+
+    static func open(_ url: URL) async throws -> URL {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows = scenes.filter { $0.activationState == .foregroundActive }.compactMap(\.keyWindow)
+        guard let window = windows.first else { throw JiraFailure.denied }
+        return try await JiraBrowser(window: window).present(url)
+    }
+
+    private func present(_ url: URL) async throws -> URL {
+        // The system holds its presentation provider weakly. Keep it alive for this attempt only.
+        defer { session = nil }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 self.continuation = continuation
@@ -23,6 +32,8 @@ private final class JiraBrowser: NSObject, ASWebAuthenticationPresentationContex
                     Task { @MainActor in self?.finish(url) }
                 }
                 session.presentationContextProvider = self
+                // Signing out of Tagwerk must let a new user choose their own Atlassian account on this device.
+                session.prefersEphemeralWebBrowserSession = true
                 self.session = session
                 if Task.isCancelled || !session.start() { finish(nil) }
             }
@@ -37,14 +48,12 @@ private final class JiraBrowser: NSObject, ASWebAuthenticationPresentationContex
     private func finish(_ url: URL?) {
         guard let continuation else { return }
         self.continuation = nil
-        session = nil
-        window = nil
         if let url { continuation.resume(returning: url) }
         else { continuation.resume(throwing: CancellationError()) }
     }
 
     nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        MainActor.assumeIsolated { window ?? ASPresentationAnchor() }
+        MainActor.assumeIsolated { window }
     }
 }
 
@@ -66,12 +75,15 @@ extension AppSettings {
 @Observable
 final class JiraConnection {
     private let settings: AppSettings
-    private let oauth: JiraOAuth
+    private var oauth: JiraOAuth
+    private let defaultOrigin: String
     private let store: any JiraCredentialStore
     private let cacheDirectory: URL?
-    private let browser = JiraBrowser()
+    private let authorize: @MainActor (URL) async throws -> URL
     private(set) var provider: JiraTaskProvider?
     var isConfigured: Bool { oauth.base != nil }
+    var serviceOrigin: URL? { oauth.base }
+    var hasCustomService: Bool { serviceOrigin != JiraOAuth.origin(defaultOrigin) }
     private(set) var working = false
     private(set) var error: String?
     private(set) var sites: [JiraSite] = []
@@ -80,18 +92,34 @@ final class JiraConnection {
 
     init(settings: AppSettings, store: any JiraCredentialStore = JiraKeychain(),
          transport: any JiraTransport = JiraHTTPS(), origin: String? = nil,
-         cacheDirectory: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first) {
+         cacheDirectory: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+         authorize: (@MainActor (URL) async throws -> URL)? = nil) {
+        self.authorize = authorize ?? JiraBrowser.open
         self.cacheDirectory = cacheDirectory
         self.settings = settings
         self.store = store
         let configured = origin ?? (Bundle.main.object(forInfoDictionaryKey: "JiraOAuthOrigin") as? String ?? "")
+        self.defaultOrigin = configured
         self.oauth = JiraOAuth(origin: configured, transport: transport)
+    }
+
+    func checkService(_ address: String) async throws -> JiraServiceCheck {
+        guard provider == nil, !working, !retryUnlock, pending == nil else { throw JiraFailure.denied }
+        return try await JiraOAuth(origin: address, transport: oauth.transport).checkService()
+    }
+
+    /// A signed-in session always keeps its issuer. Only a signed-out user can choose the next service.
+    func useService(_ checked: JiraServiceCheck?) {
+        guard provider == nil, !working, !retryUnlock, pending == nil else { return }
+        oauth = JiraOAuth(origin: checked?.origin.absoluteString ?? defaultOrigin, transport: oauth.transport)
+        error = nil
     }
 
     #if DEBUG && targetEnvironment(simulator)
     func installDemo() -> JiraTaskProvider {
         let due = UITestMode.isGitHubTasksRequested ? PlanDay(date: UITestMode.now(), calendar: .tagwerk) : nil
-        let demo = DemoJira.provider(transport: DemoJira.Service(due: due))
+        let blocked = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestJiraWaiting")
+        let demo = DemoJira.provider(transport: DemoJira.Service(due: due, blocked: blocked))
         provider = demo
         return demo
     }
@@ -103,6 +131,13 @@ final class JiraConnection {
             let credentials = try store.load()
             retryUnlock = false
             guard let credentials else { return nil }
+            // The issuer was stored with the grant in the device keychain. Never send a refresh to a new build default.
+            let original = JiraOAuth(origin: credentials.token.issuer.absoluteString, transport: oauth.transport)
+            guard original.base != nil else {
+                error = JiraFailure.configuration.message
+                return nil
+            }
+            oauth = original
             error = nil
             let source = makeProvider(credentials)
             provider = source
@@ -160,7 +195,7 @@ final class JiraConnection {
         defer { working = false }
         do {
             let attempt = JiraAuthorization()
-            let callback = try await browser.open(attempt.url(base: base))
+            let callback = try await authorize(attempt.url(base: base))
             let token = try await oauth.exchange(attempt, callback: callback)
             let choices = try await oauth.sites(using: token)
             pending = token

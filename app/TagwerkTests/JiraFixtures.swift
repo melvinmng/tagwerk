@@ -27,8 +27,8 @@ actor JiraFixture: JiraTransport {
     private var pauseAt: String?
     private var continuation: CheckedContinuation<Void, Never>?
 
-    func respond(_ suffix: String, _ body: JiraJSON = .null, method: String = "GET", status: Int = 200) throws {
-        let reply = JiraReply(status: status, data: try JSONEncoder().encode(body))
+    func respond(_ suffix: String, _ body: JiraJSON = .null, method: String = "GET", status: Int = 200, location: URL? = nil) throws {
+        let reply = JiraReply(status: status, data: try JSONEncoder().encode(body), location: location)
         answers.append(Answer(suffix: suffix, method: method, result: .success(reply)))
     }
 

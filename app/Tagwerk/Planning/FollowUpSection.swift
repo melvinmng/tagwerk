@@ -72,7 +72,7 @@ struct FollowUpTexts: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             WrappingTextLabel(text: task.title)
-            if let info = model.taskList.waitingMarks[task.id.key] {
+            if let info = model.taskList.waitingDisplayInfo(for: task) {
                 let overdue = info.followUp.map { $0 < model.today } ?? false
                 HStack(alignment: .top, spacing: 4) {
                     Image(systemName: "hourglass")

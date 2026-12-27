@@ -35,6 +35,7 @@ final class NoteSuggestionModel {
 
         /// A GitHub issue without a resolved target: it cannot be confirmed before the user chooses one.
         var needsTarget: Bool { isIssue && target == nil }
+        var jiraDraft: JiraNoteDraft? { JiraNoteDraft(call) }
     }
 
     private(set) var phase: Phase = .idle
@@ -100,11 +101,31 @@ final class NoteSuggestionModel {
 
     /// The line below "Alle bestätigen" when open cards are confirmed alone; `nil` otherwise.
     var singleConfirmationNotice: String? {
-        hasSingleConfirmationCards ? String(localized: "Zuweisungen bestätigst du einzeln.") : nil
+        if cards.contains(where: { $0.status == .pending && $0.jiraDraft != nil }) {
+            return String(localized: "Jira-Entwürfe prüfst du einzeln im Formular.")
+        }
+        return hasSingleConfirmationCards ? String(localized: "Zuweisungen bestätigst du einzeln.") : nil
     }
 
     private func isBatchConfirmable(_ card: Card) -> Bool {
-        card.status == .pending && !card.needsTarget && !AssistantModel.needsSingleConfirmation(card.call, me: gitHubDirectory()?.login)
+        card.status == .pending && card.jiraDraft == nil && !card.needsTarget &&
+            !AssistantModel.needsSingleConfirmation(card.call, me: gitHubDirectory()?.login)
+    }
+
+    var jiraSource: JiraTaskProvider? {
+        let list = describer.planning.taskList
+        guard let source = list.provider(for: .jira) as? JiraTaskProvider, list.sourceStates[.jira] == .loaded,
+              source.api.session.active, source.account.site.canWrite, !source.catalog.projects.isEmpty else { return nil }
+        return source
+    }
+
+    /// Only the creation form can report a committed issue. Dismissing a draft keeps the proposal pending.
+    func jiraCreated(_ draft: JiraNoteDraft) {
+        guard let index = cards.firstIndex(where: { $0.jiraDraft == draft && $0.status == .pending }) else { return }
+        undoCards = nil
+        cards[index].status = .done(#"{"ok":true}"#)
+        cards[index].time = now()
+        if let noteID { notes.addDerivedAction(noteID) }
     }
 
     /// Whether the stored note may go to ChatGPT: its stored kind allows suggestions and it is not private (a locked note
@@ -139,15 +160,16 @@ final class NoteSuggestionModel {
             // issue is resolved here (decision D7).
             let catalog = gitHubDirectory()?.storedCatalog
             let request = Self.request(text: text, kind: kind, context: sent, now: now())
-            let tools = NoteSuggestionRules.definitions(from: self.tools.definitions, gitHub: catalog != nil)
-            let instructions = Self.instructions(gitHub: catalog != nil)
+            let jira = jiraSource
+            let tools = NoteSuggestionRules.definitions(from: self.tools.definitions, gitHub: catalog != nil, jira: jira != nil)
+            let instructions = Self.instructions(gitHub: catalog != nil, jira: jira != nil)
             let calls = try await withTimeout { [responder] in
                 try await Self.collect(responder.respond(model: slug, instructions: instructions, input: [.user(request)],
                                                          tools: tools, jsonSchema: nil))
             }
             guard mine == generation else { return }
             notes.markProcessed(noteID, at: now())
-            let accepted = NoteSuggestionRules.accepted(calls, context: sent, gitHub: catalog != nil)
+            let accepted = NoteSuggestionRules.accepted(calls, context: sent, gitHub: catalog != nil, jira: jira != nil && jira === jiraSource)
             cards = accepted.map { makeCard($0, catalog: catalog) }
             phase = cards.isEmpty ? .empty : .loaded
         } catch is CancellationError {
@@ -302,7 +324,7 @@ final class NoteSuggestionModel {
     /// Runs the function of a card once; no further request follows. An issue without a target is not run.
     func confirm(_ id: String) async {
         guard !isRevising, let index = cards.firstIndex(where: { $0.id == id }), cards[index].status == .pending,
-              !cards[index].needsTarget else { return }
+              !cards[index].needsTarget, cards[index].call.name != JiraNoteDraft.tool else { return }
         undoCards = nil
         let call = cards[index].call
         let mine = generation
@@ -343,17 +365,18 @@ final class NoteSuggestionModel {
 
     /// With `gitHub` the model may name a GitHub issue; the target is resolved on the device and nothing about the user's
     /// repositories is sent.
-    static func instructions(gitHub: Bool) -> String {
+    static func instructions(gitHub: Bool, jira: Bool = false) -> String {
         let newTask = gitHub
             ? #"A new task needs no id. Use source "github" only when the note asks for a GitHub issue or names a repository; then pass the repository name from the note if there is one (else null), project_ids null and assignees null. Otherwise use source null, "local" or "reminders"."#
             : #"A new task needs no id; create it with source null or "local" or "reminders", never "github"."#
+        let jiraHint = jira ? " Use draft_jira_issue only for explicit requests to create a Jira issue. Never choose a project or a person." : ""
         return """
         You turn one short personal note into suggested changes for a task and calendar app. You may only answer with \
         function calls; write no text.
         - Suggest at most 5 function calls, and only what the note clearly asks for or implies. Suggest nothing when the \
         note holds no such wish: then answer with no function call.
         - Use only ids that appear in the given tasks and events. Never invent an id. update_event works only on events \
-        marked time_block. \(newTask)
+        marked time_block. \(newTask)\(jiraHint)
         - Dates are in the user's time zone. Today's date and time are given. Resolve words such as "tomorrow" from it.
         - Write titles in the language of the note and keep them short.
         - Every change is shown to the user and applied only after they confirm it.
@@ -447,14 +470,15 @@ extension NoteSuggestionModel {
             let sent = context()
             let catalog = gitHubDirectory()?.storedCatalog
             let request = Self.revisionRequest(text: text, kind: kind, context: sent, now: now(), cards: open, comment: comment)
-            let tools = NoteSuggestionRules.definitions(from: self.tools.definitions, gitHub: catalog != nil)
-            let instructions = Self.instructions(gitHub: catalog != nil) + "\n" + Self.revisionInstructions
+            let jira = jiraSource
+            let tools = NoteSuggestionRules.definitions(from: self.tools.definitions, gitHub: catalog != nil, jira: jira != nil)
+            let instructions = Self.instructions(gitHub: catalog != nil, jira: jira != nil) + "\n" + Self.revisionInstructions
             let answer = try await withTimeout { [responder] in
                 try await Self.collectAnswer(responder.respond(model: slug, instructions: instructions, input: [.user(request)],
                                                                tools: tools, jsonSchema: nil))
             }
             guard mine == generation else { return }
-            let accepted = NoteSuggestionRules.accepted(answer.calls, context: sent, gitHub: catalog != nil)
+            let accepted = NoteSuggestionRules.accepted(answer.calls, context: sent, gitHub: catalog != nil, jira: jira != nil && jira === jiraSource)
             replaceOpenCards(with: accepted, catalog: catalog, sentence: answer.text)
             followUpState = .ready
         } catch is CancellationError {

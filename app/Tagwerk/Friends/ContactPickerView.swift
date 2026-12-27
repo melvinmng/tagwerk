@@ -100,8 +100,8 @@ struct ContactPickerView: UIViewControllerRepresentable {
 }
 
 /// Single selection reads only the name and local identifier. It never imports a friend.
-struct GitHubContactPicker: UIViewControllerRepresentable {
-    let onSelect: (GitHubContactLink?) -> Void
+struct RemoteContactPicker: UIViewControllerRepresentable {
+    let onSelect: (RemoteContactLink?) -> Void
     let onCancel: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onSelect: onSelect, onCancel: onCancel) }
@@ -115,10 +115,10 @@ struct GitHubContactPicker: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
 
     final class Coordinator: NSObject, CNContactPickerDelegate {
-        let onSelect: (GitHubContactLink?) -> Void
+        let onSelect: (RemoteContactLink?) -> Void
         let onCancel: () -> Void
 
-        init(onSelect: @escaping (GitHubContactLink?) -> Void, onCancel: @escaping () -> Void) {
+        init(onSelect: @escaping (RemoteContactLink?) -> Void, onCancel: @escaping () -> Void) {
             self.onSelect = onSelect
             self.onCancel = onCancel
         }

@@ -152,6 +152,7 @@ enum AssigneeLoad: Equatable {
 
 /// The "Zugewiesen" row: a menu with toggles that stays open while choosing, like the project row.
 struct AssigneeSelectionRow: View {
+    @Environment(AppEnvironment.self) private var environment
     /// Logins offered, already ordered.
     let candidates: [String]
     let me: String?
@@ -164,11 +165,17 @@ struct AssigneeSelectionRow: View {
 
     private var selected: [String] { candidates.filter(selection.contains) }
 
+    private func label(_ login: String) -> String {
+        let native = AssigneeSelection.label(login, me: me)
+        guard !AssigneeSelection.isMe(login, me: me) else { return native }
+        return RemoteContactAccount.label(native, contact: environment.taskList.blockerContact(login.lowercased())?.name)
+    }
+
     var body: some View {
         Menu {
             Section("Mehrere möglich · höchstens 10") {
                 ForEach(candidates, id: \.self) { login in
-                    Toggle(AssigneeSelection.label(login, me: me), isOn: Binding(
+                    Toggle(label(login), isOn: Binding(
                         get: { selection.contains(login) },
                         set: { isOn in
                             if isOn { selection.insert(login) } else { selection.remove(login) }
