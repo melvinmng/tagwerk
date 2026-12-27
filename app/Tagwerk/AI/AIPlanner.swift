@@ -54,15 +54,18 @@ final class AIPlanner {
     }
     @ObservationIgnored let planning: PlanningModel
     @ObservationIgnored let store: SuggestionStore
+    @ObservationIgnored private let telemetry: TelemetryClient
     /// The last planning request, for "Erneut versuchen".
     @ObservationIgnored private var lastRequest: (scope: PlanScope, anchor: PlanDay, taskID: TaskID?, fromPlanningUI: Bool)?
 
     init(responder: ResponseStreaming, model: @escaping @MainActor () async throws -> String, planning: PlanningModel,
-         store: SuggestionStore, consumeModelFallback: @escaping @MainActor () -> Bool = { false }) {
+         store: SuggestionStore, telemetry: TelemetryClient = AppTelemetry.client,
+         consumeModelFallback: @escaping @MainActor () -> Bool = { false }) {
         self.responder = responder
         self.model = model
         self.planning = planning
         self.store = store
+        self.telemetry = telemetry
         self.consumeModelFallback = consumeModelFallback
     }
 
@@ -74,7 +77,7 @@ final class AIPlanner {
     func plan(scope: PlanScope, anchor: PlanDay, taskID: TaskID? = nil, fromPlanningUI: Bool = false) async {
         guard !isPlanning, activeRunToken == nil else { return }
         // Conversation tools and single-task shortcuts never enter the day-planning sample.
-        let measurement = fromPlanningUI && scope == .day && taskID == nil ? AppTelemetry.client.begin() : nil
+        let measurement = fromPlanningUI && scope == .day && taskID == nil ? telemetry.begin() : nil
         var outcome = TelemetryOutcome.assistedCancelled
         defer { measurement?.finish(outcome) }
         let token = UUID()
@@ -309,7 +312,7 @@ final class AIPlanner {
         guard !isAccepting else { return }
         isAccepting = true
         defer { isAccepting = false }
-        let measurement = AppTelemetry.client.begin()
+        let measurement = telemetry.begin()
         await planning.reload()
         clearDismissUndo()  // its snapshot would bring this suggestion back after it is in the calendar
         let batches = planning.suggestionBatches
@@ -354,7 +357,7 @@ final class AIPlanner {
         guard !isAccepting else { return }
         isAccepting = true
         defer { isAccepting = false }
-        let measurement = AppTelemetry.client.begin()
+        let measurement = telemetry.begin()
         await planning.reload()
         let open = openBatches(scope).flatMap(\.suggestions)
         guard !open.isEmpty else { return }
@@ -376,8 +379,8 @@ final class AIPlanner {
     /// Count one decision per action, including a partial application, never the number of items in a plan.
     private func recordDecision(_ result: ApplyResult, measurement: TelemetryMeasurement?) {
         if result.applied > 0 {
-            measurement?.finish(result.errors.isEmpty ? .proposalAccepted : .proposalPartiallyApplied)
-        } else if !result.errors.isEmpty {
+            measurement?.finish(result.hasWriteFailure ? .proposalPartiallyApplied : .proposalAccepted)
+        } else if result.hasWriteFailure {
             measurement?.finish(.proposalFailed)
         }
     }
@@ -406,7 +409,7 @@ final class AIPlanner {
         // "Widerrufen" after a single ✕ (mockup VL1): keep the batches as they were.
         lastDismissed = planning.suggestionBatches.filter { $0.suggestions.contains(suggestion) }
         dismissedCount = lastDismissed.isEmpty ? 0 : 1
-        if dismissedCount > 0 { AppTelemetry.client.record(.proposalDiscarded) }
+        if dismissedCount > 0 { telemetry.record(.proposalDiscarded) }
         clearAcceptUndo()
         for var batch in planning.suggestionBatches where batch.suggestions.contains(suggestion) {
             batch.suggestions.removeAll { $0.id == suggestion.id }
@@ -435,7 +438,7 @@ final class AIPlanner {
     func dismissAll(scope: PlanScope? = nil) async {
         lastDismissed = openBatches(scope)
         dismissedCount = lastDismissed.reduce(0) { $0 + $1.suggestions.count }
-        if dismissedCount > 0 { AppTelemetry.client.record(.proposalDiscarded) }
+        if dismissedCount > 0 { telemetry.record(.proposalDiscarded) }
         clearAcceptUndo()
         for batch in lastDismissed { store.remove(batch.id) }
         await planning.reload()
@@ -487,7 +490,19 @@ final class AIPlanner {
         var applied = 0
         var failures: [UUID: UnscheduledTask] = [:]
         var errors: [String] = []
+        private(set) var hasWriteFailure = false
         var undo = AcceptUndo()
+
+        // A missing prerequisite can show a notice without a write ever having been attempted.
+        mutating func record(_ failure: ApplyError) {
+            switch failure {
+            case .unavailable(let message):
+                errors.append(message)
+            case .write(let message):
+                hasWriteFailure = true
+                errors.append(message)
+            }
+        }
     }
 
     static var needsLongerDayMessage: String { String(localized: "Übernimm zuerst die längere Arbeitszeit.") }
@@ -545,7 +560,7 @@ final class AIPlanner {
                         resolved.insert(suggestion.id)
                         result.applied += 1
                     case .failure(let error):
-                        result.errors.append(error.message)
+                        result.record(error)
                     }
                 }
             }
@@ -555,7 +570,7 @@ final class AIPlanner {
                 result.failures.merge(invalid) { first, _ in first }
                 for suggestion in valid {
                     let previous = suggestion.taskID.flatMap { planning.planStore.assignment(for: $0) }
-                    if let error = applyAssignment(suggestion) { result.errors.append(error) } else {
+                    if let error = applyAssignment(suggestion) { result.record(error) } else {
                         if let id = suggestion.taskID { result.undo.assignments.append((id, previous)) }
                         resolved.insert(suggestion.id)
                         result.applied += 1
@@ -628,39 +643,42 @@ final class AIPlanner {
                                                                   input: input, siblings: occupied)
     }
 
-    struct ApplyError: Error {
-        let message: String
+    private enum ApplyError: Error {
+        case unavailable(String)
+        case write(String)
     }
 
     private func applyBlock(_ suggestion: PlanSuggestion) -> Result<CalendarEvent, ApplyError> {
         guard let startMinutes = suggestion.startMinutes, let minutes = suggestion.minutes else {
-            return .failure(ApplyError(message: String(localized: "Die Aufgabe gibt es nicht mehr.")))
+            return .failure(.unavailable(String(localized: "Die Aufgabe gibt es nicht mehr.")))
         }
         // Built from calendar fields, so days with a clock change keep the suggested time.
         var components = DateComponents(year: suggestion.day.year, month: suggestion.day.month, day: suggestion.day.day)
         components.hour = startMinutes / 60
         components.minute = startMinutes % 60
-        guard let start = planning.calendar.date(from: components) else { return .failure(ApplyError(message: String(localized: "Die Uhrzeit ist ungültig."))) }
+        guard let start = planning.calendar.date(from: components) else {
+            return .failure(.unavailable(String(localized: "Die Uhrzeit ist ungültig.")))
+        }
         do {
             if suggestion.isMovement {
                 return .success(try planning.blocks.createMovement(on: suggestion.day, start: start, minutes: minutes))
             }
             guard let task = task(for: suggestion) else {
-                return .failure(ApplyError(message: String(localized: "Die Aufgabe gibt es nicht mehr.")))
+                return .failure(.unavailable(String(localized: "Die Aufgabe gibt es nicht mehr.")))
             }
             return .success(try planning.blocks.createBlock(for: task, start: start, minutes: minutes))
         } catch {
-            return .failure(ApplyError(message: TaskListModel.message(for: error)))
+            return .failure(.write(TaskListModel.message(for: error)))
         }
     }
 
     /// Sets the work day; future blocks move along, as when planning by hand (accepting is the user's decision).
-    private func applyAssignment(_ suggestion: PlanSuggestion) -> String? {
-        guard let id = suggestion.taskID else { return String(localized: "Die Aufgabe gibt es nicht mehr.") }
+    private func applyAssignment(_ suggestion: PlanSuggestion) -> ApplyError? {
+        guard let id = suggestion.taskID else { return .unavailable(String(localized: "Die Aufgabe gibt es nicht mehr.")) }
         do {
             try planning.blocks.moveFutureBlocks(of: id, to: suggestion.day, after: planning.now())
         } catch {
-            return TaskListModel.message(for: error)
+            return .write(TaskListModel.message(for: error))
         }
         planning.planStore.assign(id, to: suggestion.day)
         return nil
