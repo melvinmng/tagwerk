@@ -33,7 +33,7 @@ enum CapacityText {
 
     /// One segment for each deduction. The unused part of the track is the free time of the whole day.
     enum Deduction: CaseIterable {
-        case lunch, events, travel, blocks
+        case lunch, events, travel, blocks, reservation
 
         func minutes(_ capacity: DayCapacity) -> Int {
             switch self {
@@ -41,6 +41,7 @@ enum CapacityText {
             case .events: capacity.breakdown.eventMinutes
             case .travel: capacity.breakdown.travelMinutes
             case .blocks: capacity.plannedMinutes
+            case .reservation: capacity.breakdown.reservedMinutes
             }
         }
 
@@ -52,6 +53,7 @@ enum CapacityText {
             case .events: String(localized: "\(time) Termine")
             case .travel: String(localized: "\(time) Fahrzeit")
             case .blocks: String(localized: "\(time) eingeplant")
+            case .reservation: String(localized: "\(time) zusätzlich frei gehalten")
             }
         }
 
@@ -61,6 +63,7 @@ enum CapacityText {
             case .events: .accentColor
             case .travel: .teal
             case .blocks: .green
+            case .reservation: .indigo
             }
         }
     }

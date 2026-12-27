@@ -198,6 +198,24 @@ struct TimelineCanvas: View {
                     .onTapGesture { selectedID = nil }
                     .gesture(HoldToMoveRecognizer(isEnabled: !isPreview && selectingIDs == nil && taskPreview == nil,
                                                   useCanvasCoordinates: true, onEvent: handleNewEvent))
+                if let hold = model.experiments.buffer(on: plan.day) {
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.accentColor.opacity(0.08))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        }
+                        .overlay(alignment: .leading) {
+                            Label("Intern frei gehalten", systemImage: "pause.circle")
+                                .font(.caption.weight(.medium)).padding(.horizontal, 6)
+                                .dynamicTypeSize(...DynamicTypeSize.large)
+                                .lineLimit(1)
+                        }
+                        .frame(width: width, height: height(hold.count))
+                        .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(hold.lowerBound, shown))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 if let line = snapLine {
                     snapIndicator(minutes: line, shown: shown, width: geometry.size.width)
                 }

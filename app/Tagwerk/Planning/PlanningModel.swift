@@ -227,6 +227,7 @@ final class PlanningModel {
     let taskLoads: TaskLoadStore
     /// The blocks the day planner wrote for a day, kept for "Rückgängig"; cleaned up when the day is over.
     let appliedPlans: AppliedDayPlanStore
+    let experiments: ExperimentStore
     /// Events of the shown range that are deadlines: from a deadline calendar or marked.
     private(set) var deadlineEventIDs: Set<String> = []
     /// Marks whose event could not be found again; shown in the deadline card, never deleted silently.
@@ -261,6 +262,7 @@ final class PlanningModel {
         self.deadlineMarks = deadlineMarks ?? DeadlineMarkStore(context: marks.modelContext)
         self.taskLoads = TaskLoadStore(context: marks.modelContext)
         self.appliedPlans = AppliedDayPlanStore(context: marks.modelContext)
+        self.experiments = ExperimentStore(container: marks.modelContext.container, now: now, calendar: calendar)
         self.suggestionStore = suggestions
         self.marks = marks
         self.taskList = taskList

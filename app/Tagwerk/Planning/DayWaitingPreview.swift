@@ -70,7 +70,8 @@ struct DayWaitingPreview: View {
 
     @ViewBuilder private var alternatives: some View {
         let eligible = Set(list.activeItems.filter { !$0.isCompleted && !list.waitsForDayPlan($0) }.map { $0.id.key })
-        let free = plan.capacity.remainingMinutes ?? plan.capacity.freeMinutes
+        let capacity = batch.origin == .rules ? environment.planning.localCapacity(plan) : plan.capacity
+        let free = capacity.remainingMinutes ?? capacity.freeMinutes
         let choices = batch.alternatives(on: plan.day, freeMinutes: free, eligible: eligible)
         if batch.origin == .rules && environment.dayPlanner.isOutdated(batch) {
             Text("Alternativen bitte neu berechnen.").foregroundStyle(.secondaryText)
