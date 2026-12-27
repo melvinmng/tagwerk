@@ -86,6 +86,8 @@ Bei einer Playwright-eigenen Chromium-Installation die Variable `CHROME_CHANNEL`
 
 Der [Workflow](../../.github/workflows/telemetry.yml) verwendet einen nativen Linux-ARM64-Runner für Docker Compose und einen unabhängigen Linux-Runner für Datenvertrag, PostgreSQL, Dashboard und Browser. Die [GitHub-Runnerübersicht](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) beschreibt die verfügbare Architektur. Es gibt keinen Deployment-Schritt.
 
+Der [Belastungstest](tests/test_storage.py) belegt für 32 Builds alle Ereignisarten über 88 Eingangstage und 22 abgeschlossene Monate mit synthetischen Zellen. Zwölf gleichzeitige Aufrufe des Berichts teilen sich einen Datenbankstand. Jeder Aufruf muss sich unabhängig anmelden. Die Monatsübersicht liest nur Nutzungszahlen über alle Builds. Sobald die Antwort berechnet ist, verwendet der nächste Aufruf wieder die Datenbank. Bei einem Ausfall liefert der Dienst keinen zuvor berechneten Bericht als aktuellen Stand aus.
+
 ## Datenweg und Berechtigungen
 
 | Rolle | Zugriff | Begrenzung |

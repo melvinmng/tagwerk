@@ -44,9 +44,17 @@ def update(root: Path, checks: dict[str, bool]):
 
 def load(root: Path) -> dict:
     try:
-        return json.loads((root / "health.json").read_text(encoding="ascii"))
+        data = json.loads((root / "health.json").read_text(encoding="ascii"))
     except (OSError, ValueError):
         return {}
+    if not isinstance(data, dict) or type(data.get("minute")) is not int:
+        return {}
+    failures = data.get("failures")
+    if not isinstance(failures, dict) or failures.keys() != set(TARGETS):
+        return {}
+    if any(type(n) is not int or not 0 <= n <= 3 for n in failures.values()):
+        return {}
+    return data
 
 
 def status(root: Path) -> list[str]:

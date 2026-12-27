@@ -74,10 +74,14 @@ class Store:
                     "WHERE period > CURRENT_DATE - 89 AND period < CURRENT_DATE ORDER BY period, build, kind"
                 )
                 daily = cursor.fetchall()
+                # The month view only shows usage totals and rates. Do not copy every historical build,
+                # diagnostic group and latency histogram into the report worker for that summary.
                 cursor.execute(
-                    "SELECT period, version, build, channel, kind, n, histogram FROM metrics.monthly "
-                    "WHERE period >= date_trunc('month', CURRENT_DATE) - interval '22 months' "
-                    "AND period < date_trunc('month', CURRENT_DATE) ORDER BY period, build, kind"
+                    "SELECT period, channel, kind, sum(n)::bigint AS n, NULL::bigint[] AS histogram "
+                    "FROM metrics.monthly WHERE channel = 'usage' "
+                    "AND period >= date_trunc('month', CURRENT_DATE) - interval '22 months' "
+                    "AND period < date_trunc('month', CURRENT_DATE) "
+                    "GROUP BY period, channel, kind ORDER BY period, kind"
                 )
                 monthly = cursor.fetchall()
             return Snapshot(status["today"], status["healthy"], daily, monthly)

@@ -1,8 +1,11 @@
+import asyncio
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from unittest.mock import Mock
 from uuid import uuid4
 
+import httpx2 as httpx
 import psycopg
 import pytest
 from conftest import PASSWORD, WIRE, headers, sample
@@ -64,6 +67,56 @@ def test_qualified_swift_batch_to_private_report_and_concurrent_replay(
     with TestClient(create_report(reporting, PASSWORD, tmp_path, tmp_path)) as app:
         held = app.get("/api/report", auth=auth).json()
         assert held["state"] == "held" and not held["windows"] and not held["findings"]
+
+
+def test_concurrent_reports_share_one_snapshot_and_never_serve_a_cached_result(
+    database, reporting, tmp_path
+):
+    # Fill every eligible day and month for 32 builds. Each day is within the 20,000-event quota.
+    with database() as conn:
+        conn.execute(
+            """
+            INSERT INTO metrics.daily
+            SELECT CURRENT_DATE - age, '1.0', build,
+                   CASE WHEN kind = ANY(%s) THEN 'usage' ELSE 'diagnostics' END,
+                   kind, CASE WHEN kind = ANY(%s) THEN 50 ELSE 10 END,
+                   CASE WHEN kind = ANY(%s) THEN ARRAY[10,10,10,10,10] END
+            FROM generate_series(1,88) AS age, generate_series(1,32) AS build, unnest(%s::text[]) AS kind
+            """,
+            (sorted(USAGE), sorted(TIMED), sorted(TIMED), sorted(USAGE | DIAGNOSTICS)),
+        )
+        conn.execute("""
+            INSERT INTO metrics.monthly
+            SELECT date_trunc('month', CURRENT_DATE) - make_interval(months => age),
+                   version, build, channel, kind, n, histogram
+            FROM metrics.daily, generate_series(1,22) AS age
+            WHERE period = CURRENT_DATE - 1
+        """)
+    observed = Mock(wraps=reporting)
+    app = create_report(observed, PASSWORD, tmp_path, tmp_path, enabled=True)
+
+    async def read_together():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://test", auth=("review", PASSWORD)
+        ) as client:
+            responses = await asyncio.gather(*(client.get("/api/report") for _ in range(12)))
+            assert all(response.status_code == 200 for response in responses)
+            assert len({response.content for response in responses}) == 1
+            assert observed.snapshot.call_count == 1
+            result = responses[0].json()
+            day_total = (10 * len(USAGE) + 40 * len(TIMED)) * 32
+            assert len(result["windows"]["84"]["builds"]) == 32
+            assert result["windows"]["84"]["summary"]["actions"] == 84 * day_total
+            assert len(result["months"]) == 22
+            assert all(month["actions"] == day_total for month in result["months"])
+            observed.snapshot.side_effect = RuntimeError("sensitive-canary")
+            failure = await client.get("/api/report")
+            assert failure.status_code == 503 and not failure.content
+            observed.snapshot.side_effect = None
+            assert (await client.get("/api/report")).status_code == 200
+            assert observed.snapshot.call_count == 3
+
+    asyncio.run(read_together())
 
 
 def test_private_cells_suppress_complements_and_sparse_durations(database, ingest, maintenance, reporting):
@@ -146,6 +199,10 @@ def test_retention_utc_boundaries_and_monthly_histogram(database, ingest, mainte
         assert conn.execute("SELECT count(*) FROM metrics.samples").fetchone()[0] == 0
         assert conn.execute("SELECT max(CURRENT_DATE - period) FROM metrics.daily").fetchone()[0] == 88
         assert conn.execute("SELECT count(*) FROM metrics.monthly WHERE build = 1").fetchone()[0] == 1
+        assert conn.execute("SELECT n, histogram FROM metrics.monthly WHERE build = 43").fetchone() == (
+            80,
+            [20, 40, 20, 0, 0],
+        )
         for table in ("daily", "monthly"):
             assert not conn.execute(
                 "SELECT column_name FROM information_schema.columns WHERE table_schema='metrics' "
@@ -153,8 +210,8 @@ def test_retention_utc_boundaries_and_monthly_histogram(database, ingest, mainte
                 (table,),
             ).fetchall()
     assert min(row["period"] for row in snapshot.daily) == snapshot.today - timedelta(days=88)
-    month = next(row for row in snapshot.monthly if row["build"] == 43)
-    assert month["n"] == 80 and month["histogram"] == [20, 40, 20, 0, 0]
+    assert all("build" not in row and row["histogram"] is None for row in snapshot.monthly)
+    assert report(snapshot, True)["months"][-1]["actions"] == 80
 
 
 def test_bounded_watchdog_and_recovery(tmp_path):
@@ -170,8 +227,11 @@ def test_bounded_watchdog_and_recovery(tmp_path):
     for _ in range(3):
         update(tmp_path, {"ingest": True, "report": True, "edge": False})
     assert status(tmp_path) == ["edge"]
-    (tmp_path / "health.json").write_text('{"minute": 0}')
-    assert status(tmp_path) == ["watchdog"]
+    for malformed in (None, [], {"minute": 0}, {"minute": "invalid"}, {"minute": 0, "failures": []}):
+        (tmp_path / "health.json").write_text(json.dumps(malformed))
+        assert status(tmp_path) == ["watchdog"]
+        update(tmp_path, {"ingest": True, "report": True, "edge": True})
+        assert not status(tmp_path)
 
 
 def test_scheduled_review_is_bounded_revalidated_and_cleared_on_hold(

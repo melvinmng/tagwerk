@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import hmac
 from pathlib import Path
@@ -61,16 +62,38 @@ def create_report(
         except Exception:
             return Response(status_code=503)
 
-    @app.get("/api/report")
-    async def dashboard():
-        snapshot = await run_in_threadpool(store.snapshot, enabled=enabled)
+    def build_report() -> bytes:
+        snapshot = store.snapshot(enabled=enabled)
         payload = report(snapshot, enabled)
         payload["synthetic"] = synthetic
         payload["services"] = status(health)
         if payload["state"] == "ready" and not review_current(health, payload):
             payload["findings"] = []
             payload["services"].append("review")
-        return JSONResponse(payload)
+        return JSONResponse(payload).body
+
+    # One bounded snapshot per worker even if several tabs refresh together. Only the serialized
+    # aggregate can be shared, and later requests must check permissions and health again.
+    preparing: asyncio.Task[bytes | None] | None = None
+
+    async def prepare() -> bytes | None:
+        nonlocal preparing
+        try:
+            return await run_in_threadpool(build_report)
+        except Exception:
+            return None
+        finally:
+            preparing = None
+
+    @app.get("/api/report")
+    async def dashboard():
+        nonlocal preparing
+        if preparing is None:
+            preparing = asyncio.create_task(prepare())
+        body = await asyncio.shield(preparing)
+        if body is None:
+            return Response(status_code=503)
+        return Response(content=body, media_type="application/json")
 
     app.mount("/", StaticFiles(directory=static, html=True))
     return app
