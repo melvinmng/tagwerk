@@ -1,0 +1,9 @@
+DEFINE SCHEMA
+
+    RECORD TYPE TagwerkSnapshot (
+        payload ASSET
+    );
+
+    RECORD TYPE TagwerkFile (
+        payload ASSET
+    );

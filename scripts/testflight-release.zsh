@@ -108,7 +108,7 @@ else
   print "Archiving. Logs: $run"
   xcodebuild -project Tagwerk.xcodeproj -scheme Tagwerk -configuration Release \
     -destination generic/platform=iOS -archivePath "$archive" -derivedDataPath "$temp/DerivedData" \
-    -jobs 4 -allowProvisioningUpdates "${BUILD_SETTINGS[@]}" archive >"$run/archive.log" 2>&1 || fail "Archive failed. See $run/archive.log"
+    -jobs 4 -allowProvisioningUpdates "${BUILD_SETTINGS[@]}" TAGWERK_CLOUD=YES archive >"$run/archive.log" 2>&1 || fail "Archive failed. See $run/archive.log"
 fi
 app="$archive/Products/Applications/Tagwerk.app"
 codesign --verify --deep --strict "$app"
@@ -128,7 +128,16 @@ if entitlements.get("com.apple.developer.family-controls") is not True:
     sys.exit("Missing Family Controls entitlement")
 if "group." + sys.argv[1] not in entitlements.get("com.apple.security.application-groups", []):
     sys.exit("Missing shared App Group")
-' "$TAGWERK_BUNDLE_ID" || fail "Invalid focus entitlements: $bundle"
+if sys.argv[2] == "app":
+    container = "iCloud." + sys.argv[1]
+    if "CloudKit" not in entitlements.get("com.apple.developer.icloud-services", []):
+        sys.exit("Missing CloudKit service")
+    if container not in entitlements.get("com.apple.developer.icloud-container-identifiers", []):
+        sys.exit("Missing signed iCloud container")
+    with open(sys.argv[3], "rb") as info:
+        if plistlib.load(info).get("TagwerkCloudContainer") != container:
+            sys.exit("Incorrect runtime iCloud container")
+' "$TAGWERK_BUNDLE_ID" "$suffix" "$bundle/Info.plist" || fail "Invalid archive configuration: $bundle"
   fi
 done
 if [[ $internalOnly == true ]]; then

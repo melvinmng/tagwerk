@@ -44,7 +44,7 @@ struct FinanceSettingsView: View {
                     }))
                     .accessibilityIdentifier(AccessibilityID.Finance.settingsEnabled)
             } footer: {
-                WrappingTextLabel(text: String(localized: "Finanzen bleiben auf diesem iPhone. Die KI-Funktionen, Widgets und die Suche sehen sie nicht."),
+                WrappingTextLabel(text: String(localized: "Bei aktiviertem iCloud-Abgleich werden auch Finanzen synchronisiert. Die KI-Funktionen, Widgets und die Suche sehen sie nicht."),
                                   style: .footnote)
             }
 

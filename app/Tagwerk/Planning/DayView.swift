@@ -21,7 +21,6 @@ struct DayView: View {
     @State private var sheetEntry: DayEntry?
     /// The event whose travel time is edited from the travel menu (PL11b).
     @State private var editingTravel: CalendarEvent?
-    @State private var showsGrid = true
     /// A block or task is being dragged in the grid; the page container ignores sideways drags meanwhile.
     @State private var gridLocked = false
     /// The vertical offset of the shown page; the neighbour previews stand at the same height while one is dragged in.
@@ -51,7 +50,6 @@ struct DayView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .onAppear { showsGrid = model.showsHourGrid }
         .environment(\.editTravel) { editingTravel = $0 }
         // The page "Fahrzeit" of the event with its own navigation stack (a sheet over the day, not over another sheet).
         .sheet(item: $editingTravel) { event in
@@ -87,7 +85,7 @@ struct DayView: View {
     /// and cards, so nothing moves when the page arrives (#134 follow-up).
     @ViewBuilder
     private func pageContent(_ plan: DayPlan, extras: DayPageExtras? = nil, isPreview: Bool = false) -> some View {
-        if showsGrid {
+        if model.showsHourGrid {
             DayGridScreen(model: model, plan: plan, onOpenTask: onOpenTask, onEditRecurring: onEditRecurring,
                           menuActions: plannedActions, summary: { summary(plan) },
                           timelineHeader: { timelineHeader }, onOpenEntry: { sheetEntry = $0 },
@@ -159,23 +157,9 @@ struct DayView: View {
     }
 
     private var timelineHeader: some View {
-        HStack {
-            // Use the system label color to retain contrast in a grouped list header.
-            WrappingTextLabel(text: String(localized: "Ablauf"), style: .headline, compact: true)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button {
-                showsGrid.toggle()
-                model.showsHourGrid = showsGrid
-            } label: {
-                Image(systemName: showsGrid ? "list.bullet" : "calendar.day.timeline.left")
-                    .font(.body.weight(.medium))
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .touchTargetLabel()
-            }
-            .accessibilityLabel(showsGrid ? "Als Liste zeigen" : "Als Stundenraster zeigen")
-            .accessibilityShowsLargeContentViewer()
-        }
+        WrappingTextLabel(text: String(localized: "Ablauf"), style: .headline, compact: true)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 
     /// The shared menu plus the day-only entries that replaced the swipe actions.

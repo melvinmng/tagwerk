@@ -6138,6 +6138,26 @@
         }
       }
     },
+    "Abgleich ausstehend. Prüfe die iCloud-Anmeldung, die Verbindung und den Speicherplatz.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync pending. Check your iCloud sign-in, connection and available storage."
+          }
+        }
+      }
+    },
+    "Abgleich läuft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncing…"
+          }
+        }
+      }
+    },
     "Abhaken": {
       "localizations": {
         "en": {
@@ -6616,6 +6636,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Activity goals"
+          }
+        }
+      }
+    },
+    "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Tagwerk to read your iCloud data."
           }
         }
       }
@@ -9160,6 +9190,16 @@
         }
       }
     },
+    "Auf dem Gerät und optional in iCloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your device and optionally in iCloud"
+          }
+        }
+      }
+    },
     "Auf dem iPhone": {
       "localizations": {
         "en": {
@@ -10517,6 +10557,16 @@
         }
       }
     },
+    "Bei aktiviertem iCloud-Abgleich werden auch Finanzen synchronisiert. Die KI-Funktionen, Widgets und die Suche sehen sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With iCloud sync on, financial data also syncs. AI features, widgets and search cannot access it."
+          }
+        }
+      }
+    },
     "Bei der Übergabe verlässt der Vorgang deine Aufgaben.": {
       "localizations": {
         "en": {
@@ -11543,26 +11593,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stays on the iPhone: locked notes never go to ChatGPT, not even when unlocked."
-          }
-        }
-      }
-    },
-    "Bleibt auf diesem iPhone": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stays on this iPhone"
-          }
-        }
-      }
-    },
-    "Bleibt auf diesem iPhone, geht nie an ChatGPT.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stays on this iPhone and never goes to ChatGPT."
           }
         }
       }
@@ -13389,6 +13419,16 @@
         }
       }
     },
+    "Der Apple Account hat gewechselt. Melde dich mit dem bisherigen Account an, um fortzufahren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Apple Account has changed. Sign in with the previous account to continue."
+          }
+        }
+      }
+    },
     "Der Artikel ist nicht mehr auf der Liste.": {
       "localizations": {
         "en": {
@@ -13755,6 +13795,16 @@
         }
       }
     },
+    "Der Stand hat sich geändert. Tagwerk versucht es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data has changed. Tagwerk will try again."
+          }
+        }
+      }
+    },
     "Der Status gilt je Project, unabhängig von „Ändern in“.": {
       "extractionState": "stale",
       "localizations": {
@@ -14027,12 +14077,42 @@
         }
       }
     },
+    "Der bisherige Stand fehlt in iCloud. Der Abgleich wurde zum Schutz deiner Daten angehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The previous copy is missing from iCloud. Sync has stopped to protect your data."
+          }
+        }
+      }
+    },
     "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The chosen folder is no longer available. Choose it again."
+          }
+        }
+      }
+    },
+    "Der iCloud-Abgleich umfasst auch Freunde, Verlauf und Notizen. Die KI-Funktionen sehen sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud sync includes friends, history and notes. AI features cannot access them."
+          }
+        }
+      }
+    },
+    "Der iCloud-Abgleich umfasst auch deine Finanzen. Sicherungsdateien enthalten sie nur verschlüsselt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud sync includes your finances. Backup files only include them when encrypted."
           }
         }
       }
@@ -14463,6 +14543,16 @@
         }
       }
     },
+    "Die Auswahl ersetzt die jeweils andere Fassung aller widersprüchlichen Einträge. Unabhängige Änderungen bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your choice replaces the other version of all conflicting entries. Independent changes are kept."
+          }
+        }
+      }
+    },
     "Die Auswahl ist nicht mehr aktuell. Suche die Person erneut.": {
       "localizations": {
         "en": {
@@ -14513,12 +14603,12 @@
         }
       }
     },
-    "Die Daten liegen nur in Tagwerk. In der Sicherung stehen sie nur verschlüsselt.": {
+    "Die Daten konnten nicht vollständig gelesen werden. Der Abgleich wurde angehalten.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The data live only in Tagwerk. A backup holds them only encrypted."
+            "value": "Some data could not be read. Sync has stopped."
           }
         }
       }
@@ -17623,6 +17713,16 @@
         }
       }
     },
+    "Einträge wurden auf beiden Geräten unterschiedlich geändert. Der Abgleich wartet auf deine Entscheidung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entries were edited differently on both devices. Sync is waiting for your decision."
+          }
+        }
+      }
+    },
     "Einverstanden": {
       "localizations": {
         "en": {
@@ -19458,16 +19558,6 @@
         }
       }
     },
-    "Finanzen bleiben auf diesem iPhone. Die KI-Funktionen, Widgets und die Suche sehen sie nicht.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finance stays on this iPhone. The AI features, widgets and search do not see it."
-          }
-        }
-      }
-    },
     "Finanzen fehlen in dieser Sicherung": {
       "localizations": {
         "en": {
@@ -20333,16 +20423,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Friends, Get in touch, Morning"
-          }
-        }
-      }
-    },
-    "Freunde, Verlauf und Notizen bleiben auf diesem iPhone und in deiner Sicherung. Die KI-Funktionen sehen sie nicht.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Friends, history and notes stay on this iPhone and in your backup. The AI features do not see them."
           }
         }
       }
@@ -21790,6 +21870,16 @@
         }
       }
     },
+    "Gerätewechsel, Neuinstallation, Abgleich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New device, reinstall, sync"
+          }
+        }
+      }
+    },
     "Gesamt": {
       "localizations": {
         "en": {
@@ -22203,6 +22293,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing is searched unless you tap “Search”."
+          }
+        }
+      }
+    },
+    "Gesundheitsdaten, Chats, Wecker und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health data, chats, alarms and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access."
           }
         }
       }
@@ -25396,6 +25496,16 @@
         }
       }
     },
+    "Jetzt abgleichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync now"
+          }
+        }
+      }
+    },
     "Jetzt auf GitHub senden": {
       "localizations": {
         "en": {
@@ -27597,6 +27707,16 @@
         }
       }
     },
+    "Konflikte lösen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolve conflicts"
+          }
+        }
+      }
+    },
     "Kontakt festhalten …": {
       "localizations": {
         "en": {
@@ -28612,6 +28732,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit latest entry"
+          }
+        }
+      }
+    },
+    "Letzter Abgleich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last sync"
           }
         }
       }
@@ -36292,6 +36422,16 @@
         }
       }
     },
+    "Richte einen Gerätecode ein, damit geschützte Inhalte gesperrt bleiben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set a device passcode to keep protected content locked."
+          }
+        }
+      }
+    },
     "Richte zuerst einen Code für dein iPhone ein.": {
       "localizations": {
         "en": {
@@ -40007,6 +40147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk reminds you about local tasks, GitHub issues, Jira work items and events in your deadline calendars before they are due. Reminders from the Reminders app still use their own alerts."
+          }
+        }
+      }
+    },
+    "Tagwerk gleicht Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Das schließt gesperrte Notizen und das Tagebuch ein. Löschungen gelten auf allen verbundenen Geräten. Ausschalten behält die Daten in iCloud.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk syncs preferences, local tasks, planning, routines, friends, finances and all notes and attachments through your Apple Account. This includes locked notes and your journal. Deletions apply to all connected devices. Turning sync off keeps your data in iCloud."
           }
         }
       }
@@ -44389,6 +44539,16 @@
         }
       }
     },
+    "Welche Änderungen sollen bei Konflikten gelten?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which changes should be kept for conflicting entries?"
+          }
+        }
+      }
+    },
     "Wen hast du am %@ gesehen?": {
       "localizations": {
         "en": {
@@ -44984,6 +45144,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applying …"
+          }
+        }
+      }
+    },
+    "Wird bei aktiviertem iCloud-Abgleich synchronisiert. Geht nie an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncs when iCloud sync is on. Never sent to ChatGPT."
           }
         }
       }
@@ -48465,6 +48635,16 @@
         }
       }
     },
+    "iCloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud"
+          }
+        }
+      }
+    },
     "iCloud, Speicherort, Backup": {
       "localizations": {
         "en": {
@@ -48481,6 +48661,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Share an iCloud calendar"
+          }
+        }
+      }
+    },
+    "iCloud-Synchronisation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud Sync"
           }
         }
       }
@@ -50424,6 +50614,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Announce changes"
+          }
+        }
+      }
+    },
+    "Änderungen aus iCloud übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use changes from iCloud"
+          }
+        }
+      }
+    },
+    "Änderungen dieses Geräts übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use changes on this device"
           }
         }
       }

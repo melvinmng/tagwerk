@@ -53,7 +53,7 @@ struct FriendsSettingsView: View {
                 WrappingToggle("Vorschläge aus dem Kalender", isOn: $settings.friendCalendarSuggestionsEnabled)
                     .accessibilityIdentifier(AccessibilityID.Friends.settingsCalendar)
             } footer: {
-                Text("Freunde, Verlauf und Notizen bleiben auf diesem iPhone und in deiner Sicherung. Die KI-Funktionen sehen sie nicht.")
+                Text("Der iCloud-Abgleich umfasst auch Freunde, Verlauf und Notizen. Die KI-Funktionen sehen sie nicht.")
                     .foregroundStyle(.secondaryText)
             }
             Section {

@@ -41,7 +41,8 @@ struct CanvasCommit: Equatable {
     let entry: DayEntry
     let range: Range<Int>
     var dayOffset = 0
-    var minuteOffset = 0
+    /// A move shifts both actual endpoints. Only a resize replaces the range.
+    var minuteOffset: Int?
 }
 
 /// To-scale hour grid of one day (design §13.15 G1, S1, D1). Entries follow the finger without rounding;
@@ -62,7 +63,10 @@ struct TimelineCanvas: View {
     @Binding var eventDrag: EventDayDrag?
     var clearToken: Int = 0
     var viewport: CGRect = .zero
-    var stripTop: CGFloat = 0
+    /// The recognizer can retain the callback from the beginning of a hold. Read the
+    /// live frame on release, even if the finger stayed still while the grid scrolled.
+    @Binding var canvasFrame: CGRect
+    private var stripTop: CGFloat { viewport.minY - canvasFrame.minY }
     /// Only the read-only destination canvas shows a projected copy of the held event.
     var destination: EventDayDrag?
 
@@ -116,6 +120,7 @@ struct TimelineCanvas: View {
         let mode: Mode
         let original: Range<Int>
         var delta: CGFloat
+        var canSpanMidnight = false
     }
 
     var body: some View {
@@ -139,6 +144,9 @@ struct TimelineCanvas: View {
             .onChange(of: plan.day) { _, _ in
                 newEventPreview = nil
                 selectedID = nil
+                stopDaySelection()
+                hold.end()
+                session = nil
             }
             .onDisappear {
                 newEventPreview = nil
@@ -229,7 +237,8 @@ struct TimelineCanvas: View {
                 ForEach(Array(entries.enumerated()).filter { !collapsed.contains($0.offset) }, id: \.element.id) { index, entry in
                     let range = liveRange(entry)
                     let columnWidth = columns[index].width(in: width)
-                    let entryHeight = max(TimelineGridMetrics.quarterHourHeight, height(range.count))
+                    let visibleMinutes = min(shown.upperBound, range.upperBound) - range.lowerBound
+                    let entryHeight = max(TimelineGridMetrics.quarterHourHeight, height(visibleMinutes))
                     entryContent(entry, range: range, columnWidth: TimelineGridMetrics.blockWidth(columnWidth), entryHeight: entryHeight)
                         .frame(width: TimelineGridMetrics.blockWidth(columnWidth), height: entryHeight)
                         .offset(x: labelWidth + TimelineGridMetrics.labelGap + columns[index].offset(in: width), y: y(range.lowerBound, shown))
@@ -293,12 +302,12 @@ struct TimelineCanvas: View {
     // Only the background receives the hold. Entries above it keep their own move and resize gestures.
     private func handleNewEvent(_ event: HoldToMoveRecognizer.Event) {
         switch event {
-        case .began(let y):
+        case .began(let point):
             selectedID = nil
-            newEventPreview = eventRange(atY: y, duration: model.settings.defaultEventMinutes)
-        case .changed(let y):
+            newEventPreview = eventRange(atY: point.y, duration: model.settings.defaultEventMinutes)
+        case .changed(let point):
             guard let preview = newEventPreview else { return }
-            newEventPreview = eventRange(atY: y, duration: preview.count)
+            newEventPreview = eventRange(atY: point.y, duration: preview.count)
         case .ended:
             guard let preview = newEventPreview else { return }
             newEventPreview = nil
@@ -310,23 +319,14 @@ struct TimelineCanvas: View {
 
     private func eventRange(atY y: CGFloat, duration: Int) -> Range<Int> {
         let shown = shownRange
-        let start = min(shown.upperBound - 15, max(shown.lowerBound, snapped(minutes: minutes(atY: y))))
+        let start = min(shown.upperBound - 15, max(shown.lowerBound, snapped(minutes: Self.minutes(atY: y))))
         return start..<(start + duration)
     }
 
     private var dayLength: Int { plan.day.dayLengthMinutes(in: model.calendar) }
 
-    /// Visible hours: working time widened to every entry, with an hour of margin.
-    var shownRange: Range<Int> {
-        if destination != nil { return 0..<dayLength }
-        let wallHours = model.workHours(on: plan.day) ?? WorkHours(startMinutes: 540, endMinutes: 1080)
-        let hoursStart = plan.day.elapsedMinutes(forWallMinutes: wallHours.startMinutes, calendar: model.calendar)
-        let hoursEnd = plan.day.elapsedMinutes(forWallMinutes: wallHours.endMinutes, calendar: model.calendar)
-        let ranges = entries.map(baseRange) + blockSuggestions.map(Self.range) + extensionRanges + plan.travel.map(\.range)
-        let lower = min(hoursStart, ranges.map(\.lowerBound).min() ?? hoursStart)
-        let upper = max(hoursEnd, ranges.map(\.upperBound).max() ?? hoursEnd)
-        return max(0, (lower / 60 - 1) * 60)..<min(dayLength, ((upper + 59) / 60 + 1) * 60)
-    }
+    /// Elapsed minutes between local midnights, including short and long DST days.
+    var shownRange: Range<Int> { 0..<dayLength }
 
     /// Open AI time-block suggestions of the day (mockup W1).
     private var blockSuggestions: [PlanSuggestion] {
@@ -356,8 +356,8 @@ struct TimelineCanvas: View {
     }
 
     /// Minutes for a y position in the canvas (used for drops from the "Ohne Uhrzeit" bar).
-    func minutes(atY y: CGFloat) -> Int {
-        shownRange.lowerBound + Int((y - Self.lineInset) / Self.hourHeight * 60)
+    static func minutes(atY y: CGFloat) -> Int {
+        Int((y - lineInset) / hourHeight * 60)
     }
 
     /// The ranges the columns are computed from: each entry widened by its travel attachment (before it for the way
@@ -397,7 +397,7 @@ struct TimelineCanvas: View {
         let rows = zip(members, group).map { member, index in
             let style = EntryStyle(entry: member, model: model, extras: pageExtras)
             let source = plan.copySources[member.id].map { " · " + $0 } ?? ""
-            return CollapsedGroupRow(entry: member, time: timeText(ranges[index]), title: style.title, suffix: source + style.suffix,
+            return CollapsedGroupRow(entry: member, time: timeText(for: member, range: ranges[index]), title: style.title, suffix: source + style.suffix,
                                      color: style.isFree ? .secondary : style.color, reminderMark: style.reminderMark)
         }
         let groupHeight = max(TimelineGridMetrics.quarterHourHeight, height(span.count))
@@ -439,12 +439,13 @@ struct TimelineCanvas: View {
         let narrow = columnWidth < Self.narrowColumnWidth
         let isMoving = destination?.entry.id == entry.id
         let isSelected = selectedID == entry.id || isMoving
-        let remaining = isMoving ? nil : runningRemaining(entry)
+        let remaining = isMoving || session?.id == entry.id || pending[entry.id] != nil ? nil : runningRemaining(entry)
+        let interval = timeText(for: entry, range: range)
         let isPicked = { if case .event(let event, _) = entry { selectingIDs?.contains(event.id) == true } else { false } }()
         let detail = trimmed.map { FocusTimerText.trimDetail($0, short: narrow) }
-            ?? remaining.map { NowText.runningDetail(remainingMinutes: $0) } ?? timeText(range)
+            ?? remaining.map { NowText.runningDetail(remainingMinutes: $0) } ?? interval
         let spoken = trimmed.map { FocusTimerText.trimDetail($0) }
-            ?? remaining.map { NowText.runningAccessibility(remainingMinutes: $0) } ?? timeText(range)
+            ?? remaining.map { NowText.runningAccessibility(remainingMinutes: $0) } ?? interval
         let focusInset: CGFloat = focusEvent == nil ? 0 : (narrow ? FocusPlanButton.minimumSize.width : 62)
         ZStack {
             TimelineEntryLabel(title: (trimmed == nil ? "" : "✓ ") + style.title, mark: style.reminderMark, picked: isPicked,
@@ -477,9 +478,7 @@ struct TimelineCanvas: View {
             .contentShape(Rectangle())
             .onTapGesture { tap(entry) }
             .gesture(HoldToMoveRecognizer(isEnabled: !isPreview && selectingIDs == nil && style.canMove,
-                                          onPosition: { point in
-                                              if entry.calendarEvent != nil { selectDay(at: point, entry: entry) }
-                                          }, onEvent: { handleHold($0, entry: entry) }))
+                                          onEvent: { handleHold($0, entry: entry) }))
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(style.canMove ? "Halten, dann ziehen zum Verschieben" : "")
@@ -512,16 +511,6 @@ struct TimelineCanvas: View {
         onTap(entry)
     }
 
-    private func selectDay(at point: CGPoint, entry: DayEntry) {
-        guard hold.blocksScroll, viewport.width > 0 else { return }
-        if eventDrag == nil {
-            let original = displayRange(entry)
-            eventDrag = EventDayDrag(model: model, entry: entry, origin: plan.day, original: original,
-                                     startY: y(original.lowerBound, shownRange) - stripTop)
-        }
-        eventDrag?.track(point, in: viewport)
-    }
-
     private func stopDaySelection() {
         eventDrag?.cancel()
         eventDrag = nil
@@ -530,22 +519,33 @@ struct TimelineCanvas: View {
     /// Hold 0.3 s to select (grips appear) and block scrolling; keep holding and move to drag (SR1, path B).
     private func handleHold(_ event: HoldToMoveRecognizer.Event, entry: DayEntry) {
         switch event {
-        case .began(let y):
-            hold.begin(atY: y)
+        case .began(let point):
+            hold.begin(at: point, gridOffset: stripTop)
             // The release of this hold must not count as a tap.
             if selectedID != entry.id { selectedAt = .now }
             selectedID = entry.id
-        case .changed(let y):
-            hold.move(toY: y)
+        case .changed(let point):
+            guard hold.blocksScroll else { return }
+            let edge = hold.move(to: point, in: viewport, stripWidth: viewport.width - 2 * EventDayDrag.stripInset)
             if session == nil {
-                session = Session(id: entry.id, mode: .move, original: displayRange(entry), delta: 0)
+                let canSpanMidnight = entry.calendarEvent.map { !model.canEditAsBlock($0) } ?? false
+                session = Session(id: entry.id, mode: .move, original: displayRange(entry), delta: 0,
+                                  canSpanMidnight: canSpanMidnight)
             }
-            let delta = eventDrag?.choosingDay == true ? 0 : hold.delta
-            session?.delta = delta
-            eventDrag?.delta = delta
+            if let session, session.id == entry.id, entry.calendarEvent != nil {
+                if eventDrag == nil {
+                    eventDrag = EventDayDrag(model: model, entry: entry, origin: plan.day, original: session.original,
+                                             startY: y(session.original.lowerBound, shownRange) - stripTop,
+                                             viewportHeight: viewport.height)
+                }
+                if let drag = eventDrag {
+                    drag.track(edge, sourceScroll: hold.translation(gridOffset: stripTop) - hold.delta)
+                    drag.delta = drag.choosingDay ? 0 : hold.delta
+                }
+            }
         case .ended:
-            hold.end()
             finishSession(entry)
+            hold.end()
         case .cancelled:
             guard hold.blocksScroll, selectedID == entry.id else { return }
             stopDaySelection()
@@ -584,7 +584,9 @@ struct TimelineCanvas: View {
         }
         guard target != current.original else { return }
         withAnimation(.snappy(duration: 0.2)) { pending[entry.id] = target }
-        onCommit(CanvasCommit(entry: entry, range: target))
+        let movingEvent = current.mode == .move && entry.calendarEvent != nil
+        onCommit(CanvasCommit(entry: entry, range: target, dayOffset: 0,
+                              minuteOffset: movingEvent ? target.lowerBound - current.original.lowerBound : nil))
     }
 
     // MARK: Geometry
@@ -603,11 +605,15 @@ struct TimelineCanvas: View {
         pending[entry.id] ?? baseRange(entry)
     }
 
+    private func minuteDelta(_ session: Session) -> Int {
+        let points = session.mode == .move ? (eventDrag?.choosingDay == true ? 0 : hold.translation(gridOffset: stripTop)) : session.delta
+        return Int((points / Self.hourHeight * 60).rounded())
+    }
+
     /// Unrounded position while dragging (follows the finger), else the stored range.
     private func liveRange(_ entry: DayEntry) -> Range<Int> {
         guard let session, session.id == entry.id else { return displayRange(entry) }
-        let delta = Int((session.delta / Self.hourHeight * 60).rounded())
-        return apply(delta, to: session)
+        return apply(minuteDelta(session), to: session)
     }
 
     private func apply(_ delta: Int, to session: Session) -> Range<Int> {
@@ -615,8 +621,7 @@ struct TimelineCanvas: View {
         let limit = dayLength
         switch session.mode {
         case .move:
-            let start = min(max(0, original.lowerBound + delta), limit - original.count)
-            return start..<(start + original.count)
+            return TimelineGridMetrics.movedRange(original, by: delta, dayLength: limit, canSpanMidnight: session.canSpanMidnight)
         case .start:
             let start = min(max(0, original.lowerBound + delta), original.upperBound - 15)
             return start..<original.upperBound
@@ -627,8 +632,11 @@ struct TimelineCanvas: View {
     }
 
     private func snappedRange(_ session: Session) -> Range<Int> {
-        let delta = snapped(minutes: Int((session.delta / Self.hourHeight * 60).rounded()))
-        return apply(delta, to: session)
+        let delta = minuteDelta(session)
+        if session.mode == .move {
+            return apply(TimelineGridMetrics.snappedMoveDelta(from: session.original.lowerBound, by: delta), to: session)
+        }
+        return apply(snapped(minutes: delta), to: session)
     }
 
     /// Start (or end for the end grip) the dragged entry will snap to.
@@ -716,6 +724,14 @@ struct TimelineCanvas: View {
     private func timeText(_ range: Range<Int>) -> String {
         "\(clock(range.lowerBound))–\(clock(range.upperBound))"
     }
+
+    /// Only the drawn part is clipped at midnight. Keep both actual times on the card.
+    private func timeText(for entry: DayEntry, range: Range<Int>) -> String {
+        guard let event = entry.calendarEvent, session?.id != entry.id, pending[entry.id] == nil else {
+            return timeText(range)
+        }
+        return "\(DateText.time(event.start, calendar: model.calendar))–\(DateText.time(event.end, calendar: model.calendar))"
+    }
 }
 
 /// Colour, wording and allowed interactions of an entry.
@@ -773,6 +789,20 @@ struct EntryStyle {
 enum TimelineGridMetrics {
     static let hourHeight: CGFloat = 64
     static let quarterHourHeight = hourHeight / 4
+
+    /// Preserve non-quarter-hour starts on a pure day change or a small finger tremor.
+    static func snappedMoveDelta(from start: Int, by delta: Int) -> Int {
+        snapped(minutes: delta) == 0 ? 0 : snapped(minutes: start + delta) - start
+    }
+
+    /// An appointment can start in the last slot, just like a newly created event.
+    /// Lunch and planned task blocks stay inside their assigned day.
+    static func movedRange(_ original: Range<Int>, by delta: Int, dayLength: Int, canSpanMidnight: Bool) -> Range<Int> {
+        guard delta != 0 else { return original }
+        let lastStart = max(0, dayLength - (canSpanMidnight ? 15 : original.count))
+        let start = min(max(0, original.lowerBound + delta), lastStart)
+        return start..<(start + original.count)
+    }
 
     /// A marker at half past the hour shares the vertical space with the two
     /// adjacent ticks. Fit both labels to the same grid, leaving four points

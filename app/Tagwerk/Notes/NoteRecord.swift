@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import TagwerkCore
 
-/// A note stored on this device only. The title is the first line of `text`.
+/// A locally stored note. The title is the first line of `text`.
 /// Schema rule: every attribute has a default value, nothing is unique, no relationships, so a later sync
 /// stays possible. `id` is kept unique by `NoteStore`.
 @Model
@@ -31,7 +31,7 @@ final class NoteRecord {
     var importSourceID: String? = nil
     /// `BibleBook.key` of a Bible Study note (one note per book); `nil` for every other note.
     var bookKey: String? = nil
-    /// The user locked this note (NL1a). A locked note does not leave the device while it is locked; unlocked in the current lock
+    /// The user locked this note (NL1a). A locked note is withheld from the assistant while it is locked; unlocked in the current lock
     /// session it is open to the assistant until the user leaves Tagwerk (`NoteStore.isPrivate`).
     var isLocked: Bool = false
 

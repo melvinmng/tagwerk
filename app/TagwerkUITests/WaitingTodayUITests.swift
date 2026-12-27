@@ -29,10 +29,7 @@ class WaitingTodayUITestCase: WaitingUITestCase {
     func showDayList(file: StaticString = #filePath, line: UInt = #line) {
         waitFor("Sprechstunde", file: file, line: line)
         alignDayGridToNow(file: file, line: line)
-        let button = app.buttons["Als Liste zeigen"].firstMatch
-        eventually("The button \"Als Liste zeigen\" of the shown day is not on screen", file: file, line: line) { button.exists && button.isHittable }
-        button.tap()
-        eventually("The day did not switch to the list", file: file, line: line) { self.app.buttons["Als Stundenraster zeigen"].firstMatch.exists }
+        showDayListFromControls(file: file, line: line)
         waitFor("Ablauf", file: file, line: line)
         waitUntilScreenIsStable(file: file, line: line)
     }
