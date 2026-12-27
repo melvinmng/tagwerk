@@ -34,12 +34,12 @@ struct DayWaitingPreview: View {
                 Label("Warte auf", systemImage: "hourglass").foregroundStyle(.orangeText)
                 ForEach(items) { item in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.title).bold()
+                        Text(verbatim: item.jiraKey.map { "\($0) · \(item.title)" } ?? item.title).bold()
                         if let due = item.due {
                             Text(deadline(due)).foregroundStyle(.orangeText)
                         }
                         if item.blockerLogins != nil {
-                            Text("Offene GitHub-Abhängigkeit")
+                            Text(verbatim: WaitingText.openDependency(for: item.id.source))
                             ForEach(item.openBlockerReferences ?? [], id: \.self) { reference in
                                 Text(verbatim: reference)
                             }

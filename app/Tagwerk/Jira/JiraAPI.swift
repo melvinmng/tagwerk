@@ -80,6 +80,8 @@ final class JiraAPI {
 
     private func send(_ path: String, query: [URLQueryItem], method: String, body: JiraJSON?, write: Bool) async throws -> JiraJSON {
         let endpoint = account.site.endpoint
+        let isRead = method == "GET" || (method == "POST" && path == "rest/api/3/search/jql")
+        guard account.site.canWrite || (isRead && !write) else { throw JiraFailure.access }
         guard path.hasPrefix("rest/"), !path.contains(".."), !path.contains("%") else { throw JiraFailure.invalidInput }
         let url = endpoint.appending(path: path).appending(queryItems: query)
         var access = try await session.access()
@@ -131,6 +133,10 @@ final class JiraAPI {
     func catalog(previous: JiraCatalog) async throws -> JiraCatalog {
         var catalog = JiraCatalog()
         for kind in JiraScope.Kind.allCases {
+            if kind == .board && !account.site.canReadBoards {
+                catalog.unavailable.append(kind)
+                continue
+            }
             let path: String = switch kind {
             case .project: "rest/api/3/project/search"
             case .filter: "rest/api/3/filter/search"
@@ -157,11 +163,7 @@ final class JiraAPI {
                 }
             }
         }
-        do {
-            catalog.priorities = try await pages("rest/api/3/priority/search").compactMap(Self.choice)
-        } catch JiraFailure.expired { throw JiraFailure.expired }
-        catch is CancellationError { throw CancellationError() }
-        catch { catalog.priorities = previous.priorities }
+        // The global priority search requires manage:jira-configuration. Use the issue and creation screens' allowed values.
         return catalog
     }
 
@@ -183,6 +185,7 @@ final class JiraAPI {
     func configuration(for board: JiraScope) async throws -> JiraJSON {
         guard board.kind == .board, board.cloud == account.site.id,
               JiraJSON.string(board.number).numericID != nil else { throw JiraFailure.invalidInput }
+        guard account.site.canReadBoardConfiguration else { return .null }
         do { return try await request("rest/agile/1.0/board/\(board.number)/configuration") }
         catch JiraFailure.access { return .null }
         catch JiraFailure.missing { return .null }
@@ -193,8 +196,9 @@ final class JiraAPI {
     /// Board membership comes from the enhanced Software endpoint, including its subfilter and column mapping.
     /// Project and filter IDs are numeric. Untrusted text is never accepted as a JQL fragment from the search UI.
     func search(scope: JiraScope?, condition: String, limit: Int? = nil,
-                reconcile: String? = nil, expand: Bool = true, boardFields: [JiraChoice] = []) async throws -> JiraPage {
-        let fields = Self.fields(including: boardFields)
+                reconcile: String? = nil, expand: Bool = true, boardFields: [JiraChoice] = [],
+                requestedFields: [String]? = nil) async throws -> JiraPage {
+        let fields = requestedFields ?? Self.fields(including: boardFields)
         var clauses = condition.isEmpty ? [] : ["(\(condition))"]
         var board: String?
         if let scope {
@@ -202,7 +206,9 @@ final class JiraAPI {
                 throw JiraFailure.invalidInput
             }
             switch scope.kind {
-            case .board: board = scope.number
+            case .board:
+                guard account.site.canReadBoards else { throw JiraFailure.access }
+                board = scope.number
             case .filter: clauses.append("filter = \(scope.number)")
             case .project: clauses.append("project = \(scope.number)")
             }
@@ -247,6 +253,39 @@ final class JiraAPI {
             guard visited.insert(next).inserted else { throw JiraFailure.incomplete }
         }
         throw JiraFailure.incomplete
+    }
+
+    /// Link stubs often omit the assignee. Only look up incoming blockers, never the entire linked project.
+    func blockerDetails(for issues: [JiraJSON]) async throws -> [String: JiraJSON] {
+        var ids = Set<String>()
+        for issue in issues {
+            for link in JiraRecord.blockingLinks(in: issue) {
+                let blocker = link["inwardIssue"]
+                let category = blocker["fields"]["status"]["statusCategory"]["key"].text
+                guard category != "done", let id = blocker["id"].numericID,
+                      category == nil || blocker["fields"].fields?["assignee"] == nil else { continue }
+                ids.insert(id)
+            }
+        }
+        let ordered = ids.sorted()
+        var result: [String: JiraJSON] = [:]
+        for start in stride(from: 0, to: ordered.count, by: 50) {
+            try Task.checkCancellation()
+            let batch = ordered[start..<min(start + 50, ordered.count)]
+            do {
+                let page = try await search(scope: nil, condition: "id in (\(batch.joined(separator: ",")))",
+                                            limit: batch.count, expand: false, requestedFields: ["status", "assignee"])
+                for issue in page.issues {
+                    if let id = issue["id"].numericID, batch.contains(id) { result[id] = issue }
+                }
+            } catch JiraFailure.expired { throw JiraFailure.expired }
+            catch is CancellationError { throw CancellationError() }
+            catch {
+                // A failed optional lookup must not discard the known issue keys or the whole task list.
+                break
+            }
+        }
+        return result
     }
 
     func issue(_ id: String, boardFields: [JiraChoice] = []) async throws -> JiraJSON {

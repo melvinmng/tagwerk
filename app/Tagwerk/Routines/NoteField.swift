@@ -377,9 +377,15 @@ struct NoteField: View {
             Section {
                 ForEach(suggestions.cards) { card in
                     ActionCardView(card: card.text, status: card.status, time: card.time,
-                                   onConfirm: { Task { await suggestions.confirm(card.id) } },
+                                   onConfirm: {
+                                       if let draft = card.jiraDraft, let source = suggestions.jiraSource {
+                                           session.jiraReview = .init(draft: draft, source: source)
+                                       } else {
+                                           Task { await suggestions.confirm(card.id) }
+                                       }
+                                   },
                                    onDecline: { suggestions.decline(card.id) },
-                                   canConfirm: !card.needsTarget,
+                                   canConfirm: !card.needsTarget && (card.jiraDraft == nil || suggestions.jiraSource != nil),
                                    accessory: targetRow(card, in: suggestions),
                                    onAdjust: card.status == .pending && card.text.canAdjust ? { session.adjustingCardID = card.id } : nil)
                 }
@@ -477,6 +483,13 @@ struct NoteField: View {
 /// (`MorningSheet`, `EveningSheet`) holds this object and attaches `noteFieldSheets` outside of the form, where they stay mounted.
 @MainActor @Observable
 final class NoteFieldSession {
+    struct JiraReview: Identifiable {
+        let draft: JiraNoteDraft
+        let source: JiraTaskProvider
+        var id: String { draft.id }
+    }
+
+    var jiraReview: JiraReview?
     var voice: VoiceInputModel?
     var suggestions: NoteSuggestionModel?
     var creatingTask = false
@@ -499,6 +512,7 @@ final class NoteFieldSession {
     /// The sheet that holds the field closed: a recording ends, open cards expire and no answer may arrive for it later.
     func sheetClosed(model: NoteFieldModel) {
         voice?.cancel()
+        jiraReview = nil
         model.flush()
         suggestions?.reset()
     }
@@ -525,6 +539,11 @@ private struct NoteFieldSheets: ViewModifier {
             }
             .sheet(isPresented: $session.creatingTask) {
                 NewTaskSheet(model: environment.taskList, prefilledTitle: model.taskTitle, onCreated: { model.taskCreated() })
+            }
+            .sheet(item: $session.jiraReview) { review in
+                NewTaskSheet(model: environment.taskList, prefilledTitle: review.draft.title,
+                             onCreated: { session.suggestions?.jiraCreated(review.draft) },
+                             prefilledNotes: review.draft.notes, prefilledDue: review.draft.due, jiraReviewSource: review.source)
             }
             .sheet(item: Binding(get: { session.targetCardID.map(TargetRequest.init) }, set: { session.targetCardID = $0?.id })) { request in
                 if let suggestions = session.suggestions, let sheet = suggestions.targetSheetModel(for: request.id) {

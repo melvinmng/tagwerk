@@ -33,6 +33,7 @@ final class JiraCache {
             var value = record
             value.assignee = nil
             value.blockerNames = []
+            value.blockerContactKeys = nil
             return value
         }
         save(JiraSnapshot(selection: snapshot.selection, catalog: snapshot.catalog, records: minimized,
