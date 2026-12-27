@@ -8,6 +8,7 @@ struct WeekReviewView: View {
     @State var model: WeekReviewModel
     @Environment(AppEnvironment.self) private var environment
     @State private var picking = false
+    @State private var experimentDestination: ExperimentDestination?
     @State private var pendingSave: Task<Void, Never>?
 
     var body: some View {
@@ -26,6 +27,10 @@ struct WeekReviewView: View {
         .animation(.snappy, value: model.review)
         .sensoryFeedback(.selection, trigger: model.weekStart)
         .task { await model.reload() }
+        // Keep the presentation alive across lazy list updates, including when a start or stop replaces the source row.
+        .sheet(item: $experimentDestination) { destination in
+            ExperimentSheet(planning: environment.planning, destination: destination)
+        }
         // The reflection is saved shortly after typing and when the page closes.
         .onChange(of: model.reflection) { _, _ in
             guard !model.isLoadingReflection else { return }
@@ -62,7 +67,7 @@ struct WeekReviewView: View {
                                     note: model.goalAge.map { IntakeFormat.goalsSince($0, calendar: model.calendar) })
                 EffortReviewSection(model: model)
                 // Phase 7: also in a week without any entry.
-                WeekReflectionSections(model: model)
+                WeekReflectionSections(model: model, experimentDestination: $experimentDestination)
             }
             .listSectionSpacing(.compact)
             .contentMargins(.top, 12, for: .scrollContent)

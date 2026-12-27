@@ -170,6 +170,18 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - **Gleiche Termine** in mehreren Kalendern fasst Tagwerk nur nach deiner Zustimmung zusammen. **Einstellungen → Planen → Kalender-Diagnose** zeigt je Kalender, welche Termine gelesen und gezeigt werden.
 - **Wichtige Deadlines:** P1-Aufgaben, GitHub-Epics (Label `epic`) und Termine aus Deadline-Kalendern.
 
+## Persönliche Experimente
+
+Unter **Erfassen → Wochenrückblick → Experiment anlegen** kannst du eine Frage zum Vorlesungspuffer, zur Lernzeit oder zur Länge eines Fokusblocks wählen oder eine eigene Frage formulieren. Lege zwei Varianten, die Abendfrage und eine Skala von 1 bis 5 fest. Ein höherer Wert sollte für dich besser sein. Es kann jeweils ein Experiment laufen.
+
+Wähle für vier oder sechs Wochen einen oder zwei Wochentage, an denen beide Varianten möglich sind. Je zwei aufeinanderfolgende gleiche Wochentage bilden ein Paar. Tagwerk lost vorab pro Paar aus, ob A oder B zuerst kommt. Die Tagesansicht zeigt die jeweilige Variante.
+
+Beim **Vorlesungspuffer** hält „Tag planen“ nach deiner einmaligen Bestätigung an A-Tagen 30 Minuten ab der eingestellten Uhrzeit intern frei. Der übliche Terminabstand zählt mit. Tagwerk legt dafür keinen Termin an und verschiebt keine bestehenden Einträge. „Heute freigeben“ hebt die Freihaltung für diesen Tag auf. Die Zuordnung zu A bleibt bestehen. An B-Tagen gilt die normale Planung. Eine spontane Pause ist immer möglich. Die übrigen Vorlagen geben Hinweise und starten keinen Timer.
+
+Im **Tagesabschluss** kannst du eine Bewertung, den tatsächlichen Ablauf und eine Besonderheit eintragen. Du kannst einen Tag auch auslassen oder einen ausgefallenen Anlass kennzeichnen. Im Wochenrückblick siehst du die Werte über den gesamten Versuch und kannst sie korrigieren. Nur vollständige Paare zählen. „Ohne Besonderheiten“ blendet Paare mit mindestens einem markierten Tag für den Vergleich aus. Kleine Fallzahlen, Erwartungen und fehlende Antworten begrenzen die Aussagekraft. Die Beobachtung belegt keine Ursache.
+
+Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
+
 ## Aus anderen Apps teilen
 
 - **Teilen → Tagwerk** legt Links, Text, Bilder und Dateien aus Safari, Mail, Dateien, Fotos und anderen Apps als Aufgabe, Notiz, Einkauf oder Rezept an. Die Erweiterung sichert den Eintrag nur auf dem iPhone, ohne Netzaufruf und ohne Zugriff auf deine Anmeldungen oder Daten in Tagwerk. Die App öffnet das passende Blatt beim nächsten Öffnen; gespeichert wird erst, wenn du dort bestätigst.

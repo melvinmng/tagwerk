@@ -20,6 +20,8 @@ public struct CapacityInput: Sendable, Hashable {
     /// Time blocks of the day (events linked to a task). They are load, not blocked time: the part inside the working
     /// hours that is not already blocked counts, once even where blocks overlap.
     public var blockIntervals: [Range<Int>]
+    /// A local planning constraint. It gets no padding and never takes precedence over existing blocks.
+    public var reservation: Range<Int>? = nil
     /// Information only: number of tasks without a time block that `untimedPlannedMinutes` adds up.
     public var untimedCount: Int
 
@@ -45,7 +47,7 @@ public struct CapacityInput: Sendable, Hashable {
 }
 
 /// Where the minutes of the working window went. Every minute belongs to one part, in this order: lunch, travel, events
-/// (with buffer), time blocks, free. The parts up to the events add up to the blocked time. Tasks without a time block
+/// (with buffer), time blocks, local reservation, free. The parts up to the events add up to the blocked time. Tasks without a time block
 /// are not part of it: they use no time.
 public struct CapacityBreakdown: Sendable, Hashable {
     public let windowMinutes: Int
@@ -59,7 +61,10 @@ public struct CapacityBreakdown: Sendable, Hashable {
     /// Time blocks outside the working hours; they use no free time.
     public let outsideBlockMinutes: Int
 
-    public var blockedMinutes: Int { lunchMinutes + travelMinutes + eventMinutes }
+    /// Only minutes not already taken by another category.
+    public var reservedMinutes: Int = 0
+
+    public var blockedMinutes: Int { lunchMinutes + travelMinutes + eventMinutes + reservedMinutes }
 
     static let empty = CapacityBreakdown(windowMinutes: 0, lunchMinutes: 0, travelMinutes: 0, eventMinutes: 0, blockMinutes: 0,
                                          outsideBlockMinutes: 0)
@@ -122,12 +127,15 @@ public func capacity(_ input: CapacityInput) -> DayCapacity {
     let blocked = merged(lunch + input.travelIntervals + events, within: work)
     let withLunch = length(merged(lunch, within: work))
     let withTravel = length(merged(lunch + input.travelIntervals, within: work))
-    let withBlocks = length(merged(lunch + input.travelIntervals + events + input.blockIntervals, within: work))
+    let occupied = lunch + input.travelIntervals + events + input.blockIntervals
+    let withBlocks = length(merged(occupied, within: work))
+    let reserved = input.reservation.map { length(merged(occupied + [$0], within: work)) - withBlocks } ?? 0
     let breakdown = CapacityBreakdown(
         windowMinutes: work.count, lunchMinutes: withLunch, travelMinutes: withTravel - withLunch,
         eventMinutes: length(blocked) - withTravel, blockMinutes: withBlocks - length(blocked),
-        outsideBlockMinutes: length(blockUnion) - length(merged(input.blockIntervals, within: work)))
-    let available = work.count - length(blocked)
+        outsideBlockMinutes: length(blockUnion) - length(merged(input.blockIntervals, within: work)),
+        reservedMinutes: reserved)
+    let available = work.count - length(blocked) - reserved
     let planned = breakdown.blockMinutes
     var result = DayCapacity(availableMinutes: available, plannedMinutes: planned, freeMinutes: available - planned,
                              isOverbooked: planned > available, isDayOff: false, estimatedCount: input.estimatedCount,
@@ -136,10 +144,8 @@ public func capacity(_ input: CapacityInput) -> DayCapacity {
     if let now = input.nowMinutes {
         let start = min(max(hours.startMinutes, now), hours.endMinutes)
         let window = start..<hours.endMinutes
-        let blockedAhead = length(merged(lunch + input.travelIntervals + events, within: window))
-        let withBlocksAhead = length(merged(lunch + input.travelIntervals + events + input.blockIntervals, within: window))
-        let blocksAhead = withBlocksAhead - blockedAhead
-        result.remainingMinutes = window.count - blockedAhead - blocksAhead
+        let taken = occupied + (input.reservation.map { [$0] } ?? [])
+        result.remainingMinutes = window.count - length(merged(taken, within: window))
     }
     return result
 }

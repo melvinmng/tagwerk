@@ -60,6 +60,8 @@ NoteLockUITests 440
 NotesUITests 240
 NowMarkerUITests 50
 PagedNeighboursAccessibilityUITests 180
+# Initial estimate for setup, day, evening, report and template selection.
+PersonalExperimentsUITests 120
 PlanUITests 355
 ProjectBoardGitHubUITests 290
 ProjectBoardUITests 660
