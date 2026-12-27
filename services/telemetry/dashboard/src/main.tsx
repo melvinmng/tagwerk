@@ -24,7 +24,9 @@ function Review({ report }: { report: Report }) {
     <p>Across builds, independent of filters. Weekly summaries appear from 50 actions.
       Repeated errors require 20 reports on at least two days. Build changes require {report.limits.comparison} observations
       per build and a change of 10 percentage points or two P95 intervals.</p>
-    {!report.findings.length && <p className="empty">No review threshold was reached.</p>}
+    {!report.findings.length && <p className="empty">{report.services.includes('review')
+      ? 'Waiting for an up-to-date review. The hourly check must complete before drafts are available.'
+      : 'No review threshold was reached.'}</p>}
     {report.findings.map(item => {
       const { title, text } = evidence(item)
       const markdown = draft(item, report.through, report.synthetic)
@@ -148,7 +150,7 @@ function Dashboard() {
           </section>}
       </>}
     </main>
-    <footer>Tagwerk · Private aggregate report</footer>
+    <footer>Tagwerk · Private aggregate report · <a href="/NOTICE.txt" download="NOTICE.txt">Licences</a></footer>
   </>
 }
 

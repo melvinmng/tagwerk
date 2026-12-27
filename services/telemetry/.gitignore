@@ -8,3 +8,4 @@ dist/
 secrets/
 state/
 *.pem
+dashboard/review.html

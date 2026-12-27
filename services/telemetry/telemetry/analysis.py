@@ -107,9 +107,14 @@ def findings(snapshot: Snapshot, windows: dict) -> list[dict]:
     start = monday - timedelta(days=7)
     last_week = window(snapshot.daily, start, monday)["summary"]
     results = {}
+    builds = windows["28"]["builds"]
 
     def add(category, signal, evidence):
-        key = f"{monday.isoformat()}-{category}-{signal}"
+        if category in {"rate", "latency"}:
+            pair = "-".join(item["version"] + "." + str(item["build"]) for item in builds[:2])
+            key = f"{category}-{signal}-{pair}"
+        else:
+            key = f"{monday.isoformat()}-{category}-{signal}"
         results[key] = {
             "id": key,
             "category": category,
@@ -131,7 +136,6 @@ def findings(snapshot: Snapshot, windows: dict) -> list[dict]:
         if error["days"] >= 2 and error["n"] >= 20:
             add("recurring", error["kind"], {"days": error["days"], "n": error["n"]})
 
-    builds = windows["28"]["builds"]
     if len(builds) >= 2:
         current, previous = builds[:2]
         labels = {

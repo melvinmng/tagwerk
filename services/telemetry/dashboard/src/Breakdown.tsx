@@ -44,7 +44,7 @@ export function Breakdown({ summary }: { summary: Summary }) {
 export function Performance({ summary }: { summary: Summary }) {
   return <section className="performance" id="performance">
     <h2>Time to complete</h2>
-    <p>Successful operations only. Each interval contains the median or the 95th percentile. The system calendar editor has no save timer.</p>
+    <p>Successful operations only. Median and P95 show the intervals reached by 50% and 95% of the measured operations. The system calendar editor has no save timer.</p>
     {!summary.timings.length && <p className="empty">Too few eligible timings to estimate the distribution.</p>}
     {summary.timings.length > 0 && <>
       <div className="legend">{Object.entries(buckets).map(([key, text]) =>
@@ -93,7 +93,10 @@ export function Comparison({ period, months }: { period: Period; months: Report[
             {rateNames.map(key => <td key={key} data-label={names[key]} title={specificRate(build.rates[key])}>{percent(build.rates[key])}
               <small>{build.rates[key] ? number(build.rates[key].num) + ' / ' + number(build.rates[key].den) : ''}</small>
             </td>)}
-            <td data-label="Median">{time ? buckets[time.median] : '—'}</td><td data-label="P95">{time ? buckets[time.p95] : '—'}</td>
+            <td data-label="Median">{time ? buckets[time.median] : '—'}
+              {time && <small>n = {number(time.n)}</small>}
+            </td>
+            <td data-label="P95">{time ? buckets[time.p95] : '—'}</td>
           </tr>
         })}</tbody>
       </table>

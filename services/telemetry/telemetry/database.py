@@ -59,9 +59,12 @@ class Store:
 
     def snapshot(self, *, enabled: bool) -> Snapshot:
         with self.transaction() as cursor:
+            cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            # Just after midnight, the hourly sweep may not have closed yesterday yet.
             cursor.execute(
-                "SELECT CURRENT_DATE AS today, "
-                "EXISTS (SELECT FROM metrics.health WHERE maintained_at > now() - interval '3 hours') AS healthy"
+                "SELECT coalesce((SELECT maintained_at::date FROM metrics.health), CURRENT_DATE) AS today, "
+                "EXISTS (SELECT FROM metrics.health WHERE maintained_at BETWEEN now() - interval '3 hours' "
+                "AND clock_timestamp()) AS healthy"
             )
             status = cursor.fetchone()
             daily, monthly = [], []

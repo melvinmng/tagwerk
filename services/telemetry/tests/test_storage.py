@@ -172,3 +172,37 @@ def test_bounded_watchdog_and_recovery(tmp_path):
     assert status(tmp_path) == ["edge"]
     (tmp_path / "health.json").write_text('{"minute": 0}')
     assert status(tmp_path) == ["watchdog"]
+
+
+def test_scheduled_review_is_bounded_revalidated_and_cleared_on_hold(
+    database, reporting, maintenance, tmp_path
+):
+    from telemetry.maintenance import prepare_review
+
+    with database() as conn:
+        for age in (1, 2):
+            conn.execute(
+                "INSERT INTO metrics.daily VALUES(CURRENT_DATE - %s::int,'1.0',42,'diagnostics','sync_offline',11,NULL)",
+                (age,),
+            )
+    update(tmp_path, {"ingest": True, "report": True, "edge": True})
+    queue = tmp_path / "review.json"
+    with TestClient(create_report(reporting, PASSWORD, tmp_path, tmp_path, enabled=True)) as app:
+
+        def read():
+            return app.get("/api/report", auth=("review", PASSWORD)).json()
+
+        assert read()["services"] == ["review"] and read()["findings"] == []
+        for _ in range(2):
+            prepare_review(maintenance, tmp_path, True)
+            assert len(read()["findings"]) == 1
+        data = json.loads(queue.read_text())
+        assert set(data) == {"minute", "keys", "through"} and len(data["keys"]) == 1
+        assert read()["findings"][0]["id"] == data["keys"][0]
+        queue.write_text(json.dumps({**data, "keys": ["private test text"]}))
+        assert "private test text" not in str(read()) and read()["findings"] == []
+        for value in (None, {}, {"minute": "invalid"}, {**data, "minute": 0}):
+            queue.write_text(json.dumps(value))
+            assert read()["services"] == ["review"] and not read()["findings"]
+        prepare_review(maintenance, tmp_path, False)
+        assert not queue.exists()

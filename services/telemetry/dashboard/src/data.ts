@@ -41,7 +41,7 @@ export const names: Record<string, string> = {
   calendar_write: 'Saving a calendar event', sync_offline: 'Sync offline',
   sync_denied: 'Sync access unavailable', sync_service: 'Sync service error',
   planning: 'Planning success', adoption: 'Proposal acceptance', cancellation: 'Cancellation',
-  edge: 'Private TLS access', ingest: 'Event intake', report: 'Reporting or retention', watchdog: 'Service monitor',
+  edge: 'Private TLS access', ingest: 'Event intake', report: 'Reporting or retention', watchdog: 'Service monitor', review: 'Scheduled report checks',
 }
 export const buckets: Record<string, string> = {
   lt250: '<250 ms', lt1000: '250 ms–<1 s', lt3000: '1–<3 s', lt10000: '3–<10 s', gte10000: '≥10 s',

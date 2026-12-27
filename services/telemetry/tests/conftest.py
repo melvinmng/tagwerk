@@ -67,6 +67,7 @@ def cluster():
         with (data / "postgresql.conf").open("a") as conf:
             conf.write(f"""
 listen_addresses = ''
+timezone = 'UTC'
 port = 5432
 unix_socket_directories = '{root}'
 unix_socket_permissions = 0700

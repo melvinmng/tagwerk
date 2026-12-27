@@ -137,7 +137,7 @@ def verify(project, folder):
         sql("UPDATE metrics.samples SET received = CURRENT_DATE - 1; SELECT metrics.maintain()")
         assert report_ready("held")
         env["RELEASE_AGGREGATES"] = "approved"
-        compose("up", "--no-build", "--no-deps", "-d", "report")
+        compose("up", "--no-build", "--no-deps", "-d", "report", "maintenance")
         wait_until(lambda: report_ready("ready"), "The synthetic report did not become available")
         code, data = get(dashboard, "/api/report", auth)
         assert code == 200 and b"11111111-2222" not in data and b'"session"' not in data

@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from .analysis import report
 from .database import Store
 from .ingestion import application
+from .maintenance import review_current
 from .watchdog import status
 
 
@@ -66,6 +67,9 @@ def create_report(
         payload = report(snapshot, enabled)
         payload["synthetic"] = synthetic
         payload["services"] = status(health)
+        if payload["state"] == "ready" and not review_current(health, payload):
+            payload["findings"] = []
+            payload["services"].append("review")
         return JSONResponse(payload)
 
     app.mount("/", StaticFiles(directory=static, html=True))
