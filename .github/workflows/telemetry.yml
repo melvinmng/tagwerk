@@ -21,6 +21,21 @@ permissions:
 
 # Same-repository changes already run on push. A fork needs the isolated pull request runner.
 jobs:
+  stack:
+    name: ARM64 Compose stack
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify the private stack with disposable secrets on the target architecture
+        working-directory: services/telemetry
+        run: |
+          test "$(uname -m)" = aarch64
+          python3 smoke.py
+
   integration:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
@@ -39,8 +54,6 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - name: Build and verify the private Compose stack with disposable secrets
-        run: python smoke.py
       - name: Check the dashboard and its data formatting
         working-directory: services/telemetry/dashboard
         run: |
