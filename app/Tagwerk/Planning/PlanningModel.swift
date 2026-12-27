@@ -1189,6 +1189,18 @@ final class PlanningModel {
         event.isEditable && !event.isInvitation && !event.isAllDay
     }
 
+    /// EventKit can refresh the modification date after a drop. Only adopt that version if
+    /// the entire appointment still matches. Merged calendar IDs belong to the day view.
+    /// A single occurrence cannot tell us whether the rest of a series has changed.
+    private func moveSource(_ displayed: CalendarEvent) -> CalendarEvent {
+        guard !displayed.isRecurring, let current = calendarStore.event(id: displayed.id),
+              current.version != displayed.version else { return displayed }
+        var comparison = displayed
+        comparison.version = current.version
+        comparison.mergedCalendarIDs = current.mergedCalendarIDs
+        return comparison == current ? current : displayed
+    }
+
     /// Shift the original event, including any part outside the visible day. A vertical
     /// move keeps the scroll position. Only moving to another day opens a new page.
     func moveEvent(_ event: CalendarEvent, days: Int, minutes: Int, span: EventSpan, undo: UndoCenter? = nil) async {
@@ -1199,7 +1211,8 @@ final class PlanningModel {
         // The finger moved along the destination's time axis, including its daylight-saving transition.
         draft.moveStart(to: shifted.addingTimeInterval(TimeInterval(minutes * 60)))
         do {
-            let updated = try calendarStore.updateEvent(id: event.id, with: draft, span: span, expectedVersion: event.version)
+            let source = moveSource(event)
+            let updated = try calendarStore.updateEvent(id: event.id, with: draft, span: span, expectedVersion: source.version)
             if days != 0 {
                 // A drop keeps the visible slot. A date jump would scroll to the first event or to "now".
                 scope = .day
@@ -1214,7 +1227,8 @@ final class PlanningModel {
                     guard let self else { return }
                     Task {
                         do {
-                            let restored = try await self.updateEventReportingErrors(updated, with: EventDraft(event), span: .thisEvent)
+                            let source = self.moveSource(updated)
+                            let restored = try await self.updateEventReportingErrors(source, with: EventDraft(event), span: .thisEvent)
                             self.showDay(of: restored)
                         } catch {
                             self.lastError = TaskListModel.message(for: error)
