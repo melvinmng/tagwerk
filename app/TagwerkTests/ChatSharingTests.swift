@@ -90,26 +90,76 @@ extension ChatSharingTests {
         ]
         for (index, open) in entries.enumerated() {
             open()
-            let count = fake.calls.count
-            fake.enqueueEvents([.functionCall(callID: "day-\(index)", name: "read_nutrition",
-                                             arguments: #"{"scope":"comparison","day":null}"#), .completed(usage: nil)])
-            fake.enqueue("Summary")
-            let turn = Task { await model.send("Compare intake with goals") }
-            if index < 3 {
-                for _ in 0..<500 where sharing.pending == nil { await Task.yield() }
-                let request = try #require(sharing.pending)
-                #expect(request.area == .nutrition)
-                #expect(fake.calls.count == count + 1)
-                sharing.answer([ChatSharing.Choice.deny, .once, .always][index], id: request.id)
+            // The fourth request uses the preceding permanent grant without another prompt.
+            let decisions: [ChatSharing.Choice?] = [.deny, .once, .always, nil]
+            for (step, choice) in decisions.enumerated() {
+                let count = fake.calls.count
+                fake.enqueueEvents([.functionCall(callID: "day-\(index)-\(step)", name: "read_nutrition",
+                                                 arguments: #"{"scope":"comparison","day":null}"#), .completed(usage: nil)])
+                fake.enqueue("Summary")
+                let turn = Task { await model.send("Compare intake with goals") }
+                defer { turn.cancel() }
+                if let choice {
+                    for _ in 0..<500 where sharing.pending == nil { await Task.yield() }
+                    let request = try #require(sharing.pending)
+                    #expect(request.area == .nutrition)
+                    #expect(fake.calls.count == count + 1)
+                    sharing.answer(choice, id: request.id)
+                } else {
+                    for _ in 0..<500 where sharing.pending == nil && fake.calls.count < count + 2 { await Task.yield() }
+                    try #require(sharing.pending == nil)
+                }
+                await turn.value
+                try #require(fake.calls.count == count + 2)
+                let first = String(describing: fake.calls[count].input) + fake.instructions[count]
+                #expect(!first.contains("base_kcal") && !first.contains("427") && !first.contains("Synthetic title"))
+                let sent = String(describing: fake.calls[count + 1].input)
+                #expect(sent.contains("base_kcal") == (choice != .deny))
+                #expect(sent.contains("427") == (choice != .deny))
+                #expect(!sent.contains("Hidden meal"))
             }
-            await turn.value
-            #expect(fake.calls.count == count + 2)
-            let first = String(describing: fake.calls[count].input) + fake.instructions[count]
-            #expect(!first.contains("base_kcal") && !first.contains("427") && !first.contains("Synthetic title"))
-            let sent = String(describing: fake.calls[count + 1].input)
-            #expect(sent.contains("base_kcal") == (index != 0))
-            #expect(sent.contains("427") == (index != 0))
-            #expect(!sent.contains("Hidden meal"))
+            sharing.revoke(.nutrition)
+        }
+    }
+
+    @Test func revocationStopsPreparedPayloadBeforeTransport() async throws {
+        let rig = try NoteLockSearchTests()
+        let env = rig.environment
+        let fake = FakePlanResponder()
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sharing = ChatSharing(defaults: defaults)
+        let model = AssistantModel(responder: fake, sharing: sharing, tools: env.assistant.tools,
+                                   model: { "test" }, store: ChatStore(context: env.modelContainer.mainContext), planning: env.planning)
+        model.dayData = env.assistant.dayData
+        model.open(context: .capture)
+        fake.enqueueEvents([
+            .functionCall(callID: "targets", name: "read_nutrition", arguments: #"{"scope":"goals","day":null}"#),
+            .functionCall(callID: "training", name: "read_training", arguments: #"{"day":null}"#),
+            .completed(usage: nil)
+        ])
+        fake.enqueue("No data")
+        let turn = Task { await model.send("Compare goals and training") }
+        defer { turn.cancel() }
+        for _ in 0..<500 where sharing.pending == nil { await Task.yield() }
+        let prompt = try #require(sharing.pending)
+        try #require(prompt.area == .nutrition)
+        sharing.answer(.always, id: prompt.id)
+        for _ in 0..<500 where sharing.pending == nil { await Task.yield() }
+        try #require(sharing.pending?.area == .training)
+        try #require(sharing.allowed == [.nutrition])
+        try #require(model.conversation?.history.contains {
+            if case .functionOutput("targets", let output) = $0 { return output.contains("base_kcal") }
+            return false
+        } == true)
+        sharing.revoke(.nutrition)
+        await turn.value
+        #expect(fake.calls.count == 1)
+        await model.send("Continue without data")
+        #expect(fake.calls.count == 2)
+        for call in fake.calls {
+            #expect(!String(describing: call.input).contains("base_kcal"))
         }
     }
 
