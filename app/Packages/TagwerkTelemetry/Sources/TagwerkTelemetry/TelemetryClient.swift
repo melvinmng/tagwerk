@@ -1,0 +1,265 @@
+import Foundation
+import Observation
+
+struct TelemetryClock: Sendable {
+    let now: @Sendable () -> Duration
+    let minute: @Sendable () -> Int
+    let newSession: @Sendable () -> UUID
+
+    static func live() -> Self {
+        let origin = ContinuousClock.now
+        return Self(now: { origin.duration(to: .now) }, minute: { Int(Date.now.timeIntervalSince1970 / 60) },
+                    newSession: { UUID() })
+    }
+}
+
+/// One consent, queue, session and upload task per purpose. No common session token exists.
+@MainActor @Observable
+public final class TelemetryLane {
+    public private(set) var isEnabled: Bool
+    public private(set) var couldNotSave = false
+    public private(set) var pendingCount = 0
+    public private(set) var lastReceipt: String?
+    public let channel: TelemetryChannel
+    private let release: TelemetryRelease?
+    private let transport: (any TelemetryTransport)?
+    private let storage: Outbox?
+    private let clock: TelemetryClock
+    private let automatic: Bool
+    private let delay: Duration
+    @ObservationIgnored private var queue: [Envelope] = []
+    @ObservationIgnored private var session: Session?
+    @ObservationIgnored private var delivery: Task<Void, Never>?
+    @ObservationIgnored private var active = false
+    @ObservationIgnored private var generation = 0
+
+    init(_ channel: TelemetryChannel, release: TelemetryRelease?, transport: (any TelemetryTransport)?,
+         directory: URL?, clock: TelemetryClock, automatic: Bool, delay: Duration) {
+        self.channel = channel
+        self.release = release
+        self.transport = transport
+        self.clock = clock
+        self.automatic = automatic
+        self.delay = delay
+        let box = directory.map { Outbox(root: $0, channel: channel) }
+        storage = box
+        let restored = box?.load()
+        isEnabled = release != nil && transport != nil && restored != nil
+        if isEnabled {
+            queue = Array((restored ?? []).suffix(120))
+            prune()
+            persist()
+        } else if restored != nil {
+            box?.erase()
+        }
+    }
+
+    var permission: Int? { active && isEnabled ? generation : nil }
+
+    func setEnabled(_ enabled: Bool) {
+        guard enabled != isEnabled else { return }
+        if enabled {
+            guard release != nil, transport != nil else { return }
+            guard storage?.grant() ?? true else {
+                couldNotSave = true
+                return
+            }
+        }
+        generation += 1
+        isEnabled = enabled
+        couldNotSave = false
+        session = nil
+        if !enabled {
+            delivery?.cancel()
+            delivery = nil
+            sending = nil
+            queue = []
+            pendingCount = 0
+            lastReceipt = nil
+            storage?.erase()
+        }
+    }
+
+    func rotate() { session = nil }
+
+    func setActive(_ value: Bool) {
+        guard value != active else { return }
+        active = value
+        if value {
+            prune()
+            schedule()
+        } else {
+            session = nil
+            generation += 1
+            delivery?.cancel()
+            delivery = nil
+            sending = nil
+            lastReceipt = nil
+        }
+    }
+
+    func record(_ signal: Signal?, elapsed: Duration, permission ticket: Int?) {
+        guard let signal, signal.channel == channel, let release, let ticket, ticket == permission else { return }
+        let now = clock.now()
+        let today = clock.minute() / 1440
+        prune()
+        if session?.isCurrent(at: now) != true {
+            session = Session(id: clock.newSession(), start: now, last: now)
+        }
+        guard var current = session else { return }
+        let sample = current.record(signal, at: now, elapsed: elapsed)
+        session = current
+        // Never mutate a batch that might already have been delivered.
+        if let last = queue.indices.last, queue[last].batch.session == current.id,
+           queue[last].day == today, queue[last].failures == 0, queue[last].batch.events.count < 20,
+           last != sendingIndex {
+            queue[last].batch.events.append(sample)
+        } else {
+            let batch = Batch(schema: 1, channel: channel, version: release.version, build: release.build,
+                              session: current.id, events: [sample])
+            queue.append(Envelope(batch: batch, day: today))
+        }
+        trim()
+        persist()
+        schedule()
+    }
+
+    private typealias BatchKey = (session: UUID, sequence: Int)
+    @ObservationIgnored private var sending: BatchKey?
+    private var sendingIndex: Int? {
+        guard let sending else { return nil }
+        return queue.firstIndex { $0.batch.session == sending.session && $0.batch.events.first?.seq == sending.sequence }
+    }
+
+    private func trim() {
+        var count = queue.reduce(0) { $0 + $1.batch.events.count }
+        while count > 120 { count -= queue.removeFirst().batch.events.count }
+        pendingCount = count
+    }
+
+    func flushStorage() { storage?.flush() }
+
+    private func persist() {
+        pendingCount = queue.reduce(0) { $0 + $1.batch.events.count }
+        storage?.persist(queue)
+    }
+
+    private func prune() {
+        guard !queue.isEmpty else { return }
+        let before = queue.count
+        let today = clock.minute() / 1440
+        queue.removeAll { !$0.valid(channel: channel, today: today) }
+        trim()
+        if before != queue.count { persist() }
+    }
+
+    private func schedule() {
+        guard automatic, delivery == nil, active, isEnabled, !queue.isEmpty else { return }
+        delivery = Task { [weak self, delay] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            await self.sendOne()
+            guard !Task.isCancelled else { return }
+            self.delivery = nil
+            self.schedule()
+        }
+    }
+
+    /// The batch stays queued until the server confirms the transaction. Replays use identical sequence numbers.
+    func sendOne() async {
+        prune()
+        guard let token = permission, let transport, !Task.isCancelled,
+              let envelope = queue.first(where: { $0.dueMinute <= clock.minute() }),
+              let first = envelope.batch.events.first, let data = try? envelope.batch.encoded() else { return }
+        sending = (envelope.batch.session, first.seq)
+        let result = await transport.deliver(data)
+        guard !Task.isCancelled, token == permission else { return }
+        defer { sending = nil }
+        guard let index = sendingIndex else { return }
+        switch result {
+        case .accepted:
+            lastReceipt = String(decoding: data, as: UTF8.self)
+            queue.remove(at: index)
+        case .rejected:
+            queue.remove(at: index)
+        case .retry:
+            let minutes = [1, 5, 15, 60, 240, 720, 1440]
+            let previous = queue[index].failures
+            if previous >= minutes.count {
+                queue.remove(at: index)
+            } else {
+                queue[index].failures += 1
+                queue[index].dueMinute = clock.minute() + minutes[previous]
+            }
+        }
+        persist()
+    }
+}
+
+@MainActor
+public final class TelemetryClient {
+    public let usage: TelemetryLane
+    public let diagnostics: TelemetryLane
+    public let available: Bool
+    private let clock: TelemetryClock
+
+    public convenience init(release: TelemetryRelease?, transport: (any TelemetryTransport)?, directory: URL?) {
+        self.init(release: release, transport: transport, directory: directory, clock: .live(), automatic: true)
+    }
+
+    init(release: TelemetryRelease?, transport: (any TelemetryTransport)?, directory: URL?,
+         clock: TelemetryClock, automatic: Bool, delay: Duration = .seconds(30)) {
+        self.clock = clock
+        available = release != nil && transport != nil
+        usage = TelemetryLane(.usage, release: release, transport: transport, directory: directory, clock: clock, automatic: automatic, delay: delay)
+        diagnostics = TelemetryLane(.diagnostics, release: release, transport: transport, directory: directory, clock: clock, automatic: automatic, delay: delay)
+    }
+
+    public func setEnabled(_ channel: TelemetryChannel, _ enabled: Bool) {
+        let lane = channel == .usage ? usage : diagnostics
+        guard lane.isEnabled != enabled else { return }
+        lane.setEnabled(enabled)
+        usage.rotate()
+        diagnostics.rotate()
+    }
+
+    public func setActive(_ active: Bool) {
+        usage.setActive(active)
+        diagnostics.setActive(active)
+    }
+
+    /// A flow that began before consent, before withdrawal or in a previous foreground period cannot report later.
+    public func begin() -> TelemetryMeasurement? {
+        let usageToken = usage.permission
+        let diagnosticToken = diagnostics.permission
+        guard usageToken != nil || diagnosticToken != nil else { return nil }
+        return TelemetryMeasurement(clock: clock) { [weak self] outcome, elapsed in
+            self?.usage.record(outcome.usage, elapsed: elapsed, permission: usageToken)
+            self?.diagnostics.record(outcome.diagnostic, elapsed: elapsed, permission: diagnosticToken)
+        }
+    }
+
+    public func record(_ outcome: TelemetryOutcome) {
+        begin()?.finish(outcome)
+    }
+}
+
+/// Closing an editor after a successful save must not also count as a cancellation.
+@MainActor
+public final class TelemetryMeasurement {
+    private let clock: TelemetryClock
+    private let start: Duration
+    private var submit: ((TelemetryOutcome, Duration) -> Void)?
+
+    init(clock: TelemetryClock, submit: @escaping (TelemetryOutcome, Duration) -> Void) {
+        self.clock = clock
+        start = clock.now()
+        self.submit = submit
+    }
+
+    public func finish(_ outcome: TelemetryOutcome) {
+        guard let submit else { return }
+        self.submit = nil
+        submit(outcome, clock.now() - start)
+    }
+}

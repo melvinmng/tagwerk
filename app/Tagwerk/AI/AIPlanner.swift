@@ -2,6 +2,7 @@ import AIKit
 import Foundation
 import Observation
 import TagwerkCore
+import TagwerkTelemetry
 
 /// "Tag/Woche/Monat planen" with ChatGPT (design §8.2, §11.10).
 ///
@@ -70,8 +71,12 @@ final class AIPlanner {
     // MARK: Planning
 
     /// Plans the period of `scope` around `anchor`; with `taskID` only that task ("Mit KI planen").
-    func plan(scope: PlanScope, anchor: PlanDay, taskID: TaskID? = nil) async {
+    func plan(scope: PlanScope, anchor: PlanDay, taskID: TaskID? = nil, fromPlanningUI: Bool = false) async {
         guard !isPlanning, activeRunToken == nil else { return }
+        // Conversation tools and single-task shortcuts never enter the day-planning sample.
+        let measurement = fromPlanningUI && scope == .day && taskID == nil ? AppTelemetry.client.begin() : nil
+        var outcome = TelemetryOutcome.assistedCancelled
+        defer { measurement?.finish(outcome) }
         let token = UUID()
         activeRunToken = token
         state = .planning
@@ -113,6 +118,7 @@ final class AIPlanner {
             input.days[index].blocks.append(elapsedStart..<(elapsedStart + minutes))
         }
         guard !input.tasks.isEmpty, !input.days.isEmpty else {
+            outcome = .assistedEmpty
             state = .idle
             if !waiting.isEmpty && !input.days.isEmpty {
                 var batch = SuggestionBatch(id: UUID(), scope: .day, days: [anchor], createdAt: planning.now(),
@@ -184,6 +190,7 @@ final class AIPlanner {
             }
             if estimateLoads, case .day(let day) = accepted { saveTaskLoads(day.loads, allowed: loadIDs) }
             store.replace(with: batch)
+            outcome = batch.suggestions.count > pinned.count ? .assistedGenerated : .assistedEmpty
             await planning.reload()
             guard !Task.isCancelled, activeRunToken == token else {
                 if activeRunToken == token { state = .idle }
@@ -197,18 +204,21 @@ final class AIPlanner {
                 if activeRunToken == token { state = .idle }
                 return
             }
+            outcome = .assistedUnavailable
             state = .failed(error.userMessage)
         } catch is DecodingError {
             guard !Task.isCancelled, activeRunToken == token else {
                 if activeRunToken == token { state = .idle }
                 return
             }
+            outcome = .assistedInvalid
             state = .failed(Self.invalidAnswerMessage)
         } catch {
             guard !Task.isCancelled, activeRunToken == token else {
                 if activeRunToken == token { state = .idle }
                 return
             }
+            outcome = .assistedInvalid
             state = .failed(Self.invalidAnswerMessage)
         }
     }
@@ -286,7 +296,7 @@ final class AIPlanner {
     func retry() async {
         guard case .failed = state, let request = lastRequest else { return }
         state = .idle
-        await plan(scope: request.scope, anchor: request.anchor, taskID: request.taskID)
+        await plan(scope: request.scope, anchor: request.anchor, taskID: request.taskID, fromPlanningUI: true)
     }
 
     // MARK: Accepting
@@ -300,7 +310,9 @@ final class AIPlanner {
         await planning.reload()
         clearDismissUndo()  // its snapshot would bring this suggestion back after it is in the calendar
         let batches = planning.suggestionBatches
+        let measurement = AppTelemetry.client.begin()
         let result = await apply([suggestion])
+        recordDecision(result, measurement: measurement)
         // "Widerrufen" after a single ✓ as well (mockup VL1).
         var undo = result.undo
         undo.batches = batches
@@ -346,7 +358,9 @@ final class AIPlanner {
         clearDismissUndo()
         // The snapshot holds every batch of the range: "Widerrufen" restores all of them as they were.
         let batches = planning.suggestionBatches
+        let measurement = AppTelemetry.client.begin()
         let result = await apply(open)
+        recordDecision(result, measurement: measurement)
         var undo = result.undo
         undo.batches = batches
         undo.count = result.applied
@@ -355,6 +369,15 @@ final class AIPlanner {
         notice = failed == 0 ? nil : Self.partialAcceptNotice(applied: result.applied, failed: failed)
         if let error = result.errors.first, result.applied == 0 { notice = error }
         await planning.reload()
+    }
+
+    /// Count one decision per action, including a partial application, never the number of items in a plan.
+    private func recordDecision(_ result: ApplyResult, measurement: TelemetryMeasurement?) {
+        if result.applied > 0 {
+            measurement?.finish(.proposalAccepted)
+        } else if !result.errors.isEmpty {
+            measurement?.finish(.proposalFailed)
+        }
     }
 
     /// "Widerrufen" after "Alle übernehmen": removes the new blocks, restores days, hours and moves and
@@ -381,6 +404,7 @@ final class AIPlanner {
         // "Widerrufen" after a single ✕ (mockup VL1): keep the batches as they were.
         lastDismissed = planning.suggestionBatches.filter { $0.suggestions.contains(suggestion) }
         dismissedCount = lastDismissed.isEmpty ? 0 : 1
+        if dismissedCount > 0 { AppTelemetry.client.record(.proposalDiscarded) }
         clearAcceptUndo()
         for var batch in planning.suggestionBatches where batch.suggestions.contains(suggestion) {
             batch.suggestions.removeAll { $0.id == suggestion.id }
@@ -409,6 +433,7 @@ final class AIPlanner {
     func dismissAll(scope: PlanScope? = nil) async {
         lastDismissed = openBatches(scope)
         dismissedCount = lastDismissed.reduce(0) { $0 + $1.suggestions.count }
+        if dismissedCount > 0 { AppTelemetry.client.record(.proposalDiscarded) }
         clearAcceptUndo()
         for batch in lastDismissed { store.remove(batch.id) }
         await planning.reload()
@@ -436,7 +461,7 @@ final class AIPlanner {
         let id = UUID()
         runningID = id
         running = Task { [weak self] in
-            await self?.plan(scope: scope, anchor: anchor, taskID: taskID)
+            await self?.plan(scope: scope, anchor: anchor, taskID: taskID, fromPlanningUI: true)
             // A cancelled run must not clear a newer one.
             if self?.runningID == id {
                 self?.running = nil

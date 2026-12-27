@@ -6,7 +6,6 @@ import TagwerkCore
 /// The "Einstellungen" tab (mockup 5).
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
@@ -110,12 +109,10 @@ struct SettingsView: View {
                 }
             }
             Section {
-                let policyPage = locale.language.languageCode?.identifier == "de" ? "de.html" : "index.html"
-                if let url = URL(string: "https://melvinmng.github.io/tagwerk/privacy/\(policyPage)") {
-                    Link(destination: url) {
-                        Label("Datenschutzerklärung", systemImage: "hand.raised")
-                    }
+                NavigationLink(value: SettingsDestination.privacy) {
+                    Label("Datenschutz", systemImage: "hand.raised")
                 }
+                PrivacyPolicyLink()
                 Button("Einrichtung erneut starten") { environment.restartSetup() }
                     .id(SettingsAnchor.setup)
             }
@@ -343,6 +340,8 @@ struct SettingsView: View {
     @ViewBuilder
     private func destinationView(_ destination: SettingsDestination) -> some View {
         switch destination {
+        case .privacy: PrivacySettingsView()
+        case .telemetry: TelemetrySettingsView()
         case .languages: LanguageSettingsView()
         case .ai: AISettingsView()
         case .aiVoice: VoiceSettingsView()

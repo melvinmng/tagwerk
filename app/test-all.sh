@@ -123,6 +123,7 @@ PACKAGE_TEST_PLATFORM=(
   RemindersKit macos
   HealthBridge macos
   TagwerkFinance macos
+  TagwerkTelemetry macos
   AIKit app-scheme
 )
 MACOS_DESTINATION="platform=macOS"

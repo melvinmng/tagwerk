@@ -32,6 +32,8 @@ packages:
     path: Packages/HealthBridge
   TagwerkFinance:
     path: Packages/TagwerkFinance
+  TagwerkTelemetry:
+    path: Packages/TagwerkTelemetry
 targets:
   Tagwerk:
     type: application
@@ -49,6 +51,7 @@ targets:
       - package: AIKit
       - package: HealthBridge
       - package: TagwerkFinance
+      - package: TagwerkTelemetry
       - target: TagwerkWidget
       - target: TagwerkShare
     entitlements:

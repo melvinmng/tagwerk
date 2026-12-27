@@ -58,6 +58,9 @@ struct TagwerkApp: App {
             RootView()
                 .environment(environment)
                 .modifier(UITestAppearance())
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase != .inactive { AppTelemetry.client.setActive(phase == .active) }
+                }
                 .task {
                     UITestMode.trace("start task entered")
                     // A focus session that survived the app being closed or killed; first, before the slow network calls.

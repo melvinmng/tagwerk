@@ -284,14 +284,14 @@ struct TaskListView: View {
             }
             // The shopping row's counter follows every reload of the tasks.
             .refreshable {
-                await model.reload()
+                await model.refreshFromTaskList()
                 await environment.shopping.reload()
             }
             .task {
                 await model.reload()
                 await environment.shopping.reload()
             }
-            .sheet(isPresented: $isCreating) { NewTaskSheet(model: model) }
+            .sheet(isPresented: $isCreating) { NewTaskSheet(model: model, fromTaskList: true) }
             .sheet(isPresented: $showsParkedShares, onDismiss: { environment.shareInbox.requestRefresh() }) { ParkedShareSheet() }
             .sheet(item: $clipboardMail) { mail in
                 MailTaskFlow(model: environment.makeMailTaskModel(text: mail.text), onFinished: {})

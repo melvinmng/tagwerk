@@ -3,6 +3,7 @@ import EventKitUI
 import RemindersKit
 import SwiftUI
 import TagwerkCore
+import TagwerkTelemetry
 
 /// Present the native editor directly. Keep one EventKit object for the lifetime of the sheet.
 struct NewEventSheet: View {
@@ -12,17 +13,21 @@ struct NewEventSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
     @State private var request: SystemEditorRequest?
+    @State private var creation: TelemetryMeasurement?
 
     var body: some View {
         if let request {
             SystemEventEditor(store: request.store, event: request.event) { saved in
+                creation?.finish(saved ? .calendarSystemSaved : .calendarCancelled)
                 if saved { Task { await model.reload() } }
                 dismiss()
             }
             .ignoresSafeArea()
+            .onDisappear { creation?.finish(.calendarCancelled) }
         } else if environment.gateway.calendarAccessState == .fullAccess, !model.writableCalendars.isEmpty {
             ProgressView().onAppear {
                 guard request == nil else { return }
+                creation = AppTelemetry.client.begin()
                 var draft = model.newEventDraft(on: day, gridRange: gridRange)
                 draft.alarms = model.defaultEventReminders(isAllDay: false)
                 let pair = environment.gateway.eventForSystemEditor(id: nil, draft: draft)
@@ -52,6 +57,7 @@ struct EventEditSheet: View {
     /// The reason EventKit refused to save; the sheet stays open with the input so nothing is lost.
     @State private var saveError: String?
     @State private var isSaving = false
+    @State private var editing: TelemetryMeasurement?
     @State private var systemEditor: SystemEditorRequest?
     /// The event probe that "Folgen prüfen" opened; the form stays below it and is unchanged when the probe is discarded (A6).
     @State private var probe: EventProbeLaunch?
@@ -189,6 +195,7 @@ struct EventEditSheet: View {
             }
             .sheet(item: $systemEditor) { request in
                 SystemEventEditor(store: request.store, event: request.event) { saved in
+                    editing?.finish(saved ? .calendarSystemSaved : .calendarCancelled)
                     systemEditor = nil
                     if saved { Task { await model.reload() } }
                     dismiss()
@@ -196,7 +203,16 @@ struct EventEditSheet: View {
                 .ignoresSafeArea()
             }
             // An accepted probe has written the event: the form has nothing left to save.
-            .eventProbeSheet(planning: model, launch: $probe, onAccepted: { _ in dismiss() })
+            .eventProbeSheet(planning: model, launch: $probe, onAccepted: { _ in
+                editing = nil
+                dismiss()
+            })
+        }
+        .onAppear {
+            if applyToProbe == nil, editing == nil { editing = AppTelemetry.client.begin() }
+        }
+        .onDisappear {
+            if !isSaving { editing?.finish(.calendarCancelled) }
         }
     }
 
@@ -300,6 +316,8 @@ struct EventEditSheet: View {
         guard draft.hasValidRange else { return }
         draft.alarms = alarmsToWrite()
         isSaving = true
+        editing = nil
+        let attempt = AppTelemetry.client.begin()
         Task {
             defer { isSaving = false }
             do {
@@ -308,8 +326,10 @@ struct EventEditSheet: View {
                 } else {
                     _ = try await model.createEventReportingErrors(draft)
                 }
+                attempt?.finish(.calendarSaved)
                 dismiss()
             } catch {
+                attempt?.finish(.calendarFailed)
                 saveError = TaskListModel.message(for: error)
             }
         }
