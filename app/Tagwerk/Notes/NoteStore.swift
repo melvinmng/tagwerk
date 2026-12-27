@@ -158,6 +158,21 @@ final class NoteStore {
                                         isLocked: lockHoldsBack(note.isLocked))
     }
 
+    @ObservationIgnored var authenticateForTransfer: @MainActor () async -> Bool = { false }
+
+    /// A protected source must still be visible and unchanged after the system prompt.
+    func mayTransfer(_ id: UUID, text: String) async -> Bool {
+        guard let source = note(id: id), source.deletedAt == nil, !isPrivate(source),
+              !ChatRegistry.containsCredential(text) else { return false }
+        guard source.isLocked else { return true }
+        guard await authenticateForTransfer(), let current = note(id: id) else { return false }
+        return !Task.isCancelled && current.deletedAt == nil && !isPrivate(current) && current.text == text
+    }
+
+    static var transferDenied: String {
+        String(localized: "Öffne die Notiz, entferne mögliche Zugangsdaten und bestätige bei gesperrten Notizen den Gerätezugriff.")
+    }
+
     /// Whether the lock keeps a locked note away from the assistant right now; the argument is the lock mark of the note. The
     /// app wires it to the lock session (`NoteProtection.holdsBack`); a store without a lock keeps every locked note back.
     @ObservationIgnored var lockHoldsBack: @MainActor (_ isLocked: Bool) -> Bool = { $0 }

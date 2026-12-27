@@ -332,7 +332,7 @@ struct AssistantModelTests {
         let instructions = try #require(responder.instructions.first)
         #expect(instructions.contains("Ansicht: Planen · Tag"))
         #expect(instructions.contains("2026-11-18"))
-        #expect(instructions.contains("frei"))
+        #expect(instructions.contains("current_plan") && !instructions.contains("Zeitblöcke"))
     }
 
     @Test func confirm_runsTool_recordsTime_andPersists() async throws {
@@ -656,14 +656,14 @@ struct AssistantGitHubCardTests {
         #expect(!signedOut.instructions().contains("list_assignees"))
     }
 
-    @Test func instructions_inAnIssueChat_nameItsRepositoryAsTarget() async {
+    @Test func instructions_inAnIssueChat_hideTheRepository() async {
         var issue = makeTask("Login", source: .github)
         issue.assignees = ["octo"]
         github.tasks = [issue]
         let model = await make()
         model.issueReference = { _ in IssueReference(repository: "beispiel/app", number: 42, nodeID: "I_42") }
         model.open(task: issue)
-        #expect(model.instructions().contains("Naheliegendes Ziel für neue Issues: beispiel/app."))
+        #expect(!model.instructions().contains("beispiel/app"))
     }
 
     // MARK: Context line of the planning view

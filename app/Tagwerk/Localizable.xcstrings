@@ -8900,6 +8900,16 @@
         }
       }
     },
+    "Artikel, Mengen und Kategorien": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items, quantities and categories"
+          }
+        }
+      }
+    },
     "Artikel, einer pro Zeile": {
       "localizations": {
         "en": {
@@ -9408,6 +9418,16 @@
         }
       }
     },
+    "Aufgaben und verknüpfte Issues": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks and linked issues"
+          }
+        }
+      }
+    },
     "Aufgaben werden geladen …": {
       "localizations": {
         "en": {
@@ -9475,6 +9495,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tasks completed before the weekly review existed have no date and are missing from the weeks."
+          }
+        }
+      }
+    },
+    "Aufgabendetails mit Notizen und Links": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task details including notes and links"
           }
         }
       }
@@ -9792,6 +9822,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selected"
+          }
+        }
+      }
+    },
+    "Ausgewählte Aufgabe mit Beschreibung und Issue-Diskussion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected task with description and issue discussion"
+          }
+        }
+      }
+    },
+    "Ausgewählte Daten zur Zielplanung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected data for goal planning"
           }
         }
       }
@@ -11780,6 +11830,16 @@
         }
       }
     },
+    "Chat-Freigaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat permissions"
+          }
+        }
+      }
+    },
     "ChatGPT": {
       "localizations": {
         "en": {
@@ -12990,6 +13050,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duration: %lld min"
+          }
+        }
+      }
+    },
+    "Dauerhafte Freigaben erteilst du im Chat. Gerätesperren und weitere Einwilligungen gelten weiterhin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant ongoing access in chat. Device locks and other consent requirements still apply."
           }
         }
       }
@@ -15660,6 +15730,16 @@
         }
       }
     },
+    "Diese Daten mit ChatGPT teilen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share this data with ChatGPT?"
+          }
+        }
+      }
+    },
     "Diese Gewohnheit gibt es nicht mehr.": {
       "localizations": {
         "en": {
@@ -17243,6 +17323,16 @@
         }
       }
     },
+    "Einmal erlauben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow once"
+          }
+        }
+      }
+    },
     "Einmalig": {
       "localizations": {
         "en": {
@@ -17774,6 +17864,16 @@
         }
       }
     },
+    "Entferne Zugangsdaten aus deiner Nachricht. Sie wurde nicht gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove credentials from your message. It was not sent."
+          }
+        }
+      }
+    },
     "Entferne die Zeichen am Ende.": {
       "localizations": {
         "en": {
@@ -18030,6 +18130,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logged"
+          }
+        }
+      }
+    },
+    "Erfasste Nährwerte und Trinkmenge am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logged nutrients and water on %@"
           }
         }
       }
@@ -18582,6 +18692,16 @@
         }
       }
     },
+    "Ernährung und Trinkmenge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutrition and water"
+          }
+        }
+      }
+    },
     "Ernährung, Kalorien, Wasser, Schritte, Gewicht, Health, Ziele, Lebensmittel": {
       "localizations": {
         "en": {
@@ -18598,6 +18718,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nutrition goals"
+          }
+        }
+      }
+    },
+    "Ernährungsziele und Trinkziel am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutrition and water goals on %@"
           }
         }
       }
@@ -19748,6 +19878,16 @@
         }
       }
     },
+    "Fokuszeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus time"
+          }
+        }
+      }
+    },
     "Folgen prüfen": {
       "localizations": {
         "en": {
@@ -20623,6 +20763,16 @@
         }
       }
     },
+    "Für Titel, Suchtreffer und Texte ist zusätzlich „Notizen mit ChatGPT“ nötig. Anhänge, gelöschte Notizen, Tagebuch mit Gott, Bible Study und Dream Log werden nicht geteilt. Öffne geschützte Notizen zuerst in Notizen. Jeder Abruf erfordert eine neue Geräteprüfung. Ab diesem Abruf wird das Gespräch nicht weiter gespeichert. Sonst können Antworten im Verlauf Inhalte zitieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titles, search results and note text also require Notes with ChatGPT. Attachments, deleted notes, Journal with God, Bible Study and Dream Log are excluded. Unlock protected notes in Notes first. Each read requires a fresh device check. The conversation is no longer saved from that point on. Otherwise, replies in your history may quote content."
+          }
+        }
+      }
+    },
     "Für Vorschläge sendet Tagwerk den Text der jeweiligen Brain-Dump-Notiz sowie deine offenen Aufgaben und Termine der nächsten 7 Tage (Titel, Fälligkeit, Zeit) an ChatGPT (OpenAI), und nur, wenn du bei der Notiz auf „Vorschläge holen“ tippst. Dankbarkeit, Dream Log, Gewohnheiten, Wochenreflexion, Daten aus Health und frühere Notizen werden nie gesendet.": {
       "localizations": {
         "en": {
@@ -20700,6 +20850,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All open tasks already have a demand rating."
+          }
+        }
+      }
+    },
+    "Für deine Frage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For your question"
           }
         }
       }
@@ -21916,6 +22076,16 @@
         }
       }
     },
+    "Gespeicherte Lebensmittel und ihre Nährwerte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved foods and their nutrition facts"
+          }
+        }
+      }
+    },
     "Gesperrt": {
       "localizations": {
         "en": {
@@ -21963,6 +22133,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Locked notes"
+          }
+        }
+      }
+    },
+    "Gesperrte Notizen für diese Chat-Anfrage lesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read locked notes for this chat request."
           }
         }
       }
@@ -22958,6 +23138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub project"
+          }
+        }
+      }
+    },
+    "GitHub-Repositories": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub repositories"
           }
         }
       }
@@ -24010,6 +24200,16 @@
         }
       }
     },
+    "Im Chat wählst du pro Bereich, ob du Daten ablehnst, einmal oder immer teilst. Das gilt auch für lokale Tageswerte, Ziele, Gewohnheiten, Routinen und Fokuszeiten. Unter Einstellungen › KI › Chat-Freigaben kannst du die Erlaubnis widerrufen. Tagwerk sendet diese Daten nur für deine Anfragen. Bereits übermittelte Daten lassen sich nicht zurückholen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In chat, you can decline, allow once or always allow sharing for each category. This includes local daily totals, goals, habits, routines and focus time. Revoke permissions in Settings › AI › Chat permissions. Tagwerk sends this data only for your requests. Revoking access cannot recall previous transfers."
+          }
+        }
+      }
+    },
     "Im Kalender ändert sich nichts.": {
       "localizations": {
         "en": {
@@ -24218,6 +24418,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pages from “Bible Studies” were found in the chosen folder. Choose the unpacked export (the folder with the .md and .csv files)."
+          }
+        }
+      }
+    },
+    "Immer erlauben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always allow"
           }
         }
       }
@@ -25306,6 +25516,16 @@
         }
       }
     },
+    "Jira Cloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira Cloud"
+          }
+        }
+      }
+    },
     "Jira akzeptiert diese Werte nicht. Prüfe die Felder und den Workflow im Vorgang.": {
       "localizations": {
         "en": {
@@ -25773,6 +25993,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calendar name"
+          }
+        }
+      }
+    },
+    "Kalendernamen und Schreibrechte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar names and write access"
           }
         }
       }
@@ -27377,6 +27607,16 @@
         }
       }
     },
+    "Kommentare zum Vorgang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue comments"
+          }
+        }
+      }
+    },
     "Kommt immer": {
       "localizations": {
         "en": {
@@ -28787,6 +29027,16 @@
         }
       }
     },
+    "Lokale Gewichtseinträge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local weight entries"
+          }
+        }
+      }
+    },
     "Los %@": {
       "localizations": {
         "en": {
@@ -29084,6 +29334,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manual · %@"
+          }
+        }
+      }
+    },
+    "Manuelle Gewohnheiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual habits"
           }
         }
       }
@@ -30711,6 +30971,16 @@
         }
       }
     },
+    "Mögliche Zugangsdaten erkannt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Possible credentials detected"
+          }
+        }
+      }
+    },
     "Nach": {
       "localizations": {
         "en": {
@@ -30918,6 +31188,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Follow-up was %@"
+          }
+        }
+      }
+    },
+    "Nachfragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask each time"
           }
         }
       }
@@ -32561,16 +32841,6 @@
         }
       }
     },
-    "Notizen gehen nur mit dem Schalter „Notizen mit ChatGPT“ an den Assistenten: Titel und Ausschnitte der Treffer seiner Suche, bei Bedarf der ganze Text einer Notiz und, im Notiz-Chat, Änderungen daran. Mit dem Text einer Notiz gehen die Namen ihrer Anhänge mit; die Anhänge selbst und gelöschte Notizen gehen nie an ChatGPT. Gesperrte Notizen sieht der Assistent nur, solange du sie entsperrt hast, bis du Tagwerk verlässt. Ist der Schalter aus, erfährt der Assistent nur, wie viele Notizen zu einer Suche passen. Was der Assistent aus Notizen liest, gilt nur für das laufende Gespräch und geht beim Beenden der App, beim Wechsel des Chats und beim Löschen des Verlaufs verloren. Antworten des Assistenten und deine Nachrichten bleiben im Verlauf und können Notizinhalt zitieren. Tagebuch mit Gott, Bible Study und Dream Log verlassen das iPhone nie, auch nicht entsperrt.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notes go to the assistant only with the switch “Notes with ChatGPT”: title and excerpt of the hits of its search, the whole text of a note when needed and, in the notes chat, changes to it. The names of a note’s attachments go with its text; the attachments themselves and deleted notes never go to ChatGPT. The assistant sees locked notes only while you have them unlocked, until you leave Tagwerk. With the switch off, the assistant only learns how many notes match a search. What the assistant reads from notes applies only to the current conversation and is lost when the app is quit, when you switch chats and when you clear the history. The assistant's replies and your messages stay in the history and can quote note content. Journal, Bible Study and Dream Log never leave the iPhone, not even when unlocked."
-          }
-        }
-      }
-    },
     "Notizen gehen nur mit dem Schalter „Notizen mit ChatGPT“ an den Assistenten: Titel und Ausschnitte der Treffer seiner Suche, bei Bedarf der ganze Text einer Notiz und, im Notiz-Chat, Änderungen daran. Mit dem Text einer Notiz gehen die Namen ihrer Anhänge mit; die Anhänge selbst und gelöschte Notizen gehen nie an ChatGPT. Ist der Schalter aus, erfährt der Assistent nur, wie viele Notizen zu einer Suche passen. Was der Assistent aus Notizen liest, gilt nur für das laufende Gespräch und geht beim Beenden der App, beim Wechsel des Chats und beim Löschen des Verlaufs verloren. Antworten des Assistenten und deine Nachrichten bleiben im Verlauf und können Notizinhalt zitieren. Tagebuch mit Gott, Bible Study und Dream Log verlassen das iPhone nie.": {
       "extractionState": "stale",
       "localizations": {
@@ -32701,6 +32971,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notes: “%@”"
+          }
+        }
+      }
+    },
+    "Notiztitel und Ordner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note titles and folders"
           }
         }
       }
@@ -33248,6 +33528,16 @@
         }
       }
     },
+    "Nährwerte, Trinkmenge und Tagesziele am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutrients, water and daily targets on %@"
+          }
+        }
+      }
+    },
     "Nötige Dauer": {
       "localizations": {
         "en": {
@@ -33344,6 +33634,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open tasks"
+          }
+        }
+      }
+    },
+    "Offene Aufgaben mit Fristen, Aufwand und Priorität": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open tasks with deadlines, effort and priority"
           }
         }
       }
@@ -39295,6 +39595,16 @@
         }
       }
     },
+    "Suchtreffer für „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search results for “%@”"
+          }
+        }
+      }
+    },
     "Symbol": {
       "localizations": {
         "en": {
@@ -39657,6 +39967,16 @@
         }
       }
     },
+    "Tagesplanung mit Auslastung und Zeitblöcken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily schedule with workload and time blocks"
+          }
+        }
+      }
+    },
     "Tagesprotokoll": {
       "localizations": {
         "en": {
@@ -39683,6 +40003,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Morning start"
+          }
+        }
+      }
+    },
+    "Tagesstart und Tagesabschluss": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morning and evening routines"
           }
         }
       }
@@ -39909,16 +40239,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk uses the default model of your plan"
-          }
-        }
-      }
-    },
-    "Tagwerk ruft die KI nur auf, wenn du sie selbst startest, zum Beispiel mit „Mit KI planen“ oder einer Nachricht an den Assistenten. Im Hintergrund geschieht das nie, und Tagwerk fragt nicht bei jedem Aufruf erneut nach.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tagwerk only calls the AI when you start it yourself, for example with “Plan with AI” or a message to the assistant. It never does so in the background, and Tagwerk doesn’t ask again on every call."
           }
         }
       }
@@ -40489,6 +40809,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Events could not be searched."
+          }
+        }
+      }
+    },
+    "Termine mit Titel, Kalender und Uhrzeit · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events with title, calendar and time · %@"
           }
         }
       }
@@ -41130,6 +41460,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Training per week: %@ → %@"
+          }
+        }
+      }
+    },
+    "Training und Aktivitätsziele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workouts and activity goals"
           }
         }
       }
@@ -41778,6 +42118,16 @@
         }
       }
     },
+    "Verfügbare Projekte und Ziele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available projects and destinations"
+          }
+        }
+      }
+    },
     "Vergangen": {
       "localizations": {
         "en": {
@@ -42400,6 +42750,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Maybe the brain dump gave you some clarity."
+          }
+        }
+      }
+    },
+    "Vollständiger Text der angefragten Notizen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full text of the requested notes"
           }
         }
       }
@@ -47059,6 +47419,16 @@
         }
       }
     },
+    "Zuweisbare Personen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available assignees"
+          }
+        }
+      }
+    },
     "Zuweisen an %@": {
       "localizations": {
         "en": {
@@ -50138,6 +50508,16 @@
         }
       }
     },
+    "Öffne die Notiz, entferne mögliche Zugangsdaten und bestätige bei gesperrten Notizen den Gerätezugriff.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the note, remove any credentials and authenticate on your device for locked notes."
+          }
+        }
+      }
+    },
     "Öffne die iOS-Einstellungen und tippe auf „Fokus“.": {
       "localizations": {
         "en": {
@@ -51110,6 +51490,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“Today” sets the task for today; then you can drag it onto the grid."
+          }
+        }
+      }
+    },
+    "„Immer erlauben“ gilt nur für diesen Bereich bei deinen Chat-Anfragen. Unter Einstellungen › KI kannst du die Freigabe widerrufen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Always allow” applies only to this category when you ask a question in chat. Revoke access in Settings › AI."
           }
         }
       }

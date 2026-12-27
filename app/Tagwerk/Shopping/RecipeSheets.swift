@@ -595,6 +595,11 @@ struct RecipeInputView: View {
         reading = Task {
             defer { if readingID == id { reading = nil } }
             do {
+                if case .note(let sourceID, let text) = input, RecipeNote.parse(text) == nil,
+                   !(await environment.notes.mayTransfer(sourceID, text: text)) {
+                    errorText = NoteStore.transferDenied
+                    return
+                }
                 let found = try await environment.recipeImporter.read(input, language: language, shoppingLanguage: shoppingLanguage,
                                                                       categoryNames: names, otherName: otherName,
                                                                       openItemKeys: openKeys, localClassifier: classifier)
@@ -605,7 +610,10 @@ struct RecipeInputView: View {
                 var reviser: RecipeReviser?
                 if !found.readLocally {
                     reviser = { current, pinned, focus, comment in
-                        try await importer.revise(input, current: current, pinned: pinned, focus: focus, comment: comment, language: language,
+                        if case .note(let sourceID, let text) = input, !(await environment.notes.mayTransfer(sourceID, text: text)) {
+                            throw RecipeImporter.Failure.consentMissing
+                        }
+                        return try await importer.revise(input, current: current, pinned: pinned, focus: focus, comment: comment, language: language,
                                                   shoppingLanguage: shoppingLanguage, categoryNames: names, otherName: otherName,
                                                   openItemKeys: openKeys)
                     }

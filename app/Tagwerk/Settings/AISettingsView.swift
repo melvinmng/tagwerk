@@ -14,6 +14,7 @@ struct AISettingsView: View {
     var body: some View {
         Form {
             accountSection
+            NavigationLink("Chat-Freigaben") { ChatSharingSettings(sharing: ai.sharing) }
             Section {
                 Toggle("Mails von ChatGPT zusammenfassen", isOn: Bindable(environment.settings).mailSummaryConsent)
             } header: {
@@ -241,7 +242,7 @@ struct AIPrivacyView: View {
         Form {
             Section {
                 WrappingTextLabel(text: AIStatusMessage.privacyNotice)
-                WrappingTextLabel(text: String(localized: "Tagwerk ruft die KI nur auf, wenn du sie selbst startest, zum Beispiel mit „Mit KI planen“ oder einer Nachricht an den Assistenten. Im Hintergrund geschieht das nie, und Tagwerk fragt nicht bei jedem Aufruf erneut nach."))
+                WrappingTextLabel(text: String(localized: "Im Chat wählst du pro Bereich, ob du Daten ablehnst, einmal oder immer teilst. Das gilt auch für lokale Tageswerte, Ziele, Gewohnheiten, Routinen und Fokuszeiten. Unter Einstellungen › KI › Chat-Freigaben kannst du die Erlaubnis widerrufen. Tagwerk sendet diese Daten nur für deine Anfragen. Bereits übermittelte Daten lassen sich nicht zurückholen."))
             } header: {
                 Text("Daten und Freigaben").foregroundStyle(.secondaryText)
             }
@@ -261,7 +262,7 @@ struct AIPrivacyView: View {
                 Text("Rezepte").foregroundStyle(.secondaryText)
             }
             Section {
-                WrappingTextLabel(text: String(localized: "Notizen gehen nur mit dem Schalter „Notizen mit ChatGPT“ an den Assistenten: Titel und Ausschnitte der Treffer seiner Suche, bei Bedarf der ganze Text einer Notiz und, im Notiz-Chat, Änderungen daran. Mit dem Text einer Notiz gehen die Namen ihrer Anhänge mit; die Anhänge selbst und gelöschte Notizen gehen nie an ChatGPT. Gesperrte Notizen sieht der Assistent nur, solange du sie entsperrt hast, bis du Tagwerk verlässt. Ist der Schalter aus, erfährt der Assistent nur, wie viele Notizen zu einer Suche passen. Was der Assistent aus Notizen liest, gilt nur für das laufende Gespräch und geht beim Beenden der App, beim Wechsel des Chats und beim Löschen des Verlaufs verloren. Antworten des Assistenten und deine Nachrichten bleiben im Verlauf und können Notizinhalt zitieren. Tagebuch mit Gott, Bible Study und Dream Log verlassen das iPhone nie, auch nicht entsperrt."))
+                WrappingTextLabel(text: String(localized: "Für Titel, Suchtreffer und Texte ist zusätzlich „Notizen mit ChatGPT“ nötig. Anhänge, gelöschte Notizen, Tagebuch mit Gott, Bible Study und Dream Log werden nicht geteilt. Öffne geschützte Notizen zuerst in Notizen. Jeder Abruf erfordert eine neue Geräteprüfung. Ab diesem Abruf wird das Gespräch nicht weiter gespeichert. Sonst können Antworten im Verlauf Inhalte zitieren."))
             } header: {
                 Text("Notizen").foregroundStyle(.secondaryText)
             }

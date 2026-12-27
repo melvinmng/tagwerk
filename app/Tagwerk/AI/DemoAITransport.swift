@@ -89,6 +89,19 @@ final class DemoAITransport: AIHTTPTransport {
         guard let body = request.httpBody,
               let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               json["tools"] != nil, let last = (json["input"] as? [[String: Any]])?.last else { return nil }
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestNutrition") {
+            let done = event(["type": "response.completed", "response": [:]])
+            if let output = last["output"] as? String {
+                let message = output.contains("base_kcal") && output.contains("protein_g") ? "Tageswerte erhalten." : "Ohne Daten."
+                return [event(["type": "response.output_text.delta", "delta": message]), done]
+            }
+            guard (json["tools"] as? [[String: Any]])?.contains(where: { $0["name"] as? String == "read_nutrition" }) == true else {
+                return [event(["type": "response.output_text.delta", "delta": "No nutrition tool."]), done]
+            }
+            return [event(["type": "response.output_item.done", "item": ["type": "function_call",
+                           "call_id": "demo-\(UUID().uuidString)", "name": "read_nutrition",
+                           "arguments": #"{"day":null,"scope":"comparison"}"#]]), done]
+        }
         if last["type"] as? String == "function_call_output" {
             return [event(["type": "response.output_text.delta", "delta": "Erledigt. Die Demo-Aufgabe steht jetzt in deiner Liste."]),
                     event(["type": "response.completed", "response": [:]])]

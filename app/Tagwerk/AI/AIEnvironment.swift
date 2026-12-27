@@ -12,6 +12,7 @@ final class AIEnvironment {
     /// The model list is fetched again after this age.
     static let modelListMaxAge: TimeInterval = 24 * 3600
 
+    let sharing = ChatSharing(defaults: .standard)
     let session: ChatGPTSessionStore
     let client: ChatGPTClient
     private let settings: AppSettings
@@ -122,11 +123,13 @@ final class AIEnvironment {
 
     func signIn(authenticator: WebAuthenticating) async throws {
         try await ChatGPTLogin(session: session, authenticator: authenticator).signIn()
+        sharing.reset()
         await refreshAccount()
     }
 
     /// Deletes the tokens and forgets the model choice and list.
     func signOut() async {
+        sharing.reset()
         try? await session.signOut()
         settings.aiModelSlug = nil
         settings.aiReasoningEffort = nil

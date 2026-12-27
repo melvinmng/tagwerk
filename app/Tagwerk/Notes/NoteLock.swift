@@ -65,6 +65,14 @@ final class NoteLock {
         return succeeded
     }
 
+    /// A chat read never opens or extends the app-wide unlock session.
+    func authenticateForChat() async -> Bool {
+        let generation = lockGeneration
+        guard isUnlocked, authenticator.canAuthenticate(),
+              await authenticator.authenticate(reason: String(localized: "Gesperrte Notizen für diese Chat-Anfrage lesen.")) else { return false }
+        return isUnlocked && generation == lockGeneration && !Task.isCancelled
+    }
+
     /// "Jetzt sperren".
     func lockNow() {
         closeSession()
@@ -116,6 +124,7 @@ final class NoteLock {
     /// Lets the store read the session: a locked note is open to the assistant while this session is open
     /// (`NoteProtection.holdsBack`), and held back otherwise. With an assistant, the end of the session ends its note session too.
     func attach(to store: NoteStore, endingNoteSessionOf assistant: AssistantModel? = nil) {
+        store.authenticateForTransfer = { [weak self] in await self?.authenticateForChat() ?? false }
         store.lockHoldsBack = { [weak self] isLocked in
             guard let self else { return isLocked }
             return NoteProtection.holdsBack(isLocked: isLocked, isSessionOpen: isUnlocked, settings: protection)
