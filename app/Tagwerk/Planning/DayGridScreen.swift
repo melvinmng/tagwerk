@@ -23,6 +23,13 @@ enum DayPanelLayout {
         min(max(0, controls - hiddenBody), max(0, viewport - 1))
     }
 
+    /// Keep a drop under the finger when the destination's header or summary changes size.
+    /// Ignore subpixel differences once the scroll view has reached the requested position.
+    static func dropOffset(contentY: CGFloat, screenY: CGFloat, viewportTop: CGFloat, currentOffset: CGFloat) -> CGFloat? {
+        let target = max(0, contentY - (screenY - viewportTop))
+        return abs(target - currentOffset) > 0.5 ? target : nil
+    }
+
     /// Only adjust the initial alignment when its top edge would split a decision.
     /// Reveal a nearby heading, otherwise start immediately below the card so
     /// large text never pushes the current time out of the visible schedule.
@@ -138,6 +145,16 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var viewportScreenY: CGFloat = 0
     @State private var dropPosition: (minute: Int, screenY: CGFloat)?
 
+    private var canAlignGrid: Bool {
+        canvasFrame.height > 0 && visibleHeight > 0 && taskDrag == nil && !isDragging && eventDrag == nil && !writingEvent
+    }
+
+    /// Observe scroll corrections only for the current drop, never during the reader's own scrolling.
+    private var dropScrollY: Int? {
+        guard dropPosition != nil, openingDay == plan.day, !userScrolled else { return nil }
+        return Int(scrollExtent.y.rounded())
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -229,7 +246,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         }
         .task(id: OpenKey(day: plan.day, openingMinute: openingMinute, canvasTop: Int(canvasTopInContent.rounded()),
                           contentLimit: Int(scrollExtent.maxY.rounded()), suggestions: suggestionFrames,
-                          isMeasured: canvasFrame.height > 0 && visibleHeight > 0,
+                          canAlign: canAlignGrid, dropScrollY: dropScrollY,
                           viewport: Int(visibleHeight.rounded()), viewportTop: Int(viewportScreenY.rounded()),
                           nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
             scrollToNowOnOpening()
@@ -291,7 +308,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let canvasTop: Int
         let contentLimit: Int
         let suggestions: [CGRect]
-        let isMeasured: Bool
+        /// A page can finish layout while the gesture is still locking its scroll view.
+        let canAlign: Bool
+        let dropScrollY: Int?
         /// A relayout of the controls changes the space available for alignment.
         let viewport: Int
         let viewportTop: Int
@@ -306,7 +325,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private func scrollToNowOnOpening() {
         guard !isPreview else { return }
         takeOverAlignmentRequests()
-        guard canvasFrame.height > 0, visibleHeight > 0, taskDrag == nil, !isDragging else { return }
+        guard canAlignGrid else { return }
         if scrollToOpeningPosition() { return }
         guard !userScrolled, let minutes = openingMinute else { return }
         let shown = canvas.shownRange
@@ -352,8 +371,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         guard plan.day == openingDay else { return true }
         if let dropPosition {
             let top = canvasTopInContent + TimelineCanvas.y(dropPosition.minute, canvas.shownRange)
-            let yInViewport = dropPosition.screenY - viewportScreenY
-            scrollPosition.scrollTo(y: max(0, top - yInViewport))
+            if let offset = DayPanelLayout.dropOffset(contentY: top, screenY: dropPosition.screenY,
+                                                       viewportTop: viewportScreenY, currentOffset: scrollExtent.y) {
+                scrollPosition.scrollTo(y: offset)
+            }
             return true
         }
         let dayStart = plan.day.startDate(in: model.calendar)
@@ -405,6 +426,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private func write(_ change: CanvasCommit, span: EventSpan) {
         guard case .event(let event, _) = change.entry else { return }
+        // Capture the preview before the new plan removes the recognizer. Start alignment
+        // only after the save and reload, when the destination can actually scroll.
+        let drop = eventDrag.map { (day: $0.day, screenY: viewportScreenY + $0.dropY) }
         writingEvent = true
         pendingSeriesCommit = nil
         Task {
@@ -413,14 +437,14 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 clearEventDrag()
             }
             if let minutes = change.minuteOffset {
-                if change.dayOffset != 0, let drag = eventDrag {
-                    openingDay = drag.day
+                await model.moveEvent(event, days: change.dayOffset, minutes: minutes, span: span, undo: environment.undo)
+                if change.dayOffset != 0, let drop, model.anchor == drop.day {
+                    openingDay = drop.day
                     openingTime = nil
                     openingEnds = Date.now.addingTimeInterval(3)
-                    dropPosition = (change.range.lowerBound, viewportScreenY + drag.dropY)
+                    dropPosition = (change.range.lowerBound, drop.screenY)
                     userScrolled = false
                 }
-                await model.moveEvent(event, days: change.dayOffset, minutes: minutes, span: span, undo: environment.undo)
             } else {
                 await model.setTime(of: event, startMinutes: change.range.lowerBound, endMinutes: change.range.upperBound, span: span)
             }

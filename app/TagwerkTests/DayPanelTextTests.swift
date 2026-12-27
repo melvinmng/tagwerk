@@ -33,6 +33,27 @@ struct DayPanelTextTests {
         #expect(DayPanelLayout.openingSpace(viewport: 0, remainingMinutes: 1, bottomMargin: 20) == 0)
     }
 
+    @Test func aDropStaysAtTheSameScreenPositionAcrossDayLayouts() throws {
+        // A one-hour card dropped at its centre at 449 pt must start at 417 pt.
+        // On the destination day the old offset put its top at 232 pt instead.
+        let screenY: CGFloat = 417
+        let tomorrowOffset = try #require(DayPanelLayout.dropOffset(contentY: 1535, screenY: screenY,
+                                                                   viewportTop: 199, currentOffset: 1502))
+        #expect(tomorrowOffset == 1317)
+        #expect(1535 - tomorrowOffset + 199 == screenY)
+        #expect(DayPanelLayout.dropOffset(contentY: 1535, screenY: screenY,
+                                          viewportTop: 199, currentOffset: tomorrowOffset + 0.25) == nil)
+
+        // A late summary grows the content. The return to today also removes a row from the controls.
+        let taller = try #require(DayPanelLayout.dropOffset(contentY: 1600, screenY: screenY,
+                                                           viewportTop: 199, currentOffset: tomorrowOffset))
+        #expect(taller == tomorrowOffset + 65)
+        let returned = try #require(DayPanelLayout.dropOffset(contentY: 1600, screenY: screenY,
+                                                             viewportTop: 166, currentOffset: taller))
+        #expect(returned == taller - 33)
+        #expect(DayPanelLayout.dropOffset(contentY: 20, screenY: screenY, viewportTop: 166, currentOffset: 100) == 0)
+    }
+
     @Test func aLateAppointmentKeepsItsDurationWhileLunchAndTaskBlocksStayOnTheDay() {
         let twoHours = 900..<1020
         #expect(TimelineGridMetrics.movedRange(twoHours, by: 480, dayLength: 1440, canSpanMidnight: true) == 1380..<1500)
