@@ -28,6 +28,8 @@ struct WeekReflectionSections: View {
             Text("Gewohnheiten").foregroundStyle(.secondaryText)
         }
 
+        ExperimentReviewSection(planning: environment.planning)
+
         WeekReflectionFields(reflection: $model.reflection)
 
         Section {

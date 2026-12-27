@@ -118,6 +118,7 @@ struct DayView: View {
     private func summary(_ plan: DayPlan) -> some View {
         let today = model.scope == .day && plan.day == model.today
         CapacityCard(model: model, plan: plan) { editingHours = true }
+        ExperimentDayCard(planning: model, plan: plan)
         if today {
             RoutineCard(model: environment.routines, plan: plan)
         }
@@ -313,14 +314,15 @@ struct CapacityCard: View {
     private var suggestedMinutes: Int { plan.suggestions.compactMap(\.minutes).reduce(0, +) }
 
     private var details: some View {
-        Button(action: onEdit) {
+        let displayCapacity = model.localCapacity(plan)
+        return Button(action: onEdit) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        WrappingTextLabel(text: plan.isPast ? String(localized: "Vergangen") : CapacityText.remaining(plan.capacity),
+                        WrappingTextLabel(text: plan.isPast ? String(localized: "Vergangen") : CapacityText.remaining(displayCapacity),
                                           style: .title2, bold: true)
-                        if let hours = model.workHours(on: plan.day), !plan.capacity.isDayOff {
-                            WrappingTextLabel(text: workWindow(hours), style: .subheadline, color: UIColor(Color.secondaryText))
+                        if let hours = model.workHours(on: plan.day), !displayCapacity.isDayOff {
+                            WrappingTextLabel(text: workWindow(hours, capacity: displayCapacity), style: .subheadline, color: UIColor(Color.secondaryText))
                         }
                     }
                     Image(systemName: "slider.horizontal.3")
@@ -330,8 +332,8 @@ struct CapacityCard: View {
                         .background(.quaternary, in: Circle())
                         .accessibilityHidden(true)
                 }
-                DayCapacityBreakdown(capacity: plan.capacity)
-                if !plan.isPast, let hint = CapacityText.untimedDetails(plan.capacity) {
+                DayCapacityBreakdown(capacity: displayCapacity)
+                if !plan.isPast, let hint = CapacityText.untimedDetails(displayCapacity) {
                     WrappingRowLayout(spacing: 6) {
                         WrappingTextLabel(text: hint.workload, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
                         if let overflow = hint.overflow {
@@ -347,14 +349,14 @@ struct CapacityCard: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(hint.spoken)
-                    if let note = CapacityText.estimateNote(plan.capacity) {
+                    if let note = CapacityText.estimateNote(displayCapacity) {
                         WrappingTextLabel(text: note, style: .caption1, color: UIColor(Color.secondaryText))
                     }
                 }
                 if suggestedMinutes > 0 {
                     let suggested = CapacityText.duration(suggestedMinutes)
                     let freeAfter = CapacityText.duration(PlanningModel.freeAfterAccepting(
-                        free: plan.capacity.remainingMinutes ?? plan.capacity.freeMinutes, suggestions: plan.suggestions))
+                        free: displayCapacity.remainingMinutes ?? displayCapacity.freeMinutes, suggestions: plan.suggestions))
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "clock").font(.caption).foregroundStyle(.secondaryText).accessibilityHidden(true)
                         WrappingTextLabel(text: String(localized: "\(suggested) vorgeschlagen · nach dem Übernehmen \(freeAfter) frei"),
@@ -369,11 +371,11 @@ struct CapacityCard: View {
         .accessibilityHint("Arbeitszeit an diesem Tag ändern")
     }
 
-    private func workWindow(_ hours: WorkHours) -> String {
+    private func workWindow(_ hours: WorkHours, capacity displayCapacity: DayCapacity) -> String {
         let elapsed = Int(model.now().timeIntervalSince(plan.day.startDate(in: model.calendar)) / 60)
         let end = plan.day.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: model.calendar)
-        return CapacityText.workWindow(plan.capacity, hours: hours,
-                                       isAfterWork: plan.capacity.remainingMinutes != nil && elapsed >= end, clock: clock)
+        return CapacityText.workWindow(displayCapacity, hours: hours,
+                                       isAfterWork: displayCapacity.remainingMinutes != nil && elapsed >= end, clock: clock)
     }
 
     private func clock(_ minutes: Int) -> String {
