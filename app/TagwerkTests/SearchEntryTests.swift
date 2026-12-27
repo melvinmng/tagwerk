@@ -125,7 +125,13 @@ struct SearchEntryTests {
         await environment.taskList.reload()
         let model = environment.makeSearchModel()
         model.text = "statistik"
-        #expect(model.results.sections.map(\.kind).suffix(2) == [.notes, .shopping])
+        // The statistics keyword also finds the optional privacy controls, after the content matches.
+        #expect(model.results.sections.map(\.kind).suffix(3) == [.notes, .shopping, .settings])
+        guard case .setting(let setting)? = model.results.sections.last?.rows.first else {
+            Issue.record("Missing privacy setting in global search")
+            return
+        }
+        #expect(setting.id == "page.telemetry")
         #expect(titles(model).contains("Statistik Ideen") && titles(model).contains("Statistik-Heft"))
         // The shopping reminder is no task, and the note carries its kind label.
         #expect(titles(model).filter { $0 == "Statistik-Heft" }.count == 1)

@@ -1,7 +1,55 @@
 import XCTest
 
 final class TelemetryUITests: UITestCase {
-    override var extraLaunchArguments: [String] { ["-TagwerkUITestTelemetryOffline"] }
+    override var extraLaunchArguments: [String] {
+        name.contains("IndependentConsent") ? ["-TagwerkUITestTelemetryOffline"] : []
+    }
+
+    func testConfirmedTaskReceiptShowsOnlyAllowedFieldsAndClearsOnWithdrawal() throws {
+        tab("Einstellungen")
+        let privacy = app.buttons["Datenschutz"].firstMatch
+        scrollTo(privacy, maxSwipes: 16)
+        privacy.tap()
+        tapButton("Tagwerk verbessern")
+        let usage = app.switches["telemetry.usage"].firstMatch
+        XCTAssertTrue(usage.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Datenschutz › Tagwerk verbessern", for: [.textClipped])
+        tapSettingsSwitch(usage)
+        eventually("Usage did not opt in") { usage.value as? String == "1" }
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+        let title = "Synthetic privacy marker"
+        typeIn("Titel", text: title)
+        tapButton("Hinzufügen")
+        waitUntilGone(app.navigationBars["Neue Aufgabe"].firstMatch)
+        tab("Einstellungen")
+        let pending = app.staticTexts["telemetry.pending.usage"].firstMatch
+        scrollTo(pending)
+        // Exercise the normal batching interval with the in-memory receipt transport.
+        let show = app.buttons["Letzte Sendung anzeigen"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 45))
+        scrollTo(show)
+        show.tap()
+        let receipt = app.descendants(matching: .any)["telemetry.receipt.usage"].firstMatch
+        scrollTo(receipt)
+        let json = receipt.label
+        XCTAssertFalse(json.contains(title))
+        let batch = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        XCTAssertEqual(Set(batch.keys), ["schema", "version", "build", "channel", "session", "events"])
+        XCTAssertEqual(batch["channel"] as? String, "usage")
+        let events = try XCTUnwrap(batch["events"] as? [[String: Any]])
+        XCTAssertEqual(events.count, 1)
+        let event = try XCTUnwrap(events.first)
+        XCTAssertEqual(Set(event.keys), ["seq", "offset", "kind", "duration"])
+        XCTAssertEqual(event["kind"] as? String, "task_saved")
+        for _ in 0..<6 where !usage.isHittable { dragPage(towardsTop: true) }
+        tapSettingsSwitch(usage)
+        eventually("Usage did not withdraw") { usage.value as? String == "0" }
+        scrollTo(pending)
+        XCTAssertFalse(show.exists)
+        XCTAssertFalse(receipt.exists)
+    }
 
     func testIndependentConsentSearchAndWithdrawal() throws {
         tab("Einstellungen")
@@ -60,6 +108,7 @@ final class TelemetryUITests: UITestCase {
             scrollTo(toggle)
             XCTAssertEqual(toggle.value as? String, "0")
         }
+        try AuditAllowlist.audit(app, screen: "Einrichtung › Tagwerk verbessern", for: [.textClipped])
         let skip = app.buttons["Überspringen"].firstMatch
         for _ in 0..<5 where !skip.isHittable { dragPage(towardsTop: true) }
         skip.tap()

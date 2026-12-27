@@ -100,9 +100,8 @@ struct PlanningDiagnosticsView: View {
                 } else {
                     Button("Nächste KI-Planung lokal prüfen") { diagnostics.requestNext() }
                 }
-                Text("Für einen Lauf werden Zeitpunkt, Modell, Dauer und Zähler nur hier angezeigt. Die Prüfung endet beim Wechsel in den Hintergrund. Ältere Einträge kannst du mit „Leeren“ löschen.")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                WrappingTextLabel(text: String(localized: "Für einen Lauf werden Zeitpunkt, Modell, Dauer und Zähler nur hier angezeigt. Die Prüfung endet beim Wechsel in den Hintergrund. Ältere Einträge kannst du mit „Leeren“ löschen."),
+                                  style: .subheadline, color: UIColor(Color.secondaryText))
             }
             if runs.isEmpty {
                 ContentUnavailableView("Noch keine Planung protokolliert.", systemImage: "calendar.badge.clock")
