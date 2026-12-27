@@ -5,7 +5,7 @@ import SwiftUI
 struct DisclosurePoint: View {
     private enum Content {
         case paragraph(LocalizedStringResource)
-        case heading(LocalizedStringKey, LocalizedStringKey?)
+        case heading(LocalizedStringKey, LocalizedStringResource?)
     }
 
     private let symbol: String
@@ -17,7 +17,7 @@ struct DisclosurePoint: View {
         self.content = .paragraph(text)
     }
 
-    init(_ symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey? = nil) {
+    init(_ symbol: String, title: LocalizedStringKey, detail: LocalizedStringResource? = nil) {
         self.symbol = symbol
         self.content = .heading(title, detail)
     }
@@ -36,7 +36,7 @@ struct DisclosurePoint: View {
                     WrappingTextLabel.paragraph(resource)
                 case .heading(let title, let detail):
                     Text(title).fontWeight(.semibold)
-                    if let detail { Text(detail).font(.footnote).foregroundStyle(.secondaryText) }
+                    if let detail { WrappingTextLabel.footnote(detail) }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
