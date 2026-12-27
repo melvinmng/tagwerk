@@ -4,8 +4,9 @@ final class RoutineUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] {
-        // Sunday's planner reviews the current week. Use Thursday to exercise the empty previous week every day.
-        if name.contains("WeeklyPlanning") { return Self.morningClockArguments + ["-TagwerkUITestWeekday", "5"] }
+        // The planner and demo entries use the calendar date. A weekday override only affects which cards are offered.
+        if name.contains("WeeklyPlanningOnSunday") { return ["-TagwerkUITestNow", "2026-12-27T09:30"] }
+        if name.contains("WeeklyPlanningHasOneForwardAction") { return ["-TagwerkUITestNow", "2026-12-24T09:30"] }
         return Self.morningClockArguments
     }
 
@@ -139,33 +140,47 @@ final class RoutineUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Belastet mich etwas?"].firstMatch.exists)
     }
 
-    func testWeeklyPlanningHasOneForwardAction() throws {
+    private func openWeeklyPlanning(reviewing week: String) {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick", matching: true).tap()
         let start = app.buttons["Wochenplanung starten"].firstMatch
         scrollTo(start)
         start.tap()
         XCTAssertTrue(app.navigationBars["Wochenplanung"].waitForExistence(timeout: Self.timeout), "The weekly planning did not open")
-        func step(_ text: String) -> XCUIElement {
-            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-        }
-        XCTAssertTrue(step("Schritt 1 von 5").waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(step("Keine Mahlzeiten, Getränke oder Trainings erfasst.").waitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(step("Kein Training").exists)
-        XCTAssertFalse(step("Kein Wasser erfasst").exists)
+        let heading = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", week, "Schritt 1 von 5")
+        ).firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: Self.timeout), "The planner should review \(week)")
+    }
+
+    private func planningLabel(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    func testWeeklyPlanningOnSundayReviewsTheRunningWeek() {
+        openWeeklyPlanning(reviewing: "KW 52")
+        XCTAssertTrue(planningLabel("1 Training").waitForExistence(timeout: Self.timeout), "The current week should include the demo run")
+        XCTAssertFalse(planningLabel("Keine Mahlzeiten, Getränke oder Trainings erfasst.").exists)
+    }
+
+    func testWeeklyPlanningHasOneForwardAction() throws {
+        openWeeklyPlanning(reviewing: "KW 51")
+        XCTAssertTrue(planningLabel("Keine Mahlzeiten, Getränke oder Trainings erfasst.").waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(planningLabel("Kein Training").exists)
+        XCTAssertFalse(planningLabel("Kein Wasser erfasst").exists)
         try Self.exportLayout(app, screen: "Wochenplanung › Schritt 1")
         XCTAssertFalse(app.buttons["Überspringen"].exists)
         tapButton("Weiter")
-        XCTAssertTrue(step("Schritt 2 von 5 · danach: Fälligkeiten der neuen Woche").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(planningLabel("Schritt 2 von 5 · danach: Fälligkeiten der neuen Woche").waitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Wochenplanung › Schritt 2")
         for number in 3...5 {
             tapButton("Weiter")
-            XCTAssertTrue(step("Schritt \(number) von 5").waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(planningLabel("Schritt \(number) von 5").waitForExistence(timeout: Self.timeout))
             try Self.exportLayout(app, screen: "Wochenplanung › Schritt \(number)")
         }
         XCTAssertFalse(app.buttons["Weiter"].exists)
         XCTAssertTrue(app.buttons["Fertig"].isHittable)
         tapButton("Zurück")
-        XCTAssertTrue(step("Schritt 4 von 5").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(planningLabel("Schritt 4 von 5").waitForExistence(timeout: Self.timeout))
     }
 }

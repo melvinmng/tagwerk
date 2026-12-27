@@ -140,6 +140,24 @@ struct WakePlan: Identifiable, Codable, Equatable {
         return draft
     }
 
+    /// Only changes to the alarm's settings turn it on. The editor takes a
+    /// new baseline after an explicit switch action, so switching off still works.
+    func activatingEdits(since baseline: WakePlan, now: Date, calendar: Calendar = .current) -> WakePlan {
+        var previous = baseline
+        previous.enabled = enabled
+        guard id == previous.id, self != previous else { return self }
+        // Reactivate a disabled one-off at the next local time unless the user
+        // chose a different date. Keep skips and exceptions on weekly alarms.
+        if weekdays.isEmpty, previous.weekdays.isEmpty, date == previous.date,
+           (!baseline.enabled || time == previous.time),
+           Self.at(time, on: date, calendar: calendar) <= now {
+            return settingEnabled(true, now: now, calendar: calendar)
+        }
+        var result = self
+        result.enabled = true
+        return result
+    }
+
     /// A copy starts with the regular schedule, without skips or one-off overrides.
     func duplicate() -> WakePlan {
         var copy = WakePlan(title: title, enabled: enabled, time: time, weekdays: weekdays, date: date, options: options)
@@ -148,13 +166,6 @@ struct WakePlan: Identifiable, Codable, Equatable {
         }
         copy.options.verificationStep?.id = UUID()
         return copy
-    }
-
-    /// Only user edits pass through here. Reusing the switch logic also moves a past
-    /// one-shot to its next valid date and clears skips on a reactivated series.
-    func applyingEdit(_ edited: WakePlan, now: Date, calendar: Calendar = .current) -> WakePlan {
-        guard !enabled, edited != self else { return edited }
-        return edited.settingEnabled(true, now: now, calendar: calendar)
     }
 
     func settingEnabled(_ value: Bool, now: Date, calendar: Calendar = .current) -> WakePlan {
@@ -244,6 +255,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
     func changingOccurrence(to draft: WakePlan) -> WakePlan {
         guard !weekdays.isEmpty else { return draft }
         var result = self
+        result.enabled = draft.enabled
         result.exception = Exception(date: Self.at(draft.time, on: draft.date), options: draft.options)
         return result
     }

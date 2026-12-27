@@ -25,7 +25,28 @@ struct DayPanelTextTests {
         #expect(DayPanelLayout.bottomInset(viewport: 0, controls: 60, hiddenBody: 0) == 0)
     }
 
-    @Test func openingTodayAvoidsCuttingThroughMergeDecisions() {
+    @Test func onlyLateOpeningsNeedSpaceAfterTheLastMinute() {
+        #expect(DayPanelLayout.openingSpace(viewport: 540, remainingMinutes: 600, bottomMargin: 20) == 0)
+        #expect(DayPanelLayout.openingSpace(viewport: 540, remainingMinutes: 60, bottomMargin: 20) == 440)
+        let last = DayPanelLayout.openingSpace(viewport: 540, remainingMinutes: 1, bottomMargin: 20)
+        #expect(abs(last + 64.0 / 60 + 20 + 16 - 540) < 0.001)
+        #expect(DayPanelLayout.openingSpace(viewport: 0, remainingMinutes: 1, bottomMargin: 20) == 0)
+    }
+
+    @Test func aLateAppointmentKeepsItsDurationWhileLunchAndTaskBlocksStayOnTheDay() {
+        let twoHours = 900..<1020
+        #expect(TimelineGridMetrics.movedRange(twoHours, by: 480, dayLength: 1440, canSpanMidnight: true) == 1380..<1500)
+        #expect(TimelineGridMetrics.movedRange(twoHours, by: 480, dayLength: 1440, canSpanMidnight: false) == 1320..<1440)
+        for dayLength in [1380, 1440, 1500] {
+            let last = TimelineGridMetrics.movedRange(twoHours, by: 900, dayLength: dayLength, canSpanMidnight: true)
+            #expect(last.lowerBound == dayLength - 15)
+            #expect(last.count == 120)
+            let first = TimelineGridMetrics.movedRange(twoHours, by: -950, dayLength: dayLength, canSpanMidnight: true)
+            #expect(first == 0..<120)
+        }
+    }
+
+    @Test func openingAnotherDayAvoidsCuttingThroughMergeDecisions() {
         let cards = [CGRect(x: 0, y: 440, width: 360, height: 190),
                      CGRect(x: 0, y: 642, width: 360, height: 530)]
         func opening(_ ideal: CGFloat) -> CGFloat {

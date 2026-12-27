@@ -106,7 +106,7 @@ final class TaskFlowUITests: UITestCase {
     /// The plan of tomorrow as a list (the grid hides tasks without a time).
     private func showTomorrowInThePlan() {
         tab("Planen")
-        if app.buttons["Als Liste zeigen"].firstMatch.isHittable { tapButton("Als Liste zeigen") }
+        showDayListFromControls()
         if !app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] 'Morgen'")).allElementsBoundByIndex.contains(where: \.isHittable) {
             tapButton("Nächster Tag")
         }

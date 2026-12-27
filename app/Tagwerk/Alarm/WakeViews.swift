@@ -410,7 +410,8 @@ struct WakeEditor: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var draft: WakePlan
+    @State private var plan: WakePlan
+    @State private var activationBaseline: WakePlan
     let once: Bool
     @State private var preview: WakeRun?
     @State private var deleting = false
@@ -422,25 +423,21 @@ struct WakeEditor: View {
     @State private var issue: String?
     private let store = WakeStore.shared
     init(plan: WakePlan, once: Bool = false) {
-        _draft = State(initialValue: once ? plan : plan.editingDraft(now: .now))
+        let draft = once ? plan : plan.editingDraft(now: .now)
+        _plan = State(initialValue: draft)
+        _activationBaseline = State(initialValue: draft)
         self.once = once
-    }
-
-    // A real edit reactivates the alarm immediately, including edits in a nested step.
-    // The enabled switch and adjustments from the system clock bypass this binding.
-    private var plan: WakePlan {
-        get { draft }
-        nonmutating set { draft = once ? newValue : draft.applyingEdit(newValue, now: .now) }
-    }
-
-    private var edits: Binding<WakePlan> {
-        Binding(get: { plan }, set: { plan = $0 })
     }
 
     private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
 
+    /// Keep the switch, preview and saved value in sync for existing alarms, new alarms and copies.
+    private var editedPlan: WakePlan {
+        plan.activatingEdits(since: activationBaseline, now: .now)
+    }
+
     private var time: Binding<Date> {
-        Binding(get: { WakePlan.at(plan.time, on: plan.date) }, set: {
+        Binding(get: { WakePlan.at(plan.time, on: editedPlan.date) }, set: {
             plan.time = Calendar.current.component(.hour, from: $0) * 60 + Calendar.current.component(.minute, from: $0)
         })
     }
@@ -486,7 +483,7 @@ struct WakeEditor: View {
             }
             .navigationDestination(item: $selectedStep) { id in
                 if let index = plan.options.steps.firstIndex(where: { $0.id == id }) {
-                    WakeStepEditor(step: edits.options.steps[index])
+                    WakeStepEditor(step: $plan.options.steps[index])
                 }
             }
             .navigationDestination(isPresented: $editingSteps) { stepList }
@@ -498,7 +495,11 @@ struct WakeEditor: View {
         }
         .undoCapsuleHost(.sheet)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-            if !once { draft = plan.editingDraft(now: .now) }
+            if !once {
+                let now = Date.now
+                plan = plan.editingDraft(now: now)
+                activationBaseline = activationBaseline.editingDraft(now: now)
+            }
         }
         .onDisappear {
             if let stepUndoID { environment.undo.dismiss(stepUndoID) }
@@ -508,10 +509,14 @@ struct WakeEditor: View {
     private var schedule: some View {
         Section {
             if !once {
-                TextField(form: "Titel", text: edits.title)
+                TextField(form: "Titel", text: $plan.title)
                 Toggle("Aktiv", isOn: Binding(
-                    get: { plan.enabled },
-                    set: { draft = plan.settingEnabled($0, now: .now) }
+                    get: { editedPlan.enabled },
+                    set: { enabled in
+                        let updated = editedPlan.settingEnabled(enabled, now: .now)
+                        plan = updated
+                        activationBaseline = updated
+                    }
                 ))
             }
             DatePicker("Uhrzeit", selection: time, displayedComponents: .hourAndMinute).datePickerStyle(.wheel)
@@ -539,7 +544,8 @@ struct WakeEditor: View {
                     }
                 }
                 if plan.weekdays.isEmpty {
-                    DatePicker("Tag", selection: edits.date, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                    DatePicker("Tag", selection: Binding(get: { editedPlan.date }, set: { plan.date = $0 }),
+                               in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                 }
                 if let skipped = plan.skippedDays, !skipped.isEmpty {
                     Button("Übersprungene Termine wieder aktivieren") { plan.skippedDays = nil }
@@ -556,7 +562,7 @@ struct WakeEditor: View {
                 Text("Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.").foregroundStyle(.secondaryText)
             } else {
                 TimelineView(.everyMinute) { context in
-                    if let next = plan.next(after: context.date) {
+                    if let next = editedPlan.next(after: context.date) {
                         Text(WakeFireText.detail(next, now: context.date)).foregroundStyle(.secondaryText)
                     }
                 }
@@ -601,7 +607,7 @@ struct WakeEditor: View {
                     }
                 }
                 if plan.options.steps.count > 1 {
-                    Picker("Modus", selection: edits.options.random) {
+                    Picker("Modus", selection: $plan.options.random) {
                         Text("Alle nacheinander").tag(false)
                         Text("Eine zufällig auswählen").tag(true)
                     }
@@ -756,9 +762,9 @@ struct WakeEditor: View {
 
     private var check: some View {
         Section {
-            Toggle("Wach-Prüfung", isOn: edits.options.verify)
+            Toggle("Wach-Prüfung", isOn: $plan.options.verify)
             if plan.options.verify {
-                ValueStepper("Nach", value: edits.options.delay, in: 1...30, display: ValueStepper.minutesText)
+                ValueStepper("Nach", value: $plan.options.delay, in: 1...30, display: ValueStepper.minutesText)
                     .accessibilityIdentifier("wake.check.delay")
                 Picker("Prüfung", selection: Binding<WakeChallenge?>(get: { plan.options.verificationStep?.kind }, set: {
                     plan.options.verificationStep = $0.map { WakeStep(kind: $0) }
@@ -766,7 +772,7 @@ struct WakeEditor: View {
                     Text("Bestätigen").tag(nil as WakeChallenge?)
                     ForEach(WakeChallenge.allCases) { Text($0.name).tag(Optional($0)) }
                 }
-                if let step = Binding(edits.options.verificationStep) {
+                if let step = Binding($plan.options.verificationStep) {
                     NavigationLink { WakeStepEditor(step: step) } label: { Text(step.wrappedValue.kind.name) }
                 }
             }
@@ -777,7 +783,7 @@ struct WakeEditor: View {
 
     @ViewBuilder private var sound: some View {
         Section {
-            let choices = Picker("Ton", selection: edits.options.sound) {
+            let choices = Picker("Ton", selection: $plan.options.sound) {
                 ForEach(WakeSound.allCases, id: \.rawValue) { tone in
                     Text(tone.title).tag(tone.rawValue)
                 }
@@ -801,8 +807,8 @@ struct WakeEditor: View {
                 Text(verbatim: plan.options.volume.formatted(.percent.precision(.fractionLength(0))))
                     .foregroundStyle(.secondaryText)
             }
-            Slider(value: edits.options.volume, in: 0.1...1) { Text("Lautstärke") }
-            Toggle(isOn: edits.options.boost) {
+            Slider(value: $plan.options.volume, in: 0.1...1) { Text("Lautstärke") }
+            Toggle(isOn: $plan.options.boost) {
                 WrappingTextLabel(text: String(localized: "Lautstärke steigern"))
             }
             .accessibilityLabel("Lautstärke steigern")
@@ -813,21 +819,26 @@ struct WakeEditor: View {
                 .foregroundStyle(.secondaryText)
         }
         Section {
-            ValueStepper("Schlummern", value: edits.options.limit, in: 0...5, display: { "\($0)×" })
-            if plan.options.limit > 0 { ValueStepper("Dauer", value: edits.options.snooze, in: 1...20, display: ValueStepper.minutesText) }
+            ValueStepper("Schlummern", value: $plan.options.limit, in: 0...5, display: { "\($0)×" })
+            if plan.options.limit > 0 { ValueStepper("Dauer", value: $plan.options.snooze, in: 1...20, display: ValueStepper.minutesText) }
         }
     }
 
     private func save() async {
         checking = true
         defer { checking = false }
-        let original = store.plans.first { $0.id == plan.id }
-        let result = once ? original?.changingOccurrence(to: plan) ?? plan : plan
-        if plan.enabled && (plan.weekdays.isEmpty || once) && time.wrappedValue <= .now {
+        let draft = editedPlan
+        let original = store.plans.first { $0.id == draft.id }
+        if let original {
+            let unchanged = once ? original.editingOccurrence(on: draft.date) : original.editingDraft(now: .now)
+            if draft == unchanged { dismiss(); return }
+        }
+        let result = once ? original?.changingOccurrence(to: draft) ?? draft : draft
+        if result.enabled && (draft.weekdays.isEmpty || once) && WakePlan.at(draft.time, on: draft.date) <= .now {
             issue = String(localized: "Bitte eine zukünftige Uhrzeit wählen.")
             return
         }
-        if plan.enabled, let problem = await WakeRequirements.problem(for: result.requiredSteps) {
+        if result.enabled, let problem = await WakeRequirements.problem(for: result.requiredSteps) {
             issue = problem
             return
         }

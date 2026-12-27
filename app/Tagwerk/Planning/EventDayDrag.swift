@@ -21,6 +21,7 @@ final class EventDayDrag {
     let original: Range<Int>
     /// Initial top of the card relative to the visible grid. Summary cards and work hours differ by day.
     let startY: CGFloat
+    let viewportHeight: CGFloat
     var delta: CGFloat = 0
     private(set) var page: Page?
     private(set) var choosingDay = false
@@ -28,19 +29,16 @@ final class EventDayDrag {
     private(set) var scrollDirection = 0
     private(set) var scrollDistance: CGFloat = 0
     @ObservationIgnored private var navigation: Task<Void, Never>?
-    @ObservationIgnored private var destination: Destination?
+    @ObservationIgnored private var activeEdge: HoldMoveState.Edge = .none
 
-    private enum Destination: Equatable {
-        case edge(Int)
-        case strip(Int)
-    }
-
-    init(model: PlanningModel, entry: DayEntry, origin: PlanDay, original: Range<Int>, startY: CGFloat) {
+    init(model: PlanningModel, entry: DayEntry, origin: PlanDay, original: Range<Int>, startY: CGFloat,
+         viewportHeight: CGFloat) {
         self.model = model
         self.entry = entry
         self.origin = origin
         self.original = original
         self.startY = startY
+        self.viewportHeight = viewportHeight
     }
 
     var offset: Int { page?.offset ?? 0 }
@@ -51,8 +49,11 @@ final class EventDayDrag {
     /// Keep a drop inside its day even when it is shorter than the source day.
     private func range(snapping: Bool) -> Range<Int> {
         let minutes = Int(((delta + scrollDistance) / TimelineGridMetrics.hourHeight * 60).rounded())
-        return clampedBlock(startMinutes: reference + (snapping ? snapped(minutes: minutes) : minutes),
-                            duration: original.count, dayLength: day.dayLengthMinutes(in: model.calendar))
+        let shift = snapping ? TimelineGridMetrics.snappedMoveDelta(from: reference, by: minutes) : minutes
+        let projected = reference..<(reference + original.count)
+        let canSpanMidnight = entry.calendarEvent.map { !model.canEditAsBlock($0) } ?? false
+        return TimelineGridMetrics.movedRange(projected, by: shift, dayLength: day.dayLengthMinutes(in: model.calendar),
+                                              canSpanMidnight: canSpanMidnight)
     }
 
     var targetRange: Range<Int> { range(snapping: true) }
@@ -62,12 +63,13 @@ final class EventDayDrag {
     var dropY: CGFloat { gridY + CGFloat(minuteOffset) / 60 * TimelineGridMetrics.hourHeight }
 
     /// The gesture stays in screen coordinates. Move the time axis underneath it while the finger
-    /// rests near the top or bottom, stopping at midnight or the last possible start.
+    /// rests near the top or bottom. Align midnight with the same edges as the original grid.
     func scroll(by points: CGFloat) -> Bool {
         guard page != nil, isHeld, scrollDirection != 0 else { return false }
         let minutes = day.dayLengthMinutes(in: model.calendar)
-        let lower = -CGFloat(reference) / 60 * TimelineGridMetrics.hourHeight - delta
-        let upper = CGFloat(max(0, minutes - original.count) - reference) / 60 * TimelineGridMetrics.hourHeight - delta
+        let midnight = startY - CGFloat(reference) / 60 * TimelineGridMetrics.hourHeight
+        let lower = midnight - Self.stripHeight - TaskGripDrag.edgeMargin - TimelineCanvas.lineInset
+        let upper = midnight + CGFloat(minutes) / 60 * TimelineGridMetrics.hourHeight - viewportHeight
         let next = scrollDistance + points * CGFloat(scrollDirection)
         let clamped = min(upper, max(lower, next))
         guard (clamped - scrollDistance) * CGFloat(scrollDirection) > 0 else { return false }
@@ -111,36 +113,26 @@ final class EventDayDrag {
         model.titlePreviewStep = offset
     }
 
-    func track(_ point: CGPoint, in viewport: CGRect) {
-        guard isHeld, viewport.width > 0 else { return }
-        let x = point.x - viewport.minX
-        let stripWidth = max(1, viewport.width - 2 * Self.stripInset)
-        let stripX = x - Self.stripInset
-        choosingDay = point.y <= viewport.minY + Self.stripHeight && (0..<stripWidth).contains(stripX)
-        let next: Destination?
-        if choosingDay {
-            next = .strip(weekStart + min(6, Int(stripX * 7 / stripWidth)))
-        } else if x < 36 {
-            next = .edge(-1)
-        } else if x > viewport.width - 36 {
-            next = .edge(1)
-        } else {
-            next = nil
+    /// Reuse the edge chosen by the hold recognizer. Its translation includes any scrolling
+    /// that already took place before the first destination appeared.
+    func track(_ edge: HoldMoveState.Edge, sourceScroll: CGFloat = 0) {
+        guard isHeld else { return }
+        if case .weekday = edge {
+            scrollDistance = 0
+        } else if page == nil {
+            scrollDistance = sourceScroll
         }
-        if choosingDay { scrollDistance = 0 }
-        if next == nil, page != nil {
-            scrollDirection = TaskGripDrag.edgeScrollDirection(atY: point.y, upperLimit: viewport.minY + Self.stripHeight,
-                                                               lowerLimit: viewport.maxY)
-        } else {
-            scrollDirection = 0
-        }
-        guard next != destination else { return }
+        guard edge != activeEdge else { return }
         navigation?.cancel()
-        destination = next
-        switch next {
-        case .strip(let offset):
+        activeEdge = edge
+        scrollDirection = edge.scrollDirection
+        choosingDay = false
+        switch edge {
+        case .weekday(let index):
+            choosingDay = true
+            let offset = weekStart + index
             navigation = Task { [weak self] in await self?.show(offset: offset) }
-        case .edge(let direction):
+        case .changeDay(let direction):
             navigation = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(350))
                 while !Task.isCancelled, let self, self.isHeld {
@@ -148,11 +140,20 @@ final class EventDayDrag {
                     try? await Task.sleep(for: .milliseconds(850))
                 }
             }
-        case nil: break
+        case .crossing(let direction, _):
+            // A diagonal pass to the side must not shift the time. A pause in
+            // the band should still scroll even if UIKit sends no more points.
+            navigation = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled, let self, self.isHeld else { return }
+                self.scrollDirection = direction
+            }
+        case .scroll, .none:
+            navigation = nil
         }
     }
 
-    static let stripHeight: CGFloat = 52
+    static let stripHeight = HoldMoveState.dayStripHeight
     static let stripInset: CGFloat = 16
 
     /// A recurring event keeps its preview until the user chooses the scope.
