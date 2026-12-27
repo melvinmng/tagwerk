@@ -469,6 +469,7 @@ final class AIPlanner {
     private func apply(_ suggestions: [PlanSuggestion]) async -> ApplyResult {
         var result = ApplyResult()
         var resolved: Set<UUID> = []
+        let ruleIDs = Set(planning.suggestionBatches.filter { $0.origin == .rules }.flatMap(\.suggestions).map(\.id))
         let pendingChanges = Set(planning.suggestionBatches.flatMap(\.suggestions).filter { $0.kind == .dayChange }.map(\.id))
 
         // 1. Longer days and moves change the ground the other suggestions are checked on.
@@ -502,7 +503,10 @@ final class AIPlanner {
         for (day, daySuggestions) in Dictionary(grouping: rest, by: \.day) {
             var dayBlocks: [PlanSuggestion] = []
             for block in daySuggestions where block.kind == .block {
-                if let change = block.dependsOn, pendingChanges.contains(change), !resolved.contains(change) {
+                if ruleIDs.contains(block.id), planning.conflictsWithReservation(block) {
+                    result.failures[block.id] = UnscheduledTask(taskKey: block.taskKey, title: block.title,
+                                                               reason: PlanningModel.reservationConflict)
+                } else if let change = block.dependsOn, pendingChanges.contains(change), !resolved.contains(change) {
                     result.errors.append(Self.needsLongerDayMessage)
                 } else {
                     dayBlocks.append(block)

@@ -5,6 +5,7 @@ import TagwerkCore
 /// reflection and the planning of the next week. They stay in a week without any entry. Nothing here leaves the device.
 struct WeekReflectionSections: View {
     @Bindable var model: WeekReviewModel
+    @Binding var experimentDestination: ExperimentDestination?
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
@@ -27,6 +28,8 @@ struct WeekReflectionSections: View {
         } header: {
             Text("Gewohnheiten").foregroundStyle(.secondaryText)
         }
+
+        ExperimentReviewSection(planning: environment.planning, route: $experimentDestination)
 
         WeekReflectionFields(reflection: $model.reflection)
 

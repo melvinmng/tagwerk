@@ -595,3 +595,74 @@ struct DayPlannerFlowTests {
         #expect(store.batches().first?.suggestions.count == 3)
     }
 }
+
+extension DayPlannerFlowTests {
+    private func experiment(at minutes: Int, aFirst: Bool = true) throws -> UUID {
+        let setup = ExperimentPlan(kind: .buffer, question: "Private question", a: "Hold", b: "Normal",
+                                   eligibility: "Lecture", metric: "Relaxed", low: "Low", high: "High",
+                                   start: today, weeks: 4, weekdays: [today.weekday(in: calendar)], lectureEnd: minutes)
+        return try planning.experiments.start(setup) { aFirst }
+    }
+
+    @Test func experimentHoldsOnlyTheRulePlannerAndNeverWritesAnEvent() async throws {
+        let original = calendarStore.storedEvents
+        let requestBefore = try planner.makeInput(scope: .day, only: nil).modelJSON()
+        let id = try experiment(at: 540)
+        try planning.experiments.record(.rating(4), id: id, on: today)
+        let requestAfter = try planner.makeInput(scope: .day, only: nil).modelJSON()
+        #expect(requestBefore == requestAfter)
+        let day = try #require(planning.days.first)
+        #expect(planning.localCapacity(day).freeMinutes == day.capacity.freeMinutes - 30)
+        #expect(planning.experimentConflict(in: day) == false)
+        #expect(day.planInput?.reservation == nil)
+        #expect(planner.makeInput(scope: .day, only: nil).days.first?.reservation == nil)
+        #expect(dayPlanner.runCount == 0)
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let preview = try #require(dayPlanner.openBatch(on: today))
+        #expect(!preview.suggestions.isEmpty)
+        #expect(!preview.suggestions.contains { planning.conflictsWithReservation($0) })
+        #expect(!dayPlanner.isOutdated(preview))
+        try planning.experiments.toggleRelease(id: id, on: today)
+        #expect(planning.localCapacity(day) == day.capacity)
+        #expect(dayPlanner.isOutdated(preview))
+        #expect(dayPlanner.runCount == 1)
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        #expect(plan() == expectedPlan)
+        #expect(calendarStore.storedEvents == original)
+        #expect(responder.calls.isEmpty)
+    }
+
+    @Test func stalePreviewCannotFillAReactivatedReservationOnSingleOrBulkAcceptance() async throws {
+        let id = try experiment(at: 540)
+        for single in [true, false] {
+            try planning.experiments.toggleRelease(id: id, on: today)
+            await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+            let preview = try #require(dayPlanner.openBatch(on: today))
+            let first = try #require(preview.suggestions.first { $0.startMinutes == 540 })
+            try planning.experiments.toggleRelease(id: id, on: today)
+            #expect(dayPlanner.isOutdated(preview))
+            let outcome: DayPlanner.ApplyOutcome?
+            if single {
+                outcome = await dayPlanner.accept(first)
+            } else {
+                outcome = await dayPlanner.apply(day: today)
+            }
+            #expect(outcome?.failed.contains { $0.taskKey == first.taskKey } == true)
+            #expect(written()[first.taskKey] == nil)
+        }
+    }
+
+    @Test func overlapDoesNotDisplaceAnAppointmentAndBDoesNotHoldTime() throws {
+        let original = calendarStore.storedEvents
+        let first = try experiment(at: 585)
+        let day = try #require(planning.days.first)
+        #expect(planning.experimentConflict(in: day) == true)
+        #expect(planning.localCapacity(day).breakdown.reservedMinutes == 5)
+        try planning.experiments.stop(first)
+        #expect(planning.localCapacity(day) == day.capacity)
+        _ = try experiment(at: 540, aFirst: false)
+        #expect(planning.localCapacity(day) == day.capacity)
+        #expect(planning.experimentConflict(in: day) == nil)
+        #expect(calendarStore.storedEvents == original)
+    }
+}

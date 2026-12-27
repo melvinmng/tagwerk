@@ -118,6 +118,7 @@ struct DayView: View {
     private func summary(_ plan: DayPlan) -> some View {
         let today = model.scope == .day && plan.day == model.today
         CapacityCard(model: model, plan: plan) { editingHours = true }
+        ExperimentDayCard(planning: model, plan: plan)
         if today {
             RoutineCard(model: environment.routines, plan: plan)
         }
@@ -270,13 +271,33 @@ struct DayView: View {
                       time: clock(segment.range.lowerBound, on: plan.day),
                       event: (plan.events + plan.blocks).first { $0.id == segment.eventID }, model: model)
         case .gap(let range):
-            GapLine(text: String(localized: "frei \(clock(range.lowerBound, on: plan.day))–\(clock(range.upperBound, on: plan.day))"))
-                .dropDestination(for: String.self) { keys, _ in
-                    guard let key = keys.first else { return false }
-                    Task { await model.dropTask(key: key, atMinutes: range.lowerBound, on: plan.day) }
-                    return true
+            if let hold = model.experiments.buffer(on: plan.day), hold.overlaps(range) {
+                let overlap = hold.clamped(to: range)
+                if range.lowerBound < overlap.lowerBound {
+                    gapLine(range.lowerBound..<overlap.lowerBound, on: plan.day)
                 }
+                gapLine(overlap, on: plan.day, reserved: true)
+                if overlap.upperBound < range.upperBound {
+                    gapLine(overlap.upperBound..<range.upperBound, on: plan.day)
+                }
+            } else {
+                gapLine(range, on: plan.day)
+            }
         }
+    }
+
+    /// A deliberate drop is still a manual edit. Only the local automatic proposal must avoid this interval.
+    private func gapLine(_ range: Range<Int>, on day: PlanDay, reserved: Bool = false) -> some View {
+        let start = clock(range.lowerBound, on: day)
+        let end = clock(range.upperBound, on: day)
+        let title = reserved ? String(localized: "Intern frei gehalten") + " · \(start)–\(end)"
+                             : String(localized: "frei \(start)–\(end)")
+        return GapLine(text: title, reserved: reserved)
+            .dropDestination(for: String.self) { keys, _ in
+                guard let key = keys.first else { return false }
+                Task { await model.dropTask(key: key, atMinutes: range.lowerBound, on: day) }
+                return true
+            }
     }
 
     /// The event menu of list mode and the all-day row (DL2).
@@ -313,14 +334,15 @@ struct CapacityCard: View {
     private var suggestedMinutes: Int { plan.suggestions.compactMap(\.minutes).reduce(0, +) }
 
     private var details: some View {
-        Button(action: onEdit) {
+        let displayCapacity = model.localCapacity(plan)
+        return Button(action: onEdit) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        WrappingTextLabel(text: plan.isPast ? String(localized: "Vergangen") : CapacityText.remaining(plan.capacity),
+                        WrappingTextLabel(text: plan.isPast ? String(localized: "Vergangen") : CapacityText.remaining(displayCapacity),
                                           style: .title2, bold: true)
-                        if let hours = model.workHours(on: plan.day), !plan.capacity.isDayOff {
-                            WrappingTextLabel(text: workWindow(hours), style: .subheadline, color: UIColor(Color.secondaryText))
+                        if let hours = model.workHours(on: plan.day), !displayCapacity.isDayOff {
+                            WrappingTextLabel(text: workWindow(hours, capacity: displayCapacity), style: .subheadline, color: UIColor(Color.secondaryText))
                         }
                     }
                     Image(systemName: "slider.horizontal.3")
@@ -330,8 +352,8 @@ struct CapacityCard: View {
                         .background(.quaternary, in: Circle())
                         .accessibilityHidden(true)
                 }
-                DayCapacityBreakdown(capacity: plan.capacity)
-                if !plan.isPast, let hint = CapacityText.untimedDetails(plan.capacity) {
+                DayCapacityBreakdown(capacity: displayCapacity)
+                if !plan.isPast, let hint = CapacityText.untimedDetails(displayCapacity) {
                     WrappingRowLayout(spacing: 6) {
                         WrappingTextLabel(text: hint.workload, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
                         if let overflow = hint.overflow {
@@ -347,14 +369,14 @@ struct CapacityCard: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(hint.spoken)
-                    if let note = CapacityText.estimateNote(plan.capacity) {
+                    if let note = CapacityText.estimateNote(displayCapacity) {
                         WrappingTextLabel(text: note, style: .caption1, color: UIColor(Color.secondaryText))
                     }
                 }
                 if suggestedMinutes > 0 {
                     let suggested = CapacityText.duration(suggestedMinutes)
                     let freeAfter = CapacityText.duration(PlanningModel.freeAfterAccepting(
-                        free: plan.capacity.remainingMinutes ?? plan.capacity.freeMinutes, suggestions: plan.suggestions))
+                        free: displayCapacity.remainingMinutes ?? displayCapacity.freeMinutes, suggestions: plan.suggestions))
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "clock").font(.caption).foregroundStyle(.secondaryText).accessibilityHidden(true)
                         WrappingTextLabel(text: String(localized: "\(suggested) vorgeschlagen · nach dem Übernehmen \(freeAfter) frei"),
@@ -369,11 +391,11 @@ struct CapacityCard: View {
         .accessibilityHint("Arbeitszeit an diesem Tag ändern")
     }
 
-    private func workWindow(_ hours: WorkHours) -> String {
+    private func workWindow(_ hours: WorkHours, capacity displayCapacity: DayCapacity) -> String {
         let elapsed = Int(model.now().timeIntervalSince(plan.day.startDate(in: model.calendar)) / 60)
         let end = plan.day.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: model.calendar)
-        return CapacityText.workWindow(plan.capacity, hours: hours,
-                                       isAfterWork: plan.capacity.remainingMinutes != nil && elapsed >= end, clock: clock)
+        return CapacityText.workWindow(displayCapacity, hours: hours,
+                                       isAfterWork: displayCapacity.remainingMinutes != nil && elapsed >= end, clock: clock)
     }
 
     private func clock(_ minutes: Int) -> String {
@@ -588,6 +610,7 @@ struct TaskSections: View {
 /// A free stretch in the timeline; tasks can be dropped on it (mockup C2).
 private struct GapLine: View {
     let text: String
+    let reserved: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption) private var timeColumnWidth: CGFloat = 48
 
@@ -595,7 +618,7 @@ private struct GapLine: View {
         HStack(spacing: 10) {
             WrappingTextLabel(text: text, style: .caption1, color: UIColor(Color.secondaryText))
                 .padding(.leading, 14)
-            Image(systemName: "plus.circle.dashed")
+            Image(systemName: reserved ? "pause.circle" : "plus.circle.dashed")
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
