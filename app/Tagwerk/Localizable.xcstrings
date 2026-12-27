@@ -14569,12 +14569,12 @@
         }
       }
     },
-    "Die Kennung wechselt im Hintergrund, beim Neustart, nach 15 Minuten Pause, spätestens nach einer Stunde und bei Änderungen der Freigaben. Keine Namen, Gerätekennungen, Inhalte oder Daten aus Gesundheit, Religion und Finanzen.": {
+    "Die Kennung wechselt im Hintergrund, beim Neustart, nach 15 Minuten Pause, spätestens nach einer Stunde, nach 120 Ereignissen und bei Änderungen der Freigaben. Keine Namen, Gerätekennungen, Inhalte oder Daten aus Gesundheit, Religion und Finanzen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The ID changes on backgrounding, restart, after 15 minutes of inactivity, after at most an hour and when permissions change. No names, device IDs, content or events from health, religion or finance."
+            "value": "The ID changes on backgrounding, restart, after 15 minutes of inactivity, at most an hour or 120 events, and when permissions change. No names, device IDs, content or events from health, religion or finance."
           }
         }
       }
@@ -15213,6 +15213,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The suggestions were revised."
+          }
+        }
+      }
+    },
+    "Die Warteschlange verfällt nach spätestens 7 Tagen. Ist die App inaktiv, entfernt sie abgelaufene Einträge beim nächsten Start vor dem Versand. Auf dem Server bleiben Ereignisse höchstens 30 Tage, Tageswerte bis zu 90 Tage und Monatswerte bis zu 24 Monate.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued data expires within 7 days. If the app is inactive, it removes expired entries the next time it runs, before sending. The server keeps events for up to 30 days, daily totals for up to 90 days and monthly totals for up to 24 months."
           }
         }
       }
@@ -16655,6 +16665,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A value that is switched off stays as it is in your goals."
+          }
+        }
+      }
+    },
+    "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen. In kleinen Testgruppen können einzelne Handlungen erkennbar sein. Deshalb bleiben Auswertungen dort gesperrt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdrawal clears pending data and stops further uploads. We cannot reliably identify your past submissions. Individual actions may be recognisable in small test groups, so reports stay disabled for those groups."
           }
         }
       }
@@ -20776,6 +20796,16 @@
         }
       }
     },
+    "Für einen Lauf werden Zeitpunkt, Modell, Dauer und Zähler nur hier angezeigt. Die Prüfung endet beim Wechsel in den Hintergrund. Ältere Einträge kannst du mit „Leeren“ löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time, model, duration and counts for one run are shown only here. Inspection ends when the app goes into the background. Use Clear to remove older entries."
+          }
+        }
+      }
+    },
     "Für heute eingeplant": {
       "localizations": {
         "en": {
@@ -23415,12 +23445,12 @@
         }
       }
     },
-    "Hier siehst du je Freigabe die letzte bestätigte Sendung, bis die App in den Hintergrund wechselt. Apples Absturzdiagnose und TestFlight sind separat.": {
+    "Hier siehst du je Freigabe die letzte bestätigte Sendung für bis zu 15 Minuten. Beim Wechsel in den Hintergrund wird die Anzeige geleert. Apples Absturzdiagnose und TestFlight sind separat.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The most recent acknowledged submission for each permission is visible until the app enters the background. Apple crash diagnostics and TestFlight are separate."
+            "value": "You can see the latest acknowledged submission for each permission for up to 15 minutes. Backgrounding the app clears this view. Apple crash diagnostics and TestFlight are separate."
           }
         }
       }
@@ -28522,22 +28552,22 @@
         }
       }
     },
-    "Lokal höchstens 7 Tage, auf dem Server bis zu 30 Tage. Tageswerte bleiben bis zu 90 Tage, Monatswerte bis zu 24 Monate. Ein Widerruf löscht ausstehende Daten und stoppt künftige Sendungen. Schon gesendete Daten lassen sich dir nicht gezielt zuordnen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Up to 7 days locally and up to 30 days on the server. Daily totals are kept up to 90 days and monthly totals up to 24 months. Withdrawal deletes pending data and stops future uploads. We cannot reliably identify your past submissions."
-          }
-        }
-      }
-    },
     "Lokale Aufgaben": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Local tasks"
+          }
+        }
+      }
+    },
+    "Lokale Prüfung abbrechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel local inspection"
           }
         }
       }
@@ -32879,6 +32909,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usage statistics"
+          }
+        }
+      }
+    },
+    "Nächste KI-Planung lokal prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspect the next AI planning run locally"
           }
         }
       }
@@ -39727,6 +39767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Improve Tagwerk"
+          }
+        }
+      }
+    },
+    "Tagwerk verbessern (freiwillig)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Improve Tagwerk (optional)"
           }
         }
       }

@@ -134,6 +134,7 @@ struct TagwerkApp: App {
                             await environment.capture.syncPending()
                         }
                     case .background:
+                        PlanningDiagnostics.shared.endSession()
                         // Flush pending debounced edits before locking, taking a snapshot, or starting backup.
                         environment.notes.flushPendingEdits()
                         // Everything protected is closed again, before anything else runs.

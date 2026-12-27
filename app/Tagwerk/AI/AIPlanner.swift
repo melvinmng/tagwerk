@@ -55,7 +55,7 @@ final class AIPlanner {
     @ObservationIgnored let planning: PlanningModel
     @ObservationIgnored let store: SuggestionStore
     /// The last planning request, for "Erneut versuchen".
-    @ObservationIgnored private var lastRequest: (scope: PlanScope, anchor: PlanDay, taskID: TaskID?)?
+    @ObservationIgnored private var lastRequest: (scope: PlanScope, anchor: PlanDay, taskID: TaskID?, fromPlanningUI: Bool)?
 
     init(responder: ResponseStreaming, model: @escaping @MainActor () async throws -> String, planning: PlanningModel,
          store: SuggestionStore, consumeModelFallback: @escaping @MainActor () -> Bool = { false }) {
@@ -81,7 +81,8 @@ final class AIPlanner {
         activeRunToken = token
         state = .planning
         defer { if activeRunToken == token { activeRunToken = nil } }
-        lastRequest = (scope, anchor, taskID)
+        lastRequest = (scope, anchor, taskID, fromPlanningUI)
+        let localCapture = fromPlanningUI ? PlanningDiagnostics.shared.begin() : nil
         notice = nil
         // An undo from before would bring old suggestions back next to the new ones.
         clearDismissUndo()
@@ -131,7 +132,6 @@ final class AIPlanner {
             notice = Self.nothingToPlanMessage
             return
         }
-        let started = Date()
         do {
             let model = try await model()
             guard !Task.isCancelled, activeRunToken == token else {
@@ -177,9 +177,11 @@ final class AIPlanner {
             let beforeP1 = Self.blockCount(accepted)
             accepted = ensureFittingP1(accepted, input: input)
             if longerDays() == .never { accepted = Self.withoutDayChanges(accepted) }
-            log(scope: scope, input: input, inputText: inputText, model: model, started: started,
-                retried: !firstViolations.isEmpty, output: accepted, addedP1: Self.blockCount(accepted) - beforeP1,
-                violations: firstViolations + violations)
+            if let localCapture {
+                log(scope: scope, input: input, inputText: inputText, model: model, capture: localCapture,
+                    retried: !firstViolations.isEmpty, output: accepted, addedP1: Self.blockCount(accepted) - beforeP1,
+                    violations: firstViolations + violations)
+            }
             var batch = makeBatch(scope: scope, input: input, output: accepted, violations: violations)
             batch.waitingKeys = waiting.isEmpty ? nil : waiting
             batch.warnings = dayAssessment(accepted, input: input, loads: loads, rules: rules)?.warnings ?? []
@@ -266,7 +268,7 @@ final class AIPlanner {
     }
 
     /// Numbers only (proposal §6): no titles, no IDs.
-    private func log(scope: PlanScope, input: PlanInput, inputText: String, model: String, started: Date, retried: Bool,
+    private func log(scope: PlanScope, input: PlanInput, inputText: String, model: String, capture: PlanningDiagnostics.Capture, retried: Bool,
                      output: PlanOutput, addedP1: Int, violations: [PlanViolation]) {
         let (blocks, assignments, moves, changes): (Int, Int, Int, Int) = switch output {
         case .day(let plan): (plan.blocks.count, 0, plan.moves.count, plan.dayChanges.count)
@@ -275,9 +277,9 @@ final class AIPlanner {
         let reasons = Dictionary(grouping: violations, by: { String(describing: $0.reason) }).mapValues(\.count)
         let overbooked = input.days.reduce(0) { $0 + max(0, $1.plannedMinutes - $1.availableMinutes) }
         let free = input.days.reduce(0) { $0 + max(0, $1.availableMinutes - $1.plannedMinutes) }
-        PlanningDiagnostics.shared.append(PlanningRunLog(
-            date: started, scope: scope.rawValue, tasksSent: input.tasks.count, omitted: input.omittedCount,
-            freeMinutes: free, inputCharacters: inputText.count, model: model, seconds: Date().timeIntervalSince(started),
+        PlanningDiagnostics.shared.finish(capture, run: PlanningRunLog(
+            date: capture.started, scope: scope.rawValue, tasksSent: input.tasks.count, omitted: input.omittedCount,
+            freeMinutes: free, inputCharacters: inputText.count, model: model, seconds: Date().timeIntervalSince(capture.started),
             retried: retried, blocks: blocks, assignments: assignments, moves: moves, dayChanges: changes,
             addedP1: addedP1, violations: reasons, overbookedBefore: overbooked))
     }
@@ -296,7 +298,7 @@ final class AIPlanner {
     func retry() async {
         guard case .failed = state, let request = lastRequest else { return }
         state = .idle
-        await plan(scope: request.scope, anchor: request.anchor, taskID: request.taskID, fromPlanningUI: true)
+        await plan(scope: request.scope, anchor: request.anchor, taskID: request.taskID, fromPlanningUI: request.fromPlanningUI)
     }
 
     // MARK: Accepting

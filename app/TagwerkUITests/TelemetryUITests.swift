@@ -52,6 +52,9 @@ final class TelemetryUITests: UITestCase {
         scrollTo(restart, maxSwipes: 16)
         restart.tap()
         XCTAssertTrue(app.navigationBars["Willkommen"].waitForExistence(timeout: Self.timeout))
+        let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagwerk verbessern")).firstMatch
+        scrollTo(options)
+        options.tap()
         for id in ["telemetry.usage", "telemetry.diagnostics"] {
             let toggle = app.switches[id].firstMatch
             scrollTo(toggle)

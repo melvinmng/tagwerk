@@ -30,6 +30,7 @@ public final class TelemetryLane {
     @ObservationIgnored private var queue: [Envelope] = []
     @ObservationIgnored private var session: Session?
     @ObservationIgnored private var delivery: Task<Void, Never>?
+    @ObservationIgnored private var receiptExpiry: Task<Void, Never>?
     @ObservationIgnored private var active = false
     @ObservationIgnored private var generation = 0
 
@@ -75,7 +76,7 @@ public final class TelemetryLane {
             sending = nil
             queue = []
             pendingCount = 0
-            lastReceipt = nil
+            clearReceipt()
             storage?.erase()
         }
     }
@@ -94,7 +95,7 @@ public final class TelemetryLane {
             delivery?.cancel()
             delivery = nil
             sending = nil
-            lastReceipt = nil
+            clearReceipt()
         }
     }
 
@@ -153,6 +154,23 @@ public final class TelemetryLane {
         if before != queue.count { persist() }
     }
 
+    private func clearReceipt() {
+        receiptExpiry?.cancel()
+        receiptExpiry = nil
+        lastReceipt = nil
+    }
+
+    private func showReceipt(_ data: Data, day: Int) {
+        clearReceipt()
+        let remainingMinutes = (day + 7) * 1440 - clock.minute()
+        guard remainingMinutes > 0 else { return }
+        lastReceipt = String(decoding: data, as: UTF8.self)
+        receiptExpiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(60 * min(remainingMinutes, 15))) } catch { return }
+            self?.clearReceipt()
+        }
+    }
+
     private func schedule() {
         guard automatic, delivery == nil, active, isEnabled, !queue.isEmpty else { return }
         delivery = Task { [weak self, delay] in
@@ -178,7 +196,7 @@ public final class TelemetryLane {
         guard let index = sendingIndex else { return }
         switch result {
         case .accepted:
-            lastReceipt = String(decoding: data, as: UTF8.self)
+            showReceipt(data, day: envelope.day)
             queue.remove(at: index)
         case .rejected:
             queue.remove(at: index)

@@ -59,7 +59,8 @@ struct TelemetryTests {
         for event in TelemetryOutcome.allCases { client.record(event) }
         await client.usage.sendOne()
         await client.diagnostics.sendOne()
-        #expect(await recorder.received.isEmpty)
+        let noConsentCount = await recorder.received.count
+        #expect(noConsentCount == 0)
         client.setEnabled(.diagnostics, true)
         client.record(.taskSaved)
         let before = client.begin()
@@ -214,8 +215,43 @@ struct TelemetryTests {
         #expect(expired.diagnostics.isEnabled)
         await expired.diagnostics.sendOne()
         #expect(expired.diagnostics.pendingCount == 0)
-        #expect(await recorder.received.count == 2)
+        let deliveredCount = await recorder.received.count
+        #expect(deliveredCount == 2)
         expired.setEnabled(.diagnostics, false)
+
+        // A malformed queue must never enable collection or be replayed as raw bytes.
+        expired.setEnabled(.usage, true)
+        let local = directory.appending(path: "usage/consent-v1.json")
+        try Data("{\"note\":\"private\"}".utf8).write(to: local)
+        let malformed = make(recorder, time: time, directory: directory)
+        #expect(!malformed.usage.isEnabled)
+        #expect(!FileManager.default.fileExists(atPath: local.path))
+        malformed.setEnabled(.usage, true)
+        malformed.record(.taskSaved)
+        malformed.usage.flushStorage()
+        let disabled = TelemetryClient(release: release, transport: nil, directory: directory)
+        #expect(!disabled.usage.isEnabled)
+        #expect(!FileManager.default.fileExists(atPath: local.path))
+    }
+
+    @Test func changingOnePermissionRotatesSessionsWithoutDeletingTheOtherQueue() async throws {
+        let recorder = Recorder()
+        let client = make(recorder)
+        client.setEnabled(.usage, true)
+        client.setEnabled(.diagnostics, true)
+        client.record(.taskFailed)
+        client.setEnabled(.diagnostics, false)
+        #expect(client.diagnostics.pendingCount == 0)
+        client.record(.dayEmpty)
+        #expect(client.usage.pendingCount == 2)
+        await client.usage.sendOne()
+        await client.usage.sendOne()
+        let batches = try await recorder.batches()
+        #expect(Set(batches.map(\.session)).count == 2)
+        #expect(batches.allSatisfy { $0.channel == .usage && $0.events.first?.seq == 1 })
+        #expect(client.usage.lastReceipt != nil)
+        client.setActive(false)
+        #expect(client.usage.lastReceipt == nil)
     }
 
     @Test func permanentFailureIsDroppedAndDisabledBuildCannotRecord() async {

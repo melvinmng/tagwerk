@@ -29,4 +29,31 @@ struct TelemetryBoundaryTests {
         }
         #expect(found == allowed)
     }
+
+    @Test @MainActor
+    func localInspectionRequiresAnExplicitRequestAndDoesNotPersistNewRuns() throws {
+        let name = "telemetry-test-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let local = PlanningDiagnostics(defaults: defaults)
+        let run = PlanningRunLog(date: .now, scope: "day", tasksSent: 1, omitted: 0, freeMinutes: 45,
+                                 inputCharacters: 80, model: "test", seconds: 1, retried: false, blocks: 1,
+                                 assignments: 0, moves: 0, dayChanges: 0, addedP1: 0, violations: [:], overbookedBefore: 0)
+        #expect(local.begin() == nil)
+        local.requestNext()
+        let first = try #require(local.begin())
+        #expect(local.begin() == nil)
+        local.finish(first, run: run)
+        #expect(local.runs == [run])
+        #expect(defaults.data(forKey: PlanningDiagnostics.key) == nil)
+        local.requestNext()
+        let late = try #require(local.begin())
+        local.endSession()
+        local.finish(late, run: run)
+        #expect(local.runs.isEmpty)
+        defaults.set(try JSONEncoder().encode([run]), forKey: PlanningDiagnostics.key)
+        #expect(local.runs.first?.id == run.id)
+        local.clear()
+        #expect(local.runs.isEmpty)
+    }
 }

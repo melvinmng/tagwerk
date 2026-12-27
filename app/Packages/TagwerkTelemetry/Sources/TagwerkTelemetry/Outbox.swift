@@ -40,9 +40,24 @@ final class Outbox: Sendable {
     }
 
     func load() -> [Envelope]? {
-        guard !UserDefaults.standard.bool(forKey: deniedKey),
-              let data = try? Data(contentsOf: file), data.count <= 131072 else { return nil }
-        return try? JSONDecoder().decode([Envelope].self, from: data)
+        if UserDefaults.standard.bool(forKey: deniedKey) {
+            // Retry erasure after the first unlock if file protection prevented it during withdrawal.
+            if FileManager.default.fileExists(atPath: directory.path) { erase() }
+            return nil
+        }
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? handle.close() }
+        do {
+            let data = try handle.read(upToCount: 131073) ?? Data()
+            guard data.count <= 131072, let queue = try? JSONDecoder().decode([Envelope].self, from: data) else {
+                erase()
+                return nil
+            }
+            return queue
+        } catch {
+            // An inaccessible file does not establish permission. A later launch can try again.
+            return nil
+        }
     }
 
     func grant() -> Bool {

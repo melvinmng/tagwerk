@@ -80,7 +80,6 @@ struct SetupView: View {
                         WrappingTextLabel.footnote("Du kannst das später in den Einstellungen ändern.")
                     }
                     .disabled(model.busy)
-                    if step == .reminders { TelemetryChoices() }
                     Section {
                         DisclosureGroup("Alle Schritte") {
                             ForEach(Array(steps.enumerated()), id: \.element) { index, item in
@@ -88,6 +87,7 @@ struct SetupView: View {
                             }
                         }
                     }
+                    if step == .reminders { TelemetryChoices(inSetup: true) }
                 }
             }
             .onChange(of: phase) { _, value in
