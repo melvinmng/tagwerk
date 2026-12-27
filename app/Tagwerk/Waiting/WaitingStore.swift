@@ -50,6 +50,8 @@ final class WaitingStore {
         var seen = Set<String>()
         var names: [String] = []
         for mark in records().sorted(by: { ($0.updatedAt, $0.taskKey) > ($1.updatedAt, $1.taskKey) }) {
+            // Automatic Jira marks contain issue keys, never people.
+            if mark.isGitHubFollowUp && TaskID(key: mark.taskKey)?.source == .jira { continue }
             let name = mark.personName
             guard !name.isEmpty, seen.insert(name.lowercased()).inserted else { continue }
             names.append(name)
@@ -235,7 +237,10 @@ final class WaitingStore {
             guard !item.isCompleted, item.recurrence == nil, item.blockerLogins != nil else {
                 if let previous {
                     if previous.note.isEmpty { context.delete(previous) }
-                    else { previous.isGitHubFollowUp = false }
+                    else {
+                        if item.id.source == .jira { previous.personName = "" }
+                        previous.isGitHubFollowUp = false
+                    }
                     changed = true
                 }
                 continue

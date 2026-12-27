@@ -6,6 +6,14 @@ Der Filter „Remote“ belegt den Platz von „GitHub“. Er zeigt alle verbund
 
 [Ansichten mit Beispieldaten](../mockups/2026-12-26-remote.html)
 
+Der [Prüfkatalog](2026-12-26-remote-verifikation.md) ordnet die GitHub-Funktionen und gemeinsamen Ansichten konkreten Testfällen zu.
+
+## Anmeldung und Kontakte
+
+Eine Installation kann einen voreingestellten Anmeldedienst verwenden. Ohne Vorgabe bietet Tagwerk in der Einrichtung und unter „Remote · Jira“ die Adresseingabe, eine technische Prüfung und eine teilbare Servervorlage mit Anleitung an. Der Betreiber richtet den Dienst einmal ein. Alle Nutzer melden sich persönlich bei Atlassian an. Die Sitzung und der zugehörige Dienst bleiben bis zur Abmeldung oder zum Ablauf der Freigabe im gerätegebundenen Schlüsselbund. Ein geänderter Standarddienst erhält keine vorhandenen Tokens.
+
+Die gemeinsame Ansicht „Remote-Kontakte“ gruppiert GitHub- und Jira-Konten nach ausdrücklich ausgewählten Freunden oder Adressbuchkontakten. Die Zuordnung verwendet für GitHub den bisherigen Login und für Jira die Instanz mit einem aus der Account-ID abgeleiteten Schlüssel. Gleiche Namen erzeugen keine Verknüpfung. Bei Zuweisungen bleibt das native Konto sichtbar. Bei der Auswahl einer einzelnen Quelle bleibt der jeweilige Anbietername erhalten.
+
 ## Inventar vor der Änderung
 
 Stand 9af78105. Ausgangspunkte sind `GitHubTaskProvider`, `GitHubMapping`, `GitHubAPI`, `TaskListModel`, `TaskEditorModel`, `NewTaskSheet`, `ProjectProgressSources.live`, `ProjectBoardMoving`, `SearchModel`, `AppTools`, `AppEnvironment` und die zugehörigen Tests.
@@ -43,7 +51,7 @@ Die Bestandsaufnahme bezieht sich auf den Stand vor der Integration. Für die AP
 | --- | --- | --- |
 | Titel und Beschreibung mit Markdown | Summary und Atlassian Document Format (ADF) | Text und Absätze sind bearbeitbar. Bei strukturierten Inhalten bleibt die Beschreibung lesbar, der Link öffnet den vollständigen Editor in Jira. Eine Titeländerung schreibt die Beschreibung nicht zurück. |
 | Freie Labels und Kommentare | Labels des Vorgangs, neue Kommentare als ADF | Kommentare benötigen eine eigene Berechtigung. Ein erfolgreicher Post wird bei fehlendem Folgeabruf nicht wiederholt. |
-| P1 bis P5 | Die native Priorität wird mit ID und Namen geführt. Für die gemeinsame Sortierung wird die Position in der Jira-Skala auf fünf Stufen abgebildet. | Der Editor nutzt die im Projekt zulässigen Prioritäten. Eine Änderung eines anderen Feldes schreibt die Priorität nicht neu. |
+| P1 bis P5 | Die native Priorität wird mit ID und Namen geführt. Die Position in den zulässigen Feldwerten wird auf fünf Stufen abgebildet. Ohne bekannte Reihenfolge bleibt der native Wert erhalten. | Die globale Prioritätensuche würde Konfigurationsrechte verlangen. Der Editor nutzt die Werte der Vorgangsmaske. Eine Änderung eines anderen Feldes schreibt die Priorität nicht neu. |
 | Due date, geplantes Datum und Zeitblock | Das Fälligkeitsdatum ist ein Kalendertag in Jira. Erinnerungszeitpunkt, Planungsdatum und Arbeitsblock sind eigene Tagwerk-Daten. | Kein Zeitzonenversatz durch UTC-Mitternacht. Fehlende Planungsrechte in Jira betreffen die Änderung der Frist. Die lokale Einteilung bleibt möglich. |
 | Estimate in Stunden oder Personentagen, Projektauswahl für das Zielfeld | Die ursprüngliche Zeitschätzung kommt in Sekunden und wird in Minuten zurückgeschrieben. Ein zusätzliches numerisches Schätzfeld eines ausgewählten Boards stammt aus dessen Konfiguration. | Story Points und andere Board-Zahlen werden separat angezeigt. Die App rechnet sie nicht in Stunden um. Bei der Bearbeitung gelten Feld-ID, numerisches Schema, aktuelle Board-Konfiguration und Schreibrechte des Vorgangs. |
 | Projects eines Issues und Status je Platzierung | Ein Jira-Vorgang gehört zu einem Projekt. Board und Filter bilden Sichten darauf. Der Workflow gehört zum Vorgang. | Eine Bearbeitung wirkt in sämtlichen zutreffenden Sichten. Es gibt keinen zweiten, von Jira unabhängigen Status pro Board. |

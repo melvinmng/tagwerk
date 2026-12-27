@@ -232,7 +232,7 @@ struct UITestLayoutSheet: View {
                                               projectIDs: [], loadAssignable: { _ in ["example", "reviewer"] })
             IssueTargetSheet(model: model) { _, _, _ in }
         case .gitHubContacts:
-            NavigationStack { GitHubContactLinksPage() }
+            NavigationStack { RemoteContactLinksPage() }
         case .loanSchedule:
             let input = LoanInput(principal: 30_000, yearlyRate: 0.045, term: .months(24))
             let loan = try? Loan.result(input)

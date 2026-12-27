@@ -1,5 +1,6 @@
 #if DEBUG && targetEnvironment(simulator)
 import Foundation
+import SecureStore
 import SwiftData
 import Testing
 import TagwerkCore
@@ -65,6 +66,168 @@ struct JiraAuthenticationTests {
         }
     }
 
+    @Test func individualSignInsOnTheSameSiteKeepIdentitySelectionAndCredentialsSeparate() async throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let settings = try AppSettings.current(in: container.mainContext)
+        let tasks = TaskListModel(providers: [], now: testNow, calendar: testCalendar())
+        let source = JiraConnection(settings: settings, store: store, transport: network, origin: origin, cacheDirectory: nil) { url in
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+            let state = try #require(items?.first { $0.name == "state" }?.value)
+            let ticket = String(repeating: "T", count: 43)
+            return try #require(URL(string: "tagwerk://jira/callback?state=\(state)&ticket=\(ticket)"))
+        }
+        let resource = JiraJSON.object(["id": .string(DemoJira.site.id), "name": .string("Team"),
+                                        "url": .string(DemoJira.site.url.absoluteString),
+                                        "scopes": .array(DemoJira.scopes.map(JiraJSON.string))])
+        for id in ["test-user", "another-user", "test-user"] {
+            try await network.respond("/exchange", rotated, method: "POST")
+            try await network.respond("/accessible-resources", .array([resource]))
+            try await network.respond("/myself", DemoJira.Service.person.replacing("accountId", with: .string(id)))
+            await source.start(in: tasks)
+            let provider = try #require(source.provider)
+            let stored = try store.load()
+            let persisted = try #require(stored)
+            #expect(provider.account.accountID == id && persisted.account == provider.account)
+            #expect(provider.account.namespace == JiraAccount.namespace(cloud: DemoJira.site.id, accountID: id))
+            if id == "another-user" {
+                #expect(provider.selection == nil && provider.cachedTasks.isEmpty)
+                #expect(tasks.items.isEmpty)
+            } else if store.saves == 1 {
+                #expect(tasks.items.count == 1)
+                provider.choose([])
+            } else {
+                #expect(provider.selection == [] && provider.cachedTasks.isEmpty)
+            }
+            #expect(source.disconnect())
+            await tasks.unregister(.jira)
+            #expect(try store.load() == nil)
+            #expect(!provider.api.session.active && provider.cachedTasks.isEmpty)
+        }
+        let writes = await network.writes()
+        #expect(writes.isEmpty)
+    }
+
+    @Test func serviceTemplateIsIncludedInTheInstalledApp() throws {
+        let url = try #require(JiraServiceSetup.template)
+        let archive = try Data(contentsOf: url)
+        #expect(archive.starts(with: [0x50, 0x4b, 0x03, 0x04]))
+        for file in ["README.md", "README.en.md", "server.mjs", "preflight.mjs", "service.conf.example"] {
+            #expect(archive.range(of: Data(file.utf8)) != nil)
+        }
+    }
+
+    @Test func legacyTrailingSlashKeepsItsOwnIssuerButCannotRefreshOnAnotherHost() async throws {
+        let issuer = try #require(URL(string: origin + "/"))
+        let token = JiraToken(access: "old-access", refresh: "old-refresh", expires: .distantPast, issuer: issuer)
+        let other = JiraOAuth(origin: "https://different.example.invalid", transport: network)
+        await #expect(throws: JiraFailure.configuration) { try await other.refresh(token) }
+        let requests = await network.recorded()
+        #expect(requests.isEmpty)
+        try await network.respond("/refresh", rotated, method: "POST")
+        let next = try await oauth.refresh(token)
+        #expect(next.issuer == oauth.base)
+    }
+
+    @Test func anUnconfiguredBuildCannotStartAuthenticationOrTouchExistingCredentials() async throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let settings = try AppSettings.current(in: container.mainContext)
+        let tasks = TaskListModel(providers: [], now: testNow, calendar: testCalendar())
+        let source = JiraConnection(settings: settings, store: store, transport: network, origin: "", cacheDirectory: nil) { _ in
+            Issue.record("An unconfigured build must not open the system browser.")
+            throw JiraFailure.invalidInput
+        }
+        try store.save(credentials())
+        await source.start(in: tasks)
+        #expect(!source.isConfigured && source.error == JiraFailure.configuration.message)
+        #expect(try store.load() != nil)
+        let requests = await network.recorded()
+        #expect(requests.isEmpty)
+    }
+
+    @Test func customServiceChecksTheRedirectScopesAndBothRoutesBeforeSelection() async throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let settings = try AppSettings.current(in: container.mainContext)
+        let connection = JiraConnection(settings: settings, store: store, transport: network, origin: "", cacheDirectory: nil)
+        for value in ["https://127.0.0.1", "https://local", "https://test..org", "https://name:pass@broker.example.invalid",
+                      "https://broker.example.invalid?state=bad", "https://broker.example.invalid//", "https://broker.example.invalid:443",
+                      "https://broker.example.invalid/callback", "https://%61.example.org", "https://example.org\\@test.org"] {
+            #expect(JiraOAuth.origin(value) == nil)
+        }
+        let required = "read:jira-user read:jira-work offline_access"
+        let state = String(repeating: "A", count: 43)
+        func redirect(_ scope: String, host: String = "auth.atlassian.com", callback: String) -> URL {
+            var url = URLComponents(string: "https://\(host)/authorize")!
+            url.queryItems = ["audience": "api.atlassian.com", "response_type": "code", "client_id": "test-client",
+                              "prompt": "consent", "state": state, "scope": scope, "redirect_uri": callback].map {
+                URLQueryItem(name: $0.key, value: $0.value)
+            }
+            return url.url!
+        }
+        for url in [
+            redirect(required, host: "invalid.example.org", callback: origin + "/callback"),
+            redirect(required, callback: "https://other.invalid/callback"),
+            redirect(required + " manage:jira-configuration", callback: origin + "/callback"),
+            redirect(required + " read:board-scope.admin:jira-software", callback: origin + "/callback"),
+            redirect("read:jira-user", callback: origin + "/callback")
+        ] {
+            try await network.respond("/authorize", status: 302, location: url)
+            await #expect(throws: JiraFailure.configuration) { try await connection.checkService(origin) }
+            #expect(!connection.isConfigured)
+        }
+        // The bundled service builds this redirect with URLSearchParams, not URLComponents.
+        let encoded = "https://auth.atlassian.com/authorize?audience=api.atlassian.com&client_id=test-client" +
+            "&scope=read%3Ajira-user+read%3Ajira-work+offline_access+write%3Ajira-work" +
+            "&redirect_uri=https%3A%2F%2Fbroker.example.invalid%2Fcallback&state=\(state)&response_type=code&prompt=consent"
+        let good = try #require(URL(string: encoded))
+        let wrong = try #require(URL(string: encoded.replacingOccurrences(of: "+", with: "%2B")))
+        try await network.respond("/authorize", status: 302, location: wrong)
+        await #expect(throws: JiraFailure.configuration) { try await connection.checkService(origin) }
+        try await network.respond("/authorize", status: 302, location: good)
+        try await network.respond("/exchange", method: "POST", status: 400)
+        try await network.respond("/refresh", method: "POST", status: 400)
+        let checked = try await connection.checkService("  HTTPS://BROKER.EXAMPLE.INVALID/  ")
+        #expect(checked.grant.write && !checked.grant.boards && !checked.grant.boardConfiguration)
+        #expect(!connection.isConfigured && store.saves == 0)
+        connection.useService(checked)
+        #expect(connection.serviceOrigin?.absoluteString == origin && connection.hasCustomService)
+        connection.useService(nil)
+        #expect(!connection.isConfigured)
+        let requests = await network.recorded()
+        #expect(requests.suffix(2).map(\.path) == ["/exchange", "/refresh"])
+        #expect(!requests.contains { $0.isWrite })
+    }
+
+    @Test func keychainRestoresCustomIssuerAndRotatesOnlyOnceAcrossColdStarts() async throws {
+        let service = "test.tagwerk.jira." + UUID().uuidString
+        let keychain = JiraKeychain(store: SecureStore(service: service))
+        defer { try? keychain.delete() }
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let settings = try AppSettings.current(in: container.mainContext)
+        try keychain.save(credentials())
+        try await network.respond("/refresh", rotated, method: "POST")
+        for defaultAddress in ["", "https://new-build.example.invalid"] {
+            let freshKeychain = JiraKeychain(store: SecureStore(service: service))
+            let connection = JiraConnection(settings: settings, store: freshKeychain, transport: network,
+                                            origin: defaultAddress, cacheDirectory: nil) { _ in
+                Issue.record("A restored session must not reopen the browser.")
+                throw JiraFailure.denied
+            }
+            let provider = try #require(connection.restore())
+            #expect(connection.serviceOrigin == oauth.base)
+            connection.useService(nil)
+            #expect(connection.serviceOrigin == oauth.base)
+            let tasks = try await provider.openTasks()
+            #expect(tasks.map(\.jiraKey) == ["APP-42"])
+            #expect(provider.account == DemoJira.account)
+            #expect(try keychain.load()?.token.refresh == "new-refresh")
+            if !defaultAddress.isEmpty { #expect(connection.disconnect()) }
+        }
+        let requests = await network.recorded()
+        #expect(requests.filter { $0.path == "/refresh" }.count == 1)
+        #expect(!requests.contains { $0.path == "/authorize" || $0.path == "/exchange" || $0.isWrite })
+        #expect(try keychain.load() == nil)
+    }
+
     @Test func loginSelectsOnlyAuthorizedCloudSitesAndUsesTheirGateway() async throws {
         let attempt = JiraAuthorization()
         let ticket = String(repeating: "T", count: 43)
@@ -72,9 +235,12 @@ struct JiraAuthenticationTests {
         try await network.respond("/exchange", rotated, method: "POST")
         let token = try await oauth.exchange(attempt, callback: callback)
         let resource = JiraJSON.object(["id": .string(DemoJira.site.id), "name": .string("Team"),
-                                        "url": .string(DemoJira.site.url.absoluteString), "scopes": .array([.string("read:jira-work")])])
+                                        "url": .string(DemoJira.site.url.absoluteString),
+                                        "scopes": .array(DemoJira.scopes.map(JiraJSON.string))])
         try await network.respond("/accessible-resources", .array([
-            resource.replacing("scopes", with: .array([])), resource.replacing("id", with: .string("bad/id")),
+            resource.replacing("scopes", with: .array([.string("read:jira-work")])),
+            resource.replacing("scopes", with: .array([.string("read:jira-user")])),
+            resource.replacing("id", with: .string("bad/id")),
             resource.replacing("url", with: .string("http://insecure.example.invalid")), resource, resource
         ]))
         let sites = try await oauth.sites(using: token)
@@ -85,6 +251,70 @@ struct JiraAuthenticationTests {
         let calls = await network.recorded()
         #expect(calls.last?.path == "/ex/jira/\(DemoJira.site.id)/rest/api/3/myself")
         #expect(calls.count == 3)
+    }
+
+    @Test func grantsAreBoundToOneCloudAndSurviveTheKeychainRoundTrip() async throws {
+        let token = credentials(expires: .distantFuture).token
+        let first = JiraJSON.object(["id": .string(DemoJira.site.id), "name": .string("Team"),
+                                     "url": .string(DemoJira.site.url.absoluteString),
+                                     "scopes": .array(DemoJira.scopes.map(JiraJSON.string))])
+        let other = JiraJSON.object(["id": .string("88888888-2222-3333-4444-555555555555"), "name": .string("Other"),
+                                     "url": .string("https://other.example.invalid"),
+                                     "scopes": .array([.string("read:jira-work"), .string("read:jira-user")])])
+        try await network.respond("/accessible-resources", .array([first, other]))
+        let sites = try await oauth.sites(using: token)
+        #expect(sites.count == 2)
+        #expect(sites.first?.canWrite == true)
+        let limited = try #require(sites.last)
+        #expect(!limited.canReadBoards && !limited.canWrite && !limited.canReadBoardConfiguration)
+        let account = try JiraAccount.profile(DemoJira.Service.person, site: limited)
+        let data = try JSONEncoder().encode(JiraCredentials(account: account, token: token))
+        let restored = try JSONDecoder().decode(JiraCredentials.self, from: data)
+        #expect(restored.account.site == limited)
+        #expect(restored.account.namespace != DemoJira.account.namespace)
+    }
+
+    @Test func legacyKeychainReloadsTheExistingCloudGrantWithoutNewConsent() async throws {
+        let site = try #require(JiraSite(id: DemoJira.site.id, name: "Team", url: DemoJira.site.url))
+        let legacy = try JiraAccount.profile(DemoJira.Service.person, site: site)
+        let token = credentials(expires: .distantFuture).token
+        let data = try JSONEncoder().encode(JiraCredentials(account: legacy, token: token))
+        let restored = try JSONDecoder().decode(JiraCredentials.self, from: data)
+        let session = JiraSession(credentials: restored, store: store, oauth: oauth)
+        #expect(!session.account.site.canWrite)
+        try await network.respond("/accessible-resources", .array([.object([
+            "id": .string(site.id), "name": .string(site.name), "url": .string(site.url.absoluteString),
+            "scopes": .array(DemoJira.scopes.map(JiraJSON.string))
+        ])]))
+        let profile = try await session.restoreIdentity(DemoJira.Service.person)
+        #expect(profile == DemoJira.account)
+        #expect(try store.load()?.account.site.canWrite == true)
+        #expect(try store.load()?.account.namespace == legacy.namespace)
+        #expect(store.saves == 1)
+        let calls = await network.recorded()
+        #expect(calls.count == 1 && calls.first?.path.hasSuffix("/accessible-resources") == true)
+    }
+
+    @Test func broaderPreviousConsentCannotOverrideTheDeploymentsReadOnlyPolicy() async throws {
+        let restricted = rotated.replacing("requested_scopes", with: .array([.string("read:jira-work"), .string("read:jira-user")]))
+        try await network.respond("/refresh", restricted, method: "POST")
+        let token = try await oauth.refresh(credentials().token)
+        try await network.respond("/accessible-resources", .array([.object([
+            "id": .string(DemoJira.site.id), "name": .string("Team"), "url": .string(DemoJira.site.url.absoluteString),
+            "scopes": .array(DemoJira.scopes.map(JiraJSON.string))
+        ])]))
+        let sites = try await oauth.sites(using: token)
+        let site = try #require(sites.first)
+        #expect(!site.canWrite && !site.canReadBoards && !site.canReadBoardConfiguration)
+
+        let session = JiraSession(credentials: credentials(), store: store, oauth: oauth)
+        let api = JiraAPI(session: session, transport: network)
+        try await network.respond("/refresh", restricted, method: "POST")
+        await #expect(throws: JiraFailure.expired) {
+            try await api.request("rest/api/3/issue/42", method: "PUT", write: true)
+        }
+        let writes = await network.writes()
+        #expect(writes.isEmpty && !session.active && store.saves == 0)
     }
 
     @Test func onlyOneRefreshIsPersistedAcrossConcurrentQueries() async throws {

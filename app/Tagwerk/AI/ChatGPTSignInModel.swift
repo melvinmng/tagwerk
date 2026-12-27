@@ -8,7 +8,7 @@ struct AIStatusMessage: Equatable {
     let isWarning: Bool
 
     static var privacyNotice: String {
-        String(localized: "Wenn du KI-Funktionen nutzt, gehen die dafür nötigen Daten (Termine, Aufgaben, Einkaufsartikel, bei Issues auch Repo-Inhalte und GitHub-Benutzernamen zuweisbarer und zugewiesener Personen und, wenn eingeschaltet, Titel, Ausschnitte und Text deiner Notizen) an OpenAI.")
+        String(localized: "Für KI-Funktionen gehen die benötigten Termine, Aufgaben und Einkaufsartikel an OpenAI. Dazu können Repo-Inhalte, GitHub-Benutzernamen zuweisbarer und zugewiesener Personen sowie Jira-Vorgänge, Kommentare und Anzeigenamen gehören. Wenn du Notizen freigibst, können auch Titel, Ausschnitte und Texte übermittelt werden.")
     }
     static var expired: AIStatusMessage {
         AIStatusMessage(text: String(localized: "Die Anmeldung ist abgelaufen. Melde dich erneut an."), isWarning: true)

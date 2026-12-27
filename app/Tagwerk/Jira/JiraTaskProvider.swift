@@ -76,7 +76,8 @@ final class JiraTaskProvider: TaskProvider {
     }
 
     func containers() async throws -> [TaskContainer] {
-        catalog.projects.map { TaskContainer(id: $0.id, name: $0.title, colorHex: nil) }
+        guard account.site.canWrite else { return [] }
+        return catalog.projects.map { TaskContainer(id: $0.id, name: $0.title, colorHex: nil) }
     }
 
     func record(for id: TaskID) -> JiraRecord? { id.source == .jira ? records[id.rawValue] : nil }
@@ -130,9 +131,8 @@ final class JiraTaskProvider: TaskProvider {
         let epoch = generation
         do {
             if account.accountID.isEmpty {
-                let profile = try await JiraAccount.profile(api.request("rest/api/3/myself"), site: account.site)
-                guard profile.namespace == account.namespace else { throw JiraFailure.expired }
-                account = profile
+                let me = try await api.request("rest/api/3/myself")
+                account = try await api.session.restoreIdentity(me)
             }
             var fresh = try await api.catalog(previous: catalog)
             let targets = try scopes(in: fresh)
@@ -152,8 +152,9 @@ final class JiraTaskProvider: TaskProvider {
             for target in targets {
                 do {
                     let page = try await api.search(scope: target, condition: JiraAPI.mine)
+                    let details: [String: JiraJSON] = target?.kind == .board ? [:] : try await api.blockerDetails(for: page.issues)
                     for raw in page.issues {
-                        var record = try JiraRecord(raw, site: account.site)
+                        var record = try JiraRecord(raw, site: account.site, blockerDetails: details)
                         guard !record.done, record.assignee?.id == account.accountID else { continue }
                         if let prior = merged[record.id] {
                             if record.fields.writable.isEmpty { record = prior }
@@ -215,9 +216,10 @@ final class JiraTaskProvider: TaskProvider {
             let batch = ordered[start..<min(start + 50, ordered.count)]
             let page = try await api.search(scope: nil, condition: "id in (\(batch.joined(separator: ",")))",
                                             boardFields: catalog.estimateFields)
+            let details = try await api.blockerDetails(for: page.issues.filter { $0["id"].numericID.map { merged[$0] != nil } == true })
             for raw in page.issues {
                 let scopes = raw["id"].numericID.flatMap { merged[$0]?.memberships } ?? []
-                var record = try JiraRecord(raw, site: account.site, boardFields: catalog.estimates(for: scopes))
+                var record = try JiraRecord(raw, site: account.site, boardFields: catalog.estimates(for: scopes), blockerDetails: details)
                 if let original = merged[record.id] {
                     record.memberships = original.memberships
                     merged[record.id] = !record.done && record.assignee?.id == account.accountID ? record : nil
@@ -249,17 +251,22 @@ final class JiraTaskProvider: TaskProvider {
     }
 
     /// All mutations obtain their own current copy. A cached task is never a substitute for this check.
-    func fresh(_ id: TaskID, transitions: Bool = true, permissions: Bool = true) async throws -> JiraRecord {
+    func fresh(_ id: TaskID, transitions: Bool = true, permissions: Bool = true,
+               resolvingBlockers: Bool = true) async throws -> JiraRecord {
         let number = try issueID(id)
         let revision = accessRevision
         var rights: Set<String>?
-        if permissions {
+        if !account.site.canWrite {
+            rights = []
+        } else if permissions {
             do { rights = try await api.permissions(number) }
             catch JiraFailure.access { rights = [] }
             catch JiraFailure.missing { rights = [] }
         }
         var steps: [JiraTransition]?
-        if transitions {
+        if !account.site.canWrite {
+            steps = []
+        } else if transitions {
             do { steps = try await api.transitions(number) }
             catch JiraFailure.access { steps = [] }
             catch JiraFailure.missing { steps = [] }
@@ -275,8 +282,10 @@ final class JiraTaskProvider: TaskProvider {
             removeInaccessibleIssue(id)
             throw failure
         }
+        // Keep pre-write version checks adjacent to the write. Resolve names only for displayed results.
+        let details: [String: JiraJSON] = resolvingBlockers ? try await api.blockerDetails(for: [response]) : [:]
         guard canUse(id, since: revision) else { throw JiraFailure.missing }
-        var record = try JiraRecord(response, site: account.site, boardFields: boardFields)
+        var record = try JiraRecord(response, site: account.site, boardFields: boardFields, blockerDetails: details)
         guard record.taskID == id else { throw JiraFailure.invalidResponse }
         if let steps { record.transitions = steps }
         record.permissions = rights
@@ -301,6 +310,7 @@ final class JiraTaskProvider: TaskProvider {
     private func checkWritable() throws {
         guard api.session.active else { throw TaskWriteError.signedOut }
         guard offlineSince == nil, !account.accountID.isEmpty else { throw TaskWriteError.offline }
+        guard account.site.canWrite else { throw TaskWriteError.failed(JiraFailure.access.message) }
     }
 
     /// The search index may lag a write. Reconcile only the modified ID against dynamic filters and boards.
@@ -360,7 +370,7 @@ final class JiraTaskProvider: TaskProvider {
         defer { writes.remove(id.rawValue) }
         do {
             try await verifyEstimates(edit.boardEstimates)
-            let before = try await fresh(id)
+            let before = try await fresh(id, resolvingBlockers: false)
             if let expectedVersion, expectedVersion != before.version {
                 records[id.rawValue] = before
                 throw TaskWriteError.conflict(current: item(before))
@@ -384,7 +394,7 @@ final class JiraTaskProvider: TaskProvider {
         if let transition = plan.transition {
             do {
                 if !plan.fields.isEmpty {
-                    let refreshed = try await fresh(before.taskID)
+                    let refreshed = try await fresh(before.taskID, resolvingBlockers: false)
                     guard refreshed.statusID == before.statusID, refreshed.transitions.contains(transition),
                           refreshed.permissions?.contains("TRANSITION_ISSUES") == true else { throw JiraFailure.changed }
                 }
@@ -444,7 +454,7 @@ final class JiraTaskProvider: TaskProvider {
         guard writes.insert(id.rawValue).inserted else { throw TaskWriteError.failed(JiraFailure.changed.message) }
         defer { writes.remove(id.rawValue) }
         do {
-            let before = try await fresh(id, transitions: false)
+            let before = try await fresh(id, transitions: false, resolvingBlockers: false)
             guard before.permissions?.contains("ADD_COMMENTS") == true else { throw JiraFailure.access }
             guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw JiraFailure.invalidInput }
             _ = try await api.request("rest/api/3/issue/\(before.id)/comment", method: "POST",
@@ -472,10 +482,10 @@ final class JiraTaskProvider: TaskProvider {
         let calendar = Calendar(identifier: .gregorian)
         let lower = TaskActivityRules.dayText(PlanDay(date: interval.start.addingTimeInterval(-172800), calendar: calendar))
         let upper = TaskActivityRules.dayText(PlanDay(date: interval.end.addingTimeInterval(172800), calendar: calendar))
-        let condition = "assignee = currentUser() AND statusCategory = Done AND resolved >= \(lower) AND resolved < \(upper)"
+        let condition = "assignee = currentUser() AND statusCategory = Done AND resolved >= \"\(lower)\" AND resolved < \"\(upper)\""
         var dates: [String: Date] = [:]
         for scope in try scopes(in: catalog) {
-            let page = try await api.search(scope: scope, condition: condition, expand: false)
+            let page = try await api.search(scope: scope, condition: condition, expand: false, requestedFields: ["resolutiondate"])
             for raw in page.issues {
                 if let id = raw["id"].numericID, let date = JiraRecord.instant(raw["fields"]["resolutiondate"].text),
                    date >= interval.start, date < interval.end { dates[id] = date }

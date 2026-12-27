@@ -12,7 +12,7 @@ cat >bin/install-config.zsh <<'CONFIG'
 TAGWERK_BUNDLE_ID=com.melvinmng.tagwerk
 DEVELOPMENT_TEAM=ABCDEFGHIJ
 GITHUB_CLIENT_ID=test
-BUILD_SETTINGS=(DEVELOPMENT_TEAM=ABCDEFGHIJ)
+BUILD_SETTINGS=(DEVELOPMENT_TEAM=ABCDEFGHIJ JIRA_OAUTH_ORIGIN=)
 can_update_provisioning() { [[ ! -e $HOME/locked ]]; }
 CONFIG
 cat >bin/git <<'STUB'
@@ -30,20 +30,40 @@ STUB
 for tool in codesign xcodegen; do
   printf '#!/bin/zsh\nexit 0\n' >bin/$tool
 done
+cat >bin/node <<'STUB'
+#!/bin/zsh
+set -eu
+[[ $1 == */services/jira-oauth/preflight.mjs && $JIRA_ORIGIN == https://login.example.org &&
+   $JIRA_BOARD_ACCESS == read && $JIRA_ISSUE_ACCESS == read ]]
+echo check >> "${0:A:h}/checks"
+[[ ! -e ${0:A:h}/unavailable ]]
+STUB
 cat >bin/xcodebuild <<'STUB'
 #!/bin/zsh
 set -eu
 echo "$1" >> "$HOME/calls"
 if [[ $1 == -exportArchive ]]; then
   [[ $(plutil -extract destination raw "$5") == upload ]]
+  [[ $(plutil -extract testFlightInternalTestingOnly raw "$5") == ${EXPECT_INTERNAL:-false} ]]
   [[ ! -e $HOME/upload-error ]]
   exit
+fi
+if [[ ${EXPECT_INTERNAL:-false} == true ]]; then
+  arguments=()
+  for arg in "$@"; do
+    if [[ $arg == JIRA_OAUTH_ORIGIN=* ]]; then arguments+=("$arg"); fi
+  done
+  [[ ${#arguments} == 1 && $arguments[1] == JIRA_OAUTH_ORIGIN=https://login.example.org ]]
 fi
 while [[ $1 != -archivePath ]]; do shift; done
 app="$2/Products/Applications/Tagwerk.app"
 [[ $(plutil -extract ITSAppUsesNonExemptEncryption raw Tagwerk/Info.plist) == false ]]
 mkdir -p "$app/PlugIns"
 cp Tagwerk/* "$app/"
+if [[ ${EXPECT_INTERNAL:-false} == true && ! -e $HOME/wrong-origin ]]; then
+  plutil -remove JiraOAuthOrigin "$app/Info.plist" 2>/dev/null || true
+  plutil -insert JiraOAuthOrigin -string "$JIRA_ORIGIN" "$app/Info.plist"
+fi
 cp -R TagwerkWidget "$app/PlugIns/TagwerkWidget.appex"
 cp -R TagwerkShare "$app/PlugIns/TagwerkShare.appex"
 if [[ -f $HOME/lock-after ]]; then touch "$HOME/locked"; fi
@@ -90,4 +110,26 @@ if "$release" --auto; then exit 1; fi
 rm upload-error
 if "$release" --auto; then exit 1; fi
 [[ $(<"$state/upload-pending") == 6 && $(<"$state/last-uploaded") == next ]]
+
+# Keep private uploads isolated from the regular release history.
+export HOME="$tmp/internal" HEAD_FIXTURE=verified EXPECT_INTERNAL=true JIRA_BOARD_ACCESS=read
+state="$HOME/Library/Developer/Tagwerk/TestFlight"
+if "$release" --upload-jira-internal <<< UPLOAD; then exit 1; fi
+export JIRA_TESTED_MAIN=verified
+if "$release" --upload-jira-internal <<< UPLOAD; then exit 1; fi
+export JIRA_ORIGIN=https://login.example.org
+if JIRA_CLIENT_SECRET=fixture "$release" --upload-jira-internal <<< UPLOAD; then exit 1; fi
+touch bin/unavailable
+if "$release" --upload-jira-internal <<< UPLOAD; then exit 1; fi
+rm bin/unavailable
+if "$release" --upload-jira-internal <<< NO; then exit 1; fi
+[[ ! -e $HOME/calls && ! -e $state/last-build ]]
+touch "$HOME/wrong-origin"
+if "$release" --upload-jira-internal <<< UPLOAD; then exit 1; fi
+[[ $(<"$HOME/calls") == -project && ! -e $state/Build-3/ready && ! -e $state/upload-pending ]]
+rm "$HOME/wrong-origin" bin/checks
+"$release" --upload-jira-internal <<< UPLOAD
+[[ $(<bin/checks) == $'check\ncheck' && $(<"$state/last-uploaded") == verified && $(<"$state/last-build") == 4 ]]
+if "$release" --upload-jira-internal <<< UPLOAD; then exit 1; fi
+[[ $(<"$HOME/calls") == $'-project\n-project\n-exportArchive' && ! -e $state/Build-4/ready ]]
 echo "TestFlight release tests passed."

@@ -185,7 +185,8 @@ struct ProjectBoardView: View {
 
     private func card(_ fact: ProjectItemFact, column: String, columns: [ProjectBoardColumn], fieldName: String?,
                       layout: ProjectBoardLayout) -> some View {
-        ProjectBoardCard(fact: fact, layout: layout, column: column, now: now, calendar: calendar, onOpen: opener(for: fact),
+        ProjectBoardCard(fact: fact, source: reference.kind.taskSource, layout: layout, column: column,
+                         now: now, calendar: calendar, onOpen: opener(for: fact),
                          moveEntries: moveEntries(for: fact, columns: columns, fieldName: fieldName, layout: layout),
                          isMoving: store.movingIDs.contains(TaskID(source: reference.kind.taskSource, rawValue: fact.id)),
                          onMove: { move(fact, to: $0, columns: columns, fieldName: fieldName, layout: layout) },

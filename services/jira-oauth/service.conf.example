@@ -1,0 +1,4 @@
+JIRA_ORIGIN=https://login.example.org
+JIRA_ISSUE_ACCESS=read
+JIRA_BOARD_ACCESS=read
+PORT=18080

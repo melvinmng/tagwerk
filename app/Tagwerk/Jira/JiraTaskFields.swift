@@ -3,6 +3,7 @@ import TagwerkCore
 
 /// Jira has exactly one assignee. Keep account IDs in the draft and use display names only for presentation.
 struct JiraAssigneeRow: View {
+    @Environment(AppEnvironment.self) private var environment
     let source: JiraTaskProvider
     let project: JiraScope
     var issue: String?
@@ -14,13 +15,23 @@ struct JiraAssigneeRow: View {
             JiraAssignees(source: source, project: project, issue: issue, person: $person, required: required)
         } label: {
             LabeledContent("Zugewiesen an") {
-                Text(verbatim: person?.name ?? String(localized: "Niemand")).foregroundStyle(.secondaryText)
+                Text(verbatim: person.map { $0.assignmentLabel(cloud: project.cloud, list: environment.taskList) }
+                    ?? String(localized: "Niemand")).foregroundStyle(.secondaryText)
             }
         }
     }
 }
 
+extension JiraChoice {
+    @MainActor
+    func assignmentLabel(cloud: String, list: TaskListModel) -> String {
+        let contact = RemoteContactAccount.jiraKey(cloud: cloud, accountID: id).flatMap { list.blockerContact($0) }
+        return RemoteContactAccount.label(name, contact: contact?.name)
+    }
+}
+
 private struct JiraAssignees: View {
+    @Environment(AppEnvironment.self) private var environment
     let source: JiraTaskProvider
     let project: JiraScope
     let issue: String?
@@ -50,8 +61,8 @@ private struct JiraAssignees: View {
                 if !text.isEmpty { try await Task.sleep(for: .milliseconds(350)) }
                 let results = try await source.api.assignable(project: project.key ?? project.number, issue: issue, query: text)
                 try Task.checkCancellation()
-                let names = Dictionary(grouping: results, by: { $0.name.lowercased() })
-                choices = results.filter { names[$0.name.lowercased()]?.count == 1 }
+                let names = Dictionary(grouping: results, by: { label($0).lowercased() })
+                choices = results.filter { names[label($0).lowercased()]?.count == 1 }
                 if choices.count != results.count {
                     errorText = String(localized: "Gleichnamige Personen kannst du direkt in Jira zuweisen.")
                 } else if results.isEmpty {
@@ -65,13 +76,17 @@ private struct JiraAssignees: View {
         }
     }
 
+    private func label(_ value: JiraChoice) -> String {
+        value.assignmentLabel(cloud: project.cloud, list: environment.taskList)
+    }
+
     private func row(_ value: JiraChoice?) -> some View {
         Button {
             person = value
             dismiss()
         } label: {
             HStack {
-                Text(verbatim: value?.name ?? String(localized: "Niemand"))
+                Text(verbatim: value.map(label) ?? String(localized: "Niemand"))
                 Spacer()
                 if person?.id == value?.id { Image(systemName: "checkmark") }
             }

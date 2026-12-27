@@ -71,6 +71,33 @@ struct TaskReminderTests {
         #expect(stored.first?.offsets == [.before(amount: 1, unit: .weeks), .before(amount: 2, unit: .hours)])
     }
 
+    @Test func equalRemoteIDsHaveSeparateDefaultsAndLocalOverridesWithoutRemoteEdits() async {
+        let day = DueDate(year: 2026, month: 11, day: 27)
+        let jira = task("same:42", source: .jira, due: day)
+        let github = task("same:42", source: .github, due: day)
+        var perSource = defaults
+        perSource.set([.before(amount: 2, unit: .days)], for: .jiraIssue, isAllDay: true)
+        perSource.set([.before(amount: 1, unit: .days)], for: .githubIssue, isAllDay: true)
+        for issue in [jira, github] {
+            let provider = FakeTaskProvider(source: issue.id.source, tasks: [issue])
+            let editor = TaskEditorModel(item: issue, provider: provider)
+            let reminders = TaskReminderModel(item: issue, overrides: overrides, reminderStore: nil, defaults: perSource)
+            let offset = ReminderOffset.before(amount: issue.id.source == .jira ? 2 : 1, unit: .days)
+            #expect(reminders.list.displayed == [offset])
+            editor.reminders = reminders
+            reminders.list.customize()
+            reminders.list.add(.before(amount: 1, unit: .weeks))
+            #expect(await editor.save())
+            #expect(provider.appliedEdits.isEmpty)
+        }
+        let jiraStored = overrides.overrides(for: ReminderOverride.key(task: jira.id))
+        let githubStored = overrides.overrides(for: ReminderOverride.key(task: github.id))
+        #expect(jiraStored.first?.storage == .tagwerk && githubStored.first?.storage == .tagwerk)
+        #expect(jiraStored.first?.offsets.contains(.before(amount: 2, unit: .days)) == true)
+        #expect(githubStored.first?.offsets.contains(.before(amount: 1, unit: .days)) == true)
+        #expect(jiraStored.first?.offsets != githubStored.first?.offsets)
+    }
+
     @Test func save_unchangedReminders_writeNothing() async {
         let (model, _, _) = editor(task("Issue", source: .github))
         #expect(await model.save())

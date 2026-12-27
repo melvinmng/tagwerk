@@ -24,6 +24,7 @@ struct NewTaskDestinationTests {
     }
 
     @Test func eachKindCreatesInItsOwnSource() {
+        #expect(destination(.jira, "site:project:10").source == .jira)
         #expect(destination(.gitHubProject, "P_APP").source == .github)
         #expect(destination(.gitHubRepository, "octo/app").source == .github)
         #expect(destination(.remindersList, "list-1").source == .reminders)
@@ -31,6 +32,8 @@ struct NewTaskDestinationTests {
     }
 
     @Test func githubKindsOfferAnIssueAndTheOthersATask() {
+        #expect(destination(.jira, "site:project:10").actionName == "Vorgang anlegen")
+        #expect(destination(.jira, "site:board:10").issueFields(in: catalog) == nil)
         #expect(destination(.gitHubProject, "P_APP").actionName == "Issue anlegen")
         #expect(destination(.gitHubRepository, "octo/app").actionName == "Issue anlegen")
         #expect(destination(.remindersList, "list-1").actionName == "Aufgabe anlegen")

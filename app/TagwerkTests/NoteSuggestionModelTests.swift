@@ -194,6 +194,50 @@ struct NoteSuggestionModelTests {
 
     // MARK: Consent and request
 
+    #if DEBUG && targetEnvironment(simulator)
+    @Test func jiraNoteDraftRequiresTheFormAndNeverRunsThroughBatchConfirmation() async throws {
+        let network = JiraFixture()
+        let source = DemoJira.provider(transport: network)
+        await taskList.register(source, reloadOnlySource: true)
+        let model = makeModel(directory: twoRepositoryDirectory())
+        let record = note("In Jira dokumentieren")
+        responder.enqueue([
+            call("draft", "draft_jira_issue", #"{"title":"Test","notes":"Prüfen","due":"2027-01-17"}"#),
+            call("foreign", "draft_jira_issue", #"{"title":"Test","project_id":"foreign","assignee":"someone"}"#),
+            call("invalid", "draft_jira_issue", #"{"title":"Test","due":"2027-02-31"}"#),
+            call("direct", "create_jira_issue", #"{"title":"Test"}"#),
+            call("generic", "create_task", #"{"source":"jira","title":"Test"}"#)
+        ])
+        await model.fetch(noteID: record.id, text: record.text, kind: .evening)
+        let sent = try #require(responder.sent.first)
+        #expect(sent.tools.contains { $0.name == "draft_jira_issue" })
+        #expect(!sent.tools.contains { $0.name == "create_jira_issue" || $0.name == "list_jira_targets" })
+        #expect(model.cards.map(\.id) == ["draft"] && model.confirmableCount == 0)
+        let draft = try #require(model.cards.first?.jiraDraft)
+        #expect(draft.title == "Test" && draft.notes == "Prüfen")
+        #expect(draft.due == DueDate(year: 2027, month: 1, day: 17))
+        await model.confirmAll()
+        await model.confirm(draft.id)
+        #expect(tools.runs.isEmpty && model.cards.first?.status == .pending)
+        #expect(notes.note(id: record.id)?.derivedActionCount == 0)
+        let writes = await network.writes()
+        #expect(writes.isEmpty)
+        model.jiraCreated(draft)
+        model.jiraCreated(draft)
+        #expect(notes.note(id: record.id)?.derivedActionCount == 1)
+        await taskList.unregister(.jira)
+        #expect(model.jiraSource == nil)
+    }
+
+    @Test func disconnectedJiraDoesNotAdvertiseOrAcceptIssueDrafts() async {
+        let model = makeModel()
+        responder.enqueue([call("draft", "draft_jira_issue", #"{"title":"Test"}"#)])
+        await model.fetch(noteID: note().id, text: "Jira", kind: .morning)
+        #expect(responder.sent.first?.tools.contains { $0.name == "draft_jira_issue" } == false)
+        #expect(model.cards.isEmpty)
+    }
+    #endif
+
     @Test func fetch_withoutConsent_sendsNothing() async {
         let model = makeModel(consent: false)
         await model.fetch(noteID: note().id, text: "Text", kind: .evening)

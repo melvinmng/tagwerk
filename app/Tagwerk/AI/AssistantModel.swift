@@ -961,6 +961,7 @@ final class AssistantModel {
     func describe(_ call: ToolCall, language: VoiceLanguage = .app, spoken: Bool = false, isOpen: Bool = true) -> ActionCard {
         var describer = ActionCardDescriber(planning: planning, gitHubDirectory: gitHubDirectory, shoppingItemName: shoppingItemName,
                                             foundIssue: { [tools] in tools.foundIssues[$0] })
+        describer.reviewJiraAssignment = { [tools] in tools.reviewJiraAssignment($0, $1, $2) }
         describer.noteAccess = noteTools?.access ?? tools.noteAccess
         describer.noteDefaultFolderID = { [weak self] in self?.noteTools?.defaultFolderID }
         describer.isOpen = isOpen
