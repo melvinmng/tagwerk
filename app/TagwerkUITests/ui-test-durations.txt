@@ -42,6 +42,8 @@ BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
 CaptureUITests 755
+# Initial local simulator measurement for both chat sharing tests.
+ChatSharingUITests 108
 EventReminderUITests 800
 FoodLookupUITests 410
 GitHubProjectPickerUITests 55
