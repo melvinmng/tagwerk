@@ -129,6 +129,68 @@ struct AppToolsTests {
         #expect(await network.writes().count == 2)
     }
 
+    @Test func jiraSearchTakeoverRequiresTheLastOpenHitAndItsConfirmedVersion() async throws {
+        let (tools, planning) = await make()
+        let network = JiraFixture()
+        let source = DemoJira.provider(transport: network)
+        try await network.respond("/search/jql", .issueList([]), method: "POST")
+        await taskList.register(source, reloadOnlySource: true)
+        let open = DemoJira.Service.issue(changes: ["assignee": .null])
+        let key = "jira:\(source.account.site.id):42"
+        let query = AppTools.json(["query": "APP-42"])
+        let people = AppTools.json(["id": key, "query": "Alex"])
+        var describer = ActionCardDescriber(planning: planning)
+        describer.reviewJiraAssignment = { tools.reviewJiraAssignment($0, $1, $2) }
+        func search(_ issue: JiraJSON) async throws {
+            try await network.respond("/search/jql", .issueList([issue]), method: "POST")
+            _ = await run(tools, "search_jira", query)
+            #expect(!taskList.items.contains { $0.id.key == key })
+        }
+        func proposal() async throws -> ToolCall {
+            try await search(open)
+            let result = await run(tools, "list_jira_assignees", people)
+            let me = try #require(result["me"] as? [String: String])
+            let handle = try #require(me["candidate"])
+            let args = AppTools.json(["id": key, "candidate": handle, "name": "Alex"])
+            return ToolCall(id: "assign", name: "assign_jira_issue", arguments: Data(args.utf8))
+        }
+        let first = try await proposal()
+        let card = describer.describe(first)
+        #expect(card.title.contains("APP-42") && card.change.contains("Alex"))
+        #expect(!card.isDestructive && !card.blocksConfirmation && card.warning == nil)
+        try await search(DemoJira.Service.issue(done: true))
+        #expect(describer.describe(first).blocksConfirmation)
+        let denied = await run(tools, "list_jira_assignees", people)
+        #expect(denied["error"] != nil)
+        _ = await tools.run(first)
+        let stale = try await proposal()
+        try await network.respond("/issue/42", DemoJira.Service.issue(revision: 2))
+        _ = await tools.run(stale)
+        #expect(await network.writes().isEmpty)
+        let current = try await proposal()
+        try await network.respond("/issue/42", open)
+        let result = await tools.run(current)
+        let response = try #require(try JSONSerialization.jsonObject(with: Data(result.utf8)) as? [String: Any])
+        #expect(response["ok"] as? Bool == true && response["listed"] as? Bool == true)
+        #expect(taskList.items.contains { $0.id.key == key })
+        #expect(!result.contains(source.account.accountID))
+        _ = await tools.run(current)
+        let writes = await network.writes()
+        #expect(writes.count == 1)
+        #expect(writes.first?.body["fields"]["assignee"]["accountId"].text == source.account.accountID)
+    }
+
+    @Test func readOnlyJiraAdvertisesNoAssignmentOrWriteToolsAndKeepsLocalTools() async throws {
+        let (tools, _) = await make()
+        let site = try #require(JiraSite(id: DemoJira.site.id, name: "Team", url: DemoJira.site.url,
+                                         grant: JiraGrant(scopes: ["read:jira-user", "read:jira-work"])))
+        let source = DemoJira.provider(transport: JiraFixture(), account: try JiraAccount.profile(DemoJira.Service.person, site: site))
+        await taskList.register(source, reloadOnlySource: true)
+        let names = Set(tools.definitions.map(\.name))
+        #expect(names.isSuperset(of: ["search_jira", "read_jira_related", "read_jira_comments", "create_task"]))
+        #expect(names.isDisjoint(with: ["list_jira_assignees", "assign_jira_issue", "create_jira_issue", "transition_jira_issue"]))
+    }
+
     @Test func jiraAssignmentNeedsTheDisplayedCandidateAndCommentsStayOutOfStoredChats() async throws {
         let (tools, _) = await make()
         let network = JiraFixture()

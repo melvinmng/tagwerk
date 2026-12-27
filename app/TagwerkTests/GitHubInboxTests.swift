@@ -17,6 +17,16 @@ struct GitHubInboxTests {
                         editableFields: [.assignees], assignees: assignees, statuses: statuses)
     }
 
+    @Test func linkedRecipientsRetainTheirGitHubHandles() {
+        let list = TaskListModel(providers: [])
+        list.blockerContact = { login in
+            login == "lea-m" ? (id: "friend:1", name: "Lea") : nil
+        }
+        #expect(list.gitHubAssigneeLabel("Lea-M") == "Lea · Lea-M")
+        #expect(list.gitHubAssigneeLabel("Lea-M", showAtSign: true) == "Lea · @Lea-M")
+        #expect(list.gitHubAssigneeLabel("lea", showAtSign: true) == "@lea")
+    }
+
     @Test func filtersIntersectAndSharedIssuesCountOnce() {
         let shared = issue(4, projects: ["App", "Website"])
         var doneInWebsite = issue(3, projects: ["App", "Website"])

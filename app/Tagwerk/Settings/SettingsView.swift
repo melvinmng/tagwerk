@@ -214,6 +214,11 @@ struct SettingsView: View {
             .id(SettingsAnchor.github)
         JiraSettingsSection()
             .id(SettingsAnchor.jira)
+        if environment.isGitHubActive, environment.jira.provider != nil {
+            Section {
+                NavigationLink("Remote-Kontakte") { RemoteContactLinksPage() }
+            }
+        }
 
         Section {
             accessRow("Erinnerungen", state: environment.gateway.accessState) {

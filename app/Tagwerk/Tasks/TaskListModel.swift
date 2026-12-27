@@ -878,9 +878,9 @@ final class TaskListModel {
         }
     }
 
-    /// Applies an assignee change to a GitHub issue that is not in `items` (found by the online search). No version
-    /// check for search results, a confirmed version for undo. The issue joins the list when it is listed afterwards (the user
-    /// took it over). `onHandedOver` is not called: an issue that was never in the lists has no blocks to plan away.
+    /// Apply a change to an online search result or undo an inbox assignment.
+    /// Jira confirmations and GitHub undo require the exact version the user saw.
+    /// Only open issues that qualify for the list can join it after the change.
     @discardableResult
     func assignUnlisted(_ change: AssigneeChange, to id: TaskID, expectedVersion: String? = nil) async throws -> TaskItem {
         guard let provider = provider(for: id.source) else { throw TaskWriteError.accessDenied }

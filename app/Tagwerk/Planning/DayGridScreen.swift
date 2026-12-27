@@ -677,7 +677,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         }
         parts.append(task.container.name)
         // A waiting task that stays on the page carries its badge; a due follow-up leads with its line.
-        if let note = DayWaitingText.rowNote(state: model.taskList.waitingState(of: task), info: model.taskList.waitingMarks[task.id.key],
+        if let note = DayWaitingText.rowNote(state: model.taskList.waitingState(of: task), info: model.taskList.waitingDisplayInfo(for: task),
                                               today: model.today, calendar: model.calendar) {
             parts.insert(note, at: 0)
         }

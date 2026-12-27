@@ -5774,12 +5774,32 @@
         }
       }
     },
+    "1. Verwende den Dienst deiner Organisation oder richte die Vorlage auf einem eigenen HTTPS-Server ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Use your organization’s sign-in service or deploy the template on your own HTTPS server."
+          }
+        }
+      }
+    },
     "2 · Vorschau": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "2 · Preview"
+          }
+        }
+      }
+    },
+    "2. Hinterlege die Rückrufadresse beim Betreiber der Atlassian-Integration. Das Client-Secret bleibt auf dem Server.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. Ask the operator to register this callback URL in the Atlassian integration. Keep the client secret on the server."
           }
         }
       }
@@ -5810,6 +5830,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "3 · Result"
+          }
+        }
+      }
+    },
+    "3. Prüfe den Dienst hier. Melde dich anschließend mit deinem persönlichen Atlassian-Konto an und wähle deine Jira-Instanz.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. Check the service here. Then sign in with your own Atlassian account and choose your Jira site."
           }
         }
       }
@@ -7904,6 +7934,16 @@
         }
       }
     },
+    "Angefragte Rechte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requested permissions"
+          }
+        }
+      }
+    },
     "Angeheftet": {
       "localizations": {
         "en": {
@@ -8144,7 +8184,28 @@
         }
       }
     },
+    "Anmeldedienst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-in service"
+          }
+        }
+      }
+    },
+    "Anmeldedienst ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change sign-in service"
+          }
+        }
+      }
+    },
     "Anmelden, Abmelden, Konto, Issues, Login": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10828,6 +10889,16 @@
         }
       }
     },
+    "Bereits verknüpft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already linked"
+          }
+        }
+      }
+    },
     "Beschreibung": {
       "localizations": {
         "en": {
@@ -11622,6 +11693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Boards"
+          }
+        }
+      }
+    },
+    "Boards lesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read boards"
           }
         }
       }
@@ -13399,6 +13480,16 @@
         }
       }
     },
+    "Der Dienst tauscht Anmeldecodes aus und erneuert Tokens. Nutze nur einen Betreiber, dem du vertraust. Melde dich ausschließlich bei Atlassian an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The service exchanges sign-in codes and refreshes tokens. Only use a service you trust. Sign in only on Atlassian’s website."
+          }
+        }
+      }
+    },
     "Der Dream Log bleibt auf diesem iPhone und wird nie an ChatGPT gesendet.": {
       "extractionState": "stale",
       "localizations": {
@@ -14372,6 +14463,16 @@
         }
       }
     },
+    "Die Auswahl ist nicht mehr aktuell. Suche die Person erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selection is out of date. Search for the person again."
+          }
+        }
+      }
+    },
     "Die Bestätigung von Jira fehlt. Prüfe den Vorgang vor einem weiteren Versuch.": {
       "localizations": {
         "en": {
@@ -14595,6 +14696,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jira sign-in wasn’t confirmed."
+          }
+        }
+      }
+    },
+    "Die Jira-Verbindung hat sich geändert. Öffne den Entwurf erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Jira connection has changed. Open the draft again."
           }
         }
       }
@@ -15409,6 +15520,7 @@
       }
     },
     "Die Zuordnung gilt nur in Tagwerk. Für offene Abhängigkeiten gilt dein Standard zum Nachfassen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15584,6 +15696,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Service"
+          }
+        }
+      }
+    },
+    "Dienst erreichbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service reachable"
+          }
+        }
+      }
+    },
+    "Dienst nicht bestätigt. Prüfe Adresse, Netzwerk, Rückrufadresse und Berechtigungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t verify the service. Check the address, network, callback URL and permissions."
+          }
+        }
+      }
+    },
+    "Dienst prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check service"
+          }
+        }
+      }
+    },
+    "Dienst wird geprüft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking service…"
           }
         }
       }
@@ -15830,6 +15982,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "This saved calculation could not be loaded. A new form is open."
+          }
+        }
+      }
+    },
+    "Diesem Anmeldedienst vertrauen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trust this sign-in service?"
+          }
+        }
+      }
+    },
+    "Diesen Dienst verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this service"
           }
         }
       }
@@ -16399,6 +16571,7 @@
       }
     },
     "Du siehst deine offenen Vorgänge aus Jira Cloud. Den Zugriff kannst du unter „Verbundene Apps“ bei Atlassian widerrufen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16435,6 +16608,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Before each conversation you choose what goes to ChatGPT. Nothing leaves before you begin the conversation. Tagwerk gives no medical advice."
+          }
+        }
+      }
+    },
+    "Du änderst nur die Anzeige in Tagwerk. Die Zuweisung im Projekt bleibt unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This only changes the name shown in Tagwerk. The project assignment stays the same."
           }
         }
       }
@@ -16569,6 +16752,16 @@
         }
       }
     },
+    "Eigene Adresse entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove custom address"
+          }
+        }
+      }
+    },
     "Eigene Erinnerung": {
       "localizations": {
         "en": {
@@ -16635,6 +16828,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Custom …"
+          }
+        }
+      }
+    },
+    "Eigenen Dienst einrichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up your own service"
           }
         }
       }
@@ -17877,6 +18080,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Created via “Always from now on” on a suggestion card. After deleting, Tagwerk asks again."
+          }
+        }
+      }
+    },
+    "Entwurf prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review draft"
           }
         }
       }
@@ -20530,6 +20743,16 @@
         }
       }
     },
+    "Für KI-Funktionen gehen die benötigten Termine, Aufgaben und Einkaufsartikel an OpenAI. Dazu können Repo-Inhalte, GitHub-Benutzernamen zuweisbarer und zugewiesener Personen sowie Jira-Vorgänge, Kommentare und Anzeigenamen gehören. Wenn du Notizen freigibst, können auch Titel, Ausschnitte und Texte übermittelt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI features send the events, tasks and shopping items they need to OpenAI. This can include repository content, GitHub usernames of assignable and assigned people, and Jira issues, comments and display names. If you enable access to notes, their titles, excerpts and text may also be sent."
+          }
+        }
+      }
+    },
     "Für Schätzungen aus Text oder Foto melde dich unter Einstellungen › KI bei ChatGPT an.": {
       "localizations": {
         "en": {
@@ -22889,6 +23112,7 @@
       }
     },
     "GitHub-Namen anzeigen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -22974,6 +23198,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assign people with identical names directly in Jira."
+          }
+        }
+      }
+    },
+    "Gleichnamige Personen werden hier ausgeblendet. Ordne sie direkt über einen Vorgang zu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People with identical names are hidden here. Use the issue reference to link the right account."
           }
         }
       }
@@ -23074,6 +23308,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "HIIT"
+          }
+        }
+      }
+    },
+    "HTTPS-Adresse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS address"
           }
         }
       }
@@ -25292,6 +25536,16 @@
         }
       }
     },
+    "Jira ist nur zum Lesen verbunden. Du kannst Vorgänge auf diesem Gerät planen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira is connected in read-only mode. You can schedule issues on this device."
+          }
+        }
+      }
+    },
     "Jira ist offline. Planung und Erinnerungen kannst du auf diesem Gerät ändern.": {
       "localizations": {
         "en": {
@@ -25362,12 +25616,82 @@
         }
       }
     },
+    "Jira-Anmeldung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira sign-in"
+          }
+        }
+      }
+    },
+    "Jira-Anmeldung einrichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up Jira sign-in"
+          }
+        }
+      }
+    },
+    "Jira-Entwurf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira draft"
+          }
+        }
+      }
+    },
+    "Jira-Entwürfe prüfst du einzeln im Formular.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review each Jira draft separately in the form."
+          }
+        }
+      }
+    },
+    "Jira-Kontakte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira contacts"
+          }
+        }
+      }
+    },
     "Jira-Konto": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Jira account"
+          }
+        }
+      }
+    },
+    "Jira-Konto außerhalb der Liste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira account outside this list"
+          }
+        }
+      }
+    },
+    "Jira-Profil und Vorgänge lesen, Sitzung erneuern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read your Jira profile and issues, and refresh your session"
           }
         }
       }
@@ -25398,6 +25722,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jira issues"
+          }
+        }
+      }
+    },
+    "Jira-Vorgänge bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Jira issues"
           }
         }
       }
@@ -27020,6 +27354,16 @@
         }
       }
     },
+    "Keine zugeordneten Konten oder zuständigen Personen gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No linked accounts or assignees found."
+          }
+        }
+      }
+    },
     "Keine zugewiesenen Issues in offenen Projects": {
       "extractionState": "stale",
       "localizations": {
@@ -27032,6 +27376,7 @@
       }
     },
     "Keine zuständigen GitHub-Nutzer für offene Blockaden gefunden.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -29095,6 +29440,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "More about this"
+          }
+        }
+      }
+    },
+    "Mehrere GitHub- und Jira-Konten können zu derselben Person gehören. Die Zuordnung gilt nur auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can link several GitHub and Jira accounts to the same person. Links apply only on this device."
           }
         }
       }
@@ -33605,6 +33960,16 @@
         }
       }
     },
+    "Ohne Zugriff auf die Board-Konfiguration zeigt Tagwerk den Status der Vorgänge. Die Board-Schätzung fehlt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without access to board settings, Tagwerk shows issue statuses. Board estimates are unavailable."
+          }
+        }
+      }
+    },
     "Ohne diese Option zählen die ausgewählten Projekte, Boards und Filter zusammen. Ein Vorgang erscheint nur einmal.": {
       "localizations": {
         "en": {
@@ -35505,12 +35870,33 @@
         }
       }
     },
+    "Remote, Anmelden, Abmelden, Konto, Issues, Login, Kontakte, Warte auf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote, Sign in, Sign out, Account, Issues, Login, Contacts, Waiting for"
+          }
+        }
+      }
+    },
     "Remote, Anmelden, Abmelden, Konto, Projekte, Boards, Filter": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Remote, Sign in, Sign out, Account, Projects, Boards, Filters"
+          }
+        }
+      }
+    },
+    "Remote, Anmelden, Abmelden, Konto, Projekte, Boards, Filter, Kontakte, Warte auf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote, Sign in, Sign out, Account, Projects, Boards, Filters, Contacts, Waiting for"
           }
         }
       }
@@ -35521,6 +35907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remote, Notifications, Tasks, Deadlines"
+          }
+        }
+      }
+    },
+    "Remote-Kontakte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote contacts"
           }
         }
       }
@@ -37161,6 +37557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Streak 1 week"
+          }
+        }
+      }
+    },
+    "Servervorlage und Anleitung teilen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share server template and instructions"
           }
         }
       }
@@ -39828,6 +40234,16 @@
         }
       }
     },
+    "Tagwerk speichert deine Jira-Anmeldung im Schlüsselbund dieses Geräts und erneuert sie automatisch. Bei Atlassian kannst du den Zugriff unter „Verbundene Apps“ widerrufen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk saves your Jira sign-in in this device’s Keychain and renews it automatically. You can revoke access under Connected apps in your Atlassian account."
+          }
+        }
+      }
+    },
     "Tagwerk spricht, spielt einen Ton und hört 6 s zu, zweimal. In Runde 1 nach dem Ton einen Satz sagen, in Runde 2 schweigen. Einmal ohne und einmal mit Kopfhörern probieren.": {
       "shouldTranslate": false
     },
@@ -42198,6 +42614,16 @@
         }
       }
     },
+    "Verwende die HTTPS-Adresse deines Anmeldedienstes ohne Pfad. Die Adresse deines Jira-Projekts ist dafür ungeeignet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your sign-in service’s HTTPS address without a path. Your Jira project URL won’t work here."
+          }
+        }
+      }
+    },
     "Verwenden": {
       "localizations": {
         "en": {
@@ -43791,6 +44217,16 @@
         }
       }
     },
+    "Weitere Konten suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find more accounts"
+          }
+        }
+      }
+    },
     "Weitere Nährwerte": {
       "localizations": {
         "en": {
@@ -44044,6 +44480,7 @@
       }
     },
     "Wenn du KI-Funktionen nutzt, gehen die dafür nötigen Daten (Termine, Aufgaben, Einkaufsartikel, bei Issues auch Repo-Inhalte und GitHub-Benutzernamen zuweisbarer und zugewiesener Personen und, wenn eingeschaltet, Titel, Ausschnitte und Text deiner Notizen) an OpenAI.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -45043,6 +45480,7 @@
       }
     },
     "Wähle für „Warte auf“ eine Person aus „Freunde“ oder aus deinen Kontakten. Die Zuordnung bleibt auf diesem Gerät.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -46618,6 +47056,16 @@
         }
       }
     },
+    "Zuordnung entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlink contact"
+          }
+        }
+      }
+    },
     "Zuordnung gelöst": {
       "localizations": {
         "en": {
@@ -46835,6 +47283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In the iOS settings under Focus, you can also add a Focus filter for Tagwerk and choose “Pause notifications”. While that Focus is active, Tagwerk holds notifications back until the end of quiet hours, or for 8 hours at most without quiet hours. After the Focus, notifications that came due in the meantime arrive."
+          }
+        }
+      }
+    },
+    "Zusätzliche Berechtigung für Board-Konfigurationen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Additional permission to read board configuration"
           }
         }
       }

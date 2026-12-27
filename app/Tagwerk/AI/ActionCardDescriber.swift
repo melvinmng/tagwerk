@@ -14,6 +14,7 @@ struct ActionCardDescriber {
     var shoppingItemName: (String) -> String? = { _ in nil }
     /// An issue of the last GitHub search by task key, for the card of `assign_task` on an issue outside the user's tasks.
     var foundIssue: (String) -> OnlineIssue? = { _ in nil }
+    var reviewJiraAssignment: (String, String, String) -> AppTools.JiraAssignmentReview? = { _, _, _ in nil }
     /// Names repository and projects of an issue in the card text. The suggestions of a note show the target in a row of
     /// their own (it can be changed there), so their text leaves it out.
     var showsIssueTarget = true
@@ -41,6 +42,11 @@ struct ActionCardDescriber {
         }
         func duration(_ minutes: Int) -> String { CapacityText.duration(minutes) }
         switch call.name {
+        case JiraNoteDraft.tool:
+            var parts = [text("Jira-Entwurf")]
+            if let due = string("due") { parts.append(text("fällig \(dayText(due))")) }
+            if let notes = string("notes") { parts.append(text("Notizen: „\(notes)“")) }
+            return AssistantModel.ActionCard(title: title, change: parts.joined(separator: " · "), confirmTitle: text("Entwurf prüfen"))
         case "create_jira_issue":
             let source = planning.taskList.provider(for: .jira) as? JiraTaskProvider
             let project = source?.catalog.projects.first { $0.id == string("project_id") }
@@ -65,11 +71,21 @@ struct ActionCardDescriber {
             return AssistantModel.ActionCard(title: title, change: text("Status: \(current) → \(step)"))
         case "assign_jira_issue":
             let name = string("name") ?? "–"
-            let count = task.map { planning.futureBlockCount(for: $0.id) } ?? 0
+            let change = text("Zuweisen an \(name)")
+            guard isOpen else { return AssistantModel.ActionCard(title: title, change: change) }
+            guard let review = reviewJiraAssignment(string("id") ?? "", string("candidate") ?? "", name),
+                  let key = review.item.jiraKey else {
+                return AssistantModel.ActionCard(title: title, change: change,
+                    warning: text("Die Auswahl ist nicht mehr aktuell. Suche die Person erneut."), blocksConfirmation: true)
+            }
+            let issueTitle = "Jira · \(key) · \(review.item.title)"
+            if !review.listed || review.assigningToMe {
+                return AssistantModel.ActionCard(title: issueTitle, change: change)
+            }
+            let count = planning.futureBlockCount(for: review.item.id)
             let warning = count == 0 ? text("Bei der Übergabe verlässt der Vorgang deine Aufgaben.")
                 : text("Bei der Übergabe werden \(count) zukünftige Zeitblöcke entfernt.")
-            let change = text("Zuweisen an \(name)")
-            return AssistantModel.ActionCard(title: title, change: spoken ? change + ". " + warning : change,
+            return AssistantModel.ActionCard(title: issueTitle, change: spoken ? change + ". " + warning : change,
                                               warning: spoken ? nil : warning, confirmTitle: text("Abgeben"), isDestructive: true)
         case "create_task" where string("source") == "github":
             var parts = [text("Issue anlegen")] + (showsIssueTarget ? issueTarget(args, text: text) : [])

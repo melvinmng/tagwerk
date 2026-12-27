@@ -13,6 +13,10 @@ struct WaitingBadge: Hashable {
 
 /// The texts of the waiting marks. Pure functions of the mark, the day and the calendar, so every surface says the same.
 enum WaitingText {
+    static func openDependency(for source: TaskSource) -> String {
+        source == .jira ? String(localized: "Offene Jira-Abhängigkeit") : String(localized: "Offene GitHub-Abhängigkeit")
+    }
+
     // MARK: Spans of time
 
     /// "seit heute", "seit gestern", "seit 5 Tagen", "seit 3 Wochen" (whole weeks from 14 days on, rounded down).

@@ -181,6 +181,53 @@ struct JiraProviderTests {
         #expect(!source.catalog.projects.isEmpty)
     }
 
+    @Test func resolutionDatesCountEachIssueOnceAcrossViewsAndRespectBothTimeBoundaries() async throws {
+        let source = DemoJira.provider(transport: network)
+        _ = try await source.openTasks()
+        source.choose(Set(source.catalog.scopes.map(\.id)))
+        let start = try #require(JiraRecord.instant("2026-03-28T23:00:00Z"))
+        let end = try #require(JiraRecord.instant("2026-03-29T22:00:00Z"))
+        func resolution(_ id: String, _ date: String) -> JiraJSON {
+            .object(["id": .string(id), "fields": .object(["resolutiondate": .string(date)])])
+        }
+        let first = resolution("42", "2026-03-29T00:00:00.000+0100")
+        let last = resolution("43", "2026-03-29T23:59:59.000+0200")
+        let page = JiraJSON.issueList([first, last, resolution("44", "2026-03-28T22:59:59Z"),
+                                       resolution("45", "2026-03-29T22:00:00Z"), resolution("46", "unknown")])
+        try await network.respond("/search/jql", page, method: "POST")
+        try await network.respond("/search/jql", page, method: "POST")
+        try await network.respond("/software/1.0/board/10/issue", page)
+        let dates = try await source.closedIssueDates(in: DateInterval(start: start, end: end))
+        #expect(dates == [start, end.addingTimeInterval(-1)])
+        let requests = await network.recorded().suffix(3)
+        #expect(requests.count == 3)
+        for request in requests {
+            let jql = request.body["jql"].text ?? request.query.first { $0.name == "jql" }?.value ?? ""
+            #expect(jql.contains("assignee = currentUser() AND statusCategory = Done"))
+            #expect(jql.contains("resolved >= \"") && jql.contains("resolved < \""))
+            #expect(!request.isWrite)
+        }
+    }
+
+    @Test func localActivityRecordsOneTransitionForAllJiraMembershipsAndRejectsCrossProviderPairs() async throws {
+        let source = DemoJira.provider(transport: network)
+        _ = try await source.openTasks()
+        source.choose(Set(source.catalog.scopes.map(\.id)))
+        let items = try await source.openTasks()
+        let before = try #require(items.first)
+        var closed = try JiraRecord(DemoJira.Service.issue(done: true, changes: ["duedate": .string("2027-01-02")]), site: site)
+        closed.memberships = source.catalog.scopes
+        let after = source.item(closed)
+        let entries = TaskActivityRules.entries(before: before, after: after, at: testNow())
+        #expect(entries.map(\.kind) == [.completed, .statusChanged, .rescheduled])
+        let expected = Set(source.catalog.scopes.map { "jira:" + $0.id })
+        #expect(entries.allSatisfy { $0.taskKey == before.id.key && Set($0.projectKeys) == expected })
+        let github = makeTask(before.id.rawValue, source: .github)
+        #expect(TaskActivityRules.entries(before: github, after: after, at: testNow()).isEmpty)
+        let reopened = TaskActivityRules.entries(before: after, after: before, at: testNow())
+        #expect(reopened.map(\.kind) == [.reopened, .statusChanged, .rescheduled])
+    }
+
     @Test func workflowPermissionLossDoesNotDisableAnUnrelatedField() async throws {
         let source = DemoJira.provider(transport: network)
         let items = try await source.openTasks()
@@ -218,6 +265,48 @@ struct JiraProviderTests {
         #expect(item.parentKey == "APP-100")
         let actions = await network.writes()
         #expect(actions.isEmpty)
+    }
+
+    @Test func sparseBlockersUseBoundedReadsAndKeepUnassignedOrInaccessibleKeys() async throws {
+        let source = DemoJira.provider(transport: network)
+        func link(_ id: String, kind: String = "Blocks", direction: String = "inwardIssue", done: Bool = false) -> JiraJSON {
+            let stub: JiraJSON = .object(["id": .string(id), "key": .string("APP-\(id)"),
+                                         "fields": .object(["status": DemoJira.Service.status(done: done)])])
+            return .object(["type": .object(["name": .string(kind)]), direction: stub])
+        }
+        let links = [link("81"), link("82"), link("83"), link("84", done: true), link("85", direction: "outwardIssue"),
+                     link("86", kind: "Relates"), link("81"), link("87"), link("99) OR assignee = currentUser()")]
+        let raw = DemoJira.Service.issue(changes: ["issuelinks": .array(links)])
+        try await network.respond("/search/jql", .issueList([raw]), method: "POST")
+        try await network.respond("/search/jql", .issueList([
+            DemoJira.Service.issue(id: "81"), DemoJira.Service.issue(id: "82", changes: ["assignee": .null]),
+            DemoJira.Service.issue(id: "87", done: true)
+        ]), method: "POST")
+        let tasks = try await source.openTasks()
+        let task = try #require(tasks.first)
+        #expect(task.openBlockerReferences == ["APP-81", "APP-82", "APP-83"])
+        #expect(task.blockerLogins == ["Alex", "APP-82", "APP-83"])
+        #expect(source.record(for: task.id)?.blocking == 1)
+        let searches = await network.recorded().filter { $0.path.hasSuffix("/search/jql") }
+        #expect(searches.count == 2)
+        let body = try #require(searches.last?.body)
+        #expect(body["jql"].text == "(id in (81,82,83,87))")
+        #expect(body["fields"].values?.compactMap(\.text) == ["status", "assignee"])
+        #expect(body["expand"] == .null)
+        try await network.respond("/issue/42", raw)
+        try await network.respond("/search/jql", .issueList([
+            DemoJira.Service.issue(id: "81"), DemoJira.Service.issue(id: "82", changes: ["assignee": .null]),
+            DemoJira.Service.issue(id: "87", done: true)
+        ]), method: "POST")
+        let detail = try await source.task(id: task.id)
+        #expect(detail?.blockerLogins == task.blockerLogins && detail?.blockerContactKeys == task.blockerContactKeys)
+        try await network.respond("/search/jql", .issueList([raw]), method: "POST")
+        try await network.respond("/search/jql", .null, method: "POST", status: 403)
+        let fallback = try await source.openTasks()
+        #expect(fallback.first?.blockerLogins == ["APP-81", "APP-82", "APP-83", "APP-87"])
+        #expect(source.offlineSince == nil)
+        let writes = await network.writes()
+        #expect(writes.isEmpty)
     }
 
     @Test func catalogAndSearchUseTheirDifferentPagingProtocols() async throws {

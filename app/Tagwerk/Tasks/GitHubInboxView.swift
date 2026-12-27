@@ -188,7 +188,7 @@ private struct GitHubInboxAssignmentView: View {
                         TextField("Person suchen", text: $search)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
-                    ForEach(people.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }, id: \.self) { login in
+                    ForEach(people.filter { matchesSearch($0) }, id: \.self) { login in
                         let me = AssigneeSelection.isMe(login, me: directory?.login)
                         Button {
                             if !me && blocks > 0 { pendingHandover = login }
@@ -208,7 +208,7 @@ private struct GitHubInboxAssignmentView: View {
                                 .frame(width: 34, height: 34)
                                 .background(Color.accentColor.opacity(0.10), in: Circle())
                                 .accessibilityHidden(true)
-                                Text(verbatim: me ? String(localized: "Selbst übernehmen") : "@\(login)")
+                                Text(verbatim: me ? String(localized: "Selbst übernehmen") : list.gitHubAssigneeLabel(login, showAtSign: true))
                                     .foregroundStyle(me ? Color.accentColor : Color.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -245,6 +245,11 @@ private struct GitHubInboxAssignmentView: View {
                 if !list.unassignedIssues.contains(where: { $0.id == issue.id && $0.version == issue.version }) { dismiss() }
             }
         } message: { Text(verbatim: failure ?? "") }
+    }
+
+    private func matchesSearch(_ login: String) -> Bool {
+        if search.isEmpty || login.localizedCaseInsensitiveContains(search) { return true }
+        return list.gitHubAssigneeLabel(login, showAtSign: true).localizedCaseInsensitiveContains(search)
     }
 
     private func load() async {

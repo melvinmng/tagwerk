@@ -95,9 +95,8 @@ struct WaitingFormSections: View {
 
     var body: some View {
         Section {
-            if model.isGitHubFollowUp {
-                let label = model.tasks.first?.id.source == .jira
-                    ? String(localized: "Offene Jira-Abhängigkeit") : String(localized: "Offene GitHub-Abhängigkeit")
+            if model.isGitHubFollowUp, let task = model.tasks.first {
+                let label = WaitingText.openDependency(for: task.id.source)
                 WrappingTextLabel(text: model.personName.isEmpty ? label : model.personName,
                                   identifier: AccessibilityID.Waiting.sheetPerson)
             } else {
@@ -182,15 +181,14 @@ struct WaitingFormSections: View {
     /// Names used before, friends and the other assignees, narrowed by what is typed. Friends are read here, on the device only.
     private var suggestions: [WaitingPersonSuggestions.Suggestion] {
         let task = model.tasks.count == 1 ? model.tasks.first : nil
-        let assignees = task?.id.source == .github ? (task?.assignees ?? []) : []
         let jiraAccount = environment.jira.provider?.account.accountID
-        let jiraPeople: [String] = task?.id.source == .jira
-            ? (task?.assignees ?? []).filter { $0 != jiraAccount }.compactMap { task?.assigneeNames[$0] } : []
         let viewer = (environment.taskList.provider(for: .github) as? GitHubTaskProvider)?.login
+        let people = WaitingPersonSuggestions.remotePeople(task, viewer: viewer, jiraAccount: jiraAccount,
+            links: environment.settings.remoteContactLinks, friends: environment.friendsStore)
         return WaitingPersonSuggestions.make(
-            recent: environment.waitingStore.recentPersonNames(limit: WaitingPersonSuggestions.limit) + jiraPeople,
+            recent: environment.waitingStore.recentPersonNames(limit: WaitingPersonSuggestions.limit),
             friends: environment.friendsStore.friends().map { (id: $0.id, name: $0.displayName) },
-            assignees: assignees, viewer: viewer, query: model.personName)
+            assignees: [], viewer: viewer, query: model.personName, remote: people)
     }
 
     private var chipShape: RoundedRectangle {

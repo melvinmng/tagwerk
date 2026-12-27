@@ -150,8 +150,17 @@ enum AssigneeLoad: Equatable {
     }
 }
 
+extension TaskListModel {
+    /// An explicit contact link adds context without replacing the account that receives the issue.
+    func gitHubAssigneeLabel(_ login: String, showAtSign: Bool = false) -> String {
+        let native = showAtSign ? "@\(login)" : login
+        return RemoteContactAccount.label(native, contact: blockerContact(login.lowercased())?.name)
+    }
+}
+
 /// The "Zugewiesen" row: a menu with toggles that stays open while choosing, like the project row.
 struct AssigneeSelectionRow: View {
+    @Environment(AppEnvironment.self) private var environment
     /// Logins offered, already ordered.
     let candidates: [String]
     let me: String?
@@ -164,11 +173,16 @@ struct AssigneeSelectionRow: View {
 
     private var selected: [String] { candidates.filter(selection.contains) }
 
+    private func label(_ login: String) -> String {
+        if AssigneeSelection.isMe(login, me: me) { return AssigneeSelection.label(login, me: me) }
+        return environment.taskList.gitHubAssigneeLabel(login)
+    }
+
     var body: some View {
         Menu {
             Section("Mehrere möglich · höchstens 10") {
                 ForEach(candidates, id: \.self) { login in
-                    Toggle(AssigneeSelection.label(login, me: me), isOn: Binding(
+                    Toggle(label(login), isOn: Binding(
                         get: { selection.contains(login) },
                         set: { isOn in
                             if isOn { selection.insert(login) } else { selection.remove(login) }
