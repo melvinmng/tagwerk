@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 import TagwerkCore
@@ -90,6 +91,10 @@ final class DayPlanner {
         var rejected: [UnscheduledTask] = []
         if recompute, let previous {
             pinned = previous.suggestions.filter { $0.kind == .block && $0.isMovedByUser }
+            if pinned.contains(where: { planning.conflictsWithReservation($0) }) {
+                notice = PlanningModel.reservationConflict
+                return
+            }
             rejected = previous.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }
         }
         let excluded = Set(pinned.map(\.taskKey) + rejected.map(\.taskKey))
@@ -102,7 +107,8 @@ final class DayPlanner {
         let extras = waiting.isEmpty ? Set<String>() : addUnassigned(to: &request, plan: plan, excluding: keys.union(excluded))
         runCount += 1
         let work = request
-        let free = plan.capacity.remainingMinutes ?? plan.capacity.freeMinutes
+        let capacity = planning.localCapacity(plan)
+        let free = capacity.remainingMinutes ?? capacity.freeMinutes
         let proposal = await Task.detached(priority: .userInitiated) {
             var primary = work
             primary.input.tasks.removeAll { extras.contains($0.id) }
@@ -129,6 +135,10 @@ final class DayPlanner {
         var titles = Dictionary(request.input.tasks.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         let tasks = Dictionary(request.input.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         guard let inputDay = request.input.days.first else { return }
+        guard inputDay.reservation == planning.experiments.buffer(on: day) else {
+            notice = String(localized: "Die freie Zeit hat sich geändert. Bitte plane den Tag erneut.")
+            return
+        }
         titles[MovementRule.key(for: day)] = DayPlanText.movement
         var suggestions = pinned.map { suggestion -> PlanSuggestion in
             var kept = suggestion
@@ -201,6 +211,7 @@ final class DayPlanner {
         let ids = Set(keys.compactMap { TaskID(key: $0) })
         var input = planner.makeInput(scope: .day, only: ids)
         guard !input.days.isEmpty else { return nil }
+        input.days[0] = planning.localPlanningInput(input.days[0])
         let rules = settings.dayPlannerRules
         let ratings = settings.dayPlannerSettings
         var taskLoads: [String: CognitiveLoad] = [:]
@@ -296,7 +307,11 @@ final class DayPlanner {
         let movement = rules.movement
         parts.append("movement:\(movement.isEnabled)/\(movement.durationMinutes)/\(movement.windowStartMinutes)/\(movement.windowEndMinutes)/\(movement.weekdays.sorted())/\(day.hasMovement)")
         parts.append("rules:\(rules.variety.rawValue)/\(rules.focusMinutes)/\(rules.recoveryMinutes)")
-        return parts.joined(separator: "|")
+        let basis = parts.joined(separator: "|")
+        guard let hold = request.input.days.first?.reservation else { return basis }
+        // Persist an opaque comparison key, never the participant's time window or experiment identifier.
+        let key = "\(basis)|\(hold.lowerBound)-\(hold.upperBound)"
+        return Data(SHA256.hash(data: Data(key.utf8))).base64EncodedString()
     }
 
     private static func deadlineSignature(_ due: DueDate?) -> String {

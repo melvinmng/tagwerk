@@ -48,6 +48,8 @@ public struct PlanInputDay: Sendable, Hashable {
     public var travel: [Range<Int>]
     /// The busy events alone, to compute the capacity again for other hours.
     var eventBusy: [Range<Int>]
+    /// An unpadded elapsed-time constraint on a local copy. Never included in the event list.
+    public private(set) var reservation: Range<Int>? = nil
     /// Existing time blocks and other task-linked events.
     public var blocks: [Range<Int>]
     public var bufferMinutes: Int
@@ -154,20 +156,34 @@ extension PlanInputDay {
     /// The same day with other working hours; capacity is computed again. The time blocks keep counting for the part
     /// inside the new hours; load added since (moved tasks) stays.
     public func withHours(_ hours: WorkHours) -> PlanInputDay {
-        func capacity(for hours: WorkHours?) -> DayCapacity {
-            TagwerkCore.capacity(CapacityInput(
-                hours: hours.map { Self.elapsed($0, on: self.day, calendar: calendar) },
-                lunchStartMinutes: elapsedLunch?.lowerBound ?? 0, lunchMinutes: elapsedLunch?.count ?? 0,
-                bufferMinutes: bufferMinutes, busyIntervals: eventBusy, untimedPlannedMinutes: 0, estimatedCount: 0,
-                travelIntervals: travel, blockIntervals: blocks))
-        }
-        var day = self
-        day.hours = hours
-        let updated = capacity(for: hours)
-        day.availableMinutes = updated.availableMinutes
-        day.plannedMinutes = plannedMinutes - capacity(for: self.hours).plannedMinutes + updated.plannedMinutes
-        day.blockMinutes = updated.plannedMinutes
-        return day
+        var copy = self
+        copy.hours = hours
+        copy.refreshCapacity(previousBlockMinutes: computedCapacity.plannedMinutes)
+        return copy
+    }
+
+    /// Keep the common day input unchanged. Only the local rule planner asks for this copy.
+    public func reserving(_ window: Range<Int>) -> PlanInputDay {
+        var copy = self
+        copy.reservation = window
+        copy.refreshCapacity(previousBlockMinutes: computedCapacity.plannedMinutes)
+        return copy
+    }
+
+    private var computedCapacity: DayCapacity {
+        var input = CapacityInput(hours: elapsedHours, lunchStartMinutes: elapsedLunch?.lowerBound ?? 0,
+                                  lunchMinutes: elapsedLunch?.count ?? 0, bufferMinutes: bufferMinutes,
+                                  busyIntervals: eventBusy, untimedPlannedMinutes: 0, estimatedCount: 0,
+                                  travelIntervals: travel, blockIntervals: blocks)
+        input.reservation = reservation
+        return TagwerkCore.capacity(input)
+    }
+
+    private mutating func refreshCapacity(previousBlockMinutes: Int) {
+        let updated = computedCapacity
+        availableMinutes = updated.availableMinutes
+        plannedMinutes += updated.plannedMinutes - previousBlockMinutes
+        blockMinutes = updated.plannedMinutes
     }
 }
 
@@ -834,6 +850,7 @@ private func validateBlocks(_ blocks: [PlanBlock], input: PlanInput,
             reject(.outsideWorkHours); continue
         }
         if let lunch = elapsedLunch, lunch.overlaps(range) { reject(.overlapsLunch); continue }
+        if day.reservation?.overlaps(range) == true { reject(.overlapsBlock); continue }
         if busy.contains(where: { $0.overlaps(range) }) { reject(.overlapsEvent); continue }
         let bufferedBlocks = day.blocks.map { ($0.lowerBound - day.bufferMinutes)..<($0.upperBound + day.bufferMinutes) }
         if bufferedBlocks.contains(where: { $0.overlaps(range) }) || accepted.contains(where: { $0.range.overlaps(range) }) {
@@ -1155,6 +1172,7 @@ public func freeGaps(_ day: PlanInputDay, fromMinutes: Int?) -> [Range<Int>] {
     var taken = bufferedEventIntervals(day.eventBusy, lunch: lunch, travel: day.travel, buffer: day.bufferMinutes)
     taken += day.blocks.map { ($0.lowerBound - day.bufferMinutes)..<($0.upperBound + day.bufferMinutes) }
     taken += day.travel
+    if let reservation = day.reservation { taken.append(reservation) }
     if let lunch { taken.append(lunch) }
     var gaps: [Range<Int>] = []
     var cursor = start
