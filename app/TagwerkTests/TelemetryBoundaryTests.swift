@@ -3,6 +3,10 @@ import Testing
 @testable import Tagwerk
 
 struct TelemetryBoundaryTests {
+    private var appRoot: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    }
+
     @Test func bothSearchSurfacesOpenThePrivacyPage() {
         for query in ["Telemetrie", "Nutzungsstatistik", "Fehlerdiagnose", "Widerruf", "Datenschutz"] {
             let hit = SettingsSearchIndex.hits(for: query).first { $0.id == "page.telemetry" }
@@ -12,22 +16,60 @@ struct TelemetryBoundaryTests {
     }
 
     @Test func collectionIsRestrictedToReviewedCallSites() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "Tagwerk", directoryHint: .isDirectory)
         let allowed: Set<String> = [
-            "AI/AIPlanner.swift", "App/TagwerkApp.swift", "Planning/DayPlanner.swift", "Planning/EventEditSheet.swift",
-            "Tasks/TaskListModel.swift", "Tasks/NewTaskSheet.swift", "Telemetry/AppTelemetry.swift",
-            "Telemetry/TelemetrySettingsView.swift"
+            "Tagwerk/AI/AIPlanner.swift", "Tagwerk/App/TagwerkApp.swift", "Tagwerk/Planning/DayPlanner.swift",
+            "Tagwerk/Planning/EventEditSheet.swift", "Tagwerk/Tasks/TaskListModel.swift", "Tagwerk/Tasks/NewTaskSheet.swift",
+            "Tagwerk/Telemetry/AppTelemetry.swift", "Tagwerk/Telemetry/TelemetrySettingsView.swift"
         ]
-        let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+        let folders = ["Tagwerk", "TagwerkShare", "TagwerkWidget", "TagwerkWatch", "TagwerkWatchWidget", "Packages"]
         var found: Set<String> = []
-        for case let file as URL in files where file.pathExtension == "swift" {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            if source.contains("AppTelemetry") || source.contains("import TagwerkTelemetry") {
-                found.insert(String(file.path.dropFirst(root.path.count + 1)))
+        for folder in folders {
+            let root = appRoot.appendingPathComponent(folder)
+            let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles))
+            for case let file as URL in files where file.pathExtension == "swift" {
+                let relative = String(file.path.dropFirst(appRoot.path.count + 1))
+                if relative.contains("/Tests/") || relative.hasPrefix("Packages/TagwerkTelemetry/") { continue }
+                let source = try String(contentsOf: file, encoding: .utf8)
+                if source.contains("AppTelemetry") || source.contains("import TagwerkTelemetry") {
+                    found.insert(relative)
+                }
             }
         }
         #expect(found == allowed)
+    }
+
+    @Test func testAndShippingManifestsDescribeTheirActualCollection() throws {
+        struct Declaration: Decodable {
+            let NSPrivacyCollectedDataType: String
+            let NSPrivacyCollectedDataTypeLinked: Bool
+            let NSPrivacyCollectedDataTypeTracking: Bool
+            let NSPrivacyCollectedDataTypePurposes: [String]
+        }
+        struct Reason: Decodable, Equatable {
+            let NSPrivacyAccessedAPIType: String
+            let NSPrivacyAccessedAPITypeReasons: [String]
+        }
+        struct Manifest: Decodable {
+            let NSPrivacyTracking: Bool
+            let NSPrivacyCollectedDataTypes: [Declaration]
+            let NSPrivacyAccessedAPITypes: [Reason]
+        }
+        func read(_ directory: String) throws -> Manifest {
+            let data = try Data(contentsOf: appRoot.appending(path: directory + "/PrivacyInfo.xcprivacy"))
+            return try PropertyListDecoder().decode(Manifest.self, from: data)
+        }
+        let standard = try read("Tagwerk")
+        let privateTest = try read("TelemetryTest")
+        #expect(!standard.NSPrivacyTracking && !privateTest.NSPrivacyTracking)
+        #expect(standard.NSPrivacyCollectedDataTypes.isEmpty)
+        #expect(standard.NSPrivacyAccessedAPITypes == privateTest.NSPrivacyAccessedAPITypes)
+        let actual = privateTest.NSPrivacyCollectedDataTypes
+        let expected = ["ProductInteraction", "PerformanceData", "OtherDiagnosticData", "OtherDataTypes"]
+        #expect(Set(actual.map(\.NSPrivacyCollectedDataType)) == Set(expected.map { "NSPrivacyCollectedDataType" + $0 }))
+        for item in actual {
+            #expect(item.NSPrivacyCollectedDataTypeLinked && !item.NSPrivacyCollectedDataTypeTracking)
+            #expect(!item.NSPrivacyCollectedDataTypePurposes.isEmpty)
+        }
     }
 
     @Test @MainActor

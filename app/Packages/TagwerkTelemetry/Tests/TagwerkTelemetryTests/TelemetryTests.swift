@@ -268,6 +268,21 @@ struct TelemetryTests {
         #expect(disabled.begin() == nil)
     }
 
+    @Test func partialApplicationsAreOneDecisionAndAnIndependentWriteFailure() async throws {
+        let recorder = Recorder()
+        let client = make(recorder)
+        client.setEnabled(.usage, true)
+        client.setEnabled(.diagnostics, true)
+        client.record(.proposalPartiallyApplied)
+        await client.usage.sendOne()
+        await client.diagnostics.sendOne()
+        let batches = try await recorder.batches()
+        #expect(batches.count == 2)
+        #expect(batches.first?.events.map(\.kind) == [.proposalAccepted])
+        #expect(batches.last?.events.map(\.kind) == [.proposalWrite])
+        #expect(batches.first?.session != batches.last?.session)
+    }
+
     @Test func strictReleaseTimingAndDeliveryContract() throws {
         #expect(TelemetryRelease(version: "a@example.org", build: "23") == nil)
         #expect(TelemetryRelease(version: "1.0", build: "202612271201") == nil)

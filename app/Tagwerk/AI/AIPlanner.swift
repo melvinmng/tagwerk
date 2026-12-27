@@ -309,10 +309,10 @@ final class AIPlanner {
         guard !isAccepting else { return }
         isAccepting = true
         defer { isAccepting = false }
+        let measurement = AppTelemetry.client.begin()
         await planning.reload()
         clearDismissUndo()  // its snapshot would bring this suggestion back after it is in the calendar
         let batches = planning.suggestionBatches
-        let measurement = AppTelemetry.client.begin()
         let result = await apply([suggestion])
         recordDecision(result, measurement: measurement)
         // "Widerrufen" after a single ✓ as well (mockup VL1).
@@ -354,13 +354,13 @@ final class AIPlanner {
         guard !isAccepting else { return }
         isAccepting = true
         defer { isAccepting = false }
+        let measurement = AppTelemetry.client.begin()
         await planning.reload()
         let open = openBatches(scope).flatMap(\.suggestions)
         guard !open.isEmpty else { return }
         clearDismissUndo()
         // The snapshot holds every batch of the range: "Widerrufen" restores all of them as they were.
         let batches = planning.suggestionBatches
-        let measurement = AppTelemetry.client.begin()
         let result = await apply(open)
         recordDecision(result, measurement: measurement)
         var undo = result.undo
@@ -376,7 +376,7 @@ final class AIPlanner {
     /// Count one decision per action, including a partial application, never the number of items in a plan.
     private func recordDecision(_ result: ApplyResult, measurement: TelemetryMeasurement?) {
         if result.applied > 0 {
-            measurement?.finish(.proposalAccepted)
+            measurement?.finish(result.errors.isEmpty ? .proposalAccepted : .proposalPartiallyApplied)
         } else if !result.errors.isEmpty {
             measurement?.finish(.proposalFailed)
         }

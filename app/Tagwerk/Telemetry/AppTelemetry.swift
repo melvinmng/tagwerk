@@ -16,11 +16,12 @@ enum AppTelemetry {
         #endif
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appending(path: "Telemetry", directoryHint: .isDirectory)
-        #if TAGWERK_PRIVATE_TELEMETRY
-        if let directory, let origin = bundle.object(forInfoDictionaryKey: "TelemetryOrigin") as? String,
-           let encoded = bundle.object(forInfoDictionaryKey: "TelemetryAdmissionKey") as? String,
+        #if DEBUG && targetEnvironment(simulator)
+        // The separate test project can only use a local TLS listener. The key stays out of project files and app bundles.
+        if let directory, bundle.bundleIdentifier == "local.tagwerk.telemetry.test",
+           let encoded = ProcessInfo.processInfo.environment["TAGWERK_TEST_ADMISSION"],
            let key = Data(base64Encoded: encoded),
-           let transport = PrivateTelemetryTransport(origin: origin, admissionKey: key) {
+           let transport = PrivateTelemetryTransport(origin: "https://localhost:8443", admissionKey: key) {
             return TelemetryClient(release: release, transport: transport, directory: directory)
         }
         #endif

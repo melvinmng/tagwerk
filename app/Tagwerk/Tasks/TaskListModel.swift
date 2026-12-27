@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import TagwerkCore
+import TagwerkTelemetry
 
 /// Source filter of the task list.
 enum TaskFilter: CaseIterable, Hashable {

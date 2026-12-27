@@ -8,7 +8,7 @@ public enum TelemetryChannel: String, Codable, CaseIterable, Sendable {
 public enum TelemetryOutcome: CaseIterable, Sendable {
     case dayGenerated, dayEmpty, dayCancelled
     case assistedGenerated, assistedEmpty, assistedCancelled, assistedUnavailable, assistedInvalid
-    case proposalAccepted, proposalDiscarded, proposalFailed
+    case proposalAccepted, proposalPartiallyApplied, proposalDiscarded, proposalFailed
     case taskSaved, taskCancelled, taskFailed, taskReminderFailed
     case calendarSaved, calendarSystemSaved, calendarCancelled, calendarFailed
     case syncCompleted, syncCancelled, syncOffline, syncDenied, syncFailed
@@ -22,7 +22,7 @@ public enum TelemetryOutcome: CaseIterable, Sendable {
         case .assistedEmpty: .assistedEmpty
         case .assistedCancelled: .assistedCancelled
         case .assistedUnavailable, .assistedInvalid: .assistedFailed
-        case .proposalAccepted: .proposalAccepted
+        case .proposalAccepted, .proposalPartiallyApplied: .proposalAccepted
         case .proposalDiscarded: .proposalDiscarded
         case .proposalFailed: .proposalFailed
         case .taskSaved: .taskSaved
@@ -43,7 +43,7 @@ public enum TelemetryOutcome: CaseIterable, Sendable {
         switch self {
         case .assistedUnavailable: .plannerUnavailable
         case .assistedInvalid: .plannerResponse
-        case .proposalFailed: .proposalWrite
+        case .proposalFailed, .proposalPartiallyApplied: .proposalWrite
         case .taskFailed: .taskWrite
         case .taskReminderFailed: .reminderWrite
         case .calendarFailed: .calendarWrite

@@ -3,6 +3,7 @@ import HealthBridge
 import SwiftData
 import SwiftUI
 import TagwerkCore
+import TagwerkTelemetry
 import UserNotifications
 import WidgetKit
 

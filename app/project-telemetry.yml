@@ -1,0 +1,16 @@
+# Opt-in simulator test project. The shipping specification never includes this overlay.
+name: TagwerkTelemetryTest
+include:
+  - project.yml
+settings:
+  base:
+    TAGWERK_BUNDLE_ID: local.tagwerk.telemetry.test
+targets:
+  Tagwerk:
+    sources:REPLACE:
+      - path: Tagwerk
+        excludes:
+          - PrivacyInfo.xcprivacy
+      - path: TelemetryTest/PrivacyInfo.xcprivacy
+      - Design/Colors.xcassets
+      - path: TagwerkShare/ShareView.swift
