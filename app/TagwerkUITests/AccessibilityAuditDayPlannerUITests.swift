@@ -50,15 +50,17 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             positionPlannerAction(action, nearBottom: true)
             return
         }
-        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
-        let tick = app.staticTexts["08:00"].firstMatch
-        guard panel.exists, tick.exists else { return }
+        let panel = app.buttons["planning.day.untimed"].firstMatch
+        let tick = app.staticTexts["01:00"].firstMatch
+        guard panel.exists, tick.exists else { return XCTFail("Missing timeline or task panel") }
         let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
+        let bottom = panel.frame.minY
         for _ in 0..<6 {
             let frame = action.frame
-            // Center the panel edge between the half-hour marker and the next tick.
-            let delta = panel.frame.minY - 46 - tick.frame.midY
-            let move = min(panel.frame.minY - 16 - frame.maxY, max(top + 16 - frame.minY, delta))
+            // Fit the first two hour labels above the panel when the card allows it.
+            // All-day events can leave room for just the midnight label.
+            let delta = bottom - 12 - tick.frame.maxY
+            let move = min(bottom - 16 - frame.maxY, max(top + 16 - frame.minY, delta))
             if abs(move) < 3 { break }
             let previous = tick.frame.midY
             dragPageSlowly(by: move)
@@ -66,6 +68,14 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             if abs(tick.frame.midY - previous) < 2 { break }
         }
         XCTAssertTrue(action.isHittable, "The planner action is not visible")
+        for label in ["00:00", "01:00", "02:00"] {
+            let hour = app.staticTexts[label].firstMatch
+            if hour.exists {
+                let frame = hour.frame
+                XCTAssertFalse(frame.minY < bottom && frame.maxY > bottom,
+                               "The task panel cuts the \(label) label")
+            }
+        }
     }
 
     /// The audited screens, one closure per screen; `audit` names the screen.
@@ -134,16 +144,19 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             let panel = app.buttons["planning.day.untimed"].firstMatch
             guard panel.exists, select.exists else { return XCTFail("Missing timeline controls") }
             if select.frame.intersects(panel.frame) {
-                // Leave one complete hour label above the panel, with the
-                // half-hour marker below the scroll boundary.
-                let first = app.staticTexts["08:00"].firstMatch
+                // Align the start of the grid, keeping the confirmation and its undo action in view.
+                let first = app.staticTexts["00:00"].firstMatch
+                guard first.exists else { return XCTFail("Missing midnight label") }
                 let navigation = app.navigationBars.firstMatch
-                dragPage(toPlace: first, atTopBelowNavigationBar: panel.frame.minY - 26 - navigation.frame.maxY)
+                let target = panel.frame.minY - 12 - first.frame.height
+                dragPage(toPlace: first, atTopBelowNavigationBar: target - navigation.frame.maxY)
                 XCTAssertLessThan(first.frame.maxY, panel.frame.minY)
                 XCTAssertTrue(select.isHittable)
             }
             XCTAssertFalse(select.frame.intersects(panel.frame))
             XCTAssertGreaterThan(element(AccessibilityID.DayPlanner.applied).frame.minY, top)
+            XCTAssertGreaterThan(undoButton.frame.minY, top)
+            XCTAssertLessThan(undoButton.frame.maxY, panel.frame.minY)
             XCTAssertTrue(undoButton.isHittable)
         }
         try audit("Planen › Tag, angewendet")
