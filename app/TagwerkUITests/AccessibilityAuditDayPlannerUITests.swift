@@ -8,20 +8,35 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
     /// while the planner controls are visible. Measure their actual pixels too.
     private func auditMorningGrid() throws {
         let panel = app.buttons["planning.day.untimed"].firstMatch
+        let grid = app.scrollViews.containing(.button, identifier: AccessibilityID.DayPlanner.capacity).firstMatch
+        let early = app.staticTexts["01:00"].firstMatch
         let first = app.staticTexts["08:00"].firstMatch
         let now = app.staticTexts["Jetzt, 08:30"].firstMatch
         let next = app.staticTexts["09:00"].firstMatch
         let proposal = app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier BEGINSWITH %@ AND label CONTAINS %@", AccessibilityID.DayPlanner.block(""), "09:00"
         )).firstMatch
-        guard panel.exists, first.exists, proposal.exists else { return XCTFail("Missing morning grid or task panel") }
+        guard panel.exists, grid.exists, early.exists, first.exists, proposal.exists else {
+            return XCTFail("Missing morning grid or task panel")
+        }
         let navigation = app.navigationBars.firstMatch
-        dragPage(toPlace: first, atTopBelowNavigationBar: panel.frame.minY - 120 - navigation.frame.maxY)
-        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
-        for item in [first, now, next, proposal] {
+        let controls = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
+        let top = max(controls, grid.frame.minY)
+        let bottom = min(panel.frame.minY, grid.frame.maxY)
+        // A fixed offset from 08:00 cut the 01:00 label at the top of the full-day grid.
+        // Share the available clearance between that label and the end of the 09:00 block.
+        // On shorter screens, leave the block visible even if the early hour does not fit.
+        let clearance = bottom - top - (proposal.frame.maxY - early.frame.minY)
+        let fitsEarlyHour = clearance >= 12 // Allow for the four-point tolerance of dragPage at each edge.
+        let inset = fitsEarlyHour ? min(8, clearance / 2) : 8
+        let target = bottom - inset - proposal.frame.height
+        dragPage(toPlace: proposal, atTopBelowNavigationBar: target - navigation.frame.maxY)
+        var items = [first, now, next, proposal]
+        if fitsEarlyHour { items.append(early) }
+        for item in items {
             guard item.exists else { return XCTFail("Missing time or planned task") }
             XCTAssertGreaterThan(item.frame.minY, top)
-            XCTAssertLessThan(item.frame.maxY, panel.frame.minY)
+            XCTAssertLessThan(item.frame.maxY, bottom)
         }
         XCTAssertTrue(proposal.isHittable)
         try AuditAllowlist.audit(app, screen: "Planen › Tag, Vorschlag im Ablauf", for: [.contrast])
