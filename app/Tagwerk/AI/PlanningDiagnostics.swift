@@ -96,9 +96,13 @@ struct PlanningDiagnosticsView: View {
         List {
             Section {
                 if diagnostics.requested {
-                    Button("Lokale Prüfung abbrechen") { diagnostics.endSession() }
+                    WrappingActionButton(title: String(localized: "Lokale Prüfung abbrechen")) {
+                        diagnostics.endSession()
+                    }
                 } else {
-                    Button("Nächste KI-Planung lokal prüfen") { diagnostics.requestNext() }
+                    WrappingActionButton(title: String(localized: "Nächste KI-Planung lokal prüfen")) {
+                        diagnostics.requestNext()
+                    }
                 }
                 WrappingTextLabel(text: String(localized: "Für einen Lauf werden Zeitpunkt, Modell, Dauer und Zähler nur hier angezeigt. Die Prüfung endet beim Wechsel in den Hintergrund. Ältere Einträge kannst du mit „Leeren“ löschen."),
                                   style: .subheadline, color: UIColor(Color.secondaryText))

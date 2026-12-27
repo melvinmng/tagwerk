@@ -76,6 +76,12 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     func testPlanningHistory() throws {
         try inspect("planningHistory", title: "Diagnose")
         XCTAssertTrue(app.staticTexts["Sample · Extended planning"].firstMatch.exists)
+        tapButton("Nächste KI-Planung lokal prüfen")
+        let cancel = app.buttons["Lokale Prüfung abbrechen"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Details › Lokale Prüfung", for: [.textClipped])
+        cancel.tap()
+        XCTAssertTrue(app.buttons["Nächste KI-Planung lokal prüfen"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     func testLeftovers() throws { try inspect("leftovers", title: "Unerledigtes verschieben") }

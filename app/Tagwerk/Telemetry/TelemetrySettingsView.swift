@@ -24,32 +24,11 @@ struct PrivacyPolicyLink: View {
     }
 }
 
-/// Both surfaces use the same live controls. Continuing setup never changes either choice.
-struct TelemetryChoices: View {
+/// Both entry points use the same full-width form. Continuing setup never changes either choice.
+private struct TelemetryChoices: View {
     private let client = AppTelemetry.client
 
-    private let inSetup: Bool
-
-    init(inSetup: Bool = false) {
-        self.inSetup = inSetup
-    }
-
     var body: some View {
-        if inSetup {
-            Section {
-                DisclosureGroup("Tagwerk verbessern (freiwillig)") { options }
-            }
-        } else {
-            Section {
-                options
-            } header: {
-                Text("Tagwerk verbessern").foregroundStyle(.secondaryText)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var options: some View {
         WrappingTextLabel(text: String(localized: "Beides ist freiwillig. Alle Funktionen bleiben verfügbar. Du kannst jede Freigabe unter Einstellungen › Datenschutz › Tagwerk verbessern jederzeit widerrufen."))
         choice(client.usage, title: "Nutzungsstatistik",
                detail: "Wie oft Planung, Vorschläge, Aufgaben, Kalender und Synchronisierung gelingen oder abgebrochen werden und wie lange Vorgänge ungefähr dauern.")
@@ -62,12 +41,14 @@ struct TelemetryChoices: View {
             WrappingTextLabel(text: String(localized: "Freigabe nicht gespeichert. Bitte versuche es später erneut."),
                               color: UIColor(Color.orangeText))
         }
-        DisclosureGroup("Welche Daten werden geteilt?") {
+        DisclosureGroup {
             WrappingTextLabel(text: String(localized: "Pro Freigabe sendet Tagwerk einzelne Ereignisse an den eigenen Dienst von Melvin Manning. Dazu gehören Version, Build, eine zufällige Sitzungskennung, Reihenfolge und Abstände in 15-Sekunden-Schritten."))
             WrappingTextLabel(text: String(localized: "Die Kennung wechselt im Hintergrund, beim Neustart, nach 15 Minuten Pause, spätestens nach einer Stunde, nach 120 Ereignissen und bei Änderungen der Freigaben. Keine Namen, Gerätekennungen, Inhalte oder Daten aus Gesundheit, Religion und Finanzen."))
             WrappingTextLabel(text: String(localized: "Die Warteschlange verfällt nach spätestens 7 Tagen. Ist die App inaktiv, entfernt sie abgelaufene Einträge beim nächsten Start vor dem Versand. Auf dem Server bleiben Ereignisse höchstens 30 Tage, Tageswerte bis zu 90 Tage und Monatswerte bis zu 24 Monate."))
             WrappingTextLabel(text: String(localized: "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen. In kleinen Testgruppen können einzelne Handlungen erkennbar sein. Deshalb bleiben Auswertungen dort gesperrt."))
             PrivacyPolicyLink()
+        } label: {
+            WrappingTextLabel(text: String(localized: "Welche Daten werden geteilt?"))
         }
     }
 
@@ -86,7 +67,7 @@ struct TelemetrySettingsView: View {
 
     var body: some View {
         Form {
-            TelemetryChoices()
+            Section { TelemetryChoices() }
             Section {
                 receipt(client.usage, title: "Nutzungsstatistik")
                 receipt(client.diagnostics, title: "Technische Fehlerdiagnose")

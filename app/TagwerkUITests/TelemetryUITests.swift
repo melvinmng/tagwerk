@@ -103,12 +103,16 @@ final class TelemetryUITests: UITestCase {
         let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagwerk verbessern")).firstMatch
         scrollTo(options)
         options.tap()
+        let page = app.navigationBars["Tagwerk verbessern"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: Self.timeout))
         for id in ["telemetry.usage", "telemetry.diagnostics"] {
             let toggle = app.switches[id].firstMatch
             scrollTo(toggle)
             XCTAssertEqual(toggle.value as? String, "0")
         }
         try AuditAllowlist.audit(app, screen: "Einrichtung › Tagwerk verbessern", for: [.textClipped])
+        page.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Willkommen"].waitForExistence(timeout: Self.timeout))
         let skip = app.buttons["Überspringen"].firstMatch
         for _ in 0..<5 where !skip.isHittable { dragPage(towardsTop: true) }
         skip.tap()

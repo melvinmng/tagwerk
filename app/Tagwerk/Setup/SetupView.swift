@@ -87,7 +87,16 @@ struct SetupView: View {
                             }
                         }
                     }
-                    if step == .reminders { TelemetryChoices(inSetup: true) }
+                    if step == .reminders {
+                        Section {
+                            NavigationLink {
+                                TelemetrySettingsView()
+                            } label: {
+                                WrappingTextLabel(text: String(localized: "Tagwerk verbessern (freiwillig)"))
+                            }
+                            .accessibilityLabel(Text("Tagwerk verbessern (freiwillig)"))
+                        }
+                    }
                 }
             }
             .onChange(of: phase) { _, value in

@@ -6,7 +6,7 @@ Stand 27. Dezember 2026. Die Funktion ist für die Abnahme mit synthetischen Dat
 
 ## Entscheidungen in der App
 
-Im ersten Einrichtungsschritt ist „Tagwerk verbessern (freiwillig)“ aufklappbar. Überspringen und Abschließen verändern keine Auswahl. **Einstellungen › Datenschutz › Tagwerk verbessern** bietet beide Schalter, die Datenschutzerklärung, den jeweiligen Wartestand und die letzte vom Dienst bestätigte Sendung als vollständiges JSON. Die Suche findet die Seite unter anderem über „Telemetrie“, „Widerruf“ und „Fehlerdiagnose“. Die Bestätigung liegt nur im Arbeitsspeicher, höchstens 15 Minuten und längstens bis zum Hintergrundwechsel oder Widerruf.
+Im ersten Einrichtungsschritt öffnet „Tagwerk verbessern (freiwillig)“ dieselbe Datenschutzseite wie in den Einstellungen. Über die Zurück-Taste gelangt man wieder zum unveränderten Einrichtungsschritt. Überspringen und Abschließen verändern keine Auswahl. **Einstellungen › Datenschutz › Tagwerk verbessern** bietet beide Schalter, die Datenschutzerklärung, den jeweiligen Wartestand und die letzte vom Dienst bestätigte Sendung als vollständiges JSON. Die Suche findet die Seite unter anderem über „Telemetrie“, „Widerruf“ und „Fehlerdiagnose“. Die Bestätigung liegt nur im Arbeitsspeicher, höchstens 15 Minuten und längstens bis zum Hintergrundwechsel oder Widerruf.
 
 | Freigabe | Zweck | Was sie allein auslöst |
 | --- | --- | --- |
