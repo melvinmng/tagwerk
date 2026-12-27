@@ -24,11 +24,11 @@ struct NewTaskSheet: View {
 
     /// `prefilledTitle` only fills the title; source and the other fields stay as in any new task. Shared content and mails
     /// also fill the notes (the link goes on its own last line) and the due date; a date without a time sets no time.
-    init(model: TaskListModel, prefilledTitle: String? = nil, onCreated: (() -> Void)? = nil,
+    init(model: TaskListModel, fromTaskList: Bool = false, prefilledTitle: String? = nil, onCreated: (() -> Void)? = nil,
          prefilledNotes: String? = nil, prefilledURL: URL? = nil, prefilledDue: DueDate? = nil, onDiscard: (() -> Void)? = nil,
-         destination: NewTaskDestination? = nil, fromTaskList: Bool = false) {
-        self.fromTaskList = fromTaskList
+         destination: NewTaskDestination? = nil) {
         self.model = model
+        self.fromTaskList = fromTaskList
         self.onCreated = onCreated
         self.onDiscard = onDiscard
         self.destination = destination
