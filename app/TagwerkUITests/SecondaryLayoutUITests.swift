@@ -540,6 +540,14 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
     }
     func testChangePassword() throws { try inspect("changePassword", title: "Neues Passwort", largeText: true) }
     func testFinanceIntro() throws { try inspect("financeIntro", title: "Finanzen") }
+    func testFinanceIntroAtLargeText() throws {
+        try inspect("financeIntro", title: "Finanzen", largeText: true)
+        let detail = app.staticTexts["Der iCloud-Abgleich umfasst auch deine Finanzen. Sicherungsdateien enthalten sie nur verschlüsselt."].firstMatch
+        let next = app.staticTexts["Für die KI unsichtbar"].firstMatch
+        guard detail.exists, next.exists else { return XCTFail("Missing finance disclosure or following heading") }
+        XCTAssertLessThanOrEqual(detail.frame.maxY, next.frame.minY)
+    }
+
     func testNoteLock() throws { try inspect("noteLock", title: "Notiz sperren", largeText: true) }
     func testNoteConsent() throws { try inspect("noteConsent", title: "Notiz mit ChatGPT auswerten") }
     func testAssistantNotes() throws { try inspect("assistantNotes", title: "Notizen mit ChatGPT", largeText: true) }
