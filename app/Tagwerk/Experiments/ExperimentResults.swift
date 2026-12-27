@@ -121,6 +121,7 @@ struct ExperimentResults: View {
         }
         .lineLimit(nil)
         .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
     }
 
     private func resultLine(_ label: String, pairs: [ExperimentPair], color: Color, symbol: String) -> some View {
@@ -146,11 +147,13 @@ struct ExperimentResults: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: label))
             .accessibilityValue(Text(count))
+            .accessibilityAddTraits(.isHeader)
             if !pairs.isEmpty {
                 WrappingRowLayout {
                     ForEach(pairs) { pair in
                         if let a = pair.a.rating, let b = pair.b.rating {
                             ratingPair(a: a, b: b, marked: pair.marked)
+                                .accessibilityIdentifier("experiment.ratings.\(pair.id.dayKey)")
                         }
                     }
                 }
