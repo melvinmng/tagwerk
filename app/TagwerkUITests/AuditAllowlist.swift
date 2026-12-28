@@ -445,13 +445,6 @@ enum AuditAllowlist {
             + "line of the capacity card (\"ab jetzt · 9:30 bis 18:00 · ganzer Tag 4 h 30 frei von 4 h 30\", a plain `Text` in `.caption` "
             + "that wraps) was reported in the nightly runs of 2026-11-30 and 2026-12-01 (frame 333 × 14 pt) and not in a local run of "
             + "`testAuditDefaultSizeCoreTabs` on 2026-12-02 with the same pinned clock."),
-        Entry(auditType: .textClipped, labels: ["\\d+\\.[–-][^ ]+ [A-Za-zä]+\\.?", "\\d+\\. [A-Za-zä]+\\.?\\s*[–-]\\s*.*"], screens: ["Wochenrückblick"], reason:
-            "Week title of the weekly review (\"23.–29. Nov.\"): the title of `PageTitleLabel`, one line in `title3.bold()` that shrinks to 80 % "
-            + "(a week across two months, \"30. Nov. – 6. Dez.\", is formatted with thin spaces U+2009 around the dash, hence `\\s*`; the "
-            + "pattern with plain spaces never matched it, and the nightly runs of 2026-11-30 and 2026-12-01 reported the title) "
-            + "(the component of the day and week headers, #188 / #175). Measured on 2026-11-25 at the frame (36, 183, 115 × 24 pt): the title is "
-            + "complete on the screenshot of the run; the audit reports its generic warning \"may be clipped at larger Dynamic Type sizes\". The AX5 "
-            + "run of the same screen (\"AX5/dark Wochenrückblick\") reports nothing for it. Stays on the device test list (large text)."),
         Entry(auditType: .textClipped, labels: ["Unerledigtes verschieben · \\d+ Aufgaben?"], screens: eveningPlanScreens + eveningSheetScreens, reason:
             "Row \"Unerledigtes verschieben\" (`LeftoverLine`): the text wraps (`fixedSize(horizontal: false, vertical: true)`) and the row is at least "
             + "44 pt high. Checked on the frames of the findings: 266 × 18 pt (one line) in the capacity card at the default size, 206 × 38 pt "
