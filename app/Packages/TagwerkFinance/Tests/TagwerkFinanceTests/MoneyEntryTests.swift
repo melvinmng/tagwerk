@@ -38,10 +38,47 @@ struct MoneyEntryTests {
         // Three fraction digits are rejected, never rounded.
         #expect(MoneyEntry.cents(from: "1,234", locale: german, allowsNegative: false) == nil)
         #expect(MoneyEntry.cents(from: "1,2,3", locale: german, allowsNegative: false) == nil)
-        // A currency sign with spaces (also non-breaking) around the number is read.
-        #expect(MoneyEntry.cents(from: "12 €", locale: german, allowsNegative: false) == 1_200)
-        #expect(MoneyEntry.cents(from: "12\u{00A0}€", locale: german, allowsNegative: false) == 1_200)
-        #expect(MoneyEntry.cents(from: " 12,50 € ", locale: german, allowsNegative: false) == 1_250)
+    }
+
+    @Test(arguments: ["€12,50", " 12,50 € ", "12,50\u{00A0}€", " \u{202F}€\u{202F}12,50\u{00A0}"])
+    func entry_readsOneEuroSignAtEitherEdge(_ input: String) {
+        #expect(MoneyEntry.cents(from: input, locale: german, allowsNegative: false) == 1_250)
+    }
+
+    @Test(arguments: ["-€12.50", "€ -12.50", "−12.50 €", "–\u{202F}€\u{00A0}12.50"])
+    func entry_readsSignedEuroAmountsWhereAllowed(_ input: String) {
+        #expect(MoneyEntry.cents(from: input, locale: english, allowsNegative: true) == -1_250)
+        #expect(MoneyEntry.cents(from: input, locale: english, allowsNegative: false) == nil)
+    }
+
+    @Test(arguments: ["12 € 34 €", "12 € 345", "12€34", "€12€", "€€ 12", "12 € €", "12,€50",
+                      "-€12€", "€-€12", "-€-12", "12- €", "€", "- €"])
+    func entry_rejectsMisplacedEuroSignsAndMinusSigns(_ input: String) {
+        #expect(MoneyEntry.cents(from: input, locale: german, allowsNegative: true) == nil)
+        #expect(MoneyEntry.cents(from: input, locale: english, allowsNegative: true) == nil)
+    }
+
+    @Test(arguments: [" ", "\u{00A0}", "\u{202F}", "\u{2009}", "\u{2007}"])
+    func entry_readsSpaceGroupedThousands(_ separator: String) {
+        #expect(MoneyEntry.cents(from: "1\(separator)234", locale: german, allowsNegative: false) == 123_400)
+        #expect(MoneyEntry.cents(from: "1\(separator)234.5", locale: german, allowsNegative: false) == 123_450)
+        #expect(MoneyEntry.cents(from: "1\(separator)234\(separator)567,89\(separator)€", locale: german,
+                                 allowsNegative: false) == 123_456_789)
+        #expect(MoneyEntry.cents(from: "€\(separator)1\(separator)234\(separator)567.89", locale: english,
+                                 allowsNegative: false) == 123_456_789)
+    }
+
+    @Test(arguments: ["12 34", "12\u{00A0}34", "12\u{202F}34", "1234 567", "1  234", "1 23 456", "1 234 56",
+                      "1 234 € 56", "1 ,23", "1, 23", "1,2 3", "1,234 567.89", "1.234 567,89",
+                      "1 234,567.89", "1 234.567,89", "12\t345", "12\n345"])
+    func entry_rejectsMalformedSpaces(_ input: String) {
+        #expect(MoneyEntry.cents(from: input, locale: german, allowsNegative: true) == nil)
+        #expect(MoneyEntry.cents(from: input, locale: english, allowsNegative: true) == nil)
+    }
+
+    @Test func entry_preservesCentsForLargeGroupedAmounts() {
+        let input = "−999\u{202F}999\u{202F}999\u{202F}999\u{202F}999,99 €"
+        #expect(MoneyEntry.cents(from: input, locale: german, allowsNegative: true) == -99_999_999_999_999_999)
     }
 
     @Test func entry_rejectsMisplacedGroups() {

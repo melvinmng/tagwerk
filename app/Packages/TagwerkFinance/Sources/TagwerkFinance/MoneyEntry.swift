@@ -2,12 +2,13 @@ import Foundation
 
 /// Reads amounts and percentages typed by the user. Never goes through `Double`.
 public enum MoneyEntry {
-    /// Reads a typed amount in cents; nil when the text is empty, not a number or has more than two fraction digits
-    /// (assumption A11). In a language with a decimal comma a single dot with exactly three digits behind it is a thousands
-    /// separator ("1.000" is 1000,00), otherwise a decimal point ("1.5" is 1,50). The same holds the other way round.
+    /// Reads one typed amount in cents, with at most two fraction digits and an optional euro sign at either edge.
+    /// In a language with a decimal comma a single dot with exactly three digits behind it is a thousands separator
+    /// ("1.000" is 1000,00), otherwise a decimal point ("1.5" is 1,50). The same holds the other way round (A11).
     public static func cents(from text: String, locale: Locale, allowsNegative: Bool) -> Int64? {
-        guard let parsed = parse(text, locale: locale, allowsNegative: allowsNegative, maxFractionDigits: 2, allowsGrouping: true,
-                                 ignoredCharacters: ["€"]),
+        guard let amount = validatedAmount(text),
+              let parsed = parse(amount, locale: locale, allowsNegative: allowsNegative, maxFractionDigits: 2, allowsGrouping: true,
+                                 ignoredCharacters: []),
               parsed.integerDigits.count <= 15
         else { return nil }
         let fraction = parsed.fractionDigits.padding(toLength: 2, withPad: "0", startingAt: 0)
@@ -34,7 +35,37 @@ public enum MoneyEntry {
     }
 
     private static let spaces: Set<Character> = [" ", "\u{00A0}", "\u{202F}", "\u{2009}", "\u{2007}"]
+    private static let amountPadding = CharacterSet(charactersIn: String(spaces))
     private static let minusSigns: Set<Character> = ["-", "\u{2212}", "\u{2013}"]
+
+    private static func validatedAmount(_ text: String) -> String? {
+        var amount = text.trimmingCharacters(in: amountPadding)
+        let hasCurrencyPrefix = amount.first == "€"
+        if hasCurrencyPrefix {
+            amount = amount.dropFirst().trimmingCharacters(in: amountPadding)
+        }
+
+        let sign = amount.prefix(1).filter(minusSigns.contains)
+        amount = amount.dropFirst(sign.count).trimmingCharacters(in: amountPadding)
+
+        // Remove only one euro sign. A prefix can appear on either side of a leading minus.
+        if !hasCurrencyPrefix {
+            if amount.first == "€" {
+                amount = amount.dropFirst().trimmingCharacters(in: amountPadding)
+            } else if amount.last == "€" {
+                amount = amount.dropLast().trimmingCharacters(in: amountPadding)
+            }
+        }
+
+        if amount.contains(where: spaces.contains) {
+            // Spaces may group the integer part. With space grouping, any dot or comma must start the fraction.
+            let integerPart = amount.prefix { $0 != "." && $0 != "," }
+            let fractionPart = amount.dropFirst(integerPart.count).dropFirst()
+            let groups = integerPart.map { spaces.contains($0) ? " " : $0 }
+            guard isGrouped(groups, separator: " "), fractionPart.allSatisfy(\.isNumber) else { return nil }
+        }
+        return sign + amount
+    }
 
     static func parse(_ text: String, locale: Locale, allowsNegative: Bool, maxFractionDigits: Int, allowsGrouping: Bool,
                       ignoredCharacters: Set<Character>) -> Parsed? {
