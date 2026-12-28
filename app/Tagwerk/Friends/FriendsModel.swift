@@ -285,15 +285,28 @@ final class FriendsModel {
     }
 
     /// The day the person is due again when `draft` is saved; `nil` when the person is gone.
-    func dueDay(of draft: FriendContactDraft, for id: UUID, replacing contactID: UUID? = nil) -> PlanDay? {
-        guard let input = store.lampInputs(rhythm: rhythm(), excluding: contactID).first(where: { $0.id == id }) else { return nil }
-        return draft.dueDay(existing: input, today: store.today, calendar: store.calendar, clearsSnooze: contactID == nil)
+    func dueDay(of draft: FriendContactDraft, for id: UUID) -> PlanDay? {
+        guard let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return nil }
+        return draft.dueDay(existing: input, today: store.today, calendar: store.calendar)
     }
 
     /// Whether the person has an entry of the draft's kind on the draft's day already.
-    func isDuplicate(_ draft: FriendContactDraft, for id: UUID, replacing contactID: UUID? = nil) -> Bool {
-        guard let input = store.lampInputs(rhythm: rhythm(), excluding: contactID).first(where: { $0.id == id }) else { return false }
+    func isDuplicate(_ draft: FriendContactDraft, for id: UUID) -> Bool {
+        guard let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return false }
         return draft.duplicates(in: input.contacts)
+    }
+
+    /// A missing preview means that the person or the entry being edited disappeared.
+    func contactPreview(of draft: FriendContactDraft, for id: UUID, replacing contactID: UUID?)
+        -> (isDuplicate: Bool, dueDay: PlanDay?, rhythmDays: Int)? {
+        guard let contactID else {
+            guard let days = rhythmDays(of: id) else { return nil }
+            return (isDuplicate(draft, for: id), dueDay(of: draft, for: id), days)
+        }
+        guard let input = store.contactEditInput(for: id, replacing: contactID, rhythm: rhythm()) else { return nil }
+        return (draft.duplicates(in: input.contacts),
+                draft.dueDay(existing: input, today: today, calendar: store.calendar, clearsSnooze: false),
+                input.rhythmDays)
     }
 
     /// Writes the entry of the sheet and shows the capsule that takes it back. `false` when nothing was written.

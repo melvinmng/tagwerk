@@ -50,8 +50,8 @@ struct FriendContactSheet: View {
         let calendar = environment.friendsStore.calendar
         let today = model.today
         let isFuture = draft.isInTheFuture(today: today)
-        let isDuplicate = model.isDuplicate(draft, for: friendID, replacing: editingContactID)
-        let cannotSave = isFuture || isDuplicate
+        let preview = model.contactPreview(of: draft, for: friendID, replacing: editingContactID)
+        let cannotSave = isFuture || preview?.isDuplicate != false
         NavigationStack {
             Form {
                 if let prompt {
@@ -92,7 +92,10 @@ struct FriendContactSheet: View {
                             .accessibilityIdentifier(AccessibilityID.Friends.contactDate)
                     }
                 } footer: {
-                    footer(model: model, calendar: calendar, isDuplicate: isDuplicate, isFuture: isFuture)
+                    if let preview {
+                        footer(calendar: calendar, isDuplicate: preview.isDuplicate, isFuture: isFuture,
+                               dueDay: preview.dueDay, rhythmDays: preview.rhythmDays)
+                    }
                 }
                 Section {
                     WrappingFieldPrompt("Notiz (optional)", isEmpty: draft.note.isEmpty) {
@@ -147,17 +150,17 @@ struct FriendContactSheet: View {
         return editingContactID == nil ? latest : max(latest, otherDate)
     }
 
-    @ViewBuilder private func footer(model: FriendsModel, calendar: Calendar, isDuplicate: Bool, isFuture: Bool) -> some View {
+    private func footer(calendar: Calendar, isDuplicate: Bool, isFuture: Bool, dueDay: PlanDay?, rhythmDays: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if isFuture {
                 WrappingTextLabel.footnote("Wähle heute oder ein früheres Datum.")
             } else if isDuplicate {
                 WrappingTextLabel.footnote("An diesem Tag gibt es schon einen solchen Eintrag.")
-            } else if let due = model.dueDay(of: draft, for: friendID, replacing: editingContactID) {
+            } else if let due = dueDay {
                 WrappingTextLabel(text: FriendText.dueAgainText(due, calendar: calendar, locale: locale), style: .footnote,
                                   color: UIColor(Color.secondaryText))
             }
-            if let rhythm = model.rhythmDays(of: friendID), let hint = draft.messageHint(rhythmDays: rhythm) {
+            if let hint = draft.messageHint(rhythmDays: rhythmDays) {
                 WrappingTextLabel(text: hint, style: .footnote, color: UIColor(Color.secondaryText))
             }
         }

@@ -49,21 +49,37 @@ final class FriendsStore {
         return contactRecords(of: friendID).sorted { ($0.dayKey, $0.createdAt) > ($1.dayKey, $1.createdAt) }
     }
 
-    /// People and entries as the rules of the lamp read them. Previews can exclude the entry being replaced.
-    func lampInputs(rhythm: FriendRhythm, excluding contactID: UUID? = nil) -> [FriendLampInput] {
+    /// People and entries as the rules of the lamp read them. Entries with an unreadable day or kind are left out.
+    func lampInputs(rhythm: FriendRhythm) -> [FriendLampInput] {
         _ = revision
         let allContacts = Dictionary(grouping: (try? context.fetch(FetchDescriptor<FriendContactRecord>())) ?? [], by: \.friendID)
         return friends().map { friend in
             let contacts = (allContacts[friend.id] ?? []).compactMap { record -> FriendContact? in
-                guard record.id != contactID,
-                      let day = NoteDayKey.day(record.dayKey), let kind = FriendContactKind(rawValue: record.kindRaw) else { return nil }
-                return FriendContact(day: day, kind: kind)
+                Self.lampContact(record)
             }
-            return FriendLampInput(id: friend.id, sortName: friend.sortName,
-                                   rhythmDays: rhythm.days(circle: friend.circle, custom: friend.customIntervalDays),
-                                   contacts: contacts, snoozedUntil: friend.snoozedUntilKey.flatMap(NoteDayKey.day),
-                                   isPaused: friend.isPaused, birthday: friend.birthday)
+            return Self.lampInput(friend, contacts: contacts, rhythm: rhythm)
         }
+    }
+
+    /// The edit preview needs just this person and the other contacts in their history.
+    func contactEditInput(for friendID: UUID, replacing contactID: UUID, rhythm: FriendRhythm) -> FriendLampInput? {
+        guard let person = friend(friendID) else { return nil }
+        let history = contactRecords(of: friendID)
+        guard history.contains(where: { $0.id == contactID }) else { return nil }
+        let others = history.compactMap { $0.id == contactID ? nil : Self.lampContact($0) }
+        return Self.lampInput(person, contacts: others, rhythm: rhythm)
+    }
+
+    private static func lampContact(_ record: FriendContactRecord) -> FriendContact? {
+        guard let day = NoteDayKey.day(record.dayKey), let kind = FriendContactKind(rawValue: record.kindRaw) else { return nil }
+        return FriendContact(day: day, kind: kind)
+    }
+
+    private static func lampInput(_ friend: FriendRecord, contacts: [FriendContact], rhythm: FriendRhythm) -> FriendLampInput {
+        FriendLampInput(id: friend.id, sortName: friend.sortName,
+                        rhythmDays: rhythm.days(circle: friend.circle, custom: friend.customIntervalDays),
+                        contacts: contacts, snoozedUntil: friend.snoozedUntilKey.flatMap(NoteDayKey.day),
+                        isPaused: friend.isPaused, birthday: friend.birthday)
     }
 
     // MARK: Adding
