@@ -21409,6 +21409,16 @@
         }
       }
     },
+    "Freunde durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search friends"
+          }
+        }
+      }
+    },
     "Freunde hinzufügen": {
       "localizations": {
         "en": {

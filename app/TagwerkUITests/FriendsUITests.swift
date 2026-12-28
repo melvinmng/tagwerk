@@ -138,6 +138,47 @@ final class FriendsUITests: FriendsUITestCase {
         }
     }
 
+    func testNameSearchFindsCollapsedFriendAndRestoresList() {
+        openFriends()
+        let more = app.buttons[AccessibilityID.Friends.showMore]
+        let nina = row("Nina")
+        XCTAssertTrue(more.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(nina.exists)
+
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        let surname = "roth"
+        field.typeText(surname)
+        XCTAssertTrue(nina.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Jetzt melden"].exists)
+        waitUntilGone(row("Jonas"))
+        waitUntilGone(more)
+
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: surname.count))
+        XCTAssertTrue(more.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row("Jonas").exists)
+        waitUntilGone(nina)
+    }
+
+    func testNameSearchShowsNoResultsThenOpensPausedFriend() {
+        openFriends()
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("xyzzy")
+        let noResults = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "xyzzy")).firstMatch
+        XCTAssertTrue(noResults.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts["Noch keine Freunde"].exists)
+
+        replaceText(of: field, with: "vogel")
+        XCTAssertTrue(row("Mara").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Pausiert"].exists)
+        waitUntilGone(noResults)
+        openFriend("Mara")
+        XCTAssertTrue(app.navigationBars["Mara Vogel"].waitForExistence(timeout: Self.timeout))
+    }
+
     func testLampHasTextNotOnlyColour() {
         openFriends()
         // In the order of the list, so every scroll goes down. The label of a row is what VoiceOver reads: it names the level.
