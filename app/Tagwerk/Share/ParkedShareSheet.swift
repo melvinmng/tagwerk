@@ -48,6 +48,7 @@ struct ParkedShareList: View {
                             ForEach(items) { item in row(item, now: now) }
                         } footer: {
                             Text(ParkedShareExpiry.retentionText(locale: locale))
+                                .foregroundStyle(.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
