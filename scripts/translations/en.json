@@ -2158,7 +2158,7 @@
   "Kopieren": "Copy",
   "Kopiert": "Copied",
   "Offen": "Open",
-  "Die Fotos sind zu viele oder zu groß. Nimm höchstens %lld Fotos.": "There are too many photos or they are too large. Use at most %lld photos.",
+  "Die Fotos sind nach dem Verkleinern zusammen größer als 6 MiB. Wähle weniger Fotos aus.": "The photos total more than 6 MiB after resizing. Select fewer photos.",
   "Foto %lld": "Photo %lld",
   "Foto %lld entfernen": "Remove photo %lld",
   "Fotos auswählen": "Choose photos",

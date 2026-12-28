@@ -197,9 +197,9 @@ targets:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
               NSExtensionActivationSupportsWebPageWithMaxCount: 1
               NSExtensionActivationSupportsText: true
-              NSExtensionActivationSupportsImageWithMaxCount: 5
+              NSExtensionActivationSupportsImageWithMaxCount: 10
               NSExtensionActivationSupportsFileWithMaxCount: 5
-              NSExtensionActivationSupportsAttachmentsWithMaxCount: 5
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 10
         TagwerkAppGroup: group.$(TAGWERK_BUNDLE_ID)
     settings:
       base:
