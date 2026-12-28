@@ -2,8 +2,23 @@ import SwiftUI
 import TagwerkCore
 import UIKit
 
-/// "Freunde": everybody who was taken over, in the sections of the lamp ("Jetzt melden" with at most three people, "Bald", "Alles
-/// gut", "Noch offen", "Pausiert"). A swipe or the button "Heute gesehen" writes a meeting for today and offers "Rückgängig".
+extension FriendLampSections {
+    /// The sort name puts the family name first. Match each term separately so the displayed order works too.
+    func matchingNames(_ query: String) -> Self {
+        let terms = SearchText.fold(query).split(whereSeparator: \.isWhitespace)
+        guard !terms.isEmpty else { return self }
+        func matches(_ entry: FriendLampEntry) -> Bool {
+            let name = SearchText.fold(entry.input.sortName)
+            return terms.allSatisfy { name.contains($0) }
+        }
+        return Self(now: now.filter(matches), soon: soon.filter(matches), fine: fine.filter(matches),
+                    open: open.filter(matches), paused: paused.filter(matches))
+    }
+
+    var isEmpty: Bool { now.isEmpty && soon.isEmpty && fine.isEmpty && open.isEmpty && paused.isEmpty }
+}
+
+/// The friends list keeps the lamp order and lifts the three-person limit in "Jetzt melden" while filtering by name.
 struct FriendsListPage: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
@@ -12,6 +27,7 @@ struct FriendsListPage: View {
     @State private var displayedScope: FriendCalendarSuggestions.Scope?
     @State private var showsSuggestions = false
     @State private var showsAllNow = false
+    @State private var searchText = ""
     @State private var showsPicker = false
     /// The choice of the picker, held until the picker sheet is gone: a sheet that is presented in the update that dismisses another
     /// one is dropped by SwiftUI.
@@ -80,17 +96,20 @@ struct FriendsListPage: View {
     // MARK: List
 
     private func list(_ model: FriendsModel) -> some View {
-        let sections = model.sections
+        let search = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sections = model.sections.matchingNames(search)
+        let nowLimit = search.isEmpty && !showsAllNow ? FriendLamp.visibleNowLimit : sections.now.count
+        let visibleNow = sections.now.prefix(nowLimit)
+        let hiddenCount = sections.now.count - visibleNow.count
         return List {
-            calendarSection
+            if search.isEmpty { calendarSection }
             if !sections.now.isEmpty {
                 Section {
-                    ForEach(showsAllNow ? sections.now : model.visibleNow) { row($0, model: model) }
-                    if !showsAllNow, model.hiddenNowCount > 0 {
+                    ForEach(visibleNow) { row($0, model: model) }
+                    if hiddenCount > 0 {
                         Button { withAnimation { showsAllNow = true } } label: {
-                            let count = model.hiddenNowCount
-                            let label = count == 1 ? String(localized: "1 weitere Person zeigen")
-                                : String(localized: "\(count) weitere Personen zeigen")
+                            let label = hiddenCount == 1 ? String(localized: "1 weitere Person zeigen")
+                                : String(localized: "\(hiddenCount) weitere Personen zeigen")
                             FormActionLabel(verbatim: label, systemImage: "chevron.down")
                         }
                         .accessibilityIdentifier(AccessibilityID.Friends.showMore)
@@ -104,6 +123,12 @@ struct FriendsListPage: View {
             section("Noch offen", sections.open, model: model)
             section("Pausiert", sections.paused, model: model)
         }
+        .overlay {
+            if !search.isEmpty && sections.isEmpty { ContentUnavailableView.search(text: search) }
+        }
+        .adaptiveListSearch(text: $searchText, prompt: Text("Freunde durchsuchen"))
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
     }
 
     private struct SuggestionRefresh: Hashable {
