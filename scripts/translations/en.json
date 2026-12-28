@@ -2648,7 +2648,6 @@
   "Ausrichtung": "Alignment",
   "Die Notiz hat sich geändert. Die Tabelle wurde nicht übernommen.": "The note has changed. The table was not applied.",
   "Die erste Zeile ist die Kopfzeile. In der Notiz steht die Tabelle als Markdown-Text.": "The first row is the header row. In the note, the table is stored as Markdown text.",
-  "Diese Tabelle hat mehr als 8 Spalten. Bearbeite sie im Text.": "This table has more than 8 columns. Edit it in the text.",
   "Im Text bearbeiten": "Edit in text",
   "Kopfzeile, Spalte %lld": "Header row, column %lld",
   "Links": "Left",
@@ -5259,5 +5258,6 @@
   "Ein Ordner lässt sich nicht in sich selbst oder einen eigenen Unterordner bewegen.": "A folder can’t be moved into itself or one of its subfolders.",
   "Systemordner lassen sich nicht löschen oder bewegen und können keine Unterordner aufnehmen.": "System folders can’t be deleted or moved and can’t contain subfolders.",
   "Höchstens %lld Ordnerebenen": "Up to %lld folder levels",
-  "Oberste Ordnerebene": "Top level"
+  "Oberste Ordnerebene": "Top level",
+  "Diese Tabelle hat mehr als %lld Spalten. Bearbeite sie im Text.": "This table has more than %lld columns. Edit it in the text."
 }

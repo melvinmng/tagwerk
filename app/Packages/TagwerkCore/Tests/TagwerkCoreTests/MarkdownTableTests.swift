@@ -156,12 +156,12 @@ struct MarkdownTableTests {
 
     // MARK: Editing
 
-    @Test func insertColumn_stopsAtEight() {
+    @Test func insertColumn_stopsAtSixteen() {
         var table = MarkdownTable.empty
-        for _ in 0..<10 { table.insertColumn(at: 0) }
-        #expect(table.header.count == MarkdownTable.maximumColumns)
-        #expect(table.alignments.count == MarkdownTable.maximumColumns)
-        #expect(table.rows.allSatisfy { $0.count == MarkdownTable.maximumColumns })
+        for _ in 0..<16 { table.insertColumn(at: 0) }
+        #expect(table.header.count == 16)
+        #expect(table.alignments.count == 16)
+        #expect(table.rows.allSatisfy { $0.count == 16 })
     }
 
     @Test func insertColumn_atIndexKeepsOtherCells() {
