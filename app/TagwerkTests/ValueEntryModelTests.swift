@@ -62,6 +62,18 @@ struct ValueEntryModelTests {
         #expect(model.hint != nil)
     }
 
+    @Test(arguments: ["de_DE", "en_GB"])
+    func drinkAmounts_keepMilliliterPrecisionAndRespectBounds(localeIdentifier: String) {
+        let bounds = DrinkPresets.range
+        let range = Double(bounds.lowerBound)...Double(bounds.upperBound)
+        var model = ValueEntryModel(kind: .integer, range: range, step: 1, locale: Locale(identifier: localeIdentifier))
+        for (text, expected) in [("330", 330.0), ("375", 375.0), ("49", 50.0), ("2001", 2000.0)] {
+            model.begin(value: 250)
+            #expect(model.typed(text) == expected)
+            #expect(model.commit(current: expected, display: { "\(Int($0)) ml" }) == expected)
+        }
+    }
+
     @Test func update_changedRange_appliesToTypedValue() {
         var model = ValueEntryModel(kind: .integer, range: 1...52, step: 1, locale: german)
         model.begin(value: 2)
