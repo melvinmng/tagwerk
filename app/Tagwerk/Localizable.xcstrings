@@ -10879,6 +10879,16 @@
         }
       }
     },
+    "Beginn und Ende sind gleich. Wähle unterschiedliche Uhrzeiten, damit die Ruhezeit gilt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quiet hours are inactive because the start and end times match. Choose different times."
+          }
+        }
+      }
+    },
     "Beginn und Ende sind ungültig.": {
       "localizations": {
         "en": {
