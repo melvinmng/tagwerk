@@ -162,6 +162,8 @@ Unter **Einstellungen → Remote · Jira** meldest du dich mit deinem persönlic
 
 Unter **Remote-Kontakte** kannst du ein GitHub-Konto und ein oder mehrere Jira-Konten ausdrücklich derselben Person zuordnen. Bei nur einem verbundenen Dienst findest du die Funktion unter **GitHub-Kontakte** oder **Jira-Kontakte**. Ein gemeinsamer Anzeigename löst keine Zuordnung aus. Im Bereich **Warte auf** kannst du unabhängig von beiden Diensten eigene Vermerke und Nachfassdaten setzen. Bei einer offenen Abhängigkeit bleibt die Aufgabe manuell planbar. Tagwerk lässt sie beim automatischen Planen aus und zeigt sie am Nachfassdatum oben an.
 
+Halte unter **Aufgaben** ein GitHub-Issue oder einen Jira-Vorgang gedrückt. Über das Menü kannst du den Eintrag im jeweiligen Dienst öffnen oder mit **Link kopieren** seine Adresse übernehmen. Das geht auch bei schreibgeschützten Aufgaben. Zum Kopieren genügt der gespeicherte Link.
+
 ## iCloud-Synchronisation
 
 In einem Build mit CloudKit ist der Abgleich bei der ersten Nutzung und nach einem Update standardmäßig eingeschaltet. Hast du ihn auf diesem Gerät ausgeschaltet, bleibt er aus. Bei der Einrichtung oder unter **Einstellungen → Datensicherung → iCloud-Synchronisation** kannst du das jederzeit ändern. Tagwerk nutzt deinen auf dem Gerät angemeldeten Apple Account. Das erste Gerät speichert die Daten in dessen privater iCloud-Datenbank. Eine Neuinstallation mit demselben Account übernimmt einen vorhandenen Stand automatisch. Für einen Gerätewechsel prüfe vor dem Löschen der App den letzten erfolgreichen Abgleich und tippe bei Bedarf auf **Jetzt abgleichen**.
@@ -196,8 +198,15 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - **Freie Zeit:** Arbeitszeit des Wochentags (oder abweichend für einen Tag) minus Termine mit Puffer, Mittagspause und wiederkehrendem Aufwand. Heute zählt nur die Zeit ab jetzt.
 - **Zeitblöcke** sind Termine im Plan-Kalender „Tagwerk“ mit `tagwerk://task/…` im URL-Feld. Termine mit `#<Nummer>` eines Issues oder mit dem genauen Titel einer Erinnerung werden automatisch verknüpft.
 - **Termine** aller beschreibbaren Kalender lassen sich in Tagwerk anlegen, ändern und löschen. **Frei** markiert Termine nur in Tagwerk, sie belegen dann keine Zeit.
+- **Termin als Vorlage** – Öffne einen Termin und wähle **Als Vorlage verwenden**. Passe Datum und Uhrzeit an. Titel, Ort und Dauer sind vorbelegt. Erst beim Sichern entsteht ein neuer Einzeltermin. Die Teilnehmer und die Wiederholung des ursprünglichen Termins werden nicht übernommen.
 - **Gleiche Termine** in mehreren Kalendern fasst Tagwerk nur nach deiner Zustimmung zusammen. **Einstellungen → Planen → Kalender-Diagnose** zeigt je Kalender, welche Termine gelesen und gezeigt werden.
 - **Wichtige Deadlines:** P1-Aufgaben, GitHub-Epics (Label `epic`) und Termine aus Deadline-Kalendern.
+
+## Einkaufsliste, Notizen und Freunde
+
+- **Plugins → Einkaufsliste** – Wähle **Mehr → Offene Artikel teilen …**. Prüfe in der Vorschau die offenen Artikel mit Kategorien und Mengen in Listenreihenfolge. Erledigte Artikel, mehrzeilige Notizen und unklare Mengenangaben lässt Tagwerk aus. Über **Teilen** wählst du anschließend in iOS den Empfänger aus.
+- **Plugins → Notizen** – Halte eine normale Notiz oder ein Rezept gedrückt und wähle **Duplizieren**. Die Kopie öffnet sich im selben Ordner und hat eigene Anhänge. Gesperrte Notizen und Inhalte privater Ordner sind ausgeschlossen. Fehlt ein Anhang, legt Tagwerk keine unvollständige Kopie an.
+- **Plugins → Freunde** – Gib einen Namen in die Suche ein. Die Treffer bleiben nach Ampelfarbe gruppiert. Du findest auch pausierte Personen und alle unter **Jetzt melden** eingeklappten Einträge.
 
 ## Persönliche Experimente
 
