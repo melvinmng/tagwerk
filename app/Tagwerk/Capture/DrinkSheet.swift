@@ -1,7 +1,7 @@
 import SwiftUI
 import TagwerkCore
 
-/// Water of the day (mockup E4a): single entries, another amount, time.
+/// Water balance and own entries of the displayed day.
 struct DrinkSheet: View {
     let model: CaptureModel
     @Environment(\.dismiss) private var dismiss
@@ -15,22 +15,7 @@ struct DrinkSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    let total = model.intake.waterMilliliters + amount
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(IntakeFormat.liters(model.intake.waterMilliliters)) + \(amount) ml")
-                                .font(.subheadline).foregroundStyle(.secondaryText)
-                            Text("\(IntakeFormat.liters(total)) danach").font(.title2.bold()).monospacedDigit()
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        if !typeSize.isAccessibilitySize {
-                            Image(systemName: "drop.fill").font(.title2)
-                                .foregroundStyle(.tint).frame(width: 44, height: 44)
-                                .background(Color.blue.opacity(0.12), in: Circle()).accessibilityHidden(true)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                    .listRowBackground(Color.blue.opacity(0.09))
+                    balanceSummary
                     ValueStepper("Andere Menge", value: $amount, in: 50...2000, step: 50, unit: "ml") { "\($0) ml" }
                     DatePicker("Zeit", selection: $time, displayedComponents: .hourAndMinute)
                     Button {
@@ -67,7 +52,7 @@ struct DrinkSheet: View {
                             }
                         }
                     } header: {
-                        Text("Wasser · \(IntakeFormat.liters(model.intake.waterMilliliters))")
+                        Text("Eigene Einträge · \(IntakeFormat.liters(model.intake.waterMilliliters))")
                             .foregroundStyle(.secondaryText)
                     } footer: {
                         Text("Wische einen Eintrag nach links, um ihn zu löschen.").foregroundStyle(.secondaryText)
@@ -91,6 +76,47 @@ struct DrinkSheet: View {
         .presentationBackground(Color(.systemGroupedBackground))
     }
 
+    private var balanceSummary: some View {
+        let balance = DrinkBalance(figures: model.figures, adding: amount)
+        let current = IntakeFormat.liters(balance.currentMilliliters)
+        let goal = IntakeFormat.liters(balance.goalMilliliters)
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Bisher \(current) von \(goal)")
+                    .font(.subheadline).foregroundStyle(.secondaryText)
+                if let health = balance.countedHealthMilliliters {
+                    Text("Davon \(IntakeFormat.grouped(health)) ml aus Health")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                }
+                Text("\(IntakeFormat.liters(balance.projectedMilliliters)) danach")
+                    .font(.title2.bold())
+                Group {
+                    switch balance.goalStatus {
+                    case .remaining(let milliliters):
+                        Text("Noch \(IntakeFormat.grouped(milliliters)) ml bis zum Tagesziel")
+                    case .reached:
+                        Text("Trinkziel erreicht")
+                    case .exceeded:
+                        Text("Trinkziel übertroffen")
+                    }
+                }
+                .font(.subheadline).foregroundStyle(.secondaryText)
+            }
+            .monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "drop.fill").font(.title2)
+                    .foregroundStyle(.tint).frame(width: 44, height: 44)
+                    .background(Color.blue.opacity(0.12), in: Circle()).accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 4)
+        .listRowBackground(Color.blue.opacity(0.09))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityID.Capture.drinkBalance)
+    }
+
     /// The chosen clock time on the shown day.
     private func dateOnDay(_ time: Date) -> Date {
         let calendar = model.calendar
@@ -99,6 +125,32 @@ struct DrinkSheet: View {
         let minute = parts.minute ?? 0
         return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: model.day.startDate(in: calendar))
             ?? model.day.date(wallMinutes: hour * 60 + minute, calendar: calendar)
+    }
+}
+
+struct DrinkBalance {
+    enum GoalStatus: Equatable {
+        case remaining(Int)
+        case reached
+        case exceeded
+    }
+
+    let currentMilliliters: Int
+    let goalMilliliters: Int
+    let projectedMilliliters: Int
+    let countedHealthMilliliters: Int?
+
+    init(figures: DayFigures, adding milliliters: Int) {
+        currentMilliliters = figures.totals.waterMilliliters
+        goalMilliliters = figures.plan.waterMilliliters
+        projectedMilliliters = currentMilliliters + milliliters
+        let fromHealth = currentMilliliters - figures.totals.own.waterMilliliters
+        countedHealthMilliliters = fromHealth > 0 ? fromHealth : nil
+    }
+
+    var goalStatus: GoalStatus {
+        if projectedMilliliters < goalMilliliters { return .remaining(goalMilliliters - projectedMilliliters) }
+        return projectedMilliliters == goalMilliliters ? .reached : .exceeded
     }
 }
 
