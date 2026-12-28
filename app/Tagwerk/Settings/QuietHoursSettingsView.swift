@@ -34,7 +34,7 @@ struct QuietHoursSettingsView: View {
                     }
                     DatePicker("Ende", selection: $settings.quietEndMinutes.asTime(), displayedComponents: .hourAndMinute)
                     if Self.showsEmptyWindowHint(settings) {
-                        Text("Beginn und Ende sind gleich. Die Ruhezeiten sind dadurch unwirksam. Wähle unterschiedliche Uhrzeiten.")
+                        Text("Beginn und Ende sind gleich. Wähle unterschiedliche Uhrzeiten, damit die Ruhezeit gilt.")
                             .foregroundStyle(.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
