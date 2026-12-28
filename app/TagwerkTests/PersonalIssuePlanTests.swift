@@ -1,10 +1,52 @@
+import Foundation
 import GitHubKit
+import SwiftData
 import TagwerkCore
 import Testing
 @testable import Tagwerk
 
 @MainActor
 struct PersonalIssuePlanTests {
+    @Test func build18StoreKeepsTasksAndSettingsWhenAddingPersonalPlans() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "personal-plan-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "tagwerk.store")
+
+        func open(_ schema: Schema) throws -> ModelContainer {
+            let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+            return try ModelContainer(for: schema, configurations: configuration)
+        }
+
+        // Build 18 had the same persisted fields, but no personal issue plans.
+        do {
+            let schema = Schema(ModelContainerFactory.baseModelTypes + ModelContainerFactory.financeModelTypes
+                                + [TaskLoadRecord.self, AppliedDayPlanRecord.self, ExperimentRecord.self, ExperimentDayRecord.self])
+            let legacy = try open(schema)
+            let settings = AppSettings()
+            settings.workdayStartMinutes = 475
+            legacy.mainContext.insert(settings)
+            legacy.mainContext.insert(LocalTask(title: "Migration sample", createdAt: testNow()))
+            try legacy.mainContext.save()
+        }
+
+        let plan = try #require(PersonalIssuePlan(start: nil, due: PlanDay(year: 2027, month: 1, day: 1)))
+        do {
+            let upgraded = try open(ModelContainerFactory.schema)
+            let store = SwiftDataPersonalIssuePlans(container: upgraded)
+            #expect(try store.plans(viewerID: "viewer").isEmpty)
+            try store.set(plan, viewerID: "viewer", issueID: "issue")
+        }
+
+        let reopened = try open(ModelContainerFactory.schema)
+        let tasks = try reopened.mainContext.fetch(FetchDescriptor<LocalTask>())
+        let settings = try reopened.mainContext.fetch(FetchDescriptor<AppSettings>())
+        #expect(tasks.map(\.title) == ["Migration sample"])
+        #expect(settings.map(\.workdayStartMinutes) == [475])
+        let store = SwiftDataPersonalIssuePlans(container: reopened)
+        #expect(try store.plans(viewerID: "viewer") == ["issue": plan])
+    }
+
     @Test func metadataPersistsAcrossContextsAndDoesNotCrossAccounts() throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let store = SwiftDataPersonalIssuePlans(container: container)
