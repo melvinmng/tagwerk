@@ -32654,6 +32654,16 @@
         }
       }
     },
+    "Nach Namen suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search by name"
+          }
+        }
+      }
+    },
     "Nach dem Sprechen": {
       "localizations": {
         "en": {
