@@ -3487,6 +3487,7 @@
   "Die Karte wurde nicht verschoben.": "The card was not moved.",
   "Dieses Projekt hat kein Feld „Status“. Das Board zeigt offene und erledigte Issues.": "This project has no “Status” field. The board shows open and completed issues.",
   "Ein Repository hat keinen Status. Das Board zeigt offene und erledigte Issues.": "A repository has no status. The board shows open and completed issues.",
+  "Keine Karten gefunden.": "No cards found.",
   "Keine Karten in „%@“": "No cards in “%@”",
   "Keine Verbindung. Die Karte wurde nicht verschoben.": "No connection. The card was not moved.",
   "Keine Verbindung. Dieses Projekt wurde auf diesem Gerät noch nicht geladen.": "No connection. This project has not been loaded on this device yet.",
@@ -3500,6 +3501,7 @@
   "Schätzung %@": "Estimate %@",
   "Spalte %@": "Column %@",
   "Spalten und Felder wie in der Ansicht „%@“ auf GitHub.": "Columns and fields as in the view “%@” on GitHub.",
+  "Titel oder Issue-Nummer": "Title or issue number",
   "Verschieben geht erst wieder mit Verbindung.": "Moving works again once you are connected.",
   "Verschieben nach": "Move to",
   "Verschieben nicht möglich": "Could not move the card",
@@ -4486,7 +4488,7 @@
   "Nur Timer schließen": "Close timer only",
   "Text teilen": "Share text",
   "Alle anzeigen": "Show all",
-  "Keine passenden Quellen": "No matching sources",
+  "Keine Quellen gefunden.": "No sources found.",
   "Quellen suchen": "Search sources",
   "Wiederholung und Teilnehmende …": "Repeat and invitees…",
   "Fristen an anderen Tagen": "Deadlines on other days",
@@ -5276,7 +5278,5 @@
   "%@ · %@ als Summe der Einträge. Dazu die Anzahl der Tage mit Einträgen, mit Schätzwerten und ohne Angaben.": "%@ · Total logged for %@, plus the number of days with entries, estimates and missing data.",
   "%@ · %@ pro Tag mit Datum. Schätzwerte und fehlende Angaben sind gekennzeichnet.": "%@ · Daily values for %@ with dates. Estimates and missing data are marked.",
   "%@ · Bis zu %lld Mahlzeiten mit dem höchsten Wert für %@. Nur Datum, Mahlzeitentyp, Wert und Schätzhinweis.": "%@ · Up to %lld meals ranked by %@. Only the date, meal type, value and whether it is estimated.",
-  "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate.",
-  "Keine passenden Karten": "No matching cards",
-  "Titel oder Issue-Nummer": "Title or issue number"
+  "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate."
 }

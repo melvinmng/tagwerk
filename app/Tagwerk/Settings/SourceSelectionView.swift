@@ -46,7 +46,7 @@ struct SourceSelectionView: View {
                 }
             }
             if rows.isSearching && rows.selectable.isEmpty && rows.fixed.isEmpty {
-                Text("Keine passenden Quellen").foregroundStyle(.secondaryText)
+                Text("Keine Quellen gefunden.").foregroundStyle(.secondaryText)
             }
             ForEach(rows.selectable) { item in
                 FormSelectionRow(title: Text(item.title), color: Color(hex: item.colorHex) ?? .accentColor,

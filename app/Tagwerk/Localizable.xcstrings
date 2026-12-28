@@ -28356,6 +28356,16 @@
         }
       }
     },
+    "Keine Karten gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cards found."
+          }
+        }
+      }
+    },
     "Keine Karten in „%@“": {
       "localizations": {
         "en": {
@@ -28472,6 +28482,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No projects in this source."
+          }
+        }
+      }
+    },
+    "Keine Quellen gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sources found."
           }
         }
       }
@@ -28852,26 +28872,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No suitable alternative in this proposal."
-          }
-        }
-      }
-    },
-    "Keine passenden Karten": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No matching cards"
-          }
-        }
-      }
-    },
-    "Keine passenden Quellen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No matching sources"
           }
         }
       }

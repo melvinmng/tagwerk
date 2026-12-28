@@ -149,7 +149,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         XCTAssertTrue(count(of: ready).contains("2"))
 
         replaceText(of: search, with: "319")
-        XCTAssertTrue(app.staticTexts["Keine passenden Karten"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine Karten gefunden."].waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(card("Strichcode-Scan").exists)
 
         search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))

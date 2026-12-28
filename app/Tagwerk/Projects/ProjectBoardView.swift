@@ -165,7 +165,7 @@ struct ProjectBoardView: View {
         let results = ProjectBoardCardResults(column: column, query: query, closedLimit: shown)
         if results.isFiltering && results.cards.isEmpty {
             Section {
-                Text("Keine passenden Karten").font(.headline)
+                Text("Keine Karten gefunden.").font(.headline)
             }
         } else if column.count == 0 {
             Section {

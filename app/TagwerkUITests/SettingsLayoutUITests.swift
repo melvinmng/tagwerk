@@ -52,7 +52,7 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
         field.tap()
         field.typeText("freigabe\n")
-        let empty = app.staticTexts["Keine passenden Quellen"].firstMatch
+        let empty = app.staticTexts["Keine Quellen gefunden."].firstMatch
         scrollTo(empty)
         XCTAssertEqual(summary.label, initialCount)
 
