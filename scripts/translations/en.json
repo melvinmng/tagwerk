@@ -564,6 +564,10 @@
   "Fällig am": "Due on",
   "Fällig in diesem Zeitraum": "Due in this period",
   "Fälligkeit verschieben": "Move due date",
+  "Fälligkeit verschieben · %lld Aufgaben": {
+    "one": "Move due date · %lld task",
+    "other": "Move due date · %lld tasks"
+  },
   "Fälligkeit · ändert %@": "Due date · changes %@",
   "Fälligkeit · ändert die Quelle": "Due date · changes the source",
   "Fälligkeit: %@ → %@": "Due date: %1$@ → %2$@",
