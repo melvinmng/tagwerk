@@ -167,7 +167,10 @@ struct RecipeSourceTests {
         _ = try #require(store.create(text: "Suchwort Traum", kind: .dream))
         _ = try #require(store.create(text: "Suchwort Bibel", kind: .bibleStudy, folderID: recipes.id))
         _ = try #require(store.create(text: "Suchwort Abend", kind: .evening))
-        let privateSubfolder = try store.createFolder(name: "Privat", parentID: store.ensureJournalFolder().id)
+        // A restored hierarchy can include children below system folders, which the UI cannot create.
+        let privateSubfolder = NoteFolderRecord(name: "Privat", parentID: store.ensureJournalFolder().id)
+        container.mainContext.insert(privateSubfolder)
+        try container.mainContext.save()
         _ = try #require(store.create(text: "Suchwort Unterordner", folderID: privateSubfolder.id))
 
         let recipesFound = RecipeNoteSource.matching(RecipeNoteSource.recipeNotes(in: store), titleQuery: "Suchwort")
