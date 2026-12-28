@@ -131,6 +131,9 @@ final class PlanningModel {
     private(set) var nowAlignmentToken = 0
     /// Bumped whenever the model finishes a reload or rejects a write, clearing pending grid commits.
     private(set) var pendingClearToken = 0
+    @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    @ObservationIgnored private var reloadPending = false
+    @ObservationIgnored private var remindersInvalidated = false
     /// Bumped when a day is opened by a jump (date picker, month, "Zeigen"), never by paging.
     private(set) var dayOpeningToken = 0
     /// The day a jump opened, until its day view took it over to scroll to the first entry (`openingHandled()`).
@@ -338,11 +341,42 @@ final class PlanningModel {
     /// list is left out, because its entries are not tasks.
     private func planningReminders() async -> [ReminderRecord] {
         guard reminderStore.accessState == .fullAccess else { return [] }
+        let records = await reminderStore.openReminders(in: nil)
+        guard reminderStore.accessState == .fullAccess else { return [] }
         let shoppingListID = settings.shoppingListID
-        return await reminderStore.openReminders(in: nil).filter { $0.listID != shoppingListID }
+        return records.filter { $0.listID != shoppingListID }
     }
 
-    func reload() async {
+    /// Share the asynchronous reminder read across callers. Page, tasks, waiting marks and
+    /// calendar events are sampled afterwards, so changes during that read are included.
+    func reload(remindersChanged: Bool = false) async {
+        if let running = reloadTask {
+            reloadPending = true
+            if remindersChanged { remindersInvalidated = true }
+            await running.value
+            return
+        }
+        let task = Task { @MainActor in
+            defer { reloadTask = nil }
+            repeat {
+                remindersInvalidated = false
+                let before = taskList.items
+                let records = await planningReminders()
+                if remindersInvalidated { continue }
+                if reloadPending, before.filter({ $0.id.source == .reminders }) != taskList.items.filter({ $0.id.source == .reminders }) {
+                    continue
+                }
+                // Requests during the final evening calculation need one more pass.
+                reloadPending = false
+                await applyReload(reminders: records)
+            } while reloadPending
+            scheduleBackgroundLoads()
+        }
+        reloadTask = task
+        await task.value
+    }
+
+    private func applyReload(reminders: [ReminderRecord]) async {
         let range = self.range
         let open = taskList.items.filter { !$0.isCompleted }
         // The places of "today" read the active view: resting tasks (waiting marks) are left out there. Everything that must keep
@@ -352,10 +386,7 @@ final class PlanningModel {
         // The undo state of the day planner ends with its day. Housekeeping only; it plans nothing.
         appliedPlans.prune(before: today)
 
-        let series = await recurringSeries(open: open)
-        // A page change while the reminders were read: the reload of the new range shows the new page. Everything from
-        // here on writes the shown state without another suspension, so a stale run must not get this far.
-        guard self.range == range else { return }
+        let series = recurringSeries(open: open, reminders: reminders)
         let recurringIDs = Set(series.map(\.id))
         refreshEventReminderLists()
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
@@ -429,7 +460,6 @@ final class PlanningModel {
         }, calendar: calendar)
         updateWaiting(recurringIDs: recurringIDs, allAssignments: allAssignments)
         await updateEvening(open: active, allAssignments: allAssignments, recurringIDs: recurringIDs, series: series)
-        scheduleBackgroundLoads()
     }
 
     /// Derives `followUps`, `dormantCount` and `nextFollowUpDay` from the waiting marks; the clock decides what is due.
@@ -2396,7 +2426,10 @@ final class PlanningModel {
     /// tasks of other sources with a repetition (local tasks). A reminder counts once even when the task list
     /// carries its rule too.
     private func recurringSeries(open: [TaskItem]) async -> [RecurringSeries] {
-        let reminders = await planningReminders()
+        recurringSeries(open: open, reminders: await planningReminders())
+    }
+
+    private func recurringSeries(open: [TaskItem], reminders: [ReminderRecord]) -> [RecurringSeries] {
         let fromReminders = reminders.compactMap { record in
             record.recurrence.map { RecurringSeries(id: TaskID(source: .reminders, rawValue: record.id), title: record.title, recurrence: $0) }
         }

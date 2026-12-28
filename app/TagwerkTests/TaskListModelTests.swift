@@ -330,6 +330,17 @@ struct TaskListModelTests {
         #expect(Set(model.items.map(\.title)) == ["Fahrrad", "#1"])
     }
 
+    @Test func registeringGitHubAfterLaunchDoesNotReloadTheOtherSources() async {
+        let model = makeModel()
+        await model.reload()
+        let github = FakeTaskProvider(source: .github, tasks: [makeTask("#1", source: .github)])
+        await model.register(github, reloadOnlySource: true)
+        #expect(local.openTasksCalls == 1)
+        #expect(reminders.openTasksCalls == 1)
+        #expect(github.openTasksCalls == 1)
+        #expect(Set(model.items.map(\.title)) == ["Einkaufen", "Fahrrad", "#1"])
+    }
+
     @Test func reload_onlyReminders_leavesOtherSourcesUntouched() async {
         let model = makeModel()
         await model.reload()

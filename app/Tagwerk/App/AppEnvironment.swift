@@ -792,7 +792,7 @@ final class AppEnvironment {
             prepare: { [weak self] in
                 // Rejoin a weekly alarm after a skipped or changed day even if no tab was opened.
                 if !UITestMode.isActive { await WakeStore.shared.restoreSeries() }
-                return await self?.registerGitHubIfSignedIn() ?? false  // a registration loads all sources
+                return await self?.registerGitHubIfSignedIn(reloadOnlySource: false) ?? false
             },
             reload: { [weak self] in await self?.taskList.reload() },
             reschedule: { [weak self] in
@@ -807,19 +807,20 @@ final class AppEnvironment {
     /// Loads every source once, registering GitHub first when signed in; for work that runs without the app's first
     /// screen, like a Focus filter. Does not read the GitHub catalog.
     func loadTasksInBackground() async {
-        if await !registerGitHubIfSignedIn() { await taskList.reload() }
+        if await !registerGitHubIfSignedIn(reloadOnlySource: false) { await taskList.reload() }
     }
 
     /// Adds GitHub to the task list when credentials exist.
     func activateGitHubIfSignedIn() async {
-        guard await registerGitHubIfSignedIn() else { return }
-        // Refresh repositories and project links at every start, so creating an issue needs no wait.
-        _ = await gitHub.catalog(maxAge: 0)
+        guard await registerGitHubIfSignedIn(reloadOnlySource: true) else { return }
+        // Warm the catalog for issue creation, reusing a recent load from the task source.
+        _ = await gitHub.catalog(maxAge: Self.catalogMaxAge)
     }
 
     /// Registers GitHub once, also when start, foreground and background refresh ask at the same time.
-    /// Returns `true` only to the caller whose registration loaded the sources.
-    private func registerGitHubIfSignedIn() async -> Bool {
+    /// The foreground has already loaded the other providers. A cold background launch still needs them.
+    /// Returns `true` only to the caller whose registration performed the requested load.
+    private func registerGitHubIfSignedIn(reloadOnlySource: Bool) async -> Bool {
         if let running = gitHubRegistration {
             await running.value
             return false
@@ -827,7 +828,7 @@ final class AppEnvironment {
         guard taskList.provider(for: .github) == nil else { return false }
         let registration = Task { @MainActor [weak self] in
             guard let self, await gitHubTokens.isSignedIn, taskList.provider(for: .github) == nil else { return }
-            await taskList.register(gitHub)
+            await taskList.register(gitHub, reloadOnlySource: reloadOnlySource)
         }
         gitHubRegistration = registration
         await registration.value
@@ -1400,7 +1401,7 @@ final class AppEnvironment {
                 self?.isHandlingStoreChange = true
                 // EventKit changes concern Reminders only; GitHub and local tasks stay as they are.
                 await self?.taskList.reload(only: [.reminders])
-                await self?.planning.reload()
+                await self?.planning.reload(remindersChanged: true)
                 // The open search fetches its events again.
                 self?.activeSearch?.eventStoreChanged()
                 // The shopping list follows here, because the stream has room for one consumer only.

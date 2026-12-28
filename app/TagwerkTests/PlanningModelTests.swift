@@ -110,6 +110,49 @@ struct PlanningModelTests {
         #expect(model.plannedInfo(for: issue.id).blocks.count == 3)
     }
 
+    @Test func overlappingReloadsShareOneReadAndPublishTheLatestPageAndTasks() async {
+        accessStore.accessState = .fullAccess
+        let model = await model()
+        let reads = accessStore.reminderReads
+        let token = model.pendingClearToken
+        let gate = Gate()
+        accessStore.reminderGate = gate
+        let first = Task { await model.reload() }
+        await gate.waitUntilEntered()
+        first.cancel()
+        model.anchor = today.adding(days: 1, calendar: calendar)
+        local.tasks.append(makeTask("Neu", source: .local))
+        await taskList.reload(only: [.local])
+        Task { @MainActor in gate.open() }
+        await model.reload()
+        await first.value
+        #expect(accessStore.reminderReads == reads + 1)
+        #expect(model.pendingClearToken == token + 1)
+        #expect(model.days.map(\.day) == [model.anchor])
+        #expect(model.unplanned.contains { $0.id == id("Neu") })
+        await model.reload()
+        #expect(accessStore.reminderReads == reads + 2)
+    }
+
+    @Test func changedReminderStoreInvalidatesAnInFlightReadBeforePublishing() async throws {
+        let task = try await addDailyReminder(effort: 45)
+        let model = await model()
+        #expect(model.recurringTaskIDs.contains(task.id))
+        let reads = accessStore.reminderReads
+        let token = model.pendingClearToken
+        let gate = Gate()
+        accessStore.reminderGate = gate
+        let first = Task { await model.reload() }
+        await gate.waitUntilEntered()
+        accessStore.openRecords = []
+        Task { @MainActor in gate.open() }
+        await model.reload(remindersChanged: true)
+        await first.value
+        #expect(accessStore.reminderReads == reads + 2)
+        #expect(model.pendingClearToken == token + 1)
+        #expect(!model.recurringTaskIDs.contains(task.id))
+    }
+
     @Test func reload_week_hasSevenDaysMondayFirst() async {
         let model = await model()
         model.scope = .week
