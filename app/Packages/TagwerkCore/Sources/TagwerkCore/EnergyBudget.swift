@@ -50,7 +50,6 @@ extension ActiveEnergy {
     /// not added again; the others are the gap filler. Without a Health sum nothing contains the own workouts, so all of them
     /// count.
     public static func make(healthKcal: Double?, ownWorkouts: [OwnWorkoutEnergy]) -> ActiveEnergy {
-        let healthKcal = healthKcal.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         let missingInHealth = ownWorkouts.filter { healthKcal == nil || !$0.energyInHealth }
         let ownKilocalories = missingInHealth.compactMap(\.kilocalories).filter { WorkoutEnergy.roundedKilocalories($0) != nil }
         return ActiveEnergy(healthKcal: healthKcal, unsyncedOwnKcal: ownKilocalories.reduce(0, +))
@@ -91,7 +90,7 @@ public struct EnergyBudget: Sendable, Hashable {
         let maximumBudget = Int(Double(Int.max).nextDown.rounded(.down)) - 10
         let maximumCredit = max(0, maximumBudget - max(0, plan.kcal)) / 10 * 10
         let share = percent == 0 ? 0 : Double(percent) / 100 * active.total
-        let credited = min(roundedToTens(share) ?? maximumCredit, maximumCredit)
+        let credited = share.isNaN ? 0 : min(roundedToTens(share) ?? maximumCredit, maximumCredit)
         let macros = scaledMacros(carbs: plan.carbsGrams, fat: plan.fatGrams, credited: credited)
         return EnergyBudget(base: plan.kcal, active: active, creditPercent: percent, credited: credited,
                             budget: plan.kcal + credited, eatenKcal: eatenKcal, isEstimated: eatenIsEstimated,

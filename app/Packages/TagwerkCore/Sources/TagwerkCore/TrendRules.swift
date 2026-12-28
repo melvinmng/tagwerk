@@ -174,7 +174,7 @@ public enum TrendText {
         let total = buckets.reduce(0.0) { $0 + ($1.eatenKcal ?? 0) * Double($1.daysWithEntries) }
         let budget = buckets.reduce(0.0) { $0 + ($1.budgetKcal ?? 0) * Double($1.daysWithEntries) }
         let mean = IntakeFormat.grouped(Int((total / Double(max(1, days))).rounded()), locale: locale)
-        let budgetText = IntakeFormat.kcalNumber(budget / Double(max(1, days)), estimated: false, locale: locale)
+        let budgetText = IntakeFormat.grouped(Int((budget / Double(max(1, days))).rounded()), locale: locale)
         return String(localized: "Tagesmittel etwa \(mean) Kilokalorien, Budget \(budgetText). Einträge an \(days) Tagen.", bundle: .module)
     }
 
