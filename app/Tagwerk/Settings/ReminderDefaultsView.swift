@@ -2,8 +2,8 @@ import SwiftUI
 import TagwerkCore
 
 /// "Standard-Erinnerungen" (plan P4, ER7b): when Tagwerk reminds by default. The page is the overview with one row per kind
-/// (calendar events, time blocks, Apple reminders, GitHub issues, local tasks, deadlines) and the short form of its list with a time
-/// of day; a kind opens a page with its two lists, each opening the selection page. Time blocks have only one list and open the
+/// (calendar events, time blocks, Apple reminders, GitHub issues, local tasks, deadlines) and the short forms of its lists;
+/// a kind opens a page with its two lists, each opening the selection page. Time blocks have only one list and open the
 /// selection page directly. Opening the pages writes nothing; only a change is stored.
 struct ReminderDefaultsView: View {
     @Environment(AppEnvironment.self) private var environment
@@ -24,9 +24,25 @@ struct ReminderDefaultsView: View {
                                 ReminderDefaultsKindPage(model: model, kind: kind)
                             }
                         } label: {
-                            LabeledContent(ReminderDefaultsModel.kindTitle(kind)) {
-                                Text(verbatim: model.rowSummary(for: .init(kind: kind, isAllDay: false)))
-                                    .foregroundStyle(.secondaryText)
+                            if kind == .timeBlock {
+                                LabeledContent(ReminderDefaultsModel.kindTitle(kind)) {
+                                    Text(verbatim: model.rowSummary(for: .init(kind: kind, isAllDay: false)))
+                                        .foregroundStyle(.secondaryText)
+                                }
+                            } else {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(verbatim: ReminderDefaultsModel.kindTitle(kind))
+                                    ForEach(ReminderDefaultsModel.slots.filter { $0.kind == kind }) { slot in
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            Text(verbatim: ReminderDefaultsModel.slotTitle(slot))
+                                            Text(verbatim: model.rowSummary(for: slot))
+                                        }
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondaryText)
+                                    }
+                                }
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityElement(children: .combine)
                             }
                         }
                     }

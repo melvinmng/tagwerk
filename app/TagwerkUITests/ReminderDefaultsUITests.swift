@@ -80,6 +80,37 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         XCTAssertTrue(timeBlocksRow().label.contains("Zum Beginn"), "The overview does not show the choice")
     }
 
+    func testOverviewShowsBothEventDefaultsAfterEditing() {
+        openReminderDefaults()
+        let eventRow = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kalendertermine")).firstMatch
+        XCTAssertTrue(eventRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(eventRow.label.contains("Mit Uhrzeit"))
+        XCTAssertTrue(eventRow.label.contains("Ganztägig"))
+        eventRow.tap()
+
+        onScreen(label: "Mit Uhrzeit.*", matching: true).tap()
+        let atStart = app.buttons["Zum Beginn"].firstMatch
+        XCTAssertTrue(atStart.waitForExistence(timeout: Self.timeout))
+        atStart.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        onScreen(label: "Ganztägig.*", matching: true).tap()
+        let sameDay = app.buttons["Am Tag selbst"].firstMatch
+        XCTAssertTrue(sameDay.waitForExistence(timeout: Self.timeout))
+        sameDay.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+
+        XCTAssertTrue(eventRow.waitForExistence(timeout: Self.timeout))
+        let label = eventRow.label
+        XCTAssertTrue(label.contains("Mit Uhrzeit"), label)
+        XCTAssertTrue(label.contains("Zum Beginn"), label)
+        XCTAssertTrue(label.contains("Ganztägig"), label)
+        XCTAssertTrue(label.contains("Am Tag selbst"), label)
+        let taskRow = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lokale Aufgaben")).firstMatch
+        scrollTo(taskRow)
+        XCTAssertTrue(taskRow.label.contains("Ohne Uhrzeit"), taskRow.label)
+    }
+
     /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen" › "Sichern", then "Planen" (see `PlanUITests`, from which this
     /// is taken: the row lies at the edge of the tab bar, so the tap is retried when the editor did not open).
     private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {
