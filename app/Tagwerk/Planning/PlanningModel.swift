@@ -754,9 +754,15 @@ final class PlanningModel {
         if hiddenSince == nil { hiddenSince = time }
     }
 
-    /// The plan tab is back; after a longer absence the day view of today aligns to "now" again.
+    /// Follow today across midnight, even on a short absence. Keep any other day
+    /// the reader selected, including an explicit jump while the tab was hidden.
     func planBecameVisible(at time: Date) {
         defer { hiddenSince = nil }
+        if scope == .day, let hiddenSince, pendingOpeningDay == nil,
+           anchor == PlanDay(date: hiddenSince, calendar: calendar), anchor != today {
+            showToday()
+            return
+        }
         guard anchor == today, NowMarker.realignsOnReturn(hiddenSince: hiddenSince, now: time) else { return }
         nowAlignmentToken += 1
     }
@@ -1185,7 +1191,21 @@ final class PlanningModel {
         event.isEditable && !event.isInvitation && !event.isAllDay
     }
 
-    func moveAcrossDays(_ event: CalendarEvent, days: Int, minutes: Int, span: EventSpan, undo: UndoCenter? = nil) async {
+    /// EventKit can refresh the modification date after a drop. Only adopt that version if
+    /// the entire appointment still matches. Merged calendar IDs belong to the day view.
+    /// A single occurrence cannot tell us whether the rest of a series has changed.
+    private func moveSource(_ displayed: CalendarEvent) -> CalendarEvent {
+        guard !displayed.isRecurring, let current = calendarStore.event(id: displayed.id),
+              current.version != displayed.version else { return displayed }
+        var comparison = displayed
+        comparison.version = current.version
+        comparison.mergedCalendarIDs = current.mergedCalendarIDs
+        return comparison == current ? current : displayed
+    }
+
+    /// Shift the original event, including any part outside the visible day. A vertical
+    /// move keeps the scroll position. Only moving to another day opens a new page.
+    func moveEvent(_ event: CalendarEvent, days: Int, minutes: Int, span: EventSpan, undo: UndoCenter? = nil) async {
         guard canDrag(event),
               let shifted = calendar.date(byAdding: .day, value: days, to: event.start)
         else { return }
@@ -1193,19 +1213,24 @@ final class PlanningModel {
         // The finger moved along the destination's time axis, including its daylight-saving transition.
         draft.moveStart(to: shifted.addingTimeInterval(TimeInterval(minutes * 60)))
         do {
-            let updated = try calendarStore.updateEvent(id: event.id, with: draft, span: span, expectedVersion: event.version)
-            // A drop keeps the visible slot. A date jump would scroll to the first event or to "now".
-            scope = .day
-            titlePreviewStep = nil
-            pendingOpeningDay = nil
-            anchor = PlanDay(date: updated.start, calendar: calendar)
+            let source = moveSource(event)
+            let updated = try calendarStore.updateEvent(id: event.id, with: draft, span: span, expectedVersion: source.version)
+            if days != 0 {
+                // A drop keeps the visible slot. A date jump would scroll to the first event or to "now".
+                scope = .day
+                titlePreviewStep = nil
+                pendingOpeningDay = nil
+                anchor = anchor.adding(days: days, calendar: calendar)
+            }
             await reload()
+            guard days != 0 else { return }
             if let undo, !event.isRecurring {
                 var notice = UndoCenter.Notice(title: event.title) { [weak self] in
                     guard let self else { return }
                     Task {
                         do {
-                            let restored = try await self.updateEventReportingErrors(updated, with: EventDraft(event), span: .thisEvent)
+                            let source = self.moveSource(updated)
+                            let restored = try await self.updateEventReportingErrors(source, with: EventDraft(event), span: .thisEvent)
                             self.showDay(of: restored)
                         } catch {
                             self.lastError = TaskListModel.message(for: error)

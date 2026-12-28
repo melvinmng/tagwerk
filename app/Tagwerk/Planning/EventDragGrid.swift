@@ -37,8 +37,9 @@ struct EventDragGrid: View {
         .clipped()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: drag.offset)
         .allowsHitTesting(false)
-        .task(id: drag.scrollDirection) {
-            guard drag.scrollDirection != 0 else { return }
+        .sensoryFeedback(.selection, trigger: drag.offset)
+        .task(id: drag.page == nil ? 0 : drag.scrollDirection) {
+            guard drag.page != nil, drag.scrollDirection != 0 else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(16))
                 guard !Task.isCancelled, drag.scroll(by: TaskGripDrag.edgeScrollStep / 2) else { return }
@@ -52,7 +53,8 @@ struct EventDragGrid: View {
         entries.append(drag.displayEntry)
         let canvas = TimelineCanvas(model: drag.model, plan: plan, entries: entries, selectingIDs: nil, taskPreview: nil,
                                     onTap: { _ in }, onToggleSelection: { _ in }, onCommit: { _ in },
-                                    isDragging: .constant(false), eventDrag: .constant(nil), destination: drag)
+                                    isDragging: .constant(false), eventDrag: .constant(nil), canvasFrame: .constant(.zero),
+                                    destination: drag)
         return canvas
             .environment(\.dayPageExtras, page.extras)
             .environment(\.isPagePreview, true)

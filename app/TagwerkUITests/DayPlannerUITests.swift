@@ -232,15 +232,17 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         let title = "Code-Review PR 412"
         let entry = block(title)
         let hour = app.staticTexts["18:00"].firstMatch
-        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        let panel = app.buttons["planning.day.untimed"].firstMatch
+        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
         let bottom = panel.exists ? panel.frame.minY : app.tabBars.firstMatch.frame.minY
-        for _ in 0..<12 {
-            if hour.exists, hour.frame.midY + 32 < bottom - 8, hour.isHittable { break }
-            dragPage(towardsTop: false, inUpperHalf: true)
-        }
-        waitUntilScreenIsStable()
+        guard entry.exists, hour.exists else { return XCTFail("Missing review block or 18:00 line") }
+        // A flick can coast past the review while the 18:00 line is already hittable.
+        // Centre both ends of the gesture between the fixed controls and the task panel.
+        let distance = hour.frame.midY + 32 - entry.frame.minY
+        let entryTop = (top + bottom - distance) / 2
+        dragPage(toPlace: entry, atTopBelowNavigationBar: entryTop - app.navigationBars.firstMatch.frame.maxY)
         guard hour.exists, hour.isHittable, hour.frame.midY + 32 < bottom - 8,
-              entry.exists, entry.isHittable, entry.frame.minY > app.buttons["Nächster Tag"].firstMatch.frame.maxY else {
+              entry.exists, entry.isHittable, entry.frame.minY > top else {
             return XCTFail("The review block and the 18:30 drop point must both be visible")
         }
         let hourLine = hour.frame.midY
@@ -251,6 +253,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         waitUntilScreenIsStable()
 
         XCTAssertNotEqual(block(title).label, before, "The block did not move")
+        XCTAssertTrue(block(title).label.contains("18:00–19:00"), "The review did not land at the drop point")
         XCTAssertFalse(element(AccessibilityID.DayPlanner.preview).exists, "A moved block planned the day again")
         eventually("The line does not say that a block was changed by hand") {
             self.element(AccessibilityID.DayPlanner.changedByHand).exists

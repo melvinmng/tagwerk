@@ -190,6 +190,31 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(element.exists && element.isHittable, "\(element) is not reachable by scrolling", file: file, line: line)
     }
 
+    /// The day switch belongs to the pinned controls. It must work at the
+    /// opening offset without scrolling past every earlier hour of the day.
+    func showDayListFromControls(file: StaticString = #filePath, line: UInt = #line) {
+        let list = app.buttons["Als Liste zeigen"].firstMatch
+        let grid = app.buttons["Als Stundenraster zeigen"].firstMatch
+        let next = app.buttons["Nächster Tag"].firstMatch
+        // At AX5 a scrolled row behind the pinned controls can win the accessibility
+        // hit test. Check the visible button's position and the result of a real tap.
+        func isPinned(_ button: XCUIElement) -> Bool {
+            guard button.exists, next.exists else { return false }
+            let frame = button.frame
+            return !frame.isEmpty && app.frame.contains(frame) && abs(frame.midY - next.frame.midY) < 2
+        }
+        if !grid.exists {
+            eventually("The day list switch is not next to the day arrows", file: file, line: line) {
+                isPinned(list)
+            }
+            list.tap()
+        }
+        let panel = app.buttons["planning.day.untimed"].firstMatch
+        eventually("The day did not switch to the list", file: file, line: line) {
+            isPinned(grid) && !list.exists && !panel.exists
+        }
+    }
+
     /// Waits until the caption of the shown day ("Heute", "Morgen") can be hit; the captions of the neighbouring days are not hittable.
     func waitForDayCaption(_ caption: String, file: StaticString = #filePath, line: UInt = #line) {
         let captions = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", caption))
@@ -419,6 +444,18 @@ class UITestCase: XCTestCase {
 // MARK: Screens shared by several tests
 
 extension UITestCase {
+    /// EventKit can present an empty sheet before its date and time controls load.
+    /// The controls took over 13 seconds on CI. Wait for the actual time button.
+    @discardableResult
+    func systemEventTimeButton(in row: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let controls = app.buttons.matching(identifier: row)
+        let time = controls.element(boundBy: 1)
+        XCTAssertTrue(time.waitForExistence(timeout: 30), "EventKit did not load \(row)", file: file, line: line)
+        XCTAssertTrue(controls.element(boundBy: 0).isHittable, file: file, line: line)
+        XCTAssertTrue(time.isHittable, file: file, line: line)
+        return time
+    }
+
     /// The button with a label that starts with `prefix` and can be hit now; the page of "Erfassen" scrolls until it is there:
     /// up while the row is below the screen, then down when a drag moved it past the top (a row above the screen may not be in the
     /// tree any more, so scrolling in one direction only would never find the row again). The drags have a fixed length and no

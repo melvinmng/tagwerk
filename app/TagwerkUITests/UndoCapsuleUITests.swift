@@ -40,40 +40,14 @@ final class UndoCapsuleUITests: UITestCase {
         eventually(message, file: file, line: line) { self.hittableRow(title) != nil }
     }
 
-    /// The plan of tomorrow as a list (the grid hides tasks without a time). The toggle is waited for, because it is not hittable while
-    /// the page is still moving to the next day.
-    ///
-    /// The toggle is tapped only once its whole frame lies between the bars: `isHittable` is already true when a sliver of the button
-    /// shows, and the tap then goes to its middle, which the navigation bar covers (see `isClearOfBars`). In CI runs 48941402178,
-    /// 48949330838 and 48970944589 (2 of 8) the tap had no effect, the page stayed a grid ("Als Liste zeigen" in the tree of the failure),
-    /// and the test dragged the grid eight times for a row that only the list shows ("The planned task is not on tomorrow's page");
-    /// in run 48977341999 four taps in a row on the same spot did nothing, with no drag in between. The tap is repeated until the button
-    /// has turned into "Als Stundenraster zeigen".
+    /// The plan of tomorrow as a list. A time-free task is only visible here.
     private func showTomorrowInThePlan() {
         tab("Planen")
         if !app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] 'Morgen'")).allElementsBoundByIndex.contains(where: \.isHittable) {
             tapButton("Nächster Tag")
         }
         waitForDayCaption("Morgen")
-        // The grid starts scrolled to the current time, which can leave the toggle above the screen: scroll back to it.
-        let toggle = app.buttons["Als Liste zeigen"].firstMatch
-        let listShown = app.buttons["Als Stundenraster zeigen"].firstMatch
-        guard toggle.waitForExistence(timeout: 5) else { return }
-        for attempt in 1...4 {
-            _ = try? Self.unstableElements(of: app, timeout: 4)
-            var drags = 0
-            while !isClearOfBars(toggle), !listShown.exists, drags < 8 {
-                dragPage(towardsTop: toggle.exists ? toggle.frame.midY < app.frame.midY : true, inUpperHalf: true)
-                drags += 1
-            }
-            if isClearOfBars(toggle) { toggle.tap() }
-            // The list counts once it has stayed: the page must not fall back to the grid when it has finished arriving.
-            if listShown.waitForExistence(timeout: 3) {
-                _ = try? Self.unstableElements(of: app, timeout: 4)
-                if listShown.exists { return }
-            }
-            print("The day did not switch to the list after tap \(attempt) of 4, trying again")
-        }
+        showDayListFromControls()
     }
 
     /// Drags the open menu of a plan row up by itself. The menu opens above or below the row, wherever there is room, and is cut off

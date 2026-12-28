@@ -56,6 +56,37 @@ struct WakeScheduleTests {
         return WakeStore(file: file, system: system, clock: { now })
     }
 
+    @Test func editedAlarmBecomesActiveOnlyAfterSuccessfulRegistration() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = open()
+        let original = WakePlan(enabled: false, time: 420, date: start)
+        #expect(await store.save(original))
+        #expect(system.live.isEmpty && system.accessRequests == 0)
+        var draft = original
+        draft.options.steps = [WakeStep(kind: .math)]
+        let edited = draft.activatingEdits(since: original, now: start)
+        system.authorized = false
+        #expect(await store.save(edited) == false)
+        #expect(store.plans == [original])
+        #expect(system.live.isEmpty)
+
+        system.authorized = true
+        #expect(await store.save(edited))
+        let reopened = open()
+        #expect(reopened.plans == [edited])
+        #expect(reopened.next()?.0.options.steps == draft.options.steps)
+        #expect(reopened.next()?.1 == WakePlan.at(420, on: start))
+        #expect(system.live.count == 1)
+        draft = edited
+        draft.time = 495
+        #expect(await reopened.save(draft.activatingEdits(since: edited, now: start)))
+        #expect(open().next()?.1 == WakePlan.at(495, on: start))
+        #expect(system.live.count == 1)
+        #expect(await reopened.save(draft.settingEnabled(false, now: start)))
+        #expect(open().next() == nil)
+        #expect(system.live.isEmpty)
+    }
+
     @Test func rescheduleYesterdayByChangingOnlyTheTimeAndKeepTheCopyIndependent() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         let calendar = Calendar.current

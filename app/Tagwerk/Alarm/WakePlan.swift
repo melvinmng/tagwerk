@@ -140,6 +140,23 @@ struct WakePlan: Identifiable, Codable, Equatable {
         return draft
     }
 
+    /// Only changes to a saved alarm's settings turn it on. The editor takes a
+    /// new baseline after an explicit switch action, so switching off still works.
+    func activatingEdits(since baseline: WakePlan, now: Date, calendar: Calendar = .current) -> WakePlan {
+        var previous = baseline
+        previous.enabled = enabled
+        guard id == previous.id, self != previous else { return self }
+        // An expired one-off edited only for its challenge, sound or title needs
+        // a future occurrence. A time or date the user picked is validated as shown.
+        if weekdays.isEmpty, previous.weekdays.isEmpty, date == previous.date, time == previous.time,
+           Self.at(time, on: date, calendar: calendar) <= now {
+            return settingEnabled(true, now: now, calendar: calendar)
+        }
+        var result = self
+        result.enabled = true
+        return result
+    }
+
     /// A copy starts with the regular schedule, without skips or one-off overrides.
     func duplicate() -> WakePlan {
         var copy = WakePlan(title: title, enabled: enabled, time: time, weekdays: weekdays, date: date, options: options)
@@ -237,6 +254,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
     func changingOccurrence(to draft: WakePlan) -> WakePlan {
         guard !weekdays.isEmpty else { return draft }
         var result = self
+        result.enabled = draft.enabled
         result.exception = Exception(date: Self.at(draft.time, on: draft.date), options: draft.options)
         return result
     }
