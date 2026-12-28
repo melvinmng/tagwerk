@@ -385,7 +385,7 @@ struct WaitingModelTests {
         await taskList.reload()
         let mark = try #require(store.mark(for: originalTask.id))
         let revision = store.revision
-        planStore.assign(originalTask.id, to: today)
+        let plannedDay = day(1)
         _ = try blocks.createBlock(for: originalTask, start: at(19, 9), minutes: 60)
 
         waiting.askMoveDate(originalTask)
@@ -397,7 +397,7 @@ struct WaitingModelTests {
         #expect(store.revision == revision)
         #expect(store.mark(for: originalTask.id) == mark)
         #expect(store.mark(for: originalTask.id)?.leadDays == 3)
-        #expect(planStore.assignment(for: originalTask.id) == today)
+        #expect(planStore.assignment(for: originalTask.id) == plannedDay)
         #expect(planning.futureBlockCount(for: originalTask.id) == 1)
         #expect(undo.notice == nil)
 
@@ -410,9 +410,9 @@ struct WaitingModelTests {
         #expect(planning.futureBlockCount(for: originalTask.id) == 1)
         #expect(caption.hasPrefix("Nachfassen "))
 
-        await performUndo { store.mark(for: originalTask.id) == mark && planStore.assignment(for: originalTask.id) == today }
+        await performUndo { store.mark(for: originalTask.id) == mark && planStore.assignment(for: originalTask.id) == plannedDay }
         #expect(store.mark(for: originalTask.id) == mark)
-        #expect(planStore.assignment(for: originalTask.id) == today)
+        #expect(planStore.assignment(for: originalTask.id) == plannedDay)
     }
 
     @Test func moveFollowUp_toLaterDay_makesDormant_andRemovesTodaysPlan() async throws {

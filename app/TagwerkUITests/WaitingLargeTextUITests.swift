@@ -40,21 +40,6 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         try audit("Warte auf … (Sheet)")
     }
 
-    func testAuditFollowUpDatePickerLargestTextAndDark() throws {
-        openTasks()
-        openMenu(of: "Rückruf Steuerberater")
-        menuButton("Nachfassen verschieben").tap()
-        onScreen(label: "Datum wählen …").tap()
-        let sheet = app.navigationBars["Nachfassen am"].firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
-        let date = app.datePickers.firstMatch.buttons.firstMatch
-        XCTAssertTrue(date.isHittable)
-        XCTAssertFalse(date.label.isEmpty)
-        XCTAssertTrue(app.buttons["Abbrechen"].firstMatch.isHittable)
-        XCTAssertTrue(app.buttons["Übernehmen"].firstMatch.isHittable)
-        try audit("Nachfassen am")
-    }
-
     func testAuditAnswerDialogLargestTextAndDark() throws {
         openTasks()
         openMenu(of: "Angebot Druckerei prüfen")

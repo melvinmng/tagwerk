@@ -280,6 +280,7 @@ private struct WaitingMoveDateSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .environment(\.calendar, calendar)
+            .environment(\.timeZone, calendar.timeZone)
             .navigationTitle("Nachfassen am")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
