@@ -76,11 +76,12 @@ public struct MarkdownTable: Sendable, Equatable {
             start = previous.startIndex
         }
         guard hasSeparator else { return nil }
-        // A blank line can continue a list item or a fenced block. Let the parser
-        // resolve indentation, fence length and nesting with the original prefix.
+        // Lists, fenced code and HTML blocks (including comments) can span blank
+        // lines. Let the parser decide where they end using the original prefix.
         // No lines after the cursor (apart from a possible separator) are needed.
         let prefix = text[..<start]
-        if !prefix.isEmpty && (text[start].isWhitespace || prefix.contains("```") || prefix.contains("~~~")) {
+        if !prefix.isEmpty && (text[start].isWhitespace || prefix.contains("<")
+            || prefix.contains("```") || prefix.contains("~~~")) {
             return (text[..<end], line + prefix.lazy.filter(\.isNewline).count)
         }
         return (text[start..<end], line)

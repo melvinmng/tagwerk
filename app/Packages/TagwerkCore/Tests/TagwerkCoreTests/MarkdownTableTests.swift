@@ -51,6 +51,30 @@ struct MarkdownTableTests {
         }
     }
 
+    @Test func toolbarSkipsTablesInsideHTMLAndKeepsTheNextTableEditable() {
+        let options = NoteHTMLRenderer.RenderOptions(tableLinks: true)
+        let containers = [
+            ("<!--", "-->"), ("<pre>", "</pre>"), ("<script>", "</script>"),
+            ("<style>", "</style>"), ("<textarea>", "</textarea>"),
+            ("<?example", "?>"), ("<!DOCTYPE", ">"), ("<![CDATA[", "]]>")
+        ]
+        // The isolated paragraph is a table, but it has no editor link inside an HTML block.
+        #expect(MarkdownTable.blocks(in: Self.one).map(\.lines) == [1...3])
+        for (opening, closing) in containers {
+            let hidden = "\(opening)\n\n\(Self.one)\n\n\(closing)"
+            #expect(MarkdownTable.blocks(in: hidden).isEmpty)
+            #expect(!NoteHTMLRenderer.html(markdown: hidden, options: options).contains("href=\"tagwerk-table:"))
+            checkToolbar(in: hidden)
+
+            let mixed = hidden + "\n\n| C |\n|---|\n| 3 |"
+            let html = NoteHTMLRenderer.html(markdown: mixed, options: options)
+            #expect(MarkdownTable.blocks(in: mixed).map(\.lines) == [9...11])
+            #expect(html.contains("href=\"tagwerk-table:0\">C</a>"))
+            #expect(!html.contains("href=\"tagwerk-table:1\""))
+            checkToolbar(in: mixed)
+        }
+    }
+
     @Test func toolbarAgreesWithIndentedCodeFencesAndAdjacentParagraphs() {
         let fixtures = [
             "  ~~~markdown\n\n\(Self.one)\n\n  ~~~\n\n\(Self.one)",
@@ -79,6 +103,13 @@ struct MarkdownTableTests {
         let expanded = try #require(MarkdownTable.tableContext(at: header.lowerBound, in: nested))
         #expect(expanded.source == "- Eintrag\n\n  | X |\n  |---|")
         #expect(expanded.line == 3)
+        let comment = "<!--\n\nNur ein | Satz\n\n\(Self.one)\n\n-->\n\n" + other
+        let sentence = try #require(comment.range(of: "Satz"))
+        #expect(MarkdownTable.tableContext(at: sentence.lowerBound, in: comment) == nil)
+        let cell = try #require(comment.range(of: "A"))
+        let candidate = try #require(MarkdownTable.tableContext(at: cell.lowerBound, in: comment))
+        #expect(candidate.source == "<!--\n\nNur ein | Satz\n\n| A | B |\n|---|---|")
+        #expect(candidate.line == 5)
     }
 
     @Test func blocks_findsTwoTablesWithLineRanges() {
