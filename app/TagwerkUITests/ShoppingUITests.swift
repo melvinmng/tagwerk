@@ -143,6 +143,58 @@ final class ShoppingUITests: UITestCase {
         XCTAssertFalse(row.exists, "Restoring a completed item must keep it completed")
     }
 
+    func testRecipeNoteSearchFiltersBothPickersAndKeepsTheSelection() {
+        openShoppingList()
+        tapButton("Mehr")
+        tapButton("Rezept hinzufügen …")
+        XCTAssertTrue(app.navigationBars["Rezept hinzufügen"].waitForExistence(timeout: Self.timeout))
+        tapButton("Notiz")
+
+        let recipes = app.descendants(matching: .any)[AccessibilityID.Shopping.recipeFolderSearch].firstMatch
+        let soup = app.buttons["Demo Linsensuppe"].firstMatch
+        scrollTo(recipes)
+        recipes.tap()
+        recipes.typeText("gemusebruhe\n")
+        waitFor("Keine Notizen gefunden.")
+        waitUntilGone(soup)
+        tapButton("Suche leeren")
+
+        recipes.tap()
+        recipes.typeText("linsensuppe\n")
+        scrollTo(soup)
+        soup.tap()
+        eventually("The recipe note should be selected") { soup.exists && soup.isSelected }
+        tapButton("Suche leeren")
+        recipes.tap()
+        recipes.typeText("unbekannt\n")
+        waitFor("Keine Notizen gefunden.")
+        XCTAssertTrue(soup.isSelected)
+        tapButton("Suche leeren")
+        XCTAssertTrue(soup.isSelected)
+
+        tapButton("Andere Notiz wählen …")
+        let otherNotes = app.navigationBars["Andere Notiz wählen"]
+        XCTAssertTrue(otherNotes.waitForExistence(timeout: Self.timeout))
+        let otherSearch = app.descendants(matching: .any)[AccessibilityID.Shopping.recipeOtherNotesSearch].firstMatch
+        let gift = app.buttons["Geschenkidee für Lea"].firstMatch
+        otherSearch.tap()
+        otherSearch.typeText("geschenkidee\n")
+        tapButton("Geschenkidee für Lea")
+        waitUntilGone(otherNotes)
+        eventually("The other note should be selected") { gift.exists && gift.isSelected }
+
+        tapButton("Andere Notiz wählen …")
+        XCTAssertTrue(otherNotes.waitForExistence(timeout: Self.timeout))
+        otherSearch.tap()
+        otherSearch.typeText("allgemeine stimmung\n")
+        waitFor("Keine Notizen gefunden.")
+        tapButton("Suche leeren")
+        XCTAssertTrue(onScreen(.button, label: "Geschenkidee für Lea").isSelected)
+        otherNotes.buttons["Abbrechen"].tap()
+        waitUntilGone(otherNotes)
+        XCTAssertTrue(gift.isSelected)
+    }
+
     /// An entry of the menu "Mehr". The entries carry their number in the label ("Erledigte entfernen (1)"), and a menu item does not
     /// reliably expose the accessibility identifier of its button, so the query uses the label prefix, like the other menu tests.
     private func menuEntry(_ prefix: String) -> XCUIElement {

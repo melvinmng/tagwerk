@@ -34627,6 +34627,16 @@
         }
       }
     },
+    "Notiztitel suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search note titles"
+          }
+        }
+      }
+    },
     "Notiztitel und Ordner": {
       "localizations": {
         "en": {

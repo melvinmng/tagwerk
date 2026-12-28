@@ -196,6 +196,8 @@ enum AccessibilityID {
         static let recipeToList = "shopping.recipeToList"
         static let recipeSaveOnly = "shopping.recipeSaveOnly"
         static let recipeExcerpt = "shopping.recipeExcerpt"
+        static let recipeFolderSearch = "shopping.recipeFolder.search"
+        static let recipeOtherNotesSearch = "shopping.recipeOtherNotes.search"
     }
 
     enum TaskLoad {
