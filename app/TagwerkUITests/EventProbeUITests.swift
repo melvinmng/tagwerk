@@ -14,6 +14,7 @@ class EventProbeUITestCase: UITestCase {
         "testDeadlineAtRiskIsNamed": "deadline", "testProbeDeadlineAudit": "deadline",
         "testProbeDeadlineAuditLargestTextAndDark": "deadline",
         "testFitsWithoutConsequences": "free", "testAllDayHidesDurationAndTravel": "free", "testProbeFitsAudit": "free",
+        "testManualTravelAcceptsTheSharedRangeAndReturnsToAutomatic": "travel",
         "testProbeFitsAuditLargestTextAndDark": "free",
         "testDayOffSaysItCostsNoWorkingTime": "dayOff", "testProbeDayOffAudit": "dayOff",
         "testCappedRangeNamesTheUncheckedDeadlines": "capped", "testFarDraftNamesTheUncheckedDeadlines": "far",
@@ -367,6 +368,43 @@ final class EventProbeUITests: EventProbeUITestCase {
         tapSettingsSwitch(app.switches[AccessibilityID.EventProbe.allDay])
         waitUntilGone(app.descendants(matching: .any)[AccessibilityID.EventProbe.duration].firstMatch)
         XCTAssertFalse(app.switches[AccessibilityID.EventProbe.noTravel].exists, "The travel time stays for an all-day draft")
+    }
+
+    func testManualTravelAcceptsTheSharedRangeAndReturnsToAutomatic() {
+        waitForProbe()
+        let stepper = app.descendants(matching: .any)[AccessibilityID.EventProbe.travelMinutes].firstMatch
+        let noTravel = app.switches[AccessibilityID.EventProbe.noTravel]
+        revealResultRow(stepper)
+        XCTAssertEqual(stepper.value as? String, "automatisch")
+
+        replaceStepperValue(stepper, text: "152")
+        eventually("The rounded travel time is not shown in the preview") {
+            stepper.value as? String == "150 min" && self.element(containing: "150 min je Weg").exists
+        }
+
+        revealResultRow(stepper)
+        replaceStepperValue(stepper, text: "180")
+        eventually("The maximum travel time is not shown in the preview") {
+            stepper.value as? String == "180 min" && self.element(containing: "180 min je Weg").exists
+        }
+
+        revealResultRow(stepper)
+        replaceStepperValue(stepper, text: "0")
+        eventually("Zero did not restore automatic travel") {
+            stepper.value as? String == "automatisch"
+                && self.element(containing: "Fahrzeit unbekannt: ohne Fahrzeit gerechnet.").exists
+        }
+
+        revealResultRow(noTravel)
+        tapSettingsSwitch(noTravel)
+        eventually("The no-travel switch did not remove the manual input") {
+            noTravel.value as? String == "1" && !stepper.exists
+                && self.element(containing: "Ohne Fahrzeit gerechnet.").exists
+        }
+        tapSettingsSwitch(noTravel)
+        eventually("Switching no-travel off did not restore automatic travel") {
+            noTravel.value as? String == "0" && stepper.value as? String == "automatisch"
+        }
     }
 
     // MARK: Accessibility audits (one launch each, design TP1, TP2b, TP3a, c, d, e)

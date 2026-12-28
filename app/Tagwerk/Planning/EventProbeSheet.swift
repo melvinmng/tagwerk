@@ -146,7 +146,9 @@ struct EventProbeSheet: View {
 
     @ViewBuilder
     private var travelRow: some View {
-        if let result, let travel = EventProbeText.travel(result.travel, start: model.draft.start, end: model.draft.end, calendar: calendar) {
+        // Keep the editor mounted while a typed value triggers a new computation.
+        if let note = model.phase.travelNote,
+           let travel = EventProbeText.travel(note, start: model.draft.start, end: model.draft.end, calendar: calendar) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text("Fahrzeit")
@@ -160,7 +162,8 @@ struct EventProbeSheet: View {
             .accessibilityElement(children: .combine)
             Toggle("Ohne Fahrzeit rechnen", isOn: noTravel).accessibilityIdentifier(AccessibilityID.EventProbe.noTravel)
             if !noTravelIsOn {
-                ValueStepper("Minuten eintragen", value: travelMinutes, in: 0...120, unit: "min", buttonStep: 5) {
+                ValueStepper("Minuten eintragen", value: travelMinutes, in: 0...TravelOverrideRules.maximumFixedMinutes,
+                             step: TravelOverrideRules.stepMinutes, unit: "min") {
                     $0 == 0 ? String(localized: "automatisch") : ValueStepper.minutesText($0)
                 }
                 .accessibilityIdentifier(AccessibilityID.EventProbe.travelMinutes)
