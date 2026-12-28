@@ -59,6 +59,53 @@ final class NoteEditorUITests: UITestCase {
         XCTAssertFalse(app.buttons["Fertig"].exists, "A tap on the checkbox started writing")
     }
 
+    func testFreeNoteCheckboxRequiresConfirmationAndMarksOnlyAfterCreation() {
+        openNotes()
+        tapButton("Neue Notiz in Brain Dump")
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        editor.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        let original = "Reiseplanung\n- [ ] Koffer packen\n- [ ] Zug buchen"
+        editor.typeText(original)
+        eventually("The checklist did not reach the editor") { self.editorText == original }
+        tapButton("Fertig")
+
+        let line = pageText("Zug buchen")
+        let marker = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "→ Aufgabe")).firstMatch
+        let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
+        func openTaskSheet() {
+            XCTAssertTrue(line.waitForExistence(timeout: 3 * Self.timeout))
+            line.press(forDuration: 1)
+            let action = app.buttons["Als Aufgabe anlegen"].firstMatch
+            // A press during the first paint can focus the link without opening its menu.
+            if !action.waitForExistence(timeout: Self.timeout) { line.press(forDuration: 1) }
+            XCTAssertTrue(action.waitForExistence(timeout: Self.timeout))
+            action.tap()
+            waitFor("Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.")
+            XCTAssertFalse(title.exists)
+            tapButton("Weiter")
+            XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+            XCTAssertEqual(title.value as? String, "Zug buchen")
+        }
+
+        openTaskSheet()
+        tapButton("Abbrechen")
+        waitUntilGone(title)
+        XCTAssertTrue(line.waitForExistence(timeout: 3 * Self.timeout))
+        XCTAssertFalse(marker.exists)
+
+        openTaskSheet()
+        tapButton("Hinzufügen")
+        waitUntilGone(title)
+        XCTAssertTrue(marker.waitForExistence(timeout: 3 * Self.timeout))
+        tapButton("Mehr")
+        tapButton("Bearbeiten")
+        eventually("Only the selected line should be marked") {
+            self.editorText == original + " → Aufgabe"
+        }
+    }
+
     /// A tap on the empty area below the text is no link: the page reports the fraction of its height and the editor opens
     /// at the nearest line (stage B of the line mapping).
     func testTapBelowTheTextWritesAtTheEnd() {

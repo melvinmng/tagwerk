@@ -18836,6 +18836,16 @@
         }
       }
     },
+    "Entferne mögliche Zugangsdaten aus dem Aufgabentitel.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove any possible credentials from the task title."
+          }
+        }
+      }
+    },
     "Entfernen": {
       "localizations": {
         "en": {
@@ -34880,6 +34890,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only the planned day changes."
+          }
+        }
+      }
+    },
+    "Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the text of this line will be used as the task title. You can edit it before saving."
           }
         }
       }
@@ -54306,6 +54326,16 @@
     },
     "•": {
       "shouldTranslate": false
+    },
+    "→ Aufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "→ Task"
+          }
+        }
+      }
     },
     "↻ %@ reserviert": {
       "localizations": {
