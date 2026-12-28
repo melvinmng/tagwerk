@@ -69,7 +69,8 @@ final class CaptureUITests: UITestCase {
     func testCopyYesterdayMealToTodayOpensAnIndependentDraft() throws {
         tab("Erfassen")
         tapButton("Vorheriger Tag")
-        XCTAssertTrue(app.buttons["Gestern"].firstMatch.waitForExistence(timeout: Self.timeout))
+        // The date picker button also includes the calendar date. The short day title is a static text.
+        XCTAssertTrue(app.staticTexts["Gestern"].firstMatch.waitForExistence(timeout: Self.timeout))
         captureButton("Tagesprotokoll").tap()
         let original = "Haferflocken mit Banane"
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", original)).firstMatch
@@ -89,7 +90,8 @@ final class CaptureUITests: UITestCase {
         let next = app.buttons["Nächster Tag"].firstMatch
         dragUntilClearOfBars(next, towardsTopWhileAbsent: true, what: "The next day button")
         next.tap()
-        XCTAssertTrue(app.buttons["Heute"].firstMatch.waitForExistence(timeout: Self.timeout))
+        let today = app.staticTexts["Heute"].firstMatch
+        eventually("The diary did not return to today") { today.exists && next.exists && !next.isEnabled }
         captureButton("Tagesprotokoll").tap()
         let copied = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Frühstückskopie")).firstMatch
         XCTAssertTrue(copied.waitForExistence(timeout: Self.timeout), "Missing copy in today's diary")
