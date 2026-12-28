@@ -101,15 +101,18 @@ final class RecipeImporter {
     private let responder: any ResponseStreaming
     private let model: @MainActor () async throws -> String
     private let hasConsent: @MainActor () -> Bool
+    private let allowsLocalOnly: @MainActor () -> Bool
     private let fetcher: any PageFetching
     private let timeout: Duration
 
     init(responder: any ResponseStreaming, model: @escaping @MainActor () async throws -> String,
-         hasConsent: @escaping @MainActor () -> Bool, fetcher: any PageFetching = URLSessionPageFetcher(),
+         hasConsent: @escaping @MainActor () -> Bool, allowsLocalOnly: @escaping @MainActor () -> Bool = { false },
+         fetcher: any PageFetching = URLSessionPageFetcher(),
          timeout: Duration = .seconds(45)) {
         self.responder = responder
         self.model = model
         self.hasConsent = hasConsent
+        self.allowsLocalOnly = allowsLocalOnly
         self.fetcher = fetcher
         self.timeout = timeout
     }
@@ -143,8 +146,12 @@ final class RecipeImporter {
             }
             input = .text(text)
         }
-        // The consent check comes before anything that could reach the network, the page of a link included.
-        guard hasConsent() else { throw Failure.consentMissing }
+        // Photos and web links always require explicit cloud/network consent; only pasted plain text may use the local-only model.
+        let requiresNetworkConsent: Bool = switch input {
+        case .photos, .link: true
+        case .text, .note: false
+        }
+        guard hasConsent() || (!requiresNetworkConsent && allowsLocalOnly()) else { throw Failure.consentMissing }
         let message: InputItem
         var sourceURL: URL?
         var pageContent: String?
@@ -172,6 +179,8 @@ final class RecipeImporter {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {
@@ -194,7 +203,11 @@ final class RecipeImporter {
     func revise(_ input: Input, current: Result, pinned: [String], focus: String?, comment: String, language: VoiceLanguage,
                 shoppingLanguage: VoiceLanguage? = nil, categoryNames: [String], otherName: String = ShoppingSorter.otherName,
                 openItemKeys: Set<String>) async throws -> Result {
-        guard hasConsent() else { throw Failure.consentMissing }
+        let requiresNetworkConsent: Bool = switch input {
+        case .photos, .link: true
+        case .text, .note: current.sourceURL != nil
+        }
+        guard hasConsent() || (!requiresNetworkConsent && allowsLocalOnly()) else { throw Failure.consentMissing }
         let names = categoryNames + [otherName]
         let tail = Self.followUpText(current: current, pinned: pinned, focus: focus, comment: comment)
         let message: InputItem
@@ -223,6 +236,8 @@ final class RecipeImporter {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {

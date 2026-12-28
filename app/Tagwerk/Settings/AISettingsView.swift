@@ -107,9 +107,9 @@ struct AISettingsView: View {
             Toggle("Apple-Modell als Fallback nutzen", isOn: $ai.appleModelFallbackEnabled)
                 .disabled(ai.appleModelAvailability != .available)
         } header: {
-            Text("Lokales Apple-Modell").foregroundStyle(.secondaryText)
+            Text("Lokales Apple-Modell (auf dem Gerät)").foregroundStyle(.secondaryText)
         } footer: {
-            Text("\(ai.appleModelAvailability.detailText) Wenn ChatGPT nicht angemeldet oder nicht erreichbar ist, übernimmt das lokale Modell auf Wunsch textbasierte Hilfen wie Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung und Mahlzeitenschätzungen.")
+            Text("\(ai.appleModelAvailability.detailText) Unterstützte Text-Hilfen (Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung, Text-Rezepte und Mahlzeitenschätzungen aus Text) laufen damit ausschließlich lokal auf deinem iPhone, ohne Daten an OpenAI zu senden und ohne ChatGPT-Freigabe. Fotos, Web-Links und ChatGPT-Planung erfordern weiterhin ChatGPT und deine jeweilige Freigabe.")
                 .foregroundStyle(.secondaryText)
         }
     }

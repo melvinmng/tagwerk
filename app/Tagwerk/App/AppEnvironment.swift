@@ -25,24 +25,44 @@ final class AppEnvironment {
     let shopping: ShoppingModel
     /// "Mit ChatGPT sortieren"; sends item names only after consent and on the user's tap.
     @ObservationIgnored private(set) lazy var shoppingSorter = ShoppingSorter(
-        responder: ai.responder, model: { [ai] in try await ai.selectedModel(allowLocalFallback: true) },
-        hasConsent: { [settings, ai] in settings.hasShoppingSortConsent || (!ai.isSignedIn && ai.hasLocalFallback) })
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.hasShoppingSortConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.hasShoppingSortConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.hasShoppingSortConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     @ObservationIgnored private(set) lazy var recipeImporter = RecipeImporter(
-        responder: ai.responder, model: { [ai] in try await ai.selectedModel(allowLocalFallback: true) },
-        hasConsent: { [settings, ai] in settings.shoppingRecipeConsent || (!ai.isSignedIn && ai.hasLocalFallback) })
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.shoppingRecipeConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.shoppingRecipeConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.shoppingRecipeConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     @ObservationIgnored private(set) lazy var recipeTranslator = RecipeTranslator(
-        responder: ai.responder, model: { [ai] in try await ai.selectedModel(allowLocalFallback: true) },
-        hasConsent: { [settings, ai] in settings.shoppingRecipeConsent || (!ai.isSignedIn && ai.hasLocalFallback) })
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.shoppingRecipeConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.shoppingRecipeConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.shoppingRecipeConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// "Artikel übersetzen"; one checked request with item names only, after the same consent as sorting and on the user's tap.
     @ObservationIgnored private(set) lazy var shoppingTranslator = ShoppingTranslator(
-        responder: ai.responder, model: { [ai] in try await ai.selectedModel(allowLocalFallback: true) },
-        hasConsent: { [settings, ai] in settings.hasShoppingSortConsent || (!ai.isSignedIn && ai.hasLocalFallback) })
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.hasShoppingSortConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.hasShoppingSortConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.hasShoppingSortConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// Items the share extension left for the app (#165); read when the app becomes active, confirmed by the user.
     let shareInbox: ShareInboxModel
     /// "Mit ChatGPT zusammenfassen" on a shared mail (#166); sends only after consent and on the user's tap.
     @ObservationIgnored private(set) lazy var mailSummarizer = MailSummarizer(
-        responder: ai.responder, model: { [ai] in try await ai.selectedModel(allowLocalFallback: true) },
-        hasConsent: { [settings, ai] in settings.mailSummaryConsent || (!ai.isSignedIn && ai.hasLocalFallback) })
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.mailSummaryConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.mailSummaryConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.mailSummaryConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// Notes stored on this device only (phase 5); never sent to ChatGPT.
     let notes: NoteStore
     let backup: BackupService
@@ -141,8 +161,12 @@ final class AppEnvironment {
     let routineNotifications: RoutineNotificationScheduler
     /// Meal estimates with ChatGPT; only after consent and a tap (main design §7).
     @ObservationIgnored private(set) lazy var mealEstimator = MealEstimator(
-        responder: ai.responder, model: { [ai] in try await ai.selectedModel(allowLocalFallback: true) },
-        hasConsent: { [settings, ai] in settings.mealEstimationConsent || (!ai.isSignedIn && ai.hasLocalFallback) })
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.mealEstimationConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.mealEstimationConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.mealEstimationConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// Whether the device is online, for the buttons that need the network.
     let connectivity: ConnectivityMonitor
     /// The online search in Open Food Facts (decision LM1d); sends nothing without consent and a contact address.

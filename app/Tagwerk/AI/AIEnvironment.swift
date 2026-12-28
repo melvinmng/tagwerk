@@ -1,7 +1,6 @@
 import AIKit
 import Foundation
 import Observation
-import Synchronization
 
 /// The ChatGPT side of the app: session, client, model choice and sign-in.
 ///
@@ -17,9 +16,7 @@ final class AIEnvironment {
     let session: ChatGPTSessionStore
     let client: ChatGPTClient
     let localModel: any AppleLanguageModelGenerating
-    let responder: FallbackResponder
     private let settings: AppSettings
-    @ObservationIgnored private let fallbackFlag: Mutex<Bool>
     @ObservationIgnored private let now: @Sendable () -> Date
 
     private(set) var isSignedIn = false
@@ -38,27 +35,34 @@ final class AIEnvironment {
         self.client = client
         self.localModel = localModel
         self.settings = settings
-        let flag = Mutex(settings.appleModelFallbackEnabled)
-        self.fallbackFlag = flag
         self.now = now
         self.appleModelAvailability = localModel.availability
-        self.responder = FallbackResponder(primary: client, local: localModel, isFallbackEnabled: {
-            flag.withLock { $0 }
-        })
         self.models = settings.aiModelsData.flatMap { try? JSONDecoder().decode([AIModel].self, from: $0) } ?? []
         self.modelsFetchedAt = settings.aiModelsFetchedAt
     }
 
     var appleModelFallbackEnabled: Bool {
         get { settings.appleModelFallbackEnabled }
-        set {
-            settings.appleModelFallbackEnabled = newValue
-            fallbackFlag.withLock { $0 = newValue }
-        }
+        set { settings.appleModelFallbackEnabled = newValue }
     }
 
     var hasLocalFallback: Bool {
-        appleModelAvailability == .available && settings.appleModelFallbackEnabled
+        localModel.availability == .available && settings.appleModelFallbackEnabled
+    }
+
+    /// Creates a responder bound to a specific cloud consent gate. Without cloud consent, only the local Apple model
+    /// can ever run and `client` is physically unreachable even if a keychain session exists.
+    func makeHelperResponder(cloudConsent: @escaping @MainActor () -> Bool) -> FallbackResponder {
+        FallbackResponder(
+            primary: client,
+            local: localModel,
+            isFallbackEnabled: { [weak self] in
+                await MainActor.run { self?.settings.appleModelFallbackEnabled ?? false }
+            },
+            isCloudAuthorized: {
+                await MainActor.run { cloudConsent() }
+            }
+        )
     }
 
     /// Reads the sign-in state from the keychain; sends nothing.
@@ -66,7 +70,6 @@ final class AIEnvironment {
         isSignedIn = await session.isSignedIn
         accountEmail = await session.accountEmail
         appleModelAvailability = localModel.availability
-        fallbackFlag.withLock { $0 = settings.appleModelFallbackEnabled }
     }
 
     /// The model list, from the cache while it is younger than a day unless `force` is set.
@@ -85,25 +88,15 @@ final class AIEnvironment {
         return fresh
     }
 
-    /// The slug to use for a call: the chosen model if it still exists, otherwise the first one ("Automatisch").
-    /// When `allowLocalFallback` is true and ChatGPT is not signed in or temporarily unreachable, falls back to
-    /// Apple's on-device Foundation Model when available and enabled.
-    func selectedModel(allowLocalFallback: Bool = false) async throws -> String {
-        guard await session.isSignedIn else {
-            if allowLocalFallback && hasLocalFallback { return FallbackResponder.localModelSlug }
-            throw ChatGPTError.notSignedIn
-        }
+    /// The slug to use for a ChatGPT cloud call: the chosen model if it still exists, otherwise the first one ("Automatisch").
+    func selectedModel() async throws -> String {
+        guard await session.isSignedIn else { throw ChatGPTError.notSignedIn }
         let list: [AIModel]
         do {
             list = try await loadModels()
         } catch let error as ChatGPTError where !models.isEmpty && error != .invalidUser && error != .notSignedIn {
             // A stale list is better than no call at all.
             list = models
-        } catch {
-            if allowLocalFallback && hasLocalFallback && FallbackResponder.isRecoverableFallbackError(error) {
-                return FallbackResponder.localModelSlug
-            }
-            throw error
         }
         var chosen = list.first
         if let slug = settings.aiModelSlug {
@@ -114,12 +107,35 @@ final class AIEnvironment {
                 modelFallbackNotice = true
             }
         }
-        guard let model = chosen else {
-            if allowLocalFallback && hasLocalFallback { return FallbackResponder.localModelSlug }
-            throw ChatGPTError.server(200, "no_models")
-        }
+        guard let model = chosen else { throw ChatGPTError.server(200, "no_models") }
         client.options.reasoningEffort = effectiveReasoning(for: model)
         return model.slug
+    }
+
+    /// Strictly separates local-only execution from cloud-authorized ChatGPT execution.
+    /// When `cloudConsent()` is false, this method NEVER checks the cloud session, NEVER fetches remote models
+    /// and NEVER returns a cloud slug — even if a keychain session exists.
+    func selectAuthorizedModel(cloudConsent: @escaping @MainActor () -> Bool, allowLocalFallback: Bool) async throws -> String {
+        if !cloudConsent() {
+            guard allowLocalFallback && hasLocalFallback else { throw CloudConsentDeniedError() }
+            return FallbackResponder.localModelSlug
+        }
+        guard await session.isSignedIn else {
+            guard allowLocalFallback && hasLocalFallback else { throw ChatGPTError.notSignedIn }
+            return FallbackResponder.localModelSlug
+        }
+        guard cloudConsent() else { throw CloudConsentDeniedError() }
+        let slug: String
+        do {
+            slug = try await selectedModel()
+        } catch {
+            if allowLocalFallback && hasLocalFallback && FallbackResponder.isRecoverableFallbackError(error) {
+                return FallbackResponder.localModelSlug
+            }
+            throw error
+        }
+        guard cloudConsent() else { throw CloudConsentDeniedError() }
+        return slug
     }
 
     /// The model the settings point to ("Automatisch": the first of the list), from the stored list.

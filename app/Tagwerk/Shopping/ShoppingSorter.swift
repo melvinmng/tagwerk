@@ -52,13 +52,16 @@ final class ShoppingSorter {
     private let responder: any ResponseStreaming
     private let model: @MainActor () async throws -> String
     private let hasConsent: @MainActor () -> Bool
+    private let allowsLocalOnly: @MainActor () -> Bool
     private let timeout: Duration
 
     init(responder: any ResponseStreaming, model: @escaping @MainActor () async throws -> String,
-         hasConsent: @escaping @MainActor () -> Bool, timeout: Duration = .seconds(30)) {
+         hasConsent: @escaping @MainActor () -> Bool, allowsLocalOnly: @escaping @MainActor () -> Bool = { false },
+         timeout: Duration = .seconds(30)) {
         self.responder = responder
         self.model = model
         self.hasConsent = hasConsent
+        self.allowsLocalOnly = allowsLocalOnly
         self.timeout = timeout
     }
 
@@ -93,7 +96,7 @@ final class ShoppingSorter {
     /// `current` maps an item key to its category name (see `currentCategories`).
     func sort(_ request: Request, current: [String: String]) async throws -> Proposal {
         // The consent check comes before anything that could reach OpenAI, including the model list.
-        guard hasConsent() else { throw Failure.consentMissing }
+        guard hasConsent() || allowsLocalOnly() else { throw Failure.consentMissing }
         let answer: String
         do {
             let slug = try await model()
@@ -104,6 +107,8 @@ final class ShoppingSorter {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {
@@ -123,7 +128,7 @@ final class ShoppingSorter {
     /// consent nothing happens, not even the model list.
     func revise(_ request: Request, current: [String: String], proposal: Proposal, pinned: Set<String>, focus: String?,
                 comment: String) async throws -> Proposal {
-        guard hasConsent() else { throw Failure.consentMissing }
+        guard hasConsent() || allowsLocalOnly() else { throw Failure.consentMissing }
         let answer: String
         do {
             let slug = try await model()
@@ -135,6 +140,8 @@ final class ShoppingSorter {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {

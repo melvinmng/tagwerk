@@ -334,12 +334,12 @@
         }
       }
     },
-    "%@ Wenn ChatGPT nicht angemeldet oder nicht erreichbar ist, übernimmt das lokale Modell auf Wunsch textbasierte Hilfen wie Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung und Mahlzeitenschätzungen.": {
+    "%@ Unterstützte Text-Hilfen (Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung, Text-Rezepte und Mahlzeitenschätzungen aus Text) laufen damit ausschließlich lokal auf deinem iPhone, ohne Daten an OpenAI zu senden und ohne ChatGPT-Freigabe. Fotos, Web-Links und ChatGPT-Planung erfordern weiterhin ChatGPT und deine jeweilige Freigabe.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ When ChatGPT is signed out or unreachable, the on-device model can handle text-based helpers such as mail summaries, shopping sorting, translation and meal estimates."
+            "value": "%@ Supported text helpers (mail summaries, shopping sorting, translation, plain-text recipes and text-based meal estimates) run strictly on your iPhone without sending data to OpenAI and without ChatGPT consent. Photos, web links and ChatGPT planning still require ChatGPT and your respective consent."
           }
         }
       }
@@ -31019,12 +31019,12 @@
         }
       }
     },
-    "Lokales Apple-Modell": {
+    "Lokales Apple-Modell (auf dem Gerät)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local Apple model"
+            "value": "Local Apple model (on-device)"
           }
         }
       }

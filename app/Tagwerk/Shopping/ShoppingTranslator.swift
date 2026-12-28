@@ -31,20 +31,23 @@ final class ShoppingTranslator {
     private let responder: any ResponseStreaming
     private let model: @MainActor () async throws -> String
     private let hasConsent: @MainActor () -> Bool
+    private let allowsLocalOnly: @MainActor () -> Bool
     private let timeout: Duration
 
     init(responder: any ResponseStreaming, model: @escaping @MainActor () async throws -> String,
-         hasConsent: @escaping @MainActor () -> Bool, timeout: Duration = .seconds(30)) {
+         hasConsent: @escaping @MainActor () -> Bool, allowsLocalOnly: @escaping @MainActor () -> Bool = { false },
+         timeout: Duration = .seconds(30)) {
         self.responder = responder
         self.model = model
         self.hasConsent = hasConsent
+        self.allowsLocalOnly = allowsLocalOnly
         self.timeout = timeout
     }
 
     /// One request for all names of `plan`. The consent check comes first, before the model list is loaded. Returns only the
     /// checked changes; a plan without names sends nothing.
     func translate(_ plan: ShoppingTranslationPlan, to language: VoiceLanguage) async throws -> [ShoppingTranslationPlan.Change] {
-        guard hasConsent() else { throw Failure.consentMissing }
+        guard hasConsent() || allowsLocalOnly() else { throw Failure.consentMissing }
         guard !plan.entries.isEmpty else { return [] }
         let answer: String
         do {
@@ -56,6 +59,8 @@ final class ShoppingTranslator {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as ChatGPTError {
             // A cancelled request can end its stream first; that is a cancellation, not a failure.
             if Task.isCancelled { throw CancellationError() }
@@ -79,7 +84,7 @@ final class ShoppingTranslator {
     /// feature nothing happens, not even the model list.
     func revise(_ plan: ShoppingTranslationPlan, to language: VoiceLanguage, current: [ShoppingTranslationPlan.Change], pinned: Set<String>,
                 focus: String?, comment: String) async throws -> [ShoppingTranslationPlan.Change] {
-        guard hasConsent() else { throw Failure.consentMissing }
+        guard hasConsent() || allowsLocalOnly() else { throw Failure.consentMissing }
         guard !plan.entries.isEmpty else { return [] }
         let answer: String
         do {
@@ -92,6 +97,8 @@ final class ShoppingTranslator {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as ChatGPTError {
             if Task.isCancelled { throw CancellationError() }
             throw Self.failure(for: error)

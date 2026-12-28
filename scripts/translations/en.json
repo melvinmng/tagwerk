@@ -5283,8 +5283,6 @@
   "Dieses Gerät unterstützt Apples lokale Sprachmodelle nicht.": "This device does not support Apple's on-device language models.",
   "Das lokale Sprachmodell steht derzeit nicht zur Verfügung.": "The on-device language model is currently unavailable.",
   "Apple-Modell als Fallback nutzen": "Use Apple model as fallback",
-  "Lokales Apple-Modell": "Local Apple model",
-  "%@ Wenn ChatGPT nicht angemeldet oder nicht erreichbar ist, übernimmt das lokale Modell auf Wunsch textbasierte Hilfen wie Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung und Mahlzeitenschätzungen.": "%@ When ChatGPT is signed out or unreachable, the on-device model can handle text-based helpers such as mail summaries, shopping sorting, translation and meal estimates.",
   "Apple Intelligence, Foundation Models, lokal, offline, Fallback": "Apple Intelligence, Foundation Models, local, offline, fallback",
   "Konflikte prüfen (%lld)": "Review conflicts (%lld)",
   "Diese Einträge wurden auf diesem Gerät und in iCloud unterschiedlich geändert. Unabhängige Änderungen bleiben in jedem Fall erhalten.": "These entries changed differently on this device and in iCloud. Independent changes are always preserved.",
@@ -5351,5 +5349,7 @@
   "Welche Bereiche möchtest du nutzen?": "Which areas would you like to use?",
   "Planen, Aufgaben und deine Tagesroutinen sind bereits dabei. Weitere Bereiche kannst du jederzeit in den Einstellungen aktivieren.": "Planning, tasks and your daily routines are already included. You can enable additional areas at any time in Settings.",
   "Mit den Grundlagen starten": "Start with the basics",
-  "Mit Auswahl fortfahren": "Continue with selection"
+  "Mit Auswahl fortfahren": "Continue with selection",
+  "Lokales Apple-Modell (auf dem Gerät)": "Local Apple model (on-device)",
+  "%@ Unterstützte Text-Hilfen (Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung, Text-Rezepte und Mahlzeitenschätzungen aus Text) laufen damit ausschließlich lokal auf deinem iPhone, ohne Daten an OpenAI zu senden und ohne ChatGPT-Freigabe. Fotos, Web-Links und ChatGPT-Planung erfordern weiterhin ChatGPT und deine jeweilige Freigabe.": "%@ Supported text helpers (mail summaries, shopping sorting, translation, plain-text recipes and text-based meal estimates) run strictly on your iPhone without sending data to OpenAI and without ChatGPT consent. Photos, web links and ChatGPT planning still require ChatGPT and your respective consent."
 }

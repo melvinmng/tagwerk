@@ -2,6 +2,9 @@ import AIKit
 import Foundation
 import FoundationModels
 
+/// Thrown when a cloud request is blocked because cloud consent is missing or was revoked before sending.
+struct CloudConsentDeniedError: Error, Equatable {}
+
 /// Availability state of Apple's on-device Foundation Models.
 enum AppleModelAvailability: Equatable, Sendable {
     case available
@@ -70,20 +73,29 @@ struct SystemAppleLanguageModel: AppleLanguageModelGenerating {
     }
 }
 
-/// Streams responses via ChatGPT first and falls back to Apple's on-device Foundation Models for
-/// text-only, tool-free requests when ChatGPT is unavailable or not signed in.
+/// Strictly separates local-only on-device execution from cloud-authorized ChatGPT execution.
+///
+/// - Requests targeting `localModelSlug` NEVER touch `primary`, even if local availability drops.
+/// - Requests targeting a cloud slug re-check `isCloudAuthorized()` immediately before contacting `primary`;
+///   missing or revoked consent aborts with `CloudConsentDeniedError` without any network call.
+/// - When an authorized cloud call fails before emitting output with a recoverable error, text-only tool-free
+///   requests may fall back to the on-device Apple model if enabled and available.
 final class FallbackResponder: ResponseStreaming, @unchecked Sendable {
     static let localModelSlug = "apple-foundation-local"
 
     private let primary: any ResponseStreaming
     private let local: any AppleLanguageModelGenerating
-    private let isFallbackEnabled: @Sendable () -> Bool
+    private let isFallbackEnabled: @Sendable () async -> Bool
+    private let isCloudAuthorized: @Sendable () async -> Bool
 
-    init(primary: any ResponseStreaming, local: any AppleLanguageModelGenerating = SystemAppleLanguageModel(),
-         isFallbackEnabled: @escaping @Sendable () -> Bool) {
+    init(primary: any ResponseStreaming,
+         local: any AppleLanguageModelGenerating = SystemAppleLanguageModel(),
+         isFallbackEnabled: @escaping @Sendable () async -> Bool,
+         isCloudAuthorized: @escaping @Sendable () async -> Bool = { true }) {
         self.primary = primary
         self.local = local
         self.isFallbackEnabled = isFallbackEnabled
+        self.isCloudAuthorized = isCloudAuthorized
     }
 
     /// Only pure text requests without tools or images can safely run on the on-device fallback.
@@ -121,12 +133,17 @@ final class FallbackResponder: ResponseStreaming, @unchecked Sendable {
 
     func respond(model: String, instructions: String, input: [InputItem], tools: [ToolDefinition],
                  jsonSchema: (name: String, schema: Data)?) -> AsyncThrowingStream<StreamEvent, Error> {
-        let canFallback = isFallbackEnabled() && local.availability == .available && Self.canHandleLocally(input: input, tools: tools)
+        let localEligible = Self.canHandleLocally(input: input, tools: tools)
         if model == Self.localModelSlug {
-            return runLocal(instructions: instructions, input: input, jsonSchema: jsonSchema, allowed: canFallback)
+            return runLocalOnly(instructions: instructions, input: input, jsonSchema: jsonSchema, localEligible: localEligible)
         }
         return AsyncThrowingStream { continuation in
             let task = Task {
+                // Re-verify cloud consent immediately before invoking the primary remote responder.
+                guard await self.isCloudAuthorized() else {
+                    continuation.finish(throwing: CloudConsentDeniedError())
+                    return
+                }
                 var emittedAny = false
                 do {
                     for try await event in self.primary.respond(model: model, instructions: instructions, input: input,
@@ -136,6 +153,9 @@ final class FallbackResponder: ResponseStreaming, @unchecked Sendable {
                     }
                     continuation.finish()
                 } catch {
+                    let canFallback = localEligible
+                        && self.local.availability == .available
+                        && (await self.isFallbackEnabled())
                     if !emittedAny, canFallback, Self.isRecoverableFallbackError(error), !Task.isCancelled {
                         do {
                             let output = try await self.executeLocal(instructions: instructions, input: input, jsonSchema: jsonSchema)
@@ -154,11 +174,12 @@ final class FallbackResponder: ResponseStreaming, @unchecked Sendable {
         }
     }
 
-    private func runLocal(instructions: String, input: [InputItem], jsonSchema: (name: String, schema: Data)?,
-                          allowed: Bool) -> AsyncThrowingStream<StreamEvent, Error> {
+    private func runLocalOnly(instructions: String, input: [InputItem], jsonSchema: (name: String, schema: Data)?,
+                              localEligible: Bool) -> AsyncThrowingStream<StreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
-                guard allowed else {
+                let enabled = await self.isFallbackEnabled()
+                guard localEligible, enabled, self.local.availability == .available else {
                     continuation.finish(throwing: ChatGPTError.notSignedIn)
                     return
                 }
