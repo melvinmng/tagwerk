@@ -43379,12 +43379,12 @@
         }
       }
     },
-    "Titel, Abschnitt oder Quelle": {
+    "Titel, Inhalt, Abschnitt oder Quelle": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Title, section or source"
+            "value": "Title, content, section or source"
           }
         }
       }

@@ -4585,7 +4585,6 @@
   "Eingaben prüfen": "Check inputs",
   "%@ · archiviert": "%@ · archived",
   "Zur heutigen Karte": "Jump to today’s card",
-  "Titel, Abschnitt oder Quelle": "Title, section or source",
   "Ursprünglicher Wert": "Original value",
   "Deine Werte ersetzen die markierten Felder auf %@.": "Your values will replace the marked fields on %@.",
   "Meine Werte übernehmen": "Use my values",
@@ -5275,5 +5274,6 @@
   "Aufbewahrungsfrist endet bald: %@": "Retention ends soon: %@",
   "Aufbewahrungsfrist abgelaufen: %@": "Retention period ended: %@",
   "Geteilte Inhalte werden höchstens %lld Tage aufbewahrt.": "Shared items are kept for up to %lld days.",
-  "%@ fehlen noch": "%@ remaining"
+  "%@ fehlen noch": "%@ remaining",
+  "Titel, Inhalt, Abschnitt oder Quelle": "Title, content, section or source"
 }

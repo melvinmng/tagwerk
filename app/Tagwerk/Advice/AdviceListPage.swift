@@ -11,7 +11,7 @@ struct AdviceListPage: View {
     var body: some View {
         let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let matches = model.deck.cards.filter { card in
-            search.isEmpty || [card.title, card.source, model.partText(card)].contains { $0.localizedStandardContains(search) }
+            card.matchesListSearch(search, partText: model.partText(card))
         }
         let numbers = Set(matches.map(\.part))
         let parts = model.deck.parts.filter { numbers.contains($0.number) }
@@ -47,7 +47,7 @@ struct AdviceListPage: View {
         .overlay {
             if matches.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }
-        .adaptiveListSearch(text: $query, prompt: Text("Titel, Abschnitt oder Quelle"), shortPrompt: true)
+        .adaptiveListSearch(text: $query, prompt: Text("Titel, Inhalt, Abschnitt oder Quelle"), shortPrompt: true)
         .opaqueNavigationBar()
         .scrollEdgeEffectStyle(.hard, for: .top)
         .navigationTitle(Text("Alle \(model.deck.count) Karten"))
