@@ -233,7 +233,10 @@ struct PlanControlRow: View {
                         .accessibilityLabel("Heute")
                         .accessibilityShowsLargeContentViewer { Text("Heute") }
                     } else {
-                        PageTodayButton { model.showToday() }.fixedSize().frame(minWidth: 44)
+                        PageTodayButton { model.showToday() }
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .fixedSize()
+                            .frame(minWidth: 44)
                     }
                 }
                 if separate { Spacer(minLength: 0) }
