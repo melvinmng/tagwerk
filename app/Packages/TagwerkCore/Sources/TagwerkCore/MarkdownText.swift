@@ -165,7 +165,7 @@ public enum MarkdownText {
         return markdown
     }
 
-    /// The mark behind a checkbox line of a Bible Study note whose text became a task (BS5b). "→ Task" is read as well, so a line
+    /// The mark behind a checkbox line whose text became a task. "→ Task" is read as well, so a line
     /// stays marked when the note was written in the other language.
     public static let taskMarker = "→ Aufgabe"
     private static let taskMarkers = ["→ Aufgabe", "→ Task"]
@@ -180,12 +180,11 @@ public enum MarkdownText {
 
     /// Appends the task marker to the checkbox line at `index`. A line that already has it, and a position that does not exist,
     /// leave the text unchanged; no other line changes.
-    public static func markingCheckboxAsTask(at index: Int, in markdown: String) -> String {
+    public static func markingCheckboxAsTask(at index: Int, in markdown: String, marker: String = taskMarker) -> String {
         guard let line = checkboxLine(at: index, in: markdown), !hasTaskMarker(line.text) else { return markdown }
-        var lines = markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         let withoutTrailingSpace = line.text.replacingOccurrences(of: #"\s+$"#, with: "", options: .regularExpression)
-        lines[line.offset] = withoutTrailingSpace + " " + taskMarker
-        return lines.joined(separator: lineBreak(of: markdown))
+        let suffix = taskMarkers.contains(marker) ? marker : taskMarker
+        return markdown.replacingCharacters(in: line.range, with: withoutTrailingSpace + " " + suffix)
     }
 
     /// Whether the line ends with the task marker.
@@ -215,14 +214,23 @@ public enum MarkdownText {
         return nil
     }
 
-    private static func checkboxLine(at index: Int, in markdown: String) -> (offset: Int, text: String)? {
+    /// Only the visible text of an unmarked checkbox can prefill a task. A decoded entity must not add another line.
+    public static func newTaskTitle(at index: Int, in markdown: String) -> String? {
+        guard let line = checkboxLine(at: index, in: markdown), !hasTaskMarker(line.text) else { return nil }
+        let title = plainLine(line.text)
+        guard !title.isEmpty, !title.contains(where: \.isNewline), !hasTaskMarker(title) else { return nil }
+        return title
+    }
+
+    private static func checkboxLine(at index: Int, in markdown: String) -> (range: Range<String.Index>, text: String)? {
         guard index >= 0 else { return nil }
         var inFence = false
         var position = 0
-        for (offset, text) in markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init).enumerated() {
+        for source in markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let text = String(source)
             if isFence(text) { inFence.toggle(); continue }
             guard !inFence, matches(checkbox, text) else { continue }
-            if position == index { return (offset, text) }
+            if position == index { return (source.startIndex..<source.endIndex, text) }
             position += 1
         }
         return nil
@@ -316,7 +324,7 @@ public enum MarkdownText {
         try! NSRegularExpression(pattern: pattern, options: options)
     }
 
-    private static let blockPrefix = make(#"^(?:>\s*)*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?"#)
+    private static let blockPrefix = make(#"^(?:>\s*)*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?"#)
     private static let horizontalRule = make(#"^(?:-{3,}|\*{3,}|_{3,})$"#)
     private static let tableSeparator = make(#"^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?$"#)
     private static let image = make(#"!\[[^\]]*\]\([^)]*\)"#)

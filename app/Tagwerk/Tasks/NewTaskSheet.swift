@@ -10,6 +10,8 @@ struct NewTaskSheet: View {
     @State private var creation: TelemetryMeasurement?
     /// Called after the task was created (the thoughts note counts it as derived).
     let onCreated: (() -> Void)?
+    /// Recheck a prefilled task's source and edited title immediately before the write.
+    private let validateCreation: (@MainActor (String) -> String?)?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
 
@@ -28,10 +30,12 @@ struct NewTaskSheet: View {
     /// also fill the notes (the link goes on its own last line) and the due date; a date without a time sets no time.
     init(model: TaskListModel, fromTaskList: Bool = false, prefilledTitle: String? = nil, onCreated: (() -> Void)? = nil,
          prefilledNotes: String? = nil, prefilledURL: URL? = nil, prefilledDue: DueDate? = nil, onDiscard: (() -> Void)? = nil,
-         destination: NewTaskDestination? = nil, jiraReviewSource: JiraTaskProvider? = nil) {
+         destination: NewTaskDestination? = nil, jiraReviewSource: JiraTaskProvider? = nil,
+         validateCreation: (@MainActor (String) -> String?)? = nil) {
         self.model = model
         self.fromTaskList = fromTaskList
         self.onCreated = onCreated
+        self.validateCreation = validateCreation
         self.onDiscard = onDiscard
         self.destination = destination
         self.jiraReviewSource = jiraReviewSource
@@ -121,7 +125,7 @@ struct NewTaskSheet: View {
     }
 
     private var canSave: Bool {
-        guard !isSaving, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        guard !isSaving, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         if let jiraReviewSource, jira !== jiraReviewSource || model.sourceStates[.jira] != .loaded { return false }
         if target == .jira {
             guard !jiraCreated, !jiraUnconfirmed || jiraChecked else { return false }
@@ -363,6 +367,10 @@ struct NewTaskSheet: View {
 
     private func save() async {
         guard canSave else { return }
+        if let problem = validateCreation?(title) {
+            saveError = problem
+            return
+        }
         isSaving = true
         saveError = nil
         var draft = TaskDraft(
