@@ -4342,6 +4342,8 @@
   "Das Enddatum muss am oder nach dem ersten Fälligkeitstag liegen.": "The end date must be on or after the first due date.",
   "Kündigungsfrist": "Cancellation deadline",
   "Kündbar bis": "Can cancel by",
+  "Kündbar bis %@": "Can cancel by %@",
+  "Kündigungsfristen in den nächsten 30 Tagen": "Cancellation deadlines in the next 30 days",
   "Anpassung je Jahr in %": "Annual adjustment in %",
   "Gib eine Anpassung von −100 % bis 100 % mit bis zu zwei Nachkommastellen ein.": "Enter an adjustment from −100% to 100% with up to two decimal places.",
   "Neuer Posten": "New item",

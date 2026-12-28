@@ -29639,6 +29639,16 @@
         }
       }
     },
+    "Kündbar bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can cancel by %@"
+          }
+        }
+      }
+    },
     "Kündigungsaufgabe angelegt": {
       "localizations": {
         "en": {
@@ -29665,6 +29675,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offer a task for cancellation deadlines"
+          }
+        }
+      }
+    },
+    "Kündigungsfristen in den nächsten 30 Tagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation deadlines in the next 30 days"
           }
         }
       }
