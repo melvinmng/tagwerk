@@ -5,7 +5,10 @@ import XCTest
 /// check identifiers and the beginning of texts, never a date. Every audit is one test with a fresh start and the fixed clock.
 final class WaitingListUITests: WaitingUITestCase {
     override var extraLaunchArguments: [String] {
-        super.extraLaunchArguments + (name.contains("UnplannedAgain") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
+        if name.contains("LargestTextAndDark") {
+            return super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
+        }
+        return super.extraLaunchArguments + (name.contains("UnplannedAgain") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
     }
 
     private func audit(_ screen: String) throws {
@@ -258,6 +261,40 @@ final class WaitingListUITests: WaitingUITestCase {
         scrollTo(row("Rückruf Steuerberater"), maxSwipes: 8)
         XCTAssertTrue(label(of: "Rückruf Steuerberater").contains("wartet auf Hr. Brandt, nachfassen"),
                       "Unexpected badge: \(label(of: "Rückruf Steuerberater"))")
+    }
+
+    func testCancellingOrConfirmingCurrentFollowUpDateLeavesTaskUnchanged() {
+        openTasks()
+        let title = "Vertrag zurückschicken"
+        let task = scrollClearOfTabBar(row(title))
+        let originalLabel = task.label
+        let sheet = app.navigationBars["Nachfassen am"].firstMatch
+        for action in ["Abbrechen", "Übernehmen"] {
+            openMenu(of: title)
+            menuButton("Nachfassen verschieben").tap()
+            onScreen(label: "Datum wählen …").tap()
+            XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(app.datePickers.firstMatch.buttons.firstMatch.isHittable)
+            tapButton(action)
+            waitUntilGone(sheet)
+            XCTAssertEqual(task.label, originalLabel)
+            XCTAssertFalse(undoButtons.firstMatch.exists)
+        }
+    }
+
+    func testAuditFollowUpDatePickerLargestTextAndDark() throws {
+        openTasks()
+        openMenu(of: "Rückruf Steuerberater")
+        menuButton("Nachfassen verschieben").tap()
+        onScreen(label: "Datum wählen …").tap()
+        let sheet = app.navigationBars["Nachfassen am"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
+        let date = app.datePickers.firstMatch.buttons.firstMatch
+        XCTAssertTrue(date.isHittable)
+        XCTAssertFalse(date.label.isEmpty)
+        XCTAssertTrue(app.buttons["Abbrechen"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons["Übernehmen"].firstMatch.isHittable)
+        try AuditAllowlist.audit(app, screen: "AX5/dark Nachfassen am", for: [.textClipped, .contrast])
     }
 
     func testSwipeBackAndSwipeFollowUp() {
