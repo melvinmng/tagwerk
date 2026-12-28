@@ -55,13 +55,19 @@ public struct SubContainerStatus: Hashable, Sendable {
     public let options: [String]
     /// Whether the user may change the status (readable foreign boards may be read-only).
     public let isWritable: Bool
+    /// Values of this placement only. The issue's consolidated fields may come from other projects.
+    public let due: DueDate?
+    public let estimateMinutes: Int?
 
-    public init(subContainerID: String, subContainerName: String, current: String?, options: [String], isWritable: Bool) {
+    public init(subContainerID: String, subContainerName: String, current: String?, options: [String], isWritable: Bool,
+                due: DueDate? = nil, estimateMinutes: Int? = nil) {
         self.subContainerID = subContainerID
         self.subContainerName = subContainerName
         self.current = current
         self.options = options
         self.isWritable = isWritable
+        self.due = due
+        self.estimateMinutes = estimateMinutes
     }
 }
 

@@ -6,7 +6,8 @@ import TagwerkCore
 @MainActor
 struct ChatDayData {
     let intake: IntakeStore
-    let plan: (PlanDay) -> GoalPlan
+    let plan: (PlanDay) -> GoalPlan?
+    let storedPlan: (PlanDay) -> GoalPlan?
     let habits: HabitsModel
     let routines: RoutineStore
     let focus: FocusStore
@@ -35,18 +36,27 @@ struct ChatDayData {
             guard let scope = args.string("scope"), ["goals", "totals", "comparison"].contains(scope) else {
                 return AppTools.error("Specify goals, totals or comparison.")
             }
-            if scope != "totals" {
-                let goal = plan(day)
+            if scope != "totals", let goal = plan(day), goal.validFrom <= day {
                 let targets: [String: Int?] = ["base_kcal": goal.kcal, "protein_g": goal.proteinGrams,
                     "carbs_g": goal.carbsGrams, "fat_g": goal.fatGrams, "fiber_g": goal.fiberGrams,
                     "sugar_limit_g": goal.sugarLimitGrams, "water_ml": goal.waterMilliliters]
                 result["goals"] = targets.compactMapValues { $0 }
+            } else if scope != "totals" {
+                result["goals"] = NSNull()
             }
             if scope != "goals" {
-                let meals = intake.meals(on: day, calendar: calendar)
-                let totals = IntakeRules.dayIntake(meals: meals, drinks: intake.drinks(on: day, calendar: calendar))
-                var values: [String: Any] = ["meal_count": meals.count, "kcal": totals.kcal, "protein_g": totals.protein,
-                    "carbs_g": totals.carbs, "fat_g": totals.fat, "water_ml": totals.waterMilliliters, "estimated": totals.hasEstimate]
+                let meals = intake.meals(on: day, calendar: calendar).filter { !$0.items.isEmpty }
+                let drinks = intake.drinks(on: day, calendar: calendar)
+                let totals = IntakeRules.dayIntake(meals: meals, drinks: drinks)
+                var values: [String: Any] = ["meal_count": meals.count]
+                if !meals.isEmpty {
+                    values["kcal"] = totals.kcal
+                    values["protein_g"] = totals.protein
+                    values["carbs_g"] = totals.carbs
+                    values["fat_g"] = totals.fat
+                    values["estimated"] = totals.hasEstimate
+                }
+                if !drinks.isEmpty { values["water_ml"] = totals.waterMilliliters }
                 for (key, sum) in [("fiber_g", totals.fiber), ("sugar_g", totals.sugar), ("salt_g", totals.salt),
                                    ("saturated_fat_g", totals.saturatedFat)] {
                     if let value = sum.value { values[key] = ["value": value, "meals_known": sum.known] }
@@ -66,9 +76,10 @@ struct ChatDayData {
             }
             return AppTools.json(["foods": matches])
         case "read_training":
-            let goal = plan(day)
-            result["targets"] = ["steps_per_day": goal.stepsPerDay, "minutes_per_week": goal.workoutMinutesPerWeek,
-                                 "active_kcal_per_day": goal.activeKcalPerDay]
+            if let goal = plan(day), goal.validFrom <= day {
+                result["targets"] = ["steps_per_day": goal.stepsPerDay, "minutes_per_week": goal.workoutMinutesPerWeek,
+                                     "active_kcal_per_day": goal.activeKcalPerDay]
+            }
             result["workouts"] = intake.workouts(in: interval).filter(\.isOwn).map { workout -> [String: Any] in
                 var row: [String: Any] = ["activity": workout.activity.rawValue, "minutes": workout.minutes]
                 row["kcal"] = workout.kilocalories

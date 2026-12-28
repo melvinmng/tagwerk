@@ -158,7 +158,8 @@ public enum GitHubMapping {
             statuses: placements.map { placement in
                 SubContainerStatus(subContainerID: placement.project.id, subContainerName: placement.project.title,
                                    current: placement.status, options: statusOptions(in: placement.project),
-                                   isWritable: placement.project.canWrite)
+                                   isWritable: placement.project.canWrite, due: placement.due,
+                                   estimateMinutes: placement.estimateMinutes)
             },
             blockerLogins: record.blockerLogins, openBlockerReferences: record.openBlockerReferences
         )
