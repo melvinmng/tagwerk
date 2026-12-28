@@ -55,7 +55,7 @@ final class EventProbeModel {
     enum Phase: Equatable {
         /// The input is incomplete.
         case editing
-        case computing
+        case computing(travel: ProbeTravelNote?)
         case preview(ProbeResult)
         /// The confirmation step is open.
         case confirming(ProbeResult)
@@ -65,6 +65,14 @@ final class EventProbeModel {
         /// The event is in the calendar (the sheet closes; the capsule offers "Rückgängig").
         case accepted(CalendarEvent)
         case unavailable(Reason)
+
+        var travelNote: ProbeTravelNote? {
+            switch self {
+            case .computing(let travel): travel
+            case .preview(let result), .confirming(let result), .failed(_, let result): result.travel
+            default: nil
+            }
+        }
     }
 
     /// How the travel time of the draft is treated. Not `TravelChoice`: that name is taken in TagwerkCore.
@@ -314,7 +322,7 @@ final class EventProbeModel {
             }
             return
         }
-        if previous == nil { phase = .computing }
+        if previous == nil { phase = .computing(travel: phase.travelNote) }
         let finished = await computeRun(fresh: false)
         guard current == generation else { return }
         let result = withSearch(finished.result, basis: finished.basis, generation: current)
@@ -419,7 +427,7 @@ final class EventProbeModel {
         }
         guard current == generation else {
             // An input came in while the event was being checked; compute that input and write nothing.
-            phase = .computing
+            phase = .computing(travel: shown.travel)
             await run(generation)
             return nil
         }
