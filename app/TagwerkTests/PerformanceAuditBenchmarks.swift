@@ -8,7 +8,12 @@ import UIKit
 @testable import Tagwerk
 
 /// Empirical baseline measurements for the non-Quick-Win performance audit items.
-/// Temporary diagnostic suite on `perf/audit-app-performance`; never merged to `main`.
+/// Temporary diagnostic suite on `perf/audit-app-performance`; kept separate and never merged to `main`.
+///
+/// Output mechanism: `app/test-all.sh` and `scripts/ui-watchdog.py` suppress `print(...)` output of passing
+/// tests and upload `test-failure-fast` only on failure. Recording each `PERF | ...` line via `Issue.record`
+/// intentionally marks the diagnostic test red so CI prints every metric verbatim in the job log and attaches
+/// diagnostics without modifying CI scripts or production code.
 @MainActor
 struct PerformanceAuditBenchmarks {
     private static func ms(_ duration: Duration) -> Double {
@@ -40,14 +45,50 @@ struct PerformanceAuditBenchmarks {
         return ms(start.duration(to: clock.now))
     }
 
-    private static func makeTempSQLiteContainer() throws -> (container: ModelContainer, folder: URL) {
+    private static func makeTempFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "tagwerk-perf-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    private static func openSQLiteContainer(in folder: URL) throws -> ModelContainer {
         let storeURL = folder.appending(path: "tagwerk.sqlite")
         let config = ModelConfiguration(schema: ModelContainerFactory.schema, url: storeURL)
         let container = try ModelContainer(for: ModelContainerFactory.schema, configurations: config)
-        return (container, folder)
+        container.mainContext.autosaveEnabled = false
+        return container
+    }
+
+    /// Runs `body` with a SQLite-backed container whose `mainContext.autosaveEnabled` is disabled,
+    /// releasing the container inside an `autoreleasepool` before removing the temporary folder.
+    private static func withTempSQLiteContainer<T>(_ body: (ModelContainer, URL) throws -> T) throws -> T {
+        let folder = try makeTempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        return try autoreleasepool {
+            let container = try openSQLiteContainer(in: folder)
+            let result = try body(container, folder)
+            if container.mainContext.hasChanges {
+                try container.mainContext.save()
+            }
+            return result
+        }
+    }
+
+    /// Async counterpart to `withTempSQLiteContainer`; releases the container before removing the folder.
+    private static func withTempSQLiteContainerAsync<T>(_ body: (ModelContainer, URL) async throws -> T) async throws -> T {
+        let folder = try makeTempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let result: T
+        do {
+            let container = try openSQLiteContainer(in: folder)
+            result = try await body(container, folder)
+            if container.mainContext.hasChanges {
+                try container.mainContext.save()
+            }
+        }
+        autoreleasepool {}
+        return result
     }
 
     private static func makeSyntheticJPEG(width: Int, height: Int) -> Data {
@@ -105,23 +146,20 @@ struct PerformanceAuditBenchmarks {
         return lines.joined(separator: "\n")
     }
 
-    @Test func runAllBaselineBenchmarks() async throws {
+    /// Targeted re-measurement of the metrics affected by Run 52283639599 harness issues:
+    /// - M4: isolated seed/reopen container lifetimes + split of `NoteStore.journalDays` vs. `HabitsModel` core
+    /// - M6: wired `FakeCalendarStore` (60 events) without leaking `AppEnvironment` / real EventKit 1013
+    /// - M8: explicit `autosaveEnabled = false`, explicit `save()`, and row-count assertions
+    @Test func runAffectedBenchmarkRemeasurement() async throws {
         var lines: [String] = []
-        lines.append(try await benchM1PlanningReload())
-        lines.append(try await benchM2SearchCorpus())
-        lines.append(benchM3ChatStreamingMarkdown())
         lines.append(try benchM4ColdStartComponents())
-        lines.append(try benchM5BackupMainActor())
         lines.append(try await benchM6WidgetAndWatchSnapshots())
-        lines.append(try benchM7NotesThumbnailsAndCacheInvalidation())
         lines.append(try benchM8FriendsAndFinanceBodyReads())
-        lines.append(try await benchM9NotificationReschedule())
-        lines.append(try await benchM10CaptureDayPlannerEventProbe())
 
         for line in lines {
             print("PERF | \(line)")
         }
-        // Record each metric line so CI prints all measured values verbatim in the job log and uploads diagnostics.
+        // Deliberate Issue.record: see top-of-file comment for CI log/diagnostics extraction.
         for line in lines {
             Issue.record("PERF | \(line)")
         }
@@ -130,12 +168,12 @@ struct PerformanceAuditBenchmarks {
     // MARK: M1 - PlanningModel.reload() & loadNeighbours()
 
     private func benchM1PlanningReload() async throws -> String {
-        let (container, folder) = try Self.makeTempSQLiteContainer()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        try await Self.withTempSQLiteContainerAsync { container, _ in
         let context = container.mainContext
         let settings = try AppSettings.current(in: context)
         settings.planCalendarID = "plan"
         settings.deadlineCalendarIDs = ["deadlines"]
+        try context.save()
         let calendar = testCalendar()
         let now = testNow()
         let today = PlanDay(date: now, calendar: calendar)
@@ -247,13 +285,13 @@ struct PerformanceAuditBenchmarks {
         let remAfterMonth = remStore.openReminderCalls - remBeforeMonth
 
         return "M1_PLANNING_RELOAD | day(reload=\(Self.fmt(dayReloadMs))ms, neigh=\(Self.fmt(dayNeighMs))ms, ekReads=\(rAfterDayReload)->\(rAfterDayAll), remCalls=\(remAfterDayReload)->\(remAfterDayAll)) | week(reload=\(Self.fmt(weekReloadMs))ms, neigh=\(Self.fmt(weekNeighMs))ms, ekReads=\(rAfterWeekAll), remCalls=\(remAfterWeekAll)) | month(reload=\(Self.fmt(monthReloadMs))ms, ekReads=\(rAfterMonth), remCalls=\(remAfterMonth))"
+        }
     }
 
     // MARK: M2 - SearchModel & SearchResults & Estimate N+1
 
     private func benchM2SearchCorpus() async throws -> String {
-        let (container, folder) = try Self.makeTempSQLiteContainer()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        try await Self.withTempSQLiteContainerAsync { container, _ in
         let context = container.mainContext
         let calendar = testCalendar()
         let now = testNow()
@@ -353,6 +391,7 @@ struct PerformanceAuditBenchmarks {
         }
 
         return "M2_SEARCH | notePlainText300=\(Self.fmt(plainTextMs))ms | prepEvents1000=\(Self.fmt(prepEventsMs))ms | keystrokeOpen(p50=\(Self.fmt(Self.percentile(timesOpen, 0.5)))ms, p95=\(Self.fmt(Self.percentile(timesOpen, 0.95)))ms, sum8=\(Self.fmt(timesOpen.reduce(0, +)))ms) | keystrokeWithComp(p50=\(Self.fmt(Self.percentile(timesWithCompleted, 0.5)))ms, p95=\(Self.fmt(Self.percentile(timesWithCompleted, 0.95)))ms) | estimates300(N+1=\(Self.fmt(nPlus1Ms))ms vs bulk=\(Self.fmt(bulkMs))ms)"
+        }
     }
 
     // MARK: M3 - Chat Streaming O(N^2) Markdown Parsing & NSCache Thrashing
@@ -412,112 +451,164 @@ struct PerformanceAuditBenchmarks {
     // MARK: M4 - Cold Start Components (Temp SQLite + Files on Disk)
 
     private func benchM4ColdStartComponents() throws -> String {
-        let (seedContainer, folder) = try Self.makeTempSQLiteContainer()
+        let folder = try Self.makeTempFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let seedCtx = seedContainer.mainContext
-        let settings = try AppSettings.current(in: seedCtx)
         let now = testNow()
         let calendar = testCalendar()
         let today = PlanDay(date: now, calendar: calendar)
-
         let attachDir = folder.appending(path: "NoteAttachments", directoryHint: .isDirectory)
-        let seedNotes = NoteStore(context: seedCtx, now: { now })
-        seedNotes.ensureDefaultFolders()
-        let sampleText = Self.syntheticMarkdownDocument(sections: 2)
-        var noteIDs: [UUID] = []
-        for i in 0..<500 {
-            let n = NoteRecord(text: "# Note \(i)\n\n\(sampleText)", kind: i < 60 ? .journal : .free,
-                               dayKey: i < 60 ? NoteDayKey.string(today.adding(days: -i, calendar: calendar)) : nil,
-                               now: now.addingTimeInterval(TimeInterval(-i * 3600)))
-            seedCtx.insert(n)
-            noteIDs.append(n.id)
-        }
-        try FileManager.default.createDirectory(at: attachDir, withIntermediateDirectories: true)
-        let smallPayload = Data(repeating: 0xAB, count: 4096)
-        for i in 0..<100 {
-            let rec = NoteAttachmentRecord(noteID: noteIDs[i], fileName: "img-\(i).jpg",
-                                           typeIdentifier: "public.jpeg", byteCount: smallPayload.count,
-                                           createdAt: now, roleRaw: "image")
-            seedCtx.insert(rec)
-            try smallPayload.write(to: attachDir.appending(path: "\(rec.id.uuidString).jpg"))
-        }
-
-        let intake = IntakeStore(context: seedCtx)
-        for d in 0..<90 {
-            let dayDate = today.adding(days: -d, calendar: calendar).startDate(in: calendar).addingTimeInterval(10 * 3600)
-            intake.addDrink(DrinkValue(id: UUID(), date: dayDate, milliliters: 500))
-            if d % 2 == 0 {
-                intake.addWorkout(WorkoutValue(id: "w-\(d)", activity: .running, start: dayDate, minutes: 40, kilocalories: 350, sourceName: "Tagwerk", isOwn: true))
-            }
-        }
-        let habitStore = HabitStore(context: seedCtx)
-        for h in 0..<10 {
-            let habit = Habit(name: "Habit \(h)", symbol: "star", order: h,
-                              source: h == 0 ? .water : (h == 1 ? .movement : .manual),
-                              start: today.adding(days: -90, calendar: calendar))
-            habitStore.save(habit)
-            for d in 0..<60 { _ = habitStore.setCheck(habit.id, on: today.adding(days: -d, calendar: calendar), checked: true, at: now) }
-        }
-        let routineStore = RoutineStore(context: seedCtx)
-        for d in 0..<90 {
-            let day = today.adding(days: -d, calendar: calendar)
-            routineStore.update(day) { $0.closeCompletedAt = now }
-        }
-        for i in 0..<20 {
-            seedCtx.insert(RecurringEffortValue(reminderID: "reminders:r-\(i)", from: today, minutes: 30))
-        }
-        try seedCtx.save()
-
-        // Seed TravelTimeCache with 300 entries on disk
         let travelURL = folder.appending(path: "travel-times.json")
-        var travelCache = TravelTimeCache(fileURL: travelURL)
-        for i in 0..<300 {
-            travelCache.store(minutes: 15 + (i % 30), forTrip: "trip-\(i)", now: now)
-        }
-        travelCache.save()
 
-        // Now measure cold reopen on fresh ModelContainer pointing to same SQLite file
-        let storeURL = folder.appending(path: "tagwerk.sqlite")
-        var reopened: ModelContainer!
-        let openSQLiteMs = try Self.measure {
-            let config = ModelConfiguration(schema: ModelContainerFactory.schema, url: storeURL)
-            reopened = try ModelContainer(for: ModelContainerFactory.schema, configurations: config)
-        }
-        let ctx = reopened.mainContext
-        let loadedSettings = try AppSettings.current(in: ctx)
+        // Phase 1: Seed synthetic corpus and close the seed container completely before reopening.
+        try autoreleasepool {
+            let seedContainer = try Self.openSQLiteContainer(in: folder)
+            let seedCtx = seedContainer.mainContext
+            let settings = try AppSettings.current(in: seedCtx)
+            settings.movementSourceMigrated = true
 
-        let notesAndOrphansMs = Self.measure {
-            let att = NoteAttachmentStore(context: ctx, directory: attachDir, now: { now })
-            let ns = NoteStore(context: ctx, now: { now }, attachments: att)
-            ns.ensureDefaultFolders()
-            att.purgeOrphans(existingNoteIDs: Set(ns.allNotes().map(\.id)))
+            let seedNotes = NoteStore(context: seedCtx, now: { now })
+            seedNotes.ensureDefaultFolders()
+            let sampleText = Self.syntheticMarkdownDocument(sections: 2)
+            var noteIDs: [UUID] = []
+            for i in 0..<500 {
+                let n = NoteRecord(text: "# Note \(i)\n\n\(sampleText)", kind: i < 60 ? .journal : .free,
+                                   dayKey: i < 60 ? NoteDayKey.string(today.adding(days: -i, calendar: calendar)) : nil,
+                                   now: now.addingTimeInterval(TimeInterval(-i * 3600)))
+                seedCtx.insert(n)
+                noteIDs.append(n.id)
+            }
+            try FileManager.default.createDirectory(at: attachDir, withIntermediateDirectories: true)
+            let smallPayload = Data(repeating: 0xAB, count: 4096)
+            for i in 0..<100 {
+                let rec = NoteAttachmentRecord(noteID: noteIDs[i], fileName: "img-\(i).jpg",
+                                               typeIdentifier: "public.jpeg", byteCount: smallPayload.count,
+                                               createdAt: now, roleRaw: "image")
+                seedCtx.insert(rec)
+                try smallPayload.write(to: attachDir.appending(path: "\(rec.id.uuidString).jpg"))
+            }
+
+            let intake = IntakeStore(context: seedCtx)
+            for d in 0..<90 {
+                let dayDate = today.adding(days: -d, calendar: calendar).startDate(in: calendar).addingTimeInterval(10 * 3600)
+                intake.addDrink(DrinkValue(id: UUID(), date: dayDate, milliliters: 500))
+                if d % 2 == 0 {
+                    intake.addWorkout(WorkoutValue(id: "w-\(d)", activity: .running, start: dayDate, minutes: 40, kilocalories: 350, sourceName: "Tagwerk", isOwn: true))
+                }
+            }
+            let habitStore = HabitStore(context: seedCtx)
+            for h in 0..<10 {
+                let habit = Habit(name: "Habit \(h)", symbol: "star", order: h,
+                                  source: h == 0 ? .water : (h == 1 ? .movement : .manual),
+                                  start: today.adding(days: -90, calendar: calendar))
+                habitStore.save(habit)
+                for d in 0..<60 { _ = habitStore.setCheck(habit.id, on: today.adding(days: -d, calendar: calendar), checked: true, at: now) }
+            }
+            let routineStore = RoutineStore(context: seedCtx)
+            for d in 0..<90 {
+                let day = today.adding(days: -d, calendar: calendar)
+                routineStore.update(day) { $0.closeCompletedAt = now }
+            }
+            for i in 0..<20 {
+                seedCtx.insert(RecurringEffortValue(reminderID: "reminders:r-\(i)", from: today, minutes: 30))
+            }
+            try seedCtx.save()
+
+            var travelCache = TravelTimeCache(fileURL: travelURL)
+            for i in 0..<300 {
+                travelCache.store(minutes: 15 + (i % 30), forTrip: "trip-\(i)", now: now)
+            }
+            travelCache.save()
         }
-        let recurringMigMs = Self.measure { _ = RecurringEffortStore(context: ctx) }
-        let experimentInitMs = Self.measure { _ = ExperimentStore(container: reopened, now: { now }, calendar: calendar) }
-        let travelInitMs = Self.measure { _ = TravelTimeCache(fileURL: travelURL) }
-        let adviceDeckMs = Self.measure { _ = AdviceDeck.shared(for: .current) }
-        let habitsInitMs = Self.measure {
+
+        // Phase 2: Measure cold reopen on a fresh ModelContainer after the seed container is deallocated.
+        return try autoreleasepool {
+            var reopened: ModelContainer!
+            let openSQLiteMs = try Self.measure {
+                reopened = try Self.openSQLiteContainer(in: folder)
+            }
+            let ctx = reopened.mainContext
+            let loadedSettings = try AppSettings.current(in: ctx)
+
+            var noteCount = 0
+            var attachmentCount = 0
+            let notesAndOrphansMs = Self.measure {
+                let att = NoteAttachmentStore(context: ctx, directory: attachDir, now: { now })
+                let ns = NoteStore(context: ctx, now: { now }, attachments: att)
+                ns.ensureDefaultFolders()
+                let allNotes = ns.allNotes()
+                noteCount = allNotes.count
+                att.purgeOrphans(existingNoteIDs: Set(allNotes.map(\.id)))
+                attachmentCount = att.index().count
+            }
+            let recurringMigMs = Self.measure { _ = RecurringEffortStore(context: ctx) }
+            let experimentInitMs = Self.measure { _ = ExperimentStore(container: reopened, now: { now }, calendar: calendar) }
+            let travelInitMs = Self.measure { _ = TravelTimeCache(fileURL: travelURL) }
+            let adviceDeckMs = Self.measure { _ = AdviceDeck.shared(for: .current) }
+
+            let window = HabitRules.window(today: today, calendar: calendar)
+            let windowInterval = DateInterval(start: window.lowerBound.startDate(in: calendar),
+                                              end: today.adding(days: 1, calendar: calendar).startDate(in: calendar))
             let ns = NoteStore(context: ctx, now: { now })
             let rs = RoutineStore(context: ctx)
-            _ = HabitsModel(
-                store: HabitStore(context: ctx), intake: IntakeStore(context: ctx),
-                health: FakeHealthStore(), settings: loadedSettings,
-                daySources: HabitDaySources(closedDays: { rs.closedDays(in: $0) },
-                                            journalDays: { ns.journalDays(in: $0) },
-                                            bibleStudyDays: { ns.completedSessionDays(in: $0) }),
-                now: { now }
-            )
-        }
-        let totalSum = openSQLiteMs + notesAndOrphansMs + recurringMigMs + experimentInitMs + travelInitMs + adviceDeckMs + habitsInitMs
+            let habitStore = HabitStore(context: ctx)
+            let intake = IntakeStore(context: ctx)
 
-        return "M4_COLD_START | sqliteOpen=\(Self.fmt(openSQLiteMs))ms | notes+purgeOrphans=\(Self.fmt(notesAndOrphansMs))ms | recurringMig=\(Self.fmt(recurringMigMs))ms | expInit=\(Self.fmt(experimentInitMs))ms | travelCache300=\(Self.fmt(travelInitMs))ms | adviceDeck=\(Self.fmt(adviceDeckMs))ms | habits90dInit=\(Self.fmt(habitsInitMs))ms | sum=\(Self.fmt(totalSum))ms"
+            // Verify every synthetic dataset was persisted and reloaded cleanly.
+            let drinksCount = intake.drinks(in: windowInterval).count
+            let workoutsCount = intake.workouts(in: windowInterval).count
+            let habitsCount = habitStore.habits().count
+            let checksCount = habitStore.checks(in: window).values.reduce(0) { $0 + $1.count }
+            let closedDaysCount = rs.closedDays(in: window).count
+            let effortsCount = try ctx.fetchCount(FetchDescriptor<RecurringEffortValue>())
+            #expect(noteCount == 500)
+            #expect(attachmentCount == 100)
+            #expect(drinksCount == 90)
+            #expect(workoutsCount == 45)
+            #expect(habitsCount == 10)
+            #expect(checksCount == 600)
+            #expect(closedDaysCount == 90)
+            #expect(effortsCount == 20)
+
+            // Split HabitsModel init: (a) NoteStore.journalDays alone (triggers NoteStore.notes(.all) sort),
+            // (b) HabitsModel without journalDays, (c) full HabitsModel init as wired in AppEnvironment.
+            var journalDaysCount = 0
+            let journalDaysMs = Self.measure {
+                journalDaysCount = ns.journalDays(in: window).count
+            }
+            #expect(journalDaysCount == 60)
+
+            let habitsCoreMs = Self.measure {
+                _ = HabitsModel(
+                    store: HabitStore(context: ctx), intake: IntakeStore(context: ctx),
+                    health: FakeHealthStore(), settings: loadedSettings,
+                    daySources: HabitDaySources(closedDays: { rs.closedDays(in: $0) },
+                                                journalDays: { _ in [] },
+                                                bibleStudyDays: { ns.completedSessionDays(in: $0) }),
+                    calendar: calendar, now: { now }
+                )
+            }
+            let habitsFullMs = Self.measure {
+                _ = HabitsModel(
+                    store: HabitStore(context: ctx), intake: IntakeStore(context: ctx),
+                    health: FakeHealthStore(), settings: loadedSettings,
+                    daySources: HabitDaySources(closedDays: { rs.closedDays(in: $0) },
+                                                journalDays: { ns.journalDays(in: $0) },
+                                                bibleStudyDays: { ns.completedSessionDays(in: $0) }),
+                    calendar: calendar, now: { now }
+                )
+            }
+            if ctx.hasChanges { try ctx.save() }
+            let sumWithoutJournal = openSQLiteMs + notesAndOrphansMs + recurringMigMs + experimentInitMs + travelInitMs + adviceDeckMs + habitsCoreMs
+            let sumFull = openSQLiteMs + notesAndOrphansMs + recurringMigMs + experimentInitMs + travelInitMs + adviceDeckMs + habitsFullMs
+
+            return "M4_COLD_START | sqliteOpen=\(Self.fmt(openSQLiteMs))ms | notes+purgeOrphans=\(Self.fmt(notesAndOrphansMs))ms | recurringMig=\(Self.fmt(recurringMigMs))ms | expInit=\(Self.fmt(experimentInitMs))ms | travelCache300=\(Self.fmt(travelInitMs))ms | adviceDeck=\(Self.fmt(adviceDeckMs))ms | journalDays60=\(Self.fmt(journalDaysMs))ms | habitsCore90d=\(Self.fmt(habitsCoreMs))ms | habitsFull90d=\(Self.fmt(habitsFullMs))ms | sumNoJournal=\(Self.fmt(sumWithoutJournal))ms | sumFull=\(Self.fmt(sumFull))ms [verified: notes=\(noteCount), att=\(attachmentCount), drinks=\(drinksCount), workouts=\(workoutsCount), habits=\(habitsCount), checks=\(checksCount), closed=\(closedDaysCount), efforts=\(effortsCount)]"
+        }
     }
 
     // MARK: M5 - BackupService synchronous @MainActor cost
 
     private func benchM5BackupMainActor() throws -> String {
-        let (container, folder) = try Self.makeTempSQLiteContainer()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        try Self.withTempSQLiteContainer { container, folder in
         let ctx = container.mainContext
         let settings = try AppSettings.current(in: ctx)
         let now = testNow()
@@ -562,52 +653,109 @@ struct PerformanceAuditBenchmarks {
         }
 
         return "M5_BACKUP_MAINACTOR | plain=\(Self.fmt(plainMs))ms (\(plainBytes / 1024)KB) | encrypted=\(Self.fmt(encMs))ms (\(encBytes / 1024)KB) [300 notes, 40 JPEGs, 60 friends]"
+        }
     }
 
-    // MARK: M6 - WidgetSnapshotWriter & WatchSnapshot double encoding
+    // MARK: M6 - WidgetSnapshot.make & WidgetSnapshotWriter (wired FakeCalendarStore, no AppEnvironment leak)
 
     private func benchM6WidgetAndWatchSnapshots() async throws -> String {
-        let (container, folder) = try Self.makeTempSQLiteContainer()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        try await Self.withTempSQLiteContainerAsync { container, folder in
+        let ctx = container.mainContext
         let snapDir = folder.appending(path: "Snapshots", directoryHint: .isDirectory)
         let now = testNow()
         let calendar = testCalendar()
         let today = PlanDay(date: now, calendar: calendar)
+        let settings = try AppSettings.current(in: ctx)
+        settings.setupCompleted = true
+        settings.planCalendarID = "plan"
+        settings.widgetShowsNutrition = true
+        settings.movementSourceMigrated = true
 
+        let tasks: [TaskItem] = (0..<100).map { i in
+            let dueDay = today.adding(days: i % 10, calendar: calendar)
+            return makeTask("Snapshot Task \(i)", source: .local,
+                            due: DueDate(year: dueDay.year, month: dueDay.month, day: dueDay.day))
+        }
         let calStore = FakeCalendarStore()
-        calStore.calendars = [ListInfo(id: "plan", title: "Tagwerk", colorHex: "#2EB8A1", kind: .calDAV)]
+        calStore.calendars = [
+            ListInfo(id: "plan", title: "Tagwerk", colorHex: "#2EB8A1", kind: .calDAV),
+            ListInfo(id: "work", title: "Arbeit", colorHex: "#3B82F6", kind: .calDAV),
+        ]
         for i in 0..<60 {
-            let start = today.adding(days: i % 5, calendar: calendar).startDate(in: calendar).addingTimeInterval(TimeInterval((9 + i % 8) * 3600))
-            calStore.storedEvents.append(CalendarEvent(id: "we-\(i)", externalID: nil, calendarID: "plan",
-                                                       title: "Snapshot Event \(i)", start: start,
-                                                       end: start.addingTimeInterval(1800), isAllDay: false,
-                                                       url: nil, isBusy: true, version: "1"))
+            let start = today.adding(days: i % 5, calendar: calendar).startDate(in: calendar)
+                .addingTimeInterval(TimeInterval((8 + (i % 10)) * 3600))
+            let isBlock = i < 15
+            calStore.storedEvents.append(CalendarEvent(
+                id: "we-\(i)", externalID: nil, calendarID: isBlock ? "plan" : "work",
+                title: "Snapshot Event \(i)", start: start, end: start.addingTimeInterval(1800),
+                isAllDay: false, url: isBlock ? TaskLinkURL.make(tasks[i].id) : nil,
+                isBusy: true, version: "1"
+            ))
         }
         let remStore = InMemoryReminderStore(lists: [ListInfo(id: "l1", title: "Tasks", colorHex: nil, kind: .calDAV)], now: { now })
-        let writer = WidgetSnapshotWriter(directory: snapDir, reload: {})
-        let env = try AppEnvironment(modelContainer: container, notificationCenter: FakeNotificationCenter(),
-                                     health: FakeHealthStore(), snapshotWriter: writer, reminderStore: remStore,
-                                     travelTimes: TravelTimeService(estimator: FakeTravelEstimator(), cacheURL: nil, now: { now }),
-                                     addressSuggester: FakeAddressSuggester(),
-                                     deviceOwnerAuthenticator: FakeDeviceOwnerAuthenticator(), routineClock: { now })
-        env.settings.setupCompleted = true
-        await env.taskList.reload()
+        let taskList = TaskListModel(providers: [FakeTaskProvider(source: .local, tasks: tasks)], now: { now }, calendar: calendar)
+        await taskList.reload()
 
+        let planStore = PlanStore(context: ctx)
+        for i in 0..<20 { planStore.assign(tasks[i].id, to: today.adding(days: i % 3, calendar: calendar)) }
+        let blocks = BlockPlanner(store: calStore, planStore: planStore, links: EventLinkStore(context: ctx),
+                                  settings: settings, calendar: calendar)
+        let planning = PlanningModel(taskList: taskList, calendarStore: calStore, reminderStore: remStore,
+                                     planStore: planStore, efforts: RecurringEffortStore(context: ctx),
+                                     blocks: blocks, settings: settings, marks: EventMarkStore(context: ctx),
+                                     deadlineMarks: DeadlineMarkStore(context: ctx), now: { now }, calendar: calendar)
+        await planning.reload()
+
+        let intake = IntakeStore(context: ctx)
+        intake.addDrink(DrinkValue(id: UUID(), date: today.startDate(in: calendar).addingTimeInterval(9 * 3600), milliliters: 750))
+        let budgets = DayBudgets(intake: intake, goals: GoalStore(context: ctx, settings: settings, calendar: calendar),
+                                 dayHealth: DayHealthStore(context: ctx, now: { now }),
+                                 health: FakeHealthStore(), settings: settings, calendar: calendar, now: { now })
+        let habitStore = HabitStore(context: ctx)
+        for h in 0..<5 {
+            habitStore.save(Habit(name: "Snap Habit \(h)", symbol: "star", order: h, source: .manual,
+                                  start: today.adding(days: -14, calendar: calendar)))
+        }
+        let habits = HabitsModel(store: habitStore, intake: intake, health: FakeHealthStore(),
+                                 settings: settings, calendar: calendar, now: { now })
+        try ctx.save()
+
+        let writer = WidgetSnapshotWriter(directory: snapDir, reload: {})
         var snap: WidgetSnapshot!
-        let makeMs = Self.measure { snap = env.makeSnapshot(now: now) }
+        let makeMs = Self.measure {
+            habits.refreshLocal(notify: false)
+            let figures = budgets.figures(on: today)
+            let todayIntake = SnapshotIntake(
+                kcal: figures.totals.kcal, hasEstimate: figures.totals.hasEstimate, goalKcal: figures.plan.kcal,
+                waterMilliliters: figures.totals.waterMilliliters, goalWaterMilliliters: figures.plan.waterMilliliters,
+                steps: nil, goalSteps: figures.plan.stepsPerDay, creditedKcal: figures.budget.credited
+            )
+            snap = WidgetSnapshot.make(
+                createdAt: now, days: planning.snapshotInput(from: today, days: 3),
+                todayIntake: todayIntake, todayHabits: habits.todayCounter,
+                unplanned: planning.snapshotUnplanned(today: today),
+                showsNutrition: settings.widgetShowsNutrition, calendar: calendar
+            )
+        }
+        let totalEvents = snap.days.reduce(0) { $0 + $1.eventCount }
+        let totalBlocks = snap.days.reduce(0) { $0 + $1.blockCount }
+        #expect(snap.days.count == 3)
+        #expect(totalEvents > 0)
+        #expect(totalBlocks > 0)
+
         let writeColdMs = Self.measure { writer.write(snap) }
         let writeUnchangedMs = Self.measure { writer.write(snap) }
         let fpMs = Self.measure { _ = snap.contentFingerprint() }
         let encMs = Self.measure { _ = try? snap.encoded() }
 
-        return "M6_SNAPSHOT | makeSnapshot=\(Self.fmt(makeMs))ms | writeCold=\(Self.fmt(writeColdMs))ms | writeUnchanged=\(Self.fmt(writeUnchangedMs))ms | fingerprint=\(Self.fmt(fpMs))ms | encode=\(Self.fmt(encMs))ms"
+        return "M6_SNAPSHOT | makeSnapshot=\(Self.fmt(makeMs))ms | writeCold=\(Self.fmt(writeColdMs))ms | writeUnchanged=\(Self.fmt(writeUnchangedMs))ms | fingerprint=\(Self.fmt(fpMs))ms | encode=\(Self.fmt(encMs))ms [verified: days=\(snap.days.count), events=\(totalEvents), blocks=\(totalBlocks)]"
+        }
     }
 
     // MARK: M7 - Notes Thumbnails (ImageIO/PDFKit) & Global ModelContext.didSave Invalidation
 
     private func benchM7NotesThumbnailsAndCacheInvalidation() throws -> String {
-        let (container, folder) = try Self.makeTempSQLiteContainer()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        try Self.withTempSQLiteContainer { container, folder in
         let ctx = container.mainContext
         let now = testNow()
         let attachDir = folder.appending(path: "ThumbAttachments", directoryHint: .isDirectory)
@@ -669,16 +817,17 @@ struct PerformanceAuditBenchmarks {
         pdf1024JpegTimes.sort()
 
         return "M7_NOTES_IO | jpeg96x20(coldSum=\(Self.fmt(jpegTimes.reduce(0, +)))ms, p95=\(Self.fmt(Self.percentile(jpegTimes, 0.95)))ms, warmSum=\(Self.fmt(jpegWarmTotal))ms) | pdf96x10(sum=\(Self.fmt(pdf96Times.reduce(0, +)))ms, p95=\(Self.fmt(Self.percentile(pdf96Times, 0.95)))ms) | pdf1024+jpegx10(sum=\(Self.fmt(pdf1024JpegTimes.reduce(0, +)))ms) | attIndex=\(Self.fmt(indexMs))ms | noteCache(warm=\(Self.fmt(warmNotesReadMs))ms vs afterUnrelatedSave=\(Self.fmt(postUnrelatedSaveReadMs))ms)"
+        }
     }
 
     // MARK: M8 - FriendsModel, FinanceModel & TasksEntrySection uncached body reads
 
     private func benchM8FriendsAndFinanceBodyReads() throws -> String {
-        let (container, folder) = try Self.makeTempSQLiteContainer()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        try Self.withTempSQLiteContainer { container, _ in
         let ctx = container.mainContext
         let settings = try AppSettings.current(in: ctx)
         settings.financeEnabled = true
+        try ctx.save()
         let calendar = testCalendar()
         let now = testNow()
         let today = PlanDay(date: now, calendar: calendar)
@@ -722,6 +871,21 @@ struct PerformanceAuditBenchmarks {
             g.accountID = accountIDs.first
             _ = financeStore.addGoal(g)
         }
+        try ctx.save()
+
+        let persistedFriends = friendsStore.friends()
+        let persistedContacts = persistedFriends.reduce(0) { $0 + friendsStore.contacts(of: $1.id).count }
+        let persistedAccounts = financeStore.accounts()
+        let persistedBalances = persistedAccounts.reduce(0) { $0 + financeStore.balances(of: $1.id).count }
+        let persistedRecurring = financeStore.recurring().count
+        let persistedGoals = financeStore.goals().count
+        #expect(persistedFriends.count == 100)
+        #expect(persistedContacts == 600)
+        #expect(persistedAccounts.count == 10)
+        #expect(persistedBalances == 200)
+        #expect(persistedRecurring == 25)
+        #expect(persistedGoals == 5)
+
         let lock = FinanceLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
         let financeModel = FinanceModel(store: financeStore, lock: lock, settings: settings, calendar: calendar)
 
@@ -748,14 +912,14 @@ struct PerformanceAuditBenchmarks {
             _ = financeStore.calculations().count
         }
 
-        return "M8_UNCACHED_STORES | pluginHomeRender=\(Self.fmt(pluginRenderMs))ms | friendsListRender=\(Self.fmt(friendsPageMs))ms | financeOverviewRender=\(Self.fmt(financePageMs))ms [100 friends/600 contacts, 10 accounts/200 balances/25 recurring]"
+        return "M8_UNCACHED_STORES | pluginHomeRender=\(Self.fmt(pluginRenderMs))ms | friendsListRender=\(Self.fmt(friendsPageMs))ms | financeOverviewRender=\(Self.fmt(financePageMs))ms [verified: friends=\(persistedFriends.count), contacts=\(persistedContacts), accounts=\(persistedAccounts.count), balances=\(persistedBalances), recurring=\(persistedRecurring), goals=\(persistedGoals)]"
+        }
     }
 
     // MARK: M9 - NotificationScheduler & RoutineNotificationScheduler (EventKit + No-Diff Re-Add)
 
     private func benchM9NotificationReschedule() async throws -> String {
-        let (container, folder) = try Self.makeTempSQLiteContainer()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        try await Self.withTempSQLiteContainerAsync { container, _ in
         let ctx = container.mainContext
         let settings = try AppSettings.current(in: ctx)
         settings.deadlineCalendarIDs = ["deadlines"]
@@ -823,13 +987,13 @@ struct PerformanceAuditBenchmarks {
         let rTotalAfterIdenticalSecond = routineCenter.addedDated.count + routineCenter.addedRepeating.count
 
         return "M9_NOTIFICATIONS | first(ms=\(Self.fmt(firstMs)), ekReads=\(firstReads), added=\(firstAdded)) | identicalSecond(ms=\(Self.fmt(secondMs)), ekReads=\(secondReads), reAdded=\(secondAdded)) | routine(first=\(rFirst), after2nd=\(rTotalAfterIdenticalSecond))"
+        }
     }
 
     // MARK: M10 - CaptureModel Day Switch, DayPlanner N+1, DayPlanSolver & EventProbe
 
     private func benchM10CaptureDayPlannerEventProbe() async throws -> String {
-        let (container, folder) = try Self.makeTempSQLiteContainer()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        try await Self.withTempSQLiteContainerAsync { container, _ in
         let ctx = container.mainContext
         let settings = try AppSettings.current(in: ctx)
         settings.countsForeignNutrition = true
@@ -928,5 +1092,6 @@ struct PerformanceAuditBenchmarks {
         let probeReads = harness.calendarStore.readCount - probeReads0
 
         return "M10_MISC | captureInit(f=\(readsAfterInit.foreign),s=\(readsAfterInit.steps),e=\(readsAfterInit.energy),n=\(readsAfterInit.nutrition)) captureSwipe(f=\(readsAfterSwipe.foreign),s=\(readsAfterSwipe.steps),e=\(readsAfterSwipe.energy),n=\(readsAfterSwipe.nutrition)) | taskLoad150(N+1=\(Self.fmt(loadN1Ms))ms vs bulk=\(Self.fmt(loadBulkMs))ms) | solver(k7=\(Self.fmt(solver7Ms))ms, k12=\(Self.fmt(solver12Ms))ms) | eventProbe(ms=\(Self.fmt(probeMs)), ekReads=\(probeReads))"
+        }
     }
 }
