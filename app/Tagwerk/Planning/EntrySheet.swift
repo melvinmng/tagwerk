@@ -24,6 +24,7 @@ struct EntrySheet: View {
     @State private var savingTime = false
     @State private var timeError: String?
     @State private var editing = false
+    @State private var usingTemplate = false
     @State private var movingDay = false
     @State private var askingDelete = false
     @State private var pendingSeriesChange: SeriesChange?
@@ -214,6 +215,9 @@ struct EntrySheet: View {
                 Label("Termin teilen", systemImage: "square.and.arrow.up")
             }
             .disabled(timeDraft.map { $0.end <= $0.start } ?? false)
+            if !isBlock {
+                Button("Als Vorlage verwenden", systemImage: "doc.on.doc") { usingTemplate = true }
+            }
             if let linked = model.linkedTask(eventID: event.id) {
                 // A linked calendar event starts the timer for its task; a time block also sizes the session to the block.
                 if isBlock { FocusStartButton(block: event) } else { FocusStartButton(task: linked) }
@@ -238,7 +242,11 @@ struct EntrySheet: View {
         if case .event(let event, _) = current {
             content
                 .sheet(isPresented: $editing) {
-                    EventEditSheet(model: model, existing: event, day: PlanDay(date: event.start, calendar: model.calendar))
+                    EventEditSheet(model: model, existing: event)
+                }
+                .sheet(isPresented: $usingTemplate) {
+                    let day = max(model.today, PlanDay(date: event.start, calendar: model.calendar))
+                    NewEventSheet(model: model, day: day, template: event)
                 }
                 .sheet(isPresented: $movingDay) { BlockDaySheet(block: event, model: model) { dismiss() } }
                 .navigationDestination(isPresented: $showingReminders) {

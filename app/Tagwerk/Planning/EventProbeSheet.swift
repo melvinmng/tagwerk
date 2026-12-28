@@ -341,14 +341,28 @@ struct EventProbeSheet: View {
 // MARK: - Input helpers
 
 extension PlanningModel {
-    /// A new event on `day` at the chosen or suggested start, in the default calendar: what the form "Neuer Termin" and the
-    /// probe start with.
-    func newEventDraft(on day: PlanDay, gridRange: Range<Int>? = nil) -> EventDraft {
-        let duration = gridRange?.count ?? settings.defaultEventMinutes
-        let start = gridRange.map { day.startDate(in: calendar).addingTimeInterval(TimeInterval($0.lowerBound * 60)) }
-            ?? suggestedBlockStart(on: day, hours: workHours(on: day), minutes: duration, now: now(), calendar: calendar)
-        return EventDraft(title: "", start: start, end: start.addingTimeInterval(TimeInterval(duration * 60)), isAllDay: false,
-                          calendarID: defaultEventCalendarID ?? "", notes: nil, location: nil, url: nil)
+    /// Start from new-event defaults. Only the title, location and duration come from a template.
+    func newEventDraft(on day: PlanDay, gridRange: Range<Int>? = nil, template: CalendarEvent? = nil) -> EventDraft {
+        let start: Date
+        let end: Date
+        if let template, template.isAllDay {
+            // EventKit's end is exclusive. Count calendar days across daylight saving changes.
+            let first = PlanDay(date: template.start, calendar: calendar)
+            let limit = PlanDay(date: template.end, calendar: calendar)
+            let days = max(1, first.days(to: limit, calendar: calendar))
+            start = day.startDate(in: calendar)
+            end = day.adding(days: days, calendar: calendar).startDate(in: calendar)
+        } else {
+            let duration = template.map { max(0, $0.end.timeIntervalSince($0.start)) }
+                ?? TimeInterval((gridRange?.count ?? settings.defaultEventMinutes) * 60)
+            start = gridRange.map { day.startDate(in: calendar).addingTimeInterval(TimeInterval($0.lowerBound * 60)) }
+                ?? suggestedBlockStart(on: day, hours: workHours(on: day), minutes: Int(ceil(duration / 60)), now: now(), calendar: calendar)
+            end = start.addingTimeInterval(duration)
+        }
+        let allDay = template?.isAllDay ?? false
+        return EventDraft(title: template?.title ?? "", start: start, end: end, isAllDay: allDay,
+                          calendarID: defaultEventCalendarID ?? "", notes: nil, location: template?.location, url: nil,
+                          alarms: defaultEventReminders(isAllDay: allDay))
     }
 }
 
