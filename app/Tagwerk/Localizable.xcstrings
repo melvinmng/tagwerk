@@ -10879,6 +10879,16 @@
         }
       }
     },
+    "Beginn und Ende sind gleich. Die Ruhezeiten sind dadurch unwirksam. Wähle unterschiedliche Uhrzeiten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The start and end times are the same, so quiet hours have no effect. Choose different times."
+          }
+        }
+      }
+    },
     "Beginn und Ende sind ungültig.": {
       "localizations": {
         "en": {

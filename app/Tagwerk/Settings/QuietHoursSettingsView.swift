@@ -14,6 +14,10 @@ struct QuietHoursSettingsView: View {
         return "\(start)–\(end)"
     }
 
+    static func showsEmptyWindowHint(_ settings: AppSettings) -> Bool {
+        settings.quietHoursEnabled && settings.quietHours == nil
+    }
+
     var body: some View {
         @Bindable var settings = environment.settings
         let window = settings.quietHours
@@ -29,6 +33,11 @@ struct QuietHoursSettingsView: View {
                         DatePicker("Uhrzeit", selection: $settings.quietStartMinutes.asTime(), displayedComponents: .hourAndMinute)
                     }
                     DatePicker("Ende", selection: $settings.quietEndMinutes.asTime(), displayedComponents: .hourAndMinute)
+                    if Self.showsEmptyWindowHint(settings) {
+                        Text("Beginn und Ende sind gleich. Die Ruhezeiten sind dadurch unwirksam. Wähle unterschiedliche Uhrzeiten.")
+                            .foregroundStyle(.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             } footer: {
                 if settings.quietHoursEnabled, settings.quietHoursStartsAtBedtime {
