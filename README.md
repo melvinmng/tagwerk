@@ -185,6 +185,10 @@ Für Jira enthält die Übersicht standardmäßig Projekte mit eigenen offenen V
 
 **Aufgaben → Projektfortschritt** zeigt je GitHub-Projekt, Repository, Erinnerungsliste und für die lokalen Aufgaben eine Seite mit Verlauf, Zeit und Änderungen; die Zeile **Board** darauf öffnet das Board. Die Spalten sind die der ersten Board-Ansicht des GitHub-Projekts samt den Feldern ihrer Karten (die Frist zeigt jede Karte, auch wenn die Ansicht sie ausblendet; Datumsfelder wie **Start date** stehen mit der Frist vorne, vor den übrigen Feldern), ohne Board-Ansicht das Feld **Status**, sonst **Offen | Erledigt**. Eine Karte verschiebst du über das Menü **Verschieben nach**, per VoiceOver-Aktion oder durch Ziehen auf die Spaltenleiste; das schreibt das Spaltenfeld nach GitHub, auch bei fremden Issues. Verschieben nach **Done** schließt das Issue und Verschieben aus **Done** heraus öffnet es wieder; das gilt nur auf dem Board und weicht vom Abhaken in der Aufgabenliste ab, das **Done** in allen zugehörigen Projects setzt. Der geladene Stand liegt auf dem Gerät und gehört nicht zur Datensicherung.
 
+## Aufwand schätzen
+
+Im Feld **Geschätzt** kannst du 45 Minuten (**0,75 h**), 90 Minuten (**1,5 h**) oder einen der weiteren Schnellwerte auswählen. Gib andere Werte in Stunden mit Komma oder Punkt ein. Tagwerk rundet auf Viertelstunden. Mit **Kein** entfernst du die Schätzung.
+
 ## Planen
 
 Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe liegt nur in Tagwerk; die Fälligkeit in Erinnerungen oder GitHub ändert sich dabei nicht. Fälligkeiten verschiebst du gesondert über **Fälligkeit verschieben**.
