@@ -118,6 +118,10 @@ Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:
 
 Scheitert die Signierung mit `WATCH_ENABLED=1`, fällt der stündliche Lauf wie bei jedem Signierfehler auf den letzten funktionierenden Stand zurück (Exit-Code 4); mit `WATCH_ENABLED` entfernt oder auf `0` läuft er sofort wieder für das iPhone allein. Das Limit neuer App-IDs je 7 Tage des kostenlosen Kontos gilt zusätzlich.
 
+## Gewicht in der Tagesansicht erfassen
+
+Unter **Erfassen** kannst du über die Schnellerfassung ein Gewicht zum angezeigten Tag hinzufügen. Der Zeitpunkt ist mit der aktuellen Ortszeit vorbelegt und lässt sich ändern. In der Morgenroutine und im Gewichtsverlauf beginnt eine neue Messung mit dem aktuellen Zeitpunkt.
+
 ## App-Sperre im Fokus-Timer
 
 Unter **Einstellungen → Fokus-Timer → App-Sperre** kannst du Bildschirmzeit für dein eigenes Gerät freigeben. Die Funktion ist anfangs ausgeschaltet. Wähle unter **Erlaubte Apps** bis zu 50 einzelne Ausnahmen aus. Ohne Ausnahmen sperrt iOS während der Arbeitsphasen alle dafür vorgesehenen Apps. Tagwerk bleibt zum Pausieren und Beenden erreichbar. Beim Ausschalten der Funktion löscht Tagwerk die Auswahl.

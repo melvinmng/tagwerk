@@ -33,6 +33,44 @@ struct CaptureWeightTests {
 
     private func weight(_ kg: Double = 82.1) -> WeightValue { WeightValue(id: UUID(), date: clock.now, kilograms: kg) }
 
+    @Test func weightStartDate_respectsEntryContextAndExistingMeasurements() {
+        let model = make(FakeHealthStore())
+        let yesterday = model.day.adding(days: -1, calendar: calendar)
+        #expect(WeightSheet.startDate(existing: nil, initialDate: model.entryDate, now: model.currentDate) == clock.now)
+        model.show(yesterday)
+        let dailyStart = WeightSheet.startDate(existing: nil, initialDate: model.entryDate, now: model.currentDate)
+        #expect(PlanDay(date: dailyStart, calendar: calendar) == yesterday)
+        #expect(calendar.dateComponents([.hour, .minute, .second], from: dailyStart)
+                == calendar.dateComponents([.hour, .minute, .second], from: clock.now))
+        #expect(WeightSheet.startDate(existing: nil, initialDate: nil, now: model.currentDate) == clock.now)
+        let existing = weight()
+        #expect(WeightSheet.startDate(existing: existing, initialDate: dailyStart, now: model.currentDate) == existing.date)
+    }
+
+    @Test func dailyWeightAcrossDaylightSaving_isSavedAndMirroredOnDisplayedDay() async throws {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        clock.now = try #require(berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 9, minute: 30)))
+        let health = FakeHealthStore()
+        let clock = self.clock
+        let mirror = HealthMirror(store: store, health: health, now: { clock.now })
+        let model = CaptureModel(store: store, mirror: mirror, health: health, settings: settings, calendar: berlin,
+                                 now: { clock.now }, waitsForHealth: true)
+        let yesterday = PlanDay(year: 2026, month: 3, day: 28)
+        model.show(yesterday)
+        let start = WeightSheet.startDate(existing: nil, initialDate: model.entryDate, now: model.currentDate)
+        #expect(PlanDay(date: start, calendar: berlin) == yesterday)
+        #expect(berlin.component(.hour, from: start) == 9 && berlin.component(.minute, from: start) == 30)
+        #expect(clock.now.timeIntervalSince(start) == 23 * 3600)
+        let entry = WeightValue(id: UUID(), date: start, kilograms: 82.1)
+        await model.saveWeight(entry, isNew: true)
+        #expect(store.weight(entry.id)?.date == start)
+        #expect(health.weights.first?.date == start)
+        #expect(model.undo?.action == .remove(entry.id))
+        await model.undoLast()
+        #expect(store.weight(entry.id) == nil && health.weights.isEmpty)
+    }
+
     @Test func saveWeight_storesIt_offersUndo_andAsksTheBodyGroupOnce() async {
         let health = FakeHealthStore()
         let model = make(health)

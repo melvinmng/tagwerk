@@ -14,7 +14,8 @@ final class CaptureUITests: UITestCase {
         }
         let large = name.contains("NutrientCard") || name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let history = name.contains("WeightAndBodyFat") ? ["-TagwerkUITestWeightHistory"] : []
-        return Self.morningClockArguments + large + history
+        let sparse = name.contains("WeightOnPreviousDay") ? ["-TagwerkUITestSparseLog"] : []
+        return Self.morningClockArguments + large + history + sparse
     }
 
     /// The budget line of the day head, one element: "Noch etwa 1.480 Kilokalorien: Ziel 2.300, plus 260 aktiv, minus etwa 1.340 gegessen".
@@ -204,6 +205,28 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(confirmation.waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
         tapButton("Rückgängig")
         eventually("The confirmation did not disappear after undoing") { !confirmation.exists }
+    }
+
+    func testQuickEntryWeightOnPreviousDay_savesOnDisplayedDay() {
+        tab("Erfassen")
+        onScreen(label: "Vorheriger Tag").tap()
+        let buttons = app.buttons.matching(identifier: AccessibilityID.Capture.quickWeight)
+        var button: XCUIElement?
+        eventually("The quick button for the weight is not on screen") {
+            button = buttons.allElementsBoundByIndex.first { $0.isHittable }
+            return button != nil
+        }
+        button?.tap()
+        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
+        app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
+        let recent = app.buttons.matching(NSPredicate(format: "label == %@ AND value CONTAINS %@", "Letzten Eintrag bearbeiten", "kg"))
+        eventually("The weight is not shown on the previous day") {
+            recent.allElementsBoundByIndex.contains { $0.isHittable }
+        }
+        tapButton("Rückgängig")
+        eventually("The weight remained after undoing") {
+            !recent.allElementsBoundByIndex.contains { $0.isHittable }
+        }
     }
 
     func testNutrientCardKeepsAmountsAndDisclosureAccessible() throws {

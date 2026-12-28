@@ -497,7 +497,7 @@ final class CaptureModel {
         await reload()
     }
 
-    /// The upper bound for entry pickers and the start time for a new weighing,
+    /// The upper bound for entry pickers and the default for a new weighing outside the daily quick entry,
     /// even when the displayed meal diary belongs to an earlier day.
     var currentDate: Date { now() }
 

@@ -111,7 +111,7 @@ struct CaptureView: View {
                     case .activeBreakdown: BudgetBreakdownSheet(model: model)
                     case .foreignIntake:
                         if let foreign = model.current.figures.totals.foreign { ForeignIntakeSheet(foreign: foreign) }
-                    case .newWeight: WeightSheet(model: model, existing: nil)
+                    case .newWeight: WeightSheet(model: model, existing: nil, initialDate: model.entryDate)
                     case .weight(let weight): WeightSheet(model: model, existing: weight)
                     }
                 }
