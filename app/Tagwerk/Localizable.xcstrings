@@ -16632,12 +16632,12 @@
         }
       }
     },
-    "Diese Tabelle hat mehr als 8 Spalten. Bearbeite sie im Text.": {
+    "Diese Tabelle hat mehr als %lld Spalten. Bearbeite sie im Text.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This table has more than 8 columns. Edit it in the text."
+            "value": "This table has more than %lld columns. Edit it in the text."
           }
         }
       }

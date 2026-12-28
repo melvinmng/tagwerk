@@ -2654,7 +2654,7 @@
   "Ausrichtung": "Alignment",
   "Die Notiz hat sich geändert. Die Tabelle wurde nicht übernommen.": "The note has changed. The table was not applied.",
   "Die erste Zeile ist die Kopfzeile. In der Notiz steht die Tabelle als Markdown-Text.": "The first row is the header row. In the note, the table is stored as Markdown text.",
-  "Diese Tabelle hat mehr als 8 Spalten. Bearbeite sie im Text.": "This table has more than 8 columns. Edit it in the text.",
+  "Diese Tabelle hat mehr als %lld Spalten. Bearbeite sie im Text.": "This table has more than %lld columns. Edit it in the text.",
   "Im Text bearbeiten": "Edit in text",
   "Kopfzeile, Spalte %lld": "Header row, column %lld",
   "Links": "Left",
