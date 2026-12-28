@@ -41,10 +41,18 @@ struct ProjectOverviewFilterTests {
         #expect(filter.matchingReferences(in: githubOnly) == [repository])
     }
 
-    @Test func clearingTheSearchRestoresTheSelectedSource() {
-        let search = ProjectOverviewFilter(source: .remote, service: nil, searchText: "org/mobile")
-        #expect(search.matchingReferences(in: catalog).isEmpty)
+    @Test func repositoryNameIsSearchableAlongsideItsTitleButOpaqueIdentifiersAreNot() {
+        for query in ["org/mobile", "Mobile   Büro", "toolkit ORG"] {
+            let search = ProjectOverviewFilter(source: .remote, service: nil, searchText: query)
+            #expect(search.matchingReferences(in: catalog) == [repository])
+        }
+        for query in ["PVT_1", "list-1", "jira-board-1", "mobile roadmap"] {
+            let search = ProjectOverviewFilter(source: .all, service: nil, searchText: query)
+            #expect(search.matchingReferences(in: catalog).isEmpty)
+        }
+    }
 
+    @Test func clearingTheSearchRestoresTheSelectedSource() {
         for query in ["", " \n\t "] {
             let cleared = ProjectOverviewFilter(source: .remote, service: nil, searchText: query)
             #expect(cleared.query.isEmpty)

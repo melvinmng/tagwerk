@@ -23,7 +23,9 @@ struct ProjectProgressOverviewView: View {
     }
 
     private func rows(for references: [ProjectProgressReference]) -> [Row] {
-        references.map { reference in
+        let now = self.now
+        let calendar = self.calendar
+        return references.map { reference in
             let state = store.state(of: reference)
             let summary = state.load.map {
                 ProjectProgress.summary(facts: $0.facts, period: .fourWeeks, now: now, calendar: calendar)
@@ -71,11 +73,13 @@ struct ProjectProgressOverviewView: View {
                         Text("Keine Projekte in dieser Quelle.").foregroundStyle(.secondaryText)
                     } else {
                         ContentUnavailableView.search(text: selection.query)
+                            .listRowBackground(Color.clear)
                     }
                 }
                 footer(rows)
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .adaptiveListSearch(text: $searchText, prompt: Text("Nach Namen suchen"))
         .navigationTitle("Projektfortschritt")
         .navigationBarTitleDisplayMode(typeSize >= .xxLarge ? .inline : .automatic)
@@ -224,10 +228,15 @@ struct ProjectOverviewFilter {
 
     func matchingReferences(in catalog: ProjectCatalog) -> [ProjectProgressReference] {
         let selectedService = offersServicePicker(in: catalog) ? service : nil
+        let terms = query.split(whereSeparator: \.isWhitespace).map { SearchText.fold(String($0)) }
         return catalog.references.filter { reference in
-            source.includes(reference.kind)
-                && (selectedService == nil || selectedService == reference.kind.taskSource)
-                && (query.isEmpty || reference.title.localizedStandardContains(query))
+            guard source.includes(reference.kind),
+                  selectedService == nil || selectedService == reference.kind.taskSource else { return false }
+            guard !terms.isEmpty else { return true }
+            // Only a repository's identifier is a user-facing name (owner/repository).
+            let name = reference.kind == .gitHubRepository ? reference.title + " " + reference.id : reference.title
+            let folded = SearchText.fold(name)
+            return terms.allSatisfy { folded.contains($0) }
         }
     }
 }
