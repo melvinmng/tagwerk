@@ -11471,6 +11471,16 @@
         }
       }
     },
+    "Betrag korrigieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correct amount"
+          }
+        }
+      }
+    },
     "Bett": {
       "localizations": {
         "en": {
@@ -16774,6 +16784,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This folder already exists at this level."
+          }
+        }
+      }
+    },
+    "Diesen Stand gibt es nicht mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This balance no longer exists."
           }
         }
       }

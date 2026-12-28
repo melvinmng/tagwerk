@@ -177,6 +177,15 @@ final class FinanceModel {
         return true
     }
 
+    /// Corrects the amount of the selected balance while the finance area is open.
+    func correctBalance(id: UUID, accountID: UUID, dayKey: String, text: String, locale: Locale = .current) -> Bool {
+        guard !lock.isConcealed,
+              let day = NoteDayKey.day(dayKey),
+              let cents = MoneyField.cents(from: text, allowsNegative: true, locale: locale)
+        else { return false }
+        return store.setBalance(accountID: accountID, day: day, cents: cents, replacingID: id) != nil
+    }
+
     /// Deletes one balance of the history and returns what brings it back; `nil` when its day cannot be read.
     func deleteBalance(_ record: FinanceBalanceRecord) -> DeletedBalance? {
         guard let day = NoteDayKey.day(record.dayKey) else { return nil }
