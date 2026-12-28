@@ -220,6 +220,10 @@ Im **Tagesabschluss** kannst du eine Bewertung, den tatsächlichen Ablauf und ei
 
 Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
 
+## Finanzen
+
+Unter **Finanzen → Prognose → Geplante Einmalposten** zeigt Tagwerk in der Liste und beim Bearbeiten, wenn das Datum eines aktivierten Postens außerhalb der Prognose liegt. Die Prognose nimmt an, dass Posten von heute oder früher bereits gebucht sind. Sie berücksichtigt aktivierte Posten ab morgen bis einschließlich zum letzten Tag des letzten Prognosemonats. Für die Prognose braucht Tagwerk einen erfassten Stand auf einem liquiden Konto.
+
 ## Aus anderen Apps teilen
 
 - **Teilen → Tagwerk** legt Links, Text, Bilder und Dateien aus Safari, Mail, Dateien, Fotos und anderen Apps als Aufgabe, Notiz, Einkauf oder Rezept an. Die Erweiterung sichert den Eintrag nur auf dem iPhone, ohne Netzaufruf und ohne Zugriff auf deine Anmeldungen oder Daten in Tagwerk. Die App öffnet das passende Blatt beim nächsten Öffnen; gespeichert wird erst, wenn du dort bestätigst.

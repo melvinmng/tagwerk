@@ -280,6 +280,12 @@ enum DemoData {
                                                     dayKey: dayKey(15, in: month.adding(months: 3))))
         store.addPlannedItem(FinancePlannedItemDraft(title: "Urlaub", amountCents: 120_000,
                                                     dayKey: dayKey(15, in: month.adding(months: 7))))
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceDateNotices") {
+            store.addPlannedItem(FinancePlannedItemDraft(title: "Today Expense", amountCents: 500,
+                                                        dayKey: dayKey(today.day, in: month)))
+            store.addPlannedItem(FinancePlannedItemDraft(title: "Later Expense", amountCents: 500,
+                                                        dayKey: dayKey(1, in: month.adding(months: 12))))
+        }
     }
 
     /// Ten invented friends with a contact history for the UI tests (`-TagwerkUITestFriends`); every day is counted back from today.
