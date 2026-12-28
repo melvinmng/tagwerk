@@ -14,6 +14,7 @@ struct AISettingsView: View {
     var body: some View {
         Form {
             accountSection
+            localModelSection
             NavigationLink("Chat-Freigaben") { ChatSharingSettings(sharing: ai.sharing) }
             Section {
                 Toggle("Mails von ChatGPT zusammenfassen", isOn: Bindable(environment.settings).mailSummaryConsent)
@@ -91,6 +92,25 @@ struct AISettingsView: View {
             if !ai.isSignedIn {
                 Text("\(AIStatusMessage.privacyNotice)\n\nDie Anmeldung öffnet eine Seite von ChatGPT und kehrt danach von selbst zu Tagwerk zurück. Planen mit KI und der Assistent brauchen sie; alles andere läuft ohne.").foregroundStyle(.secondaryText)
             }
+        }
+    }
+
+    // MARK: Local Apple Model Fallback
+
+    private var localModelSection: some View {
+        @Bindable var ai = ai
+        return Section {
+            LabeledContent("Status") {
+                Text(ai.appleModelAvailability.statusText)
+                    .foregroundStyle(ai.appleModelAvailability == .available ? Color.greenText : Color.secondaryText)
+            }
+            Toggle("Apple-Modell als Fallback nutzen", isOn: $ai.appleModelFallbackEnabled)
+                .disabled(ai.appleModelAvailability != .available)
+        } header: {
+            Text("Lokales Apple-Modell").foregroundStyle(.secondaryText)
+        } footer: {
+            Text("\(ai.appleModelAvailability.detailText) Wenn ChatGPT nicht angemeldet oder nicht erreichbar ist, übernimmt das lokale Modell auf Wunsch textbasierte Hilfen wie Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung und Mahlzeitenschätzungen.")
+                .foregroundStyle(.secondaryText)
         }
     }
 

@@ -60,12 +60,32 @@ final class AppRouter {
         receivedCount += 1
     }
 
-    /// The buffered request once setup is done; `nil` before. Hands the prefill on to the capture tab. "Tagesroutine"
-    /// is resolved here, at the time the request is shown: the start in the morning, the wrap-up otherwise.
-    func takeRequest(setupCompleted: Bool) -> Request? {
+    /// The optional module required for a route, or `nil` for core routes.
+    static func requiredModule(for route: AppRoute) -> AppModule? {
+        switch route {
+        case .capture, .captureMeal, .captureWorkout, .review: .capture
+        case .shopping: .shopping
+        case .notesDictate: .notes
+        case .bibleStudyStart: .bibleStudy
+        case .friends: .friends
+        case .adviceToday: .advice
+        case .planToday, .planUnplanned, .routineStart, .routineEvening, .routineWeek, .routineNow: nil
+        }
+    }
+
+    /// The buffered request once setup is done; `nil` before. Hands the prefill on to the capture tab only when the
+    /// required module is enabled. "Tagesroutine" is resolved here, at the time the request is shown: the start in the
+    /// morning, the wrap-up otherwise.
+    func takeRequest(setupCompleted: Bool, isModuleEnabled: (AppModule) -> Bool = { _ in true }) -> Request? {
         guard setupCompleted, var request = pending else { return nil }
         pending = nil
         if request.route == .routineNow { request.route = RoutineSchedule.currentRoutine(at: now(), calendar: calendar) }
+        if let required = Self.requiredModule(for: request.route), !isModuleEnabled(required) {
+            capturePrefill = nil
+            dictationRequested = false
+            bibleStudyStartRequested = false
+            return request
+        }
         capturePrefill = request.prefill
         dictationRequested = request.route == .notesDictate
         bibleStudyStartRequested = request.route == .bibleStudyStart

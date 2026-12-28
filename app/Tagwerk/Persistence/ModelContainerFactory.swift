@@ -1,4 +1,25 @@
+import Foundation
 import SwiftData
+
+/// Frozen V1 schema for Tagwerk 1.0. Any future breaking model change adds a V2 schema and a migration stage.
+enum TagwerkSchemaV1: VersionedSchema {
+    static let versionIdentifier = Schema.Version(1, 0, 0)
+
+    static var models: [any PersistentModel.Type] {
+        ModelContainerFactory.modelTypes
+    }
+}
+
+/// Coordinates schema migrations across released Tagwerk versions.
+enum TagwerkMigrationPlan: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] {
+        [TagwerkSchemaV1.self]
+    }
+
+    static var stages: [MigrationStage] {
+        []
+    }
+}
 
 /// Builds the app's SwiftData container.
 enum ModelContainerFactory {
@@ -32,11 +53,20 @@ enum ModelContainerFactory {
         baseModelTypes + financeModelTypes + [TaskLoadRecord.self, AppliedDayPlanRecord.self, ExperimentRecord.self, ExperimentDayRecord.self]
     }
 
-    static let schema = Schema(modelTypes)
+    static let schema = Schema(versionedSchema: TagwerkSchemaV1.self)
 
     static func make(inMemory: Bool) throws -> ModelContainer {
-        try ModelContainer(for: schema, configurations: inMemory ? ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-                                                                 : persistentConfiguration())
+        if inMemory {
+            return try ModelContainer(for: schema, migrationPlan: TagwerkMigrationPlan.self,
+                                      configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        }
+        return try ModelContainer(for: schema, migrationPlan: TagwerkMigrationPlan.self,
+                                  configurations: persistentConfiguration())
+    }
+
+    static func make(url: URL) throws -> ModelContainer {
+        let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+        return try ModelContainer(for: schema, migrationPlan: TagwerkMigrationPlan.self, configurations: config)
     }
 
     /// The store at its place before phase 4. `groupContainer: .none` is required: with the App Group entitlement the

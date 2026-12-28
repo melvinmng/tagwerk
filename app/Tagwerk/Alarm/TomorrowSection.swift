@@ -10,7 +10,7 @@ struct TomorrowSection: View {
         let calendar = environment.planning.calendar
         let date = day.startDate(in: calendar)
         // Keep the alarm reachable even before a long list of appointments and deadlines.
-        TomorrowAlarm(day: date)
+        if environment.modules.isEnabled(.alarm) { TomorrowAlarm(day: date) }
         Section {
             if let plan {
                 let events = (plan.events + plan.blocks).sorted { $0.start < $1.start }

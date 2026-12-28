@@ -65,38 +65,46 @@ struct TasksEntrySection: View {
             } header: {
                 Text("Alltag").foregroundStyle(.secondaryText)
             }
-            Section {
-                tiles {
-                    notesRow
-                    Button {
-                        environment.notes.ensureDefaultFolders()
-                        if let folder = environment.notes.folder(role: .recipes) {
-                            environment.pluginPath.append(.notesFolder(.folder(folder.id)))
+            if hasOrganizationTiles {
+                Section {
+                    tiles {
+                        if environment.modules.isEnabled(.notes) { notesRow }
+                        if environment.modules.isEnabled(.shopping) {
+                            Button {
+                                environment.notes.ensureDefaultFolders()
+                                if let folder = environment.notes.folder(role: .recipes) {
+                                    environment.pluginPath.append(.notesFolder(.folder(folder.id)))
+                                }
+                            } label: { entryLabel(symbol: "fork.knife", title: "Rezepte", tint: .orangeText) }
+                            if case .suggestion = entryState { EmptyView() } else { shoppingRow }
                         }
-                    } label: { entryLabel(symbol: "fork.knife", title: "Rezepte", tint: .orangeText) }
-                    if case .suggestion = entryState { EmptyView() } else { shoppingRow }
-                    financeRow
+                        if environment.modules.isEnabled(.finance) { financeRow }
+                    }
+                    if environment.modules.isEnabled(.shopping), case .suggestion = entryState { shoppingRow }
+                } header: {
+                    Text("Organisation").foregroundStyle(.secondaryText)
                 }
-                if case .suggestion = entryState { shoppingRow }
-            } header: {
-                Text("Organisation").foregroundStyle(.secondaryText)
             }
-            Section {
-                tiles {
-                    friendsRow
-                    Button {
-                        let folder = environment.notes.ensureJournalFolder()
-                        environment.pluginPath.append(.notesFolder(.folder(folder.id)))
-                    } label: { entryLabel(symbol: "book.closed", title: "Journal", tint: .probeText) }
-                    bibleStudyRow
+            if hasPersonalTiles {
+                Section {
+                    tiles {
+                        if environment.modules.isEnabled(.friends) { friendsRow }
+                        if environment.modules.isEnabled(.journal) {
+                            Button {
+                                let folder = environment.notes.ensureJournalFolder()
+                                environment.pluginPath.append(.notesFolder(.folder(folder.id)))
+                            } label: { entryLabel(symbol: "book.closed", title: "Journal", tint: .probeText) }
+                        }
+                        if environment.modules.isEnabled(.bibleStudy) { bibleStudyRow }
+                    }
+                } header: {
+                    Text("Persönlich").foregroundStyle(.secondaryText)
                 }
-            } header: {
-                Text("Persönlich").foregroundStyle(.secondaryText)
             }
         } else {
             Section {
                 projectProgressRow
-                if environment.isGitHubActive {
+                if environment.modules.isEnabled(.remote), environment.isGitHubActive {
                     Button { environment.tasksPath.append(.gitHubInbox) } label: {
                         HStack(spacing: 12) {
                             if !typeSize.isAccessibilitySize {
@@ -117,6 +125,18 @@ struct TasksEntrySection: View {
                 }
             }
         }
+    }
+
+    private var hasOrganizationTiles: Bool {
+        environment.modules.isEnabled(.notes)
+            || environment.modules.isEnabled(.shopping)
+            || environment.modules.isEnabled(.finance)
+    }
+
+    private var hasPersonalTiles: Bool {
+        environment.modules.isEnabled(.friends)
+            || environment.modules.isEnabled(.journal)
+            || (environment.modules.isEnabled(.bibleStudy) && environment.settings.bibleStudyOffer != .never)
     }
 
     private func tiles<Content: View>(@ViewBuilder content: () -> Content) -> some View {

@@ -244,18 +244,29 @@ struct SettingsView: View {
     @ViewBuilder private var modulesRows: some View {
         @Bindable var settings = environment.settings
         Section {
+            NavigationLink(value: SettingsDestination.modules) {
+                LabeledContent("Module verwalten") {
+                    Text(verbatim: String(localized: "\(environment.modules.enabledCount) von \(AppModule.allCases.count)"))
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+        }
+
+        Section {
             NavigationLink(value: SettingsDestination.ai) {
                 LabeledContent("KI") { Text(verbatim: aiSummary).foregroundStyle(.secondaryText) }
             }
         }
 
-        Section {
-            NavigationLink(value: SettingsDestination.capture) {
-                LabeledContent("Erfassen") {
-                    Text(verbatim: IntakeFormat.goalSummary(
-                        kcal: settings.goalKilocalories, waterMilliliters: settings.goalWaterMilliliters,
-                        workoutMinutesPerWeek: settings.goalWorkoutMinutesPerWeek))
-                        .foregroundStyle(.secondaryText)
+        if environment.modules.isEnabled(.capture) {
+            Section {
+                NavigationLink(value: SettingsDestination.capture) {
+                    LabeledContent("Erfassen") {
+                        Text(verbatim: IntakeFormat.goalSummary(
+                            kcal: settings.goalKilocalories, waterMilliliters: settings.goalWaterMilliliters,
+                            workoutMinutesPerWeek: settings.goalWorkoutMinutesPerWeek))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             }
         }
@@ -267,15 +278,19 @@ struct SettingsView: View {
                         .foregroundStyle(.secondaryText)
                 }
             }
-            NavigationLink(value: SettingsDestination.friends) {
-                LabeledContent("Freunde") {
-                    Text(verbatim: FriendsSettingsView.summary(count: environment.friendsStore.friends().count))
-                        .foregroundStyle(.secondaryText)
+            if environment.modules.isEnabled(.friends) {
+                NavigationLink(value: SettingsDestination.friends) {
+                    LabeledContent("Freunde") {
+                        Text(verbatim: FriendsSettingsView.summary(count: environment.friendsStore.friends().count))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             }
-            NavigationLink(value: SettingsDestination.notes) {
-                LabeledContent("Notizen") {
-                    Text(verbatim: NotesSettingsView.sortName(settings.noteSortOrder)).foregroundStyle(.secondaryText)
+            if environment.modules.isEnabled(.notes) {
+                NavigationLink(value: SettingsDestination.notes) {
+                    LabeledContent("Notizen") {
+                        Text(verbatim: NotesSettingsView.sortName(settings.noteSortOrder)).foregroundStyle(.secondaryText)
+                    }
                 }
             }
             NavigationLink(value: SettingsDestination.finance) {
@@ -347,6 +362,7 @@ struct SettingsView: View {
         switch destination {
         case .privacy: PrivacySettingsView()
         case .telemetry: TelemetrySettingsView()
+        case .modules: ModulesSettingsView()
         case .languages: LanguageSettingsView()
         case .ai: AISettingsView()
         case .aiVoice: VoiceSettingsView()

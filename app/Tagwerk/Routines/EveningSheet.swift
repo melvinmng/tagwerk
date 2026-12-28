@@ -58,7 +58,8 @@ struct EveningSheet: View {
                                       style: .footnote, color: UIColor(Color.secondaryText))
                 }
 
-                if let experiment = environment.planning.experiments.active,
+                if environment.modules.isEnabled(.experiments),
+                   let experiment = environment.planning.experiments.active,
                    let entry = experiment.entry(on: day),
                    experiment.canRecord(on: day, today: environment.planning.experiments.today) {
                     ExperimentEntrySection(planning: environment.planning, experiment: experiment, entry: entry)
@@ -103,14 +104,21 @@ struct EveningSheet: View {
                 }
 
                 leftoverSection
-                FriendEveningSection(model: environment.friendEvening, day: day, isRoutineDay: day == model.eveningDay,
-                                     calendar: model.calendar, onOther: { openFriends() })
+                if environment.modules.isEnabled(.friends) {
+                    FriendEveningSection(model: environment.friendEvening, day: day, isRoutineDay: day == model.eveningDay,
+                                         calendar: model.calendar, onOther: { openFriends() })
+                }
 
-                NoteField(model: note, session: noteSession)
+                if environment.modules.isEnabled(.notes) {
+                    NoteField(model: note, session: noteSession)
+                }
 
-                TimeWithGodSection(day: day, showsJournal: true,
-                                   showsBibleStudy: model.settings.bibleStudyOffer.isOffered(in: .routineEvening),
-                                   onJournal: { openJournal() }, onBibleStudy: { openBibleStudy(environment: environment) })
+                let showsJournal = environment.modules.isEnabled(.journal)
+                let showsBible = environment.modules.isEnabled(.bibleStudy) && model.settings.bibleStudyOffer.isOffered(in: .routineEvening)
+                if showsJournal || showsBible {
+                    TimeWithGodSection(day: day, showsJournal: showsJournal, showsBibleStudy: showsBible,
+                                       onJournal: { openJournal() }, onBibleStudy: { openBibleStudy(environment: environment) })
+                }
 
                 // Sundays: the weekly planning is one tap away (it contains the reflection).
                 if UITestMode.weekday(of: day, calendar: model.calendar) == 1 {

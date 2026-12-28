@@ -2511,4 +2511,51 @@ struct BackupTests {
         #expect(remainingNotes.contains { $0.id == secretSubNote.id })
         #expect(sourceFiles.record(id: secretAttachment.id) != nil)
     }
+
+    @Test func wakePlansRoundTripThroughLocalBackupAndLegacyFilesPreserveAlarms() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let plan = WakePlan(label: "Arbeit", time: WakeTime(hour: 6, minute: 45), enabled: true)
+        var restoredPlans: [WakePlan]?
+        let backup = BackupService(context: context, settings: sourceSettings,
+                                   safetyCopyDirectory: directory.appending(path: "safety"),
+                                   wakePlansProvider: { [plan] },
+                                   wakePlansRestorer: { restoredPlans = $0 })
+        let data = try backup.makeBackupData(includePrivate: false)
+        let inspection = try backup.inspectFile(data)
+        #expect(inspection.entities.wakePlans == [plan])
+
+        try backup.restore(inspection)
+        #expect(restoredPlans == [plan])
+
+        // Legacy backup JSON without `wakePlans` leaves existing alarms untouched.
+        var legacyInspection = inspection
+        legacyInspection.entities.wakePlans = nil
+        restoredPlans = nil
+        try backup.restore(legacyInspection)
+        #expect(restoredPlans == nil)
+    }
+
+    @Test func safetyCopyStoreAdoptsLegacyDocumentsFolderIntoApplicationSupport() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let legacy = directory.appendingPathComponent("Documents/Sicherungen", isDirectory: true)
+        let appSupport = directory.appendingPathComponent("ApplicationSupport/Sicherheitskopien", isDirectory: true)
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let name = BackupRules.safetyCopyName(for: now, calendar: .tagwerk, encrypted: false)
+        let payload = Data("{\"test\":true}".utf8)
+        try payload.write(to: legacy.appendingPathComponent(name))
+
+        let store = SafetyCopyStore(localDirectory: appSupport, hiddenDirectory: nil, now: { now }, calendar: .tagwerk)
+        store.adoptLegacyCopies(from: legacy)
+
+        #expect(!FileManager.default.fileExists(atPath: legacy.path))
+        let copies = store.list()
+        #expect(copies.map(\.id) == [name])
+        #expect(try store.data(of: copies[0]) == payload)
+    }
 }

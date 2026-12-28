@@ -6,9 +6,30 @@ struct PluginHome: View {
     var body: some View {
         NavigationStack(path: Bindable(environment).pluginPath) {
             List {
-                NavigationLink { WakeList() } label: { WakeCard() }
-                    .listRowBackground(Color(.secondarySystemGroupedBackground))
+                if environment.modules.isEnabled(.alarm) {
+                    NavigationLink { WakeList() } label: { WakeCard() }
+                        .listRowBackground(Color(.secondarySystemGroupedBackground))
+                }
                 TasksEntrySection(plugins: true)
+                Section {
+                    Button {
+                        environment.openSettings(SettingsTarget(path: SettingsDestination.modules.path, anchor: nil))
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "slider.horizontal.3")
+                                .foregroundStyle(.tint)
+                                .accessibilityHidden(true)
+                            Text("Module verwalten")
+                                .foregroundStyle(.primary)
+                            Spacer(minLength: 0)
+                            Text(verbatim: String(localized: "\(environment.modules.enabledCount) von \(AppModule.allCases.count)"))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondaryText)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("plugins.manageModules")
+                }
             }
             .contentMargins(.top, 12, for: .scrollContent)
             // The final tile must scroll above a notice carried over from another tab.
@@ -19,7 +40,11 @@ struct PluginHome: View {
             .scrollEdgeEffectStyle(.hard, for: .top)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SearchButton() } }
             .navigationDestination(for: TasksDestination.self) { DestinationPage(destination: $0) }
-            .task { await environment.shopping.reload() }
+            .task {
+                if environment.modules.isEnabled(.shopping) {
+                    await environment.shopping.reload()
+                }
+            }
         }
     }
 }

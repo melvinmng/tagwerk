@@ -45,11 +45,21 @@ enum SetupStep: CaseIterable, Hashable {
     }
 }
 
+/// High-level phase of the first-launch setup.
+enum SetupPhase: Equatable {
+    case modules
+    case permissions
+    case finished
+}
+
 /// Guided setup (mockup 4). Every step can be skipped.
 @MainActor
 @Observable
 final class SetupModel {
-    private(set) var current: SetupStep? = SetupStep.allCases.first
+    private(set) var phase: SetupPhase
+    private(set) var draftModules: Set<AppModule>
+    private(set) var visibleSteps: [SetupStep]
+    private(set) var current: SetupStep?
     private(set) var results: [SetupStep: AccessState] = [:]
 
     private(set) var skipped: Set<SetupStep> = []
@@ -73,21 +83,52 @@ final class SetupModel {
     private let calendarStore: (any CalendarStore)?
     /// Asks iOS for notification permission; `true` when granted.
     private let requestNotifications: () async -> Bool
+    private let onConfirmModules: ((Set<AppModule>) -> Void)?
 
     init(store: any ReminderStore, settings: AppSettings, calendarStore: (any CalendarStore)? = nil,
          isChatGPTSignedIn: Bool = false, notificationsAllowed: Bool = false,
+         showsModuleSelection: Bool = false, initialModules: Set<AppModule> = [],
+         includeRemoteStep: Bool = true,
+         onConfirmModules: ((Set<AppModule>) -> Void)? = nil,
          requestNotifications: @escaping () async -> Bool = { false }) {
         self.store = store
         access = store.calendarAccessState
         self.settings = settings
         self.calendarStore = calendarStore
         self.requestNotifications = requestNotifications
+        self.onConfirmModules = onConfirmModules
+        self.draftModules = initialModules
+        let steps = Self.steps(includingRemote: showsModuleSelection ? initialModules.contains(.remote) : includeRemoteStep)
+        self.visibleSteps = steps
+        self.phase = showsModuleSelection ? .modules : .permissions
+        self.current = showsModuleSelection ? nil : steps.first
         // After "Einrichtung erneut starten" an existing ChatGPT sign-in or permission counts as done.
         if isChatGPTSignedIn { results[.chatGPT] = .fullAccess }
         if notificationsAllowed { results[.notifications] = .fullAccess }
     }
 
-    var isFinished: Bool { current == nil }
+    static func steps(includingRemote: Bool) -> [SetupStep] {
+        includingRemote ? SetupStep.allCases : SetupStep.allCases.filter { $0 != .github }
+    }
+
+    var isFinished: Bool { phase == .finished }
+
+    func toggleModule(_ module: AppModule) {
+        if draftModules.contains(module) {
+            draftModules.remove(module)
+        } else {
+            draftModules.insert(module)
+        }
+    }
+
+    func confirmModules() {
+        guard phase == .modules else { return }
+        onConfirmModules?(draftModules)
+        visibleSteps = Self.steps(includingRemote: draftModules.contains(.remote))
+        phase = .permissions
+        current = visibleSteps.first
+        refreshCalendarAccess()
+    }
 
     /// Requests access for the current step, records the answer and moves on.
     func grant() async {
@@ -145,16 +186,19 @@ final class SetupModel {
     }
 
     private func advance() {
-        guard let step = current, let index = SetupStep.allCases.firstIndex(of: step) else { return }
-        let next = SetupStep.allCases.index(after: index)
-        current = next < SetupStep.allCases.endIndex ? SetupStep.allCases[next] : nil
+        guard let step = current, let index = visibleSteps.firstIndex(of: step) else { return }
+        let next = visibleSteps.index(after: index)
+        current = next < visibleSteps.endIndex ? visibleSteps[next] : nil
         refreshCalendarAccess()
         // A ChatGPT step that is already signed in, or a permission already given, needs no action.
         if let next = current, next == .chatGPT || next == .notifications, results[next] == .fullAccess {
             advance()
             return
         }
-        if current == nil { finish() }
+        if current == nil {
+            phase = .finished
+            finish()
+        }
     }
 
     private func finish() {

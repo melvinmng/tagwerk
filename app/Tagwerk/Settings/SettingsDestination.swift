@@ -4,6 +4,7 @@ import Foundation
 /// than a tap on its row can open it: the settings search, the global search and the UI test mode (`UITestScreen`) set the path.
 enum SettingsDestination: String, Hashable, CaseIterable {
     case privacy, telemetry
+    case modules
     case languages
     case ai
     case aiVoice = "ai.voice"
@@ -51,6 +52,7 @@ enum SettingsDestination: String, Hashable, CaseIterable {
         switch self {
         case .privacy: "Datenschutz"
         case .telemetry: "Tagwerk verbessern"
+        case .modules: "Module verwalten"
         case .languages: "Sprachen"
         case .ai: "KI"
         case .aiVoice: "Spracheingabe und Vorlesen"

@@ -25,8 +25,10 @@ struct SetupView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let step = model.current {
-                    let steps = SetupStep.allCases
+                if model.phase == .modules {
+                    moduleSelectionContent
+                } else if let step = model.current {
+                    let steps = model.visibleSteps
                     let number = (steps.firstIndex(of: step) ?? 0) + 1
                     Section {
                         stepHeader(step, number: number, total: steps.count)
@@ -117,6 +119,52 @@ struct SetupView: View {
         }
         .onChange(of: model.isFinished) { _, finished in
             if finished { Task { await onFinish() } }
+        }
+    }
+
+    @ViewBuilder
+    private var moduleSelectionContent: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                WrappingTextLabel(text: String(localized: "Welche Bereiche möchtest du nutzen?"), style: .title2,
+                                  identifier: "setup.modules", bold: true)
+                    .accessibilityAddTraits(.isHeader)
+                WrappingTextLabel(text: String(localized: "Planen, Aufgaben und deine Tagesroutinen sind bereits dabei. Weitere Bereiche kannst du jederzeit in den Einstellungen aktivieren."))
+            }
+            .padding(.vertical, 6)
+        }
+
+        ForEach(AppModule.Group.allCases) { group in
+            Section {
+                ForEach(AppModule.modules(in: group)) { module in
+                    ModuleSelectionRow(module: module, isSelected: model.draftModules.contains(module)) {
+                        model.toggleModule(module)
+                    }
+                }
+            } header: {
+                Text(group.title)
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+
+        Section {
+            primaryAction(model.draftModules.isEmpty ? "Mit den Grundlagen starten" : "Mit Auswahl fortfahren") {
+                model.confirmModules()
+            }
+            .accessibilityIdentifier("setup.modules.continue")
+        }
+
+        if let cloud = environment.cloud {
+            CloudSection(cloud: cloud)
+        }
+
+        Section {
+            NavigationLink {
+                TelemetrySettingsView()
+            } label: {
+                WrappingTextLabel(text: String(localized: "Tagwerk verbessern (freiwillig)"))
+            }
+            .accessibilityLabel(Text("Tagwerk verbessern (freiwillig)"))
         }
     }
 

@@ -1,6 +1,6 @@
 # Tagwerk
 
-Tagwerk ist eine iPhone-App für lokale Aufgaben, Apple Erinnerungen und GitHub-Issues. Kalenderintegration und KI-Tagesplanung werden in Phase 2 ausgebaut. Ernährung und Training sind geplant. Den Entwicklungsstand findest du in [TODO.md](TODO.md).
+Tagwerk ist eine iPhone-App für Tagesplanung, Aufgaben und persönliche Routinen – lokal nutzbar ohne eigenes Tagwerk-Konto. Sie vereint lokale Aufgaben, Apple Erinnerungen, GitHub-Projects und Jira Cloud mit Kalender-Zeitblöcken (regelbasierter Tagesplaner, Terminprobe, Fahrzeiten und optionale KI-Planung mit ChatGPT oder lokalen Apple-Foundation-Modellen), Fokus-Timer mit App-Sperre, Erfassung von Ernährung, Wasser, Gewicht, Training und Gewohnheiten (mit Apple Health), Routinen, Notizen samt Anhängen und Rezepten, Einkaufsliste, Wecker mit Weckmissionen, Freunde-Ampel, Finanzen sowie iCloud-Synchronisation und optional verschlüsselten lokalen Sicherungen. Den Entwicklungsstand findest du in [TODO.md](TODO.md).
 
 ## Tagwerk auf deinem iPhone installieren
 

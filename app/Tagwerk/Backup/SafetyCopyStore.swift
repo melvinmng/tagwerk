@@ -87,18 +87,22 @@ final class SafetyCopyStore {
         }
     }
 
-    /// Moves copies from the old visible folder "Dokumente/Sicherungen" once and removes the folder when it is empty. Does nothing
-    /// without a hidden folder. A copy that already exists in the hidden folder is not overwritten.
+    /// Moves copies from the old visible folder "Dokumente/Sicherungen" once and removes the folder when it is empty.
+    /// Targets the hidden folder of the backup folder when available, otherwise `localDirectory` (Application Support).
+    /// A copy that already exists in the target folder is not overwritten.
     func adoptLegacyCopies(from directory: URL) {
-        guard let hiddenDirectory else { return }
+        let targetDirectory = hiddenDirectory ?? localDirectory
+        guard directory.standardizedFileURL != targetDirectory.standardizedFileURL else { return }
+        let protected = hiddenDirectory == nil
         for name in names(in: directory) {
             let source = directory.appendingPathComponent(name)
-            let target = hiddenDirectory.appendingPathComponent(name)
+            let target = targetDirectory.appendingPathComponent(name)
             if fileManager.fileExists(atPath: target.path) {
                 try? fileManager.removeItem(at: source)
                 continue
             }
-            guard let data = try? Data(contentsOf: source), (try? writeFile(data, named: name, into: hiddenDirectory, protected: false)) != nil else { continue }
+            guard let data = try? Data(contentsOf: source),
+                  (try? writeFile(data, named: name, into: targetDirectory, protected: protected)) != nil else { continue }
             try? fileManager.removeItem(at: source)
         }
         if let rest = try? fileManager.contentsOfDirectory(atPath: directory.path), rest.isEmpty {

@@ -1,0 +1,200 @@
+import AIKit
+import Foundation
+import FoundationModels
+
+/// Availability state of Apple's on-device Foundation Models.
+enum AppleModelAvailability: Equatable, Sendable {
+    case available
+    case notEnabled
+    case modelNotReady
+    case deviceNotEligible
+    case unavailable
+
+    var statusText: String {
+        switch self {
+        case .available: String(localized: "verfügbar")
+        case .notEnabled: String(localized: "Apple Intelligence deaktiviert")
+        case .modelNotReady: String(localized: "Modell wird vorbereitet")
+        case .deviceNotEligible: String(localized: "Gerät nicht unterstützt")
+        case .unavailable: String(localized: "nicht verfügbar")
+        }
+    }
+
+    var detailText: String {
+        switch self {
+        case .available:
+            String(localized: "Das lokale Sprachmodell ist einsatzbereit. Eingaben bleiben vollständig auf deinem iPhone.")
+        case .notEnabled:
+            String(localized: "Aktiviere Apple Intelligence in den iOS-Einstellungen, um das lokale Fallback zu nutzen.")
+        case .modelNotReady:
+            String(localized: "Das lokale Sprachmodell wird von iOS noch heruntergeladen oder vorbereitet.")
+        case .deviceNotEligible:
+            String(localized: "Dieses Gerät unterstützt Apples lokale Sprachmodelle nicht.")
+        case .unavailable:
+            String(localized: "Das lokale Sprachmodell steht derzeit nicht zur Verfügung.")
+        }
+    }
+}
+
+/// Abstracts Apple's on-device `LanguageModelSession` for deterministic unit testing.
+protocol AppleLanguageModelGenerating: Sendable {
+    var availability: AppleModelAvailability { get }
+    func generate(instructions: String, prompt: String) async throws -> String
+}
+
+/// Live on-device adapter backed by Apple's `FoundationModels` framework.
+struct SystemAppleLanguageModel: AppleLanguageModelGenerating {
+    var availability: AppleModelAvailability {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestMode.isActive { return .deviceNotEligible }
+        #endif
+        switch SystemLanguageModel.default.availability {
+        case .available:
+            return .available
+        case .unavailable(.appleIntelligenceNotEnabled):
+            return .notEnabled
+        case .unavailable(.modelNotReady):
+            return .modelNotReady
+        case .unavailable(.deviceNotEligible):
+            return .deviceNotEligible
+        case .unavailable:
+            return .unavailable
+        }
+    }
+
+    func generate(instructions: String, prompt: String) async throws -> String {
+        guard availability == .available else { throw ChatGPTError.notSignedIn }
+        let session = LanguageModelSession(instructions: instructions)
+        let response = try await session.respond(to: prompt)
+        return response.content
+    }
+}
+
+/// Streams responses via ChatGPT first and falls back to Apple's on-device Foundation Models for
+/// text-only, tool-free requests when ChatGPT is unavailable or not signed in.
+final class FallbackResponder: ResponseStreaming, @unchecked Sendable {
+    static let localModelSlug = "apple-foundation-local"
+
+    private let primary: any ResponseStreaming
+    private let local: any AppleLanguageModelGenerating
+    private let isFallbackEnabled: @Sendable () -> Bool
+
+    init(primary: any ResponseStreaming, local: any AppleLanguageModelGenerating = SystemAppleLanguageModel(),
+         isFallbackEnabled: @escaping @Sendable () -> Bool) {
+        self.primary = primary
+        self.local = local
+        self.isFallbackEnabled = isFallbackEnabled
+    }
+
+    /// Only pure text requests without tools or images can safely run on the on-device fallback.
+    static func canHandleLocally(input: [InputItem], tools: [ToolDefinition]) -> Bool {
+        guard tools.isEmpty else { return false }
+        return input.allSatisfy { item in
+            switch item {
+            case .user, .assistant: return true
+            case .userImage, .userImages, .functionCall, .functionOutput: return false
+            }
+        }
+    }
+
+    static func isRecoverableFallbackError(_ error: Error) -> Bool {
+        guard let chatError = error as? ChatGPTError else { return false }
+        switch chatError {
+        case .network, .notSignedIn, .invalidUser, .usageLimit, .server:
+            return true
+        case .incomplete:
+            return false
+        }
+    }
+
+    /// Removes optional Markdown code fences around JSON output returned by local models.
+    static func extractJSON(from raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("```") else { return trimmed }
+        var lines = trimmed.components(separatedBy: .newlines)
+        if !lines.isEmpty { lines.removeFirst() }
+        if lines.last?.trimmingCharacters(in: .whitespacesAndNewlines) == "```" {
+            lines.removeLast()
+        }
+        return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func respond(model: String, instructions: String, input: [InputItem], tools: [ToolDefinition],
+                 jsonSchema: (name: String, schema: Data)?) -> AsyncThrowingStream<StreamEvent, Error> {
+        let canFallback = isFallbackEnabled() && local.availability == .available && Self.canHandleLocally(input: input, tools: tools)
+        if model == Self.localModelSlug {
+            return runLocal(instructions: instructions, input: input, jsonSchema: jsonSchema, allowed: canFallback)
+        }
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                var emittedAny = false
+                do {
+                    for try await event in self.primary.respond(model: model, instructions: instructions, input: input,
+                                                                tools: tools, jsonSchema: jsonSchema) {
+                        emittedAny = true
+                        continuation.yield(event)
+                    }
+                    continuation.finish()
+                } catch {
+                    if !emittedAny, canFallback, Self.isRecoverableFallbackError(error), !Task.isCancelled {
+                        do {
+                            let output = try await self.executeLocal(instructions: instructions, input: input, jsonSchema: jsonSchema)
+                            continuation.yield(.textDelta(output))
+                            continuation.yield(.completed)
+                            continuation.finish()
+                        } catch {
+                            continuation.finish(throwing: error)
+                        }
+                    } else {
+                        continuation.finish(throwing: error)
+                    }
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func runLocal(instructions: String, input: [InputItem], jsonSchema: (name: String, schema: Data)?,
+                          allowed: Bool) -> AsyncThrowingStream<StreamEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                guard allowed else {
+                    continuation.finish(throwing: ChatGPTError.notSignedIn)
+                    return
+                }
+                do {
+                    let output = try await self.executeLocal(instructions: instructions, input: input, jsonSchema: jsonSchema)
+                    continuation.yield(.textDelta(output))
+                    continuation.yield(.completed)
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func executeLocal(instructions: String, input: [InputItem], jsonSchema: (name: String, schema: Data)?) async throws -> String {
+        let fullInstructions: String
+        if let jsonSchema, let schemaText = String(data: jsonSchema.schema, encoding: .utf8) {
+            fullInstructions = """
+            \(instructions)
+
+            Antworte ausschließlich mit einem gültigen JSON-Objekt ohne Erklärtext oder Markdown-Codeblock, das diesem Schema entspricht (\(jsonSchema.name)):
+            \(schemaText)
+            """
+        } else {
+            fullInstructions = instructions
+        }
+        let prompt = input.compactMap { item -> String? in
+            switch item {
+            case .user(let text): return text
+            case .assistant(let text): return "Assistent: \(text)"
+            default: return nil
+            }
+        }.joined(separator: "\n\n")
+        let raw = try await local.generate(instructions: fullInstructions, prompt: prompt)
+        return jsonSchema == nil ? raw : Self.extractJSON(from: raw)
+    }
+}

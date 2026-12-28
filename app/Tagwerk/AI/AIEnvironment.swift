@@ -1,6 +1,7 @@
 import AIKit
 import Foundation
 import Observation
+import Synchronization
 
 /// The ChatGPT side of the app: session, client, model choice and sign-in.
 ///
@@ -15,11 +16,15 @@ final class AIEnvironment {
     let sharing = ChatSharing(defaults: .standard)
     let session: ChatGPTSessionStore
     let client: ChatGPTClient
+    let localModel: any AppleLanguageModelGenerating
+    let responder: FallbackResponder
     private let settings: AppSettings
+    @ObservationIgnored private let fallbackFlag: Mutex<Bool>
     @ObservationIgnored private let now: @Sendable () -> Date
 
     private(set) var isSignedIn = false
     private(set) var accountEmail: String?
+    private(set) var appleModelAvailability: AppleModelAvailability = .unavailable
     /// Selectable models in server order, from the last successful fetch.
     private(set) var models: [AIModel] = []
     private(set) var modelsFetchedAt: Date?
@@ -27,19 +32,41 @@ final class AIEnvironment {
     var modelFallbackNotice = false
 
     init(session: ChatGPTSessionStore, client: ChatGPTClient, settings: AppSettings,
+         localModel: any AppleLanguageModelGenerating = SystemAppleLanguageModel(),
          now: @escaping @Sendable () -> Date = Date.init) {
         self.session = session
         self.client = client
+        self.localModel = localModel
         self.settings = settings
+        let flag = Mutex(settings.appleModelFallbackEnabled)
+        self.fallbackFlag = flag
         self.now = now
+        self.appleModelAvailability = localModel.availability
+        self.responder = FallbackResponder(primary: client, local: localModel, isFallbackEnabled: {
+            flag.withLock { $0 }
+        })
         self.models = settings.aiModelsData.flatMap { try? JSONDecoder().decode([AIModel].self, from: $0) } ?? []
         self.modelsFetchedAt = settings.aiModelsFetchedAt
+    }
+
+    var appleModelFallbackEnabled: Bool {
+        get { settings.appleModelFallbackEnabled }
+        set {
+            settings.appleModelFallbackEnabled = newValue
+            fallbackFlag.withLock { $0 = newValue }
+        }
+    }
+
+    var hasLocalFallback: Bool {
+        appleModelAvailability == .available && settings.appleModelFallbackEnabled
     }
 
     /// Reads the sign-in state from the keychain; sends nothing.
     func refreshAccount() async {
         isSignedIn = await session.isSignedIn
         accountEmail = await session.accountEmail
+        appleModelAvailability = localModel.availability
+        fallbackFlag.withLock { $0 = settings.appleModelFallbackEnabled }
     }
 
     /// The model list, from the cache while it is younger than a day unless `force` is set.
@@ -59,14 +86,24 @@ final class AIEnvironment {
     }
 
     /// The slug to use for a call: the chosen model if it still exists, otherwise the first one ("Automatisch").
-    func selectedModel() async throws -> String {
-        guard await session.isSignedIn else { throw ChatGPTError.notSignedIn }
+    /// When `allowLocalFallback` is true and ChatGPT is not signed in or temporarily unreachable, falls back to
+    /// Apple's on-device Foundation Model when available and enabled.
+    func selectedModel(allowLocalFallback: Bool = false) async throws -> String {
+        guard await session.isSignedIn else {
+            if allowLocalFallback && hasLocalFallback { return FallbackResponder.localModelSlug }
+            throw ChatGPTError.notSignedIn
+        }
         let list: [AIModel]
         do {
             list = try await loadModels()
         } catch let error as ChatGPTError where !models.isEmpty && error != .invalidUser && error != .notSignedIn {
             // A stale list is better than no call at all.
             list = models
+        } catch {
+            if allowLocalFallback && hasLocalFallback && FallbackResponder.isRecoverableFallbackError(error) {
+                return FallbackResponder.localModelSlug
+            }
+            throw error
         }
         var chosen = list.first
         if let slug = settings.aiModelSlug {
@@ -77,7 +114,10 @@ final class AIEnvironment {
                 modelFallbackNotice = true
             }
         }
-        guard let model = chosen else { throw ChatGPTError.server(200, "no_models") }
+        guard let model = chosen else {
+            if allowLocalFallback && hasLocalFallback { return FallbackResponder.localModelSlug }
+            throw ChatGPTError.server(200, "no_models")
+        }
         client.options.reasoningEffort = effectiveReasoning(for: model)
         return model.slug
     }

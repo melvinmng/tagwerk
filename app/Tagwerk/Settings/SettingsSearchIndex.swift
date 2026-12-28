@@ -35,6 +35,7 @@ struct SettingsTarget: Equatable {
 
     var path: [SettingsDestination]
     var anchor: SettingsAnchor?
+    var focusedModule: AppModule? = nil
 }
 
 /// One entry of the settings search: a page, a single setting on a page, or a row of the main list. Titles are the labels shown in the
@@ -44,10 +45,11 @@ struct SettingsSearchEntry: Identifiable {
     let id: String
     let title: LocalizedStringResource
     let keywords: LocalizedStringResource?
-    /// The page the setting is on, or the page itself when `isPage`.
+    /// A page of the settings.
     let destination: SettingsDestination?
     /// The row of the main list, for an entry without a page.
     let anchor: SettingsAnchor?
+    let focusedModule: AppModule?
     let isPage: Bool
 
     /// A page of the settings.
@@ -57,16 +59,19 @@ struct SettingsSearchEntry: Identifiable {
         self.keywords = keywords
         self.destination = destination
         anchor = nil
+        focusedModule = nil
         isPage = true
     }
 
     /// A single setting on `destination`.
-    init(_ id: String, _ title: LocalizedStringResource, on destination: SettingsDestination, keywords: LocalizedStringResource? = nil) {
+    init(_ id: String, _ title: LocalizedStringResource, on destination: SettingsDestination, keywords: LocalizedStringResource? = nil,
+         focusedModule: AppModule? = nil) {
         self.id = id
         self.title = title
         self.keywords = keywords
         self.destination = destination
         anchor = nil
+        self.focusedModule = focusedModule
         isPage = false
     }
 
@@ -77,11 +82,12 @@ struct SettingsSearchEntry: Identifiable {
         self.keywords = keywords
         destination = nil
         self.anchor = anchor
+        focusedModule = nil
         isPage = false
     }
 
     var target: SettingsTarget {
-        SettingsTarget(path: destination?.path ?? [], anchor: anchor)
+        SettingsTarget(path: destination?.path ?? [], anchor: anchor, focusedModule: focusedModule)
     }
 
     /// The pages (or the section) that lead to the entry, for the line under the title: "Erfassen", "KI › Spracheingabe und Vorlesen".
@@ -143,6 +149,7 @@ enum SettingsSearchIndex {
     private static let pages: [SettingsSearchEntry] = [
         .init(page: .privacy, keywords: "Datenschutzerklärung, Einwilligung, Datenfreigabe, Privatsphäre"),
         .init(page: .telemetry, keywords: "Telemetrie, Nutzungsstatistik, technische Fehlerdiagnose, Statistik, Widerruf, Einwilligung, Datenschutz, Analyse"),
+        .init(page: .modules, keywords: "Module, Plugins, Bereiche, aktivieren, deaktivieren, einblenden, ausblenden, GitHub, Jira, Notizen, Rezepte, Einkauf, Finanzen, Gesundheit, Wecker, Freunde, Experimente, Journal, Bible Study, Bibel, Rat des Tages, Carnegie"),
         .init(page: .languages, keywords: "Diktat, Deutsch, Englisch, Sprache, Rezepte, Sprachchat"),
         .init(page: .ai, keywords: "ChatGPT, Anmelden, Modell, Denkaufwand, Planungsvorgaben, Assistent, künstliche Intelligenz"),
         .init(page: .aiVoice, keywords: "Stimme, Mikrofon, Vorlesen, Sprachpaket, Sprechen, Diktieren"),
@@ -173,7 +180,9 @@ enum SettingsSearchIndex {
 
     // MARK: Single settings
 
-    private static let settings: [SettingsSearchEntry] = [
+    private static let settings: [SettingsSearchEntry] = AppModule.allCases.map { module in
+        SettingsSearchEntry("module.\(module.rawValue)", module.title, on: .modules, keywords: module.searchKeywords, focusedModule: module)
+    } + [
         // Erfassen
         .init("capture.kilocalories", "Kalorien (Grundziel)", on: .capture, keywords: "Kalorienziel, kcal, Energie, Budget"),
         .init("capture.water", "Wasser", on: .capture, keywords: "Trinken, Wasserziel, Liter"),
@@ -187,6 +196,7 @@ enum SettingsSearchIndex {
         .init("capture.openFoodFacts", "Online-Suche in Open Food Facts", on: .capture, keywords: "Strichcode, Lebensmittel, Produktsuche, Einwilligung"),
         .init("capture.widget", "Ernährung im Widget zeigen", on: .capture, keywords: "Widget, Sperrbildschirm, Startbildschirm"),
         // KI
+        .init("ai.appleFallback", "Apple-Modell als Fallback nutzen", on: .ai, keywords: "Apple Intelligence, Foundation Models, lokal, offline, Fallback"),
         .init("ai.mailSummary", "Mails von ChatGPT zusammenfassen", on: .ai, keywords: "Mail, Teilen, Aufgabenvorschlag"),
         .init("ai.noteAssistant", "Notizen mit ChatGPT", on: .ai, keywords: "Notizen, Assistent, Zugriff"),
         .init("ai.model", "Modell", on: .ai, keywords: "ChatGPT, Version"),

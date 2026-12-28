@@ -577,4 +577,22 @@ struct WakeRun: Identifiable, Codable, Equatable {
             return false
         }
     }
+
+    /// Replaces persisted alarm definitions from a local backup and schedules a system reconciliation.
+    func restorePlans(_ restored: [WakePlan]) {
+        ringer.stop()
+        audibleRun = nil
+        recoveryFailed = false
+        for ticket in state.tickets { try? system.cancel(ticket.id) }
+        unreadable = false
+        error = nil
+        var next = State()
+        next.plans = restored
+        do {
+            try persist(next)
+            Task { [weak self] in await self?.reconcile() }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
 }
