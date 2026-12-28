@@ -655,7 +655,6 @@ struct MealSheet: View {
         let date = model.entryDate
         draft = MealDraft(title: item.name, kind: MealKind.forTime(date, calendar: model.calendar), date: date, items: [item],
                           origin: .manual, estimatedAt: nil)
-        draft.usesItemList = true
         phase = .editing
     }
 
@@ -698,13 +697,14 @@ struct MealDraft {
         self.items = items
         self.origin = origin
         self.estimatedAt = estimatedAt
+        // A saved food still has a portion to edit when its factor is back at one.
+        usesItemList = items.contains { !$0.amount.isEmpty || $0.factor != 1 }
     }
 
     init(meal: MealValue, estimatedAt: Date?) {
         self.init(title: meal.title, kind: meal.kind, date: meal.date, items: meal.items, origin: meal.origin,
                   estimatedAt: estimatedAt)
         id = meal.id
-        usesItemList = meal.items.contains { $0.factor != 1 }
     }
 
     /// Typed meals with one item show the four value fields instead of the item list (mockup E2a, manual form).
