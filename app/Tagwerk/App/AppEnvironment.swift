@@ -1244,6 +1244,8 @@ final class AppEnvironment {
             events: Self.searchEventSource(searcher: searcher, store: reminderStore, planning: planning, settings: settings),
             calendarNames: Self.searchCalendarNames(planning: planning),
             completedTasks: Self.searchCompletedSource(reminders: reminders, taskList: taskList),
+            deadlineEventIDs: { planning.deadlineEventIDs(among: $0) },
+            plannedTaskIDs: { planning.planStore.assignedTaskIDs() },
             notes: {
                 let protection = noteLock.protection
                 let key = NoteSearchCacheKey(

@@ -12,6 +12,8 @@ struct SearchSources {
     var events: @MainActor (DateInterval) async -> [CalendarEvent]?
     var calendarNames: @MainActor () -> [String: String]
     var completedTasks: @MainActor () async -> [CompletedTask]
+    var deadlineEventIDs: @MainActor ([CalendarEvent]) -> Set<String> = { _ in [] }
+    var plannedTaskIDs: @MainActor () -> Set<TaskID> = { [] }
     var notes: @MainActor () -> [NoteSearchItem] = { [] }
     var shopping: @MainActor () -> [ShoppingSearchItem] = { [] }
     /// The friends of this device, matched by name only; read for the filter "Alle" only. Never given to the assistant.
@@ -70,7 +72,17 @@ final class SearchModel {
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let sleep: @MainActor (Duration) async -> Void
 
-    @ObservationIgnored private var loadedEvents: [CalendarEvent] = []
+    // The result rows, their menus and VoiceOver actions share the same metadata as the search.
+    private var calendarNames: [String: String] = [:]
+    private(set) var deadlineEventIDs: Set<String> = []
+    private var assignmentSnapshot: Set<TaskID>?
+    var plannedTaskIDs: Set<TaskID> { assignmentSnapshot ?? [] }
+    @ObservationIgnored private var loadedEvents: [CalendarEvent] = [] {
+        didSet {
+            calendarNames = loadedEvents.isEmpty ? [:] : sources.calendarNames()
+            deadlineEventIDs = loadedEvents.isEmpty ? [] : sources.deadlineEventIDs(loadedEvents)
+        }
+    }
     /// Periods fetched so far: the initial window, then one per extension. A refetch repeats each one,
     /// because EventKit answers at most four years per request.
     @ObservationIgnored private var fetchedIntervals: [DateInterval] = []
@@ -201,6 +213,7 @@ final class SearchModel {
     /// After a sheet over the search closed: events, completed tasks and rows are read again.
     func refresh() async {
         guard !isClosed else { return }
+        if assignmentSnapshot != nil { assignmentSnapshot = sources.plannedTaskIDs() }
         if eventState == .loaded { await refetchEvents() }
         if includeCompleted, completedLoaded { await reloadCompleted() }
         if jiraState == .loaded {
@@ -363,9 +376,10 @@ final class SearchModel {
     func evaluate() {
         guard !isClosed, let query else {
             results = .empty
+            assignmentSnapshot = nil
             return
         }
-        let input = SearchInput(events: eventState == .loaded ? loadedEvents : nil, calendarNames: sources.calendarNames(),
+        let input = SearchInput(events: eventState == .loaded ? loadedEvents : nil, calendarNames: calendarNames,
                                 openTasks: sources.openTasks(), completed: completedLoaded ? completed : [], online: online,
                                 notes: sources.notes(), shopping: sources.shopping(),
                                 settings: filter == .all ? sources.settings(query.text) : [],
@@ -373,11 +387,14 @@ final class SearchModel {
                                 friends: filter == .all ? sources.friends() : [])
         results = SearchResults.make(query: query, filter: filter, includeCompleted: includeCompleted, input: input,
                                      now: now(), calendar: calendar)
+        if assignmentSnapshot == nil, results.sections.contains(where: { $0.kind == .openTasks }) {
+            assignmentSnapshot = sources.plannedTaskIDs()
+        }
     }
 
     /// Name of the calendar an event comes from, for the row.
     func calendarName(of event: CalendarEvent) -> String? {
-        sources.calendarNames()[event.calendarID]
+        calendarNames[event.calendarID]
     }
 
     func visibleRows(in section: SearchSection) -> [SearchRow] {
@@ -407,6 +424,7 @@ final class SearchModel {
         // Nothing of the search outlives the sheet.
         loadedEvents = []
         githubTargets = []
+        assignmentSnapshot = nil
         completed = []
         online = nil
         clearJiraSearch()

@@ -57,6 +57,10 @@ final class PlanStore {
         record(for: id)?.planDay
     }
 
+    func assignedTaskIDs() -> Set<TaskID> {
+        Set(allAssignments().compactMap { TaskID(key: $0.taskKey) })
+    }
+
     func assignments(in range: ClosedRange<PlanDay>) -> [TaskID: PlanDay] {
         var result: [TaskID: PlanDay] = [:]
         for record in allAssignments() where range.contains(record.planDay) {

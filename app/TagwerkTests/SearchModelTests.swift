@@ -10,6 +10,12 @@ final class SearchProbe {
     var tasks: [TaskItem] = [makeTask("Statistik lernen", source: .local), makeTask("Mathe Übung", source: .local)]
     var events: [CalendarEvent]? = []
     var eventsByCall: [[CalendarEvent]] = []
+    var calendarTitle = "Uni"
+    var planned: Set<TaskID> = []
+    var marked: Set<String> = []
+    private(set) var nameReads = 0
+    private(set) var planReads = 0
+    private(set) var deadlineBatches: [[String]] = []
     var completed: [CompletedTask] = []
     var notes: [NoteSearchItem] = []
     var shopping: [ShoppingSearchItem] = []
@@ -39,10 +45,22 @@ final class SearchProbe {
                 if !self.eventsByCall.isEmpty { return self.eventsByCall.removeFirst() }
                 return self.events
             },
-            calendarNames: { ["cal": "Uni"] },
+            calendarNames: {
+                self.nameReads += 1
+                return ["cal": self.calendarTitle]
+            },
             completedTasks: {
                 self.completedCalls += 1
                 return self.completed
+            },
+            deadlineEventIDs: { events in
+                let ids = events.map(\.id)
+                self.deadlineBatches.append(ids)
+                return self.marked.intersection(ids)
+            },
+            plannedTaskIDs: {
+                self.planReads += 1
+                return self.planned
             },
             notes: { self.notes },
             shopping: { self.shopping },
@@ -107,6 +125,44 @@ struct SearchModelTests {
             case .githubTarget(let item): item.title
             }
         }
+    }
+
+    @Test func resultMetadataIsBatchedAcrossRowsAndPagesAndRefreshedAfterChanges() async throws {
+        let events = (0...SearchModel.pageSize).map { searchEvent("Studium \($0)", start: testNow()) }
+        let task = makeTask("Studium planen", source: .local)
+        probe.tasks = [task]
+        probe.events = events
+        probe.marked = [events[0].id]
+        probe.planned = [task.id]
+        let model = probe.model()
+        model.text = "Studium"
+        await model.settle()
+        let section = try #require(model.results.sections.first { $0.rows.count == events.count })
+        #expect(probe.planReads == 1)
+        for _ in 0..<3 {
+            for event in events { #expect(model.calendarName(of: event) == "Uni") }
+            #expect(model.deadlineEventIDs == [events[0].id])
+            #expect(model.plannedTaskIDs.contains(task.id))
+            model.showMore(section.kind)
+        }
+        #expect(probe.nameReads == 1)
+        #expect(probe.deadlineBatches == [events.map(\.id)])
+        model.text = "Stud"
+        #expect(probe.planReads == 1)
+        #expect(probe.nameReads == 1 && probe.deadlineBatches.count == 1)
+        probe.calendarTitle = "Kurs"
+        probe.marked = [events[1].id]
+        probe.planned = []
+        await model.refresh()
+        #expect(model.calendarName(of: events[1]) == "Kurs")
+        #expect(model.deadlineEventIDs == [events[1].id])
+        #expect(probe.nameReads == 2 && probe.deadlineBatches.count == 2)
+        #expect(probe.planReads == 2)
+        #expect(model.plannedTaskIDs.isEmpty)
+        probe.events = nil
+        await model.refresh()
+        #expect(model.calendarName(of: events[0]) == nil)
+        #expect(model.deadlineEventIDs.isEmpty)
     }
 
     @Test func settingsHitsComeFromTheSourceWithTheTypedText() async {
