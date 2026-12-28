@@ -239,26 +239,57 @@ private struct WaitingPresentations: ViewModifier {
             .sheet(item: Bindable(waiting).sheet) { request in
                 WaitingSheet(model: waiting.makeSheetModel(for: request))
             }
-            .sheet(item: Bindable(waiting).moveDateRequest) { task in
-                moveDateSheet(for: task)
+            .sheet(item: Bindable(waiting).moveDateRequest) { request in
+                WaitingMoveDateSheet(initialDay: request.initialDay, calendar: environment.planning.calendar) { day in
+                    Task { await waiting.confirmMoveDate(request, to: day) }
+                }
             }
             .sheet(isPresented: answerIsPresented) {
                 if let task = waiting.answerPrompt?.task { WaitingAnswerSheet(task: task) }
             }
     }
 
-    private func moveDateSheet(for task: TaskItem) -> some View {
-        let calendar = environment.planning.calendar
-        return BulkDateSheet(title: "Nachfassen am", calendar: calendar) { date in
-            let day = PlanDay(date: date, calendar: calendar)
-            Task { await environment.waiting.moveFollowUp(task, to: day) }
-        }
-    }
-
     private var answerIsPresented: Binding<Bool> {
         Binding(
             get: { environment.waiting.answerPrompt?.surface == .other },
             set: { if !$0, environment.waiting.answerPrompt?.surface == .other { environment.waiting.answerPrompt = nil } })
+    }
+}
+
+private struct WaitingMoveDateSheet: View {
+    let calendar: Calendar
+    let onPick: (PlanDay) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var date: Date
+
+    init(initialDay: PlanDay, calendar: Calendar, onPick: @escaping (PlanDay) -> Void) {
+        self.calendar = calendar
+        self.onPick = onPick
+        _date = State(initialValue: initialDay.startDate(in: calendar))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                DatePicker("Datum", selection: $date, displayedComponents: .date)
+                    .datePickerStyle(.compact)
+                    .labelsHidden()
+                    .accessibilityLabel(Text("Datum"))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .padding()
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .environment(\.calendar, calendar)
+            .navigationTitle("Nachfassen am")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    SheetToolbarButton(.apply) { onPick(PlanDay(date: date, calendar: calendar)) }
+                }
+            }
+        }
+        .formSheetPresentation()
     }
 }
 

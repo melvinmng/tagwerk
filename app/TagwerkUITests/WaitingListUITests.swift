@@ -260,6 +260,25 @@ final class WaitingListUITests: WaitingUITestCase {
                       "Unexpected badge: \(label(of: "Rückruf Steuerberater"))")
     }
 
+    func testCancellingOrConfirmingCurrentFollowUpDateLeavesTaskUnchanged() {
+        openTasks()
+        let title = "Vertrag zurückschicken"
+        let task = scrollClearOfTabBar(row(title))
+        let originalLabel = task.label
+        let sheet = app.navigationBars["Nachfassen am"].firstMatch
+        for action in ["Abbrechen", "Übernehmen"] {
+            openMenu(of: title)
+            menuButton("Nachfassen verschieben").tap()
+            onScreen(label: "Datum wählen …").tap()
+            XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(app.datePickers.firstMatch.buttons.firstMatch.isHittable)
+            tapButton(action)
+            waitUntilGone(sheet)
+            XCTAssertEqual(task.label, originalLabel)
+            XCTAssertFalse(undoButtons.firstMatch.exists)
+        }
+    }
+
     func testSwipeBackAndSwipeFollowUp() {
         openTasks()
         _ = scrollClearOfTabBar(row("Angebot Druckerei prüfen"))

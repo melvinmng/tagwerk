@@ -162,6 +162,10 @@ Unter **Einstellungen → Remote · Jira** meldest du dich mit deinem persönlic
 
 Unter **Remote-Kontakte** kannst du ein GitHub-Konto und ein oder mehrere Jira-Konten ausdrücklich derselben Person zuordnen. Bei nur einem verbundenen Dienst findest du die Funktion unter **GitHub-Kontakte** oder **Jira-Kontakte**. Ein gemeinsamer Anzeigename löst keine Zuordnung aus. Im Bereich **Warte auf** kannst du unabhängig von beiden Diensten eigene Vermerke und Nachfassdaten setzen. Bei einer offenen Abhängigkeit bleibt die Aufgabe manuell planbar. Tagwerk lässt sie beim automatischen Planen aus und zeigt sie am Nachfassdatum oben an.
 
+## Wiedervorlagen
+
+Bei einer wartenden Aufgabe öffnest du **Nachfassen verschieben → Datum wählen …**. Ist bereits ein zukünftiges Nachfassdatum gesetzt, ist es vorausgewählt. Bei einem heute fälligen, überfälligen oder fehlenden Nachfassdatum schlägt Tagwerk morgen vor. Mit **Abbrechen** bleibt der Vermerk unverändert. Bestätigst du das bestehende Datum, bleiben auch ein Fristbezug wie **3 Tage vorher** und die Einplanung erhalten. Ein neu gewähltes Datum gilt als fester Termin und lässt sich mit **Rückgängig** zurücksetzen.
+
 ## iCloud-Synchronisation
 
 In einem Build mit CloudKit ist der Abgleich bei der ersten Nutzung und nach einem Update standardmäßig eingeschaltet. Hast du ihn auf diesem Gerät ausgeschaltet, bleibt er aus. Bei der Einrichtung oder unter **Einstellungen → Datensicherung → iCloud-Synchronisation** kannst du das jederzeit ändern. Tagwerk nutzt deinen auf dem Gerät angemeldeten Apple Account. Das erste Gerät speichert die Daten in dessen privater iCloud-Datenbank. Eine Neuinstallation mit demselben Account übernimmt einen vorhandenen Stand automatisch. Für einen Gerätewechsel prüfe vor dem Löschen der App den letzten erfolgreichen Abgleich und tippe bei Bedarf auf **Jetzt abgleichen**.
