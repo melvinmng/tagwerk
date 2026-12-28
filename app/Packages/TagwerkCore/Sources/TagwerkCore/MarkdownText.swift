@@ -310,7 +310,7 @@ public enum MarkdownText {
 
     // MARK: Helpers
 
-    static func insideFence(_ prefix: Substring) -> Bool {
+    private static func insideFence(_ prefix: Substring) -> Bool {
         guard prefix.contains("```") || prefix.contains("~~~") else { return false }
         var fenced = false
         for line in prefix.split(whereSeparator: \.isNewline) where isFence(String(line)) {

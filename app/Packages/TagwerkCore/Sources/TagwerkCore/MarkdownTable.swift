@@ -41,14 +41,14 @@ public struct MarkdownTable: Sendable, Equatable {
 
     /// The toolbar only needs to know whether the current line belongs to a table.
     /// A separator can follow the header or precede a body row (even a row without pipes).
-    /// Let the same parser as the renderer check the local paragraph, without building
-    /// the cells of every table. The document-wide index is resolved when the user taps.
+    /// Parse only the paragraph unless an earlier container can change its meaning.
+    /// The document-wide index and cell contents are resolved when the user taps.
     public static func isTableLine(at cursor: String.Index, in text: String) -> Bool {
         guard let context = tableContext(at: cursor, in: text) else { return false }
         let document = Document(parsing: String(context.source), options: [.disableSmartOpts])
         return document.children.contains { child in
-            guard let table = child as? Markdown.Table, let range = table.range else { return false }
-            return range.upperBound.line >= context.line
+            guard let table = child as? Markdown.Table, let lines = tableLines(table) else { return false }
+            return lines.contains(context.line)
         }
     }
 
@@ -75,8 +75,24 @@ public struct MarkdownTable: Sendable, Equatable {
             line += 1
             start = previous.startIndex
         }
-        guard hasSeparator, !MarkdownText.insideFence(text[..<start]) else { return nil }
+        guard hasSeparator else { return nil }
+        // A blank line can continue a list item or a fenced block. Let the parser
+        // resolve indentation, fence length and nesting with the original prefix.
+        // No lines after the cursor (apart from a possible separator) are needed.
+        let prefix = text[..<start]
+        if !prefix.isEmpty && (text[start].isWhitespace || prefix.contains("```") || prefix.contains("~~~")) {
+            return (text[..<end], line + prefix.lazy.filter(\.isNewline).count)
+        }
         return (text[start..<end], line)
+    }
+
+    /// When a table interrupts a paragraph, the parser can include that paragraph in
+    /// its start position. Count back from the end by the body rows plus header and separator.
+    private static func tableLines(_ table: Markdown.Table) -> ClosedRange<Int>? {
+        guard let range = table.range else { return nil }
+        let last = range.upperBound.line
+        let first = max(range.lowerBound.line, last - table.body.childCount - 1)
+        return first...max(first, last)
     }
 
     /// The table blocks of a text in order, each with the range of lines it covers (1-based, inclusive). Tables inside
@@ -85,12 +101,8 @@ public struct MarkdownTable: Sendable, Equatable {
         let document = Document(parsing: text, options: [.disableSmartOpts])
         var found: [ClosedRange<Int>] = []
         for child in document.children {
-            guard let node = child as? Markdown.Table, let range = node.range else { continue }
-            // The parser starts the range of a table that interrupts a paragraph at the first line of that paragraph, but its
-            // end is right. The table is the header, the separator and one line per body row, counted back from the end.
-            let last = range.upperBound.line
-            let first = max(range.lowerBound.line, last - Array(node.body.rows).count - 1)
-            found.append(first...max(first, last))
+            guard let node = child as? Markdown.Table, let lines = tableLines(node) else { continue }
+            found.append(lines)
         }
         guard !found.isEmpty else { return [] }
         let spans = LineSpan.spans(of: text)

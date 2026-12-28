@@ -16,16 +16,53 @@ struct MarkdownTableTests {
             "Text\r\n\r\n| A |\r\n|---|\r\n| 3 |\r\n",
             "Kein | Block\n\n| Text |.\n\n\(Self.one)\n\n\(Self.one)"
         ]
-        for text in fixtures {
-            let blocks = MarkdownTable.blocks(in: text)
-            let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            for (index, line) in lines.enumerated() {
-                let expected = blocks.contains { $0.lines.contains(index + 1) }
-                for cursor in [line.startIndex, line.endIndex] {
-                    #expect(MarkdownTable.isTableLine(at: cursor, in: text) == expected, "Line \(index + 1) in \(text)")
-                }
+        for text in fixtures { checkToolbar(in: text) }
+    }
+
+    private func checkToolbar(in text: String) {
+        let blocks = MarkdownTable.blocks(in: text)
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        for (index, line) in lines.enumerated() {
+            let expected = blocks.contains { $0.lines.contains(index + 1) }
+            for cursor in [line.startIndex, line.endIndex] {
+                #expect(MarkdownTable.isTableLine(at: cursor, in: text) == expected, "Line \(index + 1) in \(text)")
             }
         }
+    }
+
+    @Test func toolbarRetainsListContextAcrossBlankLines() {
+        let indented = "  | A | B |\n  | --- | --- |\n  | 1 | 2 |"
+        let nested = "- Eintrag\n\n" + indented
+        let options = NoteHTMLRenderer.RenderOptions(tableLinks: true)
+        // The same paragraph in isolation really is a top-level table. Losing the
+        // preceding list marker would offer an edit action with no corresponding link.
+        #expect(MarkdownTable.blocks(in: indented).map(\.lines) == [1...3])
+        #expect(MarkdownTable.blocks(in: nested).isEmpty)
+        #expect(!NoteHTMLRenderer.html(markdown: nested, options: options).contains("href=\"tagwerk-table:"))
+        let mixed = nested + "\n\n| C |\n|---|\n| 3 |"
+        let html = NoteHTMLRenderer.html(markdown: mixed, options: options)
+        #expect(MarkdownTable.blocks(in: mixed).map(\.lines) == [7...9])
+        #expect(html.contains("href=\"tagwerk-table:0\">C</a>"))
+        #expect(!html.contains("href=\"tagwerk-table:1\""))
+        for text in [indented, nested, mixed, "Absatz\n\n" + indented,
+                     "1. Eintrag\r\n\r\n   | A |\r\n   |---|\r\n   | 1 |",
+                     "- Liste\n\n  - Unterpunkt\n\n    | A |\n    |---|\n    | 1 |"] {
+            checkToolbar(in: text)
+        }
+    }
+
+    @Test func toolbarAgreesWithIndentedCodeFencesAndAdjacentParagraphs() {
+        let fixtures = [
+            "  ~~~markdown\n\n\(Self.one)\n\n  ~~~\n\n\(Self.one)",
+            "   ```markdown\n\n\(Self.one)\n\n   ```\n\n\(Self.one)",
+            "    ~~~\n\n\(Self.one)\n\nDanach",
+            "    ```\n\n\(Self.one)\n\nDanach",
+            "- Eintrag\n\n  ~~~\n\n  | X |\n  |---|\n\n  ~~~\n\n\(Self.one)",
+            "~~~~\n~~~\n\n\(Self.one)\n\n~~~~\n\n\(Self.one)",
+            "Einleitung\nNoch keine Tabelle\n\(Self.one)\n# Überschrift\nText danach",
+            "\(Self.one)\n> Zitat\n\n- Kein Tabelleninhalt\n\n\(Self.one)\n\nSchluss"
+        ]
+        for text in fixtures { checkToolbar(in: text) }
     }
 
     @Test func toolbarSkipsOrdinaryParagraphsAndLimitsTableParsingToTheCurrentBlock() throws {
@@ -37,6 +74,11 @@ struct MarkdownTableTests {
         let context = try #require(MarkdownTable.tableContext(at: row.lowerBound, in: text))
         #expect(context.source == "| X |\n|---|\n| 🧭 |")
         #expect(context.line == 3)
+        let nested = "- Eintrag\n\n  | X |\n  |---|\n  | 1 |\n\n" + other
+        let header = try #require(nested.range(of: "X"))
+        let expanded = try #require(MarkdownTable.tableContext(at: header.lowerBound, in: nested))
+        #expect(expanded.source == "- Eintrag\n\n  | X |\n  |---|")
+        #expect(expanded.line == 3)
     }
 
     @Test func blocks_findsTwoTablesWithLineRanges() {
