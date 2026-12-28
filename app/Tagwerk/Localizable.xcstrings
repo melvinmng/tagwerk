@@ -28816,6 +28816,16 @@
         }
       }
     },
+    "Keine passenden Quellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching sources"
+          }
+        }
+      }
+    },
     "Keine passenden Termine": {
       "localizations": {
         "en": {
@@ -37541,6 +37551,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sources"
+          }
+        }
+      }
+    },
+    "Quellen suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search sources"
           }
         }
       }
