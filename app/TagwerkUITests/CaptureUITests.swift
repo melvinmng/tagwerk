@@ -483,8 +483,14 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(apple.waitForExistence(timeout: Self.timeout))
         apple.tap()
         tapButton(AccessibilityID.Food.addButton)
-        tapButton("meal.addFood")
-        typeIn(AccessibilityID.Food.searchField, text: "  Haferdrink  ")
+        XCTAssertTrue(app.staticTexts["100 g"].firstMatch.waitForExistence(timeout: Self.timeout))
+        let addFood = app.buttons["meal.addFood"].firstMatch
+        scrollTo(addFood)
+        addFood.tap()
+        let search = app.textFields[AccessibilityID.Food.searchField].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("Haferdrink")
         tapButton(AccessibilityID.Food.newButton)
         let name = app.textFields[AccessibilityID.Food.nameField].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
@@ -492,6 +498,9 @@ final class CaptureUITests: UITestCase {
         replaceText(of: name, with: "Haferdrink ungesüßt")
         XCTAssertEqual(name.value as? String, "Haferdrink ungesüßt")
         tapButton("Abbrechen")
+        waitUntilGone(name)
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(search.value as? String, "Haferdrink")
         XCTAssertFalse(app.buttons.matching(identifier: AccessibilityID.Food.row)
             .matching(NSPredicate(format: "label CONTAINS 'Haferdrink'")).firstMatch.exists)
     }
@@ -499,12 +508,12 @@ final class CaptureUITests: UITestCase {
     func testMealTextDoesNotSuggestFoodName() {
         tab("Erfassen")
         onScreen(label: "Essen").tap()
-        typeIn("Was hast du gegessen?", text: "Frühstück")
         selectSegment("Meine Lebensmittel")
+        typeIn("Was hast du gegessen?", text: "Frühstück")
+        tapButton(AccessibilityID.Common.hideKeyboard)
         tapButton(AccessibilityID.Food.newButton)
         let name = app.textFields[AccessibilityID.Food.nameField].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue((name.value as? String ?? "").isEmpty || name.value as? String == name.placeholderValue)
     }
-
 }
