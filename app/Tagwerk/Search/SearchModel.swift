@@ -113,13 +113,7 @@ final class SearchModel {
     private(set) var deadlineEventIDs: Set<String> = []
     private var assignmentSnapshot: Set<TaskID>?
     var plannedTaskIDs: Set<TaskID> { assignmentSnapshot ?? [] }
-    @ObservationIgnored private var loadedEvents: [CalendarEvent] = [] {
-        didSet {
-            loadedSelection = sources.selectedCalendars()
-            calendarNames = loadedEvents.isEmpty ? [:] : sources.calendarNames()
-            deadlineEventIDs = loadedEvents.isEmpty ? [] : sources.deadlineEventIDs(loadedEvents)
-        }
-    }
+    @ObservationIgnored private var loadedEvents: [CalendarEvent] = []
     @ObservationIgnored private var loadedSelection: Set<String>?
     /// Periods fetched so far: the initial window, then one per extension. A refetch repeats each one,
     /// because EventKit answers at most four years per request.
@@ -198,6 +192,21 @@ final class SearchModel {
         startInitialLoad()
     }
 
+    /// An extension or multi-window refetch can span a change to the user's selection.
+    /// Filter the whole result before deriving names, deadline markers and searchable text.
+    private func replaceEvents(_ events: [CalendarEvent]) {
+        loadedSelection = sources.selectedCalendars()
+        if !sources.calendarAccess() {
+            loadedEvents = []
+        } else if let loadedSelection {
+            loadedEvents = events.filter { loadedSelection.contains($0.calendarID) }
+        } else {
+            loadedEvents = events
+        }
+        calendarNames = loadedEvents.isEmpty ? [:] : sources.calendarNames()
+        deadlineEventIDs = loadedEvents.isEmpty ? [] : sources.deadlineEventIDs(loadedEvents)
+    }
+
     private func startInitialLoad() {
         eventState = .loading
         let interval = SearchWindow.initial(now: now(), calendar: calendar)
@@ -207,12 +216,12 @@ final class SearchModel {
             let result = await sources.events(interval)
             guard !isClosed else { return }
             if let result {
-                loadedEvents = result
+                replaceEvents(result)
                 fetchedIntervals = [interval]
                 eventState = .loaded
                 canExtendWindow = SearchWindow.canExtend(lastYearWasEmpty: false, start: windowStart, now: now(), calendar: calendar)
             } else {
-                loadedEvents = []
+                replaceEvents([])
                 eventState = .noAccess
             }
             evaluate()
@@ -229,9 +238,16 @@ final class SearchModel {
         isExtendingWindow = true
         defer { isExtendingWindow = false }
         let interval = SearchWindow.extended(before: windowStart, calendar: calendar)
-        guard let result = await sources.events(interval), !isClosed else { return }
+        let result = await sources.events(interval)
+        guard !isClosed else { return }
+        guard let result, sources.calendarAccess() else {
+            replaceEvents([])
+            eventState = .noAccess
+            evaluate()
+            return
+        }
         let known = Set(loadedEvents.map(\.id))
-        loadedEvents += result.filter { !known.contains($0.id) }
+        replaceEvents(loadedEvents + result.filter { !known.contains($0.id) })
         fetchedIntervals.append(interval)
         windowStart = interval.start
         canExtendWindow = SearchWindow.canExtend(lastYearWasEmpty: result.isEmpty, start: windowStart, now: now(), calendar: calendar)
@@ -273,7 +289,7 @@ final class SearchModel {
         for interval in intervals {
             guard let part = await sources.events(interval) else {
                 guard !isClosed, generation == refetchGeneration, !Task.isCancelled else { return }
-                loadedEvents = []
+                replaceEvents([])
                 eventState = .noAccess
                 evaluate()
                 return
@@ -281,7 +297,7 @@ final class SearchModel {
             for event in part where seen.insert(event.id).inserted { fresh.append(event) }
         }
         guard !isClosed, generation == refetchGeneration, !Task.isCancelled, intervals == fetchedIntervals else { return }
-        loadedEvents = fresh
+        replaceEvents(fresh)
         evaluate()
     }
 
@@ -436,23 +452,24 @@ final class SearchModel {
             return
         }
         if eventState == .loaded, !sources.calendarAccess() {
-            loadedEvents = []
+            replaceEvents([])
             eventState = .noAccess
             searchIndex = SearchIndex()
         }
-        if !loadedEvents.isEmpty, let selected = sources.selectedCalendars(), selected != loadedSelection {
-            loadedEvents = loadedEvents.filter { selected.contains($0.calendarID) }
+        if !loadedEvents.isEmpty, sources.selectedCalendars() != loadedSelection {
+            replaceEvents(loadedEvents)
             searchIndex = SearchIndex()
         }
         var open = filter == .events ? [] : sources.openTasks()
         var finished = filter != .events && includeCompleted && completedLoaded ? completed : []
-        if !sources.remindersAccess() {
+        let canReadReminders = sources.remindersAccess()
+        if !canReadReminders {
             open.removeAll { $0.id.source == .reminders }
             finished.removeAll { $0.item.id.source == .reminders }
         }
         let input = SearchInput(events: filter != .tasks && eventState == .loaded ? loadedEvents : nil, calendarNames: calendarNames,
                                 openTasks: open, completed: finished, online: online,
-                                notes: filter == .all ? sources.notes() : [], shopping: filter == .all ? sources.shopping() : [],
+                                notes: filter == .all ? sources.notes() : [], shopping: filter == .all && canReadReminders ? sources.shopping() : [],
                                 settings: filter == .all ? sources.settings(query.text) : [],
                                 githubTargets: filter == .all ? githubTargets : [],
                                 friends: filter == .all ? sources.friends() : [])
@@ -524,7 +541,7 @@ final class SearchModel {
         completedTask?.cancel()
         githubTargetsTask?.cancel()
         // Nothing of the search outlives the sheet.
-        loadedEvents = []
+        replaceEvents([])
         githubTargets = []
         assignmentSnapshot = nil
         completed = []
