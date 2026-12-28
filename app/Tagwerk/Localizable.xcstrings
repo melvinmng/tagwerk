@@ -28776,6 +28776,16 @@
         }
       }
     },
+    "Keine passenden Karten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching cards"
+          }
+        }
+      }
+    },
     "Keine passenden Termine": {
       "localizations": {
         "en": {
@@ -43225,6 +43235,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Title changed"
+          }
+        }
+      }
+    },
+    "Titel oder Issue-Nummer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title or issue number"
           }
         }
       }
