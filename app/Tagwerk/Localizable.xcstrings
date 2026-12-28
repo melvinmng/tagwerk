@@ -9192,6 +9192,26 @@
         }
       }
     },
+    "Arbeitszeit kopieren?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy working hours?"
+          }
+        }
+      }
+    },
+    "Arbeitszeit von %@ kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy working hours from %@"
+          }
+        }
+      }
+    },
     "Arbeitszeit vorbei": {
       "localizations": {
         "en": {
@@ -14998,6 +15018,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "App blocking settings couldn’t be saved on this device. App blocking has been turned off."
+          }
+        }
+      }
+    },
+    "Die Arbeitszeit von %@ beginnt um %@ und endet um %@. Sie ersetzt die Zeiten für %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working hours on %@ start at %@ and end at %@. This will replace the hours for %@."
           }
         }
       }
