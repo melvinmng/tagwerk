@@ -573,6 +573,25 @@ struct WakeEditor: View {
         }
     }
 
+    private var repeatSummary: String {
+        if plan.weekdays.isEmpty { return String(localized: "Einmalig") }
+        if plan.weekdays == Set(2...6) { return String(localized: "Werktags") }
+        if plan.weekdays.count == 7 { return String(localized: "Wiederholen") }
+        let symbols = DateText.shortStandaloneWeekdaySymbols(calendar: .tagwerk)
+        return [2, 3, 4, 5, 6, 7, 1].enumerated().compactMap { index, day in
+            plan.weekdays.contains(day) ? symbols[index] : nil
+        }.joined(separator: ", ")
+    }
+
+    private func setWeekdays(_ days: Set<Int>) {
+        plan.weekdays = days
+        plan.skippedDays?.removeAll { !days.contains(Calendar.current.component(.weekday, from: $0)) }
+        if let special = plan.exception, !days.contains(Calendar.current.component(.weekday, from: special.date)) {
+            plan.exception = nil
+        }
+        plan = plan.editingDraft(now: .now)
+    }
+
     @ViewBuilder private var skippedAlarms: some View {
         let skipped = plan.skippedOccurrences(after: .now)
         if !skipped.isEmpty {
@@ -596,25 +615,6 @@ struct WakeEditor: View {
                 }
             }
         }
-    }
-
-    private var repeatSummary: String {
-        if plan.weekdays.isEmpty { return String(localized: "Einmalig") }
-        if plan.weekdays == Set(2...6) { return String(localized: "Werktags") }
-        if plan.weekdays.count == 7 { return String(localized: "Wiederholen") }
-        let symbols = DateText.shortStandaloneWeekdaySymbols(calendar: .tagwerk)
-        return [2, 3, 4, 5, 6, 7, 1].enumerated().compactMap { index, day in
-            plan.weekdays.contains(day) ? symbols[index] : nil
-        }.joined(separator: ", ")
-    }
-
-    private func setWeekdays(_ days: Set<Int>) {
-        plan.weekdays = days
-        plan.skippedDays?.removeAll { !days.contains(Calendar.current.component(.weekday, from: $0)) }
-        if let special = plan.exception, !days.contains(Calendar.current.component(.weekday, from: special.date)) {
-            plan.exception = nil
-        }
-        plan = plan.editingDraft(now: .now)
     }
 
     private var missions: some View {
