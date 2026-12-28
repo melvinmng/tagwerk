@@ -2,7 +2,12 @@ import XCTest
 
 @MainActor
 class FinanceForecastUITestCase: FinanceUITestCase {
-    override var auditLaunchArguments: [String] { AuditAllowlist.fixedClockArguments }
+    override var auditLaunchArguments: [String] {
+        if name.contains("PlannedDateNotice") {
+            return ["-TagwerkUITestNow", "2026-12-31T09:30", "-TagwerkUITestFinanceDateNotices"]
+        }
+        return AuditAllowlist.fixedClockArguments
+    }
 
     func openForecastArea(_ section: String) {
         openFinance()
@@ -13,6 +18,15 @@ class FinanceForecastUITestCase: FinanceUITestCase {
 }
 
 final class FinanceForecastUITests: FinanceForecastUITestCase {
+    override var extraLaunchArguments: [String] {
+        let arguments = super.extraLaunchArguments
+        if name.contains("testPlannedDateNoticeForLateItem") {
+            return arguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark",
+                                "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+        }
+        return arguments
+    }
+
     func testOverviewShowsFreeUntilMonthEndAndNetWorth() {
         openFinance()
         let free = app.staticTexts["financeForecast.freeUntilMonthEnd"]
@@ -76,6 +90,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertEqual(field.value as? String, "Laptop")
         let summary = element("financePlanned.summary")
         XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts["financePlanned.dateNotice"].exists)
         let detail = [summary.label, summary.value as? String ?? ""].joined(separator: " ")
         XCTAssertTrue(detail.contains("1.400,00"), "The date and amount should be readable together: \(detail)")
         try AuditAllowlist.audit(app, screen: "Finanzen › Einmalposten ändern", for: [.textClipped])
@@ -91,6 +106,58 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertEqual(include.value as? String, "1")
         flip(include)
         eventually("The planned item remained included") { include.value as? String == "0" }
+    }
+
+    func testPlannedDateNoticeForTodayFollowsTheDraftSwitch() {
+        openForecastArea("forecast")
+        let edit = app.buttons["financeForecast.edit.Today Expense"].firstMatch
+        scrollClearOfTabBar(edit, maxSwipes: 20).tap()
+        let include = app.switches["financePlanned.include"].firstMatch
+        scrollTo(include)
+        XCTAssertEqual(include.value as? String, "1")
+        let notice = app.staticTexts["financePlanned.dateNotice"].firstMatch
+        let expected = "Die Prognose nimmt an, dass dieser Posten bereits gebucht ist, weil sein Datum heute oder früher liegt."
+        XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(notice.label, expected)
+
+        flip(include)
+        waitUntilGone(notice)
+        XCTAssertEqual(include.value as? String, "0")
+        app.buttons["financePlanned.cancel"].tap()
+        waitUntilGone(include)
+
+        let rowNotice = app.staticTexts["financeForecast.dateNotice.Today Expense"].firstMatch
+        _ = scrollClearOfTabBar(rowNotice)
+        XCTAssertEqual(rowNotice.label, expected)
+        let rowSwitch = app.switches["financeForecast.include.Today Expense"].firstMatch
+        XCTAssertEqual(rowSwitch.value as? String, "1")
+        flip(rowSwitch)
+        waitUntilGone(rowNotice)
+        XCTAssertEqual(rowSwitch.value as? String, "0")
+    }
+
+    func testPlannedDateNoticeForLateItemIsReadableAtLargestTextSize() throws {
+        tab("Plugins")
+        scrollTo(entryRow, maxSwipes: 16)
+        entryRow.tap()
+        XCTAssertTrue(app.navigationBars["Finance"].waitForExistence(timeout: Self.timeout))
+        let forecast = app.buttons["finance.forecast"]
+        scrollTo(forecast, maxSwipes: 20)
+        forecast.tap()
+
+        let edit = app.buttons["financeForecast.edit.Later Expense"].firstMatch
+        scrollClearOfTabBar(edit, maxSwipes: 24).tap()
+        let notice = app.staticTexts["financePlanned.dateNotice"].firstMatch
+        scrollTo(notice, maxSwipes: 12)
+        let expected = "The forecast runs through 30 November 2027. This item falls after that date."
+        XCTAssertEqual(notice.label, expected)
+        try AuditAllowlist.audit(app, screen: "AX5/dark Finance › Edit one-off item", for: [.textClipped])
+        app.buttons["financePlanned.cancel"].tap()
+        waitUntilGone(notice)
+
+        let rowNotice = app.staticTexts["financeForecast.dateNotice.Later Expense"].firstMatch
+        _ = scrollClearOfTabBar(rowNotice)
+        XCTAssertEqual(rowNotice.label, expected)
     }
 
     func testRecurringItemCanBeAdded() throws {

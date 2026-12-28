@@ -59,7 +59,7 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         eventually("The project and issue type must be loaded before saving") { add.exists && add.isEnabled }
         try Self.exportLayout(app, screen: "Remote › Jira › Neuer Vorgang")
         sheet.staticTexts["Neue Aufgabe"].firstMatch.tap()
-        let tomorrow = app.buttons["Morgen"].firstMatch
+        let tomorrow = app.buttons[AccessibilityID.Tasks.dueTomorrow].firstMatch
         scrollTo(tomorrow)
         tomorrow.tap()
         let due = app.switches["Fällig"].firstMatch
@@ -85,8 +85,8 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
 
         // Inspect the end of the form too: the due controls would follow the Jira fields.
         scrollTo(app.descendants(matching: .any)["Wiederholen"].firstMatch)
-        for title in ["Heute", "Morgen", "Nächster Montag"] {
-            XCTAssertFalse(app.buttons[title].firstMatch.exists, title)
+        for id in [AccessibilityID.Tasks.dueToday, AccessibilityID.Tasks.dueTomorrow, AccessibilityID.Tasks.dueNextMonday] {
+            XCTAssertFalse(app.buttons[id].firstMatch.exists, id)
         }
         XCTAssertFalse(app.switches["Fällig"].firstMatch.exists)
     }

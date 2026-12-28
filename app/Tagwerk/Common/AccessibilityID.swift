@@ -127,6 +127,11 @@ enum AccessibilityID {
         static let row = "eventReminders.row"
     }
 
+    enum EventLink {
+        static let open = "entry.link.open"
+        static let copy = "entry.link.copy"
+    }
+
     enum EventEdit {
         static let title = "eventEdit.title"
         /// The field "Ort" of the event form.
@@ -226,6 +231,10 @@ enum AccessibilityID {
         /// The title field of the task editor (a filled field has no placeholder to find it by).
         static let editorTitle = "tasks.editorTitle"
         static let sharedTitle = "tasks.sharedTitle"
+        static let dueToday = "tasks.new.dueToday"
+        static let dueTomorrow = "tasks.new.dueTomorrow"
+        static let dueNextMonday = "tasks.new.dueNextMonday"
+        static let newReminders = "tasks.new.reminders"
     }
 
     enum SettingsAccess {

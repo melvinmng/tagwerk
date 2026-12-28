@@ -118,6 +118,10 @@ Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:
 
 Scheitert die Signierung mit `WATCH_ENABLED=1`, fällt der stündliche Lauf wie bei jedem Signierfehler auf den letzten funktionierenden Stand zurück (Exit-Code 4); mit `WATCH_ENABLED` entfernt oder auf `0` läuft er sofort wieder für das iPhone allein. Das Limit neuer App-IDs je 7 Tage des kostenlosen Kontos gilt zusätzlich.
 
+## Gewicht in der Tagesansicht erfassen
+
+Unter **Erfassen** kannst du über die Schnellerfassung ein Gewicht zum angezeigten Tag hinzufügen. Der Zeitpunkt ist mit der aktuellen Ortszeit vorbelegt und lässt sich ändern. In der Morgenroutine und im Gewichtsverlauf beginnt eine neue Messung mit dem aktuellen Zeitpunkt.
+
 ## App-Sperre im Fokus-Timer
 
 Unter **Einstellungen → Fokus-Timer → App-Sperre** kannst du Bildschirmzeit für dein eigenes Gerät freigeben. Die Funktion ist anfangs ausgeschaltet. Wähle unter **Erlaubte Apps** bis zu 50 einzelne Ausnahmen aus. Ohne Ausnahmen sperrt iOS während der Arbeitsphasen alle dafür vorgesehenen Apps. Tagwerk bleibt zum Pausieren und Beenden erreichbar. Beim Ausschalten der Funktion löscht Tagwerk die Auswahl.
@@ -166,6 +170,10 @@ Unter **Einstellungen → Remote · Jira** meldest du dich mit deinem persönlic
 
 Unter **Remote-Kontakte** kannst du ein GitHub-Konto und ein oder mehrere Jira-Konten ausdrücklich derselben Person zuordnen. Bei nur einem verbundenen Dienst findest du die Funktion unter **GitHub-Kontakte** oder **Jira-Kontakte**. Ein gemeinsamer Anzeigename löst keine Zuordnung aus. Im Bereich **Warte auf** kannst du unabhängig von beiden Diensten eigene Vermerke und Nachfassdaten setzen. Bei einer offenen Abhängigkeit bleibt die Aufgabe manuell planbar. Tagwerk lässt sie beim automatischen Planen aus und zeigt sie am Nachfassdatum oben an.
 
+## Wiedervorlagen
+
+Bei einer wartenden Aufgabe öffnest du **Nachfassen verschieben → Datum wählen …**. Ist bereits ein zukünftiges Nachfassdatum gesetzt, ist es vorausgewählt. Bei einem heute fälligen, überfälligen oder fehlenden Nachfassdatum schlägt Tagwerk morgen vor. Mit **Abbrechen** bleibt der Vermerk unverändert. Bestätigst du das bestehende Datum, bleiben auch ein Fristbezug wie **3 Tage vorher** und die Einplanung erhalten. Ein neu gewähltes Datum gilt als fester Termin und lässt sich mit **Rückgängig** zurücksetzen.
+
 ## iCloud-Synchronisation
 
 In einem Build mit CloudKit ist der Abgleich bei der ersten Nutzung und nach einem Update standardmäßig eingeschaltet. Hast du ihn auf diesem Gerät ausgeschaltet, bleibt er aus. Bei der Einrichtung oder unter **Einstellungen → Datensicherung → iCloud-Synchronisation** kannst du das jederzeit ändern. Tagwerk nutzt deinen auf dem Gerät angemeldeten Apple Account. Das erste Gerät speichert die Daten in dessen privater iCloud-Datenbank. Eine Neuinstallation mit demselben Account übernimmt einen vorhandenen Stand automatisch. Für einen Gerätewechsel prüfe vor dem Löschen der App den letzten erfolgreichen Abgleich und tippe bei Bedarf auf **Jetzt abgleichen**.
@@ -200,6 +208,7 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - **Freie Zeit:** Arbeitszeit des Wochentags (oder abweichend für einen Tag) minus Termine mit Puffer, Mittagspause und wiederkehrendem Aufwand. Heute zählt nur die Zeit ab jetzt.
 - **Zeitblöcke** sind Termine im Plan-Kalender „Tagwerk“ mit `tagwerk://task/…` im URL-Feld. Termine mit `#<Nummer>` eines Issues oder mit dem genauen Titel einer Erinnerung werden automatisch verknüpft.
 - **Termine** aller beschreibbaren Kalender lassen sich in Tagwerk anlegen, ändern und löschen. **Frei** markiert Termine nur in Tagwerk, sie belegen dann keine Zeit.
+- **Terminlinks:** Weblinks aus dem URL-Feld erscheinen in den Termindetails mit ihrer Zieldomain, auch bei Einladungen und schreibgeschützten Terminen. Mit **Link öffnen** rufst du die Seite auf. **Link kopieren** legt die vollständige Adresse in die Zwischenablage.
 - **Gleiche Termine** in mehreren Kalendern fasst Tagwerk nur nach deiner Zustimmung zusammen. **Einstellungen → Planen → Kalender-Diagnose** zeigt je Kalender, welche Termine gelesen und gezeigt werden.
 - **Wichtige Deadlines:** P1-Aufgaben, GitHub-Epics (Label `epic`) und Termine aus Deadline-Kalendern.
 
@@ -214,6 +223,10 @@ Beim **Vorlesungspuffer** hält „Tag planen“ nach deiner einmaligen Bestäti
 Im **Tagesabschluss** kannst du eine Bewertung, den tatsächlichen Ablauf und eine Besonderheit eintragen. Du kannst einen Tag auch auslassen oder einen ausgefallenen Anlass kennzeichnen. Im Wochenrückblick siehst du die Werte über den gesamten Versuch und kannst sie korrigieren. Nur vollständige Paare zählen. „Ohne Besonderheiten“ blendet Paare mit mindestens einem markierten Tag für den Vergleich aus. Kleine Fallzahlen, Erwartungen und fehlende Antworten begrenzen die Aussagekraft. Die Beobachtung belegt keine Ursache.
 
 Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
+
+## Finanzen
+
+Unter **Finanzen → Prognose → Geplante Einmalposten** zeigt Tagwerk in der Liste und beim Bearbeiten, wenn das Datum eines aktivierten Postens außerhalb der Prognose liegt. Die Prognose nimmt an, dass Posten von heute oder früher bereits gebucht sind. Sie berücksichtigt aktivierte Posten ab morgen bis einschließlich zum letzten Tag des letzten Prognosemonats. Für die Prognose braucht Tagwerk einen erfassten Stand auf einem liquiden Konto.
 
 ## Aus anderen Apps teilen
 

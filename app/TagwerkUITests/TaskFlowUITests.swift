@@ -135,9 +135,8 @@ final class TaskFlowUITests: UITestCase {
         tab("Aufgaben")
         tapButton("Neue Aufgabe")
         onScreen(label: "Lokal").tap()
-        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Erinnerungen'"))
-        // The tab behind a sheet stays in the tree, so only elements on screen count.
-        XCTAssertTrue(row.allElementsBoundByIndex.filter(\.isHittable).isEmpty, "The reminders row must not show before a due date is set")
+        let reminders = app.descendants(matching: .any)[AccessibilityID.Tasks.newReminders].firstMatch
+        XCTAssertFalse(reminders.exists, "The reminders row must not show before a due date is set")
 
         let due = app.switches["Fällig"].firstMatch
         XCTAssertTrue(due.waitForExistence(timeout: Self.timeout), "The due switch is missing")
@@ -153,7 +152,8 @@ final class TaskFlowUITests: UITestCase {
         }
         XCTAssertEqual(due.value as? String, "1", "The due switch did not turn on")
         // The row says "Standard" while the default applies.
-        let reminders = onScreen(.any, label: "Erinnerungen.*Standard.*", matching: true)
+        scrollTo(reminders)
+        XCTAssertTrue(reminders.label.contains("Standard"), reminders.label)
         reminders.tap()
         waitFor("Antippen setzt oder entfernt eine Erinnerung.")
         XCTAssertTrue(app.buttons["Eigene …"].firstMatch.exists, "The page does not offer an own reminder")
@@ -170,14 +170,14 @@ final class TaskFlowUITests: UITestCase {
 
         let due = app.switches["Fällig"].firstMatch
         XCTAssertEqual(due.value as? String, "0")
-        tapButton("Heute")
+        tapButton(AccessibilityID.Tasks.dueToday)
         eventually("Today did not enable the due date") { due.value as? String == "1" }
 
         let time = app.switches["Uhrzeit"].firstMatch
         scrollTo(time)
         tapSettingsSwitch(time)
         eventually("The time did not turn on") { time.value as? String == "1" }
-        tapButton("Nächster Montag")
+        tapButton(AccessibilityID.Tasks.dueNextMonday)
         tapButton("Hinzufügen")
         waitUntilGone(sheet)
 
@@ -194,9 +194,10 @@ final class TaskFlowUITests: UITestCase {
         let due = app.switches["Fällig"].firstMatch
         scrollTo(due)
         XCTAssertEqual(due.value as? String, "0")
-        let labels = ["Heute", "Morgen", "Nächster Montag"]
-        for label in labels {
-            let button = app.buttons[label].firstMatch
+        let labels = [(AccessibilityID.Tasks.dueToday, "Heute"), (AccessibilityID.Tasks.dueTomorrow, "Morgen"),
+                      (AccessibilityID.Tasks.dueNextMonday, "Nächster Montag")]
+        for (id, label) in labels {
+            let button = app.buttons[id].firstMatch
             scrollTo(button)
             XCTAssertEqual(button.label, label)
             XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget)
@@ -204,7 +205,7 @@ final class TaskFlowUITests: UITestCase {
             XCTAssertGreaterThanOrEqual(button.frame.minX, app.frame.minX)
             XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX)
         }
-        tapButton("Nächster Montag")
+        tapButton(AccessibilityID.Tasks.dueNextMonday)
 
         let date = app.datePickers.firstMatch
         scrollTo(date)

@@ -375,8 +375,11 @@ struct NewTaskSheet: View {
             : AnyLayout(WrappingRowLayout())
         return layout {
             dueShortcut("Heute", option: .today)
+                .accessibilityIdentifier(AccessibilityID.Tasks.dueToday)
             dueShortcut("Morgen", option: .tomorrow)
+                .accessibilityIdentifier(AccessibilityID.Tasks.dueTomorrow)
             dueShortcut("Nächster Montag", option: .nextMonday)
+                .accessibilityIdentifier(AccessibilityID.Tasks.dueNextMonday)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Fälligkeit festlegen")
@@ -480,6 +483,7 @@ struct NewTaskSheet: View {
                     .foregroundStyle(.secondaryText)
             }
         }
+        .accessibilityIdentifier(AccessibilityID.Tasks.newReminders)
     }
 }
 

@@ -23,6 +23,7 @@ struct EntrySheet: View {
     @State private var timeDraft: EventDraft?
     @State private var savingTime = false
     @State private var timeError: String?
+    @State private var copiedEventLink: URL?
     @State private var editing = false
     @State private var movingDay = false
     @State private var askingDelete = false
@@ -120,6 +121,9 @@ struct EntrySheet: View {
             }
             if let location = event.location, !location.isEmpty {
                 eventAttribute("Ort", value: location)
+            }
+            if let link = EventWebLink(event.url) {
+                eventLinkRows(link)
             }
             TravelInfoRow(event: event, model: model)
             if let notes = event.notes, !notes.isEmpty, !CalendarBlockRules.isBlockNote(notes) {
@@ -579,6 +583,46 @@ struct EntrySheet: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func eventLinkRows(_ link: EventWebLink) -> some View {
+        Button {
+            openURL(link.url)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Link öffnen")
+                    .fixedSize(horizontal: false, vertical: true)
+                WrappingTextLabel(text: link.host, style: .subheadline, color: UIColor(Color.secondaryText))
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Link öffnen")
+        .accessibilityValue(Text(verbatim: link.host))
+        .accessibilityIdentifier(AccessibilityID.EventLink.open)
+
+        Button {
+            UIPasteboard.general.url = link.url
+            copiedEventLink = link.url
+            AccessibilityNotification.Announcement(String(localized: "Link kopiert")).post()
+        } label: {
+            Label {
+                Text("Link kopieren").fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "doc.on.doc").accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityValue(Text(verbatim: link.host))
+        .accessibilityIdentifier(AccessibilityID.EventLink.copy)
+
+        if copiedEventLink == link.url {
+            Text("Link kopiert").font(.footnote).foregroundStyle(.secondaryText)
+        }
     }
 
     /// "Duplizieren" with its target (mockup DU1); disabled with a reason when the day has no free stretch.

@@ -280,6 +280,12 @@ enum DemoData {
                                                     dayKey: dayKey(15, in: month.adding(months: 3))))
         store.addPlannedItem(FinancePlannedItemDraft(title: "Urlaub", amountCents: 120_000,
                                                     dayKey: dayKey(15, in: month.adding(months: 7))))
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceDateNotices") {
+            store.addPlannedItem(FinancePlannedItemDraft(title: "Today Expense", amountCents: 500,
+                                                        dayKey: dayKey(today.day, in: month)))
+            store.addPlannedItem(FinancePlannedItemDraft(title: "Later Expense", amountCents: 500,
+                                                        dayKey: dayKey(1, in: month.adding(months: 12))))
+        }
     }
 
     /// Ten invented friends with a contact history for the UI tests (`-TagwerkUITestFriends`); every day is counted back from today.
@@ -605,11 +611,13 @@ enum DemoData {
             : nil
 
         func event(_ title: String, _ calendarItem: EKCalendar, _ start: Date, _ end: Date, allDay: Bool = false,
-                   location: String? = nil) throws {
+                   location: String? = nil, url: URL? = nil, notes: String? = nil) throws {
             let item = EKEvent(eventStore: store)
             item.calendar = calendarItem
             item.title = title
             item.location = location
+            item.url = url
+            item.notes = notes
             item.startDate = start
             item.endDate = end
             item.isAllDay = allDay
@@ -620,7 +628,15 @@ enum DemoData {
             // The day of the day planner mockups: a locked appointment (its calendar is named with `-TagwerkUITestReadOnlyCalendar`)
             // and an own one; the demo events of today are left out below.
             let locked = try makeCalendar("Demo Gesperrt", for: .event, color: CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1))
-            try event("Team-Jour-fixe", locked, at(0, 10), at(0, 10, 30))
+            let eventLinks = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestEventLinks")
+            let meetingURL = eventLinks ? URL(string: "https://meet.conference.example.com/room?id=42#join") : nil
+            try event("Team-Jour-fixe", locked, at(0, 10), at(0, 10, 30), url: meetingURL)
+            if eventLinks {
+                try event("Termin mit internem Link", work, at(0, 10, 30), at(0, 11),
+                          url: URL(string: "tagwerk://plan/today"))
+                try event("Termin mit Link in Notiz", work, at(0, 11), at(0, 11, 30),
+                          notes: "https://notes.example.com/room")
+            }
             try event("Zahnarzt", work, at(0, 16), at(0, 17))
         }
         // The same meeting in two calendars reproduces duplicate rows.

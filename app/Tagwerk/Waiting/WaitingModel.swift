@@ -18,6 +18,13 @@ final class WaitingModel {
         let existing: WaitingMarkValue?
     }
 
+    struct MoveDateRequest: Identifiable {
+        let id = UUID()
+        let task: TaskItem
+        let existingDay: PlanDay?
+        let initialDay: PlanDay
+    }
+
     /// Where the question after "Antwort erhalten" hangs: on the row of the task list, or on the root view for every other place.
     enum AnswerSurface { case taskList, other }
 
@@ -34,7 +41,7 @@ final class WaitingModel {
     /// The question "Wie geht es weiter?".
     var answerPrompt: AnswerPrompt?
     /// "Datum wählen …" of "Nachfassen verschieben": the date picker is shown for this task.
-    var moveDateRequest: TaskItem?
+    var moveDateRequest: MoveDateRequest?
 
     @ObservationIgnored let store: WaitingStore
     @ObservationIgnored let taskList: TaskListModel
@@ -104,10 +111,26 @@ final class WaitingModel {
     }
 
     func askMoveDate(_ item: TaskItem) {
-        moveDateRequest = item
+        guard let mark = store.mark(for: item.id) else { return }
+        let today = planning.today
+        let initialDay = if let day = mark.followUp, day > today {
+            day
+        } else {
+            today.adding(days: 1, calendar: planning.calendar)
+        }
+        moveDateRequest = MoveDateRequest(task: item, existingDay: mark.followUp, initialDay: initialDay)
     }
 
     // MARK: Actions
+
+    func confirmMoveDate(_ request: MoveDateRequest, to day: PlanDay) async {
+        guard moveDateRequest?.id == request.id else { return }
+        moveDateRequest = nil
+        // Confirming the original follow-up day leaves any deadline offset in place.
+        guard day != request.existingDay else { return }
+        let item = taskList.items.first { $0.id == request.task.id } ?? request.task
+        await moveFollowUp(item, to: day)
+    }
 
     /// Sets (or changes) the mark of the tasks. Tasks that rest afterwards lose their planned day from today on, and on request their
     /// future time blocks. "Rückgängig" brings the earlier marks and the planned days back; deleted blocks do not return.
