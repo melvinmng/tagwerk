@@ -114,25 +114,20 @@ struct HabitSheet: View {
         .presentationDetents([.large])
     }
 
-    /// The first day the habit can count from: at most the window back, at most today.
     private var startRange: ClosedRange<Date> {
-        let window = HabitRules.window(today: model.today, calendar: model.calendar)
-        return window.lowerBound.startDate(in: model.calendar)...model.today.startDate(in: model.calendar)
+        HabitStartDateSelection.range(existing: habit?.start, today: model.today, calendar: model.calendar)
     }
 
     private func load() {
         guard !isLoaded else { return }
         isLoaded = true
         let calendar = model.calendar
-        guard let habit else {
-            start = model.today.startDate(in: calendar)
-            return
-        }
+        start = HabitStartDateSelection.initial(existing: habit?.start, today: model.today, calendar: calendar)
+        guard let habit else { return }
         name = habit.name
         symbol = habit.symbol
         source = habit.source
         daysPerWeek = habit.daysPerWeek
-        start = max(habit.start.startDate(in: calendar), startRange.lowerBound)
         isPaused = habit.pausedSince != nil
     }
 
@@ -147,5 +142,19 @@ struct HabitSheet: View {
         model.save(value)
         if habit != nil, isPaused != (habit?.pausedSince != nil) { model.setPaused(value.id, isPaused) }
         dismiss()
+    }
+}
+
+/// Keeps an existing start selectable even when it lies outside the current evaluation window.
+enum HabitStartDateSelection {
+    static func initial(existing: PlanDay?, today: PlanDay, calendar: Calendar) -> Date {
+        (existing ?? today).startDate(in: calendar)
+    }
+
+    static func range(existing: PlanDay?, today: PlanDay, calendar: Calendar) -> ClosedRange<Date> {
+        let windowStart = HabitRules.window(today: today, calendar: calendar).lowerBound
+        let lower = min(existing ?? windowStart, windowStart)
+        let upper = max(existing ?? today, today)
+        return lower.startDate(in: calendar)...upper.startDate(in: calendar)
     }
 }
