@@ -101,7 +101,8 @@ final class BlockPlanner {
         guard let id = settings.planCalendarID, store.calendarAccessState == .fullAccess else { return ([:], [:]) }
         let history = DateInterval(start: start, duration: Self.lookahead)
         let future = DateInterval(start: now, duration: Self.lookahead)
-        let window = store.eventWindow(in: history.union(future), calendarIDs: [id])
+        let combined = DateInterval(start: min(history.start, future.start), end: max(history.end, future.end))
+        let window = store.eventWindow(in: combined, calendarIDs: [id])
         return (groupedBlocks(window.events(in: history, calendarIDs: [id]) ?? []),
                 groupedBlocks(window.events(in: future, calendarIDs: [id]) ?? []))
     }
