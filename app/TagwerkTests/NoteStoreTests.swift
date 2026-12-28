@@ -513,6 +513,64 @@ struct NoteStoreTests {
 
     // MARK: Duplicating
 
+    @Test func duplicate_preservesRecipeMarkdownAndResetsNoteState() throws {
+        let recipes = store.ensureSystemFolder(.recipes, name: "Rezepte")
+        let recipe = try #require(store.create(text: "Curry", wasDictated: true, folderID: recipes.id))
+        let text = "# Curry\n\n## Zutaten\n- 250 g Reis\n\n## Zubereitung\n1. Reis kochen.\n"
+        store.updateText(recipe.id, text: text)
+        store.setPinned(recipe.id, true)
+        store.markProcessed(recipe.id, at: clock.now)
+        let date = recipe.updatedAt
+        advance()
+        #expect(store.canDuplicate(recipe))
+        let copy = try #require(store.duplicate(recipe.id))
+        #expect(copy.id != recipe.id && copy.text == text && copy.folderID == recipes.id)
+        #expect(RecipeNote.parse(copy.text) != nil)
+        #expect(!copy.isPinned && !copy.wasDictated && copy.processedAt == nil && copy.createdAt == clock.now)
+        store.updateText(copy.id, text: "Variante")
+        #expect(recipe.text == text && recipe.updatedAt == date && recipe.isPinned && recipe.wasDictated)
+        #expect(store.notes(.folder(recipes.id)).count == 2)
+    }
+
+    @Test func duplicate_rechecksTheLockEvenInAnOpenSession() throws {
+        let note = try #require(store.create(text: "Idee"))
+        #expect(store.canDuplicate(note))
+        store.setLocked([note.id], true)
+        #expect(!store.canDuplicate(note) && store.duplicate(note.id) == nil)
+        store.lockHoldsBack = { _ in false }
+        #expect(!store.isPrivate(note))
+        #expect(!store.canDuplicate(note) && store.duplicate(note.id) == nil)
+        #expect(store.duplicate(note.id, text: note.text) == nil)
+        #expect(store.count == 1)
+    }
+
+    @Test func duplicate_excludesSpecialEntriesPrivateSubfoldersTrashAndEmptyNotes() throws {
+        let journal = store.ensureJournalFolder()
+        // A restored hierarchy can contain a child the folder picker would not let us create today.
+        let child = NoteFolderRecord(name: "Archiv", parentID: journal.id)
+        container.mainContext.insert(child)
+        let morning = store.ensureSystemFolder(.morningRoutine, name: "Tagesstart")
+        let trashed = try #require(store.create(text: "Gelöscht"))
+        store.trash(trashed.id)
+        var excluded = [trashed, store.createBlank()]
+        for folder in [journal, child, morning] {
+            excluded.append(try #require(store.create(text: "Gedanke", folderID: folder.id)))
+        }
+        for kind in NoteKind.allCases where kind != .free {
+            excluded.append(try #require(store.create(text: "Eintrag", kind: kind)))
+        }
+        for note in excluded {
+            #expect(!store.canDuplicate(note))
+            #expect(store.duplicate(note.id) == nil)
+        }
+        #expect(store.allNotes().count == excluded.count)
+    }
+
+    @Test func duplicate_withoutAttachmentStoreRejectsReferences() throws {
+        let note = try #require(store.create(text: MarkdownText.reference(for: UUID(), name: "Foto", isImage: true)))
+        #expect(store.duplicate(note.id) == nil && store.count == 1)
+    }
+
     @Test func duplicate_withoutAttachmentStore_keepsTextAndFolder() throws {
         let folder = try store.createFolder(name: "Rezepte")
         let original = try #require(store.create(text: "Alt", folderID: folder.id))

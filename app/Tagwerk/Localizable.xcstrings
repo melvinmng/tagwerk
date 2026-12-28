@@ -15656,6 +15656,16 @@
         }
       }
     },
+    "Die Notiz ließ sich nicht duplizieren. Prüfe, ob alle Anhänge verfügbar sind.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The note couldn’t be duplicated. Check that all attachments are available."
+          }
+        }
+      }
+    },
     "Die Notiz ließ sich nicht übersetzen. Versuch es noch einmal.": {
       "localizations": {
         "en": {

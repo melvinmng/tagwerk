@@ -243,30 +243,59 @@ final class NoteStore {
         return record
     }
 
-    /// A copy of a note with `text` (trimmed; empty creates nothing): a new free note in the same folder, not pinned. The
-    /// pictures and files the text refers to are copied for the new note and the references are rewritten, so the copy keeps
-    /// them when the original is deleted for good. Without an attachment store the text stays as it is. A private, trashed or
-    /// unknown note is not copied.
+    static var duplicateFailure: String {
+        String(localized: "Die Notiz ließ sich nicht duplizieren. Prüfe, ob alle Anhänge verfügbar sind.")
+    }
+
+    /// The list never offers a copy of a locked note, even while the lock session is open.
+    func canDuplicate(_ note: NoteRecord) -> Bool {
+        guard note.kindRaw == NoteKind.free.rawValue, note.deletedAt == nil, !note.isLocked, !isPrivate(note),
+              note.text.contains(where: { !$0.isWhitespace }) else { return false }
+        guard let folderID = note.folderID else { return true }
+        guard let folder = folder(id: folderID) else { return false }
+        return folder.role?.acceptsOwnNotes ?? true
+    }
+
+    /// Recheck the source when the menu action runs. Preserve indentation and final newlines in the stored Markdown.
     @discardableResult
-    func duplicate(_ id: UUID, text: String) -> NoteRecord? {
-        guard let original = note(id: id), original.deletedAt == nil, original.kind == .free else { return nil }
-        guard !lockHoldsBack(original.isLocked) else { return nil }
-        if let folderID = original.folderID, privateFolderIDs().contains(folderID) { return nil }
-        guard let copy = create(text: text, kind: .free, folderID: original.folderID) else { return nil }
-        var needsSave = false
-        if original.isLocked {
-            copy.isLocked = true
-            needsSave = true
-        }
-        if let attachments {
-            let referenced = MarkdownText.attachmentReferences(in: copy.text)
-            let mapping = attachments.duplicate(ids: referenced, to: copy.id)
-            if !mapping.isEmpty {
-                copy.text = MarkdownText.replacingAttachmentIDs(in: copy.text, with: mapping)
-                needsSave = true
+    func duplicate(_ id: UUID, text: String? = nil) -> NoteRecord? {
+        guard case .present(let original) = noteState(id: id), canDuplicate(original) else { return nil }
+        return insertCopy(of: original, text: text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? original.text)
+    }
+
+    /// An authenticated recipe translation may still be saved during the lock session. Its copy keeps the lock mark.
+    func duplicateTranslatedRecipe(_ id: UUID, text: String) -> NoteRecord? {
+        guard case .present(let original) = noteState(id: id), original.kindRaw == NoteKind.free.rawValue, original.deletedAt == nil,
+              !isPrivate(original), let folderID = original.folderID, folder(id: folderID)?.role == .recipes else { return nil }
+        return insertCopy(of: original, text: text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private func insertCopy(of original: NoteRecord, text: String) -> NoteRecord? {
+        guard !text.isEmpty else { return nil }
+        let copy = NoteRecord(text: text, now: now())
+        copy.folderID = original.folderID
+        copy.isLocked = original.isLocked
+
+        func commit(_ mapping: [UUID: UUID]) -> Bool {
+            copy.text = MarkdownText.replacingAttachmentIDs(in: text, with: mapping)
+            // Markdown escapes and HTML entities can turn into attachment links only when rendered.
+            if copy.text.contains("[") || copy.text.contains("<") {
+                let rendered = NoteHTMLRenderer.html(markdown: copy.text)
+                    .replacingOccurrences(of: "\(HTMLSanitizer.imageScheme)://", with: "\(MarkdownText.attachmentScheme):")
+                guard MarkdownText.attachmentIDs(in: rendered).isSubset(of: Set(mapping.values)) else { return false }
             }
+            context.insert(copy)
+            guard save(affectsHabits: false) else {
+                context.delete(copy)
+                return false
+            }
+            return true
         }
-        if needsSave { save() }
+
+        let ids = MarkdownText.attachmentReferences(in: text)
+        if ids.isEmpty { return commit([:]) ? copy : nil }
+        guard let attachments, attachments.context === context,
+              attachments.duplicate(ids: ids, from: original.id, to: copy.id, commit: commit) else { return nil }
         return copy
     }
 
@@ -488,15 +517,17 @@ final class NoteStore {
     /// Saves and bumps `revision`; internal so the routines' extension can write through the same path. `affectsHabits: false` leaves
     /// `habitRevision` alone (see there).
     /// A failed write is logged and leaves both revisions alone: nothing was persisted, so views must not announce a change.
-    func save(affectsHabits: Bool = true) {
+    @discardableResult
+    func save(affectsHabits: Bool = true) -> Bool {
         do {
             try context.save()
         } catch {
             logger.error("Saving notes failed: \(error.localizedDescription, privacy: .public)")
-            return
+            return false
         }
         invalidateCaches()
         revision += 1
         if affectsHabits { habitRevision += 1 }
+        return true
     }
 }
