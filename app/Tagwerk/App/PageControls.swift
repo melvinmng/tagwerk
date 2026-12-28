@@ -69,9 +69,8 @@ struct PageTitleLabel: View {
     let caption: String
     let title: String
     let isCurrent: Bool
-    var titleFont: Font = .title3.bold()
-    /// `false` keeps the title at full size; the plan header picks a shorter text instead of shrinking it.
-    var titleScales = true
+    /// Only the plan toolbar needs a single line. Its caller selects a shorter date when necessary.
+    var inToolbar = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -80,18 +79,16 @@ struct PageTitleLabel: View {
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(isCurrent ? Color.accentColor : Color.secondaryText)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if titleScales {
-                    // Weekly review and capture can wrap below the caption.
-                    Text(title).font(titleFont)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
-                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
-                } else {
+                if inToolbar {
                     // The plan toolbar chooses a date that fits at its semantic font size.
                     // Match PlanHeaderMetrics, including the navigation bar's upper size.
                     WrappingTextLabel(text: title, style: .title3, compact: true, bold: true, lineLimit: 1)
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .fixedSize()
+                } else {
+                    // Across New Year the localized date interval includes both years, even at standard sizes.
+                    WrappingTextLabel(text: title, style: .title3, compact: true, bold: true)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

@@ -175,7 +175,7 @@ struct PlanTitleButton: View {
                                                   width: { PlanHeaderMetrics.titleWidth($0, typeSize: typeSize) })
         Button { picking = true } label: {
             // VoiceOver always reads the full title (below).
-            PageTitleLabel(caption: shownCaption, title: shown, isCurrent: current, titleScales: false).fixedSize()
+            PageTitleLabel(caption: shownCaption, title: shown, isCurrent: current, inToolbar: true).fixedSize()
                 .contentTransition(.opacity)
                 .animation(.easeInOut(duration: 0.15), value: shown)
         }

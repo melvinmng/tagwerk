@@ -4,6 +4,10 @@ final class CaptureUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] {
+        if name.contains("YearBoundaryWeek") {
+            // The preceding week includes both years and has to share the row with the Today button.
+            return ["-TagwerkUITestNow", "2027-01-05T09:30"]
+        }
         if name.contains("EnglishDarkLog") {
             return ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-TagwerkUITestDark",
                     "-TagwerkUITestSparseLog", "-TagwerkUITestNow", "2026-12-24T18:55"]
@@ -301,6 +305,28 @@ final class CaptureUITests: UITestCase {
         XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
         XCTAssertTrue(reflection.isHittable)
         try Self.exportLayout(app, screen: "English dark Weekly review without data")
+    }
+
+    func testYearBoundaryWeekKeepsBothDatesClearOfTheControls() throws {
+        tab("Erfassen")
+        onScreen(label: "Wochenrückblick").tap()
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        let previous = onScreen(label: "Vorherige Woche")
+        previous.tap()
+        let interval = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                                                        "28. Dez. 2026", "3. Jan. 2027")).firstMatch
+        XCTAssertTrue(interval.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        XCTAssertTrue(interval.isHittable)
+        let next = onScreen(label: "Nächste Woche")
+        for control in [onScreen(label: "Heute"), previous, next] {
+            XCTAssertTrue(control.isHittable)
+            XCTAssertFalse(interval.frame.intersects(control.frame))
+        }
+        try AuditAllowlist.audit(app, screen: "Wochenrückblick am Jahreswechsel", for: [.textClipped])
+        next.tap()
+        waitUntilGone(interval)
+        XCTAssertFalse(next.isEnabled)
     }
 
     func testWeeklyStepsShowTheConnectedDailyAverage() throws {
