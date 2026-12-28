@@ -21772,6 +21772,16 @@
         }
       }
     },
+    "Fälligkeit festlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set due date"
+          }
+        }
+      }
+    },
     "Fälligkeit verschieben": {
       "localizations": {
         "en": {
@@ -35146,6 +35156,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next month"
+          }
+        }
+      }
+    },
+    "Nächster Montag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Monday"
           }
         }
       }
