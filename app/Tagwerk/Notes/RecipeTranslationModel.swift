@@ -156,7 +156,11 @@ final class RecipeTranslationModel: Identifiable {
     /// Saves the translation as a new note in the same folder, with attachments of its own. The note itself stays as it is.
     func saveCopy() -> NoteRecord? {
         guard case .preview(let original, _) = phase, checkedEditedText(original: original) else { return nil }
-        return store.duplicate(noteID, text: editedText)
+        guard let copy = store.duplicateTranslatedRecipe(noteID, text: editedText) else {
+            editProblem = NoteStore.duplicateFailure
+            return nil
+        }
+        return copy
     }
 
     // MARK: Editing and following up (plan ki-vorschlaege-anpassen, task D3)
