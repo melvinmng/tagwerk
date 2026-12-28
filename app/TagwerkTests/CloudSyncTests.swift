@@ -141,9 +141,14 @@ struct CloudSyncTests {
         let locked = try #require(notes.create(text: "Synthetic protected note"))
         notes.setLocked([locked.id], true)
         source.settings.noteLockEnabled = true
-        let child = try notes.createFolder(name: "Private subtree", parentID: notes.ensureJournalFolder().id)
+        let journal = notes.ensureJournalFolder()
+        // The editor disallows children of system folders. A restored store may still contain one.
+        let child = NoteFolderRecord(name: "Private subtree", parentID: journal.id, order: 0)
+        source.context.insert(child)
+        notes.save()
         let dream = try #require(notes.folder(role: .dreamLog))
-        let excluded = try [child, notes.ensureBibleStudyFolder(), dream].map { folder in
+        let privateFolders = [journal, child, notes.ensureBibleStudyFolder(), dream]
+        let excluded = try privateFolders.map { folder in
             try #require(notes.create(text: "Excluded marker", folderID: folder.id))
         }
         await source.sync.sync()
@@ -156,7 +161,11 @@ struct CloudSyncTests {
                                      deviceOwnerAuthenticator: authenticator)
         try #require(env.notes.note(id: ordinary.id)?.text == ordinary.text)
         try #require(env.settings.noteLockEnabled && env.notes.note(id: locked.id)?.isLocked == true)
-        for note in excluded { try #require(env.notes.note(id: note.id)?.text == note.text) }
+        try #require(env.notes.folder(id: child.id)?.parentID == journal.id)
+        for note in excluded {
+            let restored = try #require(env.notes.note(id: note.id))
+            try #require(restored.text == note.text && restored.folderID == note.folderID)
+        }
         let restoredDefaults = try #require(UserDefaults(suiteName: target.suite))
         let sharing = ChatSharing(defaults: restoredDefaults)
         try #require(!env.settings.noteAssistantConsent && sharing.allowed.isEmpty)
@@ -190,6 +199,7 @@ struct CloudSyncTests {
         for (index, call) in fake.calls.enumerated() {
             let sent = String(describing: call.input) + fake.instructions[index]
             #expect(!sent.contains("Private subtree") && !sent.contains("Excluded marker"))
+            for folder in privateFolders { #expect(!sent.contains(folder.id.uuidString)) }
             for note in excluded { #expect(!sent.contains(note.id.uuidString)) }
         }
         // A permanent grant and an open app session still require a fresh device check for every read.
