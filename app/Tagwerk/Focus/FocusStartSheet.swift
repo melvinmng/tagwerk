@@ -34,10 +34,6 @@ struct FocusStartSheet: View {
 
     private var base: FocusTimerSettings { environment.settings.focusTimerSettings }
 
-    private var blockMinutes: Int? {
-        request.block.map { FocusStart.remainingMinutes(blockStart: $0.start, blockEnd: $0.end, now: environment.focus.now()) }
-    }
-
     private var choice: FocusStartChoice {
         if usesPomodoro { return .pomodoro }
         switch selection {
@@ -49,39 +45,11 @@ struct FocusStartSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    header
-                    Toggle("Pomodoro", isOn: $usesPomodoro)
-                        .accessibilityIdentifier(AccessibilityID.Focus.pomodoro)
-                    if usesPomodoro {
-                        rounds
-                    } else {
-                        duration
-                    }
-                    NavigationLink { FocusSettingsView() } label: {
-                        HStack(spacing: 8) {
-                            FormActionLabel("Fokus-Einstellungen", systemImage: "slider.horizontal.3")
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.secondaryText)
-                                .accessibilityHidden(true)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                }
-                .padding()
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Button(action: start) {
-                    Label("Starten", systemImage: "play.fill").frame(maxWidth: .infinity)
-                }
-                .primaryFormAction()
-                .controlSize(.large)
-                .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(.bar)
+            TimelineView(previewSchedule) { _ in
+                let preview = FocusStartPreview(base: base, choice: choice, block: request.block, now: environment.focus.now(),
+                                                calendar: environment.planning.calendar)
+                form(blockLabel: preview.blockLabel)
+                    .safeAreaInset(edge: .bottom, spacing: 0) { startBar(endTime: preview.endTime) }
             }
             .navigationTitle("Fokus starten")
             .opaqueNavigationBar(Color(.systemBackground))
@@ -93,6 +61,60 @@ struct FocusStartSheet: View {
             }
         }
         .formSheetPresentation()
+    }
+
+    private var previewSchedule: PeriodicTimelineSchedule {
+        let now = Date.now
+        let minute = Calendar.current.dateInterval(of: .minute, for: now)?.start ?? now
+        // A block ending between whole minutes can change the rounded duration partway through a minute.
+        let offset = request.block?.end.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60) ?? 0
+        return .periodic(from: minute, by: offset == 0 ? 60 : 1)
+    }
+
+    private func form(blockLabel: String?) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                Toggle("Pomodoro", isOn: $usesPomodoro)
+                    .accessibilityIdentifier(AccessibilityID.Focus.pomodoro)
+                if usesPomodoro {
+                    rounds
+                } else {
+                    duration(blockLabel: blockLabel)
+                }
+                NavigationLink { FocusSettingsView() } label: {
+                    HStack(spacing: 8) {
+                        FormActionLabel("Fokus-Einstellungen", systemImage: "slider.horizontal.3")
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+            }
+            .padding()
+        }
+    }
+
+    private func startBar(endTime: String?) -> some View {
+        VStack(spacing: 4) {
+            if let endTime {
+                Text("Geplantes Ende · \(endTime)")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondaryText)
+                    .multilineTextAlignment(.center)
+            }
+            Button(action: start) {
+                Label("Starten", systemImage: "play.fill").frame(maxWidth: .infinity)
+            }
+            .primaryFormAction()
+            .controlSize(.large)
+            .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 
     private var rounds: some View {
@@ -117,7 +139,7 @@ struct FocusStartSheet: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var duration: some View {
+    private func duration(blockLabel: String?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ActionGridLayout {
                 ForEach(FocusStart.presets, id: \.self) { minutes in
@@ -126,8 +148,8 @@ struct FocusStartSheet: View {
                 }
             }
             ActionGridLayout {
-                if let blockMinutes {
-                    capsule(String(localized: "Bis Blockende · \(blockMinutes) min"), isSelected: selection == .blockEnd) { selection = .blockEnd }
+                if let blockLabel {
+                    capsule(blockLabel, isSelected: selection == .blockEnd) { selection = .blockEnd }
                 }
                 capsule(String(localized: "Andere …"), isSelected: selection == .other) { selection = .other }
                     .accessibilityIdentifier(AccessibilityID.Focus.customDuration)
@@ -181,6 +203,33 @@ struct FocusStartSheet: View {
         Task {
             try? await Task.sleep(for: .milliseconds(400))
             await focus.start(task: request.task, block: request.block, choice: choice)
+        }
+    }
+}
+
+struct FocusStartPreview {
+    let blockLabel: String?
+    let endTime: String?
+
+    init(base: FocusTimerSettings, choice: FocusStartChoice, block: CalendarEvent?, now: Date,
+         calendar: Calendar, locale: Locale = .current) {
+        let remaining = block.map { FocusStart.remainingMinutes(blockStart: $0.start, blockEnd: $0.end, now: now) }
+        if let block, let remaining {
+            let minutes = FocusStart.settings(base: base, choice: .untilBlockEnd, blockRemainingMinutes: remaining).workMinutes
+            // A future block or a duration outside the timer limits can end at a different time.
+            let end = now.addingTimeInterval(TimeInterval(minutes * 60))
+            blockLabel = calendar.isDate(end, equalTo: block.end, toGranularity: .minute)
+                ? String(localized: "Bis Blockende · \(minutes) min")
+                : String(localized: "Zeitblock · \(minutes) min")
+        } else {
+            blockLabel = nil
+        }
+        let settings = FocusStart.settings(base: base, choice: choice, blockRemainingMinutes: remaining)
+        let state = FocusTimerState(start: now, settings: settings)
+        endTime = FocusTimerRules.sessionEnd(of: state).map { end in
+            let sameDay = calendar.isDate(now, inSameDayAs: end)
+            return end.formatted(Date.FormatStyle(date: sameDay ? .omitted : .abbreviated, time: .shortened, locale: locale,
+                                                  calendar: calendar, timeZone: calendar.timeZone))
         }
     }
 }

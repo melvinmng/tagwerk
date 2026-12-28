@@ -22966,6 +22966,16 @@
         }
       }
     },
+    "Geplantes Ende · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated end · %@"
+          }
+        }
+      }
+    },
     "Geprüft und verworfen: %@. %@": {
       "localizations": {
         "de": {
@@ -48333,6 +48343,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time block · %@"
+          }
+        }
+      }
+    },
+    "Zeitblock · %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time block · %lld min"
           }
         }
       }

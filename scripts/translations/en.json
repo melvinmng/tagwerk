@@ -2206,6 +2206,8 @@
   "Planung": "Planning",
   "Vorlage": "Template",
   "Bis Blockende · %lld min": "Until end of block · %lld min",
+  "Geplantes Ende · %@": "Estimated end · %@",
+  "Zeitblock · %lld min": "Time block · %lld min",
   "Andere …": "Other …",
   "Zeitblock %@–%@": "Time block %1$@–%2$@",
   "%lld min Fokus geschafft ✓": "%lld min of focus done ✓",
