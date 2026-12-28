@@ -127,6 +127,11 @@ enum AccessibilityID {
         static let row = "eventReminders.row"
     }
 
+    enum EventLink {
+        static let open = "entry.link.open"
+        static let copy = "entry.link.copy"
+    }
+
     enum EventEdit {
         static let title = "eventEdit.title"
         /// The field "Ort" of the event form.
