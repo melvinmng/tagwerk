@@ -92,6 +92,7 @@ class FinanceUITestCase: UITestCase {
 
 final class FinanceUITests: FinanceUITestCase {
     func testEntryRowOpensTheOverview() {
+        let startMeasure = ProcessInfo.processInfo.systemUptime
         tab("Plugins")
         scrollTo(entryRow, maxSwipes: 16)
         let subtitle = entryRow.value as? String ?? ""
@@ -99,6 +100,7 @@ final class FinanceUITests: FinanceUITestCase {
         XCTAssertFalse(subtitle.contains("€"), "The row shows an amount: \(subtitle)")
         entryRow.tap()
         XCTAssertTrue(app.navigationBars["Finanzen"].waitForExistence(timeout: Self.timeout), "The overview did not open")
+        print("TWPERF UI financeVisible=\(Int((ProcessInfo.processInfo.systemUptime - startMeasure) * 1000))ms")
     }
 
     // MARK: First run and settings

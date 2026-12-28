@@ -942,6 +942,10 @@ else
   echo "    catalogs match the source code"
 fi
 
+# Temporary measurement branch: retain only the synthetic metric lines of passing tests.
+for metric_log in "$LOG_DIR"/app-scheme-Tagwerk.log(N) "$LOG_DIR"/iteration-*.log(N) "$LOG_DIR"/app-UI-tests.log(N); do
+  grep -Eo 'TWPERF [^[:cntrl:]]*' "$metric_log" || true
+done
 CURRENT_STAGE="done"
 if [[ -n "${TAGWERK_BUILD_ONLY:-}" ]]; then
   echo "ALL BUILDS SUCCEEDED (build only, no tests were run)"

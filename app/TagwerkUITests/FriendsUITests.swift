@@ -121,12 +121,14 @@ final class FriendsUITests: FriendsUITestCase {
     }
 
     func testListShowsSectionsAndCapsNowAtThree() {
+        let startMeasure = ProcessInfo.processInfo.systemUptime
         openFriends()
         XCTAssertTrue(app.staticTexts["Jetzt melden"].waitForExistence(timeout: Self.timeout), "The section \"Jetzt melden\" is missing")
         for name in ["Jonas", "David", "Ben"] {
             XCTAssertTrue(row(name).waitForExistence(timeout: Self.timeout), "\(name) is not among the first three")
         }
         XCTAssertFalse(row("Nina").exists, "The fourth red person shows before \"weitere zeigen\"")
+        print("TWPERF UI friendsVisible=\(Int((ProcessInfo.processInfo.systemUptime - startMeasure) * 1000))ms")
         let more = app.buttons[AccessibilityID.Friends.showMore]
         XCTAssertTrue(more.waitForExistence(timeout: Self.timeout), "The disclosure for the remaining person is missing")
         XCTAssertEqual(more.label, "1 weitere Person zeigen")

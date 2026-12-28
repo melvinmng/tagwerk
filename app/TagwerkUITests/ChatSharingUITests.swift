@@ -37,7 +37,9 @@ final class ChatSharingUITests: AssistantCardUITestCase {
         attachment.name = "Chat-\(tabName)"
         attachment.lifetime = .keepAlways
         add(attachment)
+        let startMeasure = ProcessInfo.processInfo.systemUptime
         tapButton(choice)
         waitFor(answer)
+        print("TWPERF UI syntheticChatAnswer=\(Int((ProcessInfo.processInfo.systemUptime - startMeasure) * 1000))ms")
     }
 }

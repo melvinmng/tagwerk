@@ -56,6 +56,7 @@ final class SearchUITests: UITestCase {
     }
 
     func testSearchFindsTaskAndOpensIt() throws {
+        let startMeasure = ProcessInfo.processInfo.systemUptime
         // The magnifier of "Planen"; "Karteikarten" is a task of the demo data.
         openSearch(typing: "Karteikarten")
         let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
@@ -64,6 +65,7 @@ final class SearchUITests: UITestCase {
         eventually("The filter bar or the keyboard hides the first search result") {
             hit.isHittable && (!keyboard.exists || hit.frame.midY < keyboard.frame.minY)
         }
+        print("TWPERF UI searchThroughFirstHit=\(Int((ProcessInfo.processInfo.systemUptime - startMeasure) * 1000))ms")
         try Self.exportLayout(app, screen: "Suche › Treffer")
         hit.tap()
         // The editor sheet opens with the title of the task.

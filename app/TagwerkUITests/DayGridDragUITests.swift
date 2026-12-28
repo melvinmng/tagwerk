@@ -249,12 +249,14 @@ final class DayGridDragUITests: UITestCase {
         prepareAppointment()
         XCTAssertTrue(onScreenElements(label: "23:00").isEmpty)
         // At the scroll limit the card's centre sits half an hour above midnight.
+        let startMeasure = ProcessInfo.processInfo.systemUptime
         moveAppointment(to: CGPoint(x: appointment.frame.midX, y: panel.frame.minY - Self.hourHeight / 2), hold: Self.restAtTheEnd)
         waitForDayCaption("Heute")
         let moved = onScreen(label: "Sprechstunde, 23:00–00:00.*", matching: true)
         let hour = onScreen(.staticText, label: "23:00")
         XCTAssertEqual(moved.frame.minY, hour.frame.midY, accuracy: 2)
         XCTAssertLessThanOrEqual(moved.frame.maxY, panel.frame.minY + 1)
+        print("TWPERF UI dropAt23=\(Int((ProcessInfo.processInfo.systemUptime - startMeasure) * 1000))ms")
         try Self.exportLayout(app, screen: "Planen › Sprechstunde um 23 Uhr")
 
         // A pending preview alone cannot survive the round trip through another day.

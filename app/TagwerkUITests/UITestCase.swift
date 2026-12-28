@@ -95,10 +95,14 @@ class UITestCase: XCTestCase {
         // CI run 47694528010 (also the ones under a host load of 260) waited 3.3 s at most. A start that stalls (run 47694528010, retry
         // of the day list audit: the app stood on the setup page for 60 s and printed nothing) does not recover by waiting longer, so the
         // first attempt gives up early and the app is started once more, with a note in the log. The second attempt waits the full time.
+        let startMeasure = ProcessInfo.processInfo.systemUptime
         for attempt in 1...Self.launchAttempts {
             app.launch()
             let isLastAttempt = attempt == Self.launchAttempts
-            if ready.waitForExistence(timeout: isLastAttempt ? Self.demoDataTimeout : Self.demoDataStallTimeout) { return }
+            if ready.waitForExistence(timeout: isLastAttempt ? Self.demoDataTimeout : Self.demoDataStallTimeout) {
+                print("TWPERF UI ready-\(name)=\(Int((ProcessInfo.processInfo.systemUptime - startMeasure) * 1000))ms")
+                return
+            }
             if isLastAttempt { break }
             print("The demo data was not ready \(Int(Self.demoDataStallTimeout)) s after the launch (attempt \(attempt) of \(Self.launchAttempts), "
                 + "\(Self.hostLoad()), setup page showing: \(Self.isShowingSetupPage(app))), starting the app again")
