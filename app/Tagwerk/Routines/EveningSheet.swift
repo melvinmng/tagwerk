@@ -7,6 +7,7 @@ struct EveningSheet: View {
     let model: RoutinesModel
     let day: PlanDay
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var review: RoutinesModel.DayReview?
     @State private var note: NoteFieldModel
     /// The sheets and clean-up of the field hang on the stack below, not on its rows.
@@ -216,14 +217,18 @@ struct EveningSheet: View {
             }
         }
         if let report = leftoverReport {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout())
             Section {
-                HStack {
+                layout {
                     // The tasks without a place are listed below with their reason, so the count is not repeated here (RO11b).
                     Label(LeftoverSheetText.outcome(moved: report.moved, late: report.late,
                                                     unplaced: report.unplacedTasks.isEmpty ? report.unplaced : 0), systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.primary)
-                    Spacer()
+                        .fixedSize(horizontal: false, vertical: true)
                     if !report.moves.isEmpty {
+                        if !typeSize.isAccessibilitySize { Spacer() }
                         Button("Rückgängig") { undoLeftover(report) }.buttonStyle(.borderless)
                     }
                 }

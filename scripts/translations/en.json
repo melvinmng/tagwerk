@@ -2696,6 +2696,8 @@
   "%@ ist kein Arbeitstag": "%@ is not a working day",
   "%@ und %lld weitere": "%1$@ and %2$lld more",
   "%@: knapp, %@ frei, %@ nötig": "%1$@: tight, %2$@ free, %3$@ needed",
+  "1 Aufgabe würde nach ihrem Fälligkeitstag eingeplant.": "1 task would be scheduled after its due date.",
+  "%lld Aufgaben würden nach ihrem Fälligkeitstag eingeplant.": "%lld tasks would be scheduled after their due dates.",
   "Kein freier Platz in den nächsten Tagen": "No free place in the next days",
   "Kein freier Platz vor der Fälligkeit (%@)": "No free place before the due date (%@)",
   "Trotzdem auf morgen": "Move to tomorrow anyway",
