@@ -13831,6 +13831,16 @@
         }
       }
     },
+    "Dein Entwurf bleibt erhalten. Wähle einen anderen Ordner.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your draft is still here. Choose another folder."
+          }
+        }
+      }
+    },
     "Dein Entwurf wird erst gesendet, wenn du auf Senden tippst.": {
       "localizations": {
         "en": {

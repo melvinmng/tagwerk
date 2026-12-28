@@ -10,19 +10,23 @@ struct NoteFolderPickerSheet: View {
     /// A folder that is being moved: invalid destinations stay visible with a reason.
     let movingFolderID: UUID?
     let currentFolderID: UUID?
+    /// Limit the input before building paths, duplicate names or search results.
+    let filterFolders: ([NoteFolderInfo]) -> [NoteFolderInfo]
     let onPick: (UUID?) -> Void
 
     init(store: NoteStore, title: LocalizedStringKey, movingFolderID: UUID? = nil, currentFolderID: UUID? = nil,
+         filterFolders: @escaping ([NoteFolderInfo]) -> [NoteFolderInfo] = { $0 },
          onPick: @escaping (UUID?) -> Void) {
         self.store = store
         self.title = title
         self.movingFolderID = movingFolderID
         self.currentFolderID = currentFolderID
+        self.filterFolders = filterFolders
         self.onPick = onPick
     }
 
     var body: some View {
-        let infos = store.folders().map(\.info)
+        let infos = filterFolders(store.folders().map(\.info))
         // Folders that only the routines fill (Tagesstart, Tagesabschluss, Dream Log) are no destination for notes.
         // Moving a folder has its own rules (`validateMove`), so they stay visible there, disabled.
         let nodes = NoteFolderRules.tree(infos).flatMap(\.flattened)
