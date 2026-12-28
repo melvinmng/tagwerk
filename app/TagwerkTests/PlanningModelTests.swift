@@ -1792,6 +1792,44 @@ struct PlanningModelTests {
         #expect(sections.other.map(\.title) == ["Fahrrad"])
     }
 
+    @Test(arguments: [PlanScope.week, .month])
+    func unplannedDrawer_canFindAndPlanThe201stOtherTask(scope: PlanScope) async throws {
+        let dueTask = makeTask("Ziel mit Frist", source: .local, due: DueDate(year: 2026, month: 11, day: 19))
+        let lastTask = makeTask("Ziel ohne Frist", source: .local)
+        local.tasks = (1...200).map { makeTask("Aufgabe \($0)", source: .local) } + [dueTask, lastTask]
+        github.tasks = []
+        let model = await model()
+        model.scope = scope
+        await model.reload()
+
+        let sections = model.unplannedSections(search: "")
+        #expect(sections.dueInRange.map(\.id) == [dueTask.id])
+        #expect(sections.other.count == 201)
+
+        var page = UnplannedDrawer.OtherTasksPage()
+        let firstPage = page.visibleTasks(in: sections.other)
+        #expect(firstPage.count == 200)
+        #expect(!firstPage.contains { $0.id == lastTask.id })
+        #expect(!page.hasMore(in: Array(firstPage)))
+        #expect(page.hasMore(in: sections.other))
+
+        let matches = model.unplannedSections(search: " ziel ")
+        #expect(matches.dueInRange.map(\.id) == [dueTask.id])
+        #expect(page.visibleTasks(in: matches.other).map(\.id) == [lastTask.id])
+        #expect(!page.hasMore(in: matches.other))
+
+        page.showMore()
+        let expanded = page.visibleTasks(in: sections.other)
+        #expect(expanded.map(\.id) == sections.other.map(\.id))
+        #expect(!page.hasMore(in: sections.other))
+        let task = try #require(expanded.last)
+        #expect(task.id == lastTask.id)
+
+        await model.assign(task.id, to: today)
+        #expect(planStore.assignment(for: lastTask.id) == today)
+        #expect(!model.unplanned.contains { $0.id == lastTask.id })
+    }
+
     @Test func monthSelection_defaultsToTodayInMonth_elseFirst() async {
         let model = await model()
         model.scope = .month

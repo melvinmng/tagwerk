@@ -31,6 +31,15 @@ struct UnplannedDrawer: View {
         var afterRequest: Height { self == .collapsed ? .medium : self }
     }
 
+    struct OtherTasksPage {
+        private static let size = 200
+        private var limit = Self.size
+
+        func visibleTasks(in tasks: [TaskItem]) -> ArraySlice<TaskItem> { tasks.prefix(limit) }
+        func hasMore(in tasks: [TaskItem]) -> Bool { tasks.count > limit }
+        mutating func showMore() { limit += Self.size }
+    }
+
     var body: some View {
         if !model.unplanned.isEmpty {
             GeometryReader { proxy in
@@ -43,11 +52,13 @@ struct UnplannedDrawer: View {
                     handle(available: available)
                         .fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { handleHeight = $0 }
-                    content
-                        .frame(height: max(0, extent - collapsed), alignment: .top)
-                        .clipped()
-                        .allowsHitTesting(height != .collapsed)
-                        .accessibilityHidden(height == .collapsed)
+                    if height != .collapsed || dragOffset < 0 {
+                        UnplannedDrawerContent(model: model, search: $search, isSearching: $isSearching)
+                            .frame(height: max(0, extent - collapsed), alignment: .top)
+                            .clipped()
+                            .allowsHitTesting(height != .collapsed)
+                            .accessibilityHidden(height == .collapsed)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .top)
                 .frame(height: extent, alignment: .top)
@@ -120,22 +131,36 @@ struct UnplannedDrawer: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(height == .collapsed ? "Ablage öffnen" : "Ablage vergrößern oder schließen")
     }
+}
 
-    private var content: some View {
-        let sections = model.unplannedSections(search: search)
-        return VStack(spacing: 0) {
+private struct UnplannedDrawerContent: View {
+    let model: PlanningModel
+    @Binding var search: String
+    let isSearching: FocusState<Bool>.Binding
+
+    var body: some View {
+        VStack(spacing: 0) {
             TextField(form: "Ungeplante suchen", text: $search)
-                .focused($isSearching)
+                .focused(isSearching)
                 .submitLabel(.search)
                 .textFieldStyle(.roundedBorder)
                 .padding(.horizontal)
                 .padding(.bottom, 6)
                 .keepsKeyboardOnTap()
-            list(sections)
+            UnplannedDrawerList(model: model, search: search, sections: model.unplannedSections(search: search))
+                .id(search)
+                .id(model.range)
         }
     }
+}
 
-    private func list(_ sections: (dueInRange: [TaskItem], other: [TaskItem])) -> some View {
+private struct UnplannedDrawerList: View {
+    let model: PlanningModel
+    let search: String
+    let sections: (dueInRange: [TaskItem], other: [TaskItem])
+    @State private var otherPage = UnplannedDrawer.OtherTasksPage()
+
+    var body: some View {
         List {
             if !sections.dueInRange.isEmpty {
                 Section { ForEach(sections.dueInRange) { row($0) } } header: {
@@ -144,7 +169,10 @@ struct UnplannedDrawer: View {
             }
             if !sections.other.isEmpty {
                 Section {
-                    ForEach(sections.other.prefix(200)) { row($0) }
+                    ForEach(otherPage.visibleTasks(in: sections.other)) { row($0) }
+                    if otherPage.hasMore(in: sections.other) {
+                        Button("Weitere zeigen") { otherPage.showMore() }
+                    }
                 } header: {
                     Text(sections.dueInRange.isEmpty ? "Alle ungeplanten" : "Weitere").foregroundStyle(.secondaryText)
                 }
