@@ -163,7 +163,7 @@ struct EventProbeSheet: View {
             Toggle("Ohne Fahrzeit rechnen", isOn: noTravel).accessibilityIdentifier(AccessibilityID.EventProbe.noTravel)
             if !noTravelIsOn {
                 ValueStepper("Minuten eintragen", value: travelMinutes, in: 0...TravelOverrideRules.maximumFixedMinutes,
-                             step: TravelOverrideRules.stepMinutes, unit: "min") {
+                             unit: "min", buttonStep: TravelOverrideRules.stepMinutes) {
                     $0 == 0 ? String(localized: "automatisch") : ValueStepper.minutesText($0)
                 }
                 .accessibilityIdentifier(AccessibilityID.EventProbe.travelMinutes)
@@ -337,7 +337,7 @@ struct EventProbeSheet: View {
         Binding(get: {
             if case .manual(let minutes) = model.travel { return minutes }
             return 0
-        }, set: { model.travel = $0 == 0 ? .known : .manual(minutes: $0) })
+        }, set: { model.travel = .entered(minutes: $0) })
     }
 }
 

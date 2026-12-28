@@ -81,6 +81,11 @@ final class EventProbeModel {
         case known
         case manual(minutes: Int)
         case none
+
+        /// Zero selects automatic routing. Even a short positive trip reserves a manual block.
+        static func entered(minutes: Int) -> Self {
+            minutes == 0 ? .known : .manual(minutes: TravelOverrideRules.clampedFixedMinutes(minutes))
+        }
     }
 
     /// The run a shown result comes from: everything the search for alternatives needs.
