@@ -21762,6 +21762,46 @@
         }
       }
     },
+    "Fälligkeit verschieben · %lld Aufgaben": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Fälligkeit verschieben · %lld Aufgabe"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Fälligkeit verschieben · %lld Aufgaben"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Move due date · %lld task"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Move due date · %lld tasks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Fälligkeit · ändert %@": {
       "localizations": {
         "en": {
