@@ -30329,6 +30329,16 @@
         }
       }
     },
+    "Link kopiert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link copied"
+          }
+        }
+      }
+    },
     "Link zum Rezept": {
       "localizations": {
         "en": {
@@ -30345,6 +30355,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Link to the mail"
+          }
+        }
+      }
+    },
+    "Link öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open link"
           }
         }
       }
