@@ -10,6 +10,8 @@ struct ChatView: View {
     @Environment(\.dismiss) private var dismiss
     let assistant: AssistantModel
     @State private var draft = ""
+    @State private var replacingDraft: ChatDraftRequest?
+    @State private var reusedDraft = false
     @State private var signIn: ChatGPTSignInModel?
     @State private var showingPrivacy = false
     @State private var askingClear = false
@@ -62,12 +64,22 @@ struct ChatView: View {
                 assistant.sharing.cancel()
             }
             .onDisappear {
+                replacingDraft = nil
                 assistant.sharing.cancel()
                 voice?.cancel()
                 environment.voiceMode.end()
                 environment.voiceOutput.stop()
             }
-            .onChange(of: draft) { _, text in if text.isEmpty { voice?.draftConsumed() } }
+            .onChange(of: draft) { _, text in
+                if text.isEmpty {
+                    reusedDraft = false
+                    voice?.draftConsumed()
+                }
+            }
+            .onChange(of: assistant.context) {
+                replacingDraft = nil
+                if reusedDraft { draft = "" }
+            }
             // Nothing left to revise: the reference of the next message goes away with the cards.
             .onChange(of: conversation?.pendingActions.isEmpty) { _, isEmpty in if isEmpty == true { assistant.composesRevision = false } }
             .toolbar {
@@ -333,9 +345,19 @@ struct ChatView: View {
         switch message.content {
         case .user(let text):
             VStack(alignment: .trailing, spacing: 2) {
-                Text(text)
+                let bubble = Text(text)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Color.accentColor.opacity(0.25), in: RoundedRectangle(cornerRadius: 16))
+                if let request = ChatDraftRequest(message, assistant: assistant, draft: draft, voice: voice,
+                                                  voiceModeActive: voiceModeRunning || explainingVoiceMode) {
+                    bubble
+                        .contextMenu {
+                            Button("Als Entwurf verwenden", systemImage: "square.and.pencil") { useAsDraft(request) }
+                        }
+                        .accessibilityAction(named: Text("Als Entwurf verwenden")) { useAsDraft(request) }
+                } else {
+                    bubble
+                }
                 if assistant.isSpoken(message) {
                     Label("gesprochen", systemImage: "mic.fill").font(.caption2).foregroundStyle(.secondaryText)
                 }
@@ -453,6 +475,17 @@ struct ChatView: View {
         }
     }
 
+    private func useAsDraft(_ request: ChatDraftRequest, confirmed: Bool = false) {
+        switch request.apply(to: &draft, assistant: assistant, voice: voice,
+                             voiceModeActive: voiceModeRunning || explainingVoiceMode, confirmed: confirmed) {
+        case .unavailable: return
+        case .needsConfirmation: replacingDraft = request
+        case .applied:
+            reusedDraft = true
+            composing = true
+        }
+    }
+
     private var composer: some View {
         VStack(spacing: 6) {
             if let pending = conversation?.pendingActions, !pending.isEmpty {
@@ -518,6 +551,15 @@ struct ChatView: View {
         .padding(.vertical, 8)
         .background(.bar)
         .keepsKeyboardOnTap()
+        .alert("Entwurf ersetzen?", isPresented: Binding(get: { replacingDraft != nil }, set: { if !$0 { replacingDraft = nil } }),
+               presenting: replacingDraft) { request in
+            Button("Ersetzen", role: .destructive) { useAsDraft(request, confirmed: true) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { request in
+            if request.revisesProposal {
+                Text("Der Bezug zu den offenen Vorschlägen wird entfernt.")
+            }
+        }
     }
 }
 

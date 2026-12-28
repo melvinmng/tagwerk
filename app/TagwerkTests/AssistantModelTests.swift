@@ -45,6 +45,109 @@ struct AssistantModelTests {
         return (model, planning, store)
     }
 
+    // MARK: Reusing a message
+
+    @Test func draftUsesOnlyVisibleUserTextAndLeavesSendingToTheComposer() async throws {
+        let (model, _, store) = await make()
+        let text = "Was bedeutet\n„Passwort“?"
+        // An empty image payload in the in-memory fixture exercises the caption-only user row.
+        let history: [InputItem] = [.user(text), .user(" \n"), .userImage(text: "Bild", jpeg: Data()),
+                                    .assistant("Antwort"), .functionCall(callID: "c1", name: "create_task", arguments: "{}")]
+        store.save(history, actionTimes: [:], for: ChatStore.assistantKey, now: testNow())
+        model.open(context: .tasks)
+        let conversation = try #require(model.conversation)
+        let before = conversation.history
+        var draft = ""
+        let requests = conversation.messages.compactMap {
+            ChatDraftRequest($0, assistant: model, draft: draft, voice: nil, voiceModeActive: false)
+        }
+        #expect(requests.count == 1)
+        let request = try #require(requests.first)
+        let result = request.apply(to: &draft, assistant: model, voice: nil, voiceModeActive: false)
+        #expect(result == .applied)
+        #expect(draft == text)
+        #expect(!model.blockedCredential)
+        #expect(responder.calls.isEmpty)
+        #expect(conversation.history == before)
+        #expect(store.history(for: ChatStore.assistantKey) == history)
+
+        await model.send(draft)
+        #expect(model.blockedCredential)
+        #expect(responder.calls.isEmpty)
+        #expect(conversation.history == before)
+    }
+
+    @Test func draftReplacementPreservesDictationAndRevisionUntilConfirmed() async throws {
+        let (model, _, _) = await make()
+        model.open(context: .tasks)
+        responder.enqueueEvents([.functionCall(callID: "c1", name: "create_task", arguments: "{}"), .completed(usage: nil)])
+        await model.send("Aufgabe anlegen", spoken: true)
+        let message = try #require(model.conversation?.messages.first)
+        model.composesRevision = true
+        let input = VoiceInputModelHarness()
+        let revision = try #require(ChatDraftRequest(message, assistant: model, draft: "", voice: input.model, voiceModeActive: false))
+        let empty = revision.apply(to: &input.draft, assistant: model, voice: input.model, voiceModeActive: false)
+        #expect(empty == .needsConfirmation)
+        #expect(input.draft.isEmpty)
+        input.model.tapMicrophone()
+        await input.waitForRecording()
+        input.recognizer.finalOnStop = "Lieber morgen"
+        input.model.finish()
+        await input.waitForPhase(.idle)
+        let request = try #require(ChatDraftRequest(message, assistant: model, draft: input.draft, voice: input.model, voiceModeActive: false))
+        let pending = request.apply(to: &input.draft, assistant: model, voice: input.model, voiceModeActive: false)
+        #expect(pending == .needsConfirmation)
+        #expect(input.draft == "Lieber morgen")
+        #expect(input.model.draftIsSpoken)
+        #expect(model.composesRevision)
+
+        let result = request.apply(to: &input.draft, assistant: model, voice: input.model, voiceModeActive: false, confirmed: true)
+        #expect(result == .applied)
+        #expect(input.draft == "Aufgabe anlegen")
+        #expect(!input.model.draftIsSpoken)
+        #expect(!model.composesRevision)
+        #expect(model.isSpoken(message))
+        #expect(model.conversation?.pendingActions.map(\.id) == ["c1"])
+        #expect(responder.calls.count == 1)
+        #expect(input.sent.isEmpty)
+    }
+
+    @Test func staleDraftActionCannotReplaceTextDuringRecordingOrAfterContextChange() async throws {
+        let (model, _, _) = await make()
+        model.open(context: .tasks)
+        responder.enqueue("Antwort")
+        await model.send("Frage")
+        let message = try #require(model.conversation?.messages.first)
+        let input = VoiceInputModelHarness()
+        input.draft = "Mein Entwurf"
+        let request = try #require(ChatDraftRequest(message, assistant: model, draft: input.draft, voice: input.model, voiceModeActive: false))
+        let pending = request.apply(to: &input.draft, assistant: model, voice: input.model, voiceModeActive: false)
+        #expect(pending == .needsConfirmation)
+        #expect(input.draft == "Mein Entwurf")
+        func confirm(voiceMode: Bool = false) -> ChatDraftRequest.Result {
+            request.apply(to: &input.draft, assistant: model, voice: input.model, voiceModeActive: voiceMode, confirmed: true)
+        }
+        #expect(confirm(voiceMode: true) == .unavailable)
+        input.model.tapMicrophone()
+        await input.waitForRecording()
+        #expect(ChatDraftRequest(message, assistant: model, draft: input.draft, voice: input.model, voiceModeActive: false) == nil)
+        #expect(confirm() == .unavailable)
+        #expect(input.model.isRecording)
+        input.model.cancel()
+        input.draft = "Neue Eingabe"
+        #expect(confirm() == .unavailable)
+        #expect(input.draft == "Neue Eingabe")
+        input.draft = "Mein Entwurf"
+        model.open(context: .settings)
+        #expect(model.conversation?.messages.first == message)
+        #expect(confirm() == .unavailable)
+        model.open(context: .tasks)
+        model.clear()
+        #expect(confirm() == .unavailable)
+        #expect(input.draft == "Mein Entwurf")
+        #expect(responder.calls.count == 1)
+    }
+
     // MARK: Voice
 
     @Test func sendSpoken_marksMessageAndPersists() async throws {
