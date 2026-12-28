@@ -22,7 +22,8 @@ struct GitHubAPITests {
         enqueueAllProjects()
         let result = try await makeAPI().openProjectIssues()
 
-        #expect(transport.requests.count == 3)
+        #expect(transport.requests.count == 4)
+        #expect(transport.requests[3].bodyString.contains("no:assignee"))
         #expect(transport.requests[1].bodyString.contains("assignee:@me"))
         #expect(transport.requests[2].bodyString.contains("CURSOR_1"))
         #expect(Set(result.issues.map(\.issueID)) == ["I_1", "I_2", "I_3"])
@@ -121,6 +122,7 @@ struct GitHubAPITests {
         transport.enqueueJSON("/graphql", Fixtures.viewerProjects)
         let page = Fixtures.assignedPage2.replacingOccurrences(of: "{\"data\":", with: #"{"errors":[{"message":"Resource not accessible by integration"}],"data":"#)
         transport.enqueueJSON("/graphql", page)
+        transport.enqueueJSON("/graphql", Fixtures.noUnassigned)
         let result = try await makeAPI().openProjectIssues()
         #expect(result.issues.map(\.issueID) == ["I_2"])
     }
@@ -139,10 +141,11 @@ struct GitHubAPITests {
         transport.enqueueJSON("/graphql", Fixtures.viewerProjects)
         transport.enqueueJSON("/graphql", Fixtures.assignedPage1)
         transport.enqueueJSON("/graphql", Fixtures.assignedPage1)
+        transport.enqueueJSON("/graphql", Fixtures.noUnassigned)
         let result = try await makeAPI().openProjectIssues()
-        // 1 viewerProjects + 2 assignedPage requests (2 issues per page); stops once endCursor repeats "CURSOR_1".
-        #expect(result.issues.count == 4)
-        #expect(transport.requests(to: "/graphql").count == 3)
+        // Two repeated pages collapse to two distinct issues, then one board lookup.
+        #expect(result.issues.count == 2)
+        #expect(transport.requests(to: "/graphql").count == 4)
     }
 
     @Test func transportCancelled_propagatesCancellationError() async {

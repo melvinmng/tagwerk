@@ -1,0 +1,1 @@
+{"build":42,"channel":"usage","events":[{"duration":"lt1000","kind":"day_generated","offset":0,"seq":1},{"kind":"proposal_accepted","offset":2,"seq":2}],"schema":1,"session":"11111111-2222-4333-8444-555555555555","version":"1.0"}

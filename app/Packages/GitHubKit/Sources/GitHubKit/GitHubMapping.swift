@@ -111,10 +111,10 @@ public enum GitHubMapping {
         statusOptions(in: project).first { $0.caseInsensitiveCompare(name) == .orderedSame }
     }
 
-    /// Shown when the issue is open, assigned to `login`, and not "Done" in at least one project.
+    /// Shown for open, unfinished work assigned to the viewer or still up for adoption.
     public static func isVisible(_ record: GitHubIssueRecord, login: String) -> Bool {
         record.isOpen
-            && AssigneeRules.contains(record.assignees, login)
+            && AssigneeRules.belongsInTaskList(record.assignees, viewer: login)
             && record.placements.contains { !isDone($0.status) }
     }
 
@@ -167,7 +167,10 @@ public enum GitHubMapping {
     /// Changes whenever the issue or any of its project items changes.
     static func version(_ record: GitHubIssueRecord) -> String {
         let items = record.placements.sorted { $0.itemID < $1.itemID }.map { $0.itemUpdatedAt.formatted(.iso8601) }
-        return ([record.updatedAt.formatted(.iso8601)] + items).joined(separator: "|")
+        // GitHub timestamps have second precision. A claim in the same second
+        // must still conflict with an assignment from an older inbox row.
+        let people = record.assignees.map { $0.lowercased() }.sorted().joined(separator: ",")
+        return ([record.updatedAt.formatted(.iso8601), people] + items).joined(separator: "|")
     }
 
     /// Projects selected by default: those holding at least one visible issue (design §12.1).

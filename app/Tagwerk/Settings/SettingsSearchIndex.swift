@@ -105,7 +105,9 @@ struct SettingsSearchHit: Identifiable, Equatable {
 /// The maintained list of everything that can be found in the settings. A page has an entry because a test requires one for every
 /// `SettingsDestination`; single settings are listed by hand and only the ones people look for.
 enum SettingsSearchIndex {
-    static let entries: [SettingsSearchEntry] = pages + settings
+    static let entries: [SettingsSearchEntry] = pages + settings.filter {
+        $0.id != "backup.cloud" || (Bundle.main.object(forInfoDictionaryKey: "TagwerkCloudContainer") as? String)?.hasPrefix("iCloud.") == true
+    }
 
     /// The entries that match `query`, best first (title and word starts before other hits), at most `limit`. A blank query has no hits.
     static func hits(for query: String, limit: Int? = nil, in entries: [SettingsSearchEntry] = SettingsSearchIndex.entries) -> [SettingsSearchHit] {
@@ -139,6 +141,8 @@ enum SettingsSearchIndex {
     // MARK: Pages
 
     private static let pages: [SettingsSearchEntry] = [
+        .init(page: .privacy, keywords: "Datenschutzerklärung, Einwilligung, Datenfreigabe, Privatsphäre"),
+        .init(page: .telemetry, keywords: "Telemetrie, Nutzungsstatistik, technische Fehlerdiagnose, Statistik, Widerruf, Einwilligung, Datenschutz, Analyse"),
         .init(page: .languages, keywords: "Diktat, Deutsch, Englisch, Sprache, Rezepte, Sprachchat"),
         .init(page: .ai, keywords: "ChatGPT, Anmelden, Modell, Denkaufwand, Planungsvorgaben, Assistent, künstliche Intelligenz"),
         .init(page: .aiVoice, keywords: "Stimme, Mikrofon, Vorlesen, Sprachpaket, Sprechen, Diktieren"),
@@ -217,12 +221,14 @@ enum SettingsSearchIndex {
         .init("notes.notionImport", "Aus Notion importieren", on: .notes, keywords: "Import, Notion"),
         .init("notes.lockFolders", "Private Ordner sperren", on: .notes, keywords: "Face ID, Code, Sperre, Privat"),
         // Datensicherung
+        .init("backup.cloud", "iCloud-Synchronisation", on: .backup, keywords: "Gerätewechsel, Neuinstallation, Abgleich"),
         .init("backup.folder", "Sicherungsordner", on: .backup, keywords: "iCloud, Speicherort, Backup"),
         .init("backup.encrypt", "Mit Passwort verschlüsseln", on: .backup, keywords: "Passwort, Verschlüsselung, Backup"),
         .init("backup.diary", "Tagebuch und Bible Study einschließen", on: .backup, keywords: "Tagebuch, Privat, Backup"),
         // Fokus
         .init("focus.pomodoro", "Pomodoro (Runden mit Pausen)", on: .focus, keywords: "Runden, Pause, Konzentration"),
         .init("focus.askDuration", "Dauer beim Start fragen", on: .focus, keywords: "Timer, Dauer"),
+        .init("focus.shield", "Apps während des Fokus sperren", on: .focus, keywords: "Bildschirmzeit, App-Sperre, Ausnahmen, Erlaubte Apps"),
         .init("focus.useExperience", "Erfahrungswerte in der Planung nutzen", on: .focus, keywords: "Planen, Dauer, Messung"),
         // Benachrichtigungen und Zugriff
         .init("quietHours.respectFocus", "Bei iOS-Fokus zurückhalten", on: .quietHours, keywords: "Nicht stören, Fokus-Filter"),

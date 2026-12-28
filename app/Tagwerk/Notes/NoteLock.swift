@@ -65,6 +65,14 @@ final class NoteLock {
         return succeeded
     }
 
+    /// A chat read never opens or extends the app-wide unlock session.
+    func authenticateForChat() async -> Bool {
+        let generation = lockGeneration
+        guard isUnlocked, authenticator.canAuthenticate(),
+              await authenticator.authenticate(reason: String(localized: "Gesperrte Notizen für diese Chat-Anfrage lesen.")) else { return false }
+        return isUnlocked && generation == lockGeneration && !Task.isCancelled
+    }
+
     /// "Jetzt sperren".
     func lockNow() {
         closeSession()
@@ -116,6 +124,7 @@ final class NoteLock {
     /// Lets the store read the session: a locked note is open to the assistant while this session is open
     /// (`NoteProtection.holdsBack`), and held back otherwise. With an assistant, the end of the session ends its note session too.
     func attach(to store: NoteStore, endingNoteSessionOf assistant: AssistantModel? = nil) {
+        store.authenticateForTransfer = { [weak self] in await self?.authenticateForChat() ?? false }
         store.lockHoldsBack = { [weak self] isLocked in
             guard let self else { return isLocked }
             return NoteProtection.holdsBack(isLocked: isLocked, isSessionOpen: isUnlocked, settings: protection)
@@ -171,12 +180,11 @@ final class NoteLock {
         !isUnlocked && NoteProtection.isProtectedFolder(isPrivateFolder: privateFolderIDs.contains(folderID), settings: protection)
     }
 
-    /// The sentence for a locked note where the assistant is offered (#233 B9 shows it under "Mit ChatGPT bearbeiten"). The
-    /// assistant reads and edits a locked note while it is unlocked, until the user leaves Tagwerk.
+    /// Opening a note locally does not authorize a subsequent read in chat.
     static func assistantNotice(isUnlocked: Bool) -> String {
         isUnlocked
-            ? String(localized: "Entsperrt: Der Assistent kann diese Notiz lesen und ändern, bis du Tagwerk verlässt.")
-            : String(localized: "Gesperrt: Diese Notiz geht nicht an ChatGPT. Entsperre sie, wenn der Assistent sie lesen soll.")
+            ? String(localized: "Entsperrt. Zum Lesen im Chat ist eine erneute Bestätigung erforderlich.")
+            : String(localized: "Gesperrt. Um diese Notiz im Chat zu teilen, entsperre sie und bestätige den Zugriff.")
     }
 
     /// The reason the system prompt shows.

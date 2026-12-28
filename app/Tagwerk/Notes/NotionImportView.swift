@@ -3,7 +3,7 @@ import TagwerkCore
 
 /// The Notion import as a sheet in three steps (TB4b): 1 pick the unpacked export folder (with the instructions), 2 preview,
 /// 3 result. Opened from Settings → Notizen (with the choice of journal or Bible Study) or from an empty journal or
-/// Bible Study folder (the target is then fixed). The text of the files never leaves the device.
+/// Bible Study folder (the target is then fixed). The import does not send the text to ChatGPT.
 struct NotionImportView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
@@ -110,8 +110,8 @@ struct NotionImportView: View {
                 instructionRow(3, Text("Wähle hier den entpackten Ordner."))
             } footer: {
                 Text(model.target == .journal
-                     ? "Importiert werden die Seiten, die in Notion zu „Tagebuch mit Gott“ gehören. Der Text bleibt auf deinem iPhone."
-                     : "Importiert werden die Seiten, die in Notion zu „Bible Studies“ gehören, je Bibelbuch eine Notiz. Sitzungen lassen sich daraus nicht ableiten. Der Text bleibt auf deinem iPhone.")
+                     ? "Importiert werden die Seiten, die in Notion zu „Tagebuch mit Gott“ gehören. Der Text wird nicht an ChatGPT gesendet."
+                     : "Importiert werden die Seiten, die in Notion zu „Bible Studies“ gehören, je Bibelbuch eine Notiz. Sitzungen lassen sich daraus nicht ableiten. Der Text wird nicht an ChatGPT gesendet.")
                     .foregroundStyle(.secondaryText)
             }
             Section {

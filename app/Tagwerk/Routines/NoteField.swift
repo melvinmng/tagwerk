@@ -297,7 +297,7 @@ struct NoteField: View {
             }
         } footer: {
             if isDreamLog {
-                WrappingTextLabel.footnote("Bleibt auf diesem iPhone, geht nie an ChatGPT.")
+                WrappingTextLabel.footnote("Wird bei aktiviertem iCloud-Abgleich synchronisiert. Geht nie an ChatGPT.")
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

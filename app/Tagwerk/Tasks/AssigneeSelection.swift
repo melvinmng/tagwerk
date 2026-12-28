@@ -45,7 +45,7 @@ enum AssigneeSelection {
     /// Footer of the new task sheet: says before saving who gets the issue and whether it stays in the list.
     static func footer(selected: [String], me: String?) -> String {
         if selected.isEmpty {
-            return String(localized: "Das Issue wird niemandem zugewiesen und erscheint danach nicht in deinen Aufgaben.")
+            return String(localized: "Das Issue bleibt unzugewiesen und erscheint in den Aufgaben der ausgewählten Projekte.")
         }
         let people = names(selected: sorted(selected, me: me), me: me, summarize: true)
         if let me, AssigneeRules.contains(selected, me) {
@@ -150,6 +150,14 @@ enum AssigneeLoad: Equatable {
     }
 }
 
+extension TaskListModel {
+    /// An explicit contact link adds context without replacing the account that receives the issue.
+    func gitHubAssigneeLabel(_ login: String, showAtSign: Bool = false) -> String {
+        let native = showAtSign ? "@\(login)" : login
+        return RemoteContactAccount.label(native, contact: blockerContact(login.lowercased())?.name)
+    }
+}
+
 /// The "Zugewiesen" row: a menu with toggles that stays open while choosing, like the project row.
 struct AssigneeSelectionRow: View {
     @Environment(AppEnvironment.self) private var environment
@@ -166,9 +174,8 @@ struct AssigneeSelectionRow: View {
     private var selected: [String] { candidates.filter(selection.contains) }
 
     private func label(_ login: String) -> String {
-        let native = AssigneeSelection.label(login, me: me)
-        guard !AssigneeSelection.isMe(login, me: me) else { return native }
-        return RemoteContactAccount.label(native, contact: environment.taskList.blockerContact(login.lowercased())?.name)
+        if AssigneeSelection.isMe(login, me: me) { return AssigneeSelection.label(login, me: me) }
+        return environment.taskList.gitHubAssigneeLabel(login)
     }
 
     var body: some View {

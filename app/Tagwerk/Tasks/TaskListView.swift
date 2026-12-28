@@ -152,7 +152,7 @@ struct TaskListView: View {
                         } else if model.filter == .remote && model.shownSources.contains(.jira) && model.provider(for: .jira) != nil {
                             ContentUnavailableView("Keine offenen Vorgänge in deiner Auswahl", systemImage: "checkmark.circle")
                         } else if model.filter == .remote {
-                            ContentUnavailableView("Keine zugewiesenen Issues in offenen Projekten", systemImage: "checkmark.circle")
+                            ContentUnavailableView("Keine eigenen oder unzugewiesenen Issues in offenen Projekten", systemImage: "checkmark.circle")
                         } else {
                             ContentUnavailableView {
                                 Label("Keine Aufgaben", systemImage: "checkmark.circle.fill")
@@ -284,14 +284,14 @@ struct TaskListView: View {
             }
             // The shopping row's counter follows every reload of the tasks.
             .refreshable {
-                await model.reload()
+                await model.refreshFromTaskList()
                 await environment.shopping.reload()
             }
             .task {
                 await model.reload()
                 await environment.shopping.reload()
             }
-            .sheet(isPresented: $isCreating) { NewTaskSheet(model: model) }
+            .sheet(isPresented: $isCreating) { NewTaskSheet(model: model, fromTaskList: true) }
             .sheet(isPresented: $showsParkedShares, onDismiss: { environment.shareInbox.requestRefresh() }) { ParkedShareSheet() }
             .sheet(item: $clipboardMail) { mail in
                 MailTaskFlow(model: environment.makeMailTaskModel(text: mail.text), onFinished: {})

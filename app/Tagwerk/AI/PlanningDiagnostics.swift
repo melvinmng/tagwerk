@@ -27,58 +27,97 @@ struct PlanningRunLog: Codable, Identifiable, Equatable {
     }
 }
 
-/// Keeps the last 50 runs on this device (UserDefaults; numbers only).
-@MainActor
+/// A local, user-requested inspection is independent of either upload permission.
+/// Previous versions stored a history. Keep it readable and deletable, but never append to it.
+@MainActor @Observable
 final class PlanningDiagnostics {
     static let shared = PlanningDiagnostics()
     static let key = "tagwerk.aiPlanningRuns"
-    static let limit = 50
     private let defaults: UserDefaults
+    private(set) var requested = false
+    private var revision = 0
+    private var latest: PlanningRunLog?
+    private var clearedHistory = false
+
+    struct Capture {
+        fileprivate let revision: Int
+        let started: Date
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
 
     var runs: [PlanningRunLog] {
-        guard let data = defaults.data(forKey: Self.key) else { return [] }
-        return (try? JSONDecoder().decode([PlanningRunLog].self, from: data)) ?? []
+        let current = [latest].compactMap { $0 }
+        guard !clearedHistory, let data = defaults.data(forKey: Self.key),
+              let saved = try? JSONDecoder().decode([PlanningRunLog].self, from: data) else { return current }
+        return saved + current
     }
 
-    func append(_ run: PlanningRunLog) {
-        let all = Array((runs + [run]).suffix(Self.limit))
-        defaults.set(try? JSONEncoder().encode(all), forKey: Self.key)
+    func requestNext() {
+        revision += 1
+        requested = true
+    }
+
+    func begin() -> Capture? {
+        guard requested else { return nil }
+        requested = false
+        return Capture(revision: revision, started: .now)
+    }
+
+    func finish(_ capture: Capture, run: PlanningRunLog) {
+        guard capture.revision == revision else { return }
+        revision += 1
+        latest = run
+    }
+
+    func endSession() {
+        revision += 1
+        requested = false
+        latest = nil
     }
 
     func clear() {
         defaults.removeObject(forKey: Self.key)
+        clearedHistory = true
+        endSession()
     }
 }
 
-/// Settings › KI › Diagnose: the logged numbers, newest first.
+/// Settings › KI › Diagnose: a single, local inspection and any legacy records, newest first.
 struct PlanningDiagnosticsView: View {
     var loadRuns: @MainActor () -> [PlanningRunLog] = { PlanningDiagnostics.shared.runs }
     var clearRuns: @MainActor () -> Void = { PlanningDiagnostics.shared.clear() }
-    @State private var runs: [PlanningRunLog] = []
+    private let diagnostics = PlanningDiagnostics.shared
 
     var body: some View {
+        let runs = loadRuns()
         List {
+            Section {
+                if diagnostics.requested {
+                    WrappingActionButton(title: String(localized: "Lokale Prüfung abbrechen")) {
+                        diagnostics.endSession()
+                    }
+                } else {
+                    WrappingActionButton(title: String(localized: "Nächste KI-Planung lokal prüfen")) {
+                        diagnostics.requestNext()
+                    }
+                }
+                WrappingTextLabel(text: String(localized: "Für einen Lauf werden Zeitpunkt, Modell, Dauer und Zähler nur hier angezeigt. Die Prüfung endet beim Wechsel in den Hintergrund. Ältere Einträge kannst du mit „Leeren“ löschen."),
+                                  style: .subheadline, color: UIColor(Color.secondaryText))
+            }
+            if runs.isEmpty {
+                ContentUnavailableView("Noch keine Planung protokolliert.", systemImage: "calendar.badge.clock")
+            }
             ForEach(runs.reversed()) { run in
                 Section { PlanningRunRow(run: run) }
             }
         }
-        .overlay {
-            if runs.isEmpty {
-                ContentUnavailableView("Noch keine Planung protokolliert.", systemImage: "calendar.badge.clock")
-            }
-        }
         .navigationTitle("Diagnose")
         .toolbar {
-            Button("Leeren", role: .destructive) {
-                clearRuns()
-                runs = []
-            }
+            Button("Leeren", role: .destructive) { clearRuns() }
         }
-        .task { runs = loadRuns() }
     }
 }
 
@@ -98,8 +137,9 @@ private struct PlanningRunRow: View {
                     WrappingTextLabel(text: PlanScope(rawValue: run.scope)?.title ?? run.scope, style: .headline)
                 }
             } value: {
-                Text(run.date.formatted(date: .abbreviated, time: .shortened))
-                    .font(.subheadline).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: run.date.formatted(date: .abbreviated, time: .shortened),
+                                  style: .subheadline, color: UIColor(Color.secondaryText),
+                                  identifier: "diagnostics.timestamp", compact: true, digitWeight: .regular)
             }
             WrappingTextLabel(text: run.model, style: .subheadline, color: UIColor(Color.assistantAccent), bold: true)
             VStack(alignment: .leading, spacing: 5) {

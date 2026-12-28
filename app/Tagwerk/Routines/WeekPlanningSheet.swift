@@ -102,7 +102,7 @@ struct WeekPlanningSheet: View {
                 }
             }
         } footer: {
-            Text("Hier wird nur gelesen. Nichts davon verlässt dein iPhone.").foregroundStyle(.secondaryText)
+            Text("Diese Übersicht ist schreibgeschützt. Tagwerk sendet sie nicht an ChatGPT.").foregroundStyle(.secondaryText)
         }
         Section {
             Button {

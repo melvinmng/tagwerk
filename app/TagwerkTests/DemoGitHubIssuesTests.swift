@@ -37,14 +37,14 @@ struct DemoGitHubIssuesTests {
         }
     }
 
-    @Test func theTaskListSeesOnlyTheOpenIssuesOfTheUser() async throws {
+    @Test func theTaskListSeesOpenIssuesOfTheUserAndUnassignedIssues() async throws {
         let (issues, sources) = make()
         _ = try await cards(sources)
         let titles = issues.openTasks().map(\.title)
         #expect(titles.contains("Sprachmodell wechseln"))
         #expect(!titles.contains("Strichcode-Scan"), "a completed issue is not a task of the list")
-        #expect(!titles.contains("Widget-Größen prüfen"), "an issue that is not assigned to the user is only on the board")
-        #expect(issues.openTasks().allSatisfy { $0.assignees?.contains(DemoGitHubIssues.login) == true })
+        #expect(titles.contains("Widget-Größen prüfen"))
+        #expect(issues.openTasks().allSatisfy { $0.isUnassignedGitHubIssue || $0.assignees?.contains(DemoGitHubIssues.login) == true })
     }
 
     @Test func cardsOfLoadedTasksHaveTheirTaskKeyAndEveryCardHasItsLink() async throws {
@@ -56,7 +56,7 @@ struct DemoGitHubIssuesTests {
         let completed = try card("Strichcode-Scan", in: facts)
         #expect(completed.taskKey == nil)
         #expect(completed.url != nil)
-        #expect(try card("Widget-Größen prüfen", in: facts).taskKey == nil)
+        #expect(try card("Widget-Größen prüfen", in: facts).taskKey == "github:t10")
     }
 
     @Test func aTapOnACompletedCardIsReadFromTheGitHubSource() async throws {

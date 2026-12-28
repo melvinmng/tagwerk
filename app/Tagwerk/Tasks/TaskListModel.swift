@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import TagwerkCore
+import TagwerkTelemetry
 
 /// Source filter of the task list.
 enum TaskFilter: CaseIterable, Hashable {
@@ -170,6 +171,8 @@ final class TaskListModel {
     @ObservationIgnored var onHandedOverNotice: ((HandedOverNotice) -> Void)?
     /// Called after a written task left the user's lists (handed over to others), so planning can clean up.
     @ObservationIgnored var onHandedOver: ((TaskID) async -> Void)?
+    /// Reconcile boards after the task list has applied a confirmed assignee change.
+    @ObservationIgnored var onAssignmentChanged: ((TaskID) -> Void)?
     /// Called with the complete, live list of a source when its load finished (state `.loaded`; never for an offline cache, a failure,
     /// a missing access or a stale load). The waiting marks of tasks missing from it are detached.
     @ObservationIgnored var onSourceLoadedLive: ((TaskSource, [TaskItem]) -> Void)?
@@ -265,6 +268,26 @@ final class TaskListModel {
 
     func provider(for source: TaskSource) -> (any TaskProvider)? {
         providers.first { $0.source == source }
+    }
+
+    /// Only a pull-to-refresh of the task list is a measured synchronization. Never observe background loads.
+    func refreshFromTaskList() async {
+        let sources = remoteSources
+        let measurement = sources.isEmpty ? nil : AppTelemetry.client.begin()
+        await reload()
+        guard let measurement else { return }
+        let states = sources.compactMap { sourceStates[$0] }
+        if Task.isCancelled {
+            measurement.finish(.syncCancelled)
+        } else if states.contains(.noAccess) || states.contains(.signedOut) {
+            measurement.finish(.syncDenied)
+        } else if states.contains(where: { $0.isOffline }) {
+            measurement.finish(.syncOffline)
+        } else if states.count == sources.count, states.allSatisfy({ $0 == .loaded }) {
+            measurement.finish(.syncCompleted)
+        } else {
+            measurement.finish(.syncFailed)
+        }
     }
 
     /// Loads the given sources (all when `nil`) concurrently and publishes each source as soon as
@@ -773,6 +796,9 @@ final class TaskListModel {
         var earlier = displayed
         if earlier == nil, wasCompleted { earlier = item; earlier?.isCompleted = true }
         logActivity(before: earlier, after: item)
+        if item.id.source == .github, displayed?.assignees != item.assignees {
+            onAssignmentChanged?(item.id)
+        }
         let previousCompletion = displayed?.isCompleted ?? (wasCompleted ? true : nil)
         if let previousCompletion, previousCompletion != item.isCompleted, let hook = onCompletionChanged {
             let completedHook = onCompletedItem, moment = now()
@@ -817,6 +843,7 @@ final class TaskListModel {
                 // The assistant reports a hand-over in its own text, so no capsule here.
                 await settle(updated, provider: provider, announce: false)
             }
+            if id.source == .github, item.assignees != updated.assignees { onAssignmentChanged?(id) }
             // Also when a repeating local task stays open with its next occurrence.
             let explicitlyCompleted = edit.isCompleted == .set(true)
             if !item.isCompleted, explicitlyCompleted || (id.source == .jira && updated.isCompleted) {
@@ -830,8 +857,51 @@ final class TaskListModel {
         }
     }
 
-    /// Only a takeover of an online result that now belongs in the list can add a row.
-    /// GitHub reads the latest issue. Jira also checks the version displayed for confirmation.
+    /// The inbox is a second view of the same issues, independent of filters,
+    /// folded waiting sections and the date currently shown by the planner.
+    var unassignedIssues: [TaskItem] {
+        items.filter { $0.isUnassignedGitHubIssue && !$0.isCompleted }
+    }
+
+    /// The user chose a person for a specific version. Never silently apply
+    /// that choice to a replacement row after a refresh or an account change.
+    func assignFromInbox(_ issue: TaskItem, to login: String) async throws -> TaskItem {
+        guard issue.isUnassignedGitHubIssue, !issue.isCompleted, issue.editableFields.contains(.assignees),
+              !login.isEmpty else { throw TaskWriteError.accessDenied }
+        guard sourceStates[.github]?.isOffline != true else { throw TaskWriteError.offline }
+        guard let current = items.first(where: { $0.id == issue.id }) else { throw TaskWriteError.notFound }
+        guard current.version == issue.version, current.isUnassignedGitHubIssue else {
+            throw TaskWriteError.conflict(current: current)
+        }
+        var edit = TaskEdit()
+        edit.assignees = .set(AssigneeChange(add: [login]))
+        let result = try await applyReturning(edit, to: issue.id)
+        guard AssigneeRules.contains(result.assignees, login) else {
+            throw TaskWriteError.failed(Self.unassignedMessage(number: issue.issueNumber, created: false, missing: [login]))
+        }
+        return result
+    }
+
+    /// Undo only our own addition, against the exact version GitHub confirmed.
+    /// The issue may have left the list when it was given to another person.
+    func undoInboxAssignment(_ assigned: TaskItem, login: String) async {
+        guard assigned.id.source == .github, AssigneeRules.contains(assigned.assignees, login) else { return }
+        do {
+            guard sourceStates[.github]?.isOffline != true else { throw TaskWriteError.offline }
+            let change = AssigneeChange(remove: [login])
+            let updated = try await assignUnlisted(change, to: assigned.id, expectedVersion: assigned.version)
+            if AssigneeRules.contains(updated.assignees, login) {
+                lastError = String(localized: "GitHub hat die Zuweisung nicht zurückgenommen.")
+            }
+        } catch {
+            if case TaskWriteError.conflict = error { await reload(only: [.github]) }
+            lastError = Self.message(for: error)
+        }
+    }
+
+    /// Apply a change to an online search result or undo an inbox assignment.
+    /// Jira confirmations and GitHub undo require the exact version the user saw.
+    /// Only open issues that qualify for the list can join it after the change.
     @discardableResult
     func assignUnlisted(_ change: AssigneeChange, to id: TaskID, expectedVersion: String? = nil) async throws -> TaskItem {
         guard let provider = provider(for: id.source) else { throw TaskWriteError.accessDenied }
@@ -844,6 +914,7 @@ final class TaskListModel {
         } else {
             items.removeAll { $0.id == id }
         }
+        onAssignmentChanged?(id)
         return updated
     }
 

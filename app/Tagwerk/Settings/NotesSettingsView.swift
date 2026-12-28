@@ -29,7 +29,7 @@ struct NotesSettingsView: View {
                 Text("Import")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Liest einen entpackten Notion-Export. Nichts davon verlässt dein iPhone.")
+                Text("Tagwerk liest den entpackten Notion-Export auf dem iPhone. Der iCloud-Abgleich umfasst auch die importierten Notizen, wenn er aktiv ist.")
                     .foregroundStyle(.secondaryText)
             }
         }
@@ -87,7 +87,7 @@ struct NotesSettingsView: View {
         }
         Section {
             Label("Verbirgt den Inhalt gesperrter Notizen und privater Ordner in Tagwerk.", systemImage: "eye.slash")
-            Label("Bleibt auf dem iPhone: Gesperrte Notizen gehen nicht an ChatGPT. Entsperrt kann der Assistent sie lesen und ändern, bis du Tagwerk verlässt.", systemImage: "iphone")
+            Label("Für jeden ChatGPT-Zugriff auf eine gesperrte Notiz musst du sie öffnen und dich erneut authentifizieren. Private Ordner bleiben ausgeschlossen.", systemImage: "iphone")
             Label("Verschlüsselt nicht: Datenbank und Sicherung enthalten gesperrte Notizen im Klartext.", systemImage: "lock.open")
         } header: {
             Text("Was die Sperre tut")

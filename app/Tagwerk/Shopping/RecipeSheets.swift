@@ -100,7 +100,7 @@ struct RecipeConsentView: View {
             WrappingTextLabel(text: String(localized: "Um ein Rezept zu lesen oder zu übersetzen, sendet Tagwerk den Rezepttext oder die Fotos und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
             DisclosurePoint("paperplane", "**Gesendet wird:** der Rezepttext oder die Fotos und die Kategorienamen, oder der Text einer Notiz, die du ausdrücklich als Quelle wählst. Bei einem Link nur der gelesene Text der Seite, nicht die Adresse. Beim Übersetzen der Text der einen Rezept-Notiz, ohne Anhänge.")
             DisclosurePoint("eye.slash", "**Nicht gesendet werden:** deine Einkaufsliste, Mengen auf der Liste, Aufgaben, Termine, andere Notizen, Daten aus Health. Eine Notiz mit Zutaten und Zubereitung liest Tagwerk auf dem iPhone, und private Notizen stehen nie zur Auswahl.")
-            DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ verlässt nichts das iPhone. Auch ein Link wird erst dann geladen.")
+            DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ sendet Tagwerk dafür nichts an ChatGPT. Auch ein Link wird erst dann geladen.")
             ConsentFollowUpPoint()
             WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
         }
@@ -595,6 +595,11 @@ struct RecipeInputView: View {
         reading = Task {
             defer { if readingID == id { reading = nil } }
             do {
+                if case .note(let sourceID, let text) = input, RecipeNote.parse(text) == nil,
+                   !(await environment.notes.mayTransfer(sourceID, text: text)) {
+                    errorText = NoteStore.transferDenied
+                    return
+                }
                 let found = try await environment.recipeImporter.read(input, language: language, shoppingLanguage: shoppingLanguage,
                                                                       categoryNames: names, otherName: otherName,
                                                                       openItemKeys: openKeys, localClassifier: classifier)
@@ -605,7 +610,10 @@ struct RecipeInputView: View {
                 var reviser: RecipeReviser?
                 if !found.readLocally {
                     reviser = { current, pinned, focus, comment in
-                        try await importer.revise(input, current: current, pinned: pinned, focus: focus, comment: comment, language: language,
+                        if case .note(let sourceID, let text) = input, !(await environment.notes.mayTransfer(sourceID, text: text)) {
+                            throw RecipeImporter.Failure.consentMissing
+                        }
+                        return try await importer.revise(input, current: current, pinned: pinned, focus: focus, comment: comment, language: language,
                                                   shoppingLanguage: shoppingLanguage, categoryNames: names, otherName: otherName,
                                                   openItemKeys: openKeys)
                     }

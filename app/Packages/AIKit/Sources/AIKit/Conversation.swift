@@ -36,6 +36,7 @@ public protocol ToolHandler: AnyObject {
     var definitions: [ToolDefinition] { get }
     func kind(of name: String) -> ToolKind
     func run(_ call: ToolCall) async -> String
+    func requestInput(_ history: [InputItem]) throws -> [InputItem]
     /// What a stored chat keeps of one call: its arguments and its output (`nil` while the call is still open).
     /// The default keeps both unchanged. A tool whose output must not outlive the session (note text) shortens it here.
     func storedForm(of call: ToolCall, output: String?) -> (arguments: String, output: String?)
@@ -45,6 +46,8 @@ public protocol ToolHandler: AnyObject {
 }
 
 extension ToolHandler {
+    public func requestInput(_ history: [InputItem]) throws -> [InputItem] { history }
+
     public func storedForm(of call: ToolCall, output: String?) -> (arguments: String, output: String?) {
         (String(decoding: call.arguments, as: UTF8.self), output)
     }
@@ -363,7 +366,7 @@ public final class Conversation {
         var calls: [ToolCall] = []
         do {
             let model = try await model()
-            let input = Self.truncated(history)
+            let input = Self.truncated(try tools.requestInput(history))
             truncatedNotice = truncatedNotice || input.count < history.count
             let stream = responder.respond(model: model, instructions: instructions(), input: input,
                                            tools: tools.definitions, jsonSchema: nil)

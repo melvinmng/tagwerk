@@ -40,7 +40,7 @@ fi
 if [[ $mode == --auto || $mode == --dry-run ]]; then
   previous=$(<"$root/last-uploaded")
   git merge-base --is-ancestor "$previous" "$commit" || fail "Review the release baseline and main history."
-  if git diff --quiet "$previous" "$commit" -- app/Tagwerk app/Design/Colors.xcassets app/TagwerkWidget app/TagwerkShare app/project.yml \
+  if git diff --quiet "$previous" "$commit" -- app/Tagwerk app/Design/Colors.xcassets app/TagwerkWidget app/TagwerkShare app/TagwerkFocusMonitor app/project.yml \
       ':(glob)app/Packages/*/Sources/**' ':(glob)app/Packages/*/Package.*' ':(exclude,glob)**/*.md'; then
     [[ $mode == --auto ]] || print "No app changes at $commit."
     exit 0
@@ -80,7 +80,7 @@ else
   cd "$temp/app"
   require_console
   xcodegen generate
-  for target in Tagwerk TagwerkWidget TagwerkShare; do
+  for target in Tagwerk TagwerkWidget TagwerkShare TagwerkFocusMonitor; do
     [[ -f $target/PrivacyInfo.xcprivacy ]] || fail "Missing $target privacy manifest on origin/main. Merge the release fixes first."
     plutil -lint "$target/PrivacyInfo.xcprivacy"
     plutil -replace CFBundleVersion -string "$number" "$target/Info.plist"
@@ -108,11 +108,11 @@ else
   print "Archiving. Logs: $run"
   xcodebuild -project Tagwerk.xcodeproj -scheme Tagwerk -configuration Release \
     -destination generic/platform=iOS -archivePath "$archive" -derivedDataPath "$temp/DerivedData" \
-    -jobs 4 -allowProvisioningUpdates "${BUILD_SETTINGS[@]}" archive >"$run/archive.log" 2>&1 || fail "Archive failed. See $run/archive.log"
+    -jobs 4 -allowProvisioningUpdates "${BUILD_SETTINGS[@]}" TAGWERK_CLOUD=YES archive >"$run/archive.log" 2>&1 || fail "Archive failed. See $run/archive.log"
 fi
 app="$archive/Products/Applications/Tagwerk.app"
 codesign --verify --deep --strict "$app"
-for pair in ".:app" "PlugIns/TagwerkWidget.appex:widget" "PlugIns/TagwerkShare.appex:share"; do
+for pair in ".:app" "PlugIns/TagwerkWidget.appex:widget" "PlugIns/TagwerkShare.appex:share" "PlugIns/TagwerkFocusMonitor.appex:focusmonitor"; do
   bundle="$app/${pair%:*}"
   suffix=${pair#*:}
   identifier=$TAGWERK_BUNDLE_ID
@@ -120,6 +120,25 @@ for pair in ".:app" "PlugIns/TagwerkWidget.appex:widget" "PlugIns/TagwerkShare.a
   [[ -f $bundle/PrivacyInfo.xcprivacy && $(plutil -extract CFBundleIdentifier raw "$bundle/Info.plist") == $identifier &&
      $(plutil -extract CFBundleVersion raw "$bundle/Info.plist") == $number &&
      $(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist") == $version ]] || fail "Invalid archived bundle: $bundle"
+  if [[ $suffix == app || $suffix == focusmonitor ]]; then
+    codesign -d --entitlements - --xml "$bundle" 2>/dev/null | /usr/bin/python3 -c '
+import plistlib, sys
+entitlements = plistlib.loads(sys.stdin.buffer.read())
+if entitlements.get("com.apple.developer.family-controls") is not True:
+    sys.exit("Missing Family Controls entitlement")
+if "group." + sys.argv[1] not in entitlements.get("com.apple.security.application-groups", []):
+    sys.exit("Missing shared App Group")
+if sys.argv[2] == "app":
+    container = "iCloud." + sys.argv[1]
+    if "CloudKit" not in entitlements.get("com.apple.developer.icloud-services", []):
+        sys.exit("Missing CloudKit service")
+    if container not in entitlements.get("com.apple.developer.icloud-container-identifiers", []):
+        sys.exit("Missing signed iCloud container")
+    with open(sys.argv[3], "rb") as info:
+        if plistlib.load(info).get("TagwerkCloudContainer") != container:
+            sys.exit("Incorrect runtime iCloud container")
+' "$TAGWERK_BUNDLE_ID" "$suffix" "$bundle/Info.plist" || fail "Invalid archive configuration: $bundle"
+  fi
 done
 if [[ $internalOnly == true ]]; then
   [[ $(plutil -extract JiraOAuthOrigin raw "$app/Info.plist") == "$JIRA_ORIGIN" ]] || fail "The signed app has the wrong Jira origin."

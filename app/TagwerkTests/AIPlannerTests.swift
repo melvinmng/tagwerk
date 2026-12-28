@@ -4,6 +4,7 @@ import RemindersKit
 import SwiftData
 import Testing
 import TagwerkCore
+import TagwerkTelemetry
 @testable import Tagwerk
 
 struct PlanningDiagnosticTextTests {
@@ -49,7 +50,21 @@ struct AIPlannerTests {
         store = SuggestionStore(context: container.mainContext)
     }
 
+    private struct OfflineTransport: TelemetryTransport {
+        func deliver(_ body: Data) async -> DeliveryResult { .retry }
+    }
+
+    private func enabledTelemetry() -> TelemetryClient {
+        let client = TelemetryClient(release: TelemetryRelease(version: "1.0", build: "42"),
+                                     transport: OfflineTransport(), directory: nil)
+        client.setActive(true)
+        client.setEnabled(.usage, true)
+        client.setEnabled(.diagnostics, true)
+        return client
+    }
+
     private func make(scope: PlanScope = .day, reminderStore: FakeAccessStore = FakeAccessStore(),
+                      telemetry: TelemetryClient = AppTelemetry.client,
                       now: @escaping () -> Date = testNow) async -> (AIPlanner, PlanningModel) {
         await taskList.reload()
         let planning = PlanningModel(taskList: taskList, calendarStore: calendarStore, reminderStore: reminderStore,
@@ -58,7 +73,8 @@ struct AIPlannerTests {
                                      suggestions: store, now: now, calendar: calendar)
         planning.scope = scope
         await planning.reload()
-        let planner = AIPlanner(responder: responder, model: { "gpt-test" }, planning: planning, store: store)
+        let planner = AIPlanner(responder: responder, model: { "gpt-test" }, planning: planning, store: store,
+                                telemetry: telemetry)
         return (planner, planning)
     }
 
@@ -434,13 +450,19 @@ struct AIPlannerTests {
 
     @Test func accept_missingPlanCalendar_showsError() async throws {
         responder.enqueue(Self.dayAnswer(Self.block("local:Fahrrad", "14:00")))
-        let (planner, planning) = await make()
-        await planner.plan(scope: .day, anchor: today)
+        let telemetry = enabledTelemetry()
+        defer { telemetry.setActive(false) }
+        let (planner, planning) = await make(telemetry: telemetry)
+        await planner.plan(scope: .day, anchor: today, fromPlanningUI: true)
+        #expect(telemetry.usage.pendingCount == 1)
+        #expect(telemetry.diagnostics.pendingCount == 0)
         let suggestion = try #require(planning.days.first?.suggestions.first)
         calendarStore.calendars = []
 
         await planner.accept(suggestion)
 
+        #expect(telemetry.usage.pendingCount == 2)
+        #expect(telemetry.diagnostics.pendingCount == 1)
         #expect(planner.notice != nil)
         #expect(planning.days.first?.suggestions.map(\.id) == [suggestion.id])
     }
@@ -580,14 +602,22 @@ struct AIPlannerTests {
 
     @Test func dependentBlock_waitsForDayChange_thenAcceptAllAppliesBoth() async throws {
         responder.enqueue(Self.extendedAnswer())
-        let (planner, planning) = await make()
+        let telemetry = enabledTelemetry()
+        defer { telemetry.setActive(false) }
+        let (planner, planning) = await make(telemetry: telemetry)
         await planner.plan(scope: .day, anchor: today)
+        // A non-UI request and a blocked prerequisite are neither a decision nor a technical error.
+        #expect(telemetry.usage.pendingCount == 0)
         let block = try #require(planning.days.first?.suggestions.first { $0.taskKey == "local:Fahrrad" })
         await planner.accept(block)
         #expect(planner.notice == AIPlanner.needsLongerDayMessage)
         #expect(calendarStore.storedEvents.isEmpty)
+        #expect(telemetry.usage.pendingCount == 0)
+        #expect(telemetry.diagnostics.pendingCount == 0)
 
         await planner.acceptAll()
+        #expect(telemetry.usage.pendingCount == 1)
+        #expect(telemetry.diagnostics.pendingCount == 0)
         #expect(planStore.override(on: today) == .hours(WorkHours(startMinutes: 540, endMinutes: 1200)))
         #expect(calendarStore.storedEvents.map(\.start).sorted() == [at(18, 14), at(18, 18)])
 

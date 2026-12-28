@@ -87,9 +87,9 @@ struct ActionCardDescriberTests {
         let (describer, _) = await make(issues: [task])
         let card = describer.describe(call(task.id.key, remove: ["octo"]))
         #expect(card.change == "Zugewiesen: dir → niemand")
-        #expect(card.warning?.hasSuffix("Das Issue ist dann niemandem zugewiesen.") == true)
-        #expect(card.confirmTitle == "Abgeben")
-        #expect(card.isDestructive)
+        #expect(card.warning == nil)
+        #expect(card.confirmTitle == nil)
+        #expect(!card.isDestructive)
     }
 
     @Test func describe_assignTask_unknownState_listsTheChange() async {

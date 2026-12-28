@@ -1,10 +1,13 @@
 import GitHubKit
 import SwiftUI
 import TagwerkCore
+import TagwerkTelemetry
 
 /// Creates a task in the selected source.
 struct NewTaskSheet: View {
     let model: TaskListModel
+    private let fromTaskList: Bool
+    @State private var creation: TelemetryMeasurement?
     /// Called after the task was created (the thoughts note counts it as derived).
     let onCreated: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
@@ -23,10 +26,11 @@ struct NewTaskSheet: View {
 
     /// `prefilledTitle` only fills the title; source and the other fields stay as in any new task. Shared content and mails
     /// also fill the notes (the link goes on its own last line) and the due date; a date without a time sets no time.
-    init(model: TaskListModel, prefilledTitle: String? = nil, onCreated: (() -> Void)? = nil,
+    init(model: TaskListModel, fromTaskList: Bool = false, prefilledTitle: String? = nil, onCreated: (() -> Void)? = nil,
          prefilledNotes: String? = nil, prefilledURL: URL? = nil, prefilledDue: DueDate? = nil, onDiscard: (() -> Void)? = nil,
          destination: NewTaskDestination? = nil, jiraReviewSource: JiraTaskProvider? = nil) {
         self.model = model
+        self.fromTaskList = fromTaskList
         self.onCreated = onCreated
         self.onDiscard = onDiscard
         self.destination = destination
@@ -349,6 +353,12 @@ struct NewTaskSheet: View {
                 if RecurrenceAvailability.forNewTask(newTarget) != .available { recurrence = nil }
             }
         }
+        .onAppear {
+            if fromTaskList, creation == nil { creation = AppTelemetry.client.begin() }
+        }
+        .onDisappear {
+            if !isSaving { creation?.finish(.taskCancelled) }
+        }
     }
 
     private func save() async {
@@ -370,6 +380,8 @@ struct NewTaskSheet: View {
         )
         if target == .jira { jiraForm.configure(&draft) }
         let destination = target
+        let attempt = fromTaskList ? AppTelemetry.client.begin() : nil
+        creation = nil
         let created = await model.create(draft, in: destination, onFailure: { error in
             guard destination == .jira else { return }
             if case JiraFailure.created = error { jiraCreated = true }
@@ -379,13 +391,16 @@ struct NewTaskSheet: View {
             }
         })
         guard let created else {
+            attempt?.finish(jiraCreated ? .taskSaved : .taskFailed)
             isSaving = false
             saveError = model.lastError
             if jiraCreated { onCreated?() }
             if destination == .jira, jiraCreated || jiraUnconfirmed { await model.reload(only: [.jira]) }
             return
         }
+        attempt?.finish(.taskSaved)
         onCreated?()
+        let reminderSave = fromTaskList ? AppTelemetry.client.begin() : nil
         do {
             try reminders?.save(for: created, overrides: environment.reminderOverrides, reminderStore: environment.reminderStore)
             if reminders?.ownList != nil && created.due != nil {
@@ -396,6 +411,7 @@ struct NewTaskSheet: View {
             dismiss()
         } catch {
             isSaving = false
+            reminderSave?.finish(.taskReminderFailed)
             remindersError = TaskListModel.message(for: error)
         }
     }

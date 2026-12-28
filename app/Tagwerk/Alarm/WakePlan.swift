@@ -140,15 +140,16 @@ struct WakePlan: Identifiable, Codable, Equatable {
         return draft
     }
 
-    /// Only changes to a saved alarm's settings turn it on. The editor takes a
+    /// Only changes to the alarm's settings turn it on. The editor takes a
     /// new baseline after an explicit switch action, so switching off still works.
     func activatingEdits(since baseline: WakePlan, now: Date, calendar: Calendar = .current) -> WakePlan {
         var previous = baseline
         previous.enabled = enabled
         guard id == previous.id, self != previous else { return self }
-        // An expired one-off edited only for its challenge, sound or title needs
-        // a future occurrence. A time or date the user picked is validated as shown.
-        if weekdays.isEmpty, previous.weekdays.isEmpty, date == previous.date, time == previous.time,
+        // Reactivate a disabled one-off at the next local time unless the user
+        // chose a different date. Keep skips and exceptions on weekly alarms.
+        if weekdays.isEmpty, previous.weekdays.isEmpty, date == previous.date,
+           (!baseline.enabled || time == previous.time),
            Self.at(time, on: date, calendar: calendar) <= now {
             return settingEnabled(true, now: now, calendar: calendar)
         }

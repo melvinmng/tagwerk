@@ -8,8 +8,8 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// Pictures and files attached to notes. Metadata lies in `NoteAttachmentRecord`, the bytes in one folder on this
-/// device (`Application Support/NoteAttachments/<id>.<ext>`, written with complete file protection). The only place
-/// that writes either. Nothing here leaves the device; the sharing sheet and the backup are the user's own actions.
+/// device (`Application Support/NoteAttachments/<id>.<ext>`, written with complete file protection). The file operations are also used
+/// by backup and by the optional private iCloud sync.
 @MainActor
 final class NoteAttachmentStore {
     /// The largest file that can be attached.
@@ -460,13 +460,18 @@ final class NoteAttachmentStore {
 
     // MARK: Files
 
-    private func fileURL(for record: NoteAttachmentRecord) -> URL {
+    func cloudFilesDidChange() {
+        thumbnails.removeAllObjects()
+        revision += 1
+    }
+
+    func fileURL(for record: NoteAttachmentRecord) -> URL {
         let ext = URL(fileURLWithPath: record.fileName).pathExtension.lowercased()
         let name = ext.isEmpty ? record.id.uuidString : "\(record.id.uuidString).\(ext)"
         return directory.appending(path: name)
     }
 
-    private func write(_ data: Data, for record: NoteAttachmentRecord) throws {
+    func write(_ data: Data, for record: NoteAttachmentRecord) throws {
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         try data.write(to: fileURL(for: record), options: [.atomic, .completeFileProtection])
     }

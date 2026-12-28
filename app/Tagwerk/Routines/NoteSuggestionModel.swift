@@ -155,6 +155,11 @@ final class NoteSuggestionModel {
         do {
             let slug = try await model()
             guard mine == generation else { return }
+            if notes.note(id: noteID) != nil, !(await notes.mayTransfer(noteID, text: text)) {
+                if mine == generation { phase = .failed(NoteStore.transferDenied) }
+                return
+            }
+            guard mine == generation, hasConsent(), maySend(noteID: noteID), !Task.isCancelled else { return }
             let sent = context()
             // A GitHub issue may be suggested when the target list is on the device. It is never sent: the target of an
             // issue is resolved here (decision D7).
@@ -467,6 +472,11 @@ extension NoteSuggestionModel {
         do {
             let slug = try await model()
             guard mine == generation else { return }
+            if notes.note(id: noteID) != nil, !(await notes.mayTransfer(noteID, text: text)) {
+                if mine == generation { followUpState = .failed(NoteStore.transferDenied) }
+                return
+            }
+            guard mine == generation, hasConsent(), maySend(noteID: noteID), !Task.isCancelled else { return }
             let sent = context()
             let catalog = gitHubDirectory()?.storedCatalog
             let request = Self.revisionRequest(text: text, kind: kind, context: sent, now: now(), cards: open, comment: comment)
@@ -639,6 +649,9 @@ extension NoteSuggestionModel: CardAdjusting {
     /// other card. The target of an issue is not sent; the answer cannot change it.
     func reviseCard(_ call: ToolCall, current: Data, comment: String) async throws -> CardReviser.Answer {
         guard cardFollowUpHasConsent else { throw CardReviser.Failure.consentMissing }
+        if let noteID, let note = notes.note(id: noteID), !(await notes.mayTransfer(noteID, text: note.text)) {
+            throw CardReviser.Failure.consentMissing
+        }
         guard let card = cards.first(where: { $0.id == call.id }), card.status == .pending else { throw CardReviser.Failure.unknownFunction }
         let secret = ["repository", "project_ids", "assignees"]
         var sentCurrent = ProposalArguments.decode(current) ?? [:]

@@ -176,7 +176,7 @@ struct AssistantNotesTests {
         #expect(memory(rig.model).contains("Neuer Geheimtext"))
     }
 
-    @Test func noteText_staysAvailableAcrossTurnsOfTheSession() async throws {
+    @Test func noteText_staysLocalAcrossTurnsOfTheSession() async throws {
         let rig = await make()
         let note = try #require(rig.notes.create(text: "Plan\nMontag"))
         rig.model.open(note: note.id)
@@ -188,7 +188,7 @@ struct AssistantNotesTests {
         responder.enqueue("Gleich.")
         await rig.model.send("Dann ändere gleich etwas")
         let sent = responder.calls.last?.input.map { "\($0)" }.joined() ?? ""
-        #expect(sent.contains("Montag"))
+        #expect(!sent.contains("Montag"))
         responder.enqueueEvents([updateCall(note, text: "Plan\nMontag\nDienstag"), .completed(usage: nil)])
         await rig.model.send("Mach es")
         let card = try #require(rig.model.conversation?.pendingActions.first)
@@ -296,36 +296,36 @@ struct AssistantNotesTests {
 
     // MARK: Instructions, context and activity
 
-    @Test func instructions_notesContext_containPrivateSentenceAndNoNoteText() async throws {
+    @Test func instructions_notesContext_excludesPersonalMetadata() async throws {
         let rig = await make()
         let note = try #require(rig.notes.create(text: "Umzug Ideen\n\(Self.secret)"))
         rig.model.open(notes: nil)
         let all = rig.model.instructions()
-        #expect(all.contains("Darauf habe ich keinen Zugriff. Tagebuch mit Gott, Bible Study und Dream Log bleiben auf deinem iPhone und werden nie an ChatGPT gesendet."))
-        #expect(all.contains("I don’t have access to that. Tagebuch mit Gott, Bible Study, and Dream Log stay on your iPhone and are never sent to ChatGPT."))
-        #expect(all.contains("list_notes") && all.contains("update_note") && all.contains("Ansicht: Notizen (1 sichtbare Notizen"))
+        #expect(!all.contains("Tagebuch mit Gott"))
+        #expect(all.contains("Private notes are never shared"))
+        #expect(all.contains("list_notes") && all.contains("update_note") && all.contains("Ansicht: Notizen."))
         #expect(!all.contains(Self.secret) && !all.contains("Umzug Ideen"))
         rig.model.open(note: note.id)
         let one = rig.model.instructions()
-        #expect(one.contains("Das Gespräch betrifft die Notiz „Umzug Ideen“ (id \(key(note))). Lies sie mit read_note."))
+        #expect(!one.contains("Umzug Ideen") && one.contains("current_note"))
         #expect(!one.contains(Self.secret))
         // The general chat has no notes section.
         rig.model.open(context: .tasks)
         #expect(!rig.model.instructions().contains("list_notes") && !rig.model.instructions().contains("Darauf habe ich keinen Zugriff"))
     }
 
-    @Test func instructions_folderContext_namesTheFolder() async throws {
+    @Test func instructions_folderContext_hidesTheFolder() async throws {
         let rig = await make()
         let folder = try rig.notes.createFolder(name: "Brain Dump 2")
         _ = try #require(rig.notes.create(text: "A", folderID: folder.id))
         _ = try #require(rig.notes.create(text: "B", folderID: folder.id))
         rig.model.open(notes: folder.id)
-        #expect(rig.model.instructions().contains("Ansicht: Notizen im Ordner „Brain Dump 2“ (id \(NoteToolAccess.folderKey(for: folder.id)); 2 sichtbare Notizen"))
+        #expect(!rig.model.instructions().contains("Brain Dump 2"))
     }
 
     @Test func privateNotesSentence_followsRenamedFolders() async throws {
         let sentence = AssistantModel.privateNotesSentence(folderNames: ["Gebet", "Bible Study", "Dream Log"], language: .german)
-        #expect(sentence == "Darauf habe ich keinen Zugriff. Gebet, Bible Study und Dream Log bleiben auf deinem iPhone und werden nie an ChatGPT gesendet.")
+        #expect(sentence == "Darauf habe ich keinen Zugriff. Tagwerk sendet Gebet, Bible Study und Dream Log nie an ChatGPT.")
     }
 
     @Test func activityText_listNotes_fromFullAndFromStoredOutput() async throws {

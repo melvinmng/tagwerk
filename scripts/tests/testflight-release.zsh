@@ -27,9 +27,25 @@ archive) tar -cf - app ;;
 *) exit 1 ;;
 esac
 STUB
-for tool in codesign xcodegen; do
-  printf '#!/bin/zsh\nexit 0\n' >bin/$tool
-done
+printf '#!/bin/zsh\nexit 0\n' >bin/xcodegen
+cat >bin/codesign <<'STUB'
+#!/bin/zsh
+[[ "$1" == -d ]] || exit 0
+if [[ -f $HOME/missing-entitlement && $@ == *TagwerkFocusMonitor.appex* ]]; then
+  print '<plist version="1.0"><dict/></plist>'
+  exit 0
+fi
+print '<plist version="1.0"><dict><key>com.apple.developer.family-controls</key><true/><key>com.apple.security.application-groups</key><array><string>group.com.melvinmng.tagwerk</string></array>'
+if [[ $* != *TagwerkFocusMonitor.appex* ]]; then
+  if [[ ! -e $HOME/missing-cloud ]]; then
+    print '<key>com.apple.developer.icloud-services</key><array><string>CloudKit</string></array>'
+  fi
+  if [[ ! -e $HOME/missing-signed-container ]]; then
+    print '<key>com.apple.developer.icloud-container-identifiers</key><array><string>iCloud.com.melvinmng.tagwerk</string></array>'
+  fi
+fi
+print '</dict></plist>'
+STUB
 cat >bin/node <<'STUB'
 #!/bin/zsh
 set -eu
@@ -55,21 +71,27 @@ if [[ ${EXPECT_INTERNAL:-false} == true ]]; then
   done
   [[ ${#arguments} == 1 && $arguments[1] == JIRA_OAUTH_ORIGIN=https://login.example.org ]]
 fi
+[[ " $* " == *" TAGWERK_CLOUD=YES "* ]]
 while [[ $1 != -archivePath ]]; do shift; done
 app="$2/Products/Applications/Tagwerk.app"
 [[ $(plutil -extract ITSAppUsesNonExemptEncryption raw Tagwerk/Info.plist) == false ]]
 mkdir -p "$app/PlugIns"
 cp Tagwerk/* "$app/"
+plutil -replace TagwerkCloudContainer -string iCloud.com.melvinmng.tagwerk "$app/Info.plist"
+if [[ -f $HOME/wrong-cloud-container ]]; then
+  plutil -replace TagwerkCloudContainer -string iCloud.com.example.other "$app/Info.plist"
+fi
 if [[ ${EXPECT_INTERNAL:-false} == true && ! -e $HOME/wrong-origin ]]; then
   plutil -remove JiraOAuthOrigin "$app/Info.plist" 2>/dev/null || true
   plutil -insert JiraOAuthOrigin -string "$JIRA_ORIGIN" "$app/Info.plist"
 fi
 cp -R TagwerkWidget "$app/PlugIns/TagwerkWidget.appex"
 cp -R TagwerkShare "$app/PlugIns/TagwerkShare.appex"
+cp -R TagwerkFocusMonitor "$app/PlugIns/TagwerkFocusMonitor.appex"
 if [[ -f $HOME/lock-after ]]; then touch "$HOME/locked"; fi
 STUB
 chmod +x bin/*
-for pair in Tagwerk: TagwerkWidget:.widget TagwerkShare:.share; do
+for pair in Tagwerk: TagwerkWidget:.widget TagwerkShare:.share TagwerkFocusMonitor:.focusmonitor; do
   folder=app/${pair%:*}
   mkdir -p "$folder"
   cp "$root/$folder/"{PrivacyInfo.xcprivacy,Info.plist} "$folder/"
@@ -110,6 +132,15 @@ if "$release" --auto; then exit 1; fi
 rm upload-error
 if "$release" --auto; then exit 1; fi
 [[ $(<"$state/upload-pending") == 6 && $(<"$state/last-uploaded") == next ]]
+# Incomplete signatures or a mismatched runtime container must stop before export.
+rm "$state/upload-pending"
+for defect in missing-entitlement missing-cloud missing-signed-container wrong-cloud-container; do
+  touch "$defect"
+  echo -n > calls
+  if "$release" --upload <<< UPLOAD; then exit 1; fi
+  [[ $(<calls) == -project && ! -e $state/upload-pending ]]
+  rm "$defect"
+done
 
 # Keep private uploads isolated from the regular release history.
 export HOME="$tmp/internal" HEAD_FIXTURE=verified EXPECT_INTERNAL=true JIRA_BOARD_ACCESS=read

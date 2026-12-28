@@ -151,7 +151,7 @@ fallback_commit() {
 }
 
 # Signing related build errors, including those of the extensions and the watch targets (profile, App Group entitlement).
-SIGNING_ERROR_PATTERN='error: .*([Pp]rovisioning|[Pp]rofile|[Ss]igning|[Cc]ertificate|[Ee]ntitlement|application-groups|App Group|Tagwerk(Widget|Share|Watch|WatchWidget).*(sign|profile|group))|Command CodeSign failed'
+SIGNING_ERROR_PATTERN='error: .*([Pp]rovisioning|[Pp]rofile|[Ss]igning|[Cc]ertificate|[Ee]ntitlement|application-groups|App Group|Tagwerk(Widget|Share|FocusMonitor|Watch|WatchWidget).*(sign|profile|group))|Command CodeSign failed'
 
 # build_log_has_signing_error <build log> -> yes|no
 # Compiler errors ("<file>.swift:<line>:<col>: error: ...") never count, even when they name a profile or a group.

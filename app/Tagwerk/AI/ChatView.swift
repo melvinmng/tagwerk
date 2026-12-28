@@ -50,7 +50,19 @@ struct ChatView: View {
                 // "Fortschritt besprechen" prepares the first message; the user sends it with a tap.
                 if let prefill = assistant.takeGoalsPrefill() { draft = prefill }
             }
+            .alert("Mögliche Zugangsdaten erkannt", isPresented: Bindable(assistant).blockedCredential) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Entferne Zugangsdaten aus deiner Nachricht. Sie wurde nicht gesendet.")
+            }
+            .sheet(item: Binding(get: { assistant.sharing.pending }, set: { _ in })) { request in
+                ChatSharingPrompt(sharing: assistant.sharing, request: request)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                assistant.sharing.cancel()
+            }
             .onDisappear {
+                assistant.sharing.cancel()
                 voice?.cancel()
                 environment.voiceMode.end()
                 environment.voiceOutput.stop()

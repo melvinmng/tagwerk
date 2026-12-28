@@ -82,7 +82,10 @@ final class WakeUITests: UITestCase {
         let daily = app.switches["wake.daily"].firstMatch
         daily.tap()
         eventually("Daily was not selected") { daily.value as? String == "1" }
+        eventually("Changing weekdays should reactivate the alarm") { active.value as? String == "1" }
         replaceText(of: app.textFields["Titel"].firstMatch, with: name)
+        tapSettingsSwitch(active)
+        eventually("Explicitly disabling the edited alarm should stick") { active.value as? String == "0" }
         tapButton("Sichern")
         waitUntilGone(active)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
@@ -174,6 +177,8 @@ final class WakeUITests: UITestCase {
             } else {
                 try Self.exportLayout(app, screen: "Wecker › Duplizieren")
                 replaceText(of: title, with: copyName)
+                eventually("Renaming the copy should reactivate it") { active.value as? String == "1" }
+                tapSettingsSwitch(active)
                 tapButton("Sichern")
             }
             waitUntilGone(editor)
@@ -197,6 +202,8 @@ final class WakeUITests: UITestCase {
             guard active.value as? String == "0" else { return XCTFail("Expected a disabled test alarm") }
             let title = "Test" + String(UUID().uuidString.prefix(6))
             replaceText(of: app.textFields["Titel"].firstMatch, with: title)
+            eventually("Changing only the title should enable the alarm") { active.value as? String == "1" }
+            tapSettingsSwitch(active)
             tapButton("Sichern")
             let alarm = NSPredicate(format: "label CONTAINS %@", title)
             let row = app.buttons.matching(alarm).firstMatch

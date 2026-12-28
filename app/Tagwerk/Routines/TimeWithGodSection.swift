@@ -33,8 +33,7 @@ struct TimeWithGodSection: View {
             // The system grey of a section header reaches "nearly passed" in the contrast audit; the named tone is darker.
             Text("Zeit mit Gott").foregroundStyle(.secondaryText)
         } footer: {
-            Text(showsJournal && showsBibleStudy ? "Beides bleibt auf deinem iPhone und geht nie an ChatGPT."
-                                                 : "Bleibt auf deinem iPhone und geht nie an ChatGPT.")
+            Text("Wird bei aktiviertem iCloud-Abgleich synchronisiert. Geht nie an ChatGPT.")
                 .foregroundStyle(.secondaryText)
         }
     }

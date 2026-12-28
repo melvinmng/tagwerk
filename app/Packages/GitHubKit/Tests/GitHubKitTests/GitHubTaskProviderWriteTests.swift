@@ -18,8 +18,8 @@ struct GitHubTaskProviderWriteTests {
     }
 
     /// Loads the item once (consuming one GraphQL reply) and returns it with its version.
-    private func loadItem(_ provider: GitHubTaskProvider) async throws -> TaskItem {
-        transport.enqueueJSON("/graphql", Fixtures.issue())
+    private func loadItem(_ provider: GitHubTaskProvider, assignees: [String] = ["octo"]) async throws -> TaskItem {
+        transport.enqueueJSON("/graphql", Fixtures.issue(assignees: assignees))
         return try #require(try await provider.task(id: issueID))
     }
 
@@ -148,7 +148,7 @@ struct GitHubTaskProviderWriteTests {
 
     @Test func assign_removingMyself_dropsIssueFromRecords() async throws {
         let provider = makeProvider()
-        let item = try await loadItem(provider)
+        let item = try await loadItem(provider, assignees: ["octo", "lea-m"])
         transport.enqueueJSON("/graphql", Fixtures.issue(assignees: ["octo", "lea-m"]))
         transport.enqueueJSON("/graphql", Fixtures.viewerProjects)
         transport.enqueueJSON(assigneesPath, Fixtures.issuePatchOK)

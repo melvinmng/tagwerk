@@ -17,8 +17,8 @@ struct NoteLockIntroSheet: View {
                         .accessibilityHidden(true)
                     DisclosurePoint(environment.noteLock.biometry.protectionSymbol, title: Self.openText(environment.noteLock.biometry))
                     DisclosurePoint("textformat", title: "In Listen und Suche bleibt der Titel sichtbar", detail: "Der Titel ist die erste Zeile der Notiz.")
-                    DisclosurePoint("icloud.slash", title: "Geht nur entsperrt an ChatGPT", detail: "Gesperrt sieht der Assistent die Notiz nicht. Entsperrt kann er sie lesen und ändern, bis du Tagwerk verlässt.")
-                    DisclosurePoint("doc", title: "Steht unverschlüsselt in der Sicherung")
+                    DisclosurePoint("lock.shield", title: "Geht nur entsperrt an ChatGPT", detail: "Zum Lesen im Chat entsperrst du die Notiz und bestätigst jeden Zugriff erneut. Private Ordner bleiben ausgeschlossen.")
+                    DisclosurePoint("doc", title: "Nur verschlüsselte Sicherungsdateien schützen auch den Notiztext.")
                     if !environment.noteLock.canAuthenticate {
                         Label("Richte zuerst einen Code für dein iPhone ein.", systemImage: "exclamationmark.triangle")
                             .font(.footnote.weight(.medium)).foregroundStyle(.orangeText)

@@ -55,34 +55,69 @@ enum ProjectsQuery {
     } } }
     """
 
-    /// Open issues assigned to the viewer with their project items. Reading from the issue side keeps
-    /// the cost independent of the projects' history (closed and "Done" items are never fetched).
+    static let issueWithProjects = """
+    \(issueSelection)
+    projectItems(first: 20) { nodes {
+      id updatedAt isArchived
+      project { id number title closed viewerCanUpdate \(fieldsSelection) }
+      \(fieldValuesSelection)
+    } }
+    """
+
+    /// Assigned issues can reveal shared projects that the viewer does not own.
     static let assignedIssues = """
     query($cursor: String) {
       search(query: "is:issue is:open assignee:@me archived:false", type: ISSUE, first: 50, after: $cursor) {
         pageInfo { hasNextPage endCursor }
-        nodes { ... on Issue {
-          \(issueSelection)
-          projectItems(first: 20) { nodes {
-            id updatedAt isArchived
-            project { id number title closed viewerCanUpdate \(fieldsSelection) }
-            \(fieldValuesSelection)
-          } }
-        } }
+        nodes { ... on Issue { \(issueWithProjects) } }
       }
     }
     """
 
     static let issueNode = """
-    query($id: ID!) { node(id: $id) { __typename ... on Issue {
-      \(issueSelection)
-      projectItems(first: 20) { nodes {
-        id updatedAt isArchived
-        project { id number title closed viewerCanUpdate \(fieldsSelection) }
-        \(fieldValuesSelection)
-      } }
-    } } }
+    query($id: ID!) { node(id: $id) { __typename ... on Issue { \(issueWithProjects) } } }
     """
+
+    /// Never run an unscoped no:assignee search. Each board has its own cursor.
+    /// Request only IDs first so a card on multiple boards needs just one full read.
+    static let unassignedItems = """
+    query($ids: [ID!]!, $cursor: String) {
+      nodes(ids: $ids) { ... on ProjectV2 {
+        id closed
+        items(first: 100, after: $cursor, query: "is:issue is:open no:assignee") {
+          pageInfo { hasNextPage endCursor }
+          nodes { isArchived content { ... on Issue { id state repository { isArchived } } } }
+        }
+      } }
+    }
+    """
+
+    static let issueNodes = """
+    query($ids: [ID!]!) { nodes(ids: $ids) { __typename ... on Issue { \(issueWithProjects) } } }
+    """
+
+    struct UnassignedData: Decodable {
+        struct Board: Decodable {
+            struct Page: Decodable {
+                struct Card: Decodable {
+                    struct Content: Decodable {
+                        struct Repository: Decodable { let isArchived: Bool }
+                        let id: String?
+                        let state: String?
+                        let repository: Repository?
+                    }
+                    let isArchived: Bool
+                    let content: Content?
+                }
+                let nodes: [Card?]
+                let pageInfo: PageInfo
+            }
+            let id: String
+            let closed: Bool
+            let items: Page
+        }
+        let nodes: [Board?]
+    }
 
     // MARK: Response shapes
 

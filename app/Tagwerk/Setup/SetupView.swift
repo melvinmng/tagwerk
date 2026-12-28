@@ -80,11 +80,22 @@ struct SetupView: View {
                         WrappingTextLabel.footnote("Du kannst das später in den Einstellungen ändern.")
                     }
                     .disabled(model.busy)
+                    if step == .reminders, let cloud = environment.cloud { CloudSection(cloud: cloud) }
                     Section {
                         DisclosureGroup("Alle Schritte") {
                             ForEach(Array(steps.enumerated()), id: \.element) { index, item in
                                 stepRow(item, number: index + 1)
                             }
+                        }
+                    }
+                    if step == .reminders {
+                        Section {
+                            NavigationLink {
+                                TelemetrySettingsView()
+                            } label: {
+                                WrappingTextLabel(text: String(localized: "Tagwerk verbessern (freiwillig)"))
+                            }
+                            .accessibilityLabel(Text("Tagwerk verbessern (freiwillig)"))
                         }
                     }
                 }

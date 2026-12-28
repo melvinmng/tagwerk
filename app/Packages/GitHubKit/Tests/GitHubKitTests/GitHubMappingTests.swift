@@ -44,9 +44,10 @@ struct GitHubMappingTests {
         #expect(GitHubMapping.priority(fromOption: "Urgent") == nil)
     }
 
-    @Test func visible_excludesClosedUnassignedAndDone() {
+    @Test func visible_includesUnassignedButExcludesClosedOthersAndDone() {
         let project = makeProject(1)
         #expect(GitHubMapping.isVisible(makeRecord(placements: [makePlacement(project)]), login: "octo"))
+        #expect(GitHubMapping.isVisible(makeRecord(assignees: [], placements: [makePlacement(project)]), login: "octo"))
         #expect(!GitHubMapping.isVisible(makeRecord(isOpen: false, placements: [makePlacement(project)]), login: "octo"))
         #expect(!GitHubMapping.isVisible(makeRecord(assignees: ["someone"], placements: [makePlacement(project)]), login: "octo"))
         #expect(!GitHubMapping.isVisible(makeRecord(placements: [makePlacement(project, status: "Done")]), login: "octo"))

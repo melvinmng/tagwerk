@@ -38,6 +38,7 @@ struct DestinationPage: View {
         case .note(let id): NoteEditorView(noteID: id, store: environment.notes)
         case .morningDay(let day): MorningDayView(day: day)
         case .projectProgressOverview: ProjectProgressOverviewView()
+        case .gitHubInbox: GitHubInboxView()
         case .projectProgress(let reference): ProjectProgressDetailView(reference: reference)
         case .projectBoard(let reference): ProjectBoardView(reference: reference)
         case .readingPlan: BibleReadingPlanPage()

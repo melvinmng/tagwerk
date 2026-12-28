@@ -73,10 +73,10 @@ struct AssistantNoteSessionTests {
         // The saved chat holds no title and no excerpt, but ids and the marker.
         let stored = storedText(store)
         #expect(!stored.contains(Self.title) && !stored.contains(Self.snippet))
-        #expect(stored.contains("redacted") && stored.contains("note:"))
+        #expect(stored.contains("expired"))
     }
 
-    @Test func nextTurn_stillSendsFullOutput() async {
+    @Test func nextTurn_doesNotReplaySearch() async {
         let (model, store) = await make()
         model.open(context: .settings)
         responder.enqueueEvents([Self.searchCall, .completed(usage: nil)])
@@ -86,7 +86,7 @@ struct AssistantNoteSessionTests {
         await model.send("Danke")
         let lastInput = responder.calls.last?.input ?? []
         let sent = lastInput.map { "\($0)" }.joined()
-        #expect(sent.contains(Self.title) && sent.contains(Self.snippet))
+        #expect(!sent.contains(Self.title) && !sent.contains(Self.snippet))
         #expect(!storedText(store).contains(Self.title))
     }
 
@@ -161,13 +161,13 @@ struct AssistantNoteSessionTests {
         #expect(stored.contains("Backliste") && stored.contains("nicht mehr verfügbar"))
     }
 
-    @Test func readNote_textStaysAvailableInFollowingTurns() async throws {
+    @Test func readNote_textIsNotReplayedInFollowingTurns() async throws {
         let (model, _, _, note) = try await makeWithStore()
         await readTurn(model, note)
         responder.enqueue("Gern.")
         await model.send("Und was kommt danach?")
         let sent = responder.calls.last?.input.map { "\($0)" }.joined() ?? ""
-        #expect(sent.contains(Self.fullText))
+        #expect(!sent.contains(Self.fullText))
     }
 
     @Test func switchingChat_resetsSession() async throws {
@@ -278,7 +278,7 @@ struct AssistantNoteSessionTests {
         await model.send("Und jetzt?")
         let sent = responder.calls.last?.input.map { "\($0)" }.joined() ?? ""
         #expect(!sent.contains(Self.fullText), "note text was sent after the consent was withdrawn")
-        #expect(sent.contains("Backliste"))
+        #expect(!sent.contains("Backliste"))
         #expect(tools.noteSession.readTexts.isEmpty)
     }
 
@@ -377,7 +377,7 @@ struct AssistantNoteSessionTests {
         await model.send("Und jetzt?")
         let sent = responder.calls.last?.input.map { "\($0)" }.joined() ?? ""
         #expect(!sent.contains(Self.title) && !sent.contains(Self.snippet))
-        #expect(sent.contains("Ich habe eine Notiz gefunden."))
+        #expect(!sent.contains("Ich habe eine Notiz gefunden."))
     }
 
     @Test func withdrawingConsent_duringTurn_reducesAfterwards() async {

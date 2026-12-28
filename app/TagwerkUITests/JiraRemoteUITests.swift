@@ -23,6 +23,7 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(jiraRow.label.contains("APP-42"), jiraRow.label)
         XCTAssertFalse(service.exists)
+        XCTAssertFalse(app.buttons["github.inbox"].exists)
         try Self.exportLayout(app, screen: "Remote › Jira")
         jiraRow.tap()
         let title = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
@@ -148,6 +149,7 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         tapButton("Jira")
         waitUntilGone(githubRow)
         XCTAssertTrue(jiraRow.exists)
+        XCTAssertTrue(app.buttons["github.inbox"].firstMatch.exists)
         service.tap()
         tapButton("GitHub")
         waitUntilGone(jiraRow)

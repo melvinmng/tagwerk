@@ -406,11 +406,11 @@ struct GitHubStatusWriteTests {
         #expect(provider.unlistedReason(item(assignees: ["lea-m"], placements: [])) == .noProject(others: ["lea-m"]))
     }
 
-    @Test func unlistedReason_notAssigned_isHandedOver() async throws {
+    @Test func unlistedReason_onlyOtherPeopleIsHandedOver() async throws {
         let provider = try await signedInProvider()
         let placements = [makePlacement(makeProject(1))]
         #expect(provider.unlistedReason(item(assignees: ["lea-m"], placements: placements)) == .handedOver)
-        #expect(provider.unlistedReason(item(assignees: [], placements: placements)) == .handedOver)
+        #expect(provider.unlistedReason(item(assignees: [], placements: placements)) == nil)
         #expect(provider.unlistedReason(item(placements: placements)) == nil)
     }
 
@@ -463,8 +463,13 @@ struct GitHubStatusWriteTests {
 
         #expect(result.statuses.map(\.subContainerID) == ["PVT_1"])
         #expect(result.statuses.first?.current == "In review")
-        // The version still describes the whole issue (the issue and both project items), because writes compare against all of them.
-        #expect(result.version.split(separator: "|").count == 3)
+        // The version must still match a fresh read of the entire issue, including the hidden project.
+        let full = try #require(provider.records[issueID.rawValue])
+        #expect(full.placements.count == 2)
+        #expect(result.version == GitHubMapping.version(full))
+        var partial = full
+        partial.placements = full.placements.filter { $0.project.id == "PVT_1" }
+        #expect(result.version != GitHubMapping.version(partial))
     }
 
     @Test func apply_defaultSelection_usesProjectsWithVisibleIssues() async throws {

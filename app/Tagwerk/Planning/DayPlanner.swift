@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import Observation
 import TagwerkCore
+import TagwerkTelemetry
 
 /// The rule-based day planner of the app (day planner design §5 to §8): it builds the request for the pure function `planDay`,
 /// keeps the result as a preview (a suggestion batch with `origin == .rules`), writes the blocks only on "Anwenden" and takes
@@ -76,7 +77,12 @@ final class DayPlanner {
     private func run(day: PlanDay, recompute: Bool) async {
         guard !isPlanning else { return }
         isPlanning = true
-        defer { isPlanning = false }
+        let measurement = AppTelemetry.client.begin()
+        var outcome = TelemetryOutcome.dayEmpty
+        defer {
+            isPlanning = false
+            measurement?.finish(Task.isCancelled ? .dayCancelled : outcome)
+        }
         lastApply = nil
         lastUndoNotice = nil
         notice = nil
@@ -171,6 +177,7 @@ final class DayPlanner {
         batch.waitingKeys = waiting
         batch.basis = signature(of: plan, request: request)
         store.replace(with: batch)
+        if !proposal.placements.isEmpty { outcome = .dayGenerated }
         await planning.reload()
         if batch.isEmpty { notice = DayPlanText.noBlocksHint }
     }
@@ -364,6 +371,7 @@ final class DayPlanner {
     func reject(_ suggestion: PlanSuggestion) async {
         guard var batch = store.batches().first(where: { $0.origin == .rules && $0.suggestions.contains { $0.id == suggestion.id } })
         else { return }
+        AppTelemetry.client.record(.proposalDiscarded)
         batch.suggestions.removeAll { $0.id == suggestion.id }
         if !batch.unscheduled.contains(where: { $0.taskKey == suggestion.taskKey }) {
             batch.unscheduled.append(UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
@@ -377,7 +385,9 @@ final class DayPlanner {
 
     /// "Verwerfen": drops the preview. Nothing was written, so nothing is taken back.
     func discard(day: PlanDay) async {
-        for batch in store.batches() where batch.origin == .rules && batch.days.contains(day) { store.remove(batch.id) }
+        let batches = store.batches().filter { $0.origin == .rules && $0.days.contains(day) }
+        if batches.contains(where: { !$0.suggestions.isEmpty }) { AppTelemetry.client.record(.proposalDiscarded) }
+        for batch in batches { store.remove(batch.id) }
         lastApply = nil
         await planning.reload()
     }

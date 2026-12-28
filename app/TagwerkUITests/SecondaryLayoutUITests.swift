@@ -75,7 +75,28 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
 
     func testPlanningHistory() throws {
         try inspect("planningHistory", title: "Diagnose")
+        verifyPlanningTimestamp()
         XCTAssertTrue(app.staticTexts["Sample · Extended planning"].firstMatch.exists)
+        tapButton("Nächste KI-Planung lokal prüfen")
+        let cancel = app.buttons["Lokale Prüfung abbrechen"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Details › Lokale Prüfung", for: [.textClipped])
+        cancel.tap()
+        XCTAssertTrue(app.buttons["Nächste KI-Planung lokal prüfen"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testPlanningHistoryAtLargeText() throws {
+        try inspect("planningHistory", title: "Diagnose", largeText: true)
+        verifyPlanningTimestamp()
+        try AuditAllowlist.audit(app, screen: "Details › Diagnose › Zeitpunkt", for: [.textClipped])
+    }
+
+    private func verifyPlanningTimestamp() {
+        let timestamp = app.staticTexts["diagnostics.timestamp"].firstMatch
+        scrollTo(timestamp)
+        XCTAssertTrue(timestamp.label.contains("9:30"), "The log must include the complete time")
+        XCTAssertGreaterThanOrEqual(timestamp.frame.minX, app.frame.minX)
+        XCTAssertLessThanOrEqual(timestamp.frame.maxX, app.frame.maxX)
     }
 
     func testLeftovers() throws { try inspect("leftovers", title: "Unerledigtes verschieben") }
@@ -540,6 +561,14 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
     }
     func testChangePassword() throws { try inspect("changePassword", title: "Neues Passwort", largeText: true) }
     func testFinanceIntro() throws { try inspect("financeIntro", title: "Finanzen") }
+    func testFinanceIntroAtLargeText() throws {
+        try inspect("financeIntro", title: "Finanzen", largeText: true)
+        let detail = app.staticTexts["Der iCloud-Abgleich umfasst auch deine Finanzen. Sicherungsdateien enthalten sie nur verschlüsselt."].firstMatch
+        let next = app.staticTexts["Für die KI unsichtbar"].firstMatch
+        guard detail.exists, next.exists else { return XCTFail("Missing finance disclosure or following heading") }
+        XCTAssertLessThanOrEqual(detail.frame.maxY, next.frame.minY)
+    }
+
     func testNoteLock() throws { try inspect("noteLock", title: "Notiz sperren", largeText: true) }
     func testNoteConsent() throws { try inspect("noteConsent", title: "Notiz mit ChatGPT auswerten") }
     func testAssistantNotes() throws { try inspect("assistantNotes", title: "Notizen mit ChatGPT", largeText: true) }

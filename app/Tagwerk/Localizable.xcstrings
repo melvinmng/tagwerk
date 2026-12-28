@@ -5127,6 +5127,36 @@
         }
       }
     },
+    "**Nur auf dein Tippen:** Erst mit „Mit ChatGPT zusammenfassen“ sendet Tagwerk diese Angaben an ChatGPT. Die Vorschläge übernimmst du erst, wenn du sie bestätigst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only when you tap:** Tagwerk sends these details to ChatGPT only when you choose “Summarize with ChatGPT”. Suggestions are applied only after you confirm them."
+          }
+        }
+      }
+    },
+    "**Nur auf dein Tippen:** Erst mit „Ziele planen“ sendet Tagwerk deine Auswahl an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only when you tap:** Tagwerk sends your selection to ChatGPT only when you choose “Plan goals”."
+          }
+        }
+      }
+    },
+    "**Nur auf dein Tippen:** Erst wenn du „Vorschläge holen“ wählst, sendet Tagwerk die Notiz dafür an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only when you tap:** Tagwerk sends the note to ChatGPT for suggestions only when you choose “Get suggestions”."
+          }
+        }
+      }
+    },
     "**Nur auf dein Tippen:** Gesucht wird erst, wenn du „Online suchen“ tippst oder einen Strichcode scannst, nie beim Tippen im Suchfeld.": {
       "localizations": {
         "en": {
@@ -5148,22 +5178,12 @@
         }
       }
     },
-    "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ verlässt nichts das iPhone. Auch ein Link wird erst dann geladen.": {
+    "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ sendet Tagwerk dafür nichts an ChatGPT. Auch ein Link wird erst dann geladen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Only when you tap:** without your tap on “Add ingredients to the shopping list”, “Save as recipe only”, “Get recipe” or “Translate”, nothing leaves the iPhone. A link is loaded only then, too."
-          }
-        }
-      }
-    },
-    "**Nur auf dein Tippen:** Ohne „Mit ChatGPT zusammenfassen“ verlässt nichts das iPhone. Die Vorschläge übernimmst du erst, wenn du sie bestätigst.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only when you tap:** Nothing leaves the iPhone without “Summarize with ChatGPT”. You accept the suggestions only when you confirm them."
+            "value": "**Only when you tap:** without your tap on “Add ingredients to the shopping list”, “Save as recipe only”, “Get recipe” or “Translate”, Tagwerk sends nothing to ChatGPT for this recipe. A link is loaded only then, too."
           }
         }
       }
@@ -5179,16 +5199,6 @@
         }
       }
     },
-    "**Nur auf dein Tippen:** Ohne „Schätzen“ und ohne ein Foto, das du für ein Etikett aufnimmst oder auswählst, verlässt nichts das iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only when you tap:** Without “Estimate” and without a photo you take or choose for a label, nothing leaves the iPhone."
-          }
-        }
-      }
-    },
     "**Nur auf dein Tippen:** Ohne „Schätzen“ verlässt nichts das iPhone.": {
       "extractionState": "stale",
       "localizations": {
@@ -5196,36 +5206,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "**Only when you tap:** Nothing leaves your iPhone without “Estimate”."
-          }
-        }
-      }
-    },
-    "**Nur auf dein Tippen:** Ohne „Sortieren“ verlässt nichts das iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only on your tap:** Without “Sort”, nothing leaves the iPhone."
-          }
-        }
-      }
-    },
-    "**Nur auf dein Tippen:** Ohne „Vorschläge holen“ verlässt keine Notiz das iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only when you tap:** without “Get suggestions”, no note leaves the iPhone."
-          }
-        }
-      }
-    },
-    "**Nur auf dein Tippen:** Ohne „Ziele planen“ verlässt nichts davon das iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only when you tap:** Without “Plan goals”, none of this leaves the iPhone."
           }
         }
       }
@@ -5263,22 +5243,42 @@
         }
       }
     },
-    "**Nur auf dein Tippen:** Ohne „Übersetzen“ verlässt nichts das iPhone.": {
+    "**Nur auf dein Tippen:** Tagwerk sendet die Angaben erst an ChatGPT, wenn du „Schätzen“ wählst oder ein Etikett fotografierst oder auswählst.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Only on your tap:** Without “Translate”, nothing leaves the iPhone."
+            "value": "**Only when you tap:** Tagwerk sends this information to ChatGPT only when you choose “Estimate” or take or select a photo of a label."
           }
         }
       }
     },
-    "**Nur im Gespräch:** Ohne deine Nachricht an den Assistenten verlässt nichts das iPhone. Gelesene Notiztexte gelten nur für das laufende Gespräch und werden nicht im Verlauf gespeichert; die Antworten des Assistenten schon.": {
+    "**Nur auf dein Tippen:** Tagwerk sendet diese Angaben erst an ChatGPT, wenn du „Sortieren“ wählst.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Only in conversation:** without your message to the assistant, nothing leaves the iPhone. Note texts it has read apply only to the running conversation and are not saved in the history; the assistant’s replies are."
+            "value": "**Only when you tap:** Tagwerk sends these details to ChatGPT only when you choose “Sort”."
+          }
+        }
+      }
+    },
+    "**Nur auf dein Tippen:** Tagwerk sendet diese Angaben erst an ChatGPT, wenn du „Übersetzen“ wählst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only when you tap:** Tagwerk sends these details to ChatGPT only when you choose “Translate”."
+          }
+        }
+      }
+    },
+    "**Nur im Gespräch:** Tagwerk sendet Notizen erst auf deine Anfrage an ChatGPT. Der iCloud-Abgleich ist davon unabhängig. Der Verlauf kann Antworten enthalten, die aus deinen Notizen zitieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only in chat:** Tagwerk sends notes to ChatGPT only when you ask. iCloud sync is independent of this permission. Chat history may include replies that quote your notes."
           }
         }
       }
@@ -6350,6 +6350,26 @@
         }
       }
     },
+    "Abgleich ausstehend. Prüfe die iCloud-Anmeldung, die Verbindung und den Speicherplatz.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync pending. Check your iCloud sign-in, connection and available storage."
+          }
+        }
+      }
+    },
+    "Abgleich läuft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncing…"
+          }
+        }
+      }
+    },
     "Abhaken": {
       "localizations": {
         "en": {
@@ -6832,6 +6852,16 @@
         }
       }
     },
+    "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Tagwerk to read your iCloud data."
+          }
+        }
+      }
+    },
     "Aktualisiert": {
       "localizations": {
         "en": {
@@ -7133,12 +7163,12 @@
         }
       }
     },
-    "Alle Felder sind freiwillig. Die Reflexion liegt nur auf diesem iPhone.": {
+    "Alle Felder sind freiwillig. Wenn der iCloud-Abgleich aktiv ist, wird auch deine Reflexion synchronisiert.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All fields are optional. The reflection stays on this iPhone only."
+            "value": "All fields are optional. If iCloud sync is on, it includes your reflection."
           }
         }
       }
@@ -7251,6 +7281,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All projects (%@)"
+          }
+        }
+      }
+    },
+    "Alle Repos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All repositories"
           }
         }
       }
@@ -8941,6 +8981,36 @@
         }
       }
     },
+    "App-Sperre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App blocking"
+          }
+        }
+      }
+    },
+    "App-Sperre aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App blocking is on"
+          }
+        }
+      }
+    },
+    "App-Sperre wird vorbereitet …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setting up app blocking…"
+          }
+        }
+      }
+    },
     "App-Sprache": {
       "localizations": {
         "en": {
@@ -8967,6 +9037,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple Health"
+          }
+        }
+      }
+    },
+    "Apps freigegeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps are available"
+          }
+        }
+      }
+    },
+    "Apps während des Fokus sperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block apps during focus"
           }
         }
       }
@@ -9192,6 +9282,16 @@
         }
       }
     },
+    "Artikel, Mengen und Kategorien": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items, quantities and categories"
+          }
+        }
+      }
+    },
     "Artikel, einer pro Zeile": {
       "localizations": {
         "en": {
@@ -9392,12 +9492,32 @@
         }
       }
     },
+    "Auf deine Anfrage kann der Assistent Notizen suchen, lesen und bearbeiten. Jede Änderung bestätigst du einzeln. Antworten im Verlauf können Notizen zitieren. Tagwerk sendet Tagebuch mit Gott, Bible Study und Dream Log nie an ChatGPT. Das gilt auch bei aktivem iCloud-Abgleich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you ask, the assistant can search, read and edit notes. You confirm each change. Replies in the chat history can quote notes. Tagwerk never sends Journal, Bible Study or Dream Log to ChatGPT, even when iCloud sync is on."
+          }
+        }
+      }
+    },
     "Auf dem Foto war keine Nährwerttabelle zu erkennen. Versuch es mit einem schärferen Foto oder trag die Werte selbst ein.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "No nutrition table was recognized in the photo. Try a sharper photo or enter the values yourself."
+          }
+        }
+      }
+    },
+    "Auf dem Gerät und optional in iCloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your device and optionally in iCloud"
           }
         }
       }
@@ -9710,6 +9830,16 @@
         }
       }
     },
+    "Aufgaben und verknüpfte Issues": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks and linked issues"
+          }
+        }
+      }
+    },
     "Aufgaben werden geladen …": {
       "localizations": {
         "en": {
@@ -9777,6 +9907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tasks completed before the weekly review existed have no date and are missing from the weeks."
+          }
+        }
+      }
+    },
+    "Aufgabendetails mit Notizen und Links": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task details including notes and links"
           }
         }
       }
@@ -10114,6 +10254,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selected"
+          }
+        }
+      }
+    },
+    "Ausgewählte Aufgabe mit Beschreibung und Issue-Diskussion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected task with description and issue discussion"
+          }
+        }
+      }
+    },
+    "Ausgewählte Daten zur Zielplanung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected data for goal planning"
           }
         }
       }
@@ -10749,12 +10909,12 @@
         }
       }
     },
-    "Bei GitHub zählen alle Issues des Projekts, nicht nur die dir zugewiesenen.": {
+    "Bei GitHub zählen alle Issues des Projekts, auch die anderer Personen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For GitHub, all issues of the project count, not only those assigned to you."
+            "value": "GitHub totals include all issues in the project, including other people’s issues."
           }
         }
       }
@@ -10799,6 +10959,16 @@
         }
       }
     },
+    "Bei aktiviertem iCloud-Abgleich werden auch Finanzen synchronisiert. Die KI-Funktionen, Widgets und die Suche sehen sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With iCloud sync on, financial data also syncs. AI features, widgets and search cannot access it."
+          }
+        }
+      }
+    },
     "Bei der Übergabe verlässt der Vorgang deine Aufgaben.": {
       "localizations": {
         "en": {
@@ -10825,6 +10995,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For duplicate events, Tagwerk asks if you want to merge them. Choose “Always” to save your decision here."
+          }
+        }
+      }
+    },
+    "Bei eigener Übernahme bleibt das Issue in deinen Aufgaben. Bei Übergabe an eine andere Person verschwindet es aus deiner Liste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issues you take on stay in your tasks. Assigning an issue to someone else removes it from your list."
           }
         }
       }
@@ -10900,12 +11080,12 @@
         }
       }
     },
-    "Beides bleibt auf deinem iPhone und geht nie an ChatGPT.": {
+    "Beides ist freiwillig. Alle Funktionen bleiben verfügbar. Du kannst jede Freigabe unter Einstellungen › Datenschutz › Tagwerk verbessern jederzeit widerrufen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Both stay on your iPhone and never go to ChatGPT."
+            "value": "Both options are voluntary. All features remain available. Withdraw either permission at any time under Settings › Privacy › Improve Tagwerk."
           }
         }
       }
@@ -10947,16 +11127,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can also switch the language right at the field when dictating and in the shopping list. ChatGPT translates recipes into the chosen language; items on the shopping list are created in the language of the shopping list."
-          }
-        }
-      }
-    },
-    "Beim Planen geht je Aufgabe auch eine erwartete Dauer in Minuten mit, abgeleitet aus deinen bisherigen Messungen. Die Messungen selbst und die Labels bleiben auf dem iPhone. Abschalten kannst du das unter Einstellungen › Fokus-Timer.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When planning, an expected duration in minutes is also sent for each task, derived from your earlier measurements. The measurements themselves and the labels stay on your iPhone. You can turn this off under Settings › Focus timer."
           }
         }
       }
@@ -11452,6 +11622,36 @@
         }
       }
     },
+    "Bildschirmzeit hat den Zugriff nicht freigegeben. Du kannst den Timer ohne App-Sperre nutzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Time access wasn’t granted. You can use the timer without blocking apps."
+          }
+        }
+      }
+    },
+    "Bildschirmzeit, App-Sperre, Ausnahmen, Erlaubte Apps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Time, app blocking, exceptions, allowed apps"
+          }
+        }
+      }
+    },
+    "Bildschirmzeit-Zugriff wird geprüft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking Screen Time access…"
+          }
+        }
+      }
+    },
     "Bin ich abends entspannter, wenn ich nach der Vorlesung 30 Minuten frei lasse?": {
       "localizations": {
         "en": {
@@ -11808,26 +12008,6 @@
         }
       }
     },
-    "Bleibt auf deinem iPhone und geht nie an ChatGPT.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stays on your iPhone and never goes to ChatGPT."
-          }
-        }
-      }
-    },
-    "Bleibt auf dem iPhone: Gesperrte Notizen gehen nicht an ChatGPT. Entsperrt kann der Assistent sie lesen und ändern, bis du Tagwerk verlässt.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stays on the iPhone: locked notes do not go to ChatGPT. Unlocked, the assistant can read and edit them until you leave Tagwerk."
-          }
-        }
-      }
-    },
     "Bleibt auf dem iPhone: Gesperrte Notizen gehen nie an ChatGPT, auch nicht entsperrt.": {
       "extractionState": "stale",
       "localizations": {
@@ -11835,26 +12015,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stays on the iPhone: locked notes never go to ChatGPT, not even when unlocked."
-          }
-        }
-      }
-    },
-    "Bleibt auf diesem iPhone": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stays on this iPhone"
-          }
-        }
-      }
-    },
-    "Bleibt auf diesem iPhone, geht nie an ChatGPT.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stays on this iPhone and never goes to ChatGPT."
           }
         }
       }
@@ -12168,6 +12328,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In-app challenges"
+          }
+        }
+      }
+    },
+    "Chat-Freigaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat permissions"
           }
         }
       }
@@ -12581,12 +12751,12 @@
         }
       }
     },
-    "Darauf habe ich keinen Zugriff. %@ bleiben auf deinem iPhone und werden nie an ChatGPT gesendet.": {
+    "Darauf habe ich keinen Zugriff. Tagwerk sendet %@ nie an ChatGPT.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I don’t have access to that. %@ stay on your iPhone and are never sent to ChatGPT."
+            "value": "I don’t have access to that. Tagwerk never sends %@ to ChatGPT."
           }
         }
       }
@@ -12761,6 +12931,16 @@
         }
       }
     },
+    "Das Issue bleibt unzugewiesen und erscheint in den Aufgaben der ausgewählten Projekte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The issue stays unassigned and appears in tasks for the selected projects."
+          }
+        }
+      }
+    },
     "Das Issue erscheint nur auf GitHub.": {
       "localizations": {
         "en": {
@@ -12827,16 +13007,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The issue will be assigned to %@."
-          }
-        }
-      }
-    },
-    "Das Issue wird niemandem zugewiesen und erscheint danach nicht in deinen Aufgaben.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The issue will not be assigned to anyone and will not appear in your tasks."
           }
         }
       }
@@ -13211,6 +13381,16 @@
         }
       }
     },
+    "Datenschutz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        }
+      }
+    },
     "Datenschutz, Daten, ChatGPT, Privatsphäre": {
       "localizations": {
         "en": {
@@ -13227,6 +13407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Privacy Policy"
+          }
+        }
+      }
+    },
+    "Datenschutzerklärung, Einwilligung, Datenfreigabe, Privatsphäre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy policy, Consent, Data sharing, Privacy"
           }
         }
       }
@@ -13382,6 +13572,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duration: %lld min"
+          }
+        }
+      }
+    },
+    "Dauerhafte Freigaben erteilst du im Chat. Gerätesperren und weitere Einwilligungen gelten weiterhin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant ongoing access in chat. Device locks and other consent requirements still apply."
           }
         }
       }
@@ -13601,6 +13801,16 @@
         }
       }
     },
+    "Deine Antworten sind freiwillig. Tagwerk speichert sie beim Verlassen und synchronisiert sie, wenn der iCloud-Abgleich aktiv ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your answers are optional. Tagwerk saves them when you leave and syncs them if iCloud sync is on."
+          }
+        }
+      }
+    },
     "Deine Einträge zu Essen, Trinken und Training sind in diesem Chat nicht verfügbar. Änderungen bestätigst du vor der Übernahme.": {
       "localizations": {
         "en": {
@@ -13701,6 +13911,16 @@
         }
       }
     },
+    "Der Apple Account hat gewechselt. Melde dich mit dem bisherigen Account an, um fortzufahren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Apple Account has changed. Sign in with the previous account to continue."
+          }
+        }
+      }
+    },
     "Der Artikel ist nicht mehr auf der Liste.": {
       "localizations": {
         "en": {
@@ -13717,16 +13937,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The item will also be removed from Apple Reminders."
-          }
-        }
-      }
-    },
-    "Der Assistent findet Notizen über seine Suche (Titel und ein kurzer Ausschnitt), liest bei Bedarf die ganze Notiz und kann Notizen ändern, anlegen und löschen; jede Änderung bestätigst du einzeln. Gelesene Notiztexte werden nicht im Verlauf gespeichert, die Antworten des Assistenten schon. Tagebuch mit Gott, Bible Study und Dream Log bleiben immer auf dem iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The assistant finds notes through its search (title and a short excerpt), reads the whole note when needed and can change, create and delete notes; you confirm every change individually. Note texts it has read are not saved in the history, the assistant's replies are. Journal, Bible Study and Dream Log always stay on the iPhone."
           }
         }
       }
@@ -14067,6 +14277,16 @@
         }
       }
     },
+    "Der Stand hat sich geändert. Tagwerk versucht es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data has changed. Tagwerk will try again."
+          }
+        }
+      }
+    },
     "Der Status gilt je Project, unabhängig von „Ändern in“.": {
       "extractionState": "stale",
       "localizations": {
@@ -14349,12 +14569,42 @@
         }
       }
     },
+    "Der bisherige Stand fehlt in iCloud. Der Abgleich wurde zum Schutz deiner Daten angehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The previous copy is missing from iCloud. Sync has stopped to protect your data."
+          }
+        }
+      }
+    },
     "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The chosen folder is no longer available. Choose it again."
+          }
+        }
+      }
+    },
+    "Der iCloud-Abgleich umfasst auch Freunde, Verlauf und Notizen. Die KI-Funktionen sehen sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud sync includes friends, history and notes. AI features cannot access them."
+          }
+        }
+      }
+    },
+    "Der iCloud-Abgleich umfasst auch deine Finanzen. Sicherungsdateien enthalten sie nur verschlüsselt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud sync includes your finances. Backup files only include them when encrypted."
           }
         }
       }
@@ -14625,6 +14875,26 @@
         }
       }
     },
+    "Die App-Sperre ist hier nicht verfügbar. Der Fokus-Timer funktioniert weiterhin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App blocking is unavailable here. The focus timer still works."
+          }
+        }
+      }
+    },
+    "Die App-Sperre konnte auf diesem Gerät nicht gespeichert werden. Sie wurde ausgeschaltet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App blocking settings couldn’t be saved on this device. App blocking has been turned off."
+          }
+        }
+      }
+    },
     "Die Arbeitszeit änderst du im Vorschlag selbst.": {
       "localizations": {
         "en": {
@@ -14755,6 +15025,26 @@
         }
       }
     },
+    "Die Ausnahmen sind abgelaufen. Schalte die App-Sperre erneut ein und wähle deine Apps neu aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your exceptions expired. Turn on app blocking again and select your apps."
+          }
+        }
+      }
+    },
+    "Die Auswahl ersetzt die jeweils andere Fassung aller widersprüchlichen Einträge. Unabhängige Änderungen bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your choice replaces the other version of all conflicting entries. Independent changes are kept."
+          }
+        }
+      }
+    },
     "Die Auswahl ist nicht mehr aktuell. Suche die Person erneut.": {
       "localizations": {
         "en": {
@@ -14815,12 +15105,12 @@
         }
       }
     },
-    "Die Daten liegen nur in Tagwerk. In der Sicherung stehen sie nur verschlüsselt.": {
+    "Die Daten konnten nicht vollständig gelesen werden. Der Abgleich wurde angehalten.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The data live only in Tagwerk. A backup holds them only encrypted."
+            "value": "Some data could not be read. Sync has stopped."
           }
         }
       }
@@ -15088,6 +15378,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The categories come from ChatGPT and can be changed later in the list."
+          }
+        }
+      }
+    },
+    "Die Kennung wechselt im Hintergrund, beim Neustart, nach 15 Minuten Pause, spätestens nach einer Stunde, nach 120 Ereignissen und bei Änderungen der Freigaben. Keine Namen, Gerätekennungen, Inhalte oder Daten aus Gesundheit, Religion und Finanzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ID changes on backgrounding, restart, after 15 minutes of inactivity, at most an hour or 120 events, and when permissions change. No names, device IDs, content or events from health, religion or finance."
           }
         }
       }
@@ -15740,6 +16040,16 @@
         }
       }
     },
+    "Die Warteschlange verfällt nach spätestens 7 Tagen. Ist die App inaktiv, entfernt sie abgelaufene Einträge beim nächsten Start vor dem Versand. Auf dem Server bleiben Ereignisse höchstens 30 Tage, Tageswerte bis zu 90 Tage und Monatswerte bis zu 24 Monate.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued data expires within 7 days. If the app is inactive, it removes expired entries the next time it runs, before sending. The server keeps events for up to 30 days, daily totals for up to 90 days and monthly totals for up to 24 months."
+          }
+        }
+      }
+    },
     "Die Wecklautstärke regelt iOS.": {
       "localizations": {
         "en": {
@@ -16152,6 +16462,16 @@
         }
       }
     },
+    "Diese Daten mit ChatGPT teilen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share this data with ChatGPT?"
+          }
+        }
+      }
+    },
     "Diese Gewohnheit gibt es nicht mehr.": {
       "localizations": {
         "en": {
@@ -16344,6 +16664,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This saved calculation could not be loaded. A new form is open."
+          }
+        }
+      }
+    },
+    "Diese Übersicht ist schreibgeschützt. Tagwerk sendet sie nicht an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This summary is read-only. Tagwerk does not send it to ChatGPT."
           }
         }
       }
@@ -17354,6 +17684,16 @@
         }
       }
     },
+    "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen. In kleinen Testgruppen können einzelne Handlungen erkennbar sein. Deshalb bleiben Auswertungen dort gesperrt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdrawal clears pending data and stops further uploads. We cannot reliably identify your past submissions. Individual actions may be recognisable in small test groups, so reports stay disabled for those groups."
+          }
+        }
+      }
+    },
     "Ein Zeitpunkt mit weniger Folgen": {
       "localizations": {
         "en": {
@@ -17785,6 +18125,16 @@
         }
       }
     },
+    "Einmal erlauben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow once"
+          }
+        }
+      }
+    },
     "Einmalig": {
       "localizations": {
         "en": {
@@ -18051,6 +18401,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entries in the export"
+          }
+        }
+      }
+    },
+    "Einträge wurden auf beiden Geräten unterschiedlich geändert. Der Abgleich wartet auf deine Entscheidung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entries were edited differently on both devices. Sync is waiting for your decision."
           }
         }
       }
@@ -18346,6 +18706,16 @@
         }
       }
     },
+    "Entferne Zugangsdaten aus deiner Nachricht. Sie wurde nicht gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove credentials from your message. It was not sent."
+          }
+        }
+      }
+    },
     "Entferne die Zeichen am Ende.": {
       "localizations": {
         "en": {
@@ -18506,12 +18876,12 @@
         }
       }
     },
-    "Entsperrt: Der Assistent kann diese Notiz lesen und ändern, bis du Tagwerk verlässt.": {
+    "Entsperrt. Zum Lesen im Chat ist eine erneute Bestätigung erforderlich.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unlocked: the assistant can read and edit this note until you leave Tagwerk."
+            "value": "Unlocked. Reading this note in chat requires confirmation again."
           }
         }
       }
@@ -18602,6 +18972,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logged"
+          }
+        }
+      }
+    },
+    "Erfasste Nährwerte und Trinkmenge am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logged nutrients and water on %@"
           }
         }
       }
@@ -18934,6 +19314,16 @@
         }
       }
     },
+    "Erlaubte Apps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed apps"
+          }
+        }
+      }
+    },
     "Erledigt": {
       "localizations": {
         "en": {
@@ -19154,6 +19544,16 @@
         }
       }
     },
+    "Ernährung und Trinkmenge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutrition and water"
+          }
+        }
+      }
+    },
     "Ernährung, Kalorien, Wasser, Schritte, Gewicht, Health, Ziele, Lebensmittel": {
       "localizations": {
         "en": {
@@ -19170,6 +19570,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nutrition goals"
+          }
+        }
+      }
+    },
+    "Ernährungsziele und Trinkziel am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutrition and water goals on %@"
           }
         }
       }
@@ -19960,6 +20370,16 @@
         }
       }
     },
+    "Filter zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset filters"
+          }
+        }
+      }
+    },
     "Filter · %@": {
       "localizations": {
         "en": {
@@ -20006,16 +20426,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finance (encrypted)"
-          }
-        }
-      }
-    },
-    "Finanzen bleiben auf diesem iPhone. Die KI-Funktionen, Widgets und die Suche sehen sie nicht.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finance stays on this iPhone. The AI features, widgets and search do not see it."
           }
         }
       }
@@ -20299,6 +20709,16 @@
         }
       }
     },
+    "Fokus läuft ohne App-Sperre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus is running without app blocking"
+          }
+        }
+      }
+    },
     "Fokus pausieren": {
       "localizations": {
         "en": {
@@ -20456,6 +20876,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Focus time over"
+          }
+        }
+      }
+    },
+    "Fokuszeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus time"
           }
         }
       }
@@ -20819,22 +21249,22 @@
         }
       }
     },
+    "Freigabe nicht gespeichert. Bitte versuche es später erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permission could not be saved. Please try again later."
+          }
+        }
+      }
+    },
     "Freigaben": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Permissions"
-          }
-        }
-      }
-    },
-    "Freiwillig. Beim Verlassen speichert Tagwerk deine Antworten nur auf diesem iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Answers are optional. When you leave this step, Tagwerk saves them only on this iPhone."
           }
         }
       }
@@ -20945,16 +21375,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Friends, Get in touch, Morning"
-          }
-        }
-      }
-    },
-    "Freunde, Verlauf und Notizen bleiben auf diesem iPhone und in deiner Sicherung. Die KI-Funktionen sehen sie nicht.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Friends, history and notes stay on this iPhone and in your backup. The AI features do not see them."
           }
         }
       }
@@ -21415,6 +21835,16 @@
         }
       }
     },
+    "Für Titel, Suchtreffer und Texte ist zusätzlich „Notizen mit ChatGPT“ nötig. Anhänge, gelöschte Notizen, Tagebuch mit Gott, Bible Study und Dream Log werden nicht geteilt. Öffne geschützte Notizen zuerst in Notizen. Jeder Abruf erfordert eine neue Geräteprüfung. Ab diesem Abruf wird das Gespräch nicht weiter gespeichert. Sonst können Antworten im Verlauf Inhalte zitieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titles, search results and note text also require Notes with ChatGPT. Attachments, deleted notes, Journal with God, Bible Study and Dream Log are excluded. Unlock protected notes in Notes first. Each read requires a fresh device check. The conversation is no longer saved from that point on. Otherwise, replies in your history may quote content."
+          }
+        }
+      }
+    },
     "Für Vorschläge sendet Tagwerk den Text der jeweiligen Brain-Dump-Notiz sowie deine offenen Aufgaben und Termine der nächsten 7 Tage (Titel, Fälligkeit, Zeit) an ChatGPT (OpenAI), und nur, wenn du bei der Notiz auf „Vorschläge holen“ tippst. Dankbarkeit, Dream Log, Gewohnheiten, Wochenreflexion, Daten aus Health und frühere Notizen werden nie gesendet.": {
       "localizations": {
         "en": {
@@ -21492,6 +21922,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All open tasks already have a demand rating."
+          }
+        }
+      }
+    },
+    "Für deine Frage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For your question"
           }
         }
       }
@@ -21751,6 +22191,16 @@
         }
       }
     },
+    "Für einen Lauf werden Zeitpunkt, Modell, Dauer und Zähler nur hier angezeigt. Die Prüfung endet beim Wechsel in den Hintergrund. Ältere Einträge kannst du mit „Leeren“ löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time, model, duration and counts for one run are shown only here. Inspection ends when the app goes into the background. Use Clear to remove older entries."
+          }
+        }
+      }
+    },
     "Für heute eingeplant": {
       "localizations": {
         "en": {
@@ -21777,6 +22227,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Today’s first possible time has passed. The comparison can start tomorrow at the earliest."
+          }
+        }
+      }
+    },
+    "Für jeden ChatGPT-Zugriff auf eine gesperrte Notiz musst du sie öffnen und dich erneut authentifizieren. Private Ordner bleiben ausgeschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For each ChatGPT request to read a locked note, you need to open the note and authenticate again. Private folders are always excluded."
           }
         }
       }
@@ -22452,6 +22912,16 @@
         }
       }
     },
+    "Gerätewechsel, Neuinstallation, Abgleich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New device, reinstall, sync"
+          }
+        }
+      }
+    },
     "Gesamt": {
       "localizations": {
         "en": {
@@ -22748,6 +23218,16 @@
         }
       }
     },
+    "Gespeicherte Lebensmittel und ihre Nährwerte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved foods and their nutrition facts"
+          }
+        }
+      }
+    },
     "Gesperrt": {
       "localizations": {
         "en": {
@@ -22758,22 +23238,12 @@
         }
       }
     },
-    "Gesperrt sieht der Assistent die Notiz nicht. Entsperrt kann er sie lesen und ändern, bis du Tagwerk verlässt.": {
+    "Gesperrt. Um diese Notiz im Chat zu teilen, entsperre sie und bestätige den Zugriff.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The assistant does not see the note while it is locked. Unlocked, it can read and edit it until you leave Tagwerk."
-          }
-        }
-      }
-    },
-    "Gesperrt: Diese Notiz geht nicht an ChatGPT. Entsperre sie, wenn der Assistent sie lesen soll.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Locked: this note does not go to ChatGPT. Unlock it if the assistant should read it."
+            "value": "Locked. Unlock this note and confirm access to share it in chat."
           }
         }
       }
@@ -22795,6 +23265,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Locked notes"
+          }
+        }
+      }
+    },
+    "Gesperrte Notizen für diese Chat-Anfrage lesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read locked notes for this chat request."
           }
         }
       }
@@ -22875,6 +23355,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing is searched unless you tap “Search”."
+          }
+        }
+      }
+    },
+    "Gesundheitsdaten, Chats, Wecker und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health data, chats, alarms and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access."
           }
         }
       }
@@ -23603,6 +24093,16 @@
         }
       }
     },
+    "GitHub hat die Zuweisung nicht zurückgenommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub didn’t undo the assignment."
+          }
+        }
+      }
+    },
     "GitHub ist gerade nicht erreichbar.": {
       "localizations": {
         "en": {
@@ -23784,12 +24284,32 @@
         }
       }
     },
+    "GitHub-Posteingang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub Inbox"
+          }
+        }
+      }
+    },
     "GitHub-Projekt": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "GitHub project"
+          }
+        }
+      }
+    },
+    "GitHub-Repositories": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub repositories"
           }
         }
       }
@@ -24461,16 +24981,6 @@
         }
       }
     },
-    "Hier kannst du Aufgaben aus GitHub-Projekten oder Jira Cloud verbinden. Den zweiten Dienst kannst du später in den Einstellungen hinzufügen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect tasks from GitHub projects or Jira Cloud here. You can add the other service in Settings later."
-          }
-        }
-      }
-    },
     "Hier siehst du deine Morgennotizen und wofür du dankbar bist.": {
       "localizations": {
         "en": {
@@ -24481,22 +24991,22 @@
         }
       }
     },
+    "Hier siehst du je Freigabe die letzte bestätigte Sendung für bis zu 15 Minuten. Beim Wechsel in den Hintergrund wird die Anzeige geleert. Apples Absturzdiagnose und TestFlight sind separat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can see the latest acknowledged submission for each permission for up to 15 minutes. Backgrounding the app clears this view. Apple crash diagnostics and TestFlight are separate."
+          }
+        }
+      }
+    },
     "Hier steht, was Tagwerk in Health schreiben darf. „Nicht erlaubt“ ändert nur die Health-App, unter Profil › Apps › Tagwerk; solange es fehlt, bleibt der Eintrag in Tagwerk und wird nicht nach Health übertragen. Ob das Lesen erlaubt ist, zeigt iOS nicht an.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "This shows what Tagwerk may write to Health. A refusal can only be changed in the Health app under Profile › Apps › Tagwerk; until then the entry stays in Tagwerk and is not transferred to Health. iOS does not show whether reading is allowed."
-          }
-        }
-      }
-    },
-    "Hier wird nur gelesen. Nichts davon verlässt dein iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Read-only here. None of this leaves your iPhone."
           }
         }
       }
@@ -24882,6 +25392,16 @@
         }
       }
     },
+    "Im Chat wählst du pro Bereich, ob du Daten ablehnst, einmal oder immer teilst. Das gilt auch für lokale Tageswerte, Ziele, Gewohnheiten, Routinen und Fokuszeiten. Unter Einstellungen › KI › Chat-Freigaben kannst du die Erlaubnis widerrufen. Tagwerk sendet diese Daten nur für deine Anfragen. Bereits übermittelte Daten lassen sich nicht zurückholen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In chat, you can decline, allow once or always allow sharing for each category. This includes local daily totals, goals, habits, routines and focus time. Revoke permissions in Settings › AI › Chat permissions. Tagwerk sends this data only for your requests. Revoking access cannot recall previous transfers."
+          }
+        }
+      }
+    },
     "Im Kalender ändert sich nichts.": {
       "localizations": {
         "en": {
@@ -25104,6 +25624,16 @@
         }
       }
     },
+    "Immer erlauben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always allow"
+          }
+        }
+      }
+    },
     "Import": {
       "localizations": {
         "en": {
@@ -25144,22 +25674,22 @@
         }
       }
     },
-    "Importiert werden die Seiten, die in Notion zu „Bible Studies“ gehören, je Bibelbuch eine Notiz. Sitzungen lassen sich daraus nicht ableiten. Der Text bleibt auf deinem iPhone.": {
+    "Importiert werden die Seiten, die in Notion zu „Bible Studies“ gehören, je Bibelbuch eine Notiz. Sitzungen lassen sich daraus nicht ableiten. Der Text wird nicht an ChatGPT gesendet.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pages that belong to “Bible Studies” in Notion are imported, one note per book of the Bible. Sessions can’t be derived from them. The text stays on your iPhone."
+            "value": "Pages that belong to “Bible Studies” in Notion are imported, one note per book of the Bible. Sessions can’t be derived from them. The text is not sent to ChatGPT."
           }
         }
       }
     },
-    "Importiert werden die Seiten, die in Notion zu „Tagebuch mit Gott“ gehören. Der Text bleibt auf deinem iPhone.": {
+    "Importiert werden die Seiten, die in Notion zu „Tagebuch mit Gott“ gehören. Der Text wird nicht an ChatGPT gesendet.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pages that belong to “Tagebuch mit Gott” in Notion are imported. The text stays on your iPhone."
+            "value": "Pages that belong to “Tagebuch mit Gott” in Notion are imported. The text is not sent to ChatGPT."
           }
         }
       }
@@ -25649,6 +26179,16 @@
         }
       }
     },
+    "In der Warteschlange: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued: %lld"
+          }
+        }
+      }
+    },
     "In der Woche vor dem Geburtstag steht die Person oben in ihrem Abschnitt. Gespeichert werden nur Monat und Tag.": {
       "localizations": {
         "en": {
@@ -25705,6 +26245,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The assistant cannot create a note in this folder."
+          }
+        }
+      }
+    },
+    "In dieser Version sind Erfassung und Versand ausgeschaltet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collection and delivery are turned off in this version."
           }
         }
       }
@@ -25957,6 +26507,16 @@
         }
       }
     },
+    "Issue abgeben?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand over issue?"
+          }
+        }
+      }
+    },
     "Issue anlegen": {
       "localizations": {
         "en": {
@@ -26148,6 +26708,16 @@
         }
       }
     },
+    "Jetzt abgleichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync now"
+          }
+        }
+      }
+    },
     "Jetzt auf GitHub senden": {
       "localizations": {
         "en": {
@@ -26234,6 +26804,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jira"
+          }
+        }
+      }
+    },
+    "Jira Cloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira Cloud"
           }
         }
       }
@@ -26705,6 +27285,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calendar name"
+          }
+        }
+      }
+    },
+    "Kalendernamen und Schreibrechte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar names and write access"
           }
         }
       }
@@ -27986,6 +28576,16 @@
         }
       }
     },
+    "Keine eigenen oder unzugewiesenen Issues in offenen Projekten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No personal or unassigned issues in open projects"
+          }
+        }
+      }
+    },
     "Keine früheren Experimente": {
       "localizations": {
         "en": {
@@ -28096,6 +28696,16 @@
         }
       }
     },
+    "Keine unzugewiesenen Issues": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unassigned issues"
+          }
+        }
+      }
+    },
     "Keine weiteren Fälligkeiten.": {
       "localizations": {
         "en": {
@@ -28138,16 +28748,6 @@
     },
     "Keine zugewiesenen Issues in offenen Projects": {
       "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No assigned issues in open projects"
-          }
-        }
-      }
-    },
-    "Keine zugewiesenen Issues in offenen Projekten": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -28349,6 +28949,16 @@
         }
       }
     },
+    "Kommentare zum Vorgang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue comments"
+          }
+        }
+      }
+    },
     "Kommt immer": {
       "localizations": {
         "en": {
@@ -28375,6 +28985,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conflict"
+          }
+        }
+      }
+    },
+    "Konflikte lösen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolve conflicts"
           }
         }
       }
@@ -29387,6 +30007,16 @@
         }
       }
     },
+    "Letzte Sendung anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show last submission"
+          }
+        }
+      }
+    },
     "Letzte Sicherung": {
       "extractionState": "stale",
       "localizations": {
@@ -29404,6 +30034,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit latest entry"
+          }
+        }
+      }
+    },
+    "Letzter Abgleich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last sync"
           }
         }
       }
@@ -29505,16 +30145,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Read the note with read_note first, before you revise it."
-          }
-        }
-      }
-    },
-    "Liest einen entpackten Notion-Export. Nichts davon verlässt dein iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reads an unpacked Notion export. None of it leaves your iPhone."
           }
         }
       }
@@ -29765,6 +30395,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Local tasks"
+          }
+        }
+      }
+    },
+    "Lokale Gewichtseinträge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local weight entries"
+          }
+        }
+      }
+    },
+    "Lokale Prüfung abbrechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel local inspection"
           }
         }
       }
@@ -30066,6 +30716,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manual · %@"
+          }
+        }
+      }
+    },
+    "Manuelle Gewohnheiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual habits"
           }
         }
       }
@@ -31196,6 +31856,16 @@
         }
       }
     },
+    "Mit deiner Bildschirmzeit-Freigabe sperrt Tagwerk während der Arbeitsphasen alle sperrbaren Apps außer deinen Ausnahmen. In Pausen und nach dem Ende sind sie wieder frei. Die Auswahl bleibt auf diesem Gerät und wird beim Ausschalten gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With your Screen Time permission, Tagwerk blocks all supported apps except those you allow during work periods. They’re available during breaks and when you finish. Your selection stays on this device and is deleted when you turn this off."
+          }
+        }
+      }
+    },
     "Mit dem Repository verknüpft": {
       "localizations": {
         "en": {
@@ -31733,6 +32403,16 @@
         }
       }
     },
+    "Mögliche Zugangsdaten erkannt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Possible credentials detected"
+          }
+        }
+      }
+    },
     "Nach": {
       "localizations": {
         "en": {
@@ -31950,6 +32630,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Follow-up was %@"
+          }
+        }
+      }
+    },
+    "Nachfragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask each time"
           }
         }
       }
@@ -32979,6 +33669,16 @@
         }
       }
     },
+    "Nimmt die Zuweisung auf GitHub zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undoes the assignment on GitHub"
+          }
+        }
+      }
+    },
     "Nimmt die beste geladene Stimme des iPhones": {
       "localizations": {
         "en": {
@@ -33276,6 +33976,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No automatic backup yet"
+          }
+        }
+      }
+    },
+    "Noch keine bestätigte Sendung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No acknowledged submission yet."
           }
         }
       }
@@ -33603,16 +34313,6 @@
         }
       }
     },
-    "Notizen gehen nur mit dem Schalter „Notizen mit ChatGPT“ an den Assistenten: Titel und Ausschnitte der Treffer seiner Suche, bei Bedarf der ganze Text einer Notiz und, im Notiz-Chat, Änderungen daran. Mit dem Text einer Notiz gehen die Namen ihrer Anhänge mit; die Anhänge selbst und gelöschte Notizen gehen nie an ChatGPT. Gesperrte Notizen sieht der Assistent nur, solange du sie entsperrt hast, bis du Tagwerk verlässt. Ist der Schalter aus, erfährt der Assistent nur, wie viele Notizen zu einer Suche passen. Was der Assistent aus Notizen liest, gilt nur für das laufende Gespräch und geht beim Beenden der App, beim Wechsel des Chats und beim Löschen des Verlaufs verloren. Antworten des Assistenten und deine Nachrichten bleiben im Verlauf und können Notizinhalt zitieren. Tagebuch mit Gott, Bible Study und Dream Log verlassen das iPhone nie, auch nicht entsperrt.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notes go to the assistant only with the switch “Notes with ChatGPT”: title and excerpt of the hits of its search, the whole text of a note when needed and, in the notes chat, changes to it. The names of a note’s attachments go with its text; the attachments themselves and deleted notes never go to ChatGPT. The assistant sees locked notes only while you have them unlocked, until you leave Tagwerk. With the switch off, the assistant only learns how many notes match a search. What the assistant reads from notes applies only to the current conversation and is lost when the app is quit, when you switch chats and when you clear the history. The assistant's replies and your messages stay in the history and can quote note content. Journal, Bible Study and Dream Log never leave the iPhone, not even when unlocked."
-          }
-        }
-      }
-    },
     "Notizen gehen nur mit dem Schalter „Notizen mit ChatGPT“ an den Assistenten: Titel und Ausschnitte der Treffer seiner Suche, bei Bedarf der ganze Text einer Notiz und, im Notiz-Chat, Änderungen daran. Mit dem Text einer Notiz gehen die Namen ihrer Anhänge mit; die Anhänge selbst und gelöschte Notizen gehen nie an ChatGPT. Ist der Schalter aus, erfährt der Assistent nur, wie viele Notizen zu einer Suche passen. Was der Assistent aus Notizen liest, gilt nur für das laufende Gespräch und geht beim Beenden der App, beim Wechsel des Chats und beim Löschen des Verlaufs verloren. Antworten des Assistenten und deine Nachrichten bleiben im Verlauf und können Notizinhalt zitieren. Tagebuch mit Gott, Bible Study und Dream Log verlassen das iPhone nie.": {
       "extractionState": "stale",
       "localizations": {
@@ -33743,6 +34443,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notes: “%@”"
+          }
+        }
+      }
+    },
+    "Notiztitel und Ordner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note titles and folders"
           }
         }
       }
@@ -34004,6 +34714,16 @@
         }
       }
     },
+    "Nur feste Fehlergruppen und grobe Laufzeiten, um Fehler ohne Absturz zu beheben. Keine Fehlermeldungen oder Protokolle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only predefined error groups and approximate durations to help fix nonfatal errors. No error messages or logs."
+          }
+        }
+      }
+    },
     "Nur für die Entwicklung: Der Mitschnitt schickt eine Testanfrage ohne persönliche Daten an OpenAI.": {
       "shouldTranslate": false
     },
@@ -34117,6 +34837,16 @@
         }
       }
     },
+    "Nur verschlüsselte Sicherungsdateien schützen auch den Notiztext.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only encrypted backup files protect the text of the note."
+          }
+        }
+      }
+    },
     "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit %@. Änderungen außerhalb dieser App werden nicht importiert.": {
       "localizations": {
         "en": {
@@ -34156,6 +34886,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use “Tomorrow” below or “Schedule” in a task’s menu."
+          }
+        }
+      }
+    },
+    "Nutzungsstatistik": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage statistics"
+          }
+        }
+      }
+    },
+    "Nächste KI-Planung lokal prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspect the next AI planning run locally"
           }
         }
       }
@@ -34300,6 +35050,16 @@
         }
       }
     },
+    "Nährwerte, Trinkmenge und Tagesziele am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutrients, water and daily targets on %@"
+          }
+        }
+      }
+    },
     "Nötige Dauer": {
       "localizations": {
         "en": {
@@ -34406,6 +35166,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open tasks"
+          }
+        }
+      }
+    },
+    "Offene Aufgaben mit Fristen, Aufwand und Priorität": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open tasks with deadlines, effort and priority"
           }
         }
       }
@@ -34942,18 +35712,18 @@
         }
       }
     },
-    "Online-Treffer öffnen sich auf GitHub. Zum Bearbeiten in Tagwerk muss ein Issue dir zugewiesen sein und in einem Project liegen.": {
-      "extractionState": "stale",
+    "Online-Treffer öffnen sich auf GitHub. In Tagwerk kannst du offene Issues aus deinen ausgewählten Projekten bearbeiten, die dir oder noch niemandem zugewiesen sind.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Online results open on GitHub. To edit an issue in Tagwerk it must be assigned to you and belong to a project."
+            "value": "Online results open on GitHub. In Tagwerk you can edit open issues in your selected projects that are assigned to you or still unassigned."
           }
         }
       }
     },
-    "Online-Treffer öffnen sich auf GitHub. Zum Bearbeiten in Tagwerk muss ein Issue dir zugewiesen sein und in einem Projekt liegen.": {
+    "Online-Treffer öffnen sich auf GitHub. Zum Bearbeiten in Tagwerk muss ein Issue dir zugewiesen sein und in einem Project liegen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -35524,6 +36294,16 @@
         }
       }
     },
+    "Person aus %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Person from %@"
+          }
+        }
+      }
+    },
     "Person löschen": {
       "localizations": {
         "en": {
@@ -35540,6 +36320,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add a person without a contact"
+          }
+        }
+      }
+    },
+    "Person suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for a person"
+          }
+        }
+      }
+    },
+    "Personen erneut laden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload people"
           }
         }
       }
@@ -35994,6 +36794,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lock private folders"
+          }
+        }
+      }
+    },
+    "Pro Freigabe sendet Tagwerk einzelne Ereignisse an den eigenen Dienst von Melvin Manning. Dazu gehören Version, Build, eine zufällige Sitzungskennung, Reihenfolge und Abstände in 15-Sekunden-Schritten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For each permission, Tagwerk sends individual events to a service run by Melvin Manning. They include version, build, a random session ID, sequence and intervals in 15-second steps."
           }
         }
       }
@@ -37224,6 +38034,16 @@
         }
       }
     },
+    "Richte einen Gerätecode ein, damit geschützte Inhalte gesperrt bleiben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set a device passcode to keep protected content locked."
+          }
+        }
+      }
+    },
     "Richte zuerst einen Code für dein iPhone ein.": {
       "localizations": {
         "en": {
@@ -38254,6 +39074,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan it myself"
+          }
+        }
+      }
+    },
+    "Selbst übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to me"
           }
         }
       }
@@ -39776,6 +40606,16 @@
         }
       }
     },
+    "Standardmäßig gleicht Tagwerk Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Dazu gehören auch gesperrte Notizen und dein Tagebuch. Löschungen gelten auf allen verbundenen Geräten. Beim Ausschalten bleiben die Daten in iCloud.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By default, Tagwerk syncs settings, local tasks, plans, routines, friends, finances and all notes and attachments through your Apple Account. This includes locked notes and your journal. Deletions apply to all connected devices. Turning sync off keeps your data in iCloud."
+          }
+        }
+      }
+    },
     "Stark": {
       "localizations": {
         "en": {
@@ -40002,16 +40842,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Status changes"
-          }
-        }
-      }
-    },
-    "Steht unverschlüsselt in der Sicherung": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Is unencrypted in the backup"
           }
         }
       }
@@ -40507,6 +41337,16 @@
         }
       }
     },
+    "Suchtreffer für „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search results for “%@”"
+          }
+        }
+      }
+    },
     "Symbol": {
       "localizations": {
         "en": {
@@ -40899,6 +41739,16 @@
         }
       }
     },
+    "Tagesplanung mit Auslastung und Zeitblöcken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily schedule with workload and time blocks"
+          }
+        }
+      }
+    },
     "Tagesprotokoll": {
       "localizations": {
         "en": {
@@ -40925,6 +41775,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Morning start"
+          }
+        }
+      }
+    },
+    "Tagesstart und Tagesabschluss": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morning and evening routines"
           }
         }
       }
@@ -41094,6 +41954,16 @@
         }
       }
     },
+    "Tagwerk liest den entpackten Notion-Export auf dem iPhone. Der iCloud-Abgleich umfasst auch die importierten Notizen, wenn er aktiv ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk reads the unzipped Notion export on your iPhone. If iCloud sync is on, it includes the imported notes."
+          }
+        }
+      }
+    },
     "Tagwerk lädt die Seite erst beim Tippen auf einen der Knöpfe und sendet nur den gelesenen Text, nicht die Adresse.": {
       "localizations": {
         "en": {
@@ -41135,12 +42005,12 @@
         }
       }
     },
-    "Tagwerk misst den Aufwand beim Abhaken aus den Zeitblöcken der Aufgabe. Fokus-Timer-Zeit zählt nur, soweit sie außerhalb dieser Blöcke liegt, ohne Zeitblock zählt sie allein. Die Messwerte bleiben auf dem iPhone. Ist der Schalter an, geht bei der KI-Planung je Aufgabe nur eine erwartete Dauer in Minuten mit, keine Labels und keine Statistik.": {
+    "Tagwerk misst den Aufwand beim Abhaken aus den Zeitblöcken der Aufgabe. Fokus-Timer-Zeit zählt nur, soweit sie außerhalb dieser Blöcke liegt, ohne Zeitblock zählt sie allein. Die einzelnen Messwerte gehen nicht an ChatGPT. Ist der Schalter an, geht bei der KI-Planung je Aufgabe nur eine erwartete Dauer in Minuten mit, keine Labels und keine Statistik.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk measures the effort when you complete a task, from the time blocks of the task. Focus timer time only counts where it lies outside those blocks, and counts alone when there is no time block. The measurements stay on your iPhone. When the switch is on, AI planning receives only an expected duration in minutes per task, no labels and no statistics."
+            "value": "Tagwerk measures the effort when you complete a task, from the time blocks of the task. Focus timer time only counts where it lies outside those blocks, and counts alone when there is no time block. Individual measurements are not sent to ChatGPT. When the switch is on, AI planning receives only an expected duration in minutes per task, no labels and no statistics."
           }
         }
       }
@@ -41151,16 +42021,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk uses the default model of your plan"
-          }
-        }
-      }
-    },
-    "Tagwerk ruft die KI nur auf, wenn du sie selbst startest, zum Beispiel mit „Mit KI planen“ oder einer Nachricht an den Assistenten. Im Hintergrund geschieht das nie, und Tagwerk fragt nicht bei jedem Aufruf erneut nach.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tagwerk only calls the AI when you start it yourself, for example with “Plan with AI” or a message to the assistant. It never does so in the background, and Tagwerk doesn’t ask again on every call."
           }
         }
       }
@@ -41238,6 +42098,26 @@
     },
     "Tagwerk spricht, spielt einen Ton und hört 6 s zu, zweimal. In Runde 1 nach dem Ton einen Satz sagen, in Runde 2 schweigen. Einmal ohne und einmal mit Kopfhörern probieren.": {
       "shouldTranslate": false
+    },
+    "Tagwerk verbessern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Improve Tagwerk"
+          }
+        }
+      }
+    },
+    "Tagwerk verbessern (freiwillig)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Improve Tagwerk (optional)"
+          }
+        }
+      }
     },
     "Tagwerk wandelt Sprache auf dem iPhone in Text um. Der Ton verlässt das Gerät nicht. An ChatGPT geht nur der Text, den du sendest.": {
       "localizations": {
@@ -41377,6 +42257,16 @@
         }
       }
     },
+    "Technische Fehlerdiagnose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Technical diagnostics"
+          }
+        }
+      }
+    },
     "Teil %lld · %@": {
       "localizations": {
         "de": {
@@ -41439,6 +42329,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Called on %@"
+          }
+        }
+      }
+    },
+    "Telemetrie, Nutzungsstatistik, technische Fehlerdiagnose, Statistik, Widerruf, Einwilligung, Datenschutz, Analyse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telemetry, Usage statistics, Technical diagnostics, Statistics, Withdraw, Consent, Privacy, Analytics"
           }
         }
       }
@@ -41741,6 +42641,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Events could not be searched."
+          }
+        }
+      }
+    },
+    "Termine mit Titel, Kalender und Uhrzeit · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events with title, calendar and time · %@"
           }
         }
       }
@@ -42386,6 +43296,16 @@
         }
       }
     },
+    "Training und Aktivitätsziele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workouts and activity goals"
+          }
+        }
+      }
+    },
     "Training · Woche": {
       "localizations": {
         "en": {
@@ -42920,6 +43840,16 @@
         }
       }
     },
+    "Unzugewiesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unassigned"
+          }
+        }
+      }
+    },
     "Ursprüngliche Erinnerungen wiederherstellen …": {
       "localizations": {
         "en": {
@@ -43010,6 +43940,16 @@
         }
       }
     },
+    "Verbinde Aufgaben aus GitHub-Projekten oder Jira Cloud. Bei GitHub siehst du auch unzugewiesene Issues. Den zweiten Dienst kannst du später in den Einstellungen hinzufügen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect tasks from GitHub projects or Jira Cloud. GitHub tasks include unassigned issues. You can add the other service later in Settings."
+          }
+        }
+      }
+    },
     "Verbinde GitHub oder Jira oder erlaube Erinnerungen unter Einstellungen.": {
       "localizations": {
         "en": {
@@ -43066,6 +44006,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Simplified estimate. It excludes Germany's advance lump-sum tax, church tax, lower-rate assessments, and loss offsets. Actual tax can be higher or lower."
+          }
+        }
+      }
+    },
+    "Verfügbare Projekte und Ziele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available projects and destinations"
           }
         }
       }
@@ -43732,6 +44682,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Complete pairs"
+          }
+        }
+      }
+    },
+    "Vollständiger Text der angefragten Notizen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full text of the requested notes"
           }
         }
       }
@@ -45511,6 +46471,16 @@
         }
       }
     },
+    "Welche Daten werden geteilt?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What data is shared?"
+          }
+        }
+      }
+    },
     "Welche Gewohnheit?": {
       "localizations": {
         "en": {
@@ -45527,6 +46497,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Which option had the higher rating?"
+          }
+        }
+      }
+    },
+    "Welche Änderungen sollen bei Konflikten gelten?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which changes should be kept for conflicting entries?"
           }
         }
       }
@@ -45670,6 +46650,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "When you use AI features, the data they need (events, tasks, and for issues also repo contents and GitHub usernames of assignable and assigned people) goes to OpenAI."
+          }
+        }
+      }
+    },
+    "Wenn du auf „Mit KI planen“ tippst, sendet Tagwerk die Aufgaben für deinen Plan an ChatGPT. Aus deinen bisherigen Messungen kann Tagwerk für jede Aufgabe eine Dauer in Minuten schätzen und mitsenden. Die Messungen selbst und die Labels gehen dabei nicht an ChatGPT. Die Schätzung kannst du unter Einstellungen › Fokus-Timer ausschalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you tap “Plan with AI”, Tagwerk sends the tasks for your plan to ChatGPT. Tagwerk can use past measurements to estimate how many minutes each task will take and include that estimate. The measurements and labels are not sent to ChatGPT for planning. You can turn off estimates in Settings › Focus timer."
           }
         }
       }
@@ -45891,6 +46881,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "How are my goals, projects and tasks going?"
+          }
+        }
+      }
+    },
+    "Wie oft Planung, Vorschläge, Aufgaben, Kalender und Synchronisierung gelingen oder abgebrochen werden und wie lange Vorgänge ungefähr dauern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How often planning, suggestions, tasks, calendar events and syncing succeed or are cancelled, and roughly how long operations take."
           }
         }
       }
@@ -46216,6 +47216,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applying …"
+          }
+        }
+      }
+    },
+    "Wird bei aktiviertem iCloud-Abgleich synchronisiert. Geht nie an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncs when iCloud sync is on. Never sent to ChatGPT."
           }
         }
       }
@@ -46640,12 +47650,32 @@
         }
       }
     },
+    "Wähle bis zu 50 einzelne Apps, die während deiner Fokuszeit verfügbar bleiben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose up to 50 individual apps to keep available while you focus."
+          }
+        }
+      }
+    },
     "Wähle die Person in der Liste aus: Name, Bild und Geburtstag werden neu gelesen. Verlauf und Kreis bleiben.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Choose the person in the list: name, picture and birthday are read again. History and circle stay."
+          }
+        }
+      }
+    },
+    "Wähle ein Issue aus, um es selbst zu übernehmen oder einer Person zuzuweisen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select an issue to take it on yourself or assign it to someone else."
           }
         }
       }
@@ -46728,6 +47758,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose the unpacked folder here."
+          }
+        }
+      }
+    },
+    "Wähle höchstens 50 einzelne Apps ohne Kategorien oder Websites. Deine bisherige Auswahl bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select up to 50 individual apps and no categories or websites. Your previous selection was kept."
           }
         }
       }
@@ -48044,6 +49084,16 @@
         }
       }
     },
+    "Zum Lesen im Chat entsperrst du die Notiz und bestätigst jeden Zugriff erneut. Private Ordner bleiben ausgeschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To share a locked note in chat, unlock it and confirm each read. Private folders are always excluded."
+          }
+        }
+      }
+    },
     "Zum Lesen von Rezepten ist deine Einwilligung nötig.": {
       "localizations": {
         "en": {
@@ -48621,6 +49671,26 @@
         }
       }
     },
+    "Zuweisbare Personen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available assignees"
+          }
+        }
+      }
+    },
+    "Zuweisen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign"
+          }
+        }
+      }
+    },
     "Zuweisen an %@": {
       "localizations": {
         "en": {
@@ -48647,6 +49717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assignee"
+          }
+        }
+      }
+    },
+    "Zuweisung fehlgeschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assignment failed"
           }
         }
       }
@@ -49707,6 +50787,16 @@
         }
       }
     },
+    "iCloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud"
+          }
+        }
+      }
+    },
     "iCloud, Speicherort, Backup": {
       "localizations": {
         "en": {
@@ -49727,12 +50817,32 @@
         }
       }
     },
+    "iCloud-Synchronisation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud Sync"
+          }
+        }
+      }
+    },
     "iOS hat den Wecker nicht bestätigt. Bitte erneut prüfen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "iOS hasn’t confirmed this alarm. Check again."
+          }
+        }
+      }
+    },
+    "iOS konnte das automatische Ende der Sperre nicht einrichten. Die Apps bleiben frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS couldn’t schedule when to stop blocking apps. Apps are still available."
           }
         }
       }
@@ -51660,6 +52770,26 @@
         }
       }
     },
+    "Änderungen aus iCloud übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use changes from iCloud"
+          }
+        }
+      }
+    },
+    "Änderungen dieses Geräts übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use changes on this device"
+          }
+        }
+      }
+    },
     "Änderungen gelten nur für diesen Tag.": {
       "localizations": {
         "en": {
@@ -51700,6 +52830,16 @@
         }
       }
     },
+    "Öffne die Notiz, entferne mögliche Zugangsdaten und bestätige bei gesperrten Notizen den Gerätezugriff.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the note, remove any credentials and authenticate on your device for locked notes."
+          }
+        }
+      }
+    },
     "Öffne die iOS-Einstellungen und tippe auf „Fokus“.": {
       "localizations": {
         "en": {
@@ -51716,6 +52856,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open a pair to review what happened or correct an entry. Missing days aren’t replaced."
+          }
+        }
+      }
+    },
+    "Öffne eine Kategorie, um einzelne Apps auszuwählen. Websites und ganze Kategorien sind keine Ausnahmen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a category to select individual apps. You can’t allow websites or entire categories."
           }
         }
       }
@@ -52152,6 +53302,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parent issue"
+          }
+        }
+      }
+    },
+    "Übermittelte Daten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data sent"
           }
         }
       }
@@ -52682,6 +53842,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“Today” sets the task for today; then you can drag it onto the grid."
+          }
+        }
+      }
+    },
+    "„Immer erlauben“ gilt nur für diesen Bereich bei deinen Chat-Anfragen. Unter Einstellungen › KI kannst du die Freigabe widerrufen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Always allow” applies only to this category when you ask a question in chat. Revoke access in Settings › AI."
           }
         }
       }

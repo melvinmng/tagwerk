@@ -144,13 +144,14 @@ final class TaskEditorModel {
 
     // MARK: Assignees (issue #136)
 
-    /// The user was assigned when the editor opened and is not in the draft any more.
+    /// GitHub lists unassigned issues. Jira lists issues assigned to the viewer.
     var handsOver: Bool {
         guard let viewerLogin else { return false }
         if original.id.source == .jira {
             return original.assignees?.contains(viewerLogin) == true && draft.assignees?.contains(viewerLogin) == false
         }
-        return AssigneeRules.contains(original.assignees, viewerLogin) && !AssigneeRules.contains(draft.assignees, viewerLogin)
+        guard let current = original.assignees, let updated = draft.assignees else { return false }
+        return AssigneeRules.handsOver(from: current, to: updated, viewer: viewerLogin)
     }
 
     /// Logins this save adds; handed to the list for the comparison after writing.
@@ -177,7 +178,7 @@ final class TaskEditorModel {
     }
 
     /// Text of the question before the user gives an issue away.
-    static func handOverMessage(number: Int?, futureBlocks: Int, leavesUnassigned: Bool) -> String {
+    static func handOverMessage(number: Int?, futureBlocks: Int, leavesUnassigned: Bool = false) -> String {
         var parts = [number.map { String(localized: "#\($0) verschwindet aus Aufgaben und Planung.") }
             ?? String(localized: "Das Issue verschwindet aus Aufgaben und Planung.")]
         if futureBlocks > 0 { parts.append(String(localized: "\(futureBlocks) geplante Zeitblöcke werden gelöscht.")) }

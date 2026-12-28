@@ -51,6 +51,8 @@ struct FocusSettingsView: View {
                     .foregroundStyle(.secondaryText)
             }
 
+            FocusShieldSection(shield: environment.focus.shield)
+
             Section {
                 NavigationLink {
                     FocusCollectionView()
@@ -71,7 +73,7 @@ struct FocusSettingsView: View {
                 Text("Planung")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Tagwerk misst den Aufwand beim Abhaken aus den Zeitblöcken der Aufgabe. Fokus-Timer-Zeit zählt nur, soweit sie außerhalb dieser Blöcke liegt, ohne Zeitblock zählt sie allein. Die Messwerte bleiben auf dem iPhone. Ist der Schalter an, geht bei der KI-Planung je Aufgabe nur eine erwartete Dauer in Minuten mit, keine Labels und keine Statistik.")
+                Text("Tagwerk misst den Aufwand beim Abhaken aus den Zeitblöcken der Aufgabe. Fokus-Timer-Zeit zählt nur, soweit sie außerhalb dieser Blöcke liegt, ohne Zeitblock zählt sie allein. Die einzelnen Messwerte gehen nicht an ChatGPT. Ist der Schalter an, geht bei der KI-Planung je Aufgabe nur eine erwartete Dauer in Minuten mit, keine Labels und keine Statistik.")
                     .foregroundStyle(.secondaryText)
             }
         }

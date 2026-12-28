@@ -146,8 +146,9 @@ final class EventProbeUITests: EventProbeUITestCase {
         XCTAssertFalse(app.buttons["Folgen prüfen"].exists)
         XCTAssertTrue(app.buttons["Termin testen"].exists, "The entry Termin testen is missing")
         tapButton("Neuer Termin")
+        let cancel = waitForSystemEventEditor()
         systemEventTimeButton(in: "end-date-picker-cell")
-        app.buttons["cancel-button"].tap()
+        cancel.tap()
     }
 
     func testProbeFromThePlusMenuStartsEmpty() {

@@ -4,7 +4,7 @@ Tagwerk ist eine iPhone-App für lokale Aufgaben, Apple Erinnerungen und GitHub-
 
 ## Tagwerk auf deinem iPhone installieren
 
-Du brauchst einen Mac mit Apple-Chip und **macOS Tahoe 26.6 oder neuer**, ein iPhone mit **iOS 27.0 oder neuer**, ein USB-Datenkabel und einen eigenen kostenlosen **Apple Account**. Die Anleitung verwendet **Xcode 27.2**. Für die lokale Installation genügt das **Personal Team** in Xcode. Eine Mitgliedschaft im kostenpflichtigen Apple Developer Program ist dafür nicht erforderlich. [Xcode-Systemanforderungen](https://developer.apple.com/xcode/system-requirements/) · [Apple-Account und Personal Team](https://developer.apple.com/help/account/basics/about-your-developer-account/)
+Du brauchst einen Mac mit Apple-Chip und **macOS Tahoe 26.6 oder neuer**, ein iPhone mit **iOS 27.0 oder neuer**, ein USB-Datenkabel und ein **Apple-Developer-Team** mit Unterstützung für Family Controls und App Groups. Die Anleitung verwendet **Xcode 27.2**. Das bisher verwendete kostenlose Personal Team enthält die benötigte Berechtigung für Family Controls nicht. [Xcode-Systemanforderungen](https://developer.apple.com/xcode/system-requirements/) · [Apple-Account und Personal Team](https://developer.apple.com/help/account/basics/about-your-developer-account/)
 
 ### 1. Xcode und XcodeGen auf dem Mac installieren
 
@@ -38,8 +38,8 @@ open app/Tagwerk.xcodeproj
 
 ### 3. App zum ersten Mal starten
 
-1. Wähle im Xcode-Projektnavigator das Projekt **Tagwerk** und unter **Targets** den Eintrag **Tagwerk**. Öffne **Signing & Capabilities** und trage unter **Bundle Identifier** eine eigene eindeutige App-ID ein, zum Beispiel `local.tagwerk.anna-47f2`. Verwende in deinem Wert nur Buchstaben, Ziffern, Punkte und Bindestriche. Falls Xcode meldet, dass die ID schon vergeben ist, wähle einen anderen Suffix.
-2. Aktiviere **Automatically manage signing** und wähle unter **Team** deinen eigenen Eintrag **Personal Team**.
+1. Wähle im Xcode-Projektnavigator das Projekt **Tagwerk** und unter **Targets** den Eintrag **Tagwerk**. Öffne **Signing & Capabilities** und setze in den **Build Settings** des Projekts `TAGWERK_BUNDLE_ID` auf eine eigene eindeutige App-ID, zum Beispiel `local.tagwerk.anna-47f2`. Verwende in deinem Wert nur Buchstaben, Ziffern, Punkte und Bindestriche. Falls Xcode meldet, dass die ID schon vergeben ist, wähle einen anderen Suffix.
+2. Aktiviere **Automatically manage signing** und wähle für die App und ihre Erweiterungen dasselbe Team. Prüfe für `Tagwerk` und `TagwerkFocusMonitor` die Capability **Family Controls** und die gemeinsame App Group `group.<Bundle-ID>`. Die Erweiterung verwendet `<Bundle-ID>.focusmonitor`. Beide Profile müssen die Berechtigung enthalten. Für TestFlight und den App Store benötigt das Team zusätzlich Apples Freigabe zur Distribution. [Family Controls in Xcode konfigurieren](https://developer.apple.com/documentation/xcode/configuring-family-controls)
 3. Wähle oben in Xcode das Scheme **Tagwerk** und dein **physisches iPhone** als Ziel. Starte den Build über ▶ oder **⌘R**. Xcode erstellt das Signierzertifikat und das Installationsprofil für dein Team. Falls das iPhone dem Entwickler erst vertrauen muss, wähle deinen Eintrag unter **Einstellungen → Allgemein → VPN & Geräteverwaltung** und folge dem Dialog.
 4. Öffne Tagwerk auf dem iPhone und folge der Einrichtung. Erlaube den Zugriff auf Erinnerungen und Kalender nach Bedarf. Wähle bei GitHub zunächst **Überspringen**. Sobald die Aufgabenansicht erscheint, kannst du eine lokale Aufgabe anlegen und damit die Installation prüfen.
 
@@ -54,7 +54,7 @@ xcodebuild -project app/Tagwerk.xcodeproj -target Tagwerk -configuration Debug -
 xcrun xctrace list devices
 ```
 
-- `DEVELOPMENT_TEAM` ist die zehnstellige ID deines Personal Teams.
+- `DEVELOPMENT_TEAM` ist die zehnstellige ID deines Entwicklungsteams.
 - `PRODUCT_BUNDLE_IDENTIFIER` ist die App-ID, die du in Xcode eingetragen hast.
 - `DEVICE_ID` ist die Geräte-ID (UDID) deines iPhones. Kopiere in der Ausgabe unter **Devices** die Kennung in der letzten Klammer hinter dem Namen deines iPhones.
 
@@ -77,7 +77,7 @@ Behalte bei Neuinstallationen dasselbe Team und dieselbe Bundle-ID bei. Unter di
 
 ### 5. Automatische Erneuerung aktivieren
 
-Das Installationsprofil eines kostenlosen Personal Teams gilt **sieben Tage**. Das mitgelieferte Skript prüft die Restlaufzeit bei der Mac-Anmeldung und anschließend einmal pro Stunde. Bei weniger als drei Tagen Restlaufzeit erstellt es mit Xcode ein neues Profil und installiert die App erneut. Der Mac muss dafür angemeldet und wach sein. Das iPhone muss per USB oder im selben WLAN für Xcode erreichbar sein. Bei abgelaufenem Profil kannst du die App mit demselben Team und derselben Bundle-ID erneut installieren und wieder öffnen. [Apples Regeln für Personal Teams](https://developer.apple.com/help/account/basics/about-your-developer-account/)
+Das mitgelieferte Skript prüft die Restlaufzeit bei der Mac-Anmeldung und anschließend einmal pro Stunde. Bei weniger als drei Tagen Restlaufzeit erstellt es mit Xcode ein neues Profil und installiert die App erneut. Der Mac muss dafür angemeldet und wach sein. Das iPhone muss per USB oder im selben WLAN für Xcode erreichbar sein. Bei abgelaufenem Profil kannst du die App mit demselben Team und derselben Bundle-ID erneut installieren und wieder öffnen.
 
 1. Teste zuerst mit angeschlossenem iPhone. Der erste Befehl zeigt die Erreichbarkeit an. Der zweite baut und installiert Tagwerk mit der lokalen Konfiguration.
 
@@ -118,6 +118,14 @@ Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:
 
 Scheitert die Signierung mit `WATCH_ENABLED=1`, fällt der stündliche Lauf wie bei jedem Signierfehler auf den letzten funktionierenden Stand zurück (Exit-Code 4); mit `WATCH_ENABLED` entfernt oder auf `0` läuft er sofort wieder für das iPhone allein. Das Limit neuer App-IDs je 7 Tage des kostenlosen Kontos gilt zusätzlich.
 
+## App-Sperre im Fokus-Timer
+
+Unter **Einstellungen → Fokus-Timer → App-Sperre** kannst du Bildschirmzeit für dein eigenes Gerät freigeben. Die Funktion ist anfangs ausgeschaltet. Wähle unter **Erlaubte Apps** bis zu 50 einzelne Ausnahmen aus. Ohne Ausnahmen sperrt iOS während der Arbeitsphasen alle dafür vorgesehenen Apps. Tagwerk bleibt zum Pausieren und Beenden erreichbar. Beim Ausschalten der Funktion löscht Tagwerk die Auswahl.
+
+Die Erweiterung prüft die Arbeitszeiten auch im Hintergrund. Bei weniger als 15 Minuten Arbeitszeit beginnt das Überwachungsfenster früher. Eine Vorwarnung zum Ende des Fensters markiert den tatsächlichen Arbeitsbeginn. Jede Rückmeldung prüft die aktuelle Uhrzeit und den gespeicherten Plan. Bei gesperrtem Gerät kann iOS die Rückmeldung bis zur nächsten Nutzung verschieben. Kann iOS das Ende nicht einplanen, bleiben die Apps verfügbar. [Zeitfenster in Device Activity](https://developer.apple.com/documentation/deviceactivity/deviceactivityschedule/nextinterval)
+
+Zum Prüfen auf einem signierten iPhone eine App erlauben, eine zweite sperren und beide bei laufendem Timer, in der Pause, nach dem Fortsetzen und nach dem Abbruch öffnen. Auch eine fünfminütige Runde bei geschlossener App, eine zweite Pomodoro-Runde, das Entziehen der Berechtigung in Bildschirmzeit und einen Neustart ohne aktive Sitzung prüfen.
+
 ## GitHub-Aufgaben verbinden (optional)
 
 Für Aufgaben aus GitHub verwendest du eine **eigene OAuth App**. Die lokale App und Apple Erinnerungen kannst du bereits nach Schritt 3 verwenden.
@@ -134,7 +142,11 @@ Für Aufgaben aus GitHub verwendest du eine **eigene OAuth App**. Die lokale App
 
 Tagwerk fordert Zugriff auf Repositories und Projects an (`repo` und `project`). `offline_access` dient der Erneuerung zeitlich begrenzter Tokens. Die Zugangstokens liegen im Schlüsselbund des iPhones. Du kannst dich in Tagwerk abmelden und die Berechtigung in GitHub unter **Settings → Applications → Authorized OAuth Apps** widerrufen.
 
-Tagwerk lädt dir zugewiesene offene Issues aus offenen Projects, soweit sie im Project keiner **Done**-Spalte zugeordnet sind. Unterstützte Project-Felder sind **Status**, **Priority** (P1–P5), **Due date**, **Estimate (h)** und **Estimate (MDs)** mit 8 Stunden je MD. Vor dem Schreiben lädt Tagwerk das Issue erneut und zeigt bei zwischenzeitlichen Änderungen einen Konflikt an. Offline zeigt die App den zuletzt geladenen Stand an. Kehrt die App in den Vordergrund zurück, lädt sie nur die GitHub-Issues neu, wenn der letzte erfolgreiche Abruf länger als fünf Minuten zurückliegt oder GitHub offline bzw. fehlerhaft war; Erinnerungen und lokale Aufgaben werden dafür nicht neu gelesen, und ein laufender Abruf wird nicht doppelt gestartet. Zusätzlich laden das Ziehen zum Aktualisieren, die Rückkehr des Netzes und der iOS-Hintergrundabruf (BGAppRefresh, frühestens zwei Stunden nach dem vorherigen Lauf; den Zeitpunkt bestimmt iOS) die Issues neu.
+Tagwerk zeigt offene Issues aus deinen ausgewählten GitHub-Projekten an, wenn sie dir oder noch niemandem zugewiesen sind und in mindestens einem ausgewählten Projekt außerhalb von **Done** stehen. Ein Issue aus mehreren Projekten erscheint einmal. Die Kennzeichnung **Unzugewiesen** bleibt auch neben einem persönlichen Warte-Vermerk sichtbar. Issues ohne Projekt oder mit ausschließlich anderen Zuständigen gehören weiterhin nicht zur persönlichen Aufgabenliste.
+
+Unter **Aufgaben → GitHub-Posteingang** kannst du unzugewiesene Issues nach Projekt und Repository filtern. Wähle ein Issue und dann **Selbst übernehmen** oder eine Person aus dem Repository. Bei eigener Übernahme entfällt die Kennzeichnung, bei Übergabe an andere verschwindet das Issue aus deiner Liste. Vor dem Löschen geplanter Zeitblöcke fragt Tagwerk nach. Wenn die letzte Zuweisung entfernt wird, bleibt das Issue samt Planung erhalten. Offline kannst du die gespeicherten Issues lesen, Zuweisungen benötigen eine Verbindung.
+
+Unterstützte Project-Felder sind **Status**, **Priority** (P1–P5), **Due date**, **Estimate (h)** und **Estimate (MDs)** mit 8 Stunden je MD. Vor dem Schreiben lädt Tagwerk das Issue erneut und zeigt bei zwischenzeitlichen Änderungen einen Konflikt an. Offline zeigt die App den zuletzt geladenen Stand an. Kehrt die App in den Vordergrund zurück, lädt sie nur die GitHub-Issues neu, wenn der letzte erfolgreiche Abruf länger als fünf Minuten zurückliegt oder GitHub offline bzw. fehlerhaft war; Erinnerungen und lokale Aufgaben werden dafür nicht neu gelesen, und ein laufender Abruf wird nicht doppelt gestartet. Zusätzlich laden das Ziehen zum Aktualisieren, die Rückkehr des Netzes und der iOS-Hintergrundabruf (BGAppRefresh, frühestens zwei Stunden nach dem vorherigen Lauf; den Zeitpunkt bestimmt iOS) die Issues neu.
 
 Du kannst Titel, Beschreibung, Labels und Project-Felder bearbeiten, Kommentare schreiben und Issues schließen oder wieder öffnen. Neue Issues weist dir Tagwerk selbst zu und legt sie im gewählten Project mit Status **Ready** an. Beim Abhaken schließt Tagwerk zuerst das Issue und setzt anschließend den Status in den zugehörigen Projects.
 
@@ -149,6 +161,23 @@ Die Fälligkeit ist ein Datum. Aufwand bezeichnet die ursprüngliche Zeitschätz
 Unter **Einstellungen → Remote · Jira** meldest du dich mit deinem persönlichen Atlassian-Konto an. Ist kein Dienst vorgegeben, öffne **Jira-Anmeldung einrichten**. Gib die HTTPS-Adresse des [Anmeldedienstes](services/jira-oauth/README.md) deiner Organisation ein, prüfe die Rechte und bestätige den Betreiber. Dort kannst du auch eine ZIP-Vorlage mit Anleitung für den Betrieb des Dienstes teilen. Auf dem iPhone gehören weder ein Client-Secret noch ein persönlicher API-Token in dieses Formular. Der iOS-Schlüsselbund bewahrt den Anmeldedienst und die Sitzung auf diesem Gerät auf. Tagwerk erneuert sie automatisch, solange Atlassian den Zugriff erlaubt. Abmelden entfernt den lokalen Jira-Zugang und Cache. Den Zugriff kannst du zusätzlich in den [verbundenen Apps bei Atlassian](https://id.atlassian.com/manage-profile/apps) widerrufen.
 
 Unter **Remote-Kontakte** kannst du ein GitHub-Konto und ein oder mehrere Jira-Konten ausdrücklich derselben Person zuordnen. Bei nur einem verbundenen Dienst findest du die Funktion unter **GitHub-Kontakte** oder **Jira-Kontakte**. Ein gemeinsamer Anzeigename löst keine Zuordnung aus. Im Bereich **Warte auf** kannst du unabhängig von beiden Diensten eigene Vermerke und Nachfassdaten setzen. Bei einer offenen Abhängigkeit bleibt die Aufgabe manuell planbar. Tagwerk lässt sie beim automatischen Planen aus und zeigt sie am Nachfassdatum oben an.
+
+## iCloud-Synchronisation
+
+In einem Build mit CloudKit ist der Abgleich bei der ersten Nutzung und nach einem Update standardmäßig eingeschaltet. Hast du ihn auf diesem Gerät ausgeschaltet, bleibt er aus. Bei der Einrichtung oder unter **Einstellungen → Datensicherung → iCloud-Synchronisation** kannst du das jederzeit ändern. Tagwerk nutzt deinen auf dem Gerät angemeldeten Apple Account. Das erste Gerät speichert die Daten in dessen privater iCloud-Datenbank. Eine Neuinstallation mit demselben Account übernimmt einen vorhandenen Stand automatisch. Für einen Gerätewechsel prüfe vor dem Löschen der App den letzten erfolgreichen Abgleich und tippe bei Bedarf auf **Jetzt abgleichen**.
+
+- Tagwerk synchronisiert lokale Aufgaben, Tagesplanung und Schätzungen, Notizen samt Anhängen, Tagebuch und Bible Study, Routinen, Gewohnheiten, Freunde mit Verlauf, Warte-Vermerke, abgeschlossene Fokuszeiten, Finanzen, Einkaufskategorien und übertragbare Einstellungen. Der Abgleich ist unabhängig von den Schaltern für den Dateiexport.
+- Kalender, Erinnerungen, GitHub und Jira liefern ihre Einträge nach Freigabe oder Anmeldung selbst. Kalender- und Listenkennungen können sich beim Wechsel ändern. Prüfe dann die Quellenauswahl und die Zuordnungen.
+- Zugangsdaten, Berechtigungen, lokale Sperren, Wecker und laufende Timer, Chats, Cache und persönliche Gesundheitsdaten sind ausgenommen. Health gibt erlaubte Werte erneut frei. Tagwerk filtert selbst geschriebene Messwerte beim Lesen heraus. Für vollständige eigene Erfassungen einschließlich der Mahlzeitendetails nutze zusätzlich eine verschlüsselte lokale Dateisicherung.
+- Tagwerk gleicht nach Änderungen, beim Wechsel in den Hintergrund und während der Nutzung regelmäßig ab. Offline bleiben Änderungen lokal, bis ein Abgleich gelingt. Der Abgleich überträgt auch Löschungen. Bei konkurrierenden Änderungen am selben Eintrag bestimmst du unter **Datensicherung**, welche Fassung gilt. Ausschalten beendet den Abgleich auf diesem Gerät und lässt den Stand in iCloud erhalten.
+
+### CloudKit für signierte Builds
+
+Die Standardkonfiguration für Personal Teams bleibt ohne iCloud. Das TestFlight-Archiv setzt `TAGWERK_CLOUD=YES`. Verwende für einen Entwicklungstest denselben Build-Parameter, eine eigene App-ID und den dazu registrierten Container `iCloud.<Bundle-ID>`. Der lokale SwiftData-Store läuft in beiden Varianten ohne automatische CloudKit-Spiegelung.
+
+1. Im [Entwicklerkonto](https://developer.apple.com/help/account/identifiers/enable-app-capabilities/) der Haupt-App die iCloud-Fähigkeit mit CloudKit und den zugehörigen Container zuweisen. Für die Veröffentlichung gehören `com.melvinmng.tagwerk` und `iCloud.com.melvinmng.tagwerk` zusammen. Das Signierprofil muss beide iCloud-Entitlements aus [TagwerkCloud.entitlements](app/Tagwerk/TagwerkCloud.entitlements) enthalten.
+2. In der Entwicklungsumgebung die beiden Typen aus [Tagwerk.ckdb](app/CloudKit/Tagwerk.ckdb) zum bestehenden Schema hinzufügen. Ein vorhandenes Schema zuerst exportieren und alle anderen Typen und Felder beibehalten. Tagwerk verwendet die Record Types `TagwerkSnapshot` und `TagwerkFile` mit jeweils einem Feld `payload` vom Typ `Asset`. Alternativ beide durch den Erstabgleich mit einer Testnotiz samt Anhang anlegen. Tagwerk liest anhand der Record-ID in der privaten Datenbank. Es braucht keine öffentlichen Inhalte oder Suchindizes.
+3. Vor TestFlight die [Schemaänderungen in die Produktionsumgebung übernehmen](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema). Das Schema enthält keine Nutzerdaten. Mit einem Testaccount auf einem zweiten Gerät Einstellungen, Aufgabe, gesperrte Notiz mit Anhang und Löschungen prüfen. Den Abgleich nach einer Offline-Änderung und nach Neuinstallation wiederholen.
 
 ## Projektfortschritt und Board
 
@@ -189,6 +218,12 @@ Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleibe
 - **Datensicherung:** Der Eingang ist ein Zwischenspeicher, von der Sicherung ausgenommen und nicht durchsuchbar.
 - **Mail zu Aufgabe:** Aus einer geteilten Mail (oder Text aus der Zwischenablage über das Menü am „+“ in „Aufgaben“) wird eine Aufgabe mit dem Betreff als Titel und, wenn die Mail eine Nachrichten-ID hat, einem Link zurück zur Mail. Auf Wunsch schlägt ChatGPT Titel, Zusammenfassung und Fälligkeit vor, nur nach Zustimmung unter Einstellungen › KI und nur auf dein Tippen auf „Mit ChatGPT zusammenfassen“. Gesendet werden Betreff, Absendername und Text (höchstens 12 000 Zeichen), nie Anhänge, Adressen, Empfänger oder die Nachrichten-ID.
 
+## Tagwerk verbessern
+
+Das reguläre Projekt hat kein Telemetrieziel. Unter **Einstellungen → Datenschutz → Tagwerk verbessern** stehen die beiden freiwilligen Freigaben, die Datenvorschau und der Widerruf. Die Einrichtung lässt sich jederzeit ohne Freigabe fortsetzen. Die gesonderte Testkonfiguration akzeptiert nur eine lokale HTTPS-Verbindung im Debug-Simulator.
+
+[Datengrenzen, Kennzahlen und App-Store-Prüfung](docs/telemetry.md) · [Privates Dashboard, synthetische Tests und Betrieb](services/telemetry/README.md)
+
 ## Website
 
 Die [Startseite](https://melvinmng.github.io/tagwerk/), die [Beta-Anfrage](https://melvinmng.github.io/tagwerk/beta/) und beide Sprachfassungen der Datenschutzerklärung liegen in [website/](website/). Nur öffentliche Dateien gehören in diesen Ordner. Relative Links erhalten den Pfad `/tagwerk/`.
@@ -204,7 +239,7 @@ Der [Website-Workflow](.github/workflows/pages.yml) prüft in Pull Requests die 
 
 Die Tests verwenden Xcode 27.2, XcodeGen 2.46 und einen iOS-Simulator vom Typ **iPhone 18 Pro**. Für die Simulator-Tests genügt die heruntergeladene iOS-Simulatorlaufzeit in Xcode.
 
-**Pakettests auf dem Mac:** Die Tests von `TagwerkCore`, `GitHubKit`, `RemindersKit` und `HealthBridge` laufen mit dem Ziel `platform=macOS` und brauchen keinen Simulator. Dafür deklarieren diese Pakete in `Package.swift` neben iOS auch `.macOS("27.0")`. `AIKit` kann nicht auf dem Mac laufen, weil `ChatGPTLogin.swift` `UIKit` importiert; für Tests wird kein bedingter Code (`#if os(...)`) eingeführt. Seine Tests sind deshalb Teil des Schemas `Tagwerk` (`package: AIKit/AIKitTests` in [`app/project.yml`](app/project.yml)) und laufen im Simulator zusammen mit den App-Tests, in einem Build mit der App. Welches Paket wo läuft, steht in der Tabelle `PACKAGE_TEST_PLATFORM` in [`app/test-all.sh`](app/test-all.sh) (`macos`, `app-scheme`, sonst Simulator mit eigenem `xcodebuild test`); das Skript bricht ab, wenn Tabelle und `Package.swift` bzw. `project.yml` nicht zusammenpassen. Die App-Stufe baut alle Pakete weiter für iOS, die iOS-Übersetzbarkeit bleibt also geprüft. Ein neues Paket ohne iOS-spezifische Importe bekommt `.macOS("27.0")` und einen Eintrag `macos` in der Tabelle.
+**Pakettests auf dem Mac:** Die Tests von `TagwerkCore`, `GitHubKit`, `RemindersKit`, `HealthBridge`, `TagwerkFinance` und `TagwerkTelemetry` laufen mit dem Ziel `platform=macOS` und brauchen keinen Simulator. Dafür deklarieren diese Pakete in `Package.swift` neben iOS auch `.macOS("27.0")`. `AIKit` kann nicht auf dem Mac laufen, weil `ChatGPTLogin.swift` `UIKit` importiert; für Tests wird kein bedingter Code (`#if os(...)`) eingeführt. Seine Tests sind deshalb Teil des Schemas `Tagwerk` (`package: AIKit/AIKitTests` in [`app/project.yml`](app/project.yml)) und laufen im Simulator zusammen mit den App-Tests, in einem Build mit der App. Welches Paket wo läuft, steht in der Tabelle `PACKAGE_TEST_PLATFORM` in [`app/test-all.sh`](app/test-all.sh) (`macos`, `app-scheme`, sonst Simulator mit eigenem `xcodebuild test`); das Skript bricht ab, wenn Tabelle und `Package.swift` bzw. `project.yml` nicht zusammenpassen. Die App-Stufe baut alle Pakete weiter für iOS, die iOS-Übersetzbarkeit bleibt also geprüft. Ein neues Paket ohne iOS-spezifische Importe bekommt `.macOS("27.0")` und einen Eintrag `macos` in der Tabelle.
 
 **Ein Build für App- und UI-Stufe:** Die Stufen „app scheme Tagwerk“ und „app UI tests“ bauen mit `xcodebuild build-for-testing` und führen die Tests danach mit `xcodebuild test-without-building` aus (gleiche Argumente, gleicher DerivedData-Ordner); `-testLanguage de -testRegion DE`, Testauswahl und Wiederholung gelten nur für den Testaufruf. Der Build der UI-Stufe läuft vor der UI-Sperre, die Sperre deckt also nur die Testausführung ab. Die Pakettests bleiben bei `xcodebuild test`, weil jedes Paket seinen eigenen Build hat. Das Log einer Stufe enthält erst die Build-, dann die Testausgabe.
 

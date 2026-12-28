@@ -431,10 +431,9 @@ struct WakeEditor: View {
 
     private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
 
-    /// Derive the switch, next alarm and saved value from the same draft. New
-    /// alarms and unsaved duplicates keep the state chosen during creation.
+    /// Keep the switch, preview and saved value in sync for existing alarms, new alarms and copies.
     private var editedPlan: WakePlan {
-        isSaved ? plan.activatingEdits(since: activationBaseline, now: .now) : plan
+        plan.activatingEdits(since: activationBaseline, now: .now)
     }
 
     private var time: Binding<Date> {

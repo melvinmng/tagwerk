@@ -12,11 +12,34 @@ final class SwiftDataGitHubCache: GitHubCache {
     }
 
     func load() -> (records: [GitHubIssueRecord], fetchedAt: Date)? {
-        guard let state = try? context.fetch(FetchDescriptor<GitHubSyncState>()).first else { return nil }
+        // Each writer commits through a separate context. Avoid reusing a stale registered object.
+        let reader = ModelContext(context.container)
+        guard let state = try? reader.fetch(FetchDescriptor<GitHubSyncState>()).first else { return nil }
         let decoder = JSONDecoder()
-        let cached = (try? context.fetch(FetchDescriptor<CachedGitHubIssue>(sortBy: [SortDescriptor(\.issueID)]))) ?? []
+        let cached = (try? reader.fetch(FetchDescriptor<CachedGitHubIssue>(sortBy: [SortDescriptor(\.issueID)]))) ?? []
         let records = cached.compactMap { try? decoder.decode(GitHubIssueRecord.self, from: $0.payload) }
         return (records, state.fetchedAt)
+    }
+
+    /// Assigning one issue should not decode and rewrite every other project.
+    func update(issueID: String, with record: GitHubIssueRecord?) {
+        let writer = ModelContext(context.container)
+        writer.autosaveEnabled = false
+        do {
+            guard let state = try writer.fetch(FetchDescriptor<GitHubSyncState>()).first else { return }
+            let query = FetchDescriptor<CachedGitHubIssue>(predicate: #Predicate { $0.issueID == issueID })
+            let cached = try writer.fetch(query).first
+            if let record {
+                let payload = try JSONEncoder().encode(record)
+                if let cached { cached.payload = payload }
+                else { writer.insert(CachedGitHubIssue(issueID: issueID, payload: payload, fetchedAt: state.fetchedAt)) }
+            } else if let cached {
+                writer.delete(cached)
+            }
+            try writer.save()
+        } catch {
+            writer.rollback()
+        }
     }
 
     /// Removes all cached issues, e.g. after signing out.

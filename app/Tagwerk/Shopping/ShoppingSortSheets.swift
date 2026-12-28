@@ -19,12 +19,12 @@ struct ShoppingSortConsentSheet: View {
                 WrappingTextLabel(text: String(localized: "Zum Sortieren sendet Tagwerk die Namen deiner offenen Artikel und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
                 DisclosurePoint("paperplane", "**Gesendet wird:** Artikelnamen und Kategorienamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
                 DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
-                DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Sortieren“ verlässt nichts das iPhone.")
+                DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Tagwerk sendet diese Angaben erst an ChatGPT, wenn du „Sortieren“ wählst.")
             case .translate:
                 WrappingTextLabel(text: String(localized: "Zum Übersetzen sendet Tagwerk die Namen deiner offenen Artikel und die Zielsprache an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
                 DisclosurePoint("paperplane", "**Gesendet wird:** Artikelnamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
                 DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
-                DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Übersetzen“ verlässt nichts das iPhone.")
+                DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Tagwerk sendet diese Angaben erst an ChatGPT, wenn du „Übersetzen“ wählst.")
             }
             ConsentFollowUpPoint()
             WrappingTextLabel.footnote(purpose == .sort

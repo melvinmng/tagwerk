@@ -778,11 +778,11 @@ struct TaskListAssigneeTests {
         #expect(model.lastError == nil)
     }
 
-    @Test func create_forNoOne_setsNoticeWithoutAssignees() async {
+    @Test func create_forNoOne_addsTheSameItemToTheListAndInbox() async {
         await model.create(draft([]), in: .github)
-        #expect(model.items.isEmpty)
-        #expect(model.lastHandedOver?.number == 151)
-        #expect(model.lastHandedOver?.assignees == [])
+        #expect(listedTitles == ["Export"])
+        #expect(model.unassignedIssues == model.items)
+        #expect(model.lastHandedOver == nil)
     }
 
     @Test func create_droppedAssignee_warnsByName() async {
@@ -793,12 +793,12 @@ struct TaskListAssigneeTests {
         #expect(model.lastHandedOver == nil)
     }
 
-    @Test func create_droppedOnlyAssignee_warnsAndHandsOver() async {
+    @Test func create_droppedOnlyAssignee_warnsAndKeepsTheIssue() async {
         github.droppedAssignees = ["lea-m"]
         await model.create(draft(["lea-m"]), in: .github)
         #expect(model.lastError == "#151 angelegt, aber lea-m konnte nicht zugewiesen werden.")
-        #expect(model.lastHandedOver?.assignees == [])
-        #expect(model.items.isEmpty)
+        #expect(model.lastHandedOver == nil)
+        #expect(model.unassignedIssues.map(\.title) == ["Export"])
     }
 
     @Test func create_handedOver_callsHook() async {

@@ -138,7 +138,7 @@ public enum NoteFolderRules {
         return Set(node.flattened.map(\.id))
     }
 
-    /// Folders whose notes never leave the device: every folder with a private role and all folders below one.
+    /// Folders whose notes are never shared with ChatGPT: every folder with a private role and all folders below one.
     /// Folders of a reference cycle that holds a private folder count as private as well; the walk terminates (like `tree`).
     public static func privateFolderIDs(in folders: [NoteFolderInfo]) -> Set<UUID> {
         var result = Set<UUID>()

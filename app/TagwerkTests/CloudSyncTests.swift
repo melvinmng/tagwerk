@@ -1,0 +1,325 @@
+import AIKit
+import Foundation
+import RemindersKit
+import UniformTypeIdentifiers
+import SwiftData
+import Testing
+@testable import Tagwerk
+
+@MainActor
+struct CloudSyncTests {
+    @MainActor
+    private final class Database: CloudDatabase {
+        var owner = "first"
+        var snapshot: CloudSnapshot?
+        var files: [UUID: Data] = [:]
+        var offline = false
+        var accountChecks = 0
+        var writes = 0
+
+        func account() async throws -> String {
+            accountChecks += 1
+            if offline { throw CloudFailure.unavailable }
+            return owner
+        }
+
+        func load() async throws -> CloudSnapshot? { snapshot }
+
+        func download(_ id: UUID, to destination: URL) async throws {
+            guard let file = files[id] else { throw CloudFailure.invalidData }
+            try file.write(to: destination)
+        }
+
+        func publish(_ value: CloudSnapshot, uploads: [UUID: URL], replacing previous: CloudSnapshot?,
+                     account: String) async throws {
+            guard account == owner, previous == snapshot else { throw CloudFailure.changed }
+            for (id, file) in uploads { files[id] = try Data(contentsOf: file) }
+            snapshot = try CloudSnapshot.decode(PropertyListEncoder().encode(value))
+            writes += 1
+        }
+    }
+
+    @MainActor
+    private final class Device {
+        let container: ModelContainer
+        let settings: AppSettings
+        let store: CloudLocalStore
+        let files: NoteAttachmentStore
+        let sync: CloudSync
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let suite = UUID().uuidString
+        var context: ModelContext { container.mainContext }
+
+        init(_ database: Database, enabled: Bool? = nil, canProtect: Bool = true, freshInstall: Bool = true) throws {
+            container = try ModelContainerFactory.make(inMemory: true)
+            let context = container.mainContext
+            settings = try AppSettings.current(in: context)
+            settings.migrateVoiceAnswerLanguageIfNeeded()
+            files = NoteAttachmentStore(context: context, directory: directory.appending(path: "files"))
+            store = CloudLocalStore(context: context, settings: settings, attachments: files, canProtect: { canProtect })
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            if let enabled { defaults.set(enabled, forKey: "tagwerk.cloud.enabled") }
+            sync = CloudSync(local: store, database: database, defaults: defaults,
+                             checkpointURL: directory.appending(path: "checkpoint"), freshInstall: freshInstall)
+        }
+
+        func cleanUp() {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func firstSyncPublishesLocalChangesWithoutEnablingByHand(freshInstall: Bool) async throws {
+        let db = Database()
+        let source = try Device(db, freshInstall: freshInstall)
+        let target = try Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        #expect(source.sync.enabled)
+        source.context.insert(LocalTask(title: "Offline task"))
+        db.offline = true
+        await source.sync.sync()
+        #expect(source.sync.failure == .unavailable && source.sync.enabled)
+        #expect(db.writes == 0 && db.snapshot == nil)
+        db.offline = false
+        await source.sync.sync()
+        #expect(source.sync.failure == nil && source.sync.lastSync != nil)
+        #expect(db.writes == 1)
+        await target.sync.sync()
+        #expect(target.sync.enabled && target.sync.failure == nil)
+        let restored = try target.context.fetch(FetchDescriptor<LocalTask>())
+        #expect(restored.map(\.title) == ["Offline task"])
+        #expect(db.writes == 1)
+    }
+
+    @Test func optingOutSurvivesRelaunchAndPreventsCloudAccess() async throws {
+        let db = Database()
+        let source = try Device(db, enabled: true)
+        let target = try Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        source.context.insert(LocalTask(title: "Remote task"))
+        await source.sync.sync()
+        try #require(db.snapshot != nil)
+        let checks = db.accountChecks
+        target.sync.setEnabled(false)
+        await target.sync.sync()
+        let defaults = try #require(UserDefaults(suiteName: target.suite))
+        let restarted = CloudSync(local: target.store, database: db, defaults: defaults,
+                                  checkpointURL: target.directory.appending(path: "checkpoint"), freshInstall: false)
+        #expect(!restarted.enabled)
+        await restarted.sync()
+        #expect(db.accountChecks == checks && db.writes == 1)
+        #expect(try target.context.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+    }
+
+    @Test func chatGrantsSurviveRelaunchButStayOffTheRestoredInstallation() async throws {
+        let db = Database()
+        let source = try Device(db)
+        let target = try Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        let defaults = try #require(UserDefaults(suiteName: source.suite))
+        let original = ChatSharing(defaults: defaults)
+        for area in [ChatArea.calendar, .notes] {
+            original.begin("Synthetic request")
+            let grant = Task { await original.authorize(area, detail: "Read") }
+            defer { grant.cancel() }
+            for _ in 0..<500 where original.pending == nil { await Task.yield() }
+            let request = try #require(original.pending)
+            original.answer(.always, id: request.id)
+            #expect(await grant.value)
+        }
+        let relaunched = ChatSharing(defaults: defaults)
+        try #require(relaunched.allowed == [.calendar, .notes])
+        relaunched.begin("Read calendar")
+        #expect(await relaunched.authorize(.calendar, detail: "Today"))
+        #expect(relaunched.pending == nil)
+
+        source.settings.noteAssistantConsent = true
+        let notes = NoteStore(context: source.context, attachments: source.files)
+        notes.ensureDefaultFolders()
+        let ordinary = try #require(notes.create(text: "Synthetic ordinary note"))
+        let locked = try #require(notes.create(text: "Synthetic protected note"))
+        notes.setLocked([locked.id], true)
+        source.settings.noteLockEnabled = true
+        let journal = notes.ensureJournalFolder()
+        // The editor disallows children of system folders. A restored store may still contain one.
+        let child = NoteFolderRecord(name: "Private subtree", parentID: journal.id, order: 0)
+        source.context.insert(child)
+        notes.save()
+        let dream = try #require(notes.folder(role: .dreamLog))
+        let privateFolders = [journal, child, notes.ensureBibleStudyFolder(), dream]
+        let excluded = try privateFolders.map { folder in
+            try #require(notes.create(text: "Excluded marker", folderID: folder.id))
+        }
+        await source.sync.sync()
+        try #require(source.sync.failure == nil && db.snapshot != nil)
+        await target.sync.sync()
+        try #require(target.sync.failure == nil)
+        let authenticator = FakeDeviceOwnerAuthenticator()
+        let env = try AppEnvironment(modelContainer: target.container, notificationCenter: FakeNotificationCenter(),
+                                     health: FakeHealthStore(), reminderStore: InMemoryReminderStore(lists: [], records: []),
+                                     deviceOwnerAuthenticator: authenticator)
+        try #require(env.notes.note(id: ordinary.id)?.text == ordinary.text)
+        try #require(env.settings.noteLockEnabled && env.notes.note(id: locked.id)?.isLocked == true)
+        try #require(env.notes.folder(id: child.id)?.parentID == journal.id)
+        for note in excluded {
+            let restored = try #require(env.notes.note(id: note.id))
+            try #require(restored.text == note.text && restored.folderID == note.folderID)
+        }
+        let restoredDefaults = try #require(UserDefaults(suiteName: target.suite))
+        let sharing = ChatSharing(defaults: restoredDefaults)
+        try #require(!env.settings.noteAssistantConsent && sharing.allowed.isEmpty)
+        let fake = FakePlanResponder()
+        let model = AssistantModel(responder: fake, sharing: sharing, tools: env.assistant.tools,
+                                   model: { "test" }, store: ChatStore(context: target.context), planning: env.planning)
+        model.authorizeNoteRead = env.assistant.authorizeNoteRead
+        model.hasNoteConsent = env.assistant.hasNoteConsent
+        model.noteTools = env.assistant.noteTools
+        model.open(note: ordinary.id)
+        #expect(!model.isPresented && !model.tools.offersNotes)
+        env.settings.noteAssistantConsent = true
+        try #require(await env.noteLock.unlock(reason: "Test session"))
+        let unlocked = authenticator.prompts
+        model.open(notes: nil)
+        fake.enqueueEvents([.functionCall(callID: "list", name: "list_notes",
+                                          arguments: #"{"folder_id":null,"query":null}"#), .completed(usage: nil)])
+        fake.enqueue("Summary")
+        let turn = Task { await model.send("List notes") }
+        defer { turn.cancel() }
+        for _ in 0..<500 where sharing.pending == nil { await Task.yield() }
+        let prompt = try #require(sharing.pending)
+        try #require(prompt.area == .notes && fake.calls.count == 1)
+        #expect(!String(describing: fake.calls[0].input).contains(ordinary.text))
+        sharing.answer(.always, id: prompt.id)
+        await turn.value
+        try #require(fake.calls.count == 2)
+        let payload = String(describing: fake.calls[1].input)
+        #expect(payload.contains(ordinary.text) && payload.contains(locked.text))
+        #expect(authenticator.prompts == unlocked + 1)
+        for (index, call) in fake.calls.enumerated() {
+            let sent = String(describing: call.input) + fake.instructions[index]
+            #expect(!sent.contains("Private subtree") && !sent.contains("Excluded marker"))
+            for folder in privateFolders { #expect(!sent.contains(folder.id.uuidString)) }
+            for note in excluded { #expect(!sent.contains(note.id.uuidString)) }
+        }
+        // A permanent grant and an open app session still require a fresh device check for every read.
+        try #require(sharing.allowed.contains(.notes))
+        sharing.begin("Read again")
+        authenticator.result = false
+        let registry = ChatRegistry(owner: model, handler: model.tools)
+        let args = AppTools.json(["note_ids": [NoteToolAccess.key(for: locked.id)]])
+        let call = ToolCall(id: "read", name: "read_note", arguments: Data(args.utf8))
+        #expect(await registry.run(call).contains(locked.text) == false)
+        #expect(authenticator.prompts == unlocked + 2)
+    }
+
+    @Test func reinstallRestoresPortableRecordsAndSeparateAttachmentsWithoutReplacingHealth() async throws {
+        let db = Database()
+        let source = try Device(db)
+        let target = try Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        BackupTests.populate(source.context, settings: source.settings, now: testNow())
+        BackupTests.addAttachments(source.files, context: source.context)
+        source.settings.bodyHeightCm = 172
+        source.settings.noteAssistantConsent = true
+        source.context.insert(FinanceAccountRecord(name: "Travel", kind: .savings, createdAt: testNow()))
+        await source.sync.sync()
+        try #require(source.sync.failure == nil)
+        let snapshot = try #require(db.snapshot)
+        #expect(snapshot.files.count == 2)
+        let localOnly: Set<String> = ["MealRecord", "WeightRecord", "DrinkRecord", "WorkoutRecord",
+                                      "DayHealthRecord", "FoodRecord", "GoalPlanRecord"]
+        #expect(source.store.modelNames == BackupEntities.modelNames.subtracting(localOnly))
+        for key in ["goalKilocalories", "bodyHeightCm", "backupFolderBookmark", "noteAssistantConsent", "setupCompleted"] {
+            #expect(snapshot.rows["settings/" + key] == nil)
+        }
+        let notes = NoteStore(context: target.context, attachments: target.files)
+        notes.ensureDefaultFolders()
+        target.settings.goalKilocalories = 1800
+        target.settings.bodyHeightCm = 185
+        await target.sync.sync()
+        #expect(target.sync.enabled && target.sync.failure == nil)
+        #expect(target.settings.goalKilocalories == 1800 && target.settings.bodyHeightCm == 185)
+        #expect(target.settings.focusWorkMinutes == 50 && !target.settings.noteAssistantConsent)
+        #expect(try target.context.fetchCount(FetchDescriptor<MealRecord>()) == 0)
+        #expect(try target.context.fetchCount(FetchDescriptor<FinanceAccountRecord>()) == 1)
+        #expect(try target.context.fetchCount(FetchDescriptor<LocalTask>()) == 1)
+        #expect(notes.folders().filter { $0.role == .brainDump }.count == 1)
+        for record in source.files.records() { #expect(target.files.data(for: record.id) == source.files.data(for: record.id)) }
+        let writes = db.writes
+        await target.sync.sync()
+        #expect(db.writes == writes)
+    }
+
+    @Test func mergesDisjointEditsAndDeletionsButRequiresAChoiceForConflicts() async throws {
+        let db = Database()
+        let a = try Device(db)
+        let b = try Device(db)
+        defer { a.cleanUp(); b.cleanUp() }
+        a.context.insert(LocalTask(title: "First"))
+        await a.sync.sync()
+        await b.sync.sync()
+        a.settings.focusWorkMinutes = 35
+        b.settings.bufferMinutes = 17
+        let task = try #require(b.context.fetch(FetchDescriptor<LocalTask>()).first)
+        task.title = "Updated"
+        await a.sync.sync()
+        await b.sync.sync()
+        await a.sync.sync()
+        #expect(b.settings.focusWorkMinutes == 35 && a.settings.bufferMinutes == 17)
+        let updated = try #require(a.context.fetch(FetchDescriptor<LocalTask>()).first)
+        #expect(updated.title == "Updated")
+        a.context.delete(updated)
+        task.title = "Offline edit"
+        await a.sync.sync()
+        await b.sync.sync()
+        #expect(b.sync.failure == .conflict)
+        #expect(task.title == "Offline edit")
+        await b.sync.sync(choice: .remote)
+        #expect(b.sync.failure == nil)
+        #expect(try b.context.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+    }
+
+    @Test func offlineInstallNeverCreatesAnEmptyCloudAndAccountChangesStopUploads() async throws {
+        let db = Database()
+        let device = try Device(db)
+        let existing = try Device(db)
+        defer { device.cleanUp(); existing.cleanUp() }
+        db.offline = true
+        await device.sync.sync()
+        #expect(device.sync.failure == .unavailable && db.writes == 0)
+        db.offline = false
+        await device.sync.sync()
+        #expect(device.sync.enabled && device.sync.failure == nil && db.writes == 0)
+        existing.context.insert(LocalTask(title: "Existing task"))
+        await existing.sync.sync()
+        db.owner = "other"
+        existing.settings.bufferMinutes = 43
+        await existing.sync.sync()
+        #expect(existing.sync.failure == .accountChanged && db.writes == 1)
+        db.owner = "first"
+        db.snapshot = nil
+        await existing.sync.sync()
+        #expect(existing.sync.failure == .missingSnapshot && db.writes == 1)
+    }
+
+    @Test func unreadableAttachmentAndLockedNotesFailWithoutPartialImport() async throws {
+        let db = Database()
+        let source = try Device(db)
+        let target = try Device(db, canProtect: false)
+        defer { source.cleanUp(); target.cleanUp() }
+        let note = NoteRecord(text: "Private")
+        note.isLocked = true
+        source.context.insert(note)
+        source.settings.bufferMinutes = 47
+        let attachment = try source.files.addData(Data([1, 2]), fileName: "note.pdf", type: .pdf, role: .plain, to: note.id)
+        await source.sync.sync()
+        await target.sync.sync()
+        #expect(target.sync.failure == .protectionRequired)
+        #expect(target.settings.bufferMinutes == 10)
+        #expect(try target.context.fetchCount(FetchDescriptor<NoteRecord>()) == 0)
+        try FileManager.default.removeItem(at: #require(source.files.url(for: attachment.id)))
+        await source.sync.sync()
+        #expect(source.sync.failure != nil && db.writes == 1)
+    }
+}

@@ -16,6 +16,15 @@ public enum AssigneeRules {
     /// Upper limit of assignees per GitHub issue.
     public static let maximum = 10
 
+    /// An empty assignment is shared work, never a handover to somebody else.
+    public static func belongsInTaskList(_ logins: [String], viewer: String) -> Bool {
+        logins.isEmpty || contains(logins, viewer)
+    }
+
+    public static func handsOver(from current: [String], to updated: [String], viewer: String) -> Bool {
+        belongsInTaskList(current, viewer: viewer) && !belongsInTaskList(updated, viewer: viewer)
+    }
+
     /// Case-insensitive membership.
     public static func contains(_ logins: [String]?, _ login: String) -> Bool {
         let key = login.lowercased()

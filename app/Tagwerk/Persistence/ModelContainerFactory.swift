@@ -35,13 +35,13 @@ enum ModelContainerFactory {
     static let schema = Schema(modelTypes)
 
     static func make(inMemory: Bool) throws -> ModelContainer {
-        try ModelContainer(for: schema, configurations: inMemory ? ModelConfiguration(isStoredInMemoryOnly: true)
+        try ModelContainer(for: schema, configurations: inMemory ? ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
                                                                  : persistentConfiguration())
     }
 
     /// The store at its place before phase 4. `groupContainer: .none` is required: with the App Group entitlement the
     /// default (`.automatic`) would open a new, empty store in the group container and the old data would seem lost.
     static func persistentConfiguration() -> ModelConfiguration {
-        ModelConfiguration(schema: schema, isStoredInMemoryOnly: false, groupContainer: .none)
+        ModelConfiguration(schema: schema, isStoredInMemoryOnly: false, groupContainer: .none, cloudKitDatabase: .none)
     }
 }

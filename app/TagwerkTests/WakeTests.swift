@@ -92,6 +92,22 @@ struct WakeTests {
         #expect(original.next(after: now, calendar: calendar) == nil)
     }
 
+    @Test func changingTimeReactivatesDisabledAlarmsAndPicksTheNextValidDay() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 28, hour: 10)))
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
+        let plan = WakePlan(enabled: false, time: 420, date: now)
+        var edit = plan
+        edit.time = 480
+        let earlier = edit.activatingEdits(since: plan, now: now, calendar: calendar)
+        #expect(earlier.enabled)
+        #expect(earlier.next(after: now, calendar: calendar) == WakePlan.at(480, on: tomorrow, calendar: calendar))
+        edit.time = 720
+        let later = edit.activatingEdits(since: plan, now: now, calendar: calendar)
+        #expect(later.next(after: now, calendar: calendar) == WakePlan.at(720, on: now, calendar: calendar))
+        #expect(!later.settingEnabled(false, now: now, calendar: calendar).enabled)
+        #expect(plan.activatingEdits(since: plan, now: now, calendar: calendar) == plan)
+    }
+
     @Test func openingTheEditorPreservesExplicitDatesAndDoesNotActivateDisabledAlarms() throws {
         let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 28, hour: 23, minute: 59)))
         let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
@@ -120,6 +136,7 @@ struct WakeTests {
         check { $0.options.steps[0].difficulty += 1 }
         check { $0.options.steps.removeAll() }
         check { $0.options.verify = true }
+        check { $0.options.volume = 0.1 }
         check { $0.options.sound = WakeSound.dawn.rawValue }
         check { $0.title = "Frühdienst" }
         check { $0.weekdays = [2, 3, 5] }
@@ -152,8 +169,10 @@ struct WakeTests {
         draft.options.steps = [WakeStep(kind: .math)]
         let active = draft.activatingEdits(since: original, now: now, calendar: calendar)
         #expect(active.next(after: now, calendar: calendar) == WakePlan.at(420, on: tomorrow, calendar: calendar))
+        var scheduledTomorrow = original
+        scheduledTomorrow.date = tomorrow
         draft.time = 8 * 60
-        let invalid = draft.activatingEdits(since: original, now: now, calendar: calendar)
+        let invalid = draft.activatingEdits(since: scheduledTomorrow, now: now, calendar: calendar)
         #expect(invalid.enabled && invalid.date == now)
         #expect(invalid.next(after: now, calendar: calendar) == nil)
         draft.date = try #require(calendar.date(byAdding: .day, value: 4, to: now))
