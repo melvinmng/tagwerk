@@ -90,8 +90,6 @@ final class HabitsModel {
     /// calculated and a counter written now could be lower than the real one.
     var hasCurrentHealthFacts: Bool { healthReadDay == today && healthReadWasComplete }
 
-    var canAddHabit: Bool { habits.filter { $0.pausedSince == nil }.count < HabitRules.maximumActive }
-
     /// The counter of rule 8 for any day inside the window (the evening sheet of yesterday after midnight).
     func counter(on day: PlanDay) -> HabitCounter? {
         HabitRules.counter(habits, today: day, facts: facts, calendar: calendar)

@@ -1,11 +1,53 @@
 import XCTest
 
-/// The habits of "Erfassen" (GW3): a habit that its source fulfilled keeps its check when it is tapped and explains itself.
 final class HabitUITests: UITestCase {
+    override var launchesInSetUp: Bool { false }
+
     private func stateValue(of row: XCUIElement) -> String { (row.value as? String) ?? "" }
+
+    func testAddPauseAndResumeAfterAdoptingAllSuggestions() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.habits"])
+        tapButton("Gewohnheiten auswählen")
+        let suggestions = app.navigationBars["Gewohnheiten auswählen"]
+        XCTAssertTrue(suggestions.waitForExistence(timeout: Self.timeout))
+        tapButton("Übernehmen")
+        waitUntilGone(suggestions)
+        XCTAssertTrue(app.staticTexts["10 aktiv"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["Gewohnheiten auswählen"].exists)
+
+        let add = onScreen(label: "Gewohnheit anlegen")
+        XCTAssertTrue(add.isEnabled)
+        add.tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
+        let done = app.navigationBars["Neue Gewohnheit"].buttons["Fertig"]
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(done.isEnabled)
+        name.tap()
+        name.typeText("Dehnen\n")
+        eventually("A named habit must be savable") { done.isEnabled }
+        done.tap()
+        waitUntilGone(app.navigationBars["Neue Gewohnheit"])
+        XCTAssertTrue(app.staticTexts["11 aktiv"].waitForExistence(timeout: Self.timeout))
+
+        for expectedCount in [10, 11] {
+            let firstHabit = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tag reflektieren")).firstMatch
+            eventually("The first suggestion is missing from the list") { firstHabit.exists && firstHabit.isHittable }
+            firstHabit.tap()
+            let editor = app.navigationBars["Gewohnheit"]
+            XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+            let pause = app.switches["Pausieren"].firstMatch
+            dragUntilClearOfBars(pause, towardsTopWhileAbsent: false, what: "Pause switch")
+            tapSettingsSwitch(pause)
+            tapButton("Fertig")
+            waitUntilGone(editor)
+            XCTAssertTrue(app.staticTexts["\(expectedCount) aktiv"].waitForExistence(timeout: Self.timeout))
+        }
+    }
 
     /// A habit fulfilled by the wrap-up of the day: it is created in the sheet, the wrap-up is closed, then the check is tapped.
     func testTapOnAutomaticHabitShowsHintAndKeepsCheck() throws {
+        launchApp()
         tab("Erfassen")
         captureButton("Gewohnheit anlegen").tap()
         let name = app.textFields["Name"]
