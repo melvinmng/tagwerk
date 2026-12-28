@@ -199,7 +199,7 @@ struct SearchModelTests {
         await model.settle()
         #expect(Set(titles(model.results)) == ["Event sample", "Reminder sample", "Local sample", "Shopping sample"])
         access.events = nil
-        model.evaluate()
+        model.refreshAccess()
         #expect(model.eventState == .noAccess)
         #expect(titles(model.results) == ["Local sample"])
     }
@@ -642,6 +642,32 @@ struct SearchModelTests {
         gate.open()
         await search.value
         #expect(model.results.isEmpty)
+    }
+
+    @Test func signingOutDuringAMatchRemovesIndexedIssuesAndIgnoresThePendingOnlineAnswer() async {
+        probe.githubTargets = [repository("octo/statistik-app")]
+        probe.tasks += (0..<120).map { makeTask("Statistik \($0)", source: .github) }
+        probe.online = .success([issue("I_1", "Statistik-Bug")])
+        let gate = Gate()
+        probe.onlineGate = gate
+        let model = probe.model()
+        model.text = "statistik"
+        await model.settle()
+        #expect(model.results.sections.map(\.kind).contains(.githubTargets))
+        let online = Task { await model.searchOnline() }
+        await gate.waitUntilEntered()
+        model.evaluate()
+        #expect(model.isMatching)
+        model.gitHubSignedOut()
+        gate.open()
+        await online.value
+        await model.settle()
+        #expect(titles(model.results) == ["Statistik lernen"])
+        #expect(!model.showsOnlineSearchRow)
+        model.text = "stat"
+        await model.settle()
+        #expect(titles(model.results) == ["Statistik lernen"])
+        #expect(probe.githubTargetReads == 1)
     }
 
     @Test func notesMatchTextAndKindLabel() async {

@@ -71,7 +71,7 @@ struct SearchSheet: View {
         }
         .onAppear { fieldFocused = true }
         .onChange(of: phase) { _, phase in
-            if phase == .active { model.retryCalendarAccess() }
+            if phase == .active { model.refreshAccess() }
         }
         .sheet(item: $openTask, onDismiss: refreshAfterSheet) { task in
             AppTaskEditorSheet(item: task, containers: openContainers, allowsComments: true, respectsOffline: true,

@@ -95,6 +95,7 @@ final class SearchModel {
     private(set) var query: SearchQuery?
     private(set) var eventState: EventState = .idle
     private(set) var onlineState: OnlineState = .idle
+    private var githubDisconnected = false
     /// Start of the searched period.
     private(set) var windowStart: Date
     private(set) var canExtendWindow = true
@@ -190,6 +191,13 @@ final class SearchModel {
     func retryCalendarAccess() {
         guard !isClosed, eventState == .noAccess, query != nil else { return }
         startInitialLoad()
+    }
+
+    /// Permissions may have changed in Settings while the sheet was in the background.
+    func refreshAccess() {
+        guard !isClosed, query != nil else { return }
+        evaluate()
+        if sources.calendarAccess() { retryCalendarAccess() }
     }
 
     /// An extension or multi-window refetch can span a change to the user's selection.
@@ -323,9 +331,21 @@ final class SearchModel {
 
     // MARK: Online
 
+    /// An open sheet belongs to the account that supplied its targets. A new search gets fresh sources.
+    func gitHubSignedOut() {
+        guard !isClosed else { return }
+        githubDisconnected = true
+        githubTargetsTask?.cancel()
+        githubTargets = []
+        online = nil
+        onlineState = .idle
+        searchIndex = SearchIndex()
+        evaluate()
+    }
+
     /// "Auf GitHub suchen" is offered while GitHub is connected, a text is there and events are not the only filter.
     var showsOnlineSearchRow: Bool {
-        guard sources.searchOnline != nil, query != nil, filter != .events else { return false }
+        guard !githubDisconnected, sources.searchOnline != nil, query != nil, filter != .events else { return false }
         switch onlineState {
         case .idle, .failed: return true
         case .loading, .loaded: return false
@@ -334,13 +354,13 @@ final class SearchModel {
 
     /// The tap on "Auf GitHub suchen": the only moment a search text leaves the device.
     func searchOnline() async {
-        guard !isClosed, let source = sources.searchOnline, let query, onlineState != .loading else { return }
+        guard !isClosed, !githubDisconnected, let source = sources.searchOnline, let query, onlineState != .loading else { return }
         let generation = onlineGeneration
         onlineState = .loading
         let outcome: Result<[OnlineIssue], Error>
         do { outcome = .success(try await source(query.text)) } catch { outcome = .failure(error) }
         // A newer text or a closed sheet makes this answer obsolete.
-        guard !isClosed, generation == onlineGeneration else { return }
+        guard !isClosed, !githubDisconnected, generation == onlineGeneration else { return }
         switch outcome {
         case .success(let issues):
             online = issues
@@ -408,7 +428,7 @@ final class SearchModel {
     /// Reads the repositories and projects at the first search text; no later keystroke asks again. A failed read leaves the list empty
     /// without a message: the section is simply not there (offline, not signed in).
     private func loadGitHubTargetsOnce() {
-        guard let source = sources.githubTargets, githubTargetsTask == nil else { return }
+        guard !githubDisconnected, let source = sources.githubTargets, githubTargetsTask == nil else { return }
         githubTargetsTask = Task { [weak self] in
             let items = await source()
             guard let self, !isClosed, !Task.isCancelled else { return }
@@ -462,6 +482,10 @@ final class SearchModel {
         }
         var open = filter == .events ? [] : sources.openTasks()
         var finished = filter != .events && includeCompleted && completedLoaded ? completed : []
+        if githubDisconnected {
+            open.removeAll { $0.id.source == .github }
+            finished.removeAll { $0.item.id.source == .github }
+        }
         let canReadReminders = sources.remindersAccess()
         if !canReadReminders {
             open.removeAll { $0.id.source == .reminders }

@@ -673,6 +673,7 @@ final class AppEnvironment {
         WaitingWiring.connect(store: waitingStore, taskList: taskList, defaultDays: { [settings] in settings.waitingDefaultDays })
         taskList.onIssueAccessLost = { [weak self] id in
             if id.source == .jira { self?.assistant.tools.clearJiraResults() }
+            self?.activeSearch?.evaluate()
             projectProgress.removeInaccessibleIssue(id)
             self?.notifications.scheduleSoon()
         }
@@ -680,11 +681,13 @@ final class AppEnvironment {
         taskList.onSignedOut = { [weak self] source in
             if source == .jira {
                 self?.assistant.tools.clearJiraResults()
+                self?.activeSearch?.evaluate()
                 jira.disconnect(expired: true)
                 projectProgress.clearJira()
                 Task { await self?.notifications.removeNotifications(of: .jira) }
             }
             if source == .github {
+                self?.activeSearch?.gitHubSignedOut()
                 self?.gitHub.forgetAccount()
                 cache.clear()
                 catalogStore.clear()
@@ -861,6 +864,7 @@ final class AppEnvironment {
 
     /// Removes GitHub from the task list after signing out and forgets cached issues.
     func deactivateGitHub() async {
+        activeSearch?.gitHubSignedOut()
         gitHub.forgetAccount()
         gitHubCache.clear()
         gitHubCatalogStore.clear()
