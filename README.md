@@ -118,6 +118,12 @@ Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:
 
 Scheitert die Signierung mit `WATCH_ENABLED=1`, fällt der stündliche Lauf wie bei jedem Signierfehler auf den letzten funktionierenden Stand zurück (Exit-Code 4); mit `WATCH_ENABLED` entfernt oder auf `0` läuft er sofort wieder für das iPhone allein. Das Limit neuer App-IDs je 7 Tage des kostenlosen Kontos gilt zusätzlich.
 
+## Fokus starten
+
+Aktiviere unter **Einstellungen → Fokus-Timer** die Option **Dauer beim Start fragen**. Bei der Auswahl der Dauer steht das geplante Ende direkt über **Starten**. Bei Pomodoro zählt Tagwerk alle Runden und Pausen mit, auch die lange Pause am Schluss. Endet der Timer an einem anderen Tag, siehst du zusätzlich das Datum.
+
+Für einen Zeitblock übernimmt der Timer die verbleibende Zeit, auf volle Minuten aufgerundet und auf 5 bis 120 Minuten begrenzt. **Bis Blockende** erscheint nur, wenn die angezeigte Endzeit mit dem Blockende übereinstimmt. Sonst zeigt **Zeitblock** die tatsächliche Dauer.
+
 ## App-Sperre im Fokus-Timer
 
 Unter **Einstellungen → Fokus-Timer → App-Sperre** kannst du Bildschirmzeit für dein eigenes Gerät freigeben. Die Funktion ist anfangs ausgeschaltet. Wähle unter **Erlaubte Apps** bis zu 50 einzelne Ausnahmen aus. Ohne Ausnahmen sperrt iOS während der Arbeitsphasen alle dafür vorgesehenen Apps. Tagwerk bleibt zum Pausieren und Beenden erreichbar. Beim Ausschalten der Funktion löscht Tagwerk die Auswahl.
@@ -181,7 +187,9 @@ Die Standardkonfiguration für Personal Teams bleibt ohne iCloud. Das TestFlight
 
 ## Projektfortschritt und Board
 
-Für Jira enthält die Übersicht standardmäßig Projekte mit eigenen offenen Vorgängen, bei eingeschränkter Auswahl die gewählten Projekte, Boards und Filter. Weitere sichtbare Ziele findest du über die Suche. Der Fortschritt umfasst auch fremde und erledigte Vorgänge, soweit Jira sie liefert. Pro Sicht werden bis zu 1.000 Vorgänge geladen. Eine unvollständige Ansicht ist gekennzeichnet. Die Spalten eines Jira-Boards verwenden die Statuszuordnung von Jira. Ohne lesbare Boardkonfiguration zeigt Tagwerk einzelne Status. Eine Karte lässt sich direkt verschieben, wenn genau ein zulässiger Übergang in die Zielspalte führt und keine Eingabe fehlt.
+Unter **Aufgaben → Projektfortschritt** kannst du nach Projektnamen, sichtbaren Jira-Schlüsseln und GitHub-Pfaden wie `owner/name` suchen. Mehrere Wörter dürfen in beliebiger Reihenfolge stehen. Die Suche filtert die bereits geladenen Projekte der gewählten Quelle und des gewählten Dienstes. Die Kennzahlen oben beziehen sich auf die Treffer.
+
+Für Jira enthält die Übersicht standardmäßig Projekte mit eigenen offenen Vorgängen, bei eingeschränkter Auswahl die gewählten Projekte, Boards und Filter. Weitere sichtbare Ziele findest du über die allgemeine Suche in Tagwerk mit **In Jira suchen**. Der Fortschritt umfasst auch fremde und erledigte Vorgänge, soweit Jira sie liefert. Pro Sicht werden bis zu 1.000 Vorgänge geladen. Eine unvollständige Ansicht ist gekennzeichnet. Die Spalten eines Jira-Boards verwenden die Statuszuordnung von Jira. Ohne lesbare Boardkonfiguration zeigt Tagwerk einzelne Status. Eine Karte lässt sich direkt verschieben, wenn genau ein zulässiger Übergang in die Zielspalte führt und keine Eingabe fehlt.
 
 **Aufgaben → Projektfortschritt** zeigt je GitHub-Projekt, Repository, Erinnerungsliste und für die lokalen Aufgaben eine Seite mit Verlauf, Zeit und Änderungen; die Zeile **Board** darauf öffnet das Board. Die Spalten sind die der ersten Board-Ansicht des GitHub-Projekts samt den Feldern ihrer Karten (die Frist zeigt jede Karte, auch wenn die Ansicht sie ausblendet; Datumsfelder wie **Start date** stehen mit der Frist vorne, vor den übrigen Feldern), ohne Board-Ansicht das Feld **Status**, sonst **Offen | Erledigt**. Eine Karte verschiebst du über das Menü **Verschieben nach**, per VoiceOver-Aktion oder durch Ziehen auf die Spaltenleiste; das schreibt das Spaltenfeld nach GitHub, auch bei fremden Issues. Verschieben nach **Done** schließt das Issue und Verschieben aus **Done** heraus öffnet es wieder; das gilt nur auf dem Board und weicht vom Abhaken in der Aufgabenliste ab, das **Done** in allen zugehörigen Projects setzt. Der geladene Stand liegt auf dem Gerät und gehört nicht zur Datensicherung.
 
@@ -210,6 +218,10 @@ Beim **Vorlesungspuffer** hält „Tag planen“ nach deiner einmaligen Bestäti
 Im **Tagesabschluss** kannst du eine Bewertung, den tatsächlichen Ablauf und eine Besonderheit eintragen. Du kannst einen Tag auch auslassen oder einen ausgefallenen Anlass kennzeichnen. Im Wochenrückblick siehst du die Werte über den gesamten Versuch und kannst sie korrigieren. Nur vollständige Paare zählen. „Ohne Besonderheiten“ blendet Paare mit mindestens einem markierten Tag für den Vergleich aus. Kleine Fallzahlen, Erwartungen und fehlende Antworten begrenzen die Aussagekraft. Die Beobachtung belegt keine Ursache.
 
 Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
+
+## Mahlzeiten erneut erfassen
+
+Öffne unter **Erfassen** den gewünschten Tag und tippe bei den Einträgen auf **Alle anzeigen**. Halte im **Tagesprotokoll** eine eigene Mahlzeit gedrückt und wähle **Für heute übernehmen**. So kannst du auch eine ältere Variante mit demselben Namen auswählen. Passe bei Bedarf Uhrzeit, Portionen oder Nährwerte an. Erst **Sichern** legt die Kopie an. Der ursprüngliche Eintrag und der gerade angezeigte Tag bleiben erhalten.
 
 ## Aus anderen Apps teilen
 
