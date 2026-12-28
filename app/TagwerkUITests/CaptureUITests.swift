@@ -100,16 +100,19 @@ final class CaptureUITests: UITestCase {
 
     func testDrinkSheet_keepsExactAmountsAfterAddingAndEditing() {
         tab("Erfassen")
-        onScreen(label: "Trinken").tap()
+        captureButton("Trinken").tap()
+        let drinks = app.navigationBars["Trinken"]
+        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
         let newAmount = app.descendants(matching: .any)["Andere Menge"].firstMatch
         scrollTo(newAmount)
         replaceStepperValue(newAmount, text: "330")
         let add = app.buttons["330 ml hinzufügen"].firstMatch
         scrollTo(add)
         add.tap()
-        waitUntilGone(app.navigationBars["Trinken"])
+        waitUntilGone(drinks)
 
-        onScreen(label: "Trinken").tap()
+        captureButton("Trinken").tap()
+        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
         let added = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 330 ml")).firstMatch
         scrollTo(added)
         added.tap()
@@ -130,8 +133,6 @@ final class CaptureUITests: UITestCase {
 
     func testDrinkPresets_keepExactAmountAfterReopeningSettings() {
         tab("Einstellungen")
-        let group = app.buttons["Routinen und Module"].firstMatch
-        scrollClearOfNotice(group).tap()
         openSettingsRow("Erfassen", fromTop: false)
         let settingsPage = app.navigationBars["Erfassen"]
         XCTAssertTrue(settingsPage.waitForExistence(timeout: Self.timeout))
