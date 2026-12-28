@@ -8878,6 +8878,16 @@
         }
       }
     },
+    "Antippen ändert die Zuordnung sofort auf GitHub. Das Label bleibt im Repository.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to change the issue’s labels on GitHub immediately. The label stays in the repository."
+          }
+        }
+      }
+    },
     "Antwort": {
       "localizations": {
         "en": {
@@ -15135,6 +15145,16 @@
         }
       }
     },
+    "Die Auswahl wird beim Erstellen des Issues gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selection is saved when you create the issue."
+          }
+        }
+      }
+    },
     "Die Bestätigung von Jira fehlt. Prüfe den Vorgang vor einem weiteren Versuch.": {
       "localizations": {
         "en": {
@@ -16754,6 +16774,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This saved calculation could not be loaded. A new form is open."
+          }
+        }
+      }
+    },
+    "Diese Änderung gilt für das gesamte Repository und alle Issues mit diesem Label.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change affects the entire repository and every issue with this label."
           }
         }
       }
@@ -20320,6 +20350,16 @@
         }
       }
     },
+    "Farbe (RRGGBB)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color (RRGGBB)"
+          }
+        }
+      }
+    },
     "Farbkacheln": {
       "localizations": {
         "en": {
@@ -22002,6 +22042,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For all items named “%@”"
+          }
+        }
+      }
+    },
+    "Für alle Issues löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete for all issues"
           }
         }
       }
@@ -24223,6 +24273,16 @@
         }
       }
     },
+    "GitHub hat die Änderung abgelehnt. Prüfe deine Rechte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub denied this change. Check your permissions."
+          }
+        }
+      }
+    },
     "GitHub ist gerade nicht erreichbar.": {
       "localizations": {
         "en": {
@@ -24239,6 +24299,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub is not connected."
+          }
+        }
+      }
+    },
+    "GitHub konnte den aktuellen Stand nicht bestätigen. Bitte aktualisieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub couldn’t confirm the latest state. Refresh to check."
           }
         }
       }
@@ -25578,6 +25648,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show in plan"
+          }
+        }
+      }
+    },
+    "Im Repository speichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save in repository"
           }
         }
       }
@@ -28336,6 +28416,16 @@
         }
       }
     },
+    "Keine Labels gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No labels found"
+          }
+        }
+      }
+    },
     "Keine Mahlzeiten erfasst": {
       "localizations": {
         "en": {
@@ -29745,6 +29835,46 @@
         }
       }
     },
+    "Label im Repository löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete label from repository"
+          }
+        }
+      }
+    },
+    "Label im gesamten Repository löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this label from the entire repository?"
+          }
+        }
+      }
+    },
+    "Label, Issue oder Repository ist nicht mehr erreichbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The label, issue or repository is no longer available."
+          }
+        }
+      }
+    },
+    "Labelname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label name"
+          }
+        }
+      }
+    },
     "Labels": {
       "localizations": {
         "en": {
@@ -29761,6 +29891,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Labels (comma-separated)"
+          }
+        }
+      }
+    },
+    "Labels sind nur lesbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Labels are read-only."
           }
         }
       }
@@ -33352,6 +33492,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New account"
+          }
+        }
+      }
+    },
+    "Neues Label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New label"
           }
         }
       }
@@ -37263,6 +37413,16 @@
         }
       }
     },
+    "Prüfe Labelname, Farbe und Beschreibung auf GitHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the label name, color and description on GitHub."
+          }
+        }
+      }
+    },
     "Prüfe Zeichen %lld · erwartet wird „%@“.": {
       "localizations": {
         "de": {
@@ -38019,6 +38179,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Repository, projects and assignees only exist for GitHub issues."
+          }
+        }
+      }
+    },
+    "Repository-Label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repository label"
+          }
+        }
+      }
+    },
+    "Repository-Labels": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repository labels"
+          }
+        }
+      }
+    },
+    "Repository-Labels verwalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage repository labels"
           }
         }
       }
@@ -44957,6 +45147,16 @@
         }
       }
     },
+    "Vom Issue entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from issue"
+          }
+        }
+      }
+    },
     "Von": {
       "localizations": {
         "en": {
@@ -49340,6 +49540,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For example: Asks about the move"
+          }
+        }
+      }
+    },
+    "Zum Issue hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to issue"
           }
         }
       }

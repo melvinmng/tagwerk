@@ -252,9 +252,7 @@ enum ProjectBoardTexts {
         for field in layout.cardFields {
             func named(_ value: String) -> CardFieldText { CardFieldText(text: "\(field.name): \(value)") }
             switch field.kind {
-            case .assignees, .repository, .due, .estimate: continue
-            case .labels:
-                result += fact.labels.map { CardFieldText(text: $0) }
+            case .assignees, .repository, .due, .estimate, .labels: continue
             case .milestone:
                 if let milestone = fact.milestone { result.append(named(milestone)) }
             case .issueType:

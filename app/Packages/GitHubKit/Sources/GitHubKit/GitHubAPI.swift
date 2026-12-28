@@ -213,8 +213,12 @@ public struct GitHubAPI: Sendable {
     /// Sends a REST request with an optional JSON body and returns the response body.
     @discardableResult
     func rest(_ method: String, _ path: String, query: [URLQueryItem] = [],
-              body: (any Encodable & Sendable)? = nil) async throws -> Data {
+              body: (any Encodable & Sendable)? = nil, component: String? = nil) async throws -> Data {
         var url = Self.restBaseURL.appending(path: path)
+        if let component {
+            guard !component.isEmpty, component != ".", component != ".." else { throw GitHubAPIError.invalidRepository }
+            url.append(component: component)
+        }
         if !query.isEmpty { url.append(queryItems: query) }
         let data = try body.map { try JSONEncoder().encode($0) }
         return try await send(method: method, url: url, body: data)

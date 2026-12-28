@@ -25,7 +25,8 @@ public final class GitHubTaskProvider: TaskProvider {
     private(set) var records: [String: GitHubIssueRecord] = [:]
     /// A slow board read must not undo a newer load or confirmed assignment in the offline cache.
     @ObservationIgnored private var currentRead: UUID?
-    @ObservationIgnored private var account = UUID()
+    public private(set) var account = UUID()
+    @ObservationIgnored var labelCatalogs: [String: (date: Date, labels: [RepositoryLabel])] = [:]
 
     public init(api: GitHubAPI, tokens: TokenManager, cache: GitHubCache, catalogStore: GitHubCatalogStore? = nil,
                 selectedProjectIDs: @escaping @MainActor () -> Set<String>?, now: @escaping () -> Date = Date.init,
@@ -57,6 +58,7 @@ public final class GitHubTaskProvider: TaskProvider {
     /// and in-memory issues must not seed the next account's project scope.
     public func forgetAccount() {
         account = UUID()
+        labelCatalogs.removeAll()
         currentRead = nil
         for task in backgroundSettles { task.cancel() }
         backgroundSettles.removeAll()
@@ -104,6 +106,25 @@ public final class GitHubTaskProvider: TaskProvider {
             if case .failed(let message) = mapped { offlineReason = message } else { offlineReason = nil }
             return displayed()
         }
+    }
+
+    /// Change one label atomically; another person's concurrent labels must survive.
+    public func toggleLabel(_ label: RepositoryLabel, on issue: TaskItem, selected: Bool, session: UUID) async throws -> TaskItem {
+        guard issue.id.source == .github, issue.editableFields.contains(.labels), session == account,
+              let login, offlineSince == nil else { throw TaskWriteError.accessDenied }
+        guard let current = try await api.issue(nodeID: issue.id.rawValue), session == account,
+              current.issueID == issue.id.rawValue, current.repository == issue.container.id else { throw TaskWriteError.notFound }
+        guard issue.version == GitHubMapping.version(current) else { throw TaskWriteError.conflict(current: GitHubMapping.taskItem(current)) }
+        try Task.checkCancellation()
+        if current.labels.contains(label.name) != selected {
+            try await api.setIssueLabel(label, repository: current.repository, number: current.number, selected: selected)
+        }
+        guard session == account, let fresh = try await api.issue(nodeID: issue.id.rawValue), session == account,
+              fresh.issueID == current.issueID, fresh.repository == current.repository else { throw TaskWriteError.notFound }
+        guard fresh.labels.contains(label.name) == selected else { throw TaskWriteError.conflict(current: GitHubMapping.taskItem(fresh)) }
+        updateCachedAssignment(fresh, viewer: login)
+        records[fresh.issueID] = AssigneeRules.belongsInTaskList(fresh.assignees, viewer: login) ? fresh : nil
+        return displayedItem(fresh, selection: selectedProjectIDs() ?? defaultSelectedProjectIDs) ?? GitHubMapping.taskItem(fresh)
     }
 
     public func task(id: TaskID) async throws -> TaskItem? {
@@ -295,7 +316,7 @@ public final class GitHubTaskProvider: TaskProvider {
 
             let writer = GitHubWriter(api: api)
             let issueID = try await writer.createIssue(repository: repository, title: draft.title, body: draft.notes,
-                                                       assignees: draft.assignees ?? [viewer])
+                                                       assignees: draft.assignees ?? [viewer], labels: draft.labels)
             for (project, status) in zip(targets, startStatuses) {
                 try await addToProject(project, issueID: issueID, draft: draft, status: status, writer: writer)
             }

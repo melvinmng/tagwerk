@@ -1,4 +1,5 @@
 import Foundation
+import GitHubKit
 import Observation
 import TagwerkCore
 
@@ -87,6 +88,47 @@ final class TaskEditorModel {
 
     /// GitHub's "Due date" field holds a date only.
     var supportsDueTime: Bool { !original.id.source.isRemote }
+
+    func toggleLabel(_ label: RepositoryLabel, selected: Bool, session: UUID) async throws {
+        guard let github = provider as? GitHubTaskProvider, !isSaving, !isPostingComment else {
+            throw TaskWriteError.accessDenied
+        }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            let item = try await github.toggleLabel(label, on: original, selected: selected, session: session)
+            // Preserve pending local edits. Do not mask a concurrent change to another field.
+            var baseline = original
+            baseline.labels = item.labels
+            if !TaskEdit.diff(from: baseline, to: item).isEmpty {
+                conflict = item
+                throw TaskWriteError.conflict(current: item)
+            }
+            original = item
+            draft.labels = item.labels
+            draft.isEpic = item.isEpic
+            draft.version = item.version
+            refreshed = item
+        } catch TaskWriteError.conflict(let item) {
+            conflict = item
+            throw TaskWriteError.conflict(current: item)
+        }
+    }
+
+    func reloadDeletedLabel(_ label: RepositoryLabel) async throws {
+        guard let fresh = try await provider.task(id: original.id), fresh.labels?.contains(label.name) != true else {
+            throw TaskWriteError.notFound
+        }
+        original.labels = fresh.labels
+        draft.labels = fresh.labels
+        draft.isEpic = fresh.isEpic
+        refreshed = fresh
+        // Keep conflict protection if something else changed while the repository was being edited.
+        if TaskEdit.diff(from: original, to: fresh).isEmpty {
+            original.version = fresh.version
+            draft.version = fresh.version
+        }
+    }
 
     func postComment() async {
         let text = comment.trimmingCharacters(in: .whitespacesAndNewlines)
