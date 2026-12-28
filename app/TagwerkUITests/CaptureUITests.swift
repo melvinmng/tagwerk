@@ -8,6 +8,10 @@ final class CaptureUITests: UITestCase {
             // The preceding week includes both years and has to share the row with the Today button.
             return ["-TagwerkUITestNow", "2027-01-05T09:30"]
         }
+        if name.contains("EnglishDrinkBalance") {
+            return Self.morningClockArguments + ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB",
+                                                 "-TagwerkUITestTextSize", "accessibility3"]
+        }
         if name.contains("EnglishDarkLog") {
             return ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-TagwerkUITestDark",
                     "-TagwerkUITestSparseLog", "-TagwerkUITestNow", "2026-12-24T18:55"]
@@ -83,6 +87,33 @@ final class CaptureUITests: UITestCase {
         eventually("The capsule stayed after \"Rückgängig\"") { self.undoButtons.count == 0 }
         tab("Erfassen")
         eventually("The water value did not return to \(before)") { waterValue == before }
+    }
+
+    func testEnglishDrinkBalanceUpdatesAfterSavingAtLargeText() {
+        tab("Log")
+        let open = app.buttons["Drink"].firstMatch
+        scrollClearOfTabBar(open).tap()
+
+        let balance = app.descendants(matching: .any)[AccessibilityID.Capture.drinkBalance].firstMatch
+        XCTAssertTrue(balance.waitForExistence(timeout: Self.timeout))
+        eventually("The drink balance did not become visible") { balance.isHittable }
+        XCTAssertTrue(balance.label.contains("So far 0.75 L of 2.0 L"), balance.label)
+        XCTAssertTrue(balance.label.contains("1.0 L after adding"), balance.label)
+        XCTAssertTrue(balance.label.contains("1,000 ml left to reach the daily goal"), balance.label)
+
+        let add = app.buttons["Add 250 ml"].firstMatch
+        scrollTo(add)
+        add.tap()
+        waitUntilGone(add)
+        waitUntilScreenIsStable()
+
+        dragUntilClearOfBars(open, towardsTopWhileAbsent: false, what: "Drink button")
+        open.tap()
+        eventually("The saved amount did not become part of the current balance") {
+            balance.exists && balance.label.contains("So far 1.0 L of 2.0 L")
+        }
+        XCTAssertTrue(balance.label.contains("1.25 L after adding"), balance.label)
+        XCTAssertTrue(balance.label.contains("750 ml left to reach the daily goal"), balance.label)
     }
 
     func testLargeTextDrinkSheetShowsTheFullAmount() throws {

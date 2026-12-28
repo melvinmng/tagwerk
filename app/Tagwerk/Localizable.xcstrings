@@ -170,6 +170,7 @@
       }
     },
     "%@ + %lld ml": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11908,6 +11909,22 @@
         }
       }
     },
+    "Bisher %@ von %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Bisher %1$@ von %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So far %1$@ of %2$@"
+          }
+        }
+      }
+    },
     "Bisher gespart": {
       "localizations": {
         "en": {
@@ -13692,6 +13709,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Take %@ longer than estimated on average"
+          }
+        }
+      }
+    },
+    "Davon %@ ml aus Health": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Includes %@ ml from Health"
           }
         }
       }
@@ -17560,6 +17587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove custom address"
+          }
+        }
+      }
+    },
+    "Eigene Einträge · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your entries · %@"
           }
         }
       }
@@ -33869,6 +33906,16 @@
         }
       }
     },
+    "Noch %@ ml bis zum Tagesziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ml left to reach the daily goal"
+          }
+        }
+      }
+    },
     "Noch %@ · bis %@": {
       "localizations": {
         "de": {
@@ -43586,6 +43633,26 @@
         }
       }
     },
+    "Trinkziel erreicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water goal met"
+          }
+        }
+      }
+    },
+    "Trinkziel übertroffen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water goal exceeded"
+          }
+        }
+      }
+    },
     "Tropfen": {
       "localizations": {
         "en": {
@@ -46200,6 +46267,7 @@
       }
     },
     "Wasser · %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
