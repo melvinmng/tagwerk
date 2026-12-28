@@ -12129,6 +12129,16 @@
         }
       }
     },
+    "Blockdauer · %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block duration · %lld min"
+          }
+        }
+      }
+    },
     "Blockende": {
       "localizations": {
         "en": {
@@ -20960,6 +20970,16 @@
         }
       }
     },
+    "Fokusdauer · %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus duration · %lld min"
+          }
+        }
+      }
+    },
     "Fokuslänge": {
       "localizations": {
         "en": {
@@ -25670,6 +25690,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit in text"
+          }
+        }
+      }
+    },
+    "Im Zeitblock bleiben %lld min. Die Höchstdauer beträgt %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block has %1$lld min left. The maximum focus duration is %2$lld min."
+          }
+        }
+      }
+    },
+    "Im Zeitblock bleiben %lld min. Die Mindestdauer beträgt %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block has %1$lld min left. The minimum focus duration is %2$lld min."
           }
         }
       }

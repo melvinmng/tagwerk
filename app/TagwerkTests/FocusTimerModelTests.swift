@@ -84,11 +84,17 @@ struct FocusTimerModelTests {
         #expect(notifications.pending?.fireDate == testNow().addingTimeInterval(45 * 60))
     }
 
-    @Test func start_untilBlockEnd_runsToTheEndOfTheBlock() async {
-        let model = makeModel()
+    @Test(arguments: [(22, 5), (60, 40), (170, 120)])
+    func start_untilBlockEnd_matchesThePreview(blockLength: Int, expectedMinutes: Int) async {
+        let base = FocusTimerSettings()
+        let model = makeModel(settings: base)
         clock.advance(minutes: 20)
-        await model.start(task: nil, block: block(from: testNow(), minutes: 60), choice: .untilBlockEnd)
-        #expect(model.session?.state.settings.workMinutes == 40 && model.session?.state.settings.isPomodoro == false)
+        let block = block(from: testNow(), minutes: blockLength)
+        let preview = FocusStartSheet.BlockDurationPreview(block: block, now: clock.now, base: base)
+        await model.start(task: nil, block: block, choice: .untilBlockEnd)
+        #expect(model.session?.state.settings.workMinutes == expectedMinutes)
+        #expect(model.session?.state.settings.workMinutes == preview.timerMinutes)
+        #expect(model.session?.state.settings.isPomodoro == false)
     }
 
     @Test func setRunning_neverShowsTheSheet() async {
