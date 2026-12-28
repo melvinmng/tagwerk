@@ -124,8 +124,8 @@ public struct MealItem: Sendable, Hashable, Codable, Identifiable {
     public var totalFat: Double { fat * factor }
 
     /// Allowed quantity factors of the stepper.
-    public static let factorRange: ClosedRange<Double> = 0.5...3
-    public static let factorStep: Double = 0.5
+    public static let factorRange: ClosedRange<Double> = 0.25...5
+    public static let factorStep: Double = 0.25
 }
 
 /// A meal as the rules see it, independent of storage.

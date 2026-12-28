@@ -96,4 +96,19 @@ struct MealDraftTests {
         #expect(abs(draft.value.kcal - (155 + 223.2)) < 0.001)
         #expect(!draft.value.hasEstimate, "items of own foods are exact")
     }
+
+    @Test func scaledSingleFood_keepsItsQuantityControlWhenReopened() {
+        var item = FoodValue(name: "Skyr", reference: .per100g, kcal: 64, protein: 12).item(amount: 100)
+        item.factor = 0.75
+        let meal = MealValue(id: UUID(), date: Date(timeIntervalSince1970: 0), kind: .snack, title: "Skyr",
+                             items: [item], origin: .manual)
+        var draft = MealDraft(meal: meal, estimatedAt: nil)
+
+        #expect(!draft.isManualSingle)
+        #expect(draft.value.items == [item])
+        #expect(draft.value.kcal == 48)
+        draft.items[0].factor = 1
+        #expect(!draft.isManualSingle)
+        #expect(draft.value.kcal == 64)
+    }
 }
