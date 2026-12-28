@@ -84,7 +84,7 @@ enum ChatSummaryQuery {
                 "from": start, "through": end, "metric": AppTools.enumeration(ChatMetric.allCases.filter { $0 != .water }.map(\.rawValue)),
                 "limit": ["type": "integer", "minimum": 1, "maximum": 5]
             ]),
-            AppTools.tool("read_project_summary", "Counts and estimated minutes of visible open tasks in one project explicitly named in the question. Use the exact name. Leave source null unless specified.", [
+            AppTools.tool("read_project_summary", "Counts and estimated minutes of visible open tasks in one explicitly named project or GitHub repository. Use the exact name. Leave source null unless specified. Null or missing counts and estimates are unknown.", [
                 "project": AppTools.string(), "source": AppTools.enumeration(TaskSource.allCases.map(\.rawValue), nullable: true)
             ])
         ]

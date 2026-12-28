@@ -67,6 +67,7 @@ struct GitHubMappingTests {
         let item = GitHubMapping.taskItem(record)
         #expect(item.priority == .p2)
         #expect(item.due == DueDate(year: 2026, month: 11, day: 20))
+        #expect(item.statuses.map(\.due) == record.placements.map(\.due))
         #expect(item.subContainers.map(\.name) == ["Projekt 1", "Projekt 2"])
         #expect(item.container == TaskContainer(id: "beispiel/app", name: "beispiel/app", colorHex: nil))
         #expect(item.id == TaskID(source: .github, rawValue: "I_42"))
@@ -82,7 +83,9 @@ struct GitHubMappingTests {
             makePlacement(makeProject(3), estimate: nil),
             makePlacement(makeProject(4), estimate: 60),
         ])
-        #expect(GitHubMapping.taskItem(record).estimateMinutes == 60)
+        let task = GitHubMapping.taskItem(record)
+        #expect(task.estimateMinutes == 60)
+        #expect(task.statuses.map(\.estimateMinutes) == [nil, 60, 120])
     }
 
     @Test func taskItem_projectWithoutPriority_hidesPriorityField() {

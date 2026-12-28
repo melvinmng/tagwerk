@@ -40,7 +40,9 @@ Für jede der drei Auswertungen gibt es eine eigene Freigabe. Frühere Freigaben
 
 „Letzte Woche“ bezeichnet die letzte abgeschlossene Woche von Montag bis Sonntag. Tagwerk rechnet mit lokalen Tagesgrenzen. Tage ohne Einträge bleiben unbekannt. Angaben zu Mahlzeiten und Getränken werden unabhängig voneinander ausgewertet. Das Proteinziel gilt ab dem Beginn des jeweiligen gespeicherten Plans. Ein bei der Datenübernahme zurückdatierter Plan belegt die damaligen Einstellungen nicht. Ein heutiger Ersatzwert wird für frühere Tage ausgeschlossen.
 
-Beim Projektstand zählen nur geladene Quellen mit weiterhin gültigem Zugriff. Mehrere Zuordnungen derselben Aufgabe zählen einmal. Bei GitHub zählt der Status im jeweiligen Projekt, auch wenn dort nur Lesezugriff besteht. Vor dem Versand werden Berechtigung und Aufgabenauswahl erneut geprüft. Aus dem sichtbaren Ausschnitt lassen sich weder der Projektfortschritt noch geleistete Arbeitsstunden ableiten.
+Beim Projektstand zählen nur geladene Quellen mit weiterhin gültigem Zugriff. Vor dem Versand werden Berechtigung und Aufgabenauswahl erneut geprüft. Ohne eindeutige offene Treffer bleibt der Stand unbekannt. Aus dem sichtbaren Ausschnitt lassen sich weder der Projektfortschritt noch geleistete Arbeitsstunden ableiten.
+
+Bei GitHub stammen Status, Frist und Schätzung für ein Board ausschließlich aus der jeweiligen Projektzuordnung. Das gilt auch bei reinem Lesezugriff. Für ein Repository zählt jedes Issue einmal. Von seinen ausgewählten offenen Projektzuordnungen verwendet Tagwerk die früheste bekannte Frist und die erste verfügbare Schätzung in aufsteigender Reihenfolge der Projektnummern. Fehlt bei mindestens einem Issue die Frist, bleibt die Anzahl überfälliger Issues unbekannt. Das Ergebnis nennt die Anzahl fehlender Schätzungen und enthält nur dann eine Minutensumme, wenn mindestens eine Schätzung vorliegt.
 
 ## Ausgänge und Nachweise
 

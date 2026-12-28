@@ -1,5 +1,6 @@
 import AIKit
 import Foundation
+import GitHubKit
 import Testing
 import TagwerkCore
 @testable import Tagwerk
@@ -137,16 +138,83 @@ struct ChatSummaryTests {
         }
     }
 
+    @Test func githubBoardUsesOnlyItsOwnVisiblePlacement() throws {
+        let earlier = DueDate(year: 2026, month: 11, day: 17)
+        let later = DueDate(year: 2026, month: 11, day: 25)
+        let a = ProjectInfo(id: "hidden-a", number: 1, title: "Board A", fields: [])
+        let b = ProjectInfo(id: "hidden-b", number: 2, title: "Board B", fields: [], canWrite: false)
+        let first = ProjectPlacement(project: a, itemID: "item-a", itemUpdatedAt: testNow(), status: "Ready",
+                                     priority: nil, due: earlier, estimateMinutes: 30)
+        let second = ProjectPlacement(project: b, itemID: "item-b", itemUpdatedAt: testNow(), status: "Ready",
+                                      priority: nil, due: later, estimateMinutes: 120)
+        var record = GitHubIssueRecord(issueID: "private-issue", number: 7, repository: "fixture/repo",
+                                       title: "Private title", body: "Private body", isOpen: true,
+                                       url: URL(string: "https://example.invalid/fixture/repo/7")!, updatedAt: testNow(),
+                                       labels: [], assignees: [], placements: [second, first])
+        func summary(_ name: String, excluding: String? = nil) -> ChatProjectSummary? {
+            let item = GitHubMapping.taskItem(record)
+            return ChatProjectSummary(query: ChatProjectQuery(name: name, source: .github), tasks: [item],
+                                      today: today, waiting: { _ in false },
+                                      canRead: { _, group, child in !child || group.id != excluding })
+        }
+
+        // The global task shown in the planner still takes its values from A.
+        let item = GitHubMapping.taskItem(record)
+        #expect(item.due == earlier && item.estimateMinutes == 30)
+        let board = try #require(summary(b.title))
+        let result = try object(board.json)
+        #expect(result["estimated_minutes"] as? Int == 120)
+        #expect(result["overdue"] as? Int == 0)
+        #expect(Set(result.keys) == ["basis", "open", "overdue", "waiting", "estimated_minutes", "without_estimate"])
+        for marker in ["Private", "private-issue", "fixture", "hidden-", a.title, b.title, "item-", "2026-", "30"] {
+            #expect(!board.json.contains(marker))
+        }
+        #expect(summary(b.title, excluding: a.id) == board)
+        #expect(summary(b.title, excluding: b.id) == nil)
+
+        let repo = try #require(summary(record.repository))
+        let aggregate = try object(repo.json)
+        #expect((result["basis"] as? String)?.contains("board") == true)
+        #expect((aggregate["basis"] as? String)?.contains("repository") == true)
+        #expect(Set(aggregate.keys) == Set(result.keys))
+        #expect(aggregate["open"] as? Int == 1)
+        #expect(aggregate["estimated_minutes"] as? Int == 30)
+        #expect(aggregate["overdue"] as? Int == 1)
+        let filtered = try #require(summary(record.repository, excluding: a.id))
+        let restricted = try object(filtered.json)
+        #expect(restricted["estimated_minutes"] as? Int == 120)
+        #expect(restricted["overdue"] as? Int == 0)
+
+        record.placements[1].status = "Done"
+        #expect(summary(record.repository) == filtered)
+        #expect(summary(a.title) == nil)
+        record.placements[1] = first
+        record.placements[0].due = nil
+        record.placements[0].estimateMinutes = nil
+        let missing = try #require(summary(b.title))
+        let unknown = try object(missing.json)
+        #expect(unknown["overdue"] is NSNull)
+        #expect(unknown["estimated_minutes"] == nil)
+        #expect(unknown["without_estimate"] as? Int == 1)
+        record.placements[0].status = "Done"
+        #expect(summary(b.title) == nil)
+        #expect(summary(record.repository, excluding: a.id) == nil)
+        record.placements = []
+        #expect(summary(record.repository) == nil)
+    }
+
     @Test func projectNeedsUniqueVisibleMembership() throws {
         let board = TaskContainer(id: "hidden-board", name: "Orion", colorHex: nil)
-        func placement(_ id: String, status: String? = nil) -> SubContainerStatus {
-            SubContainerStatus(subContainerID: id, subContainerName: board.name, current: status, options: [], isWritable: false)
+        func placement(_ id: String, status: String? = nil, due: DueDate? = nil, minutes: Int? = nil) -> SubContainerStatus {
+            SubContainerStatus(subContainerID: id, subContainerName: board.name, current: status, options: [], isWritable: false,
+                               due: due, estimateMinutes: minutes)
         }
         var first = makeTask("Private task", source: .github, due: DueDate(year: 2026, month: 11, day: 17))
-        first.statuses = [placement(board.id), placement(board.id), placement("finished", status: "Done")]
+        let membership = placement(board.id, due: first.due, minutes: 45)
+        first.statuses = [membership, membership, placement("finished", status: "Done")]
         first.estimateMinutes = 45
         var second = makeTask("Other task", source: .github, due: DueDate(year: 2026, month: 11, day: 18))
-        second.statuses = [placement(board.id)]
+        second.statuses = [placement(board.id, due: second.due)]
         var closed = makeTask("Closed", source: .github)
         closed.statuses = [placement(board.id)]
         closed.isCompleted = true
