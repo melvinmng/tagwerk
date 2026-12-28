@@ -16848,16 +16848,6 @@
         }
       }
     },
-    "Dieser Ordner ist fest vergeben und lässt sich nicht löschen oder bewegen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This folder has a fixed purpose and can’t be deleted or moved."
-          }
-        }
-      }
-    },
     "Dieser Ordner ist gesperrt.": {
       "localizations": {
         "en": {
@@ -17694,12 +17684,12 @@
         }
       }
     },
-    "Ein Ordner lässt sich nicht in sich selbst bewegen.": {
+    "Ein Ordner lässt sich nicht in sich selbst oder einen eigenen Unterordner bewegen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A folder can’t be moved into itself."
+            "value": "A folder can’t be moved into itself or one of its subfolders."
           }
         }
       }
@@ -25268,6 +25258,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "At most %lld photos per recipe."
+          }
+        }
+      }
+    },
+    "Höchstens %lld Ordnerebenen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld folder levels"
           }
         }
       }
@@ -35250,6 +35250,16 @@
         }
       }
     },
+    "Oberste Ordnerebene": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top level"
+          }
+        }
+      }
+    },
     "Objekterkennung nicht verfügbar.": {
       "localizations": {
         "en": {
@@ -35964,12 +35974,12 @@
         }
       }
     },
-    "Ordner lassen sich höchstens drei Ebenen tief verschachteln.": {
+    "Ordner lassen sich höchstens %lld Ebenen tief verschachteln.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folders can be nested three levels deep at most."
+            "value": "Folders can be nested up to %lld levels deep."
           }
         }
       }
@@ -41503,6 +41513,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "System folder"
+          }
+        }
+      }
+    },
+    "Systemordner lassen sich nicht löschen oder bewegen und können keine Unterordner aufnehmen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System folders can’t be deleted or moved and can’t contain subfolders."
           }
         }
       }
@@ -48809,16 +48829,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "At a time of day"
-          }
-        }
-      }
-    },
-    "Zu viele Ordnerebenen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Too many folder levels"
           }
         }
       }

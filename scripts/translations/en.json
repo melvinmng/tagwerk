@@ -1744,9 +1744,9 @@
   "%lld Notizen kommen nach „Zuletzt gelöscht“.": "%lld notes go to “Recently deleted”.",
   "Diesen Ordner gibt es auf dieser Ebene schon.": "This folder already exists at this level.",
   "Der Name darf höchstens %lld Zeichen haben.": "The name can have at most %lld characters.",
-  "Ordner lassen sich höchstens drei Ebenen tief verschachteln.": "Folders can be nested three levels deep at most.",
-  "Ein Ordner lässt sich nicht in sich selbst bewegen.": "A folder can’t be moved into itself.",
-  "Dieser Ordner ist fest vergeben und lässt sich nicht löschen oder bewegen.": "This folder has a fixed purpose and can’t be deleted or moved.",
+  "Ordner lassen sich höchstens %lld Ebenen tief verschachteln.": "Folders can be nested up to %lld levels deep.",
+  "Ein Ordner lässt sich nicht in sich selbst oder einen eigenen Unterordner bewegen.": "A folder can’t be moved into itself or one of its subfolders.",
+  "Systemordner lassen sich nicht löschen oder bewegen und können keine Unterordner aufnehmen.": "System folders can’t be deleted or moved and can’t contain subfolders.",
   "Notizen durchsuchen": "Search notes",
   "Sortieren nach": "Sort by",
   "Bearbeitet": "Edited",
@@ -4576,7 +4576,7 @@
   "Systemordner": "System folder",
   "Dieser Ordner selbst": "This folder itself",
   "Eigener Unterordner": "Subfolder of this folder",
-  "Zu viele Ordnerebenen": "Too many folder levels",
+  "Höchstens %lld Ordnerebenen": "Up to %lld folder levels",
   "Ordner nicht verfügbar": "Folder unavailable",
   "„%@“ bleibt unverändert, Vorschlag „%@“, nicht ausgewählt": "“%@” stays unchanged, suggested “%@”, not selected",
   "Abweichendes Jahr hinzufügen": "Add a year with a different amount",
@@ -5261,5 +5261,6 @@
   "%@ · %@ als Summe der Einträge. Dazu die Anzahl der Tage mit Einträgen, mit Schätzwerten und ohne Angaben.": "%@ · Total logged for %@, plus the number of days with entries, estimates and missing data.",
   "%@ · %@ pro Tag mit Datum. Schätzwerte und fehlende Angaben sind gekennzeichnet.": "%@ · Daily values for %@ with dates. Estimates and missing data are marked.",
   "%@ · Bis zu %lld Mahlzeiten mit dem höchsten Wert für %@. Nur Datum, Mahlzeitentyp, Wert und Schätzhinweis.": "%@ · Up to %lld meals ranked by %@. Only the date, meal type, value and whether it is estimated.",
-  "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate."
+  "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate.",
+  "Oberste Ordnerebene": "Top level"
 }

@@ -403,12 +403,12 @@ final class NoteStore {
     }
 
     /// Creates a folder below `parentID` (`nil` is the top level) at the end of its level.
-    /// Throws `NoteFolderRules.NameError` for a bad name and `MoveError.tooDeep` below the third level.
+    /// Throws `NoteFolderRules.NameError` for a bad name and `NoteFolderRules.MoveError` for an invalid parent.
     @discardableResult
     func createFolder(name: String, parentID: UUID? = nil) throws -> NoteFolderRecord {
         let infos = folders().map(\.info)
         let trimmed = try NoteFolderRules.validatedName(name, parentID: parentID, in: infos)
-        if !NoteFolderRules.canCreateFolder(under: parentID, in: infos) { throw NoteFolderRules.MoveError.tooDeep }
+        try NoteFolderRules.validateCreation(under: parentID, in: infos)
         let order = (infos.filter { $0.parentID == parentID }.map(\.order).max() ?? -1) + 1
         let record = NoteFolderRecord(name: trimmed, parentID: parentID, order: order, now: now())
         context.insert(record)
