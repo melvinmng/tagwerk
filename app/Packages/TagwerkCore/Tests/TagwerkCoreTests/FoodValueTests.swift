@@ -99,6 +99,35 @@ struct FoodValueTests {
         #expect(FoodSearch.matching(foods, query: "waffel").map(\.name) == ["Waffel", "Reis-Waffel"])
     }
 
+    @Test func search_matchesCompleteBarcodesIncludingEquivalentFormats() {
+        let foods = [FoodValue(name: "Zweites Produkt", reference: .per100g, kcal: 1, barcode: "0036000291452"),
+                     FoodValue(name: "Erstes Produkt", reference: .per100g, kcal: 1, barcode: "0 36000-291452"),
+                     FoodValue(name: "Anderes Produkt", reference: .per100g, kcal: 1, barcode: "4008400404127"),
+                     FoodValue(name: "Ohne Code", reference: .per100g, kcal: 1)]
+        for query in ["036000291452", " 0036 000-291452\n", "00036000291452"] {
+            #expect(FoodSearch.matching(foods, query: query).map(\.name) == ["Erstes Produkt", "Zweites Produkt"])
+        }
+    }
+
+    @Test func search_invalidAndPartialBarcodesDoNotMatchCodes() {
+        let foods = [FoodValue(name: "Produkt", reference: .per100g, kcal: 1, barcode: "4008400404127"),
+                     FoodValue(name: "Ungültig", reference: .per100g, kcal: 1, barcode: "4008400404128"),
+                     FoodValue(name: "Ohne Code", reference: .per100g, kcal: 1)]
+        for query in ["4008400", "4008400404128", "400840040412A", "12345670"] {
+            #expect(FoodSearch.matching(foods, query: query).isEmpty)
+        }
+        #expect(FoodSearch.matching(foods, query: "4008400404127").map(\.name) == ["Produkt"])
+    }
+
+    @Test func search_combinesNameAndBarcodeMatchesWithoutDuplicates() {
+        let foods = [FoodValue(name: "Zutat 4008400404127", reference: .per100g, kcal: 1),
+                     FoodValue(name: "4008400404127 Produkt", reference: .per100g, kcal: 1, barcode: "4008400404127"),
+                     FoodValue(name: "Anderes Produkt", reference: .per100g, kcal: 1, barcode: "4008400404127")]
+        #expect(FoodSearch.matching(foods, query: "4008400404127").map(\.name)
+                == ["4008400404127 Produkt", "Anderes Produkt", "Zutat 4008400404127"])
+        #expect(FoodSearch.matching([FoodValue(name: "4008400 Produkt", reference: .per100g, kcal: 1)], query: "4008400").count == 1)
+    }
+
     // MARK: Coding
 
     @Test func codable_roundTripsEveryReference() throws {

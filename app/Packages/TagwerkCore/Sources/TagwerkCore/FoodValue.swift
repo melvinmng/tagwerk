@@ -218,14 +218,18 @@ public struct FoodValue: Sendable, Hashable, Codable, Identifiable {
     }
 }
 
-/// Finds foods by words.
+/// Finds foods by name or by a complete barcode.
 public enum FoodSearch {
-    /// The foods whose name contains every word of `query`, ignoring case, accents and umlauts. An empty query returns all foods.
+    /// Matches every word in the name, ignoring case, accents and umlauts, or a valid complete barcode. An empty query returns all foods.
     /// The result is sorted by name, foods whose name starts with the first word first.
     public static func matching(_ foods: [FoodValue], query: String) -> [FoodValue] {
         let words = SearchText.fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
+        let barcodeKey = Barcode.comparisonKey(query)
         let folded = foods.map { (food: $0, name: SearchText.fold($0.name)) }
-        let hits = folded.filter { entry in words.allSatisfy { entry.name.contains($0) } }
+        let hits = folded.filter { entry in
+            words.allSatisfy { entry.name.contains($0) }
+                || (barcodeKey != nil && entry.food.barcode.flatMap(Barcode.comparisonKey) == barcodeKey)
+        }
         let sorted = hits.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         guard let first = words.first else { return sorted.map(\.food) }
         return (sorted.filter { $0.name.hasPrefix(first) } + sorted.filter { !$0.name.hasPrefix(first) }).map(\.food)
