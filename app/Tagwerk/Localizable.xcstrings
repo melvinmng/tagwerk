@@ -3806,6 +3806,16 @@
         }
       }
     },
+    "%lld im Entwurf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld left in draft"
+          }
+        }
+      }
+    },
     "%lld kcal": {
       "localizations": {
         "en": {
