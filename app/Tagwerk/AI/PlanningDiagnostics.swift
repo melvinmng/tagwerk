@@ -137,8 +137,9 @@ private struct PlanningRunRow: View {
                     WrappingTextLabel(text: PlanScope(rawValue: run.scope)?.title ?? run.scope, style: .headline)
                 }
             } value: {
-                Text(run.date.formatted(date: .abbreviated, time: .shortened))
-                    .font(.subheadline).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: run.date.formatted(date: .abbreviated, time: .shortened),
+                                  style: .subheadline, color: UIColor(Color.secondaryText),
+                                  identifier: "diagnostics.timestamp", compact: true, digitWeight: .regular)
             }
             WrappingTextLabel(text: run.model, style: .subheadline, color: UIColor(Color.assistantAccent), bold: true)
             VStack(alignment: .leading, spacing: 5) {
