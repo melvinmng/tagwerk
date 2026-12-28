@@ -43,17 +43,23 @@ struct RoutineStoreTests {
         #expect(store.day(day.adding(days: -1, calendar: testCalendar())) == .empty)
     }
 
-    @Test func saveItem_rejectsTheNinthItem_andTheFifthReminder() {
-        for index in 0..<4 {
-            #expect(store.saveItem(ChecklistItem(title: "Punkt \(index)", order: index, offsetMinutes: 30 + index * 5)))
+    @Test func longChecklist_savesAndReordersItems_butRejectsAFifthReminder() throws {
+        let items = (0..<10).map { index in
+            ChecklistItem(title: "Item \(index + 1)", order: index, offsetMinutes: index < 3 || index == 8 ? 30 : nil)
         }
-        // The fifth reminder is refused, the same point without a reminder is fine.
-        #expect(!store.saveItem(ChecklistItem(title: "Fünfter", order: 4, offsetMinutes: 10)))
-        #expect(store.saveItem(ChecklistItem(title: "Fünfter", order: 4, offsetMinutes: nil)))
-        for index in 5..<8 { #expect(store.saveItem(ChecklistItem(title: "Punkt \(index)", order: index, offsetMinutes: nil))) }
-        #expect(store.checklist().count == 8)
-        #expect(!store.saveItem(ChecklistItem(title: "Neunter", order: 8, offsetMinutes: nil)))
-        #expect(store.checklist().count == 8)
+        for item in items { try #require(store.saveItem(item)) }
+        #expect(store.checklist() == items)
+
+        var tenth = items[9]
+        tenth.offsetMinutes = 10
+        #expect(!store.saveItem(tenth))
+        #expect(store.checklist() == items)
+
+        let reorderedIDs = [items[9].id] + items.dropLast().map(\.id)
+        store.reorderItems(reorderedIDs)
+        let reloaded = RoutineStore(context: ModelContext(container), now: { testNow() }).checklist()
+        #expect(reloaded.map(\.id) == reorderedIDs)
+        #expect(reloaded.map(\.order) == Array(items.indices))
     }
 
     @Test func saveItem_updatesAnExistingReminderWithoutCountingItTwice() {

@@ -109,7 +109,6 @@ public enum RoutineSchedule {
     public static let morningCardEndMinutes = 720
     /// Without an anchor the evening line starts this long before the bedtime.
     public static let fallbackEveningLeadMinutes = 90
-    public static let maximumItems = 8
     public static let maximumReminders = 4
     /// The evening reminders are planned for this many routine days, beginning with the one of `now` (#173, decision D9).
     public static let eveningHorizonDays = 3
