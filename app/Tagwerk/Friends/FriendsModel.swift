@@ -184,8 +184,11 @@ final class FriendsModel {
             let sections = FriendLamp.sections(inputs, today: key.today, calendar: store.calendar)
             let all = sections.now + sections.soon + sections.fine + sections.open + sections.paused
             let entries = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            func names(_ group: [FriendLampEntry]) -> [String] {
-                group.compactMap { records[$0.id].map(Self.firstName(of:)) }
+            @MainActor func names(_ group: [FriendLampEntry]) -> [String] {
+                group.compactMap { entry in
+                    guard let friend = records[entry.id] else { return nil }
+                    return Self.firstName(of: friend)
+                }
             }
             let subtitle = FriendText.entrySubtitle(hasFriends: !people.isEmpty, redNames: names(sections.now),
                                                     yellowNames: names(sections.soon))
