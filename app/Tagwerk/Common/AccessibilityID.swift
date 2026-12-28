@@ -551,6 +551,9 @@ enum AccessibilityID {
         static let historyDeleteConfirm = "financeHistory.deleteConfirm"
         static let historyEdit = "financeHistory.edit"
         static func historyRow(_ dayKey: String) -> String { "financeHistory.row.\(dayKey)" }
+        static let balanceCorrectionAmount = "financeBalanceCorrection.amount"
+        static let balanceCorrectionSave = "financeBalanceCorrection.save"
+        static let balanceCorrectionCancel = "financeBalanceCorrection.cancel"
         /// The "±" key above the keyboard of a money field.
         static let moneySign = "finance.money.sign"
     }
