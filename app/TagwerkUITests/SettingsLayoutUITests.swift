@@ -124,9 +124,9 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         field.tap()
         field.typeText("freigabe\n")
         let sharedCalendar = app.buttons["Demo Freigabe"].firstMatch
-        XCTAssertTrue(sharedCalendar.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(sharedCalendar.isSelected)
-        XCTAssertFalse(university.exists)
+        eventually("The filter should preserve the shared calendar and hide the university calendar") {
+            sharedCalendar.exists && sharedCalendar.isSelected && !university.exists
+        }
         XCTAssertEqual(summary.label, initialCount)
     }
 
@@ -150,9 +150,10 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         field.typeText("einkauf\n")
         let shopping = app.descendants(matching: .any).matching(NSPredicate(
             format: "label CONTAINS %@ AND label CONTAINS %@", "Demo Einkauf", "Einkaufsliste")).firstMatch
-        XCTAssertTrue(shopping.waitForExistence(timeout: Self.timeout))
+        eventually("Only the locked shopping list should match") {
+            shopping.exists && !self.app.buttons["Demo Aufgaben"].exists
+        }
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Demo Einkauf")).firstMatch.exists)
-        XCTAssertFalse(app.buttons["Demo Aufgaben"].exists)
     }
 
     func testGithubProjects() throws {

@@ -33,7 +33,7 @@ struct SourceSelectionView: View {
         let selected = current
         let rows = SourceSelectionRows(items: items, selectedIDs: selected, lockedIDs: Set(lockedIDs.keys),
                                        onlyActive: onlyActive, query: source == .projects ? "" : query)
-        List {
+        return List {
             if rows.availableCount > 0 {
                 Section {
                     Text("\(rows.activeCount) von \(rows.availableCount) aktiv").font(.headline)
