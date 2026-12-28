@@ -7445,6 +7445,16 @@
         }
       }
     },
+    "Alle ausgewählten Quellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All selected sources"
+          }
+        }
+      }
+    },
     "Alle auswählen": {
       "localizations": {
         "en": {
@@ -16648,6 +16658,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "These events don’t exist."
+          }
+        }
+      }
+    },
+    "Diese Verbindung ist für die Zuweisung nur lesbar. Öffne den Vorgang in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can’t assign issues with this connection. Open the issue in Jira."
           }
         }
       }
@@ -27118,6 +27138,16 @@
         }
       }
     },
+    "Jira-Posteingang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira inbox"
+          }
+        }
+      }
+    },
     "Jira-Profil und Vorgänge lesen, Sitzung erneuern": {
       "localizations": {
         "en": {
@@ -28797,6 +28827,16 @@
       }
     },
     "Keine unzugewiesenen Issues": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unassigned issues"
+          }
+        }
+      }
+    },
+    "Keine unzugewiesenen Vorgänge": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -31560,6 +31600,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Issues assigned to me across all projects"
+          }
+        }
+      }
+    },
+    "Mir zuweisen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to me"
           }
         }
       }
@@ -35330,6 +35380,16 @@
         }
       }
     },
+    "Offene Vorgänge ohne Zuweisung bleiben hier, bis du sie übernimmst oder einer Person zuweist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unassigned open issues stay here until you take them on or assign them to someone."
+          }
+        }
+      }
+    },
     "Offene Vorschläge": {
       "localizations": {
         "en": {
@@ -36812,6 +36872,16 @@
         }
       }
     },
+    "Posteingang aktualisieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh inbox"
+          }
+        }
+      }
+    },
     "Posten": {
       "localizations": {
         "en": {
@@ -37083,6 +37153,16 @@
         }
       }
     },
+    "Projekt, Board oder Filter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project, board or filter"
+          }
+        }
+      }
+    },
     "Projekte": {
       "localizations": {
         "en": {
@@ -37245,6 +37325,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check your GitHub sign-in and project permissions."
+          }
+        }
+      }
+    },
+    "Prüfe die aktuelle Zuweisung in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the current assignee in Jira."
           }
         }
       }
@@ -37431,6 +37521,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Source already used: you tick it by hand."
+          }
+        }
+      }
+    },
+    "Quelle wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a source"
           }
         }
       }
@@ -45194,6 +45294,16 @@
         }
       }
     },
+    "Vorgang nicht mehr verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue no longer available"
+          }
+        }
+      }
+    },
     "Vorgangsschlüssel, zum Beispiel APP-42": {
       "localizations": {
         "en": {
@@ -46551,6 +46661,16 @@
         }
       }
     },
+    "Weitere Vorgänge laden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load more issues"
+          }
+        }
+      }
+    },
     "Weitere Ziele": {
       "localizations": {
         "en": {
@@ -47877,6 +47997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a folder, for example in iCloud Drive. When the app moves to the background, Tagwerk backs up if the last backup is older than 24 hours. The last %lld files are kept; older ones named “Tagwerk-Sicherung-…” are deleted. Tagwerk doesn’t touch other files in the folder."
+          }
+        }
+      }
+    },
+    "Wähle für den Posteingang ein Jira-Projekt, Board oder einen Filter aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Jira project, board or filter for the inbox."
           }
         }
       }

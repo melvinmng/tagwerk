@@ -49,6 +49,7 @@ struct JiraCatalog: Codable, Sendable {
 struct JiraPage: Sendable {
     var issues: [JiraJSON] = []
     var truncated = false
+    var nextPageToken: String?
 }
 
 @MainActor
@@ -197,7 +198,7 @@ final class JiraAPI {
     /// Project and filter IDs are numeric. Untrusted text is never accepted as a JQL fragment from the search UI.
     func search(scope: JiraScope?, condition: String, limit: Int? = nil,
                 reconcile: String? = nil, expand: Bool = true, boardFields: [JiraChoice] = [],
-                requestedFields: [String]? = nil) async throws -> JiraPage {
+                requestedFields: [String]? = nil, after: String? = nil) async throws -> JiraPage {
         let fields = requestedFields ?? Self.fields(including: boardFields)
         var clauses = condition.isEmpty ? [] : ["(\(condition))"]
         var board: String?
@@ -216,8 +217,8 @@ final class JiraAPI {
         let jql = clauses.joined(separator: " AND ")
         guard board != nil || !jql.isEmpty else { throw JiraFailure.invalidInput }
         var result = JiraPage()
-        var token: String?
-        var visited = Set<String>()
+        var token = after
+        var visited = Set([after].compactMap { $0 })
         for _ in 0..<200 {
             let count = min(100, (limit ?? Int.max) - result.issues.count)
             let response: JiraJSON
@@ -244,6 +245,7 @@ final class JiraAPI {
             token = response["nextPageToken"].text
             if let limit, result.issues.count >= limit {
                 result.truncated = issues.count > count || token != nil || response["isLast"].flag == false
+                result.nextPageToken = token
                 return result
             }
             guard let next = token, !next.isEmpty else {

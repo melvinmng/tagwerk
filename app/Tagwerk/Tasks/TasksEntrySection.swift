@@ -96,27 +96,38 @@ struct TasksEntrySection: View {
         } else {
             Section {
                 projectProgressRow
-                if environment.isGitHubActive {
-                    Button { environment.tasksPath.append(.gitHubInbox) } label: {
-                        HStack(spacing: 12) {
-                            if !typeSize.isAccessibilitySize {
-                                Image(systemName: "tray").foregroundStyle(.tint)
-                            }
-                            WrappingTextLabel(text: String(localized: "GitHub-Posteingang"), style: .headline)
-                            Spacer(minLength: 0)
-                            Text(verbatim: "\(environment.taskList.unassignedIssues.count)")
-                                .font(.subheadline.monospacedDigit()).foregroundStyle(.tint)
-                                .padding(.horizontal, 9).padding(.vertical, 3)
-                                .background(Color.accentColor.opacity(0.10), in: Capsule())
-                            if !typeSize.isAccessibilitySize { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
-                        }
-                        .accessibilityElement(children: .combine)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityIdentifier("github.inbox")
+                let inboxes = TasksDestination.inboxes(github: environment.isGitHubActive, jira: environment.activeJiraInboxSource != nil)
+                if inboxes.contains(.gitHubInbox) {
+                    let loaded = environment.taskList.sourceStates[.github] == .loaded && !environment.taskList.loadingSources.contains(.github)
+                    inboxRow("GitHub-Posteingang", destination: .gitHubInbox, identifier: "github.inbox",
+                             count: loaded ? environment.taskList.unassignedIssues.count : nil)
+                }
+                if inboxes.contains(.jiraInbox), let source = environment.activeJiraInboxSource {
+                    let count = source.offlineSince == nil ? source.inbox.count(at: Date()) : nil
+                    inboxRow("Jira-Posteingang", destination: .jiraInbox, identifier: "jira.inbox", count: count)
                 }
             }
         }
+    }
+
+    private func inboxRow(_ title: LocalizedStringResource, destination: TasksDestination, identifier: String, count: Int?) -> some View {
+        Button { environment.tasksPath.append(destination) } label: {
+            HStack(spacing: 12) {
+                if !typeSize.isAccessibilitySize { Image(systemName: "tray").foregroundStyle(.tint) }
+                WrappingTextLabel(text: String(localized: title), style: .headline)
+                Spacer(minLength: 0)
+                if let count {
+                    Text(verbatim: String(count))
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(.tint)
+                        .padding(.horizontal, 9).padding(.vertical, 3)
+                        .background(Color.accentColor.opacity(0.10), in: Capsule())
+                }
+                if !typeSize.isAccessibilitySize { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+            }
+            .accessibilityElement(children: .combine)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier(identifier)
     }
 
     private func tiles<Content: View>(@ViewBuilder content: () -> Content) -> some View {

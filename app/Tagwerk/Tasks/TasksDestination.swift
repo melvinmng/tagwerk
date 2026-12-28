@@ -14,6 +14,15 @@ enum TasksDestination: Hashable {
     /// The overview of all projects (#332).
     case projectProgressOverview
     case gitHubInbox
+    case jiraInbox
+
+    static func inboxes(github: Bool, jira: Bool) -> [Self] {
+        var entries: [Self] = []
+        if github { entries.append(.gitHubInbox) }
+        if jira { entries.append(.jiraInbox) }
+        return entries
+    }
+
     /// The page of one project (#332); also the target of the project hits of the global search.
     case projectProgress(ProjectProgressReference)
     /// The board of one project (#355), opened from the row "Board" on its page.

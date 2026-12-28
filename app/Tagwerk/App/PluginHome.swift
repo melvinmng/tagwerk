@@ -38,7 +38,12 @@ struct DestinationPage: View {
         case .note(let id): NoteEditorView(noteID: id, store: environment.notes)
         case .morningDay(let day): MorningDayView(day: day)
         case .projectProgressOverview: ProjectProgressOverviewView()
-        case .gitHubInbox: GitHubInboxView()
+        case .gitHubInbox:
+            if environment.isGitHubActive { GitHubInboxView().id(environment.gitHub.login) }
+        case .jiraInbox:
+            if let source = environment.activeJiraInboxSource {
+                JiraInboxView(source: source).id(ObjectIdentifier(source))
+            }
         case .projectProgress(let reference): ProjectProgressDetailView(reference: reference)
         case .projectBoard(let reference): ProjectBoardView(reference: reference)
         case .readingPlan: BibleReadingPlanPage()
