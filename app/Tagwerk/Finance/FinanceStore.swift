@@ -144,16 +144,16 @@ final class FinanceStore {
         return balanceRecords(of: accountID).sorted { ($0.dayKey, $0.createdAt) > ($1.dayKey, $1.createdAt) }
     }
 
-    func latestBalance(of accountID: UUID) -> FinanceBalanceRecord? {
-        balances(of: accountID).first
-    }
-
     func balance(_ id: UUID, accountID: UUID, dayKey: String) -> FinanceBalanceRecord? {
         _ = revision
         let descriptor = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate {
             $0.id == id && $0.accountID == accountID && $0.dayKey == dayKey
         })
         return try? context.fetch(descriptor).first
+    }
+
+    func latestBalance(of accountID: UUID) -> FinanceBalanceRecord? {
+        balances(of: accountID).first
     }
 
     /// Writes the balance of an account on a day; an existing balance of that day is replaced. `nil` when the account does not

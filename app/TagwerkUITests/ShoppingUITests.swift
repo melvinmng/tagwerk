@@ -1,30 +1,6 @@
 import XCTest
 
 final class ShoppingUITests: UITestCase {
-    func testAddingTwentyOfTwentyThreeItemsLeavesOnlyTheEditableRemainder() {
-        openShoppingList()
-        let field = app.textFields["Artikel hinzufügen"]
-        let add = app.buttons["shopping.add"].firstMatch
-        let first = (1...20).map { "A\($0)" }.joined(separator: ",")
-        field.tap()
-        field.typeText(first + ",2 Eier,1 l Milch,3 kg Reis")
-        eventually("The first batch cannot be submitted") { add.isEnabled && add.isHittable }
-        add.tap()
-        eventually("The field should contain only the last three items with their quantities") {
-            field.value as? String == "2 Eier, 1 l Milch, 3 kg Reis" && add.isEnabled
-        }
-        let chip = app.buttons["＋ 2 Eier"].firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: Self.timeout))
-        chip.tap()
-        eventually("Removing a chip must also update the editable draft") {
-            field.value as? String == "1 l Milch, 3 kg Reis"
-        }
-        add.tap()
-        eventually("The field should be empty after the remaining items are saved") {
-            !add.isEnabled && (field.value as? String ?? "").isEmpty
-        }
-    }
-
     func testDeletingFromTheEditorOffersTheSameUndoAsTheList() throws {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
@@ -66,6 +42,30 @@ final class ShoppingUITests: UITestCase {
         waitUntilGone(undo)
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(row.isHittable)
+    }
+
+    func testAddingTwentyOfTwentyThreeItemsLeavesOnlyTheEditableRemainder() {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        let add = app.buttons["shopping.add"].firstMatch
+        let first = (1...20).map { "A\($0)" }.joined(separator: ",")
+        field.tap()
+        field.typeText(first + ",2 Eier,1 l Milch,3 kg Reis")
+        eventually("The first batch cannot be submitted") { add.isEnabled && add.isHittable }
+        add.tap()
+        eventually("The field should contain only the last three items with their quantities") {
+            field.value as? String == "2 Eier, 1 l Milch, 3 kg Reis" && add.isEnabled
+        }
+        let chip = app.buttons["＋ 2 Eier"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: Self.timeout))
+        chip.tap()
+        eventually("Removing a chip must also update the editable draft") {
+            field.value as? String == "1 l Milch, 3 kg Reis"
+        }
+        add.tap()
+        eventually("The field should be empty after the remaining items are saved") {
+            !add.isEnabled && (field.value as? String ?? "").isEmpty
+        }
     }
 
     func testAddSortAndCheckOffItem() {
