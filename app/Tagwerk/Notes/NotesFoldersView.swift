@@ -264,9 +264,13 @@ struct NotesFoldersView: View {
                     .foregroundStyle(.tertiary).accessibilityHidden(true)
             }
         }
-        .padding(.leading, CGFloat(depth - 1) * (large ? 10 : 18))
+        .padding(.leading, Self.folderIndent(depth: depth, typeSize: typeSize))
         .frame(minHeight: 44)
         .contentShape(Rectangle())
+    }
+
+    static func folderIndent(depth: Int, typeSize: DynamicTypeSize) -> CGFloat {
+        CGFloat(depth - 1) * (typeSize.isAccessibilitySize ? 8 : 12)
     }
 
     static func symbol(for role: NoteFolderRole?) -> String {
@@ -296,9 +300,10 @@ struct NotesFoldersView: View {
         case NoteFolderRules.NameError.empty: String(localized: "Gib einen Namen ein.")
         case NoteFolderRules.NameError.tooLong: String(localized: "Der Name darf höchstens \(NoteFolderRules.nameLimit) Zeichen haben.")
         case NoteFolderRules.NameError.duplicate: String(localized: "Diesen Ordner gibt es auf dieser Ebene schon.")
-        case NoteFolderRules.MoveError.tooDeep: String(localized: "Ordner lassen sich höchstens drei Ebenen tief verschachteln.")
-        case NoteFolderRules.MoveError.cycle: String(localized: "Ein Ordner lässt sich nicht in sich selbst bewegen.")
-        case NoteFolderRules.MoveError.systemFolder: String(localized: "Dieser Ordner ist fest vergeben und lässt sich nicht löschen oder bewegen.")
+        case NoteFolderRules.MoveError.tooDeep: String(localized: "Ordner lassen sich höchstens \(NoteFolderRules.maximumDepth) Ebenen tief verschachteln.")
+        case NoteFolderRules.MoveError.cycle: String(localized: "Ein Ordner lässt sich nicht in sich selbst oder einen eigenen Unterordner bewegen.")
+        case NoteFolderRules.MoveError.systemFolder: String(localized: "Systemordner lassen sich nicht löschen oder bewegen und können keine Unterordner aufnehmen.")
+        case NoteFolderRules.MoveError.unknownFolder: String(localized: "Ordner nicht verfügbar")
         default: String(localized: "Das hat nicht geklappt.")
         }
     }

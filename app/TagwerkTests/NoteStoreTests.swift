@@ -158,11 +158,47 @@ struct NoteStoreTests {
         #expect(store.folderTree().map(\.folder.name) == ["Arbeit", "Haus"])
     }
 
-    @Test func createFolder_stopsAtThirdLevel() throws {
+    @Test func createFolder_stopsAtFifthLevel() throws {
         let one = try store.createFolder(name: "1")
         let two = try store.createFolder(name: "2", parentID: one.id)
         let three = try store.createFolder(name: "3", parentID: two.id)
-        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try store.createFolder(name: "4", parentID: three.id) }
+        let four = try store.createFolder(name: "4", parentID: three.id)
+        let five = try store.createFolder(name: "5", parentID: four.id)
+        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try store.createFolder(name: "6", parentID: five.id) }
+        #expect(throws: NoteFolderRules.MoveError.unknownFolder) { try store.createFolder(name: "Missing parent", parentID: UUID()) }
+
+        let tree = store.folderTree().flatMap(\.flattened)
+        #expect(tree.map(\.id) == [one.id, two.id, three.id, four.id, five.id])
+        #expect(tree.map(\.depth) == [1, 2, 3, 4, 5])
+        let folders = Dictionary(uniqueKeysWithValues: tree.map { ($0.id, $0.folder) })
+        #expect(NoteFolderPickerSheet.path(five.info, in: folders) == "1 › 2 › 3 › 4 › 5")
+    }
+
+    @Test func moveFolder_preservesSubtreeAndNotesAtFifthLevel() throws {
+        let one = try store.createFolder(name: "1")
+        let two = try store.createFolder(name: "2", parentID: one.id)
+        let three = try store.createFolder(name: "3", parentID: two.id)
+        let four = try store.createFolder(name: "4", parentID: three.id)
+        let source = try store.createFolder(name: "Source")
+        let child = try store.createFolder(name: "Child", parentID: source.id)
+        let leaf = try store.createFolder(name: "Leaf", parentID: child.id)
+        let note = try #require(store.create(text: "Deep note", folderID: leaf.id))
+
+        try store.moveFolder(source.id, to: two.id)
+        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try store.moveFolder(source.id, to: three.id) }
+        #expect(throws: NoteFolderRules.MoveError.cycle) { try store.moveFolder(source.id, to: leaf.id) }
+        #expect(throws: NoteFolderRules.MoveError.cycle) { try store.moveFolder(source.id, to: source.id) }
+        #expect(store.folder(id: source.id)?.parentID == two.id)
+        #expect(store.folder(id: child.id)?.parentID == source.id)
+        #expect(store.folder(id: leaf.id)?.parentID == child.id)
+        #expect(store.folderTree().flatMap(\.flattened).first { $0.id == leaf.id }?.depth == 5)
+        #expect(store.folderCounts()[source.id] == 1)
+
+        try store.moveFolder(leaf.id, to: four.id)
+        #expect(store.folder(id: leaf.id)?.parentID == four.id)
+        let tree = store.folderTree().flatMap(\.flattened)
+        #expect(tree.first { $0.id == leaf.id }?.depth == 5)
+        #expect(store.notes(.folder(leaf.id)).map(\.id) == [note.id])
     }
 
     @Test func renameAndMoveFolder() throws {
@@ -313,7 +349,8 @@ struct NoteStoreTests {
         #expect(throws: NoteFolderRules.MoveError.systemFolder) { try store.deleteFolder(system.id) }
         let other = try store.createFolder(name: "Haus")
         #expect(throws: NoteFolderRules.MoveError.systemFolder) { try store.moveFolder(system.id, to: other.id) }
-        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try store.createFolder(name: "Unter", parentID: system.id) }
+        #expect(throws: NoteFolderRules.MoveError.systemFolder) { try store.moveFolder(other.id, to: system.id) }
+        #expect(throws: NoteFolderRules.MoveError.systemFolder) { try store.createFolder(name: "Unter", parentID: system.id) }
         try store.renameFolder(system.id, to: "Mein Tagebuch")
         #expect(store.folder(role: .journal)?.name == "Mein Tagebuch")
     }
