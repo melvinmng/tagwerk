@@ -26,8 +26,14 @@ struct ExperimentResults: View {
         }
         Section {
             if results.compared + results.excluded > 0 {
-                Toggle("Ohne Besonderheiten", isOn: $omitMarked)
-                    .accessibilityIdentifier("experiment.filter")
+                Toggle(isOn: $omitMarked) {
+                    Label {
+                        Text("Ohne Besonderheiten").fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "flag.fill").foregroundStyle(.orangeText).accessibilityHidden(true)
+                    }
+                }
+                .accessibilityIdentifier("experiment.filter")
                 if omitMarked {
                     LabeledContent("Ausgeblendete Paare", value: String(results.excluded))
                 }
@@ -102,31 +108,74 @@ struct ExperimentResults: View {
     private var chart: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(experiment.plan.metric).font(.headline).fixedSize(horizontal: false, vertical: true)
-            GeometryReader { proxy in
-                let unit = proxy.size.width / CGFloat(max(1, results.compared))
-                HStack(spacing: 0) {
-                    Color.blue.frame(width: unit * CGFloat(results.higherA))
-                    Color.gray.frame(width: unit * CGFloat(results.equal))
-                    Color.purple.frame(width: unit * CGFloat(results.higherB))
-                }
-                .clipShape(Capsule())
+            WrappingRowLayout(spacing: 8) {
+                Text(verbatim: "1 · \(experiment.plan.low)")
+                Text(verbatim: "5 · \(experiment.plan.high)")
             }
-            .frame(height: 12)
-            .accessibilityHidden(true)
-            resultLine(String(localized: "A höher"), value: results.higherA, color: .blue, symbol: "circle.fill")
-            resultLine(String(localized: "Gleich"), value: results.equal, color: .gray, symbol: "equal")
-            resultLine(String(localized: "B höher"), value: results.higherB, color: .purple, symbol: "square.fill")
+            .font(.footnote).foregroundStyle(.secondaryText)
+            resultLine(String(localized: "A höher") + " · " + experiment.plan.a,
+                       pairs: results.higherAPairs, color: .blue, symbol: "circle.fill")
+            resultLine(String(localized: "Gleich"), pairs: results.equalPairs, color: .gray, symbol: "equal")
+            resultLine(String(localized: "B höher") + " · " + experiment.plan.b,
+                       pairs: results.higherBPairs, color: .purple, symbol: "square.fill")
         }
+        .lineLimit(nil)
         .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
     }
 
-    private func resultLine(_ label: String, value: Int, color: Color, symbol: String) -> some View {
-        HStack {
-            Image(systemName: symbol).frame(width: 20).foregroundStyle(color).accessibilityHidden(true)
-            Text(label)
-            Spacer()
-            Text("\(value) von \(results.compared)").monospacedDigit().bold()
+    private func resultLine(_ label: String, pairs: [ExperimentPair], color: Color, symbol: String) -> some View {
+        let count = String(localized: "\(pairs.count) von \(results.compared)")
+        let title = Text(verbatim: label).fixedSize(horizontal: false, vertical: true)
+        let total = Text(count).monospacedDigit().bold().fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        title
+                        Spacer(minLength: 8)
+                        total
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        title
+                        total
+                    }
+                }
+            }
+            .font(.subheadline)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: label))
+            .accessibilityValue(Text(count))
+            .accessibilityAddTraits(.isHeader)
+            if !pairs.isEmpty {
+                WrappingRowLayout {
+                    ForEach(pairs) { pair in
+                        if let a = pair.a.rating, let b = pair.b.rating {
+                            ratingPair(a: a, b: b, marked: pair.marked)
+                                .accessibilityIdentifier("experiment.ratings.\(pair.id.dayKey)")
+                        }
+                    }
+                }
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    // Keep the planned order even when B came first. The scale gives ranks, not equal distances.
+    private func ratingPair(a: Int, b: Int, marked: Bool) -> some View {
+        let flag = marked ? " " + String(localized: "Besonderheit") : ""
+        return HStack(spacing: 4) {
+            Text(verbatim: "A \(a) · B \(b)").monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+            if marked {
+                Image(systemName: "flag.fill").foregroundStyle(.orangeText)
+            }
+        }
+        .font(.footnote)
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "A, \(experiment.plan.a), \(a). B, \(experiment.plan.b), \(b).\(flag)"))
     }
 }
