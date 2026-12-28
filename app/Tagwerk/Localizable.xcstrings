@@ -1227,6 +1227,16 @@
         }
       }
     },
+    "%@ · %@ als Summe der Einträge. Dazu die Anzahl der Tage mit Einträgen, mit Schätzwerten und ohne Angaben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Total logged for %@, plus the number of days with entries, estimates and missing data."
+          }
+        }
+      }
+    },
     "%@ · %@ bis %@": {
       "localizations": {
         "de": {
@@ -1249,6 +1259,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · finished %@ early"
+          }
+        }
+      }
+    },
+    "%@ · %@ pro Tag mit Datum. Schätzwerte und fehlende Angaben sind gekennzeichnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Daily values for %@ with dates. Estimates and missing data are marked."
           }
         }
       }
@@ -1291,6 +1311,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · Section %2$lld of %3$lld"
+          }
+        }
+      }
+    },
+    "%@ · Bis zu %lld Mahlzeiten mit dem höchsten Wert für %@. Nur Datum, Mahlzeitentyp, Wert und Schätzhinweis.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Up to %lld meals ranked by %@. Only the date, meal type, value and whether it is estimated."
           }
         }
       }
@@ -1377,6 +1407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · Time"
+          }
+        }
+      }
+    },
+    "%@ · Wie oft wurde das Proteinziel laut gespeichertem Plan erreicht? Nur die Anzahl der Tage am oder über dem Ziel, darunter, mit Schätzwerten und mit fehlenden Angaben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · How often did you meet the protein target in your saved plan? Only counts of days at or above target, below target, with estimates and with missing data."
           }
         }
       }
@@ -9348,6 +9388,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Taking a spontaneous break or releasing a buffer doesn’t change your assignment. The filter excludes the entire pair if either day has a special circumstance."
+          }
+        }
+      }
+    },
+    "Auch bei künftigen Fragen höchstens 31 Tage und ein Nährwert oder die Trinkmenge, als Summe, Tagesverlauf oder Vergleich mit dem Proteinziel.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Future questions are also limited to 31 days and one nutrient or water intake. Only totals, daily values or a comparison with the protein target can be shared."
+          }
+        }
+      }
+    },
+    "Auch bei künftigen Fragen höchstens fünf Mahlzeiten aus sieben Tagen und ein Nährwert. Keine Namen, Zutaten, Uhrzeiten oder Fotos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Future questions are also limited to five meals in seven days and one nutrient. No names, ingredients, times or photos."
+          }
+        }
+      }
+    },
+    "Auch bei künftigen Fragen nur Zahlen zu einem genannten Projekt. Keine Aufgabentitel, Personen, Notizen oder Links.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Future questions are also limited to figures for one named project. No task titles, people, notes or links."
           }
         }
       }
@@ -18666,6 +18736,16 @@
         }
       }
     },
+    "Energie (kcal)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Energy (kcal)"
+          }
+        }
+      }
+    },
     "Enge Freunde": {
       "localizations": {
         "en": {
@@ -19564,6 +19644,16 @@
         }
       }
     },
+    "Ernährungsbilanz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutrition summary"
+          }
+        }
+      }
+    },
     "Ernährungsziele": {
       "localizations": {
         "en": {
@@ -20336,6 +20426,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fat"
+          }
+        }
+      }
+    },
+    "Fett (g)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fat (g)"
           }
         }
       }
@@ -28869,6 +28969,16 @@
         }
       }
     },
+    "Kohlenhydrate (g)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carbohydrates (g)"
+          }
+        }
+      }
+    },
     "Kohlenhydrate und Fett": {
       "localizations": {
         "en": {
@@ -30646,6 +30756,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meals, recipes and shopping list"
+          }
+        }
+      }
+    },
+    "Mahlzeitendetails": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meal details"
           }
         }
       }
@@ -37023,6 +37143,16 @@
         }
       }
     },
+    "Projektstand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project summary"
+          }
+        }
+      }
+    },
     "Projektstatus „Blockiert“ · keine offene Abhängigkeit bekannt": {
       "localizations": {
         "en": {
@@ -37039,6 +37169,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Protein"
+          }
+        }
+      }
+    },
+    "Protein (g)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protein (g)"
           }
         }
       }
@@ -43392,6 +43532,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drinking, water goal, liters"
+          }
+        }
+      }
+    },
+    "Trinkmenge (ml)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water (ml)"
           }
         }
       }
@@ -53770,6 +53920,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” repeats"
+          }
+        }
+      }
+    },
+    "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate."
           }
         }
       }

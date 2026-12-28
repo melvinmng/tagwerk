@@ -359,6 +359,25 @@ final class AppEnvironment {
                                  searchOnline: Self.searchOnlineSource(taskList: taskList),
                                  notesAllowed: { settings.noteAssistantConsent }),
                              noteAccess: NoteToolAccess(store: noteStore))
+        tools.summaryAccess = { [taskList, settings, reminderStore] task, group, child in
+            switch task.id.source {
+            case .local: return true
+            case .reminders:
+                return reminderStore.accessState == .fullAccess && task.container.id != settings.shoppingListID
+                    && (settings.selectedReminderListIDs?.contains(task.container.id) ?? true)
+            case .github:
+                guard let provider = taskList.provider(for: .github) as? GitHubTaskProvider,
+                      provider.login != nil else { return false }
+                let selection = settings.selectedProjectIDs.map(Set.init) ?? provider.defaultSelectedProjectIDs
+                return task.statuses.contains { placement in
+                    (!child || placement.subContainerID == group.id) && selection.contains(placement.subContainerID)
+                        && !GitHubMapping.isDone(placement.current)
+                }
+            case .jira:
+                guard let provider = taskList.provider(for: .jira) as? JiraTaskProvider else { return false }
+                return provider.api.session.active && provider.isListed(task)
+            }
+        }
         self.assistant = AssistantModel(responder: ai.client, sharing: ai.sharing, tools: tools, model: { try await ai.selectedModel() },
                                         store: ChatStore(context: context), planning: planning)
         self.voiceOutput = VoiceOutputModel(speaker: SystemSpeaker(), audio: SystemVoiceAudioSession.shared, preferences: {
@@ -733,8 +752,12 @@ final class AppEnvironment {
         }
         // A locked note is open to the assistant while the lock session is open (NoteStore.lockHoldsBack). When the session ends,
         // the assistant's note session ends with it, so no text of an unlocked note stays in the chat.
-        assistant.dayData = ChatDayData(intake: intake, plan: { budgets.plan(on: $0) }, habits: habits,
-                                        routines: routineStore, focus: focusStore, foods: foods)
+        assistant.dayData = ChatDayData(
+            intake: intake, plan: { day in
+                day == budgets.today ? budgets.plan(on: day) : budgets.storedPlan(on: day)
+            }, storedPlan: { budgets.storedPlan(on: $0) }, habits: habits,
+            routines: routineStore, focus: focusStore, foods: foods
+        )
         assistant.calendarReadable = { gateway.calendarAccessState == .fullAccess }
         assistant.authorizeNoteRead = { [weak assistant, noteLock] in
             guard let assistant else { return false }

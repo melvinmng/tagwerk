@@ -7,18 +7,30 @@ final class ChatSharingUITests: AssistantCardUITestCase {
     func testLogDenies() { exercise(tabName: "Erfassen", choice: "Ablehnen", answer: "Ohne Daten.") }
     func testPlanAllowsOnce() { exercise(tabName: "Planen", choice: "Einmal erlauben", answer: "Tageswerte erhalten.") }
 
-    private func exercise(tabName: String, choice: String, answer: String) {
+    func testWeeklyProteinGoalDisclosesLimits() {
+        exercise(tabName: "Aufgaben", choice: "Einmal erlauben", answer: "Bilanz erhalten.",
+                 question: "Wie oft habe ich letzte Woche mein Proteinziel erreicht?", weekly: true)
+    }
+
+    private func exercise(tabName: String, choice: String, answer: String,
+                          question: String = "Vergleiche meine Nährwerte mit meinen Zielen.", weekly: Bool = false) {
         tab(tabName)
         onScreen(label: "Assistent").tap()
         let field = app.textFields["Nachricht …"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
         field.tap()
-        field.typeText("Vergleiche meine Nährwerte mit meinen Zielen.")
+        field.typeText(question)
         tapButton("Senden")
         for label in ["Ablehnen", "Einmal erlauben", "Immer erlauben"] {
             guard app.buttons[label].firstMatch.waitForExistence(timeout: 5) else {
                 XCTFail("Missing data sharing choice: \(label)")
                 return
+            }
+        }
+        if weekly {
+            for phrase in ["Ernährungsbilanz", "laut gespeichertem Plan", "höchstens 31 Tage"] {
+                let match = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", phrase)).firstMatch
+                XCTAssertTrue(match.waitForExistence(timeout: 5), "Missing disclosure: \(phrase)")
             }
         }
         let attachment = XCTAttachment(screenshot: app.screenshot())

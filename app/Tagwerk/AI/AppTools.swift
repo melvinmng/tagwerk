@@ -24,6 +24,8 @@ final class AppTools: ToolHandler {
     static let maxListedRepositories = 30
 
     let taskList: TaskListModel
+    /// External task sources must also pass the live account and selection checks supplied by the app.
+    var summaryAccess: (TaskItem, TaskContainer, Bool) -> Bool = { task, _, _ in task.id.source == .local }
     let planning: PlanningModel
     private let planner: AIPlanner?
     private let events: (DateInterval) -> [CalendarEvent]

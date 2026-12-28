@@ -5245,5 +5245,21 @@
   "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ sendet Tagwerk dafür nichts an ChatGPT. Auch ein Link wird erst dann geladen.": "**Only when you tap:** without your tap on “Add ingredients to the shopping list”, “Save as recipe only”, “Get recipe” or “Translate”, Tagwerk sends nothing to ChatGPT for this recipe. A link is loaded only then, too.",
   "**Nur auf dein Tippen:** Tagwerk sendet die Angaben erst an ChatGPT, wenn du „Schätzen“ wählst oder ein Etikett fotografierst oder auswählst.": "**Only when you tap:** Tagwerk sends this information to ChatGPT only when you choose “Estimate” or take or select a photo of a label.",
   "**Nur auf dein Tippen:** Erst mit „Ziele planen“ sendet Tagwerk deine Auswahl an ChatGPT.": "**Only when you tap:** Tagwerk sends your selection to ChatGPT only when you choose “Plan goals”.",
-  "**Nur auf dein Tippen:** Erst mit „Mit ChatGPT zusammenfassen“ sendet Tagwerk diese Angaben an ChatGPT. Die Vorschläge übernimmst du erst, wenn du sie bestätigst.": "**Only when you tap:** Tagwerk sends these details to ChatGPT only when you choose “Summarize with ChatGPT”. Suggestions are applied only after you confirm them."
+  "**Nur auf dein Tippen:** Erst mit „Mit ChatGPT zusammenfassen“ sendet Tagwerk diese Angaben an ChatGPT. Die Vorschläge übernimmst du erst, wenn du sie bestätigst.": "**Only when you tap:** Tagwerk sends these details to ChatGPT only when you choose “Summarize with ChatGPT”. Suggestions are applied only after you confirm them.",
+  "Ernährungsbilanz": "Nutrition summary",
+  "Mahlzeitendetails": "Meal details",
+  "Projektstand": "Project summary",
+  "Protein (g)": "Protein (g)",
+  "Energie (kcal)": "Energy (kcal)",
+  "Kohlenhydrate (g)": "Carbohydrates (g)",
+  "Fett (g)": "Fat (g)",
+  "Trinkmenge (ml)": "Water (ml)",
+  "Auch bei künftigen Fragen höchstens 31 Tage und ein Nährwert oder die Trinkmenge, als Summe, Tagesverlauf oder Vergleich mit dem Proteinziel.": "Future questions are also limited to 31 days and one nutrient or water intake. Only totals, daily values or a comparison with the protein target can be shared.",
+  "Auch bei künftigen Fragen höchstens fünf Mahlzeiten aus sieben Tagen und ein Nährwert. Keine Namen, Zutaten, Uhrzeiten oder Fotos.": "Future questions are also limited to five meals in seven days and one nutrient. No names, ingredients, times or photos.",
+  "Auch bei künftigen Fragen nur Zahlen zu einem genannten Projekt. Keine Aufgabentitel, Personen, Notizen oder Links.": "Future questions are also limited to figures for one named project. No task titles, people, notes or links.",
+  "%@ · Wie oft wurde das Proteinziel laut gespeichertem Plan erreicht? Nur die Anzahl der Tage am oder über dem Ziel, darunter, mit Schätzwerten und mit fehlenden Angaben.": "%@ · How often did you meet the protein target in your saved plan? Only counts of days at or above target, below target, with estimates and with missing data.",
+  "%@ · %@ als Summe der Einträge. Dazu die Anzahl der Tage mit Einträgen, mit Schätzwerten und ohne Angaben.": "%@ · Total logged for %@, plus the number of days with entries, estimates and missing data.",
+  "%@ · %@ pro Tag mit Datum. Schätzwerte und fehlende Angaben sind gekennzeichnet.": "%@ · Daily values for %@ with dates. Estimates and missing data are marked.",
+  "%@ · Bis zu %lld Mahlzeiten mit dem höchsten Wert für %@. Nur Datum, Mahlzeitentyp, Wert und Schätzhinweis.": "%@ · Up to %lld meals ranked by %@. Only the date, meal type, value and whether it is estimated.",
+  "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate."
 }

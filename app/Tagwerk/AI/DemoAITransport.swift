@@ -92,15 +92,24 @@ final class DemoAITransport: AIHTTPTransport {
         if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestNutrition") {
             let done = event(["type": "response.completed", "response": [:]])
             if let output = last["output"] as? String {
-                let message = output.contains("base_kcal") && output.contains("protein_g") ? "Tageswerte erhalten." : "Ohne Daten."
+                let message: String
+                if output.contains("missing_goal_days_with_entries") && !output.contains("base_kcal") && !output.contains("meals") {
+                    message = "Bilanz erhalten."
+                } else {
+                    message = output.contains("base_kcal") && output.contains("protein_g") ? "Tageswerte erhalten." : "Ohne Daten."
+                }
                 return [event(["type": "response.output_text.delta", "delta": message]), done]
             }
-            guard (json["tools"] as? [[String: Any]])?.contains(where: { $0["name"] as? String == "read_nutrition" }) == true else {
+            let question = (last["content"] as? [[String: Any]])?.first?["text"] as? String
+            let weekly = question?.contains("Proteinziel") == true
+            let tool = weekly ? "read_nutrition_period" : "read_nutrition"
+            let arguments = weekly ? #"{"from":null,"through":null,"metric":"protein_g","report":"protein_goal"}"#
+                                   : #"{"day":null,"scope":"comparison"}"#
+            guard (json["tools"] as? [[String: Any]])?.contains(where: { $0["name"] as? String == tool }) == true else {
                 return [event(["type": "response.output_text.delta", "delta": "No nutrition tool."]), done]
             }
             return [event(["type": "response.output_item.done", "item": ["type": "function_call",
-                           "call_id": "demo-\(UUID().uuidString)", "name": "read_nutrition",
-                           "arguments": #"{"day":null,"scope":"comparison"}"#]]), done]
+                           "call_id": "demo-\(UUID().uuidString)", "name": tool, "arguments": arguments]]), done]
         }
         if last["type"] as? String == "function_call_output" {
             return [event(["type": "response.output_text.delta", "delta": "Erledigt. Die Demo-Aufgabe steht jetzt in deiner Liste."]),

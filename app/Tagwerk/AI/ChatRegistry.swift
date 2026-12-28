@@ -13,10 +13,13 @@ final class ChatRegistry: ToolHandler {
         let generation: Int
         let areas: [ChatArea]
         let index: Int
+        let project: ChatProjectSummary?
     }
     private var deliveries: [String: Delivery] = [:]
     private static let unavailable = #"{"error":"Data not shared. Continue without it. Do not retry."}"#
     private static let expired = #"{"status":"expired"}"#
+    private static let invalidSummary = AppTools.error("Invalid scope. Use one metric, at most 31 days or up to five meals in seven days, ending no later than today.")
+    private static let unclearProject = AppTools.error("No unique visible project. Ask for the exact name and source, or have the user check the task list and access.")
 
     init(owner: AssistantModel, handler: ToolHandler) {
         self.owner = owner
@@ -39,7 +42,7 @@ final class ChatRegistry: ToolHandler {
             result.append(AppTools.tool("current_note", "Read the selected note.", [:]))
         }
         result.append(AppTools.tool("current_plan", "Currently loaded schedule, task effort and remaining time.", [:]))
-        return result + ChatDayData.definitions
+        return result + ChatDayData.definitions + ChatSummaryQuery.definitions
     }
 
     func kind(of name: String) -> ToolKind {
@@ -51,6 +54,7 @@ final class ChatRegistry: ToolHandler {
         AppTools.readTools.contains(name) || TaskChatTools.repositoryTools.contains(name)
             || ["current_task", "current_note", "current_plan", "get_goal_data", "list_notes"].contains(name)
             || ChatDayData.definitions.contains { $0.name == name }
+            || ChatSummaryQuery.definitions.contains { $0.name == name }
     }
 
     func showsActivity(_ name: String) -> Bool { handler.showsActivity(name) }
@@ -65,6 +69,9 @@ final class ChatRegistry: ToolHandler {
     static func areas(for name: String, args: AppTools.Arguments) -> [ChatArea] {
         switch name {
         case "read_nutrition", "find_food": return [.nutrition]
+        case "read_nutrition_period": return [.nutritionReview]
+        case "read_top_meals": return [.mealDetails]
+        case "read_project_summary": return [.projectSummary]
         case "read_training": return [.training]
         case "read_weight": return [.weight]
         case "read_focus": return [.focus]
@@ -138,6 +145,17 @@ final class ChatRegistry: ToolHandler {
         var areas = Self.areas(for: call.name, args: args)
         if call.name == "current_task", owner.task?.id.source == .github { areas.append(.repository) }
         guard !areas.isEmpty else { return Self.unavailable }
+        let summary: ChatSummaryQuery?
+        if ChatSummaryQuery.definitions.contains(where: { $0.name == call.name }) {
+            guard let query = ChatSummaryQuery(name: call.name, args: args, today: base.planning.today,
+                                               calendar: base.planning.calendar) else {
+                return call.name == "read_project_summary" ? Self.unclearProject : Self.invalidSummary
+            }
+            if case .project(let selection) = query, !sharing.mentionsProject(selection.name) { return Self.unclearProject }
+            summary = query
+        } else {
+            summary = nil
+        }
         let day: PlanDay
         if let date = args.string("day") {
             guard let parsed = AIPlanner.planDay(date), AIPlanner.dayString(parsed) == date else { return AppTools.error("Invalid day.") }
@@ -152,7 +170,8 @@ final class ChatRegistry: ToolHandler {
         guard !Self.containsCredential(String(decoding: call.arguments, as: UTF8.self)) else { return Self.unavailable }
         let generation = sharing.generation
         for area in areas {
-            guard await sharing.authorize(area, detail: detail(call.name, args: args, day: day, area: area)),
+            let disclosure = summary?.detail ?? detail(call.name, args: args, day: day, area: area)
+            guard await sharing.authorize(area, detail: disclosure),
                   generation == sharing.generation else { return Self.unavailable }
         }
         if areas.contains(.notes) {
@@ -162,6 +181,34 @@ final class ChatRegistry: ToolHandler {
             }
         }
         guard !Task.isCancelled, sharing.active else { return Self.unavailable }
+        var project: ChatProjectSummary?
+        let result: String
+        switch summary {
+        case .nutrition(let period, let metric, let mode):
+            guard let data = owner.dayData else { return Self.unavailable }
+            result = data.nutritionSummary(period, metric: metric, mode: mode, calendar: base.planning.calendar)
+        case .meals(let period, let metric, let limit):
+            guard let data = owner.dayData else { return Self.unavailable }
+            result = ChatNutritionSummary.topMeals(data.intake.meals(in: period.interval), metric: metric,
+                                                    limit: limit, calendar: base.planning.calendar)
+        case .project(let query):
+            guard let snapshot = base.projectSummary(query) else { return Self.unclearProject }
+            project = snapshot
+            result = snapshot.json
+        case nil:
+            if call.name == "plan_period" { return await handler.run(call) }
+            result = await read(call, args: args, day: day, owner: owner)
+        }
+        guard generation == sharing.generation, !Task.isCancelled else { return Self.unavailable }
+        guard !Self.containsCredential(result) else {
+            return AppTools.error("Possible credentials found. Remove them locally or ask for a narrower result.")
+        }
+        deliveries[call.id] = Delivery(generation: generation, areas: areas, index: owner.conversation?.history.count ?? 0,
+                                       project: project)
+        return result
+    }
+
+    private func read(_ call: ToolCall, args: AppTools.Arguments, day: PlanDay, owner: AssistantModel) async -> String {
         let result: String
         switch call.name {
         case "current_task":
@@ -179,7 +226,6 @@ final class ChatRegistry: ToolHandler {
             // The notes handler may still refer to the last single-note chat.
             let reader = NoteChatTools(base: base, access: notes.access, hasConsent: { [base] in base.notesAllowed })
             result = await reader.run(call)
-        case "plan_period": return await handler.run(call)
         default:
             if ChatDayData.definitions.contains(where: { $0.name == call.name }) {
                 guard let data = owner.dayData else { return AppTools.error("Local records unavailable.") }
@@ -190,12 +236,12 @@ final class ChatRegistry: ToolHandler {
                 result = await handler.run(call)
             }
         }
-        guard generation == sharing.generation, !Task.isCancelled else { return Self.unavailable }
-        guard !Self.containsCredential(result) else {
-            return AppTools.error("Possible credentials found. Remove them locally or ask for a narrower result.")
-        }
-        deliveries[call.id] = Delivery(generation: generation, areas: areas, index: owner.conversation?.history.count ?? 0)
         return result
+    }
+
+    private func stillVisible(_ project: ChatProjectSummary?) -> Bool {
+        guard let project else { return true }
+        return base.projectSummary(project.query) == project
     }
 
     /// The local history is never the authority for a transfer. Each payload can be inserted into only one outgoing request.
@@ -222,6 +268,7 @@ final class ChatRegistry: ToolHandler {
                 result.append(.functionCall(callID: id, name: name, arguments: Self.containsCredential(arguments) ? "{}" : arguments))
             case .functionOutput(let id, let output) where readIDs.contains(id):
                 if let delivery = deliveries[id], delivery.index == index, delivery.generation == sharing.generation,
+                   delivery.areas.allSatisfy({ sharing.permitsRead($0) }), stillVisible(delivery.project),
                    !delivery.areas.contains(.notes) || base.notesAllowed,
                    !delivery.areas.contains(.calendar) || owner?.calendarReadable() == true,
                    !delivery.areas.contains(.goalPackage) || owner?.hasGoalConsent() == true {
@@ -249,7 +296,7 @@ final class ChatRegistry: ToolHandler {
     }
 
     private static let localErrors: Set<String> = [
-        unavailable, AppTools.error("Invalid day."),
+        unavailable, invalidSummary, unclearProject, AppTools.error("Invalid day."),
         AppTools.error("Calendar permission missing. Enable full calendar access for Tagwerk in iOS Settings."),
         AppTools.error("Enable Notes with ChatGPT in Settings or search tasks or events only."),
         AppTools.error("Unlock the note in Notes and authenticate for this read. Private folders are never sent to ChatGPT."),
