@@ -4654,6 +4654,12 @@
   "Auswahl zurückgesetzt. Bitte erneut versuchen.": "Selection reset. Please try again.",
   "Sag „Hallo“, sobald „Jetzt!“ erscheint.": "Say “Hallo” when “Now!” appears.",
   "Wecker prüfen": "Check alarms",
+  "%lld Weckzeiten übersprungen": {
+    "one": "%lld alarm skipped",
+    "other": "%lld alarms skipped"
+  },
+  "%@ wieder aktivieren": "Restore %@",
+  "Alle wieder aktivieren": "Restore all",
   "Ersten Wecker einrichten": "Set your first alarm",
   "Kein Alarm geplant": "No alarm scheduled",
   "Vorschau nicht verfügbar": "Preview unavailable",

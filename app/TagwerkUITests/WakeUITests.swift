@@ -152,6 +152,45 @@ final class WakeUITests: UITestCase {
         }
     }
 
+    func testRestoreOneSkippedAlarmOnlyAfterSaving() throws {
+        openEditor()
+        // Keep the first occurrence away from the test's start time, including runs around midnight.
+        let weekday = (Calendar.current.component(.weekday, from: Date()) + 2) % 7 + 1
+        let day = app.switches["weekday.\(weekday)"].firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: Self.timeout))
+        day.tap()
+        eventually("Missing weekly schedule") { day.value as? String == "1" }
+        let name = "Serie" + String(UUID().uuidString.prefix(6))
+        replaceText(of: app.textFields["Titel"].firstMatch, with: name)
+        tapButton("Sichern")
+        waitUntilGone(day)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        for count in 1...2 {
+            waitUntilScreenIsStable()
+            row.press(forDuration: 1.0)
+            tapButton("Nächsten Alarm überspringen")
+            eventually("The row should reflect the number of skipped alarms") {
+                row.exists && row.label.contains("\(count) Weckzeit")
+            }
+        }
+        let restore = app.buttons.matching(identifier: "wake.restoreSkipped")
+        for save in [false, true] {
+            row.tap()
+            XCTAssertTrue(day.waitForExistence(timeout: Self.timeout))
+            revealFormControl(restore.firstMatch)
+            eventually("Both skipped dates should be available") { restore.count == 2 }
+            if save { try Self.exportLayout(app, screen: "Wecker › Übersprungene Weckzeiten") }
+            restore.firstMatch.tap()
+            eventually("The other date should stay skipped") { restore.count == 1 }
+            tapButton(save ? "Sichern" : "Abbrechen")
+            waitUntilGone(day)
+            eventually("Only saving should change the alarm") {
+                row.exists && row.label.contains(save ? "1 Weckzeit" : "2 Weckzeiten")
+            }
+        }
+    }
+
     func testLongPressDuplicatesAnAlarmOnlyAfterSaving() throws {
         let originalName = "Original" + String(UUID().uuidString.prefix(6))
         let copyName = "Kopie" + String(UUID().uuidString.prefix(6))

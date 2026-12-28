@@ -287,6 +287,11 @@ struct WakeList: View {
                         Text("Einmalig").font(.caption).foregroundStyle(.secondaryText)
                     } else {
                         WeekdayStrip(calendar: .tagwerk, selected: plan.weekdays)
+                        let skipped = plan.skippedOccurrences(after: now)
+                        if fire != nil && !skipped.isEmpty {
+                            Label("\(skipped.count) Weckzeiten übersprungen", systemImage: "forward.end")
+                                .font(.subheadline).foregroundStyle(.secondaryText)
+                        }
                     }
                     if !options.steps.isEmpty {
                         let names = options.steps.map { step in
@@ -446,6 +451,7 @@ struct WakeEditor: View {
         NavigationStack {
             Form {
                 schedule
+                if !once { skippedAlarms }
                 missions
                 check
                 sound
@@ -547,9 +553,6 @@ struct WakeEditor: View {
                     DatePicker("Tag", selection: Binding(get: { editedPlan.date }, set: { plan.date = $0 }),
                                in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                 }
-                if let skipped = plan.skippedDays, !skipped.isEmpty {
-                    Button("Übersprungene Termine wieder aktivieren") { plan.skippedDays = nil }
-                }
                 if let special = plan.exception {
                     TimelineView(.everyMinute) { context in
                         Text(WakeFireText.detail(special.date, now: context.date))
@@ -565,6 +568,31 @@ struct WakeEditor: View {
                     if let next = editedPlan.next(after: context.date) {
                         Text(WakeFireText.detail(next, now: context.date)).foregroundStyle(.secondaryText)
                     }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var skippedAlarms: some View {
+        let skipped = plan.skippedOccurrences(after: .now)
+        if !skipped.isEmpty {
+            Section("Übersprungene Termine wieder aktivieren") {
+                ForEach(skipped, id: \.self) { fire in
+                    let date = fire.formatted(date: .abbreviated, time: .shortened)
+                    Button {
+                        guard let restored = plan.restoring(fire, after: .now) else {
+                            issue = String(localized: "Der Alarm hat sich geändert. Bitte prüfe die Auswahl.")
+                            return
+                        }
+                        plan = restored
+                    } label: {
+                        FormActionLabel(verbatim: date, systemImage: "arrow.uturn.backward")
+                    }
+                    .accessibilityLabel("\(date) wieder aktivieren")
+                    .accessibilityIdentifier("wake.restoreSkipped")
+                }
+                if skipped.count > 1 {
+                    Button("Alle wieder aktivieren") { plan.skippedDays = nil }
                 }
             }
         }

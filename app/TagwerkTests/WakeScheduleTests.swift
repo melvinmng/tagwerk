@@ -264,6 +264,29 @@ struct WakeScheduleTests {
         #expect(system.accessRequests == 1)
     }
 
+    @Test func restoringOneSkippedAlarmOnlyCommitsAfterSuccessfulRegistration() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = open()
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: start))
+        let special = WakePlan.Exception(date: WakePlan.at(500, on: tomorrow),
+                                         options: WakeOptions(steps: [WakeStep(kind: .typing)]))
+        let original = WakePlan(weekdays: Set(1...7), exception: special, skippedDays: [start, tomorrow])
+        #expect(await store.save(original))
+        let registrations = Set(system.live.keys)
+        let draft = try #require(original.restoring(special.date, after: start))
+        system.rejectWrites = true
+        #expect(await store.save(draft) == false)
+        #expect(open().plans == [original])
+        #expect(Set(system.live.keys) == registrations)
+        system.rejectWrites = false
+        #expect(await store.save(draft))
+        let reopened = open()
+        #expect(reopened.next(on: start) == nil)
+        #expect(reopened.next()?.1 == special.date)
+        let tickets = system.writes.filter { system.live[$0.id] != nil && $0.date == special.date }
+        #expect(tickets.count == 1 && tickets.first?.override == special.options)
+    }
+
     @Test func onlyMissingUpcomingOccurrencesAreRepaired() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         let store = open()
