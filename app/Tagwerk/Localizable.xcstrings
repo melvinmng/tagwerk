@@ -9672,6 +9672,36 @@
         }
       }
     },
+    "Aufbewahrungsfrist abgelaufen: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention period ended: %@"
+          }
+        }
+      }
+    },
+    "Aufbewahrungsfrist endet bald: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention ends soon: %@"
+          }
+        }
+      }
+    },
+    "Aufbewahrungsfrist: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention deadline: %@"
+          }
+        }
+      }
+    },
     "Aufgabe": {
       "localizations": {
         "en": {
@@ -23515,6 +23545,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared (%lld)"
+          }
+        }
+      }
+    },
+    "Geteilte Inhalte werden höchstens %lld Tage aufbewahrt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared items are kept for up to %lld days."
           }
         }
       }

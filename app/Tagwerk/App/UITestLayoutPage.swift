@@ -16,7 +16,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
     case shoppingChanges, table, collection, focusWeek, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
-    case financeIntro, noteLock, noteConsent, assistantNotes, sortConsent, translateConsent, mailConsent, parked
+    case financeIntro, noteLock, noteConsent, assistantNotes, sortConsent, translateConsent, mailConsent, parked, parkedRetention
 }
 
 #if DEBUG && targetEnvironment(simulator)
@@ -352,6 +352,12 @@ struct UITestLayoutSheet: View {
             MailSummaryConsentSheet(onAgree: {}, onDecline: {})
         case .parked:
             ParkedShareSheet()
+        case .parkedRetention:
+            let createdAt = planning.now().addingTimeInterval(-ShareInbox.maximumAge + 24 * 60 * 60)
+            let item = ShareInboxItem(createdAt: createdAt, target: .note,
+                                      title: "Meeting notes and follow-up for the project group",
+                                      offeredCount: ShareInbox.maximumOffers)
+            ParkedShareList(items: [item], onAccept: { _ in }, onDiscard: { _ in })
         case .pendingAttachments:
             ShareNoteSheet(item: pendingAttachments, onFinished: {})
         case .shareText, .shareFiles, .shareFailure:

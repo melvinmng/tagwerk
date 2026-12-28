@@ -5270,5 +5270,9 @@
   "Fokusdauer · %lld min": "Focus duration · %lld min",
   "Im Zeitblock bleiben %lld min. Die Höchstdauer beträgt %lld min.": "The time block has %1$lld min left. The maximum focus duration is %2$lld min.",
   "Im Zeitblock bleiben %lld min. Die Mindestdauer beträgt %lld min.": "The time block has %1$lld min left. The minimum focus duration is %2$lld min.",
-  "Nach Namen suchen": "Search by name"
+  "Nach Namen suchen": "Search by name",
+  "Aufbewahrungsfrist: %@": "Retention deadline: %@",
+  "Aufbewahrungsfrist endet bald: %@": "Retention ends soon: %@",
+  "Aufbewahrungsfrist abgelaufen: %@": "Retention period ended: %@",
+  "Geteilte Inhalte werden höchstens %lld Tage aufbewahrt.": "Shared items are kept for up to %lld days."
 }
