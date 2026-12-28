@@ -3,8 +3,27 @@ import XCTest
 /// Inspect the real tab roots after switching tabs, including the toolbar and first interactive row.
 final class MainTabLayoutUITests: UITestCase {
     override var extraLaunchArguments: [String] {
+        if name.contains("PlanDayControls") {
+            return ["-TagwerkUITestNow", "2026-12-28T09:30", "-TagwerkUITestDark",
+                    "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        }
         let large = name.contains("LargestText") ? ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] : []
         return Self.morningClockArguments + large
+    }
+
+    func testPlanDayControls() throws {
+        let next = app.buttons["Next day"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Plan-en-current")
+        next.tap()
+        let today = app.buttons["Today"].firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Plan-en-tomorrow")
+        XCTAssertTrue(today.isHittable)
+        today.tap()
+        XCTAssertTrue(today.waitForNonExistence(timeout: Self.timeout))
     }
 
     private func inspectTabs(large: Bool) throws {
