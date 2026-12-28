@@ -41,7 +41,9 @@ final class ExperimentResultsUITests: UITestCase {
         try Self.exportLayout(app, screen: "Experiment › Paarwerte")
 
         dragUntilClearOfBars(filter, towardsTopWhileAbsent: true, what: "Comparison filter")
-        tapSettingsSwitch(filter)
+        enableSwitchByDragging(filter)
+        // The excluded-pair count inserts a row above the chart in the lazy list.
+        dragUntilClearOfBars(higherB, towardsTopWhileAbsent: false, what: "Filtered comparison")
         eventually("Marked pairs were not removed from the denominator") { higherA.value as? String == "1 von 3" }
         XCTAssertFalse(ratings("2027-01-14").exists)
         XCTAssertFalse(ratings("2027-02-11").exists)
