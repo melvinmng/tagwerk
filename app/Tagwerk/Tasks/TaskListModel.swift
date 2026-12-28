@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import TagwerkCore
+import TagwerkTelemetry
 
 /// Source filter of the task list.
 enum TaskFilter: CaseIterable, Hashable {
@@ -267,6 +268,26 @@ final class TaskListModel {
 
     func provider(for source: TaskSource) -> (any TaskProvider)? {
         providers.first { $0.source == source }
+    }
+
+    /// Only a pull-to-refresh of the task list is a measured synchronization. Never observe background loads.
+    func refreshFromTaskList() async {
+        let sources = remoteSources
+        let measurement = sources.isEmpty ? nil : AppTelemetry.client.begin()
+        await reload()
+        guard let measurement else { return }
+        let states = sources.compactMap { sourceStates[$0] }
+        if Task.isCancelled {
+            measurement.finish(.syncCancelled)
+        } else if states.contains(.noAccess) || states.contains(.signedOut) {
+            measurement.finish(.syncDenied)
+        } else if states.contains(where: { $0.isOffline }) {
+            measurement.finish(.syncOffline)
+        } else if states.count == sources.count, states.allSatisfy({ $0 == .loaded }) {
+            measurement.finish(.syncCompleted)
+        } else {
+            measurement.finish(.syncFailed)
+        }
     }
 
     /// Loads the given sources (all when `nil`) concurrently and publishes each source as soon as

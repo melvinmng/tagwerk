@@ -2,6 +2,7 @@ import AIKit
 import Foundation
 import Observation
 import TagwerkCore
+import TagwerkTelemetry
 
 /// "Tag/Woche/Monat planen" with ChatGPT (design §8.2, §11.10).
 ///
@@ -53,15 +54,18 @@ final class AIPlanner {
     }
     @ObservationIgnored let planning: PlanningModel
     @ObservationIgnored let store: SuggestionStore
+    @ObservationIgnored private let telemetry: TelemetryClient
     /// The last planning request, for "Erneut versuchen".
-    @ObservationIgnored private var lastRequest: (scope: PlanScope, anchor: PlanDay, taskID: TaskID?)?
+    @ObservationIgnored private var lastRequest: (scope: PlanScope, anchor: PlanDay, taskID: TaskID?, fromPlanningUI: Bool)?
 
     init(responder: ResponseStreaming, model: @escaping @MainActor () async throws -> String, planning: PlanningModel,
-         store: SuggestionStore, consumeModelFallback: @escaping @MainActor () -> Bool = { false }) {
+         store: SuggestionStore, telemetry: TelemetryClient = AppTelemetry.client,
+         consumeModelFallback: @escaping @MainActor () -> Bool = { false }) {
         self.responder = responder
         self.model = model
         self.planning = planning
         self.store = store
+        self.telemetry = telemetry
         self.consumeModelFallback = consumeModelFallback
     }
 
@@ -70,13 +74,18 @@ final class AIPlanner {
     // MARK: Planning
 
     /// Plans the period of `scope` around `anchor`; with `taskID` only that task ("Mit KI planen").
-    func plan(scope: PlanScope, anchor: PlanDay, taskID: TaskID? = nil) async {
+    func plan(scope: PlanScope, anchor: PlanDay, taskID: TaskID? = nil, fromPlanningUI: Bool = false) async {
         guard !isPlanning, activeRunToken == nil else { return }
+        // Conversation tools and single-task shortcuts never enter the day-planning sample.
+        let measurement = fromPlanningUI && scope == .day && taskID == nil ? telemetry.begin() : nil
+        var outcome = TelemetryOutcome.assistedCancelled
+        defer { measurement?.finish(outcome) }
         let token = UUID()
         activeRunToken = token
         state = .planning
         defer { if activeRunToken == token { activeRunToken = nil } }
-        lastRequest = (scope, anchor, taskID)
+        lastRequest = (scope, anchor, taskID, fromPlanningUI)
+        let localCapture = fromPlanningUI ? PlanningDiagnostics.shared.begin() : nil
         notice = nil
         // An undo from before would bring old suggestions back next to the new ones.
         clearDismissUndo()
@@ -113,6 +122,7 @@ final class AIPlanner {
             input.days[index].blocks.append(elapsedStart..<(elapsedStart + minutes))
         }
         guard !input.tasks.isEmpty, !input.days.isEmpty else {
+            outcome = .assistedEmpty
             state = .idle
             if !waiting.isEmpty && !input.days.isEmpty {
                 var batch = SuggestionBatch(id: UUID(), scope: .day, days: [anchor], createdAt: planning.now(),
@@ -125,7 +135,6 @@ final class AIPlanner {
             notice = Self.nothingToPlanMessage
             return
         }
-        let started = Date()
         do {
             let model = try await model()
             guard !Task.isCancelled, activeRunToken == token else {
@@ -171,9 +180,11 @@ final class AIPlanner {
             let beforeP1 = Self.blockCount(accepted)
             accepted = ensureFittingP1(accepted, input: input)
             if longerDays() == .never { accepted = Self.withoutDayChanges(accepted) }
-            log(scope: scope, input: input, inputText: inputText, model: model, started: started,
-                retried: !firstViolations.isEmpty, output: accepted, addedP1: Self.blockCount(accepted) - beforeP1,
-                violations: firstViolations + violations)
+            if let localCapture {
+                log(scope: scope, input: input, inputText: inputText, model: model, capture: localCapture,
+                    retried: !firstViolations.isEmpty, output: accepted, addedP1: Self.blockCount(accepted) - beforeP1,
+                    violations: firstViolations + violations)
+            }
             var batch = makeBatch(scope: scope, input: input, output: accepted, violations: violations)
             batch.waitingKeys = waiting.isEmpty ? nil : waiting
             batch.warnings = dayAssessment(accepted, input: input, loads: loads, rules: rules)?.warnings ?? []
@@ -184,6 +195,7 @@ final class AIPlanner {
             }
             if estimateLoads, case .day(let day) = accepted { saveTaskLoads(day.loads, allowed: loadIDs) }
             store.replace(with: batch)
+            outcome = batch.suggestions.count > pinned.count ? .assistedGenerated : .assistedEmpty
             await planning.reload()
             guard !Task.isCancelled, activeRunToken == token else {
                 if activeRunToken == token { state = .idle }
@@ -197,18 +209,21 @@ final class AIPlanner {
                 if activeRunToken == token { state = .idle }
                 return
             }
+            outcome = .assistedUnavailable
             state = .failed(error.userMessage)
         } catch is DecodingError {
             guard !Task.isCancelled, activeRunToken == token else {
                 if activeRunToken == token { state = .idle }
                 return
             }
+            outcome = .assistedInvalid
             state = .failed(Self.invalidAnswerMessage)
         } catch {
             guard !Task.isCancelled, activeRunToken == token else {
                 if activeRunToken == token { state = .idle }
                 return
             }
+            outcome = .assistedInvalid
             state = .failed(Self.invalidAnswerMessage)
         }
     }
@@ -256,7 +271,7 @@ final class AIPlanner {
     }
 
     /// Numbers only (proposal §6): no titles, no IDs.
-    private func log(scope: PlanScope, input: PlanInput, inputText: String, model: String, started: Date, retried: Bool,
+    private func log(scope: PlanScope, input: PlanInput, inputText: String, model: String, capture: PlanningDiagnostics.Capture, retried: Bool,
                      output: PlanOutput, addedP1: Int, violations: [PlanViolation]) {
         let (blocks, assignments, moves, changes): (Int, Int, Int, Int) = switch output {
         case .day(let plan): (plan.blocks.count, 0, plan.moves.count, plan.dayChanges.count)
@@ -265,9 +280,9 @@ final class AIPlanner {
         let reasons = Dictionary(grouping: violations, by: { String(describing: $0.reason) }).mapValues(\.count)
         let overbooked = input.days.reduce(0) { $0 + max(0, $1.plannedMinutes - $1.availableMinutes) }
         let free = input.days.reduce(0) { $0 + max(0, $1.availableMinutes - $1.plannedMinutes) }
-        PlanningDiagnostics.shared.append(PlanningRunLog(
-            date: started, scope: scope.rawValue, tasksSent: input.tasks.count, omitted: input.omittedCount,
-            freeMinutes: free, inputCharacters: inputText.count, model: model, seconds: Date().timeIntervalSince(started),
+        PlanningDiagnostics.shared.finish(capture, run: PlanningRunLog(
+            date: capture.started, scope: scope.rawValue, tasksSent: input.tasks.count, omitted: input.omittedCount,
+            freeMinutes: free, inputCharacters: inputText.count, model: model, seconds: Date().timeIntervalSince(capture.started),
             retried: retried, blocks: blocks, assignments: assignments, moves: moves, dayChanges: changes,
             addedP1: addedP1, violations: reasons, overbookedBefore: overbooked))
     }
@@ -286,7 +301,7 @@ final class AIPlanner {
     func retry() async {
         guard case .failed = state, let request = lastRequest else { return }
         state = .idle
-        await plan(scope: request.scope, anchor: request.anchor, taskID: request.taskID)
+        await plan(scope: request.scope, anchor: request.anchor, taskID: request.taskID, fromPlanningUI: request.fromPlanningUI)
     }
 
     // MARK: Accepting
@@ -297,10 +312,12 @@ final class AIPlanner {
         guard !isAccepting else { return }
         isAccepting = true
         defer { isAccepting = false }
+        let measurement = telemetry.begin()
         await planning.reload()
         clearDismissUndo()  // its snapshot would bring this suggestion back after it is in the calendar
         let batches = planning.suggestionBatches
         let result = await apply([suggestion])
+        recordDecision(result, measurement: measurement)
         // "Widerrufen" after a single ✓ as well (mockup VL1).
         var undo = result.undo
         undo.batches = batches
@@ -340,6 +357,7 @@ final class AIPlanner {
         guard !isAccepting else { return }
         isAccepting = true
         defer { isAccepting = false }
+        let measurement = telemetry.begin()
         await planning.reload()
         let open = openBatches(scope).flatMap(\.suggestions)
         guard !open.isEmpty else { return }
@@ -347,6 +365,7 @@ final class AIPlanner {
         // The snapshot holds every batch of the range: "Widerrufen" restores all of them as they were.
         let batches = planning.suggestionBatches
         let result = await apply(open)
+        recordDecision(result, measurement: measurement)
         var undo = result.undo
         undo.batches = batches
         undo.count = result.applied
@@ -355,6 +374,15 @@ final class AIPlanner {
         notice = failed == 0 ? nil : Self.partialAcceptNotice(applied: result.applied, failed: failed)
         if let error = result.errors.first, result.applied == 0 { notice = error }
         await planning.reload()
+    }
+
+    /// Count one decision per action, including a partial application, never the number of items in a plan.
+    private func recordDecision(_ result: ApplyResult, measurement: TelemetryMeasurement?) {
+        if result.applied > 0 {
+            measurement?.finish(result.hasWriteFailure ? .proposalPartiallyApplied : .proposalAccepted)
+        } else if result.hasWriteFailure {
+            measurement?.finish(.proposalFailed)
+        }
     }
 
     /// "Widerrufen" after "Alle übernehmen": removes the new blocks, restores days, hours and moves and
@@ -381,6 +409,7 @@ final class AIPlanner {
         // "Widerrufen" after a single ✕ (mockup VL1): keep the batches as they were.
         lastDismissed = planning.suggestionBatches.filter { $0.suggestions.contains(suggestion) }
         dismissedCount = lastDismissed.isEmpty ? 0 : 1
+        if dismissedCount > 0 { telemetry.record(.proposalDiscarded) }
         clearAcceptUndo()
         for var batch in planning.suggestionBatches where batch.suggestions.contains(suggestion) {
             batch.suggestions.removeAll { $0.id == suggestion.id }
@@ -409,6 +438,7 @@ final class AIPlanner {
     func dismissAll(scope: PlanScope? = nil) async {
         lastDismissed = openBatches(scope)
         dismissedCount = lastDismissed.reduce(0) { $0 + $1.suggestions.count }
+        if dismissedCount > 0 { telemetry.record(.proposalDiscarded) }
         clearAcceptUndo()
         for batch in lastDismissed { store.remove(batch.id) }
         await planning.reload()
@@ -436,7 +466,7 @@ final class AIPlanner {
         let id = UUID()
         runningID = id
         running = Task { [weak self] in
-            await self?.plan(scope: scope, anchor: anchor, taskID: taskID)
+            await self?.plan(scope: scope, anchor: anchor, taskID: taskID, fromPlanningUI: true)
             // A cancelled run must not clear a newer one.
             if self?.runningID == id {
                 self?.running = nil
@@ -460,7 +490,19 @@ final class AIPlanner {
         var applied = 0
         var failures: [UUID: UnscheduledTask] = [:]
         var errors: [String] = []
+        private(set) var hasWriteFailure = false
         var undo = AcceptUndo()
+
+        // A missing prerequisite can show a notice without a write ever having been attempted.
+        mutating func record(_ failure: ApplyError) {
+            switch failure {
+            case .unavailable(let message):
+                errors.append(message)
+            case .write(let message):
+                hasWriteFailure = true
+                errors.append(message)
+            }
+        }
     }
 
     static var needsLongerDayMessage: String { String(localized: "Übernimm zuerst die längere Arbeitszeit.") }
@@ -522,7 +564,7 @@ final class AIPlanner {
                         resolved.insert(suggestion.id)
                         result.applied += 1
                     case .failure(let error):
-                        result.errors.append(error.message)
+                        result.record(error)
                     }
                 }
             }
@@ -532,7 +574,7 @@ final class AIPlanner {
                 result.failures.merge(invalid) { first, _ in first }
                 for suggestion in valid {
                     let previous = suggestion.taskID.flatMap { planning.planStore.assignment(for: $0) }
-                    if let error = applyAssignment(suggestion) { result.errors.append(error) } else {
+                    if let error = applyAssignment(suggestion) { result.record(error) } else {
                         if let id = suggestion.taskID { result.undo.assignments.append((id, previous)) }
                         resolved.insert(suggestion.id)
                         result.applied += 1
@@ -605,39 +647,42 @@ final class AIPlanner {
                                                                   input: input, siblings: occupied)
     }
 
-    struct ApplyError: Error {
-        let message: String
+    private enum ApplyError: Error {
+        case unavailable(String)
+        case write(String)
     }
 
     private func applyBlock(_ suggestion: PlanSuggestion) -> Result<CalendarEvent, ApplyError> {
         guard let startMinutes = suggestion.startMinutes, let minutes = suggestion.minutes else {
-            return .failure(ApplyError(message: String(localized: "Die Aufgabe gibt es nicht mehr.")))
+            return .failure(.unavailable(String(localized: "Die Aufgabe gibt es nicht mehr.")))
         }
         // Built from calendar fields, so days with a clock change keep the suggested time.
         var components = DateComponents(year: suggestion.day.year, month: suggestion.day.month, day: suggestion.day.day)
         components.hour = startMinutes / 60
         components.minute = startMinutes % 60
-        guard let start = planning.calendar.date(from: components) else { return .failure(ApplyError(message: String(localized: "Die Uhrzeit ist ungültig."))) }
+        guard let start = planning.calendar.date(from: components) else {
+            return .failure(.unavailable(String(localized: "Die Uhrzeit ist ungültig.")))
+        }
         do {
             if suggestion.isMovement {
                 return .success(try planning.blocks.createMovement(on: suggestion.day, start: start, minutes: minutes))
             }
             guard let task = task(for: suggestion) else {
-                return .failure(ApplyError(message: String(localized: "Die Aufgabe gibt es nicht mehr.")))
+                return .failure(.unavailable(String(localized: "Die Aufgabe gibt es nicht mehr.")))
             }
             return .success(try planning.blocks.createBlock(for: task, start: start, minutes: minutes))
         } catch {
-            return .failure(ApplyError(message: TaskListModel.message(for: error)))
+            return .failure(.write(TaskListModel.message(for: error)))
         }
     }
 
     /// Sets the work day; future blocks move along, as when planning by hand (accepting is the user's decision).
-    private func applyAssignment(_ suggestion: PlanSuggestion) -> String? {
-        guard let id = suggestion.taskID else { return String(localized: "Die Aufgabe gibt es nicht mehr.") }
+    private func applyAssignment(_ suggestion: PlanSuggestion) -> ApplyError? {
+        guard let id = suggestion.taskID else { return .unavailable(String(localized: "Die Aufgabe gibt es nicht mehr.")) }
         do {
             try planning.blocks.moveFutureBlocks(of: id, to: suggestion.day, after: planning.now())
         } catch {
-            return TaskListModel.message(for: error)
+            return .write(TaskListModel.message(for: error))
         }
         planning.planStore.assign(id, to: suggestion.day)
         return nil

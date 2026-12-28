@@ -141,6 +141,8 @@ enum SettingsSearchIndex {
     // MARK: Pages
 
     private static let pages: [SettingsSearchEntry] = [
+        .init(page: .privacy, keywords: "Datenschutzerklärung, Einwilligung, Datenfreigabe, Privatsphäre"),
+        .init(page: .telemetry, keywords: "Telemetrie, Nutzungsstatistik, technische Fehlerdiagnose, Statistik, Widerruf, Einwilligung, Datenschutz, Analyse"),
         .init(page: .languages, keywords: "Diktat, Deutsch, Englisch, Sprache, Rezepte, Sprachchat"),
         .init(page: .ai, keywords: "ChatGPT, Anmelden, Modell, Denkaufwand, Planungsvorgaben, Assistent, künstliche Intelligenz"),
         .init(page: .aiVoice, keywords: "Stimme, Mikrofon, Vorlesen, Sprachpaket, Sprechen, Diktieren"),

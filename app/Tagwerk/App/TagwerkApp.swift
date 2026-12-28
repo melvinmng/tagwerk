@@ -3,6 +3,7 @@ import HealthBridge
 import SwiftData
 import SwiftUI
 import TagwerkCore
+import TagwerkTelemetry
 import UserNotifications
 import WidgetKit
 
@@ -65,6 +66,9 @@ struct TagwerkApp: App {
             RootView()
                 .environment(environment)
                 .modifier(UITestAppearance())
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase != .inactive { AppTelemetry.client.setActive(phase == .active) }
+                }
                 .task {
                     UITestMode.trace("start task entered")
                     // A focus session that survived the app being closed or killed; first, before the slow network calls.
@@ -145,6 +149,7 @@ struct TagwerkApp: App {
                             await environment.capture.syncPending()
                         }
                     case .background:
+                        PlanningDiagnostics.shared.endSession()
                         // Flush pending debounced edits before locking, taking a snapshot, or starting backup.
                         environment.notes.flushPendingEdits()
                         // Everything protected is closed again, before anything else runs.

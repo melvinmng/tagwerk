@@ -3,6 +3,7 @@ import Foundation
 /// Pages pushed onto the navigation stack of the "Einstellungen" tab. Every page of the settings has a case, so that something other
 /// than a tap on its row can open it: the settings search, the global search and the UI test mode (`UITestScreen`) set the path.
 enum SettingsDestination: String, Hashable, CaseIterable {
+    case privacy, telemetry
     case languages
     case ai
     case aiVoice = "ai.voice"
@@ -33,6 +34,7 @@ enum SettingsDestination: String, Hashable, CaseIterable {
     /// The page that holds the row of this page; `nil` for a page that is a row of the settings list itself.
     var parent: SettingsDestination? {
         switch self {
+        case .telemetry: .privacy
         case .aiVoice, .aiPrivacy: .ai
         case .bibleStudy, .habits: .routines
         default: nil
@@ -47,6 +49,8 @@ enum SettingsDestination: String, Hashable, CaseIterable {
     /// The title of the page, as in its navigation bar.
     var title: LocalizedStringResource {
         switch self {
+        case .privacy: "Datenschutz"
+        case .telemetry: "Tagwerk verbessern"
         case .languages: "Sprachen"
         case .ai: "KI"
         case .aiVoice: "Spracheingabe und Vorlesen"

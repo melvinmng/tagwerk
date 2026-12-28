@@ -11080,6 +11080,16 @@
         }
       }
     },
+    "Beides ist freiwillig. Alle Funktionen bleiben verfügbar. Du kannst jede Freigabe unter Einstellungen › Datenschutz › Tagwerk verbessern jederzeit widerrufen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both options are voluntary. All features remain available. Withdraw either permission at any time under Settings › Privacy › Improve Tagwerk."
+          }
+        }
+      }
+    },
     "Beides legt auf Wunsch eine Notiz im Ordner „Rezepte“ an.": {
       "localizations": {
         "en": {
@@ -13391,6 +13401,16 @@
         }
       }
     },
+    "Datenschutz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        }
+      }
+    },
     "Datenschutz, Daten, ChatGPT, Privatsphäre": {
       "localizations": {
         "en": {
@@ -13407,6 +13427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Privacy Policy"
+          }
+        }
+      }
+    },
+    "Datenschutzerklärung, Einwilligung, Datenfreigabe, Privatsphäre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy policy, Consent, Data sharing, Privacy"
           }
         }
       }
@@ -15372,6 +15402,16 @@
         }
       }
     },
+    "Die Kennung wechselt im Hintergrund, beim Neustart, nach 15 Minuten Pause, spätestens nach einer Stunde, nach 120 Ereignissen und bei Änderungen der Freigaben. Keine Namen, Gerätekennungen, Inhalte oder Daten aus Gesundheit, Religion und Finanzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ID changes on backgrounding, restart, after 15 minutes of inactivity, at most an hour or 120 events, and when permissions change. No names, device IDs, content or events from health, religion or finance."
+          }
+        }
+      }
+    },
     "Die Knöpfe im Tab erfassen sofort. Getränke mit Kalorien trägst du unter „Essen“ ein.": {
       "localizations": {
         "en": {
@@ -16016,6 +16056,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The suggestions were revised."
+          }
+        }
+      }
+    },
+    "Die Warteschlange verfällt nach spätestens 7 Tagen. Ist die App inaktiv, entfernt sie abgelaufene Einträge beim nächsten Start vor dem Versand. Auf dem Server bleiben Ereignisse höchstens 30 Tage, Tageswerte bis zu 90 Tage und Monatswerte bis zu 24 Monate.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued data expires within 7 days. If the app is inactive, it removes expired entries the next time it runs, before sending. The server keeps events for up to 30 days, daily totals for up to 90 days and monthly totals for up to 24 months."
           }
         }
       }
@@ -17640,6 +17690,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A value that is switched off stays as it is in your goals."
+          }
+        }
+      }
+    },
+    "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen. In kleinen Testgruppen können einzelne Handlungen erkennbar sein. Deshalb bleiben Auswertungen dort gesperrt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdrawal clears pending data and stops further uploads. We cannot reliably identify your past submissions. Individual actions may be recognisable in small test groups, so reports stay disabled for those groups."
           }
         }
       }
@@ -21199,6 +21259,16 @@
         }
       }
     },
+    "Freigabe nicht gespeichert. Bitte versuche es später erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permission could not be saved. Please try again later."
+          }
+        }
+      }
+    },
     "Freigaben": {
       "localizations": {
         "en": {
@@ -22137,6 +22207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For a shared mail, Tagwerk sends the subject, the sender’s name and the text (at most 12,000 characters) to ChatGPT only if you agreed in the setting “Summarize mails with ChatGPT” and tap “Summarize with ChatGPT”. Attachments, addresses, recipients and the link to the mail are never sent. The inbox for shared content exists only on this iPhone and is not part of the data backup."
+          }
+        }
+      }
+    },
+    "Für einen Lauf werden Zeitpunkt, Modell, Dauer und Zähler nur hier angezeigt. Die Prüfung endet beim Wechsel in den Hintergrund. Ältere Einträge kannst du mit „Leeren“ löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time, model, duration and counts for one run are shown only here. Inspection ends when the app goes into the background. Use Clear to remove older entries."
           }
         }
       }
@@ -24931,6 +25011,16 @@
         }
       }
     },
+    "Hier siehst du je Freigabe die letzte bestätigte Sendung für bis zu 15 Minuten. Beim Wechsel in den Hintergrund wird die Anzeige geleert. Apples Absturzdiagnose und TestFlight sind separat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can see the latest acknowledged submission for each permission for up to 15 minutes. Backgrounding the app clears this view. Apple crash diagnostics and TestFlight are separate."
+          }
+        }
+      }
+    },
     "Hier steht, was Tagwerk in Health schreiben darf. „Nicht erlaubt“ ändert nur die Health-App, unter Profil › Apps › Tagwerk; solange es fehlt, bleibt der Eintrag in Tagwerk und wird nicht nach Health übertragen. Ob das Lesen erlaubt ist, zeigt iOS nicht an.": {
       "localizations": {
         "en": {
@@ -26119,6 +26209,16 @@
         }
       }
     },
+    "In der Warteschlange: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued: %lld"
+          }
+        }
+      }
+    },
     "In der Woche vor dem Geburtstag steht die Person oben in ihrem Abschnitt. Gespeichert werden nur Monat und Tag.": {
       "localizations": {
         "en": {
@@ -26175,6 +26275,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The assistant cannot create a note in this folder."
+          }
+        }
+      }
+    },
+    "In dieser Version sind Erfassung und Versand ausgeschaltet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collection and delivery are turned off in this version."
           }
         }
       }
@@ -29927,6 +30037,16 @@
         }
       }
     },
+    "Letzte Sendung anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show last submission"
+          }
+        }
+      }
+    },
     "Letzte Sicherung": {
       "extractionState": "stale",
       "localizations": {
@@ -30325,6 +30445,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Local weight entries"
+          }
+        }
+      }
+    },
+    "Lokale Prüfung abbrechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel local inspection"
           }
         }
       }
@@ -33890,6 +34020,16 @@
         }
       }
     },
+    "Noch keine bestätigte Sendung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No acknowledged submission yet."
+          }
+        }
+      }
+    },
     "Noch keine gespeicherten Rechnungen": {
       "localizations": {
         "en": {
@@ -34614,6 +34754,16 @@
         }
       }
     },
+    "Nur feste Fehlergruppen und grobe Laufzeiten, um Fehler ohne Absturz zu beheben. Keine Fehlermeldungen oder Protokolle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only predefined error groups and approximate durations to help fix nonfatal errors. No error messages or logs."
+          }
+        }
+      }
+    },
     "Nur für die Entwicklung: Der Mitschnitt schickt eine Testanfrage ohne persönliche Daten an OpenAI.": {
       "shouldTranslate": false
     },
@@ -34766,6 +34916,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use “Tomorrow” below or “Schedule” in a task’s menu."
+          }
+        }
+      }
+    },
+    "Nutzungsstatistik": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage statistics"
+          }
+        }
+      }
+    },
+    "Nächste KI-Planung lokal prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspect the next AI planning run locally"
           }
         }
       }
@@ -36654,6 +36824,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lock private folders"
+          }
+        }
+      }
+    },
+    "Pro Freigabe sendet Tagwerk einzelne Ereignisse an den eigenen Dienst von Melvin Manning. Dazu gehören Version, Build, eine zufällige Sitzungskennung, Reihenfolge und Abstände in 15-Sekunden-Schritten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For each permission, Tagwerk sends individual events to a service run by Melvin Manning. They include version, build, a random session ID, sequence and intervals in 15-second steps."
           }
         }
       }
@@ -41949,6 +42129,26 @@
     "Tagwerk spricht, spielt einen Ton und hört 6 s zu, zweimal. In Runde 1 nach dem Ton einen Satz sagen, in Runde 2 schweigen. Einmal ohne und einmal mit Kopfhörern probieren.": {
       "shouldTranslate": false
     },
+    "Tagwerk verbessern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Improve Tagwerk"
+          }
+        }
+      }
+    },
+    "Tagwerk verbessern (freiwillig)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Improve Tagwerk (optional)"
+          }
+        }
+      }
+    },
     "Tagwerk wandelt Sprache auf dem iPhone in Text um. Der Ton verlässt das Gerät nicht. An ChatGPT geht nur der Text, den du sendest.": {
       "localizations": {
         "en": {
@@ -42087,6 +42287,16 @@
         }
       }
     },
+    "Technische Fehlerdiagnose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Technical diagnostics"
+          }
+        }
+      }
+    },
     "Teil %lld · %@": {
       "localizations": {
         "de": {
@@ -42149,6 +42359,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Called on %@"
+          }
+        }
+      }
+    },
+    "Telemetrie, Nutzungsstatistik, technische Fehlerdiagnose, Statistik, Widerruf, Einwilligung, Datenschutz, Analyse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telemetry, Usage statistics, Technical diagnostics, Statistics, Withdraw, Consent, Privacy, Analytics"
           }
         }
       }
@@ -46281,6 +46501,16 @@
         }
       }
     },
+    "Welche Daten werden geteilt?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What data is shared?"
+          }
+        }
+      }
+    },
     "Welche Gewohnheit?": {
       "localizations": {
         "en": {
@@ -46681,6 +46911,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "How are my goals, projects and tasks going?"
+          }
+        }
+      }
+    },
+    "Wie oft Planung, Vorschläge, Aufgaben, Kalender und Synchronisierung gelingen oder abgebrochen werden und wie lange Vorgänge ungefähr dauern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How often planning, suggestions, tasks, calendar events and syncing succeed or are cancelled, and roughly how long operations take."
           }
         }
       }
@@ -53082,6 +53322,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parent issue"
+          }
+        }
+      }
+    },
+    "Übermittelte Daten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data sent"
           }
         }
       }

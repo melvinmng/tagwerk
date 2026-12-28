@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!telemetry/
+!telemetry/*.py
+!dashboard/
+!dashboard/package*.json
+!dashboard/index.html
+!dashboard/src/
+!dashboard/src/**
+!dashboard/tsconfig.json
+!dashboard/notices.mjs

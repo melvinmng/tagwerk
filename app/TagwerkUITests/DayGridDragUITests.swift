@@ -140,13 +140,14 @@ final class DayGridDragUITests: UITestCase {
         let target = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: windowFrame.midX, dy: hour.frame.midY))
         let before = entryLabels()
         target.withOffset(CGVector(dx: 0, dy: -45)).press(forDuration: 0.8, thenDragTo: target)
+        let cancel = waitForSystemEventEditor()
         for (identifier, time, time12) in [("start-date-picker-cell", "14:00", "2:00PM"), ("end-date-picker-cell", "15:00", "3:00PM")] {
             let timeButton = systemEventTimeButton(in: identifier)
             // EventKit uses the device clock format independently of the app language.
             let shown = timeButton.label.filter { !$0.isWhitespace }.uppercased()
             XCTAssertTrue(shown == time || shown == time12, "Expected \(time), got \(shown)")
         }
-        app.buttons["cancel-button"].tap()
+        cancel.tap()
         waitUntilScreenIsStable()
         XCTAssertEqual(entryLabels(), before)
     }

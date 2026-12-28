@@ -1,0 +1,72 @@
+name: Private telemetry tests
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "services/telemetry/**"
+      - "!services/telemetry/**.md"
+      - "app/Packages/TagwerkTelemetry/**"
+      - ".github/workflows/telemetry.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/telemetry/**"
+      - "!services/telemetry/**.md"
+      - "app/Packages/TagwerkTelemetry/**"
+      - ".github/workflows/telemetry.yml"
+
+permissions:
+  contents: read
+
+# Same-repository changes already run on push. A fork needs the isolated pull request runner.
+jobs:
+  stack:
+    name: ARM64 Compose stack
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify the private stack with disposable secrets on the target architecture
+        working-directory: services/telemetry
+        run: |
+          test "$(uname -m)" = aarch64
+          python3 smoke.py
+
+  integration:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: services/telemetry
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Check the dashboard and its data formatting
+        working-directory: services/telemetry/dashboard
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm test
+          npm run build
+      - name: Verify the wire contract, database, privacy boundaries and responsive report
+        env:
+          CHROME_CHANNEL: chrome
+        run: |
+          postgres_bin=$(pg_config --bindir)
+          export PATH="$postgres_bin:$PATH"
+          python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r requirements-dev.txt
+          ruff format --check telemetry tests smoke.py
+          ruff check telemetry tests smoke.py
+          python -m pytest -q --tb=short
