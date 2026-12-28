@@ -28,10 +28,24 @@ final class TaskLoadStore {
         record(for: id).flatMap(Self.value)
     }
 
+    /// Flexible tasks and fixed blocks share the ratings of the same request.
+    func stored(for ids: Set<TaskID>) -> [TaskID: StoredTaskLoad] {
+        guard let first = ids.first else { return [:] }
+        if ids.count == 1 { return stored(for: first).map { [first: $0] } ?? [:] }
+        let keys = ids.map(\.key)
+        let descriptor = FetchDescriptor<TaskLoadRecord>(predicate: #Predicate { keys.contains($0.taskKey) })
+        guard let records = try? context.fetch(descriptor) else { return all().filter { ids.contains($0.key) } }
+        return ratings(in: records)
+    }
+
     /// Every stored rating by task.
     func all() -> [TaskID: StoredTaskLoad] {
+        ratings(in: allRecords())
+    }
+
+    private func ratings(in records: [TaskLoadRecord]) -> [TaskID: StoredTaskLoad] {
         var result: [TaskID: StoredTaskLoad] = [:]
-        for record in allRecords() {
+        for record in records {
             if let id = TaskID(key: record.taskKey), let value = Self.value(of: record) { result[id] = value }
         }
         return result

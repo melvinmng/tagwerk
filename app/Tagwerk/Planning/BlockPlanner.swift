@@ -93,8 +93,22 @@ final class BlockPlanner {
     func blocksByTask(after date: Date) -> [TaskID: [CalendarEvent]] {
         guard let calendarID = settings.planCalendarID else { return [:] }
         let events = store.events(in: DateInterval(start: date, duration: Self.lookahead), calendarIDs: [calendarID])
-        return Dictionary(grouping: events.compactMap { event in event.url.flatMap(TaskLinkURL.parse).map { ($0, event) } },
-                          by: \.0).mapValues { $0.map(\.1) }
+        return groupedBlocks(events)
+    }
+
+    /// Session history and the evening check have overlapping horizons in the plan calendar only.
+    func blocksForReload(since start: Date, now: Date) -> (sessions: [TaskID: [CalendarEvent]], future: [TaskID: [CalendarEvent]]) {
+        guard let id = settings.planCalendarID, store.calendarAccessState == .fullAccess else { return ([:], [:]) }
+        let history = DateInterval(start: start, duration: Self.lookahead)
+        let future = DateInterval(start: now, duration: Self.lookahead)
+        let window = store.eventWindow(in: history.union(future), calendarIDs: [id])
+        return (groupedBlocks(window.events(in: history, calendarIDs: [id]) ?? []),
+                groupedBlocks(window.events(in: future, calendarIDs: [id]) ?? []))
+    }
+
+    private func groupedBlocks(_ events: [CalendarEvent]) -> [TaskID: [CalendarEvent]] {
+        Dictionary(grouping: events.compactMap { event in event.url.flatMap(TaskLinkURL.parse).map { ($0, event) } },
+                   by: \.0).mapValues { $0.map(\.1) }
     }
 
     func moveBlock(_ block: CalendarEvent, to start: Date) throws {

@@ -22,34 +22,45 @@ extension PlanningModel {
     /// Loads `neighbourPlans` for the shown scope and anchor. Day scope: the plans carry the stored AI suggestions and
     /// come with the state of the page (`neighbourExtras`), so a preview and the page after it show the same cards.
     /// Week scope: no suggestions. The result is dropped when the scope or the anchor changed in the meantime.
-    func loadNeighbours() async {
-        let scope = self.scope, anchor = self.anchor
+    func loadNeighbours(using shared: PageRead? = nil) async {
+        let scope = self.scope, anchor = self.anchor, access = pageAccess
         let ranges = Self.neighbourRanges(scope: scope, anchor: anchor, weekStart: range.lowerBound, calendar: calendar)
+        guard !ranges.isEmpty else {
+            neighbourPlans = [:]
+            neighbourExtras = [:]
+            return
+        }
+        let read: PageRead
+        if let shared { read = shared } else { read = await neighbourRead() }
+        guard read.anchor == anchor, read.scope == scope, read.access == access else { return }
         var plans: [PlanDay: DayPlan] = [:]
         var extras: [PlanDay: DayPageExtras] = [:]
         for range in ranges {
+            guard !Task.isCancelled, self.scope == scope, self.anchor == anchor, pageAccess == access else { return }
             if scope == .day {
-                if let page = await dayPage(range.lowerBound) {
+                if let page = await dayPage(range.lowerBound, using: read) {
                     plans[range.lowerBound] = page.plan
                     extras[range.lowerBound] = page.extras
                 }
                 // The next day's work starts in a later turn, so a gesture in between is not held up.
                 await Task.yield()
             } else {
-                for plan in await dayPlans(in: range) { plans[plan.day] = plan }
+                let state = await dayPlansAndState(in: range, pageRead: read)
+                for plan in state.plans { plans[plan.day] = plan }
             }
         }
-        guard !Task.isCancelled, self.scope == scope, self.anchor == anchor else { return }
+        guard !Task.isCancelled, self.scope == scope, self.anchor == anchor, pageAccess == access else { return }
+        previewAccess = access
         neighbourPlans = plans
         neighbourExtras = extras
     }
 
     /// Starts the loads that follow a reload: the neighbour plans and missing travel times (an earlier run
     /// of either that is still going is cancelled). Neither delays `days`.
-    func scheduleBackgroundLoads() {
+    func scheduleBackgroundLoads(using read: PageRead) {
         guard runsBackgroundLoads else { return }
         neighbourLoad?.cancel()
-        neighbourLoad = Task { [weak self] in await self?.loadNeighbours() }
+        neighbourLoad = Task { [weak self] in await self?.loadNeighbours(using: read) }
         travelTimeRefresh?.cancel()
         travelTimeRefresh = Task { [weak self] in _ = await self?.refreshTravelTimes() }
     }

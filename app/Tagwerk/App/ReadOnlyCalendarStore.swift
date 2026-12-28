@@ -8,6 +8,7 @@ import TagwerkCore
 @MainActor
 final class ReadOnlyCalendarStore: CalendarStore {
     private let store: CalendarStore
+    var calendarAccessState: AccessState { store.calendarAccessState }
     private let calendarTitle: String
 
     init(wrapping store: CalendarStore, calendarTitle: String) {

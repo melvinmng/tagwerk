@@ -13,6 +13,7 @@ struct EventAlarmDefaultsTests {
     /// A calendar that keeps the alarms of each series as the calendar would: exactly as stored, shared by all occurrences.
     @MainActor
     final class AlarmStore: CalendarStore {
+        let calendarAccessState: AccessState = .fullAccess
         struct Write: Equatable {
             var eventID: String
             var alarms: [StoredAlarm]
@@ -456,6 +457,7 @@ struct EventAlarmDefaultsTests {
         // The calendar knows the event but cannot read its alarms: a store without alarm support answers `nil`.
         @MainActor
         final class NoAlarmStore: CalendarStore {
+            let calendarAccessState: AccessState = .fullAccess
             var events: [CalendarEvent] = []
             func events(in interval: DateInterval, calendarIDs: Set<String>?) -> [CalendarEvent] { events }
             func event(id: String) -> CalendarEvent? { events.first { $0.id == id } }
