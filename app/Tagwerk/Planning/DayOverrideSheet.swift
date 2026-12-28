@@ -9,19 +9,18 @@ struct DayOverrideSheet: View {
     let onSave: (DayOverride?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var isOff: Bool
-    @State private var start: Date
-    @State private var end: Date
+    @State private(set) var start: Date
+    @State private(set) var end: Date
 
     init(day: PlanDay, calendar: Calendar, current: WorkHours?, onSave: @escaping (DayOverride?) -> Void) {
         self.day = day
         self.calendar = calendar
         self.current = current
         self.onSave = onSave
-        let base = day.startDate(in: calendar)
         let hours = current ?? WorkHours(startMinutes: 540, endMinutes: 1080)
         _isOff = State(initialValue: current == nil)
-        _start = State(initialValue: base.addingTimeInterval(TimeInterval(hours.startMinutes * 60)))
-        _end = State(initialValue: base.addingTimeInterval(TimeInterval(hours.endMinutes * 60)))
+        _start = State(initialValue: day.date(wallMinutes: hours.startMinutes, calendar: calendar))
+        _end = State(initialValue: day.date(wallMinutes: hours.endMinutes, calendar: calendar))
     }
 
     var body: some View {
@@ -32,13 +31,15 @@ struct DayOverrideSheet: View {
                         .foregroundStyle(Color.accentColor)
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .accessibilityHidden(true)
-                    WrappingTextLabel(text: day.startDate(in: calendar).formatted(date: .complete, time: .omitted), style: .headline)
+                    WrappingTextLabel(text: day.startDate(in: calendar).formatted(
+                        Date.FormatStyle(date: .complete, time: .omitted, calendar: calendar, timeZone: calendar.timeZone)
+                    ), style: .headline)
                 }
                 WrappingToggle("Freier Tag", isOn: $isOff)
                 if !isOff {
                     DayTimePickerRow(title: "Beginn", date: $start)
                     DayTimePickerRow(title: "Ende", date: $end)
-                    let duration = minutes(end) - minutes(start)
+                    let duration = editedHours.minutes
                     if duration > 0 {
                         AdaptiveValueRow {
                             WrappingTextLabel(text: String(localized: "Dauer"))
@@ -59,20 +60,25 @@ struct DayOverrideSheet: View {
                 }
             }
             .environment(\.calendar, calendar)
+            .environment(\.timeZone, calendar.timeZone)
             .navigationTitle("Arbeitszeit an diesem Tag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
-                        onSave(isOff ? .off : .hours(WorkHours(startMinutes: minutes(start), endMinutes: minutes(end))))
+                        onSave(isOff ? .off : .hours(editedHours))
                         dismiss()
                     }
-                    .disabled(!isOff && minutes(end) <= minutes(start))
+                    .disabled(!isOff && editedHours.minutes == 0)
                 }
             }
         }
         .formSheetPresentation(requiresFullHeight: true)
+    }
+
+    var editedHours: WorkHours {
+        WorkHours(startMinutes: minutes(start), endMinutes: minutes(end))
     }
 
     private func minutes(_ date: Date) -> Int {
