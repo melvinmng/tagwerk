@@ -137,7 +137,7 @@ struct CaptureView: View {
                 Section {
                     quickEntry
                 } footer: {
-                    if !data.hasEntries, data.figures.totals.foreign == nil, latestWeight(on: data.day) == nil {
+                    if !data.hasEntries, data.figures.totals.foreign == nil {
                         Text(data.day == model.today ? "Noch keine Einträge" : "An diesem Tag ist nichts erfasst.")
                             .foregroundStyle(.secondaryText)
                     }
@@ -148,15 +148,17 @@ struct CaptureView: View {
                 }
                 if data.hasEntries {
                     Section {
-                        AdaptiveValueRow {
-                            Text("Einträge").font(.headline)
-                        } value: {
-                            Button {
-                                withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
-                            } label: { Label("Alle anzeigen", systemImage: "arrow.down") }
-                            .buttonStyle(.borderless)
-                            .frame(minHeight: 44)
-                            .accessibilityLabel("Tagesprotokoll")
+                        if data.hasLogEntries {
+                            AdaptiveValueRow {
+                                Text("Einträge").font(.headline)
+                            } value: {
+                                Button {
+                                    withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
+                                } label: { Label("Alle anzeigen", systemImage: "arrow.down") }
+                                .buttonStyle(.borderless)
+                                .frame(minHeight: 44)
+                                .accessibilityLabel("Tagesprotokoll")
+                            }
                         }
                         recentEntry(data)
                     }
@@ -187,7 +189,7 @@ struct CaptureView: View {
                     .foregroundStyle(.primary)
                     .accessibilityIdentifier(AccessibilityID.Trend.entry)
                 }
-                if data.hasEntries {
+                if data.hasLogEntries {
                     Text("Tagesprotokoll").font(.headline).accessibilityAddTraits(.isHeader)
                         .listRowBackground(Color.clear).id("capture.entries")
                 }
@@ -286,16 +288,9 @@ struct CaptureView: View {
 
     // MARK: Sections
 
-    /// Compare entry times on the displayed day, excluding imports that have no editor.
-    private func latestWeight(on day: PlanDay) -> WeightMeasurement? {
-        let start = day.startDate(in: model.calendar)
-        let end = day.adding(days: 1, calendar: model.calendar).startDate(in: model.calendar)
-        return model.weights.ownMeasurements(in: DateInterval(start: start, end: end)).last
-    }
-
     @ViewBuilder
     private func recentEntry(_ data: CaptureDay) -> some View {
-        if let (date, title, editor) = latestEntry(data, weight: latestWeight(on: data.day)) {
+        if let (date, title, editor) = latestEntry(data) {
             Button { sheet = editor } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -314,7 +309,8 @@ struct CaptureView: View {
         }
     }
 
-    private func latestEntry(_ data: CaptureDay, weight: WeightMeasurement?) -> (Date, String, CaptureSheet)? {
+    /// Compare entry times on the displayed day, excluding imports that have no editor.
+    private func latestEntry(_ data: CaptureDay) -> (Date, String, CaptureSheet)? {
         var entries: [(Date, String, CaptureSheet)] = []
         if let meal = data.meals.max(by: { $0.date < $1.date }) {
             entries.append((meal.date, meal.title, .meal(meal)))
@@ -325,8 +321,8 @@ struct CaptureView: View {
         if let workout = data.workouts.filter({ $0.isOwn }).max(by: { $0.start < $1.start }) {
             entries.append((workout.start, workout.activity.displayName, .workout(workout)))
         }
-        if let weight, let own = model.weights.weight(weight.id) {
-            entries.append((own.date, WeightFormat.kilograms(own.kilograms), .weight(own)))
+        if let weight = data.latestWeight {
+            entries.append((weight.date, WeightFormat.kilograms(weight.kilograms), .weight(weight)))
         }
         return entries.max { $0.0 < $1.0 }
     }

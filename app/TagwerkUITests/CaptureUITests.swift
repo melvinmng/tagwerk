@@ -210,23 +210,17 @@ final class CaptureUITests: UITestCase {
     func testQuickEntryWeightOnPreviousDay_savesOnDisplayedDay() {
         tab("Erfassen")
         onScreen(label: "Vorheriger Tag").tap()
-        let buttons = app.buttons.matching(identifier: AccessibilityID.Capture.quickWeight)
-        var button: XCUIElement?
-        eventually("The quick button for the weight is not on screen") {
-            button = buttons.allElementsBoundByIndex.first { $0.isHittable }
-            return button != nil
-        }
-        button?.tap()
+        _ = onScreen(label: "Gestern")
+        onScreen(label: "Gewicht").tap()
         XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
         app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
-        let recent = app.buttons.matching(NSPredicate(format: "label == %@ AND value CONTAINS %@", "Letzten Eintrag bearbeiten", "kg"))
-        eventually("The weight is not shown on the previous day") {
-            recent.allElementsBoundByIndex.contains { $0.isHittable }
-        }
+        waitUntilGone(app.navigationBars["Gewicht"])
+        _ = onScreen(label: "Gestern")
+        let recent = captureButton("Letzten Eintrag bearbeiten")
+        XCTAssertTrue((recent.value as? String)?.contains("kg") == true)
+        XCTAssertFalse(app.buttons["Tagesprotokoll"].firstMatch.exists)
         tapButton("Rückgängig")
-        eventually("The weight remained after undoing") {
-            !recent.allElementsBoundByIndex.contains { $0.isHittable }
-        }
+        waitUntilGone(recent)
     }
 
     func testNutrientCardKeepsAmountsAndDisclosureAccessible() throws {

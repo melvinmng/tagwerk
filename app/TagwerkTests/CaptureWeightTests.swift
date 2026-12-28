@@ -50,9 +50,9 @@ struct CaptureWeightTests {
     @Test func dailyWeightAcrossDaylightSaving_isSavedAndMirroredOnDisplayedDay() async throws {
         var berlin = Calendar(identifier: .gregorian)
         berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let clock = self.clock
         clock.now = try #require(berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 9, minute: 30)))
         let health = FakeHealthStore()
-        let clock = self.clock
         let mirror = HealthMirror(store: store, health: health, now: { clock.now })
         let model = CaptureModel(store: store, mirror: mirror, health: health, settings: settings, calendar: berlin,
                                  now: { clock.now }, waitsForHealth: true)
@@ -65,10 +65,16 @@ struct CaptureWeightTests {
         let entry = WeightValue(id: UUID(), date: start, kilograms: 82.1)
         await model.saveWeight(entry, isNew: true)
         #expect(store.weight(entry.id)?.date == start)
+        #expect(model.current.latestWeight == entry)
+        #expect(model.current.hasEntries && !model.current.hasLogEntries)
+        #expect(model.page(for: model.today).latestWeight == nil)
         #expect(health.weights.first?.date == start)
         #expect(model.undo?.action == .remove(entry.id))
+        model.show(model.today)
+        #expect(model.page(for: yesterday).latestWeight == entry)
         await model.undoLast()
         #expect(store.weight(entry.id) == nil && health.weights.isEmpty)
+        #expect(!model.page(for: yesterday).hasEntries)
     }
 
     @Test func saveWeight_storesIt_offersUndo_andAsksTheBodyGroupOnce() async {
