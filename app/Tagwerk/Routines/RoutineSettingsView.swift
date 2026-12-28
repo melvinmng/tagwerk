@@ -71,7 +71,6 @@ struct RoutineSettingsView: View {
                     }
                 }
                 Button { isAdding = true } label: { FormActionLabel("Punkt hinzufügen", systemImage: "plus.circle") }
-                    .disabled(items.count >= RoutineSchedule.maximumItems)
             } header: {
                 Text("Abend-Checkliste").foregroundStyle(.secondaryText)
             } footer: {
@@ -177,8 +176,10 @@ struct RoutineSettingsView: View {
             ChecklistItemSheet(store: store, bedtimeMinutes: settings.bedtimeMinutes, item: item, isNew: false)
         }
         .sheet(isPresented: $isAdding) {
+            let offset = reminding.count < RoutineSchedule.maximumReminders ? 30 : nil
+            let order = min(items.last?.order ?? -1, Int.max - 1) + 1
             ChecklistItemSheet(store: store, bedtimeMinutes: settings.bedtimeMinutes,
-                               item: ChecklistItem(title: "", order: items.count, offsetMinutes: 30), isNew: true)
+                               item: ChecklistItem(title: "", order: order, offsetMinutes: offset), isNew: true)
         }
         .task {
             await environment.ai.refreshAccount()

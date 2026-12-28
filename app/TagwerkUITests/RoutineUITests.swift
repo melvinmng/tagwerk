@@ -7,6 +7,7 @@ final class RoutineUITests: UITestCase {
         // The planner and demo entries use the calendar date. A weekday override only affects which cards are offered.
         if name.contains("WeeklyPlanningOnSunday") { return ["-TagwerkUITestNow", "2026-12-27T09:30"] }
         if name.contains("WeeklyPlanningHasOneForwardAction") { return ["-TagwerkUITestNow", "2026-12-24T09:30"] }
+        if name.contains("LongEveningChecklist") { return Self.morningClockArguments + ["-TagwerkUITestSparseLog"] }
         return Self.morningClockArguments
     }
 
@@ -28,6 +29,32 @@ final class RoutineUITests: UITestCase {
         captureButton("Tagesabschluss").tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open")
         waitFor("Bible Study starten")
+    }
+
+    func testLongEveningChecklistCanAddAndCheckLaterItems() {
+        tab("Einstellungen")
+        openSettingsRow("Routinen", fromTop: false)
+        // The sparse fixture starts with five checklist items, four with reminders.
+        let add = app.buttons["Punkt hinzufügen"].firstMatch
+        let editor = app.navigationBars["Neuer Punkt"]
+        for number in 6...10 {
+            scrollTo(add)
+            XCTAssertTrue(add.isEnabled, "Item \(number) should be addable")
+            add.tap()
+            XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+            typeIn("Name", text: "Check \(number)")
+            tapButton("Fertig")
+            waitUntilGone(editor)
+        }
+
+        tab("Erfassen")
+        captureButton("Tagesabschluss").tap()
+        XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
+        let tenth = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Check 10")).firstMatch
+        scrollTo(tenth)
+        XCTAssertEqual(tenth.value as? String, "offen")
+        tenth.tap()
+        eventually("Item 10 should be checked") { tenth.value as? String == "erledigt" }
     }
 
     /// RO3: journal and Bible Study sit in one section "Zeit mit Gott" in the evening wrap-up.
