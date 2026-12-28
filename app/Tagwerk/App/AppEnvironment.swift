@@ -1081,10 +1081,13 @@ final class AppEnvironment {
     /// The friends of the app search: the name and the name of the circle, in alphabetical order. Only the search sheet reads them;
     /// the assistant builds its own sources (`AppTools+Search`) and gets no friends.
     static func searchFriendsSource(store: FriendsStore) -> @MainActor () -> [FriendSearchItem] {
-        {
-            store.friends()
-                .sorted { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
-                .map { FriendSearchItem(id: $0.id, name: $0.displayName, detail: FriendText.circleName($0.circle)) }
+        let cache = RevisionCache<Int, [FriendSearchItem]>(context: store.context)
+        return {
+            cache.value(for: store.revision) {
+                store.friends()
+                    .sorted { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
+                    .map { FriendSearchItem(id: $0.id, name: $0.displayName, detail: FriendText.circleName($0.circle)) }
+            }
         }
     }
 
@@ -1366,8 +1369,12 @@ final class AppEnvironment {
 
     /// After a restore replaced the data: everything that keeps a copy in memory reads again.
     func reloadAfterRestore() async {
+        // Invalidate derived data before any of the asynchronous reloads can yield to a view.
+        friendsStore.noteExternalChange()
+        financeStore.noteExternalChange()
         if jira.restoreSelection() { projectProgress.clearJira() }
         notes.save()
+        activeSearch?.protectionChanged()
         habits.refreshLocal()
         await taskList.reload()
         await planning.reload()
@@ -1376,8 +1383,6 @@ final class AppEnvironment {
         // The restore wrote routine days, the evening checklist, focus marks and reminder lists straight into the store.
         routineStore.noteExternalChange()
         reminderOverrides.noteExternalChange()
-        friendsStore.noteExternalChange()
-        financeStore.noteExternalChange()
         waitingStore.noteExternalChange()
         routines.refreshFocus()
         // Local notifications were planned from the replaced data.

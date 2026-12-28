@@ -8,16 +8,46 @@ import TagwerkCore
 @MainActor
 @Observable
 final class FinanceModel {
+    struct OverviewKey: Equatable {
+        let revision: Int
+        let today: PlanDay
+        let enabled: Bool
+        let protected: Bool
+        let unlocked: Bool
+    }
+
+    struct ForecastKey: Equatable {
+        let overview: OverviewKey
+        let variable: Int
+        let margin: Int
+        let buffer: Int
+    }
+
+    @ObservationIgnored private let accountsCache: RevisionCache<OverviewKey, [AccountLine]>
+    @ObservationIgnored let forecastCache: RevisionCache<ForecastKey, FinanceForecastSnapshot?>
     @ObservationIgnored let store: FinanceStore
     @ObservationIgnored let lock: FinanceLock
     @ObservationIgnored let settings: AppSettings
     @ObservationIgnored let calendar: Calendar
 
     init(store: FinanceStore, lock: FinanceLock, settings: AppSettings, calendar: Calendar = .tagwerk) {
+        self.accountsCache = RevisionCache(context: store.context)
+        self.forecastCache = RevisionCache(context: store.context)
         self.store = store
         self.lock = lock
         self.settings = settings
         self.calendar = calendar
+        lock.onSessionChange = { [weak self] in self?.discardOverview() }
+    }
+
+    var overviewKey: OverviewKey {
+        OverviewKey(revision: store.revision, today: store.today, enabled: settings.financeEnabled,
+                    protected: lock.isActive, unlocked: lock.isUnlocked)
+    }
+
+    private func discardOverview() {
+        accountsCache.invalidate()
+        forecastCache.invalidate()
     }
 
     // MARK: Switch
@@ -49,6 +79,7 @@ final class FinanceModel {
     /// Switches the module off; the data stay and are still part of an encrypted backup.
     func disable() {
         settings.financeEnabled = false
+        discardOverview()
     }
 
     /// The question "Sicherung verschlüsseln?" comes once, and only while the backup is not encrypted.
@@ -73,16 +104,22 @@ final class FinanceModel {
     // MARK: Entry row
 
     /// At least one account that is not archived.
-    var hasAccounts: Bool { !store.accounts().isEmpty }
+    var hasAccounts: Bool { !accountLines.isEmpty }
 
     /// The day of the oldest of the latest balances of the accounts that are not archived (assumption A3); `nil` without a balance.
     var balancesDay: PlanDay? {
-        store.accounts().compactMap { store.latestBalance(of: $0.id) }.compactMap { NoteDayKey.day($0.dayKey) }.min()
+        accountLines.compactMap(\.balanceDay).min()
     }
 
     /// The second line of the row in "Aufgaben": "Gesperrt", "Konten anlegen" or "Stände vom 10. Dez.", never an amount.
     var entrySubtitle: String {
-        FinanceText.entrySubtitle(isConcealed: lock.isConcealed, hasAccounts: hasAccounts, balancesDay: balancesDay, calendar: calendar)
+        if lock.isConcealed {
+            discardOverview()
+            return FinanceText.entrySubtitle(isConcealed: true, hasAccounts: false, balancesDay: nil, calendar: calendar)
+        }
+        let lines = accountLines
+        return FinanceText.entrySubtitle(isConcealed: false, hasAccounts: !lines.isEmpty,
+                                         balancesDay: lines.compactMap(\.balanceDay).min(), calendar: calendar)
     }
 
     // MARK: Accounts and net worth
@@ -105,10 +142,15 @@ final class FinanceModel {
 
     /// The accounts that are not archived, with their latest balances, in the order of the list.
     var accountLines: [AccountLine] {
-        store.accounts().map { account in
-            let latest = store.latestBalance(of: account.id)
-            return AccountLine(id: account.id, name: account.name, kind: account.kind, countsAsLiquid: account.countsAsLiquid,
-                               balanceCents: latest?.amountCents, balanceDay: latest.flatMap { NoteDayKey.day($0.dayKey) })
+        accountsCache.value(for: overviewKey, cacheable: !lock.isConcealed) {
+            let accounts = store.accounts()
+            guard !accounts.isEmpty else { return [] }
+            let balances = store.latestBalances()
+            return accounts.map { account in
+                let latest = balances[account.id]
+                return AccountLine(id: account.id, name: account.name, kind: account.kind, countsAsLiquid: account.countsAsLiquid,
+                                   balanceCents: latest?.amountCents, balanceDay: latest.flatMap { NoteDayKey.day($0.dayKey) })
+            }
         }
     }
 
