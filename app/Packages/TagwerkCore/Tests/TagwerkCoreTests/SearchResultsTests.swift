@@ -27,6 +27,28 @@ import Testing
         #expect(try hits("Title") == [.notes])
     }
 
+    @Test func warmContactAndShoppingMatchesFollowEditsAndRespectSearchableFields() throws {
+        let id = UUID()
+        var index = SearchIndex()
+        var input = SearchInput(shopping: [ShoppingSearchItem(id: "a", name: "Rice", quantity: "Two bags")],
+                                friends: [FriendSearchItem(id: id, name: "Mira", detail: "Private")])
+        func hits(_ text: String) throws -> [SearchSectionKind] {
+            let query = try #require(SearchQuery(text))
+            return SearchResults.make(query: query, filter: .all, includeCompleted: false, input: input,
+                                      now: now, calendar: calendar, index: &index).sections.map(\.kind)
+        }
+        #expect(try hits("Mira") == [.friends])
+        #expect(try hits("bags") == [.shopping])
+        #expect(try hits("Private").isEmpty)
+        input.friends = [FriendSearchItem(id: id, name: "Ada")]
+        input.shopping = [ShoppingSearchItem(id: "a", name: "Rice", quantity: nil)]
+        #expect(try hits("Mira").isEmpty)
+        #expect(try hits("bags").isEmpty)
+        #expect(try hits("Ada") == [.friends])
+        input.shopping = []
+        #expect(try hits("Rice").isEmpty)
+    }
+
     private func event(_ title: String, id: String? = nil, start: Date, recurring: Bool = false) -> CalendarEvent {
         var event = CalendarEvent(id: id ?? title, externalID: nil, calendarID: "cal", title: title, start: start,
                                   end: start.addingTimeInterval(3600), isAllDay: false, url: nil, isBusy: true, version: "1")

@@ -244,6 +244,8 @@ public struct SearchIndex: Sendable {
     fileprivate var tasks = Documents<TaskItem>()
     fileprivate var completed = Documents<CompletedTask>()
     fileprivate var notes = Documents<NoteSearchItem>()
+    fileprivate var friends = Documents<FriendSearchItem>()
+    fileprivate var shopping = Documents<ShoppingSearchItem>()
 
     public init() {}
 }
@@ -351,11 +353,15 @@ public struct SearchResults: Sendable {
             }
             rowsByKind[.notes] = notes.map { .note($0.note, $0.match) }
             // Only the name is searched, never a note or an entry of the history.
-            rowsByKind[.friends] = input.friends.compactMap { friend in
-                query.match(SearchDocument(friendName: friend.name)).map { .friend(friend, $0) }
+            let names = index.friends.documents(for: input.friends) { SearchDocument(friendName: $0.name) }
+            for (friend, document) in zip(input.friends, names) {
+                guard !Task.isCancelled else { return .empty }
+                if let match = query.match(document) { rowsByKind[.friends, default: []].append(.friend(friend, match)) }
             }
-            rowsByKind[.shopping] = input.shopping.compactMap { item in
-                query.match(SearchDocument(shoppingName: item.name, quantity: item.quantity)).map { .shopping(item, $0) }
+            let products = index.shopping.documents(for: input.shopping) { SearchDocument(shoppingName: $0.name, quantity: $0.quantity) }
+            for (item, document) in zip(input.shopping, products) {
+                guard !Task.isCancelled else { return .empty }
+                if let match = query.match(document) { rowsByKind[.shopping, default: []].append(.shopping(item, match)) }
             }
         }
 
