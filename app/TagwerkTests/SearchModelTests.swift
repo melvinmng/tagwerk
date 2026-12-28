@@ -110,29 +110,40 @@ struct SearchModelTests {
         }
     }
 
+    @Test func settingsHitsComeFromTheSourceWithTheTypedText() async {
+        probe.settingsHits = [SettingsSearchItem(id: "capture.kilocalories", title: "Kalorien (Grundziel)", pathText: "Erfassen")]
+        let model = probe.model()
+        defer { model.close() }
+        model.text = "kalorien"
+        await model.settle()
+        #expect(model.results.sections.map(\.kind) == [.settings])
+        #expect(probe.settingsTexts.last == "kalorien")
+        #expect(titles(model.results) == ["Kalorien (Grundziel)"])
+    }
+
     private func rankedSettings(_ count: Int) -> [SettingsSearchItem] {
         (1...count).reversed().map { SettingsSearchItem(id: "s\($0)", title: "Setting \($0)", pathText: "") }
     }
 
-    @Test func allEightSettingsHitsAreVisibleInSourceOrder() throws {
+    @Test func allEightSettingsHitsAreVisibleInSourceOrder() async throws {
         let hits = rankedSettings(8)
         probe.settingsHits = hits
         let model = probe.model()
         defer { model.close() }
         model.text = "kalorien"
-        #expect(model.results.sections.map(\.kind) == [.settings])
-        #expect(probe.settingsTexts.last == "kalorien")
-        let section = try #require(model.results.sections.first)
+        await model.settle()
+        let section = try #require(model.results.sections.first { $0.kind == .settings })
         #expect(model.visibleRows(in: section).map(\.id) == hits.map { "setting-\($0.id)" })
         #expect(model.hiddenCount(in: section) == 0)
     }
 
-    @Test func settingsUseTheSharedPagingAndNotifyTheView() throws {
+    @Test func settingsUseTheSharedPagingAndNotifyTheView() async throws {
         let hits = rankedSettings(53)
         probe.settingsHits = hits
         let model = probe.model()
         defer { model.close() }
         model.text = "kalorien"
+        await model.settle()
         let section = try #require(model.results.sections.first { $0.kind == .settings })
         let ids = hits.map { "setting-\($0.id)" }
 
@@ -151,6 +162,7 @@ struct SearchModelTests {
         #expect(model.hiddenCount(in: section) == 0)
 
         model.text = "kalorien grundziel"
+        await model.settle()
         let nextSection = try #require(model.results.sections.first { $0.kind == .settings })
         #expect(model.visibleRows(in: nextSection).map(\.id) == Array(ids.prefix(25)))
     }
