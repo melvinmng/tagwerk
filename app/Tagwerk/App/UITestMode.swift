@@ -283,7 +283,8 @@ enum UITestMode {
 /// Applies the text size and color scheme of the UI test mode; changes nothing without those launch arguments.
 struct UITestAppearance: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
-        let sized = content.transformEnvironment(\.dynamicTypeSize) { size in
+        let narrow = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestNarrow")
+        let sized = content.frame(width: narrow ? 320 : nil).transformEnvironment(\.dynamicTypeSize) { size in
             if let forced = UITestMode.dynamicTypeSize { size = forced }
         }
         // A nil preference on a cover would clear the screen's own scheme, e.g. the night background of an alarm.
