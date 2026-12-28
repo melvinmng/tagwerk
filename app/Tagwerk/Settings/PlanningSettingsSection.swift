@@ -80,21 +80,41 @@ struct PlanningSettingsSection: View {
 /// The page "Arbeitszeit": working hours of every weekday.
 struct WorkScheduleSettingsView: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.locale) private var locale
+    @State private var pendingCopy: WeekSchedule.HoursCopy?
 
     /// Calendar weekday numbers (1 = Sunday) with their names, in the order of the app calendar (Monday first).
-    private static var weekdays: [(Int, String)] {
+    private var weekdays: [(Int, String)] {
         let calendar = Calendar.tagwerk
-        let names = DateText.fullWeekdaySymbols(calendar: calendar)
+        let names = DateText.fullWeekdaySymbols(calendar: calendar, locale: locale)
         return names.enumerated().map { index, name in ((calendar.firstWeekday - 1 + index) % 7 + 1, name) }
     }
 
     var body: some View {
+        let schedule = environment.settings.weekSchedule
         Form {
-            ForEach(Self.weekdays, id: \.0) { weekday, name in
-                WeekdayHoursRow(name: name, hours: hoursBinding(weekday))
+            ForEach(weekdays, id: \.0) { weekday, name in
+                let copy = schedule.hoursCopy(from: weekday)
+                WeekdayHoursRow(name: name, hours: hoursBinding(weekday), canCopy: copy != nil) {
+                    pendingCopy = copy
+                }
             }
         }
         .navigationTitle("Arbeitszeit")
+        .alert("Arbeitszeit kopieren?", isPresented: Binding(
+            get: { pendingCopy != nil },
+            set: { if !$0 { pendingCopy = nil } }
+        ), presenting: pendingCopy) { copy in
+            Button("Kopieren") { applyCopy(copy) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { copy in
+            let source = weekdays.first { $0.0 == copy.sourceWeekday }?.1 ?? ""
+            let targets = weekdays.filter { copy.destinationWeekdays.contains($0.0) }.map(\.1)
+                .formatted(.list(type: .and).locale(locale))
+            let start = DateText.time(minutes: copy.hours.startMinutes, calendar: .tagwerk, locale: locale)
+            let end = DateText.time(minutes: copy.hours.endMinutes, calendar: .tagwerk, locale: locale)
+            Text("Die Arbeitszeit von \(source) beginnt um \(start) und endet um \(end). Sie ersetzt die Zeiten für \(targets).")
+        }
     }
 
     private func hoursBinding(_ weekday: Int) -> Binding<WorkHours?> {
@@ -103,32 +123,72 @@ struct WorkScheduleSettingsView: View {
             set: { value in
                 var schedule = environment.settings.weekSchedule
                 schedule.hoursByWeekday[weekday] = value
-                environment.settings.weekSchedule = schedule
-                Task { await environment.planning.reload() }
+                save(schedule)
             }
         )
+    }
+
+    private func applyCopy(_ copy: WeekSchedule.HoursCopy) {
+        var schedule = environment.settings.weekSchedule
+        guard schedule.applyHoursCopy(copy) else { return }
+        save(schedule)
+    }
+
+    private func save(_ schedule: WeekSchedule) {
+        environment.settings.weekSchedule = schedule
+        Task { await environment.planning.reload() }
     }
 }
 
 /// One weekday: working or free, with start and end.
 private struct WeekdayHoursRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let name: String
     @Binding var hours: WorkHours?
+    let canCopy: Bool
+    let onCopy: () -> Void
 
     var body: some View {
         VStack(alignment: .leading) {
-            Toggle(name, isOn: Binding(
+            Toggle(isOn: Binding(
                 get: { hours != nil },
                 set: { hours = $0 ? WorkHours(startMinutes: 540, endMinutes: 1080) : nil }
-            ))
+            )) {
+                Text(verbatim: name).fixedSize(horizontal: false, vertical: true)
+            }
             if let current = hours {
-                HStack {
-                    DatePicker("Beginn", selection: time(current.startMinutes) { hours?.startMinutes = $0 }, displayedComponents: .hourAndMinute)
-                    Image(systemName: "arrow.forward").font(.footnote.weight(.medium))
-                        .foregroundStyle(.secondaryText).accessibilityHidden(true)
-                    DatePicker("Ende", selection: time(current.endMinutes) { hours?.endMinutes = $0 }, displayedComponents: .hourAndMinute)
+                let start = DatePicker("Beginn", selection: time(current.startMinutes) { hours?.startMinutes = $0 },
+                                       displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+                    .accessibilityLabel("Beginn")
+                let end = DatePicker("Ende", selection: time(current.endMinutes) { hours?.endMinutes = $0 },
+                                     displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+                    .accessibilityLabel("Ende")
+                if typeSize >= .xxLarge {
+                    VStack(alignment: .leading) {
+                        Text("Beginn").accessibilityHidden(true)
+                        start
+                        Text("Ende").accessibilityHidden(true)
+                        end
+                    }
+                } else {
+                    HStack {
+                        start
+                        Image(systemName: "arrow.forward").font(.footnote.weight(.medium))
+                            .foregroundStyle(.secondaryText).accessibilityHidden(true)
+                        end
+                    }
                 }
-                .labelsHidden()
+                Button(action: onCopy) {
+                    Text("Arbeitszeit von \(name) kopieren")
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(!canCopy)
             }
         }
     }

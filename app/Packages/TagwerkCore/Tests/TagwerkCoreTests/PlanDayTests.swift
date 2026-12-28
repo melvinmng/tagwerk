@@ -75,6 +75,64 @@ struct WorkScheduleTests {
         let data = try JSONEncoder().encode(WeekSchedule.standard)
         #expect(try JSONDecoder().decode(WeekSchedule.self, from: data) == .standard)
     }
+
+    @Test func hoursCopy_updatesOnlyOtherActiveWeekdaysAndKeepsDateOverrides() throws {
+        let source = WorkHours(startMinutes: 495, endMinutes: 1045)
+        let other = WorkHours(startMinutes: 540, endMinutes: 1080)
+        let original = WeekSchedule(hoursByWeekday: [2: source, 4: other, 6: other, 7: other])
+        var schedule = original
+        let copy = try #require(schedule.hoursCopy(from: 2))
+        #expect(copy.hours == source)
+        #expect(copy.destinationWeekdays == [4, 6, 7])
+        #expect(schedule == original)
+
+        let applied = schedule.applyHoursCopy(copy)
+        #expect(applied)
+        #expect(schedule.hoursByWeekday == [2: source, 4: source, 6: source, 7: source])
+
+        let wednesday = PlanDay(year: 2026, month: 11, day: 18)
+        let friday = PlanDay(year: 2026, month: 11, day: 20)
+        let overrides: [PlanDay: DayOverride] = [wednesday: .off, friday: .hours(other)]
+        #expect(workHours(on: wednesday, schedule: schedule, overrides: overrides, calendar: calendar) == nil)
+        #expect(workHours(on: friday, schedule: schedule, overrides: overrides, calendar: calendar) == other)
+    }
+
+    @Test(arguments: [
+        WorkHours(startMinutes: 540, endMinutes: 540),
+        WorkHours(startMinutes: 1080, endMinutes: 540),
+        WorkHours(startMinutes: -1, endMinutes: 540),
+        WorkHours(startMinutes: 540, endMinutes: 1440)
+    ])
+    func hoursCopy_rejectsInvalidSourceHours(_ hours: WorkHours) {
+        var schedule = WeekSchedule.standard
+        schedule.hoursByWeekday[2] = hours
+        #expect(schedule.hoursCopy(from: 2) == nil)
+    }
+
+    @Test func hoursCopy_requiresAnActiveSourceAndDestination() {
+        let schedule = WeekSchedule(hoursByWeekday: [2: WorkHours(startMinutes: 0, endMinutes: 1439)])
+        #expect(schedule.hoursCopy(from: 1) == nil)
+        #expect(schedule.hoursCopy(from: 2) == nil)
+        #expect(WeekSchedule.standard.hoursCopy(from: 7) == nil)
+    }
+
+    @Test func hoursCopy_rejectsChangesToConfirmedSourceOrScope() throws {
+        let copy = try #require(WeekSchedule.standard.hoursCopy(from: 2))
+        let changedSource = WorkHours(startMinutes: 0, endMinutes: 1439)
+        var schedule = WeekSchedule.standard
+        schedule.hoursByWeekday[2] = changedSource
+        let withChangedSource = schedule
+        let appliedAfterSourceChange = schedule.applyHoursCopy(copy)
+        #expect(!appliedAfterSourceChange)
+        #expect(schedule == withChangedSource)
+
+        schedule = .standard
+        schedule.hoursByWeekday[7] = changedSource
+        let withChangedScope = schedule
+        let appliedAfterScopeChange = schedule.applyHoursCopy(copy)
+        #expect(!appliedAfterScopeChange)
+        #expect(schedule == withChangedScope)
+    }
 }
 
 struct CapacityTests {
