@@ -59,6 +59,20 @@ struct FocusStartSheetTests {
         #expect(preview.note == nil)
     }
 
+    @Test func previewRefreshesAtStartAndAtEachChangeOfRoundedMinutes() {
+        var block = block(minutes: 2)
+        block.end = block.end.addingTimeInterval(15)
+        let before = start.addingTimeInterval(-10)
+        let updates = FocusStartSheet.BlockDurationPreview.updates(for: block, from: before)
+        #expect(Array(updates.prefix(6)) == [before, start, start.addingTimeInterval(15),
+                                            start.addingTimeInterval(75), block.end])
+        let during = start.addingTimeInterval(20)
+        let remaining = FocusStartSheet.BlockDurationPreview.updates(for: block, from: during)
+        #expect(Array(remaining.prefix(4)) == [during, start.addingTimeInterval(75), block.end])
+        let ended = FocusStartSheet.BlockDurationPreview.updates(for: block, from: block.end)
+        #expect(Array(ended.prefix(2)) == [block.end])
+    }
+
     @Test func advancingTimeUpdatesDurationAndLimitNotes() {
         let block = block(minutes: 125)
         func preview(at now: Date) -> FocusStartSheet.BlockDurationPreview {

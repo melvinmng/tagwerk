@@ -122,7 +122,7 @@ struct FocusStartSheet: View {
                 }
             }
             if let block = request.block {
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                TimelineView(.explicit(BlockDurationPreview.updates(for: block, from: .now))) { _ in
                     durationOptions(blockPreview: BlockDurationPreview(block: block, now: environment.focus.now(), base: base))
                 }
             } else {
@@ -144,7 +144,7 @@ struct FocusStartSheet: View {
                 capsule(String(localized: "Andere …"), isSelected: selection == .other) { selection = .other }
                     .accessibilityIdentifier(AccessibilityID.Focus.customDuration)
             }
-            if let note = blockPreview?.note {
+            if selection == .blockEnd, let note = blockPreview?.note {
                 Text(note)
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
@@ -202,6 +202,16 @@ struct FocusStartSheet: View {
         let remainingMinutes: Int
         let timerMinutes: Int
         private let isBeforeBlock: Bool
+
+        /// The rounded duration changes at whole minutes counted back from the end, even for blocks with seconds.
+        static func updates(for block: CalendarEvent, from now: Date) -> some Sequence<Date> {
+            sequence(first: now) { date in
+                if date < block.start { return block.start }
+                guard date < block.end else { return nil }
+                let minutes = FocusStart.remainingMinutes(blockStart: block.start, blockEnd: block.end, now: date)
+                return block.end.addingTimeInterval(-TimeInterval(minutes - 1) * 60)
+            }
+        }
 
         init(block: CalendarEvent, now: Date, base: FocusTimerSettings) {
             let remainingMinutes = FocusStart.remainingMinutes(blockStart: block.start, blockEnd: block.end, now: now)
