@@ -583,6 +583,7 @@
   "Geschätzt": "Estimated",
   "Geschätzt von ChatGPT am %@ um %@.": "Estimated by ChatGPT on %1$@ at %2$@.",
   "Geschätzter Aufwand in Stunden": "Estimated effort in hours",
+  "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": "Invalid or excessively large effort estimate. The previous value is kept.",
   "Gestern": "Yesterday",
   "Getrennt anzeigen": "Show separately",
   "Getrennt lassen": "Keep separate",

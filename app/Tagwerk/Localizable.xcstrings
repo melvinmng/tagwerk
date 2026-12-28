@@ -43920,6 +43920,16 @@
         }
       }
     },
+    "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid or excessively large effort estimate. The previous value is kept."
+          }
+        }
+      }
+    },
     "Unklar": {
       "localizations": {
         "en": {
