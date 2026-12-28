@@ -11,6 +11,24 @@ struct FinanceRecurringPage: View {
         let id = UUID()
     }
 
+    struct CancellationDeadline: Identifiable {
+        let recordID: UUID
+        let title: String
+        let day: FinanceDay
+
+        var id: String { "financeRecurring.cancellationDeadline.\(recordID)" }
+
+        static func upcoming(for records: [FinanceRecurringRecord], today: FinanceDay) -> [Self] {
+            let deadlines: [Self] = records.compactMap { record in
+                guard let key = record.cancelByDayKey, let day = FinanceDay(key: key),
+                      (0...30).contains(today.days(to: day)) else { return nil }
+                return Self(recordID: record.id, title: record.title, day: day)
+            }
+            // Swift's stable sort preserves the recurring list order for equal deadlines.
+            return deadlines.sorted { $0.day < $1.day }
+        }
+    }
+
     var body: some View {
         ScrollViewReader { reader in
             recurringList
@@ -26,8 +44,23 @@ struct FinanceRecurringPage: View {
 
     private var recurringList: some View {
         let model = environment.finance
+        let groups = model.recurringGroups
+        let deadlines = CancellationDeadline.upcoming(for: groups.flatMap(\.records), today: model.forecastDay)
         return List {
-            ForEach(model.recurringGroups) { group in
+            if !deadlines.isEmpty {
+                Section {
+                    ForEach(deadlines) { deadline in
+                        cancellationDeadlineRow(deadline, calendar: model.calendar)
+                    }
+                } header: {
+                    Text("Kündigungsfristen in den nächsten 30 Tagen")
+                        .font(.headline)
+                        .foregroundStyle(Color.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+            ForEach(groups) { group in
                 Section {
                     if group.records.isEmpty {
                         Text("Keine Posten in dieser Gruppe").foregroundStyle(.secondaryText)
@@ -63,6 +96,27 @@ struct FinanceRecurringPage: View {
                 }
             }
         }
+    }
+
+    private func cancellationDeadlineRow(_ deadline: CancellationDeadline, calendar: Calendar) -> some View {
+        let date = FinanceText.fullDate(deadline.day, calendar: calendar)
+        let deadlineText = Text("Kündbar bis \(date)")
+        return Button {
+            sheet = Sheet(recordID: deadline.recordID)
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(verbatim: deadline.title)
+                deadlineText.font(.subheadline).foregroundStyle(.secondaryText)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: deadline.title))
+        .accessibilityValue(deadlineText)
+        .accessibilityIdentifier(deadline.id)
     }
 
     private func itemRow(_ record: FinanceRecurringRecord, model: FinanceModel) -> some View {

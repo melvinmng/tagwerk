@@ -140,6 +140,36 @@ final class FinanceForecastLargeTextUITests: FinanceForecastUITestCase {
         super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
     }
 
+    func testCancellationDeadlineOpensItsRecurringItemAtLargestTextSize() {
+        openForecastArea("recurring")
+        let deadline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@",
+                                                        "financeRecurring.cancellationDeadline.")).firstMatch
+        XCTAssertFalse(app.staticTexts["Kündigungsfristen in den nächsten 30 Tagen"].exists)
+        XCTAssertFalse(deadline.exists)
+
+        let salary = app.buttons["financeRecurring.item.Gehalt"]
+        scrollTo(salary)
+        salary.tap()
+        let title = app.textFields["financeRecurring.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        let cancellation = app.switches["Kündigungsfrist"]
+        scrollTo(cancellation, maxSwipes: 20)
+        flip(cancellation)
+        eventually("The cancellation deadline is disabled") { cancellation.value as? String == "1" }
+        app.buttons["financeRecurring.save"].tap()
+        waitUntilGone(title)
+
+        if !deadline.exists || !deadline.isHittable { dragPage(towardsTop: true) }
+        XCTAssertTrue(deadline.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(deadline.isHittable)
+        XCTAssertEqual(deadline.label, "Gehalt")
+        XCTAssertTrue((deadline.value as? String)?.hasPrefix("Kündbar bis ") == true)
+        XCTAssertGreaterThanOrEqual(deadline.frame.height, Self.minimumTapTarget)
+        deadline.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, "Gehalt")
+    }
+
     func testForecastAuditLargestTextAndDark() throws {
         openForecastArea("forecast")
         try AuditAllowlist.audit(app, screen: "AX5/dark Finanzen › Prognose", for: [.textClipped, .contrast])
