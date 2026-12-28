@@ -10,7 +10,7 @@ struct AdviceListPage: View {
 
     var body: some View {
         let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = model.deck.cards.filter { card in
+        let matches = search.isEmpty ? model.deck.cards : model.deck.cards.filter { card in
             card.matchesListSearch(search, partText: model.partText(card))
         }
         let numbers = Set(matches.map(\.part))
