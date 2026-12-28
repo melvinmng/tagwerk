@@ -31078,6 +31078,16 @@
         }
       }
     },
+    "Mehrzeilige Notizen und unklare Mengenangaben werden ausgelassen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiline notes and unclear quantities are left out."
+          }
+        }
+      }
+    },
     "Mein Fazit": {
       "localizations": {
         "en": {
@@ -35276,6 +35286,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leave open"
+          }
+        }
+      }
+    },
+    "Offene Artikel teilen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Open Items …"
           }
         }
       }

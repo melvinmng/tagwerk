@@ -166,7 +166,7 @@ public struct IngredientLine: Sendable, Hashable {
 }
 
 /// Reads the number at the start of an ingredient line: "250", "1,5", "1/2", "½", "1 1/2", "1½" and ranges "2-3".
-private struct QuantityScanner {
+struct QuantityScanner {
     private let characters: [Character]
     private var index = 0
 

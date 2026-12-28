@@ -1,6 +1,39 @@
 import XCTest
 
 final class ShoppingUITests: UITestCase {
+    func testSharePreviewShowsOnlyOpenItemsAndCancelsWithoutChanges() {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        field.tap()
+        field.typeText("Brot\n")
+        let bread = waitFor("Brot, nicht erledigt")
+        bread.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
+        waitUntilGone(bread)
+
+        // Add the uncategorized item first. The list still shows it last.
+        field.tap()
+        field.typeText("Sonderartikel\n")
+        waitFor("Sonderartikel, nicht erledigt")
+        field.tap()
+        field.typeText("2 l Milch\n")
+        waitFor("Milch, 2 l, nicht erledigt")
+        tapButton("Mehr")
+        let share = menuEntry("Offene Artikel teilen")
+        XCTAssertTrue(share.waitForExistence(timeout: Self.timeout))
+        share.tap()
+
+        let preview = app.staticTexts["shopping.sharePreview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(preview.label.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                       "Kühlregal • 2 l Milch Sonstiges • Sonderartikel")
+        // Stop at the native share button. Never choose a destination in a test.
+        XCTAssertTrue(onScreen(label: "Teilen").isEnabled)
+        tapButton("Abbrechen")
+        waitUntilGone(preview)
+        waitFor("Milch, 2 l, nicht erledigt")
+        waitFor("Sonderartikel, nicht erledigt")
+    }
+
     func testDeletingFromTheEditorOffersTheSameUndoAsTheList() throws {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
@@ -111,6 +144,7 @@ final class ShoppingUITests: UITestCase {
         XCTAssertEqual(removeCompleted.label, "Erledigte entfernen", "Without completed items the entry carries no number")
         // The list is empty, so "Liste leeren" is greyed out too.
         XCTAssertFalse(menuEntry("Liste leeren").isEnabled, "\"Liste leeren\" must be disabled on an empty list")
+        XCTAssertFalse(menuEntry("Offene Artikel teilen").isEnabled)
     }
 
     /// EK1b, EK2a: the entry names the number of completed items; the question uses the same word and the button "Entfernen".

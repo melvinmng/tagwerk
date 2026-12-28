@@ -57,6 +57,20 @@ struct ShoppingModelTests {
         #expect(model.sections.count == 2)
     }
 
+    @Test func shareTextRequiresCurrentAccessAndTheSameListEvenBeforeReload() async {
+        let original = store.records
+        await model.reload()
+        #expect(model.shareText?.text == "Obst & Gemüse\n• Bananen\n\nKühlregal\n• 1 Milch")
+        settings.shoppingLanguage = VoiceLanguage.english.rawValue
+        #expect(model.shareText?.text == "Fruit & Vegetables\n• Bananen\n\nDairy & Chilled\n• 1 Milch")
+        store.accessState = .denied
+        #expect(model.shareText == nil)
+        store.accessState = .fullAccess
+        settings.shoppingListID = "uni"
+        #expect(model.shareText == nil)
+        #expect(store.records == original)
+    }
+
     @Test func add_newItem_createsPlainReminderInShoppingList() async throws {
         let report = await model.add([ParsedItem(name: "Kaffee", quantity: "2 Packungen")])
         let record = try #require(store.records.values.first { $0.title == "Kaffee" })
