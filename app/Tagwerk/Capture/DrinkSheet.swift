@@ -15,7 +15,17 @@ struct DrinkSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    balanceSummary
+                    HStack(spacing: 12) {
+                        balanceSummary
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "drop.fill").font(.title2)
+                                .foregroundStyle(.tint).frame(width: 44, height: 44)
+                                .background(Color.blue.opacity(0.12), in: Circle()).accessibilityHidden(true)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    .listRowBackground(Color.blue.opacity(0.09))
                     ValueStepper("Andere Menge", value: $amount, in: 50...2000, step: 50, unit: "ml") { "\($0) ml" }
                     DatePicker("Zeit", selection: $time, displayedComponents: .hourAndMinute)
                     Button {
@@ -80,39 +90,29 @@ struct DrinkSheet: View {
         let balance = DrinkBalance(figures: model.figures, adding: amount)
         let current = IntakeFormat.liters(balance.currentMilliliters)
         let goal = IntakeFormat.liters(balance.goalMilliliters)
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Bisher \(current) von \(goal)")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
-                if let health = balance.countedHealthMilliliters {
-                    Text("Davon \(IntakeFormat.grouped(health)) ml aus Health")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                }
-                Text("\(IntakeFormat.liters(balance.projectedMilliliters)) danach")
-                    .font(.title2.bold())
-                Group {
-                    switch balance.goalStatus {
-                    case .remaining(let milliliters):
-                        Text("Noch \(IntakeFormat.grouped(milliliters)) ml bis zum Tagesziel")
-                    case .reached:
-                        Text("Trinkziel erreicht")
-                    case .exceeded:
-                        Text("Trinkziel übertroffen")
-                    }
-                }
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("Bisher \(current) von \(goal)")
                 .font(.subheadline).foregroundStyle(.secondaryText)
+            if let health = balance.countedHealthMilliliters {
+                Text("Davon \(IntakeFormat.grouped(health)) ml aus Health")
+                    .font(.footnote).foregroundStyle(.secondaryText)
             }
-            .monospacedDigit()
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !typeSize.isAccessibilitySize {
-                Image(systemName: "drop.fill").font(.title2)
-                    .foregroundStyle(.tint).frame(width: 44, height: 44)
-                    .background(Color.blue.opacity(0.12), in: Circle()).accessibilityHidden(true)
+            Text("\(IntakeFormat.liters(balance.projectedMilliliters)) danach")
+                .font(.title2.bold())
+            Group {
+                switch balance.goalStatus {
+                case .remaining(let milliliters):
+                    Text("Noch \(IntakeFormat.grouped(milliliters)) ml bis zum Tagesziel")
+                case .reached:
+                    Text("Trinkziel erreicht")
+                case .exceeded:
+                    Text("Trinkziel übertroffen")
+                }
             }
+            .font(.subheadline).foregroundStyle(.secondaryText)
         }
-        .padding(.vertical, 4)
-        .listRowBackground(Color.blue.opacity(0.09))
+        .monospacedDigit()
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(AccessibilityID.Capture.drinkBalance)
     }
