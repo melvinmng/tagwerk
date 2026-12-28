@@ -7,6 +7,38 @@ struct MarkdownTableTests {
 
     // MARK: Finding blocks
 
+    @Test func toolbarMatchesTheRendererForHeadersRowsAndNonTableLines() {
+        let fixtures = [
+            "Text davor\n\(Self.one)\n\n🧭 Text danach\n",
+            "Ein | Satz\n\nA | B\n:--- | ---:\nx \\| y | z\nText ohne Trennzeichen",
+            "> | A |\n> |---|\n> | 1 |\n\n- | B |\n  |---|\n  | 2 |",
+            "~~~\n\n\(Self.one)\n\n~~~\n\n\(Self.one)",
+            "Text\r\n\r\n| A |\r\n|---|\r\n| 3 |\r\n",
+            "Kein | Block\n\n| Text |.\n\n\(Self.one)\n\n\(Self.one)"
+        ]
+        for text in fixtures {
+            let blocks = MarkdownTable.blocks(in: text)
+            let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            for (index, line) in lines.enumerated() {
+                let expected = blocks.contains { $0.lines.contains(index + 1) }
+                for cursor in [line.startIndex, line.endIndex] {
+                    #expect(MarkdownTable.isTableLine(at: cursor, in: text) == expected, "Line \(index + 1) in \(text)")
+                }
+            }
+        }
+    }
+
+    @Test func toolbarSkipsOrdinaryParagraphsAndLimitsTableParsingToTheCurrentBlock() throws {
+        let other = String(repeating: Self.one + "\n\n", count: 100)
+        let text = other + "Nur ein | Satz\n\n| X |\n|---|\n| 🧭 |\n\n" + other
+        let plain = try #require(text.range(of: "Satz"))
+        #expect(MarkdownTable.tableContext(at: plain.lowerBound, in: text) == nil)
+        let row = try #require(text.range(of: "🧭"))
+        let context = try #require(MarkdownTable.tableContext(at: row.lowerBound, in: text))
+        #expect(context.source == "| X |\n|---|\n| 🧭 |")
+        #expect(context.line == 3)
+    }
+
     @Test func blocks_findsTwoTablesWithLineRanges() {
         let text = "Intro\n\n| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n\nZwischen\n\n| X |\n|---|\n| y |\n"
         let blocks = MarkdownTable.blocks(in: text)

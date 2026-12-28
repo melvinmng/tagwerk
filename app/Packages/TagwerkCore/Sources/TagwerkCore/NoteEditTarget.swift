@@ -3,6 +3,15 @@ import Foundation
 /// Where a tap on the rendered note should put the cursor. The rendered page links its text to the source line
 /// (`tagwerk-edit:<line>`); the editor opens at the end of that line. Pure rules, no UI.
 public enum NoteEditTarget {
+    /// The line around an editor selection. Both searches start at the cursor and stop at
+    /// the first line break. A caret just before a break still belongs to the preceding line.
+    public static func sourceLine(at cursor: String.Index, in text: String) -> Substring {
+        guard cursor <= text.endIndex, let cursor = cursor.samePosition(in: text) else { return text[..<text.startIndex] }
+        let start = text[..<cursor].lastIndex(where: \.isNewline).map { text.index(after: $0) } ?? text.startIndex
+        let end = text[cursor...].firstIndex(where: \.isNewline) ?? text.endIndex
+        return text[start..<end]
+    }
+
     public static let scheme = "tagwerk-edit"
     public static let endToken = "end"
 

@@ -39,6 +39,46 @@ public struct MarkdownTable: Sendable, Equatable {
 
     // MARK: Finding
 
+    /// The toolbar only needs to know whether the current line belongs to a table.
+    /// A separator can follow the header or precede a body row (even a row without pipes).
+    /// Let the same parser as the renderer check the local paragraph, without building
+    /// the cells of every table. The document-wide index is resolved when the user taps.
+    public static func isTableLine(at cursor: String.Index, in text: String) -> Bool {
+        guard let context = tableContext(at: cursor, in: text) else { return false }
+        let document = Document(parsing: String(context.source), options: [.disableSmartOpts])
+        return document.children.contains { child in
+            guard let table = child as? Markdown.Table, let range = table.range else { return false }
+            return range.upperBound.line >= context.line
+        }
+    }
+
+    static func tableContext(at cursor: String.Index, in text: String) -> (source: Substring, line: Int)? {
+        func possibleSeparator(_ line: Substring) -> Bool {
+            line.contains("|") && line.contains("-") && line.allSatisfy {
+                $0.isWhitespace || $0 == "|" || $0 == "-" || $0 == ":"
+            }
+        }
+        let current = NoteEditTarget.sourceLine(at: cursor, in: text)
+        guard !current.allSatisfy(\.isWhitespace) else { return nil }
+        var end = current.endIndex
+        if end < text.endIndex {
+            let next = NoteEditTarget.sourceLine(at: text.index(after: end), in: text)
+            if possibleSeparator(next) { end = next.endIndex }
+        }
+        var hasSeparator = end != current.endIndex || possibleSeparator(current)
+        var start = current.startIndex
+        var line = 1
+        while start > text.startIndex {
+            let previous = NoteEditTarget.sourceLine(at: text.index(before: start), in: text)
+            if previous.allSatisfy(\.isWhitespace) { break }
+            if !hasSeparator { hasSeparator = possibleSeparator(previous) }
+            line += 1
+            start = previous.startIndex
+        }
+        guard hasSeparator, !MarkdownText.insideFence(text[..<start]) else { return nil }
+        return (text[start..<end], line)
+    }
+
     /// The table blocks of a text in order, each with the range of lines it covers (1-based, inclusive). Tables inside
     /// fenced code, quotes and lists are skipped. The count and order match what `NoteHTMLRenderer` numbers.
     public static func blocks(in text: String) -> [(table: MarkdownTable, lines: ClosedRange<Int>)] {

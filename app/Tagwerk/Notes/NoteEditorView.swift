@@ -261,8 +261,8 @@ struct NoteEditorView: View {
         let onTask: (() -> Void)? = isBibleStudy ? { createTaskAtCursor() } : nil
         return NoteFormattingBar(onFormat: applyFormatting, onHideKeyboard: { isTextFocused = false },
                                  attachments: store.attachments != nil ? AnyView(insertMenu) : nil,
-                                 isInTable: tableIndexAtCursor != nil, onTable: openTableAtCursor,
-                                 onTask: onTask, canCreateTask: isBibleStudy && checkboxDraftAtCursor() != nil)
+                                 isInTable: isInTableAtCursor, onTable: openTableAtCursor,
+                                 onTask: onTask, canCreateTask: isBibleStudy && checkboxTaskTitleAtCursor != nil)
     }
 
     // MARK: Content
