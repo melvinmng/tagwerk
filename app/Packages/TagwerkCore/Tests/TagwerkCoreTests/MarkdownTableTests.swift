@@ -14,6 +14,9 @@ struct MarkdownTableTests {
             "> | A |\n> |---|\n> | 1 |\n\n- | B |\n  |---|\n  | 2 |",
             "~~~\n\n\(Self.one)\n\n~~~\n\n\(Self.one)",
             "Text\r\n\r\n| A |\r\n|---|\r\n| 3 |\r\n",
+            "| A |\n|---|\n\u{00A0}\n| B |",
+            "| A |\n:---:\n| B |",
+            "Title\n---\n\nText",
             "Kein | Block\n\n| Text |.\n\n\(Self.one)\n\n\(Self.one)"
         ]
         for text in fixtures { checkToolbar(in: text) }
@@ -21,7 +24,7 @@ struct MarkdownTableTests {
 
     private func checkToolbar(in text: String) {
         let blocks = MarkdownTable.blocks(in: text)
-        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let lines = text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }
         for (index, line) in lines.enumerated() {
             let expected = blocks.contains { $0.lines.contains(index + 1) }
             for cursor in [line.startIndex, line.endIndex] {
@@ -73,6 +76,17 @@ struct MarkdownTableTests {
             #expect(!html.contains("href=\"tagwerk-table:1\""))
             checkToolbar(in: mixed)
         }
+    }
+
+    @Test func toolbarAndEditActionCountMarkdownLinesAfterPastedUnicode() throws {
+        let text = "<!-- One\u{2028}Two -->\n\n| A\u{2029}B |\n|---|\n| 3 |"
+        let cell = try #require(text.range(of: "3"))
+        let line = NoteEditTarget.line(atOffset: text.distance(from: text.startIndex, to: cell.lowerBound), in: text)
+        #expect(line == 5)
+        #expect(MarkdownTable.blocks(in: text).map(\.lines) == [3...5])
+        #expect(MarkdownTable.tableContext(at: cell.lowerBound, in: text)?.line == line)
+        #expect(MarkdownTable.blockIndex(containingLine: line, in: text) == 0)
+        checkToolbar(in: text)
     }
 
     @Test func toolbarAgreesWithIndentedCodeFencesAndAdjacentParagraphs() {

@@ -222,6 +222,9 @@ struct MarkdownTextTests {
         #expect(details.title == "Äpfel 🍎")
         #expect(details.checked && !details.marked)
         #expect(MarkdownText.checkboxDetails(at: 2, in: text)?.marked == true)
+        let pasted = "Notiz\u{2028}- [ ] Aufgabe"
+        #expect(MarkdownText.taskTitle(at: pasted.endIndex, in: pasted) == "Aufgabe")
+        #expect(MarkdownText.checkboxIndex(atLine: 2, in: pasted) == 0)
     }
 
     @Test func checkboxTitle_stripsBoxAndMarker() {

@@ -184,7 +184,7 @@ public enum MarkdownText {
 
     /// The toolbar needs only the current line. Resolve its document-wide checkbox number on tap.
     public static func taskTitle(at cursor: String.Index, in markdown: String) -> String? {
-        let source = NoteEditTarget.sourceLine(at: cursor, in: markdown)
+        let source = NoteEditTarget.sourceLine(at: cursor, in: markdown, whereSeparator: \.isNewline)
         let line = String(source)
         guard matches(checkbox, line), !hasTaskMarker(line), !insideFence(markdown[..<source.startIndex]) else { return nil }
         let title = checkboxTitle(in: line)

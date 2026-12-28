@@ -26,7 +26,8 @@ extension NoteEditorView {
 
     func openTableAtCursor() {
         guard mode == .edit, case .selection(let range)? = selection?.indices else { return }
-        let line = text[..<range.lowerBound].lazy.filter(\.isNewline).count + 1
+        let offset = text.distance(from: text.startIndex, to: range.lowerBound)
+        let line = NoteEditTarget.line(atOffset: offset, in: text)
         let blocks = MarkdownTable.blocks(in: text)
         guard let index = blocks.firstIndex(where: { $0.lines.contains(line) }) else { return }
         openTable(at: index, in: blocks)

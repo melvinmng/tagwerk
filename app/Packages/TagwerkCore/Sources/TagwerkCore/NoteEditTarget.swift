@@ -5,10 +5,11 @@ import Foundation
 public enum NoteEditTarget {
     /// The line around an editor selection. Both searches start at the cursor and stop at
     /// the first line break. A caret just before a break still belongs to the preceding line.
-    public static func sourceLine(at cursor: String.Index, in text: String) -> Substring {
+    static func sourceLine(at cursor: String.Index, in text: String,
+                           whereSeparator isBreak: (Character) -> Bool = NoteEditTarget.isLineBreak) -> Substring {
         guard cursor <= text.endIndex, let cursor = cursor.samePosition(in: text) else { return text[..<text.startIndex] }
-        let start = text[..<cursor].lastIndex(where: \.isNewline).map { text.index(after: $0) } ?? text.startIndex
-        let end = text[cursor...].firstIndex(where: \.isNewline) ?? text.endIndex
+        let start = text[..<cursor].lastIndex(where: isBreak).map { text.index(after: $0) } ?? text.startIndex
+        let end = text[cursor...].firstIndex(where: isBreak) ?? text.endIndex
         return text[start..<end]
     }
 
@@ -68,7 +69,8 @@ public enum NoteEditTarget {
         return min(start + 1, lines.count)
     }
 
-    private static func isLineBreak(_ character: Character) -> Bool {
+    /// The Markdown parser counts CR, LF and CRLF only. Unicode separators are cell content.
+    static func isLineBreak(_ character: Character) -> Bool {
         character == "\n" || character == "\r" || character == "\r\n"
     }
 

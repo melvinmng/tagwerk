@@ -53,13 +53,17 @@ public struct MarkdownTable: Sendable, Equatable {
     }
 
     static func tableContext(at cursor: String.Index, in text: String) -> (source: Substring, line: Int)? {
+        func isBlank(_ line: Substring) -> Bool {
+            line.allSatisfy { $0 == " " || $0 == "\t" }
+        }
         func possibleSeparator(_ line: Substring) -> Bool {
-            line.contains("|") && line.contains("-") && line.allSatisfy {
+            // A single aligned column can omit both outer pipes.
+            line.contains("-") && (line.contains("|") || line.contains(":")) && line.allSatisfy {
                 $0.isWhitespace || $0 == "|" || $0 == "-" || $0 == ":"
             }
         }
         let current = NoteEditTarget.sourceLine(at: cursor, in: text)
-        guard !current.allSatisfy(\.isWhitespace) else { return nil }
+        guard !isBlank(current) else { return nil }
         var end = current.endIndex
         if end < text.endIndex {
             let next = NoteEditTarget.sourceLine(at: text.index(after: end), in: text)
@@ -70,7 +74,7 @@ public struct MarkdownTable: Sendable, Equatable {
         var line = 1
         while start > text.startIndex {
             let previous = NoteEditTarget.sourceLine(at: text.index(before: start), in: text)
-            if previous.allSatisfy(\.isWhitespace) { break }
+            if isBlank(previous) { break }
             if !hasSeparator { hasSeparator = possibleSeparator(previous) }
             line += 1
             start = previous.startIndex
@@ -82,7 +86,7 @@ public struct MarkdownTable: Sendable, Equatable {
         let prefix = text[..<start]
         if !prefix.isEmpty && (text[start].isWhitespace || prefix.contains("<")
             || prefix.contains("```") || prefix.contains("~~~")) {
-            return (text[..<end], line + prefix.lazy.filter(\.isNewline).count)
+            return (text[..<end], line + prefix.lazy.filter(NoteEditTarget.isLineBreak).count)
         }
         return (text[start..<end], line)
     }
@@ -304,8 +308,7 @@ private struct LineSpan {
         var index = text.startIndex
         while index < text.endIndex {
             let next = text.index(after: index)
-            let character = text[index]
-            if character == "\n" || character == "\r" || character == "\r\n" {
+            if NoteEditTarget.isLineBreak(text[index]) {
                 result.append(LineSpan(content: start..<index, terminator: index..<next))
                 start = next
             }
