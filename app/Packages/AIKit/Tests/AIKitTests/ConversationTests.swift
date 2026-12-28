@@ -103,6 +103,50 @@ struct ConversationTests {
         #expect(responder.instructions == ["Kontext: Planen"])
     }
 
+    @Test func previewCoalescesBurstsAndStopCannotPublishATrailingPrefix() async {
+        let tick = Gate(), nextTick = Gate(), stopped = Gate(), timerEnded = Gate()
+        var previews: [String] = []
+        var waits: [Duration] = []
+        let answer = StreamingAnswer(sleep: { duration in
+            waits.append(duration)
+            if waits.count == 1 {
+                await tick.wait()
+            } else {
+                nextTick.open()
+                await stopped.wait()
+                timerEnded.open()
+            }
+        }, publish: { previews.append($0) })
+        answer.append("")
+        answer.append("## ")
+        for _ in 0..<400 { answer.append("ü") }
+        #expect(previews == ["## "])
+        tick.open()
+        await nextTick.wait()
+        let prefix = "## " + String(repeating: "ü", count: 400)
+        #expect(previews == ["## ", prefix])
+        answer.append("\n**End**")
+        answer.stop()
+        stopped.open()
+        await timerEnded.wait()
+        #expect(answer.text == prefix + "\n**End**")
+        #expect(previews.count == 2)
+        #expect(waits == [.milliseconds(60), .milliseconds(60)])
+    }
+
+    @Test func rapidMarkdownDeltasCommitTheCompleteAnswerAndNeverLeakIntoTheNextRound() async {
+        let parts = (0..<400).map { "- **Row \($0)** 👋🏽\n" } + ["\nEnd"]
+        responder.enqueue(.events(parts.map { .textDelta($0) } + [.completed(usage: nil)]))
+        responder.enqueue(.events([.textDelta("Next"), .completed(usage: nil)]))
+        let conversation = makeConversation()
+        await conversation.send("First")
+        #expect(conversation.streamingText.isEmpty)
+        #expect(conversation.history == [.user("First"), .assistant(parts.joined())])
+        await conversation.send("Second")
+        #expect(conversation.history == [.user("First"), .assistant(parts.joined()), .user("Second"), .assistant("Next")])
+        #expect(conversation.streamingText.isEmpty && conversation.state == .idle)
+    }
+
     @Test func readTool_runsWithoutConfirmation_andContinues() async {
         responder.enqueue(.events([call("c1", "list_tasks"), .completed(usage: nil)]))
         responder.enqueue(.events([.textDelta("Du hast 2 Aufgaben."), .completed(usage: nil)]))

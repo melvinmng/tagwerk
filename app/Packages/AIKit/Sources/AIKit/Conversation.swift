@@ -108,7 +108,7 @@ public final class Conversation {
     public private(set) var history: [InputItem]
     public private(set) var pendingActions: [ToolCall] = []
     public private(set) var state: State = .idle
-    /// Text of the answer being streamed right now.
+    /// Latest display preview. The full answer is committed directly to history.
     public private(set) var streamingText = ""
     /// True once older messages are no longer sent to the model.
     public private(set) var truncatedNotice = false
@@ -364,22 +364,27 @@ public final class Conversation {
         state = .streaming
         streamingText = ""
         var calls: [ToolCall] = []
+        let answer = StreamingAnswer { [weak self] in self?.streamingText = $0 }
         do {
+            defer { answer.stop() }
             let model = try await model()
             let input = Self.truncated(try tools.requestInput(history))
             truncatedNotice = truncatedNotice || input.count < history.count
             let stream = responder.respond(model: model, instructions: instructions(), input: input,
                                            tools: tools.definitions, jsonSchema: nil)
             for try await event in stream {
+                try Task.checkCancellation()
                 switch event {
                 case .textDelta(let delta):
-                    streamingText += delta
+                    answer.append(delta)
                 case .functionCall(let id, let name, let arguments):
                     calls.append(ToolCall(id: id, name: name, arguments: Data(arguments.utf8)))
                 case .completed:
                     break
                 }
             }
+            // A cancelled AsyncThrowingStream can also finish without throwing.
+            try Task.checkCancellation()
         } catch is CancellationError {
             streamingText = ""
             state = .idle
@@ -395,7 +400,7 @@ public final class Conversation {
             return
         }
 
-        if !streamingText.isEmpty { history.append(.assistant(streamingText)) }
+        if !answer.text.isEmpty { history.append(.assistant(answer.text)) }
         streamingText = ""
         for call in calls {
             history.append(.functionCall(callID: call.id, name: call.name, arguments: String(decoding: call.arguments, as: UTF8.self)))
