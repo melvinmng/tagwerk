@@ -83,6 +83,34 @@ struct NotificationPlanFollowUpTests {
         #expect(plan([item], rules: rules(hold: hold)).map(\.fireDate) == [instant(2026, 11, 20, 12, 0, in: calendar)])
     }
 
+    @Test func overnightQuietHoursExpireOnlyTheFollowUpEvenWhenPlannedInAdvance() {
+        var defaults = ReminderDefaults()
+        defaults.set([.at(daysBefore: 0, hour: 23, minute: 0)], for: .localTask, isAllDay: true)
+        let quiet = QuietHours(startMinutes: 22 * 60, endMinutes: 7 * 60)
+        let config = rules(defaults: defaults, quiet: quiet)
+        let item = followUp(on: day(17))
+        let task = dueTask("Review", on: 17)
+        for clock in [instant(2026, 11, 17, 21, 0, in: calendar), instant(2026, 11, 18, 6, 0, in: calendar)] {
+            let result = plan([item], tasks: [task], rules: config, at: clock)
+            #expect(result.map(\.id) == [PlannedNotification.identifier(for: task.id)])
+            #expect(result.map(\.fireDate) == [instant(2026, 11, 18, 7, 0, in: calendar)])
+        }
+    }
+
+    @Test func focusCannotReviveYesterdaysFollowUp() {
+        var defaults = ReminderDefaults()
+        defaults.set([.at(daysBefore: 0, hour: 23, minute: 0)], for: .localTask, isAllDay: true)
+        let from = instant(2026, 11, 17, 22, 0, in: calendar)
+        let until = instant(2026, 11, 18, 2, 0, in: calendar)
+        let clock = instant(2026, 11, 18, 1, 59, in: calendar)
+        let held = rules(defaults: defaults, hold: FocusHold(from: from, until: until))
+        var ended = rules(defaults: defaults)
+        ended.focusCatchUp = FocusCatchUp(from: from, at: until)
+        for config in [held, ended] {
+            #expect(plan([followUp(on: day(17))], rules: config, at: clock).isEmpty)
+        }
+    }
+
     @Test func followUp_identifierIsBudgetedAndCarriesTheSourcePrefix() {
         let item = followUp(source: .reminders, on: day(20))
         let id = PlannedNotification.identifier(forFollowUpOf: item.taskID)
