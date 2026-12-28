@@ -266,7 +266,8 @@ final class WaitingListUITests: WaitingUITestCase {
     func testCancellingOrConfirmingCurrentFollowUpDateLeavesTaskUnchanged() {
         openTasks()
         let title = "Vertrag zurückschicken"
-        let task = scrollClearOfTabBar(row(title))
+        let task = row(title)
+        _ = scrollClearOfTabBar(task)
         let originalLabel = task.label
         let sheet = app.navigationBars["Nachfassen am"].firstMatch
         for action in ["Abbrechen", "Übernehmen"] {
