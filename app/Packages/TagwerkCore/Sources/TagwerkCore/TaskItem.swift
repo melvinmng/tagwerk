@@ -88,6 +88,8 @@ public struct BoardEstimate: Identifiable, Hashable, Codable, Sendable {
 
 /// Source-independent view of a task.
 public struct TaskItem: Identifiable, Sendable, Hashable {
+    /// Lower bound for planning, independent of a day assignment and any calendar block.
+    public var earliestStartDay: PlanDay?
     public let id: TaskID
     public var title: String
     public var notes: String?

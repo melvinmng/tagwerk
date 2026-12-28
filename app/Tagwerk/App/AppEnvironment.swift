@@ -332,6 +332,7 @@ final class AppEnvironment {
             tokens: tokens,
             cache: cache,
             catalogStore: catalogStore,
+            personalStore: SwiftDataPersonalIssuePlans(container: context.container),
             selectedProjectIDs: { settings.selectedProjectIDs.map(Set.init) }
         )
         let ai = AIEnvironment.make(settings: settings)

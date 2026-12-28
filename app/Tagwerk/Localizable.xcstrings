@@ -7445,6 +7445,16 @@
         }
       }
     },
+    "Alle ausgewählten Quellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All selected sources"
+          }
+        }
+      }
+    },
     "Alle auswählen": {
       "localizations": {
         "en": {
@@ -8864,6 +8874,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap to set or remove. iOS delivers these alerts itself, also in Apple Calendar. Quiet hours do not apply to them."
+          }
+        }
+      }
+    },
+    "Antippen ändert die Zuordnung sofort auf GitHub. Das Label bleibt im Repository.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to change the issue’s labels on GitHub immediately. The label stays in the repository."
           }
         }
       }
@@ -13251,6 +13271,16 @@
         }
       }
     },
+    "Das Startdatum muss vor oder auf der Fälligkeit liegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The start date must be on or before the due date."
+          }
+        }
+      }
+    },
     "Das Zeitfenster ist zu kurz für die gewählte Dauer.": {
       "localizations": {
         "en": {
@@ -15185,6 +15215,16 @@
         }
       }
     },
+    "Die Auswahl wird beim Erstellen des Issues gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selection is saved when you create the issue."
+          }
+        }
+      }
+    },
     "Die Bestätigung von Jira fehlt. Prüfe den Vorgang vor einem weiteren Versuch.": {
       "localizations": {
         "en": {
@@ -15211,6 +15251,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The file could not be read."
+          }
+        }
+      }
+    },
+    "Die Daten bleiben auf diesem Gerät. Das Startdatum begrenzt die Planung und erstellt keinen Kalendertermin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These dates stay on this device. The start date sets the earliest day for planning. It does not create a calendar event."
           }
         }
       }
@@ -16712,6 +16762,16 @@
         }
       }
     },
+    "Diese Verbindung ist für die Zuweisung nur lesbar. Öffne den Vorgang in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can’t assign issues with this connection. Open the issue in Jira."
+          }
+        }
+      }
+    },
     "Diese Werte liegen außerhalb des erlaubten Bereichs: %@.": {
       "localizations": {
         "en": {
@@ -16794,6 +16854,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This saved calculation could not be loaded. A new form is open."
+          }
+        }
+      }
+    },
+    "Diese Änderung gilt für das gesamte Repository und alle Issues mit diesem Label.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change affects the entire repository and every issue with this label."
           }
         }
       }
@@ -16964,6 +17034,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This barcode is not in “My foods”. Without your consent, Tagwerk does not ask Open Food Facts."
+          }
+        }
+      }
+    },
+    "Dieser Tag liegt vor dem persönlichen Startdatum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This day is before your personal start date."
           }
         }
       }
@@ -20360,6 +20440,16 @@
         }
       }
     },
+    "Farbe (RRGGBB)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color (RRGGBB)"
+          }
+        }
+      }
+    },
     "Farbkacheln": {
       "localizations": {
         "en": {
@@ -22046,6 +22136,16 @@
         }
       }
     },
+    "Für alle Issues löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete for all issues"
+          }
+        }
+      }
+    },
     "Für alle Tage": {
       "localizations": {
         "en": {
@@ -22102,6 +22202,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For the trend, the earliest measurement of the day counts. Further measurements on the same day stay in the list."
+          }
+        }
+      }
+    },
+    "Für die Aufgabenliste gelten jetzt die Projektdaten. Deine persönlichen Daten bleiben als Notiz erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task list now uses the project dates. Your personal dates are kept as a note."
           }
         }
       }
@@ -23202,6 +23312,16 @@
         }
       }
     },
+    "Geschlossenes Issue öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open closed issue"
+          }
+        }
+      }
+    },
     "Geschrieben": {
       "localizations": {
         "en": {
@@ -24253,12 +24373,32 @@
         }
       }
     },
+    "GitHub hat die Label-Änderung nicht bestätigt. Die Auswahl wurde aktualisiert. Prüfe deine Rechte und versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub did not confirm the label change. The selection has been refreshed. Check your permissions and try again."
+          }
+        }
+      }
+    },
     "GitHub hat die Zuweisung nicht zurückgenommen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "GitHub didn’t undo the assignment."
+          }
+        }
+      }
+    },
+    "GitHub hat die Änderung abgelehnt. Prüfe deine Rechte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub denied this change. Check your permissions."
           }
         }
       }
@@ -24279,6 +24419,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub is not connected."
+          }
+        }
+      }
+    },
+    "GitHub konnte den aktuellen Stand nicht bestätigen. Bitte aktualisieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub couldn’t confirm the latest state. Refresh to check."
           }
         }
       }
@@ -24349,6 +24499,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub shows the issue unchanged."
+          }
+        }
+      }
+    },
+    "GitHub · Ohne Projekt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub · Without a project"
           }
         }
       }
@@ -25622,6 +25782,16 @@
         }
       }
     },
+    "Im Repository speichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save in repository"
+          }
+        }
+      }
+    },
     "Im Rezept steht keine Portionszahl.": {
       "localizations": {
         "en": {
@@ -26043,6 +26213,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show in tasks"
+          }
+        }
+      }
+    },
+    "In Aufgaben übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to tasks"
           }
         }
       }
@@ -26677,12 +26857,32 @@
         }
       }
     },
+    "Issue angelegt. GitHub hat nicht alle ausgewählten Labels bestätigt. Prüfe deine Rechte im Repository.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue created. GitHub did not confirm all selected labels. Check your repository permissions."
+          }
+        }
+      }
+    },
     "Issue anlegen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Create issue"
+          }
+        }
+      }
+    },
+    "Issue öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open issue"
           }
         }
       }
@@ -27174,6 +27374,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jira account outside this list"
+          }
+        }
+      }
+    },
+    "Jira-Posteingang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jira inbox"
           }
         }
       }
@@ -28085,6 +28295,16 @@
         }
       }
     },
+    "Kein aktives Projekt sichtbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No active project visible"
+          }
+        }
+      }
+    },
     "Kein freier Platz in den nächsten Tagen": {
       "localizations": {
         "en": {
@@ -28362,6 +28582,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No safety copy of your current financial data"
+          }
+        }
+      }
+    },
+    "Keine Labels gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No labels found"
           }
         }
       }
@@ -28836,6 +29066,16 @@
         }
       }
     },
+    "Keine passenden Issues": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching issues"
+          }
+        }
+      }
+    },
     "Keine passenden Termine": {
       "localizations": {
         "en": {
@@ -28857,6 +29097,16 @@
       }
     },
     "Keine unzugewiesenen Issues": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unassigned issues"
+          }
+        }
+      }
+    },
+    "Keine unzugewiesenen Vorgänge": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -29765,6 +30015,46 @@
         }
       }
     },
+    "Label im Repository löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete label from repository"
+          }
+        }
+      }
+    },
+    "Label im gesamten Repository löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this label from the entire repository?"
+          }
+        }
+      }
+    },
+    "Label, Issue oder Repository ist nicht mehr erreichbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The label, issue or repository is no longer available."
+          }
+        }
+      }
+    },
+    "Labelname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label name"
+          }
+        }
+      }
+    },
     "Labels": {
       "localizations": {
         "en": {
@@ -29781,6 +30071,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Labels (comma-separated)"
+          }
+        }
+      }
+    },
+    "Labels sind nur lesbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Labels are read-only."
           }
         }
       }
@@ -31624,6 +31924,16 @@
         }
       }
     },
+    "Mir zuweisen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to me"
+          }
+        }
+      }
+    },
     "Misst die Zeit bis zum Beenden. Geräusche werden lokal ausgewertet. Es werden keine Tonaufnahmen gespeichert.": {
       "localizations": {
         "en": {
@@ -33356,6 +33666,16 @@
         }
       }
     },
+    "Neues Label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New label"
+          }
+        }
+      }
+    },
     "Neues Lebensmittel": {
       "localizations": {
         "en": {
@@ -35007,6 +35327,16 @@
         }
       }
     },
+    "Nur persönlich geplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personally planned only"
+          }
+        }
+      }
+    },
     "Nur verschlüsselte Sicherungsdateien schützen auch den Notiztext.": {
       "localizations": {
         "en": {
@@ -35376,6 +35706,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open estimates"
+          }
+        }
+      }
+    },
+    "Offene Vorgänge ohne Zuweisung bleiben hier, bis du sie übernimmst oder einer Person zuweist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unassigned open issues stay here until you take them on or assign them to someone."
           }
         }
       }
@@ -36574,6 +36914,16 @@
         }
       }
     },
+    "Persönlich planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan for myself"
+          }
+        }
+      }
+    },
     "Persönliche Beobachtung. Erwartungen, fehlende Einträge und andere Belastungen können das Ergebnis beeinflussen. Daraus lässt sich keine Ursache ableiten.": {
       "localizations": {
         "en": {
@@ -36590,6 +36940,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Personal experiments"
+          }
+        }
+      }
+    },
+    "Persönliche Planung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal plan"
+          }
+        }
+      }
+    },
+    "Persönliche Planung entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove personal plan"
+          }
+        }
+      }
+    },
+    "Persönliche Planung · nur in Tagwerk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal plan · only in Tagwerk"
           }
         }
       }
@@ -36892,6 +37272,16 @@
         }
       }
     },
+    "Posteingang aktualisieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh inbox"
+          }
+        }
+      }
+    },
     "Posten": {
       "localizations": {
         "en": {
@@ -37153,12 +37543,32 @@
         }
       }
     },
+    "Projekt hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add project"
+          }
+        }
+      }
+    },
     "Projekt suchen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Search project"
+          }
+        }
+      }
+    },
+    "Projekt, Board oder Filter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project, board or filter"
           }
         }
       }
@@ -37263,6 +37673,16 @@
         }
       }
     },
+    "Prüfe Labelname, Farbe und Beschreibung auf GitHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the label name, color and description on GitHub."
+          }
+        }
+      }
+    },
     "Prüfe Zeichen %lld · erwartet wird „%@“.": {
       "localizations": {
         "de": {
@@ -37325,6 +37745,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check your GitHub sign-in and project permissions."
+          }
+        }
+      }
+    },
+    "Prüfe die aktuelle Zuweisung in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the current assignee in Jira."
           }
         }
       }
@@ -37511,6 +37941,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Source already used: you tick it by hand."
+          }
+        }
+      }
+    },
+    "Quelle wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a source"
           }
         }
       }
@@ -37999,6 +38439,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Repository, projects and assignees only exist for GitHub issues."
+          }
+        }
+      }
+    },
+    "Repository-Label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repository label"
+          }
+        }
+      }
+    },
+    "Repository-Labels": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repository labels"
+          }
+        }
+      }
+    },
+    "Repository-Labels verwalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage repository labels"
           }
         }
       }
@@ -40862,6 +41332,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start %@. End about %@. The lowest month is %@ at about %@. %@"
+          }
+        }
+      }
+    },
+    "Start ab %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start from %@"
           }
         }
       }
@@ -44947,6 +45427,16 @@
         }
       }
     },
+    "Vom Issue entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from issue"
+          }
+        }
+      }
+    },
     "Von": {
       "localizations": {
         "en": {
@@ -45280,6 +45770,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create issue"
+          }
+        }
+      }
+    },
+    "Vorgang nicht mehr verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue no longer available"
           }
         }
       }
@@ -46641,6 +47141,16 @@
         }
       }
     },
+    "Weitere Vorgänge laden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load more issues"
+          }
+        }
+      }
+    },
     "Weitere Ziele": {
       "localizations": {
         "en": {
@@ -47981,6 +48491,16 @@
         }
       }
     },
+    "Wähle für den Posteingang ein Jira-Projekt, Board oder einen Filter aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Jira project, board or filter for the inbox."
+          }
+        }
+      }
+    },
     "Wähle für diesen Vorgang den passenden Status in Jira.": {
       "localizations": {
         "en": {
@@ -49310,6 +49830,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For example: Asks about the move"
+          }
+        }
+      }
+    },
+    "Zum Issue hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to issue"
           }
         }
       }

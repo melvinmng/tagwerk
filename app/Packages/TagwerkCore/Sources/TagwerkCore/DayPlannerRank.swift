@@ -59,7 +59,8 @@ enum DayPlannerRank {
     static func candidates(input: PlanInput, loads: [String: CognitiveLoad]) -> [DayPlanCandidate] {
         guard input.scope == .day, let day = input.days.first else { return [] }
         let planning = day.day
-        let result = input.tasks.map { task -> DayPlanCandidate in
+        let result = input.tasks.compactMap { task -> DayPlanCandidate? in
+            if let first = task.earliestStartDay, planning < first { return nil }
             var limits: [Int] = []
             var unreachable = false
             for entry in [task.due, task.anchor] {

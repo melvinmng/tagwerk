@@ -200,6 +200,7 @@ public struct PlanInputTask: Sendable, Hashable {
     public var important: Bool
     /// Work day already assigned in Tagwerk.
     public var plannedDay: PlanDay?
+    public var earliestStartDay: PlanDay?
     /// The important deadline the task belongs to (epic due date or a linked deadline event).
     public var anchor: DueDate?
     /// Effort still open (estimate minus existing blocks); `nil` without estimate.
@@ -340,6 +341,7 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
         var item = PlanInputTask(id: task.id.key, source: task.id.source, title: task.title, due: task.due, priority: task.priority,
                                  minutes: task.estimateMinutes, important: isImportant(task), plannedDay: assignments[task.id],
                                  anchor: anchor(of: task))
+        item.earliestStartDay = task.earliestStartDay
         item.remainingMinutes = remaining(task)
         item.sessionMinutes = session(task)
         item.latestStart = latestStart(task)
@@ -347,7 +349,10 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
         return item
     }
 
-    let open = tasks.filter { !$0.isCompleted && !excluding.contains($0.id) }
+    let lastDay = days.map(\.day).max() ?? reference
+    let open = tasks.filter { task in
+        !task.isCompleted && !excluding.contains(task.id) && (task.earliestStartDay.map { $0 <= lastDay } ?? true)
+    }
     if let only {
         let picked = open.filter { only.contains($0.id) }
         var input = PlanInput(scope: scope, days: days, tasks: picked.map(makeTask), today: today, nowMinutes: nowMinutes,
@@ -799,6 +804,7 @@ private func validateChanges(dayChanges: [PlanDayChange], moves: [PlanMove], inp
         }) else { reject(.notPlannedThatDay); continue }
         guard let target = planDay(from: move.day) else { reject(.invalidDay); continue }
         guard let targetDay = targets[target] else { reject(.outsidePeriod); continue }
+        if let earliest = task.earliestStartDay, target < earliest { reject(.outsidePeriod); continue }
         guard target > input.today, target != effective.days[originIndex].day else { reject(.inThePast); continue }
         guard let hours = targetDay.hours, hours.minutes > 0 else { reject(.dayOff); continue }
         let taskMinutes = task.minutes ?? estimates[task.id] ?? effective.days[originIndex].countedTaskMinutes[task.id]
@@ -840,6 +846,7 @@ private func validateBlocks(_ blocks: [PlanBlock], input: PlanInput,
         guard !seen.contains(block.taskId) else { reject(.duplicate); continue }
         guard let task = tasks[block.taskId] else { reject(.unknownTask); continue }
         seen.insert(block.taskId)
+        if let earliest = task.earliestStartDay, day.day < earliest { reject(.outsidePeriod); continue }
         guard block.minutes > 0 else { reject(.invalidMinutes); continue }
         guard let wallStart = minutes(fromTime: block.start) else { reject(.invalidTime); continue }
         let start = day.elapsedMinutes(forWall: wallStart)
@@ -922,6 +929,7 @@ private func validateAssignments(_ assignments: [PlanAssignment], input: PlanInp
         seen.insert(assignment.taskId)
         guard let planDay = planDay(from: assignment.day) else { reject(.invalidDay); continue }
         guard let day = days[planDay] else { reject(.outsidePeriod); continue }
+        if let earliest = task.earliestStartDay, planDay < earliest { reject(.outsidePeriod); continue }
         if planDay < input.today { reject(.inThePast); continue }
         guard let hours = day.hours, hours.minutes > 0 else { reject(.dayOff); continue }
         if task.plannedDay != nil { reject(.alreadyAssigned); continue }
@@ -1016,7 +1024,7 @@ extension PlanInput {
             let minutes: Int?; let remainingMinutes: Int?; let sessionMinutes: Int?; let latestStart: String?
             let expectedMinutes: Int?
             let load: CognitiveLoad?
-            let important: Bool; let plannedDay: String?; let deadline: String?
+            let important: Bool; let plannedDay: String?; let earliestStartDay: String?; let deadline: String?
         }
         struct Limits: Encodable {
             let earliestStart: String; let latestEnd: String; let normalMaximumHours: Int; let emergencyMaximumHours: Int
@@ -1076,7 +1084,8 @@ extension PlanInput {
                      // Only when it differs from the estimate; then the model plans with it.
                      expectedMinutes: task.expectedMinutes == task.minutes ? nil : task.expectedMinutes,
                      load: isDayPlan ? task.ratedLoad?.level : nil,
-                     important: task.important, plannedDay: task.plannedDay.map(dayString), deadline: task.anchor.map(dueString))
+                     important: task.important, plannedDay: task.plannedDay.map(dayString),
+                     earliestStartDay: task.earliestStartDay.map(dayString), deadline: task.anchor.map(dueString))
             },
             omittedCount: omittedCount
         )
