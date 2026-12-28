@@ -767,9 +767,14 @@ final class TaskListModel {
             await settle(created, provider: provider, announce: true)
             // The source may drop people silently (GitHub: logins that cannot be assigned).
             let missing = Self.missingAssignees(requested: draft.assignees ?? [], on: created)
+            var warnings: [String] = []
             if !missing.isEmpty {
-                lastError = Self.unassignedMessage(number: created.issueNumber, created: true, missing: missing)
+                warnings.append(Self.unassignedMessage(number: created.issueNumber, created: true, missing: missing))
             }
+            if source == .github, !Set(draft.labels).isSubset(of: Set(created.labels ?? [])) {
+                warnings.append(String(localized: "Issue angelegt. GitHub hat nicht alle ausgewählten Labels bestätigt. Prüfe deine Rechte im Repository."))
+            }
+            if !warnings.isEmpty { lastError = warnings.joined(separator: " ") }
             return created
         } catch {
             onFailure?(error)

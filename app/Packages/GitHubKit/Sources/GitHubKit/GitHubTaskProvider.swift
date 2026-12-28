@@ -167,19 +167,27 @@ public final class GitHubTaskProvider: TaskProvider {
     public func toggleLabel(_ label: RepositoryLabel, on issue: TaskItem, selected: Bool, session: UUID) async throws -> TaskItem {
         guard issue.id.source == .github, issue.editableFields.contains(.labels), session == account,
               let login, offlineSince == nil else { throw TaskWriteError.accessDenied }
-        guard let current = try await api.issue(nodeID: issue.id.rawValue), session == account,
-              current.issueID == issue.id.rawValue, current.repository == issue.container.id else { throw TaskWriteError.notFound }
-        guard issue.version == GitHubMapping.version(current) else { throw TaskWriteError.conflict(current: GitHubMapping.taskItem(current)) }
-        try Task.checkCancellation()
-        if current.labels.contains(label.name) != selected {
-            try await api.setIssueLabel(label, repository: current.repository, number: current.number, selected: selected)
+        let viewer = (id: viewerID, login: login)
+        func readTarget() async throws -> GitHubIssueRecord {
+            guard session == account, let record = try await api.issue(nodeID: issue.id.rawValue, labelViewer: viewer),
+                  session == account, record.issueID == issue.id.rawValue, record.repository == issue.container.id,
+                  record.number == issue.url.flatMap({ Int($0.lastPathComponent) }) else { throw TaskWriteError.notFound }
+            return record
         }
-        guard session == account, let fresh = try await api.issue(nodeID: issue.id.rawValue), session == account,
-              fresh.issueID == current.issueID, fresh.repository == current.repository else { throw TaskWriteError.notFound }
-        guard fresh.labels.contains(label.name) == selected else { throw TaskWriteError.conflict(current: GitHubMapping.taskItem(fresh)) }
+
+        // A label operation never replaces the label set or any other issue field.
+        // Another user's edit may have advanced updatedAt since this editor opened.
+        var fresh = try await readTarget()
+        try Task.checkCancellation()
+        if fresh.labels.contains(label.name) != selected {
+            try await api.setIssueLabel(label, repository: fresh.repository, number: fresh.number, selected: selected)
+            fresh = try await readTarget()
+        }
         updateCachedAssignment(fresh, viewer: login)
         records[fresh.issueID] = AssigneeRules.belongsInTaskList(fresh.assignees, viewer: login) ? fresh : nil
-        return displayedItem(fresh, selection: selectedProjectIDs() ?? defaultSelectedProjectIDs) ?? GitHubMapping.taskItem(fresh)
+        let item = displayedItem(fresh, selection: selectedProjectIDs() ?? defaultSelectedProjectIDs) ?? GitHubMapping.taskItem(fresh)
+        guard fresh.labels.contains(label.name) == selected else { throw IssueLabelError.unconfirmed(current: item) }
+        return item
     }
 
     public func task(id: TaskID) async throws -> TaskItem? {

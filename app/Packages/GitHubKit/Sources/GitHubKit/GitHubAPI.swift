@@ -139,8 +139,21 @@ public struct GitHubAPI: Sendable {
 
     /// Fresh state of one issue with its items in open projects, or `nil` if it is gone.
     public func issue(nodeID: String) async throws -> GitHubIssueRecord? {
-        let data: ProjectsQuery.IssueData = try await query(ProjectsQuery.issueNode, variables: ["id": nodeID])
+        try await issue(nodeID: nodeID, labelViewer: nil)
+    }
+
+    /// Check the viewer and label completeness in the same response as the issue.
+    func issue(nodeID: String, labelViewer: (id: String?, login: String)?) async throws -> GitHubIssueRecord? {
+        let document = labelViewer == nil ? ProjectsQuery.issueNode : ProjectsQuery.labelIssueNode
+        let data: ProjectsQuery.IssueData = try await query(document, variables: ["id": nodeID])
         guard let node = data.node else { return nil }
+        if let labelViewer {
+            guard let viewer = data.viewer, !viewer.id.isEmpty, viewer.login == labelViewer.login,
+                  labelViewer.id == nil || viewer.id == labelViewer.id else { throw TaskWriteError.accessDenied }
+            guard let labels = node.content.labels, labels.totalCount == labels.nodes.count else {
+                throw GitHubAPIError.decoding("Incomplete issue labels")
+            }
+        }
         let placements = (node.projectItems?.nodes ?? []).compactMap { item -> ProjectPlacement? in
             guard !item.isArchived, let project = item.project?.node, !project.closed else { return nil }
             return item.placement(in: project.info)

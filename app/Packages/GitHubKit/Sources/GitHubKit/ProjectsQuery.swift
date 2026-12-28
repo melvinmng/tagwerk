@@ -30,13 +30,12 @@ enum ProjectsQuery {
     } }
     """
 
-    static let issueSelection = """
+    private static let issueFields = """
     id number title body state updatedAt url
     repository { nameWithOwner }
     assignees(first: 10) { nodes { login } }
     issueDependenciesSummary { blockedBy }
     blockedBy(first: 100) { nodes { state number title repository { nameWithOwner } assignees(first: 10) { nodes { login } } } }
-    labels(first: 20) { nodes { name } }
     parent { id number title labels(first: 20) { nodes { name } }
       projectItems(first: 5) { nodes { fieldValues(first: 20) { nodes {
         ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
@@ -55,8 +54,17 @@ enum ProjectsQuery {
     } } }
     """
 
-    static let issueWithProjects = """
+    static let issueSelection = """
+    \(issueFields)
+    labels(first: 20) { nodes { name } }
+    """
+
+    private static let issueWithProjects = """
     \(issueSelection)
+    \(projectItemsSelection)
+    """
+
+    private static let projectItemsSelection = """
     projectItems(first: 20) { nodes {
       id updatedAt isArchived
       project { id number title closed viewerCanUpdate \(fieldsSelection) }
@@ -77,6 +85,17 @@ enum ProjectsQuery {
 
     static let issueNode = """
     query($id: ID!) { node(id: $id) { __typename ... on Issue { \(issueWithProjects) } } }
+    """
+
+    static let labelIssueNode = """
+    query($id: ID!) {
+      viewer { id login }
+      node(id: $id) { __typename ... on Issue {
+        \(issueFields)
+        labels(first: 100) { totalCount nodes { name } }
+        \(projectItemsSelection)
+      } }
+    }
     """
 
     /// Never run an unscoped no:assignee search. Each board has its own cursor.
@@ -204,6 +223,10 @@ enum ProjectsQuery {
         let openBlockerReferences: [String]?
         struct Login: Decodable { let login: String }
         struct Label: Decodable { let name: String }
+        struct IssueLabels: Decodable {
+            let totalCount: Int?
+            let nodes: [Label]
+        }
         let __typename: String
 
         struct ParentNode: Decodable {
@@ -253,7 +276,7 @@ enum ProjectsQuery {
             let logins = open.flatMap { $0.assignees?.nodes.map(\.login) ?? [] }
             blockerLogins = open.isEmpty && (summary?.blockedBy ?? 0) == 0 ? nil
                 : logins.filter { seen.insert($0.lowercased()).inserted }.sorted { $0.lowercased() < $1.lowercased() }
-            labels = try container.decodeIfPresent(Nodes<Label>.self, forKey: .labels)
+            labels = try container.decodeIfPresent(IssueLabels.self, forKey: .labels)
             parent = try container.decodeIfPresent(ParentNode.self, forKey: .parent)
         }
         let id: String?
@@ -265,7 +288,7 @@ enum ProjectsQuery {
         let url: URL?
         let repository: Repository?
         let assignees: Nodes<Login>?
-        let labels: Nodes<Label>?
+        let labels: IssueLabels?
         let parent: ParentNode?
 
         func record(placements: [ProjectPlacement]) -> GitHubIssueRecord? {
@@ -347,6 +370,7 @@ enum ProjectsQuery {
     }
 
     struct IssueData: Decodable {
+        let viewer: SearchData.Identity?
         struct IssueNode: Decodable {
             let content: IssueContent
             let projectItems: Nodes<ItemNode>?

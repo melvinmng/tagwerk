@@ -24313,6 +24313,16 @@
         }
       }
     },
+    "GitHub hat die Label-Änderung nicht bestätigt. Die Auswahl wurde aktualisiert. Prüfe deine Rechte und versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub did not confirm the label change. The selection has been refreshed. Check your permissions and try again."
+          }
+        }
+      }
+    },
     "GitHub hat die Zuweisung nicht zurückgenommen.": {
       "localizations": {
         "en": {
@@ -26783,6 +26793,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hand over issue?"
+          }
+        }
+      }
+    },
+    "Issue angelegt. GitHub hat nicht alle ausgewählten Labels bestätigt. Prüfe deine Rechte im Repository.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue created. GitHub did not confirm all selected labels. Check your repository permissions."
           }
         }
       }

@@ -212,6 +212,8 @@ private struct RepositoryLabelEditor: View {
 
 private func labelError(_ error: Error) -> String {
     switch error {
+    case IssueLabelError.unconfirmed:
+        String(localized: "GitHub hat die Label-Änderung nicht bestätigt. Die Auswahl wurde aktualisiert. Prüfe deine Rechte und versuche es erneut.")
     case GitHubAPIError.http(403): String(localized: "GitHub hat die Änderung abgelehnt. Prüfe deine Rechte.")
     case GitHubAPIError.http(404): String(localized: "Label, Issue oder Repository ist nicht mehr erreichbar.")
     case GitHubAPIError.http(422): String(localized: "Prüfe Labelname, Farbe und Beschreibung auf GitHub.")

@@ -1,6 +1,11 @@
 import Foundation
 import TagwerkCore
 
+/// GitHub accepted the request but the subsequent read did not confirm the requested membership.
+public enum IssueLabelError: Error {
+    case unconfirmed(current: TaskItem)
+}
+
 public struct RepositoryLabel: Decodable, Equatable, Identifiable, Sendable {
     public let id: Int
     public let name: String

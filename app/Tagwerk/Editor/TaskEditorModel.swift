@@ -97,37 +97,36 @@ final class TaskEditorModel {
         defer { isSaving = false }
         do {
             let item = try await github.toggleLabel(label, on: original, selected: selected, session: session)
-            // Preserve pending local edits. Do not mask a concurrent change to another field.
-            var baseline = original
-            baseline.labels = item.labels
-            if !TaskEdit.diff(from: baseline, to: item).isEmpty {
-                conflict = item
-                throw TaskWriteError.conflict(current: item)
-            }
-            original = item
-            draft.labels = item.labels
-            draft.isEpic = item.isEpic
-            draft.version = item.version
-            refreshed = item
-        } catch TaskWriteError.conflict(let item) {
-            conflict = item
-            throw TaskWriteError.conflict(current: item)
+            updateIssueLabels(from: item)
+        } catch IssueLabelError.unconfirmed(let current) {
+            updateIssueLabels(from: current)
+            throw IssueLabelError.unconfirmed(current: current)
         }
+    }
+
+    /// The confirmed chips are independent of unsaved text and project edits.
+    /// Never advance the edit version past a concurrent change to another field.
+    func updateIssueLabels(from current: TaskItem) {
+        guard current.id == original.id, current.container.id == original.container.id else { return }
+        original.labels = current.labels
+        original.isEpic = current.isEpic
+        draft.labels = current.labels
+        draft.isEpic = current.isEpic
+        refreshed = current
+        guard TaskEdit.diff(from: original, to: current).isEmpty,
+              original.statuses == current.statuses, original.subContainers == current.subContainers else {
+            conflict = current
+            return
+        }
+        original.version = current.version
+        draft.version = current.version
     }
 
     func reloadDeletedLabel(_ label: RepositoryLabel) async throws {
         guard let fresh = try await provider.task(id: original.id), fresh.labels?.contains(label.name) != true else {
             throw TaskWriteError.notFound
         }
-        original.labels = fresh.labels
-        draft.labels = fresh.labels
-        draft.isEpic = fresh.isEpic
-        refreshed = fresh
-        // Keep conflict protection if something else changed while the repository was being edited.
-        if TaskEdit.diff(from: original, to: fresh).isEmpty {
-            original.version = fresh.version
-            draft.version = fresh.version
-        }
+        updateIssueLabels(from: fresh)
     }
 
     func postComment() async {

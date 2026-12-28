@@ -181,24 +181,112 @@ extension GitHubTaskProviderReadTests {
         #expect(transport.requests.allSatisfy { $0.url?.path == "/graphql" })
     }
 
-    @Test func atomicLabelChangesKeepConcurrentLabelsAndConfirmRemovalOfLastLabel() async throws {
+    private func label(_ name: String) throws -> RepositoryLabel {
+        let id = name == "A" ? 1 : 2
+        let data = Data(#"{"id":\#(id),"name":"\#(name)","color":"ffcc00"}"#.utf8)
+        return try JSONDecoder().decode(RepositoryLabel.self, from: data)
+    }
+
+    private func labelDetail(_ labels: [String], second: Int, viewer: String = "U1", total: Int? = nil) {
+        let content = node(labels: labels)
+            .replacingOccurrences(of: "10:00:00Z", with: "10:00:0\(second)Z")
+            .replacingOccurrences(of: #""labels":{"nodes""#, with: #""labels":{"totalCount":\#(total ?? labels.count),"nodes""#)
+        transport.enqueueJSON("/graphql", """
+        {"data":{"viewer":{"id":"\(viewer)","login":"octo"},"node":\(content)}}
+        """)
+    }
+
+    @Test func atomicChangesPreserveConcurrentLabelAndOnlyTargetTheOpenedIssue() async throws {
         let source = makeProvider()
-        enqueuePersonal([node()])
+        enqueuePersonal([node(labels: ["A"]), node(8, labels: ["A"])])
+        _ = try await source.openTasks()
+        let item = try #require(source.outsideProjects.first { $0.id == "I_7" }?.item)
+        let path = "/repos/octo/r/issues/7/labels"
+        // C was added by somebody else between opening the issue and tapping B.
+        labelDetail(["A", "C"], second: 1)
+        transport.enqueueJSON(path, "[]")
+        labelDetail(["A", "B", "C"], second: 2)
+        let added = try await source.toggleLabel(label("B"), on: item, selected: true, session: source.account)
+        #expect(added.labels == ["A", "B", "C"])
+        #expect(added.version != item.version)
+        labelDetail(["A", "B", "C"], second: 2)
+        transport.enqueueJSON(path + "/A", "[]")
+        labelDetail(["B", "C"], second: 3)
+        let removed = try await source.toggleLabel(label("A"), on: added, selected: false, session: source.account)
+        #expect(removed.labels == ["B", "C"])
+        #expect(source.outsideProjects.first { $0.id == "I_7" }?.item.labels == ["B", "C"])
+        #expect(source.outsideProjects.first { $0.id == "I_8" }?.item.labels == ["A"])
+        let writes = transport.requests.filter { $0.url?.path != "/graphql" }
+        #expect(writes.map(\.httpMethod) == ["POST", "DELETE"])
+        #expect(writes.map(\.url?.path) == [path, path + "/A"])
+        let body = try #require(writes.first?.httpBody)
+        #expect(try JSONDecoder().decode([String: [String]].self, from: body) == ["labels": ["B"]])
+    }
+
+    @Test func lastLabelRemovalUsesNamedEndpointAndConfirmsEmptySelection() async throws {
+        let source = makeProvider()
+        enqueuePersonal([node(labels: ["A"])])
         _ = try await source.openTasks()
         let item = try #require(source.outsideProjects.first?.item)
-        let label = try JSONDecoder().decode(RepositoryLabel.self, from: Data(#"{"id":7,"name":"bug","color":"ffcc00"}"#.utf8))
+        let path = "/repos/octo/r/issues/7/labels/A"
+        labelDetail(["A"], second: 0)
+        transport.enqueueJSON(path, "[]")
+        labelDetail([], second: 1)
+        let cleared = try await source.toggleLabel(label("A"), on: item, selected: false, session: source.account)
+        #expect(cleared.labels == [])
+        #expect(transport.requests(to: path).map(\.httpMethod) == ["DELETE"])
+    }
+
+    @Test func ignoredLabelMutationReturnsActualMembershipAndNeverReportsSuccess() async throws {
+        let source = makeProvider()
+        enqueuePersonal([node(labels: ["A"])])
+        _ = try await source.openTasks()
+        let item = try #require(source.outsideProjects.first?.item)
         let path = "/repos/octo/r/issues/7/labels"
-        detail(node())
-        transport.enqueueJSON(path, "[]")
-        detail(node(labels: ["bug", "concurrent"]))
-        let added = try await source.toggleLabel(label, on: item, selected: true, session: source.account)
-        #expect(added.labels == ["bug", "concurrent"])
-        detail(node(labels: ["bug", "concurrent"]))
-        transport.enqueueJSON(path, "[]")
-        detail(node())
-        let cleared = try await source.toggleLabel(label, on: added, selected: false, session: source.account)
-        #expect(cleared.labels?.isEmpty != false)
-        #expect(transport.requests(to: path).map(\.httpMethod) == ["POST", "DELETE"])
-        #expect(transport.requests(to: path).last?.url?.path == path + "/bug")
+        labelDetail(["A"], second: 0)
+        transport.enqueueJSON(path, status: 200, "[]")
+        labelDetail(["A", "C"], second: 1)
+        do {
+            _ = try await source.toggleLabel(label("B"), on: item, selected: true, session: source.account)
+            Issue.record("A successful HTTP response alone cannot confirm label membership")
+        } catch IssueLabelError.unconfirmed(let current) {
+            #expect(current.labels == ["A", "C"])
+            #expect(source.outsideProjects.first?.item.labels == current.labels)
+        }
+        #expect(transport.requests(to: path).count == 1)
+    }
+
+    @Test func forbiddenLabelMutationDoesNotPublishOptimisticChangesOrRetry() async throws {
+        let source = makeProvider()
+        enqueuePersonal([node(labels: ["A"])])
+        _ = try await source.openTasks()
+        let item = try #require(source.outsideProjects.first?.item)
+        let path = "/repos/octo/r/issues/7/labels"
+        labelDetail(["A"], second: 0)
+        transport.enqueueJSON(path, status: 403, "{}")
+        do {
+            _ = try await source.toggleLabel(label("B"), on: item, selected: true, session: source.account)
+            Issue.record("A denied edit must fail")
+        } catch GitHubAPIError.http(403) {}
+        #expect(source.outsideProjects.first?.item == item)
+        #expect(transport.requests(to: path).count == 1)
+    }
+
+    @Test func mismatchedViewerAndPartialMembershipPreventLabelWrites() async throws {
+        let source = makeProvider()
+        enqueuePersonal([node(labels: ["A"])])
+        _ = try await source.openTasks()
+        let item = try #require(source.outsideProjects.first?.item)
+        labelDetail(["A"], second: 0, viewer: "U2")
+        do {
+            _ = try await source.toggleLabel(label("B"), on: item, selected: true, session: source.account)
+            Issue.record("A changed account must stop the write")
+        } catch TaskWriteError.accessDenied {}
+        labelDetail(["A"], second: 0, total: 2)
+        do {
+            _ = try await source.toggleLabel(label("B"), on: item, selected: true, session: source.account)
+            Issue.record("A partial label set must not be used as evidence of absence")
+        } catch GitHubAPIError.decoding {}
+        #expect(transport.requests.allSatisfy { $0.url?.path == "/graphql" })
     }
 }

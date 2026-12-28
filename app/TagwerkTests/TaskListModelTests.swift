@@ -785,6 +785,16 @@ struct TaskListAssigneeTests {
         #expect(model.lastHandedOver == nil)
     }
 
+    @Test func create_droppedLabelWarnsWithoutCreatingADuplicate() async {
+        var request = draft(["octo"])
+        request.labels = ["A"]
+        let result = await model.create(request, in: .github)
+        #expect(result != nil)
+        #expect(github.createdDrafts.count == 1)
+        #expect(listedTitles == ["Export"])
+        #expect(model.lastError == "Issue angelegt. GitHub hat nicht alle ausgewählten Labels bestätigt. Prüfe deine Rechte im Repository.")
+    }
+
     @Test func create_droppedAssignee_warnsByName() async {
         github.droppedAssignees = ["lea-m"]
         await model.create(draft(["octo", "lea-m"]), in: .github)
