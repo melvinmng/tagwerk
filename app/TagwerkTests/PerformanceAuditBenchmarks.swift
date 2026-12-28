@@ -447,7 +447,7 @@ struct PerformanceAuditBenchmarks {
             let dayDate = today.adding(days: -d, calendar: calendar).startDate(in: calendar).addingTimeInterval(10 * 3600)
             intake.addDrink(DrinkValue(id: UUID(), date: dayDate, milliliters: 500))
             if d % 2 == 0 {
-                intake.addWorkout(WorkoutValue(id: "w-\(d)", activity: .running, start: dayDate, minutes: 40, kilocalories: 350, origin: .manual))
+                intake.addWorkout(WorkoutValue(id: "w-\(d)", activity: .running, start: dayDate, minutes: 40, kilocalories: 350, sourceName: "Tagwerk", isOwn: true))
             }
         }
         let habitStore = HabitStore(context: seedCtx)
@@ -495,7 +495,7 @@ struct PerformanceAuditBenchmarks {
         let recurringMigMs = Self.measure { _ = RecurringEffortStore(context: ctx) }
         let experimentInitMs = Self.measure { _ = ExperimentStore(container: reopened, now: { now }, calendar: calendar) }
         let travelInitMs = Self.measure { _ = TravelTimeCache(fileURL: travelURL) }
-        let adviceDeckMs = Self.measure { _ = AdviceDeck.shared(for: Locale(identifier: "de_DE")) }
+        let adviceDeckMs = Self.measure { _ = AdviceDeck.shared(for: .current) }
         let habitsInitMs = Self.measure {
             let ns = NoteStore(context: ctx, now: { now })
             let rs = RoutineStore(context: ctx)
@@ -530,7 +530,7 @@ struct PerformanceAuditBenchmarks {
         let md = Self.syntheticMarkdownDocument(sections: 2)
         let jpeg100k = Self.makeSyntheticJPEG(width: 1200, height: 900)
         for i in 0..<300 {
-            let n = notes.create(text: "# Backup Note \(i)\n\n\(md)")
+            let n = try #require(notes.create(text: "# Backup Note \(i)\n\n\(md)"))
             if i < 40 {
                 _ = try att.addImage(data: jpeg100k, to: n.id, name: "photo-\(i).jpg")
             }
@@ -621,7 +621,7 @@ struct PerformanceAuditBenchmarks {
         let pdfSource = folder.appending(path: "sample.pdf")
         try Self.makeSyntheticPDF(at: pdfSource)
 
-        let hostNote = notes.create(text: "# Attachments Host")
+        let hostNote = try #require(notes.create(text: "# Attachments Host"))
         for i in 0..<20 {
             let rec = try att.addImage(data: jpegData, to: hostNote.id, name: "pic-\(i).jpg")
             jpegIDs.append(rec.id)
@@ -766,8 +766,8 @@ struct PerformanceAuditBenchmarks {
                 .timeBlock: [.before(amount: 5, unit: .minutes)],
             ],
             allDay: [
-                .localTask: [.at(hour: 9, minute: 0, daysBefore: 0)],
-                .event: [.at(hour: 9, minute: 0, daysBefore: 0)],
+                .localTask: [.at(daysBefore: 0, hour: 9, minute: 0)],
+                .event: [.at(daysBefore: 0, hour: 9, minute: 0)],
             ]
         )
         let calendar = testCalendar()
