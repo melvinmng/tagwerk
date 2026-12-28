@@ -44,9 +44,9 @@ struct NotificationSchedulerFollowUpTests {
         return list
     }
 
-    private func makeScheduler(_ list: TaskListModel) -> NotificationScheduler {
+    private func makeScheduler(_ list: TaskListModel, now: @escaping () -> Date = testNow) -> NotificationScheduler {
         NotificationScheduler(center: center, taskList: list, deadlineEvents: { _, _ in [] }, settings: settings,
-                              now: testNow, calendar: calendar, locale: { Locale(identifier: "de_DE") },
+                              now: now, calendar: calendar, locale: { Locale(identifier: "de_DE") },
                               followUps: { list.followUpReminders })
     }
 
@@ -68,6 +68,25 @@ struct NotificationSchedulerFollowUpTests {
         // The text describes the waiting time on the delivery day, two days after the mark was set.
         #expect(added?.body == "Wartet seit 2 Tagen auf Anna Weber.")
         #expect(added?.target == .task(task.id))
+    }
+
+    @Test func overdueLeadDoesNotCreateACatchUpAlarmOrSuppressTheDeadline() async {
+        let task = makeTask("Review", source: .local, due: due(20))
+        local.tasks = [task]
+        let list = await loadedList()
+        // Today's 09:00 slot is still available, so a clamp to today would create an unwanted alert.
+        let morning = fire(18, 8)
+        let scheduler = makeScheduler(list, now: { morning })
+        store.set(WaitingDraft(followUp: day(19), leadDays: 1), for: task)
+        await scheduler.reschedule()
+        #expect(center.pending[waitID(task.title)]?.fireDate == fire(19))
+        store.setFollowUp(day(17), for: task.id, leadDays: 3)
+        await list.reload()
+        #expect(list.followUpReminders.map(\.day) == [day(17)])
+        await scheduler.reschedule()
+        #expect(center.pending[waitID(task.title)] == nil)
+        #expect(center.pending[dueID(task.title)] != nil)
+        #expect(center.added.allSatisfy { $0.fireDate > morning })
     }
 
     @Test func markWithoutFollowUp_plansNothing() async {

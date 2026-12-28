@@ -188,7 +188,9 @@ final class WaitingSheetModel {
         if tasks.count > 1, case .beforeDue = choice {
             return String(localized: "Je Aufgabe nach Fälligkeit, ohne Frist ab heute")
         }
-        return followUp.map { WaitingText.dayText($0, calendar: calendar, locale: locale) } ?? ""
+        guard let followUp else { return "" }
+        let day = WaitingText.dayText(followUp, calendar: calendar, locale: locale)
+        return followUp < today ? String(localized: "überfällig seit \(day)") : day
     }
 
     // MARK: Hint, planning and footer
