@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import TagwerkCore
+import UIKit
 @testable import Tagwerk
 
 /// The model with a real inbox in a temporary folder and invented items.
@@ -152,6 +153,39 @@ final class ShareInboxImporterTests {
         model.discard(stored.id, undo: undo)
         undo.show(UndoCenter.Notice(title: "Next") {})
         #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func sharedRecipe_loadsFirstTenPagesInOrderAndRemovesInboxFilesOnFinish() async throws {
+        let model = makeModel()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        // Different heights identify the pages even after resizing. File names sort in the opposite order.
+        var sources: [ShareInboxSource] = []
+        for index in 1...11 {
+            let size = CGSize(width: 2048, height: 200 + 2 * index)
+            let data = UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+                UIColor.orange.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+            }
+            let url = root.appending(path: "page-\(21 - index).png")
+            try data.write(to: url)
+            sources.append(ShareInboxSource(url: url, name: url.lastPathComponent, typeIdentifier: "public.png"))
+        }
+        try inbox.write(ShareInboxItem(createdAt: .now, target: .recipe, title: "Recipe"), copying: sources)
+        model.refresh()
+        let item = try #require(model.current)
+        guard case .photos(let urls)? = ShareImportSheet.recipeStart(for: item, inbox: model) else {
+            Issue.record("Expected shared recipe photos")
+            return
+        }
+        #expect(urls.count == 10)
+        let pages = await RecipePhoto.load(urls.map(RecipePhoto.Source.file))
+        let heights = pages.compactMap { UIImage(data: $0.jpeg)?.cgImage?.height }
+        #expect(heights == Array(101...110))
+        #expect(pages.allSatisfy { $0.image.size.width <= 228 })
+        model.finish(item.id)
+        #expect(item.files.allSatisfy { model.url(for: $0, in: item) == nil })
+        #expect(inbox.pending().isEmpty)
     }
 
     @Test func finish_removesFiles() throws {

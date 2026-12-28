@@ -15306,12 +15306,12 @@
         }
       }
     },
-    "Die Fotos sind zu viele oder zu groß. Nimm höchstens %lld Fotos.": {
+    "Die Fotos sind nach dem Verkleinern zusammen größer als 6 MiB. Wähle weniger Fotos aus.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There are too many photos or they are too large. Use at most %lld photos."
+            "value": "The photos total more than 6 MiB after resizing. Select fewer photos."
           }
         }
       }

@@ -17,8 +17,8 @@ struct ShareImportSheet: View {
         case .shopping:
             ShareShoppingSheet(item: item, onFinished: finish)
         case .recipe:
-            RecipeSheet(model: environment.shopping, onFinished: { _ in finish() }, start: recipeStart, onDiscard: discard,
-                        offersSaveOnly: true)
+            RecipeSheet(model: environment.shopping, onFinished: { _ in finish() },
+                        start: Self.recipeStart(for: item, inbox: environment.shareInbox), onDiscard: discard, offersSaveOnly: true)
         case .mailTask:
             MailTaskFlow(model: environment.makeMailTaskModel(for: item), onFinished: finish, onDiscard: discard)
         }
@@ -39,14 +39,11 @@ struct ShareImportSheet: View {
     }
 
     /// A link wins over text, text over a photo.
-    private var recipeStart: RecipeStart? {
+    static func recipeStart(for item: ShareInboxItem, inbox: ShareInboxModel) -> RecipeStart? {
         if let url = item.url { return .link(url.absoluteString) }
         if let text = item.text, !text.isEmpty { return .text(text) }
-        // Every picture of the item, in order, as the pages of one recipe (the sheet takes the first few).
-        let images = item.files.prefix(RecipePhotos.maximumCount).compactMap { file -> UIImage? in
-            guard let url = environment.shareInbox.url(for: file, in: item), let data = try? Data(contentsOf: url) else { return nil }
-            return UIImage(data: data)
-        }
-        return images.isEmpty ? nil : .photos(images)
+        // Only pass file locations through SwiftUI. The input sheet downsamples each page once.
+        let urls = item.files.prefix(RecipePhotos.maximumCount).compactMap { inbox.url(for: $0, in: item) }
+        return urls.isEmpty ? nil : .photos(urls)
     }
 }
