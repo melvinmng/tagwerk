@@ -189,7 +189,7 @@ public enum DrinkPresets {
     public static let defaults = [250, 330, 500]
     /// Same bounds as the amount fields of the drink sheet.
     public static let range = 50...2000
-    /// Step of the settings rows; fine enough to keep 330 ml on the grid.
+    /// Increment of the portion buttons in settings.
     public static let step = 10
 
     public static func clamped(_ milliliters: Int) -> Int {
