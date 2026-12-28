@@ -686,7 +686,7 @@ struct MealDraft {
     var items: [MealItem] = []
     var origin: MealOrigin = .manual
     var estimatedAt: Date?
-    /// The meal was built from own foods: its items show with their amounts instead of the four value fields of a typed meal.
+    /// The meal has editable portions: show its items instead of the four value fields of a typed meal.
     var usesItemList = false
 
     init() {}
@@ -704,6 +704,7 @@ struct MealDraft {
         self.init(title: meal.title, kind: meal.kind, date: meal.date, items: meal.items, origin: meal.origin,
                   estimatedAt: estimatedAt)
         id = meal.id
+        usesItemList = meal.items.contains { $0.factor != 1 }
     }
 
     /// Typed meals with one item show the four value fields instead of the item list (mockup E2a, manual form).
