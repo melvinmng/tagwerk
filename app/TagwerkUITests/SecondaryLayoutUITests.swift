@@ -576,6 +576,17 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
     func testTranslateConsent() throws { try inspect("translateConsent", title: "Mit ChatGPT übersetzen") }
     func testMailConsent() throws { try inspect("mailConsent", title: "Mail zusammenfassen") }
     func testParked() throws { try inspect("parked", title: "Geteilt") }
+
+    func testParkedRetentionAtLargeText() throws {
+        try inspect("parkedRetention", title: "Geteilt", largeText: true)
+        let accept = app.buttons["parkedShare.accept"].firstMatch
+        let discard = app.buttons["parkedShare.discard"].firstMatch
+        scrollTo(accept)
+        XCTAssertTrue(accept.label.contains("Aufbewahrungsfrist endet bald:"))
+        scrollTo(discard)
+        XCTAssertGreaterThanOrEqual(discard.frame.height, Self.minimumTapTarget)
+        XCTAssertLessThanOrEqual(accept.frame.maxY, discard.frame.minY)
+    }
 }
 
 /// Each draft opens the actual adjustment form. No call is pending and no action is confirmed.

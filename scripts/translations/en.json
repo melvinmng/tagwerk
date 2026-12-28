@@ -5261,5 +5261,9 @@
   "%@ · %@ als Summe der Einträge. Dazu die Anzahl der Tage mit Einträgen, mit Schätzwerten und ohne Angaben.": "%@ · Total logged for %@, plus the number of days with entries, estimates and missing data.",
   "%@ · %@ pro Tag mit Datum. Schätzwerte und fehlende Angaben sind gekennzeichnet.": "%@ · Daily values for %@ with dates. Estimates and missing data are marked.",
   "%@ · Bis zu %lld Mahlzeiten mit dem höchsten Wert für %@. Nur Datum, Mahlzeitentyp, Wert und Schätzhinweis.": "%@ · Up to %lld meals ranked by %@. Only the date, meal type, value and whether it is estimated.",
-  "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate."
+  "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate.",
+  "Aufbewahrungsfrist: %@": "Retention deadline: %@",
+  "Aufbewahrungsfrist endet bald: %@": "Retention ends soon: %@",
+  "Aufbewahrungsfrist abgelaufen: %@": "Retention period ended: %@",
+  "Geteilte Inhalte werden höchstens %lld Tage aufbewahrt.": "Shared items are kept for up to %lld days."
 }
