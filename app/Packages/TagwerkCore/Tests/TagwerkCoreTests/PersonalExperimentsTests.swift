@@ -71,6 +71,43 @@ struct PersonalExperimentsTests {
         #expect(filtered.observedA(whenPlanned: .b).known == 5)
     }
 
+    @Test func resultRowsKeepEachRatingAndMarkInPlannedOrderWhenFiltering() throws {
+        var draws = [true, false, false, false, true, false].makeIterator()
+        let planned = ExperimentDay.schedule(start: monday, weekdays: [2, 5], weeks: 6, calendar: calendar) {
+            draws.next() ?? false
+        }
+        var days = try #require(planned)
+        let ratings: [Int?] = [4, 1, 3, 5, 4, 3, 3, 3, nil, 2, 4, 4]
+        for i in days.indices {
+            if let rating = ratings[i] { days[i].record(.rating(rating), at: evening) }
+        }
+        days[1].record(.context(.exam), at: evening)
+        days[9].record(.context(.littleSleep), at: evening)
+        let all = ExperimentComparison(days: days.reversed())
+        try #require(all.pairs.count == 6)
+        #expect(all.higherAPairs.map(\.a.rating) == [4, 5, 4])
+        #expect(all.higherAPairs.map(\.b.rating) == [3, 1, 2])
+        #expect(all.higherAPairs.map(\.marked) == [false, true, true])
+        #expect(all.equalPairs == [all.pairs[3]])
+        #expect(all.higherBPairs == [all.pairs[2]])
+        #expect(!all.pairs[4].complete)
+        #expect(all.compared == 5)
+
+        let filtered = ExperimentComparison(days: days, omittingMarked: true)
+        #expect(filtered.higherAPairs == [all.pairs[0]])
+        #expect(filtered.equalPairs == all.equalPairs)
+        #expect(filtered.higherBPairs == all.higherBPairs)
+        #expect(filtered.compared == 3)
+        #expect(filtered.excluded == 2)
+        #expect(filtered.pairs == all.pairs)
+
+        for i in [0, 4, 5, 10] { days[i].record(.context(.timePressure), at: evening) }
+        let hidden = ExperimentComparison(days: days, omittingMarked: true)
+        #expect(hidden.excluded == 5)
+        #expect(hidden.compared == 0)
+        #expect(hidden.higherAPairs.isEmpty && hidden.equalPairs.isEmpty && hidden.higherBPairs.isEmpty)
+    }
+
     @Test func omissionAndClearNeverSubstituteAnotherDayOrAnAnswer() throws {
         let planned = ExperimentDay.schedule(start: monday, weekdays: [2], weeks: 4, calendar: calendar) { true }
         var days = try #require(planned)

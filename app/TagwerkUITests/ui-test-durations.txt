@@ -43,6 +43,8 @@ BibleStudyTasksUITests 480
 BibleStudyUITests 445
 CaptureUITests 755
 EventReminderUITests 800
+# Estimate for the four report launches and two accessibility checks.
+ExperimentResultsUITests 145
 FoodLookupUITests 410
 GitHubProjectPickerUITests 55
 GitHubRepositoryPickerUITests 70
@@ -60,8 +62,8 @@ NoteLockUITests 440
 NotesUITests 240
 NowMarkerUITests 50
 PagedNeighboursAccessibilityUITests 180
-# Initial estimate for setup, day, evening, report and template selection.
-PersonalExperimentsUITests 120
+# Full setup, planning and report journey plus template selection in run 52093045274.
+PersonalExperimentsUITests 259
 PlanUITests 355
 ProjectBoardGitHubUITests 290
 ProjectBoardUITests 660
