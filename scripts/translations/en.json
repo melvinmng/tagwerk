@@ -4452,6 +4452,7 @@
   "z. B. 1 l Milch": "e.g. 1 L milk",
   "Code fehlt": "Code missing",
   "Foto fehlt": "Photo missing",
+  "Nicht alle Fotos konnten geladen werden. Prüfe die Auswahl.": "Some photos could not be loaded. Check your selection.",
   "Gegenstand auswählen": "Choose an object",
   "Zufällig eine von %lld Challenges": "One of %lld challenges at random",
   "Die Wecklautstärke regelt iOS.": "iOS controls the alarm volume.",

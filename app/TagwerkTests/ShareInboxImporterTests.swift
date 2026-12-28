@@ -183,6 +183,16 @@ final class ShareInboxImporterTests {
         let heights = pages.compactMap { UIImage(data: $0.jpeg)?.cgImage?.height }
         #expect(heights == Array(101...110))
         #expect(pages.allSatisfy { $0.image.size.width <= 228 })
+
+        // A missing file must not make page eleven silently replace a page in the selection.
+        try FileManager.default.removeItem(at: #require(urls[3]))
+        guard case .photos(let remaining)? = ShareImportSheet.recipeStart(for: item, inbox: model) else {
+            Issue.record("Expected a partial selection")
+            return
+        }
+        #expect(remaining.count == 10 && remaining[3] == nil)
+        let readable = await RecipePhoto.load(remaining.map(RecipePhoto.Source.file))
+        #expect(readable.compactMap { UIImage(data: $0.jpeg)?.cgImage?.height } == heights.filter { $0 != 104 })
         model.finish(item.id)
         #expect(item.files.allSatisfy { model.url(for: $0, in: item) == nil })
         #expect(inbox.pending().isEmpty)

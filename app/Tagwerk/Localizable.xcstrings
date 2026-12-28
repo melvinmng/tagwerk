@@ -33346,6 +33346,16 @@
         }
       }
     },
+    "Nicht alle Fotos konnten geladen werden. Prüfe die Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some photos could not be loaded. Check your selection."
+          }
+        }
+      }
+    },
     "Nicht alle Werte sind bekannt. Unbekannte Werte zählen nicht als 0.": {
       "localizations": {
         "en": {

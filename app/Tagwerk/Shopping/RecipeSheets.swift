@@ -113,8 +113,8 @@ struct RecipeConsentView: View {
 enum RecipeStart {
     case link(String)
     case text(String)
-    /// The pictures of a shared item, in order; at most `RecipePhotos.maximumCount` are taken.
-    case photos([URL])
+    /// Keep a missing page as nil so a partial import can be reported.
+    case photos([URL?])
     /// A recipe note: "Zutaten auf die Einkaufsliste" in the note.
     case note(UUID)
 }
@@ -279,16 +279,12 @@ struct RecipeInputView: View {
         }
         .task {
             guard case .photos(let urls)? = start, photos.isEmpty else { return }
-            let pages = await RecipePhoto.load(urls.map(RecipePhoto.Source.file))
-            guard !Task.isCancelled else { return }
-            if pages.isEmpty { errorText = String(localized: "Foto fehlt") }
-            add(pages)
+            await loadPhotos(urls.map(RecipePhoto.Source.file))
         }
         .task(id: pickerItems) {
             guard !pickerItems.isEmpty else { return }
-            let pages = await RecipePhoto.load(pickerItems.map(RecipePhoto.Source.picker))
+            await loadPhotos(pickerItems.map(RecipePhoto.Source.picker))
             guard !Task.isCancelled else { return }
-            add(pages)
             pickerItems = []
         }
         .undoCapsuleHost(.sheet)
@@ -497,6 +493,15 @@ struct RecipeInputView: View {
             } else if !photosTooLarge {
                 Text("Zum Beispiel die Seiten aus einem Kochbuch oder mehrere Screenshots: bis zu \(RecipePhotos.maximumCount) Fotos, die zusammen als ein Rezept gelesen werden. Die Fotos werden verkleinert und nicht gespeichert.").foregroundStyle(.secondaryText)
             }
+        }
+    }
+
+    private func loadPhotos(_ sources: [RecipePhoto.Source]) async {
+        let pages = await RecipePhoto.load(sources)
+        guard !Task.isCancelled else { return }
+        add(pages)
+        if pages.count < sources.count {
+            errorText = String(localized: "Nicht alle Fotos konnten geladen werden. Prüfe die Auswahl.")
         }
     }
 

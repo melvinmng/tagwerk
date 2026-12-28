@@ -43,7 +43,7 @@ struct ShareImportSheet: View {
         if let url = item.url { return .link(url.absoluteString) }
         if let text = item.text, !text.isEmpty { return .text(text) }
         // Only pass file locations through SwiftUI. The input sheet downsamples each page once.
-        let urls = item.files.prefix(RecipePhotos.maximumCount).compactMap { inbox.url(for: $0, in: item) }
+        let urls = item.files.prefix(RecipePhotos.maximumCount).map { inbox.url(for: $0, in: item) }
         return urls.isEmpty ? nil : .photos(urls)
     }
 }

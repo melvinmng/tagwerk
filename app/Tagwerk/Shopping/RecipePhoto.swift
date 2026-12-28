@@ -24,7 +24,7 @@ struct RecipePhoto: Identifiable, Transferable {
     }
 
     enum Source: Sendable {
-        case file(URL)
+        case file(URL?)
         case picker(PhotosPickerItem)
     }
 
@@ -36,6 +36,7 @@ struct RecipePhoto: Identifiable, Transferable {
             let photo: RecipePhoto?
             switch source {
             case .file(let url):
+                guard let url else { continue }
                 photo = autoreleasepool { RecipePhoto(source: CGImageSourceCreateWithURL(url as CFURL, nil)) }
             case .picker(let item):
                 photo = try? await item.loadTransferable(type: RecipePhoto.self)
