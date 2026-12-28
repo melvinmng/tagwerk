@@ -10178,6 +10178,16 @@
         }
       }
     },
+    "Aus Beginn und Dauer berechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculated from the start time and duration"
+          }
+        }
+      }
+    },
     "Aus Finanzen": {
       "localizations": {
         "en": {
@@ -10244,16 +10254,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "From your calendar"
-          }
-        }
-      }
-    },
-    "Aus der Dauer berechnet": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calculated from the duration"
           }
         }
       }
@@ -12085,6 +12085,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stays on the iPhone: locked notes never go to ChatGPT, not even when unlocked."
+          }
+        }
+      }
+    },
+    "Bleibt bei Daueränderungen gleich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays fixed when the duration changes"
           }
         }
       }
@@ -14038,16 +14048,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The start is missing."
-          }
-        }
-      }
-    },
-    "Der Beginn ist so vorbelegt, dass das Training jetzt endet. Tagwerk schätzt keinen Verbrauch; ein leeres Feld bleibt leer.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The start is prefilled so that the workout ends now. Tagwerk doesn’t estimate calories burned; an empty field stays empty."
           }
         }
       }
@@ -42206,6 +42206,16 @@
         }
       }
     },
+    "Tagwerk schätzt keinen Verbrauch. Ein leeres Feld bleibt leer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk doesn’t estimate calories burned. An empty field stays empty."
+          }
+        }
+      }
+    },
     "Tagwerk sendet den Text dieser Notiz an ChatGPT. Du siehst die Übersetzung, bevor sich etwas ändert.": {
       "localizations": {
         "en": {
@@ -46810,6 +46820,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "When you tap “Plan with AI”, Tagwerk sends the tasks for your plan to ChatGPT. Tagwerk can use past measurements to estimate how many minutes each task will take and include that estimate. The measurements and labels are not sent to ChatGPT for planning. You can turn off estimates in Settings › Focus timer."
+          }
+        }
+      }
+    },
+    "Wenn du die Dauer änderst, bleibt das Ende gleich, bis du den Beginn selbst änderst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you set a start time, changing the duration keeps the suggested end time fixed."
           }
         }
       }
