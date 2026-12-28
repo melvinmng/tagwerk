@@ -319,7 +319,10 @@ final class CaptureUITests: UITestCase {
         waitUntilScreenIsStable()
         XCTAssertTrue(interval.isHittable)
         let next = onScreen(label: "Nächste Woche")
-        for control in [onScreen(label: "Heute"), previous, next] {
+        let today = onScreen(label: "Heute")
+        XCTAssertGreaterThanOrEqual(today.frame.width, 40, "The Today label must have room for the entire word.")
+        XCTAssertFalse(today.frame.intersects(previous.frame))
+        for control in [today, previous, next] {
             XCTAssertTrue(control.isHittable)
             XCTAssertFalse(interval.frame.intersects(control.frame))
         }

@@ -119,7 +119,10 @@ struct WeekReviewView: View {
                 }
             }
         } controls: {
-            if !current { PageTodayButton { Task { await model.go(toWeekOf: model.today) } } }
+            if !current {
+                PageTodayButton { Task { await model.go(toWeekOf: model.today) } }
+                    .fixedSize(horizontal: true, vertical: false)
+            }
             PageArrowCapsule(backLabel: String(localized: "Vorherige Woche"), forwardLabel: String(localized: "Nächste Woche"),
                              canGoForward: model.canGoForward) { direction in
                 Task { direction == .back ? await model.goBack() : await model.goForward() }
