@@ -484,6 +484,16 @@
         }
       }
     },
+    "%@ fehlen noch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ remaining"
+          }
+        }
+      }
+    },
     "%@ frei": {
       "localizations": {
         "en": {
