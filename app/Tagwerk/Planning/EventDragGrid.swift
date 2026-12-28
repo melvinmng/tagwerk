@@ -53,7 +53,7 @@ struct EventDragGrid: View {
         entries.append(drag.displayEntry)
         let canvas = TimelineCanvas(model: drag.model, plan: plan, entries: entries, selectingIDs: nil, taskPreview: nil,
                                     onTap: { _ in }, onToggleSelection: { _ in }, onCommit: { _ in },
-                                    isDragging: .constant(false), eventDrag: .constant(nil), canvasFrame: .constant(.zero),
+                                    isDragging: .constant(false), eventDrag: .constant(nil),
                                     destination: drag)
         return canvas
             .environment(\.dayPageExtras, page.extras)

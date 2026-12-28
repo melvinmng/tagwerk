@@ -708,6 +708,30 @@ struct PlanningModelTests {
         #expect(model.suggestedBlockMinutes(for: task, on: tomorrow) == 45)
     }
 
+    @Test func displayedBlockMinutesReadNoCalendarAndFollowOccurrenceAndReload() async throws {
+        let task = try await addDailyReminder(effort: 90)
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        let later = today.adding(days: 90, calendar: calendar)
+        RecurringEffortStore(context: container.mainContext).setForDay(120, task: task.id, day: tomorrow)
+        _ = try blocks.createBlock(for: task, start: at(18, 9), minutes: 45)
+        _ = try blocks.createBlock(for: task, start: at(19, 9), minutes: 60)
+        _ = try blocks.createBlock(for: task, start: later.startDate(in: calendar).addingTimeInterval(9 * 3600), minutes: 15)
+        let model = await model()
+        let before = calendarStore.readCount
+        for _ in 0..<20 {
+            #expect(model.suggestedBlockMinutes(for: task, on: today, using: .loaded) == 45)
+            #expect(model.suggestedBlockMinutes(for: task, on: tomorrow, using: .loaded) == 60)
+        }
+        #expect(calendarStore.readCount == before)
+
+        model.anchor = later
+        await model.reload()
+        let reloaded = calendarStore.readCount
+        #expect(model.suggestedBlockMinutes(for: task, using: .loaded) == 75)
+        #expect(calendarStore.readCount == reloaded)
+        #expect(model.suggestedBlockMinutes(for: task) == 75)
+    }
+
     @Test func suggestedBlockMinutes_recurring_ignoresBlocksOfOtherOccurrences() async throws {
         let task = try await addDailyReminder(effort: 15)
         let tomorrow = today.adding(days: 1, calendar: calendar)
@@ -1884,6 +1908,12 @@ struct PlanningModelTests {
         #expect(model.suggestedBlockMinutes(for: task) == 150)
         _ = try blocks.createBlock(for: task, start: at(19, 9), minutes: 60)
         #expect(model.suggestedBlockMinutes(for: task) == 90)
+        await model.reload()
+        let before = calendarStore.readCount
+        for _ in 0..<20 {
+            #expect(model.suggestedBlockMinutes(for: task, using: .loaded) == 90)
+        }
+        #expect(calendarStore.readCount == before)
         _ = try blocks.createBlock(for: task, start: at(19, 14), minutes: 120)
         #expect(model.suggestedBlockMinutes(for: task) == 30)  // fully blocked: the default duration
         let noEstimate = try #require(taskList.items.first { $0.title == "Fahrrad" })

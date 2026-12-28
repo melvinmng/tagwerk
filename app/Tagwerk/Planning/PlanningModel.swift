@@ -204,6 +204,9 @@ final class PlanningModel {
     private(set) var toSchedule: [TaskItem] = []
     /// Minutes already in blocks per task (session window), for the AI's remaining effort.
     private(set) var blockedMinutesByTask: [TaskID: Int] = [:]
+    /// A different occurrence can have a different effort and session window on each page.
+    private var recurringBlocks: [TaskID: [DateInterval]] = [:]
+    private var loadedEfforts: RecurringEffortStore.Snapshot?
     /// Repetition rules of repeating tasks, for their session window.
     private var recurrenceRules: [TaskID: RecurrenceRule] = [:]
     /// Full recurrences of open repeating tasks, to compare a changed rule with the current one.
@@ -373,6 +376,8 @@ final class PlanningModel {
         recurringTaskIDs = recurringIDs
         recurrenceRules = Dictionary(series.map { ($0.id, $0.recurrence.rule) }, uniquingKeysWith: { first, _ in first })
         recurrences = Dictionary(series.map { ($0.id, $0.recurrence) }, uniquingKeysWith: { first, _ in first })
+        let effortSnapshot = efforts.snapshot()
+        loadedEfforts = effortSnapshot
         updateSessions(open: open)
         let links = resolvedLinks.mapValues(\.taskID)
         let deadlines = importantDeadlines(tasks: open, events: events,
@@ -385,7 +390,6 @@ final class PlanningModel {
         let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lunches = marks.lunches(in: range)
         let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
-        let effortSnapshot = efforts.snapshot()
         let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
                                            uniquingKeysWith: { first, _ in first })
 
@@ -1735,16 +1739,79 @@ final class PlanningModel {
         await reload()
     }
 
+    /// Views use the last reload. Actions also see writes made since that reload.
+    enum BlockSource { case loaded, current }
+
     /// Duration of a new block for `task` on `day` (default: the shown day), see `blockMinutes`: remaining
     /// effort (the day's recurring effort for recurring reminders, else the estimate), capped by six hours and
     /// the day's largest free slot; default duration without effort.
-    func suggestedBlockMinutes(for task: TaskItem, on day: PlanDay? = nil) -> Int {
+    func suggestedBlockMinutes(for task: TaskItem, on day: PlanDay? = nil, using source: BlockSource = .current) -> Int {
         let target = day ?? anchor
+        let estimate = source == .loaded ? loadedEffort(of: task, on: target) : effortMinutes(of: task, on: target)
+        guard let estimate else { return settings.defaultTaskMinutes }
         let slot = days.first { $0.day == target }?.planInput.map { input in
             largestFreeSlot(input, fromMinutes: target == today ? minutes(now(), from: target.startDate(in: calendar)) : nil)
         } ?? 6 * 60
-        return blockMinutes(estimate: effortMinutes(of: task, on: target), alreadyBlocked: blockedMinutes(of: task.id, on: target),
+        let blocked: Int
+        switch source {
+        case .current:
+            blocked = blockedMinutes(of: task.id, on: target)
+        case .loaded:
+            if recurrenceRules[task.id] != nil {
+                let window = blockLookupWindow(of: task.id, on: target)
+                blocked = (recurringBlocks[task.id] ?? []).reduce(0) { total, block in
+                    window.contains(block.start) ? total + Int(block.duration / 60) : total
+                }
+            } else {
+                blocked = blockedMinutesByTask[task.id] ?? 0
+            }
+        }
+        return blockMinutes(estimate: estimate, alreadyBlocked: blocked,
                             defaultMinutes: settings.defaultTaskMinutes, largestFreeSlot: slot)
+    }
+
+    private func loadedEffort(of task: TaskItem, on day: PlanDay) -> Int? {
+        guard task.recurrence != nil || recurringTaskIDs.contains(task.id) else { return task.estimateMinutes }
+        guard let minutes = loadedEfforts?.minutes(for: task.id, on: day), minutes > 0 else { return nil }
+        return minutes
+    }
+
+    /// Match the horizon of a live futureBlocks lookup, including long recurrence intervals.
+    private func blockLookupWindow(of id: TaskID, on day: PlanDay) -> Range<Date> {
+        let window = sessionWindow(of: id, on: day)
+        return window.lowerBound..<min(window.upperBound, window.lowerBound.addingTimeInterval(BlockPlanner.lookahead))
+    }
+
+    /// Most pages fit in the shared session read. For distant pages, fetch only uncovered
+    /// windows at reload time, sharing each read across all series on the page.
+    private func recurringSessionBlocks(from all: [TaskID: [CalendarEvent]], start: Date) -> [TaskID: [DateInterval]] {
+        guard !recurrenceRules.isEmpty else { return [:] }
+        let covered = start..<start.addingTimeInterval(BlockPlanner.lookahead)
+        let page = range
+        var result = all.filter { recurrenceRules[$0.key] != nil }
+            .mapValues { $0.filter { covered.contains($0.start) } }
+        var missing: [Range<Date>] = []
+        for id in recurrenceRules.keys {
+            let first = blockLookupWindow(of: id, on: page.lowerBound).lowerBound
+            let end = blockLookupWindow(of: id, on: page.upperBound).upperBound
+            if first < covered.lowerBound { missing.append(first..<min(covered.lowerBound, end)) }
+            if end > covered.upperBound { missing.append(max(covered.upperBound, first)..<end) }
+        }
+        var fetchedUntil = Date.distantPast
+        for window in missing.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            var cursor = max(window.lowerBound, fetchedUntil)
+            while cursor < window.upperBound {
+                let extra = blocks.blocksByTask(after: cursor)
+                for (id, events) in extra where recurrenceRules[id] != nil {
+                    result[id, default: []] += events.filter { $0.start >= cursor && !covered.contains($0.start) }
+                }
+                cursor = cursor.addingTimeInterval(BlockPlanner.lookahead)
+            }
+            fetchedUntil = cursor
+        }
+        return result.mapValues { events in
+            events.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) }
+        }
     }
 
     /// Minutes of the task's blocks that count as work on it for `day` (default: today): for recurring
@@ -1777,18 +1844,19 @@ final class PlanningModel {
     }
 
     private func updateSessions(open: [TaskItem]) {
-        let all = blocks.blocksByTask(after: today.adding(days: -60, calendar: calendar).startDate(in: calendar))
+        let start = today.adding(days: -60, calendar: calendar).startDate(in: calendar)
+        let all = blocks.blocksByTask(after: start)
+        recurringBlocks = recurringSessionBlocks(from: all, start: start)
         var progress: [TaskID: SessionProgress] = [:]
         var blocked: [TaskID: Int] = [:]
         for task in open {
-            let window = sessionWindow(of: task.id, on: today)
-            if let events = all[task.id] {
-                let minutes = blockedMinutes(in: events, window: window)
-                if minutes > 0 { blocked[task.id] = minutes }
+            guard let events = all[task.id] else { continue }
+            let minutes = blockedMinutes(in: events, window: sessionWindow(of: task.id, on: today))
+            guard minutes > 0 else { continue }
+            blocked[task.id] = minutes
+            if let effort = loadedEffort(of: task, on: today), effort > 0 {
+                progress[task.id] = SessionProgress(blocked: minutes, estimate: effort)
             }
-            guard let effort = effortMinutes(of: task), effort > 0, let events = all[task.id] else { continue }
-            let blocked = blockedMinutes(in: events, window: window)
-            if blocked > 0 { progress[task.id] = SessionProgress(blocked: blocked, estimate: effort) }
         }
         sessionProgress = progress
         blockedMinutesByTask = blocked
