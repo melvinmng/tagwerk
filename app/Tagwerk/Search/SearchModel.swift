@@ -116,9 +116,9 @@ final class SearchModel {
     var plannedTaskIDs: Set<TaskID> { assignmentSnapshot ?? [] }
     @ObservationIgnored private var loadedEvents: [CalendarEvent] = []
     @ObservationIgnored private var loadedSelection: Set<String>?
-    /// Periods fetched so far: the initial window, then one per extension. A refetch repeats each one,
+    /// Periods requested so far: the initial window, then one per extension. A refetch repeats each one,
     /// because EventKit answers at most four years per request.
-    @ObservationIgnored private var fetchedIntervals: [DateInterval] = []
+    @ObservationIgnored private var requestedIntervals: [DateInterval] = []
     @ObservationIgnored private var completed: [CompletedTask] = []
     @ObservationIgnored private var completedLoaded = false
     @ObservationIgnored private var online: [OnlineIssue]?
@@ -130,9 +130,7 @@ final class SearchModel {
     @ObservationIgnored private var matchingTask: Task<Void, Never>?
     @ObservationIgnored private var searchIndex = SearchIndex()
     @ObservationIgnored private var loadTask: Task<Void, Never>?
-    @ObservationIgnored private var refetchTask: Task<Void, Never>?
     @ObservationIgnored private var completedTask: Task<Void, Never>?
-    @ObservationIgnored private var refetchGeneration = 0
     @ObservationIgnored private var refetchRequested = false
     @ObservationIgnored private var onlineGeneration = 0
 
@@ -219,93 +217,118 @@ final class SearchModel {
         eventState = .loading
         let interval = SearchWindow.initial(now: now(), calendar: calendar)
         windowStart = interval.start
-        loadTask = Task { [weak self] in
-            guard let self else { return }
-            let result = await sources.events(interval)
-            guard !isClosed else { return }
-            if let result {
-                replaceEvents(result)
-                fetchedIntervals = [interval]
-                eventState = .loaded
-                canExtendWindow = SearchWindow.canExtend(lastYearWasEmpty: false, start: windowStart, now: now(), calendar: calendar)
-            } else {
-                replaceEvents([])
-                eventState = .noAccess
-            }
-            evaluate()
-            if refetchRequested {
-                refetchRequested = false
-                await refetchEvents()
-            }
-        }
+        requestedIntervals = [interval]
+        startEventRead()
     }
 
     /// "Ältere Termine durchsuchen": one more year before the searched period; stays until the sheet closes.
     func extendWindow() async {
-        guard !isClosed, eventState == .loaded, canExtendWindow, !isExtendingWindow else { return }
+        guard !isClosed, eventState == .loaded, canExtendWindow, !isExtendingWindow,
+              requestedIntervals.last?.start == windowStart else { return }
         isExtendingWindow = true
         defer { isExtendingWindow = false }
-        let interval = SearchWindow.extended(before: windowStart, calendar: calendar)
-        let result = await sources.events(interval)
-        guard !isClosed else { return }
-        guard let result, sources.calendarAccess() else {
-            replaceEvents([])
-            eventState = .noAccess
-            evaluate()
-            return
-        }
-        let known = Set(loadedEvents.map(\.id))
-        replaceEvents(loadedEvents + result.filter { !known.contains($0.id) })
-        fetchedIntervals.append(interval)
-        windowStart = interval.start
-        canExtendWindow = SearchWindow.canExtend(lastYearWasEmpty: result.isEmpty, start: windowStart, now: now(), calendar: calendar)
-        evaluate()
+        requestedIntervals.append(SearchWindow.extended(before: windowStart, calendar: calendar))
+        await startEventRead(extending: true).value
     }
 
     /// EventKit reported a change: fetch the searched period again.
     func eventStoreChanged() {
         guard !isClosed else { return }
         switch eventState {
-        case .loaded:
-            refetchTask?.cancel()
-            refetchTask = Task { await refetchEvents() }
+        case .loaded: startEventRead()
         case .loading: refetchRequested = true
         case .idle, .noAccess: break
         }
+    }
+
+    /// One owner for initial loads, extensions and refreshes. A newer request always covers
+    /// the complete requested time span, including any extension still in flight.
+    @discardableResult
+    private func startEventRead(extending: Bool = false) -> Task<Void, Never> {
+        let selectionChanged = eventState == .loaded && sources.selectedCalendars() != loadedSelection
+        let appendOnly = extending && loadTask == nil && !selectionChanged
+        loadTask?.cancel()
+        if selectionChanged {
+            invalidateEventSelection()
+            evaluate()
+        }
+        let task = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            await readEventIntervals(appendOnly: appendOnly)
+            if !Task.isCancelled { loadTask = nil }
+        }
+        loadTask = task
+        return task
+    }
+
+    private func readEventIntervals(appendOnly: Bool) async {
+        var mayAppend = appendOnly
+        read: while !isClosed, !Task.isCancelled {
+            let selection = sources.selectedCalendars()
+            let reuse = mayAppend && eventState == .loaded && selection == loadedSelection
+            mayAppend = false
+            let intervals = requestedIntervals
+            var events = reuse ? loadedEvents : []
+            var seen = Set(events.map(\.id))
+            var lastEmpty = false
+            for interval in intervals.suffix(reuse ? 1 : intervals.count) {
+                guard sources.calendarAccess() else { return endEventReadWithoutAccess() }
+                let part = await sources.events(interval)
+                guard !isClosed, !Task.isCancelled else { return }
+                guard sources.calendarAccess() else { return endEventReadWithoutAccess() }
+                let selectionChanged = selection != sources.selectedCalendars()
+                if refetchRequested || selectionChanged {
+                    refetchRequested = false
+                    if selectionChanged {
+                        invalidateEventSelection()
+                        evaluate()
+                    }
+                    continue read
+                }
+                guard let part else { return endEventReadWithoutAccess() }
+                lastEmpty = part.isEmpty
+                for event in part where seen.insert(event.id).inserted { events.append(event) }
+            }
+            guard let oldest = intervals.last else { return }
+            replaceEvents(events)
+            windowStart = oldest.start
+            canExtendWindow = SearchWindow.canExtend(lastYearWasEmpty: intervals.count > 1 && lastEmpty,
+                                                     start: windowStart, now: now(), calendar: calendar)
+            eventState = .loaded
+            evaluate()
+            return
+        }
+    }
+
+    private func invalidateEventSelection() {
+        eventState = .loading
+        replaceEvents([])
+        searchIndex = SearchIndex()
+    }
+
+    private func loseCalendarAccess() {
+        eventState = .noAccess
+        refetchRequested = false
+        replaceEvents([])
+        searchIndex = SearchIndex()
+    }
+
+    private func endEventReadWithoutAccess() {
+        loseCalendarAccess()
+        evaluate()
     }
 
     /// After a sheet over the search closed: events, completed tasks and rows are read again.
     func refresh() async {
         guard !isClosed else { return }
         if assignmentSnapshot != nil { assignmentSnapshot = sources.plannedTaskIDs() }
-        if eventState == .loaded { await refetchEvents() }
+        if eventState == .loaded { await startEventRead().value }
         if includeCompleted, completedLoaded { await reloadCompleted() }
         if jiraState == .loaded {
             if let provider = jiraOwner, provider === sources.jira() {
                 jiraResults = jiraResults.map { item in provider.record(for: item.id).map { provider.item($0) } ?? item }
             } else { clearJiraSearch() }
         }
-        evaluate()
-    }
-
-    private func refetchEvents() async {
-        refetchGeneration += 1
-        let generation = refetchGeneration
-        let intervals = fetchedIntervals
-        var fresh: [CalendarEvent] = []
-        var seen = Set<String>()
-        for interval in intervals {
-            guard let part = await sources.events(interval) else {
-                guard !isClosed, generation == refetchGeneration, !Task.isCancelled else { return }
-                replaceEvents([])
-                eventState = .noAccess
-                evaluate()
-                return
-            }
-            for event in part where seen.insert(event.id).inserted { fresh.append(event) }
-        }
-        guard !isClosed, generation == refetchGeneration, !Task.isCancelled, intervals == fetchedIntervals else { return }
-        replaceEvents(fresh)
         evaluate()
     }
 
@@ -472,13 +495,13 @@ final class SearchModel {
             return
         }
         if eventState == .loaded, !sources.calendarAccess() {
-            replaceEvents([])
-            eventState = .noAccess
-            searchIndex = SearchIndex()
+            loadTask?.cancel()
+            loadTask = nil
+            loseCalendarAccess()
         }
-        if !loadedEvents.isEmpty, sources.selectedCalendars() != loadedSelection {
-            replaceEvents(loadedEvents)
-            searchIndex = SearchIndex()
+        if eventState == .loaded, sources.selectedCalendars() != loadedSelection {
+            invalidateEventSelection()
+            if loadTask == nil { startEventRead() }
         }
         var open = filter == .events ? [] : sources.openTasks()
         var finished = filter != .events && includeCompleted && completedLoaded ? completed : []
@@ -561,7 +584,7 @@ final class SearchModel {
         sources.forgetNotes()
         debounceTask?.cancel()
         loadTask?.cancel()
-        refetchTask?.cancel()
+        loadTask = nil
         completedTask?.cancel()
         githubTargetsTask?.cancel()
         // Nothing of the search outlives the sheet.
@@ -578,8 +601,7 @@ final class SearchModel {
     /// Lets tests wait for the debounce and the running fetch.
     func settle() async {
         await debounceTask?.value
-        await loadTask?.value
-        await refetchTask?.value
+        while let loadTask { await loadTask.value }
         await completedTask?.value
         await githubTargetsTask?.value
         while let matchingTask { await matchingTask.value }

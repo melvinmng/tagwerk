@@ -204,28 +204,88 @@ struct SearchModelTests {
         #expect(titles(model.results) == ["Local sample"])
     }
 
-    @Test func extensionDuringCalendarSelectionChangeFiltersBothWindowsBeforePublication() async {
-        let previous = searchEvent("Meeting previous", start: day(2026, 11, 25))
-        var current = searchEvent("Meeting current", start: day(2025, 11, 15))
-        current.calendarID = "visible"
-        let hidden = searchEvent("Meeting hidden", start: day(2025, 11, 16))
-        probe.eventsByCall = [[previous], [current, hidden]]
-        probe.marked = [previous.id, current.id, hidden.id]
-        let model = probe.model()
+    @Test(arguments: [false, true])
+    func changingSelectedCalendarsDuringAnExtensionReloadsBothWindows(expand: Bool) async {
+        await verifySelectionChange(extending: true, expand: expand)
+    }
+
+    @Test(arguments: [false, true])
+    func changingSelectedCalendarsDuringARefetchReloadsBothWindows(expand: Bool) async {
+        await verifySelectionChange(extending: false, expand: expand)
+    }
+
+    private func verifySelectionChange(extending: Bool, expand: Bool) async {
+        let gate = Gate()
+        let recent = day(2026, 11, 25), earlier = day(2025, 11, 15)
+        var events: [CalendarEvent] = []
+        for id in ["a", "b"] {
+            for (period, start) in [("new", recent), ("old", earlier)] {
+                var event = searchEvent("Meeting \(id) \(period)", start: start)
+                event.calendarID = id
+                events.append(event)
+            }
+        }
+        let records = events
+        probe.selectedCalendars = ["a"]
+        probe.marked = Set(records.map(\.id))
+        var sources = probe.sources()
+        var calls: [(DateInterval, Set<String>?)] = []
+        sources.events = { interval in
+            // The store only returns what was selected at the start of this particular fetch.
+            let ids = probe.selectedCalendars
+            calls.append((interval, ids))
+            let visible = records.filter { interval.contains($0.start) && (ids?.contains($0.calendarID) ?? true) }
+            if calls.count == (extending ? 2 : 4) { await gate.wait() }
+            return visible
+        }
+        let model = SearchModel(sources: sources, now: testNow, calendar: calendar, sleep: { _ in })
         model.text = "meeting"
         await model.settle()
-        #expect(titles(model.results) == [previous.title])
-        let gate = Gate()
-        probe.gate = gate
-        let pending = Task { await model.extendWindow() }
+        #expect(titles(model.results) == ["Meeting a new"])
+        if !extending { await model.extendWindow() }
+        let pending = Task {
+            if extending { await model.extendWindow() } else { await model.refresh() }
+        }
         await gate.waitUntilEntered()
-        probe.selectedCalendars = ["visible"]
+        let updated: Set<String> = expand ? ["a", "b"] : ["b"]
+        probe.selectedCalendars = updated
+        let batches = probe.deadlineBatches.count
         gate.open()
         await pending.value
         await model.settle()
-        #expect(titles(model.results) == [current.title])
-        #expect(model.deadlineEventIDs == [current.id])
-        #expect(probe.deadlineBatches == [[previous.id], [current.id]])
+        let expected = Set(records.filter { updated.contains($0.calendarID) }.map(\.id))
+        #expect(Set(titles(model.results)) == expected)
+        #expect(model.deadlineEventIDs == expected)
+        #expect(probe.deadlineBatches.dropFirst(batches).map { Set($0) } == [expected])
+        #expect(calls.count == (extending ? 4 : 6))
+        #expect(calls.suffix(2).allSatisfy { $0.1 == updated })
+        #expect(calls.suffix(2).map(\.0) == calls.prefix(2).map(\.0))
+        probe.selectedCalendars = ["a"]
+        model.evaluate()
+        await model.settle()
+        #expect(Set(titles(model.results)) == ["Meeting a new", "Meeting a old"])
+    }
+
+    @Test func lostPermissionDuringAWindowExtensionDiscardsBothCalendarResults() async {
+        probe.events = [searchEvent("Meeting now", start: day(2026, 11, 25))]
+        let access = SearchProbe()
+        var sources = probe.sources()
+        sources.calendarAccess = { access.events != nil }
+        let model = SearchModel(sources: sources, now: testNow, calendar: calendar, sleep: { _ in })
+        model.text = "meeting"
+        await model.settle()
+        #expect(titles(model.results) == ["Meeting now"])
+        let gate = Gate()
+        probe.gate = gate
+        probe.events = [searchEvent("Meeting earlier", start: day(2025, 11, 15))]
+        let pending = Task { await model.extendWindow() }
+        await gate.waitUntilEntered()
+        access.events = nil
+        gate.open()
+        await pending.value
+        await model.settle()
+        #expect(model.eventState == .noAccess)
+        #expect(model.results.isEmpty && model.deadlineEventIDs.isEmpty)
     }
 
     @Test func resultMetadataIsBatchedAcrossRowsAndPagesAndRefreshedAfterChanges() async throws {
