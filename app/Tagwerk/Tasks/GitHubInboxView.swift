@@ -167,6 +167,7 @@ private struct GitHubInboxAssignmentView: View {
     @State private var candidates: [String]?
     @State private var loading = true
     @State private var writing = false
+    @State private var editingIssue = false
     @State private var pendingHandover: String?
     @State private var failure: String?
     @State private var search = ""
@@ -179,7 +180,10 @@ private struct GitHubInboxAssignmentView: View {
     var body: some View {
         let people = AssigneeSelection.ordered(candidates: candidates ?? [], me: directory?.login)
         List {
-            Section { InboxIssueLabel(issue: issue, showsRepository: true) }
+            Section {
+                InboxIssueLabel(issue: issue, showsRepository: true)
+                Button("Issue öffnen") { editingIssue = true }.disabled(writing)
+            }
             if offline {
                 Label("Nur lesbar, GitHub offline", systemImage: "icloud.slash").foregroundStyle(.secondaryText)
             } else {
@@ -227,6 +231,11 @@ private struct GitHubInboxAssignmentView: View {
                 }
                 .disabled(writing)
             }
+        }
+        .sheet(isPresented: $editingIssue, onDismiss: {
+            if !list.unassignedIssues.contains(where: { $0.id == issue.id && $0.version == issue.version }) { dismiss() }
+        }) {
+            AppTaskEditorSheet(item: issue, allowsComments: true, respectsOffline: true)
         }
         .navigationTitle("Zuweisen")
         .navigationBarTitleDisplayMode(.inline)

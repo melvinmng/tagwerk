@@ -28,7 +28,13 @@ public final class GitHubTaskProvider: TaskProvider {
     public private(set) var account = UUID()
     @ObservationIgnored var labelCatalogs: [String: (date: Date, labels: [RepositoryLabel])] = [:]
 
+    @ObservationIgnored private let personalStore: (any PersonalIssuePlanStore)?
+    private var viewerID: String?
+    private var personalPlans: [String: PersonalIssuePlan] = [:]
+    private var assignedIDs = Set<String>()
+
     public init(api: GitHubAPI, tokens: TokenManager, cache: GitHubCache, catalogStore: GitHubCatalogStore? = nil,
+                personalStore: (any PersonalIssuePlanStore)? = nil,
                 selectedProjectIDs: @escaping @MainActor () -> Set<String>?, now: @escaping () -> Date = Date.init,
                 settling: WorkflowSettling = .standard) {
         self.settling = settling
@@ -36,6 +42,7 @@ public final class GitHubTaskProvider: TaskProvider {
         self.tokens = tokens
         self.cache = cache
         self.catalogStore = catalogStore
+        self.personalStore = personalStore
         self.selectedProjectIDs = selectedProjectIDs
         self.now = now
     }
@@ -59,6 +66,9 @@ public final class GitHubTaskProvider: TaskProvider {
     public func forgetAccount() {
         account = UUID()
         labelCatalogs.removeAll()
+        viewerID = nil
+        personalPlans.removeAll()
+        assignedIDs.removeAll()
         currentRead = nil
         for task in backgroundSettles { task.cancel() }
         backgroundSettles.removeAll()
@@ -81,9 +91,18 @@ public final class GitHubTaskProvider: TaskProvider {
             guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
             guard currentRead == read else { return displayed() }
             let visible = result.issues.filter { GitHubMapping.isVisible($0, login: result.login) }
+            if let viewerID, viewerID != result.viewerID {
+                account = UUID()
+                labelCatalogs.removeAll()
+            }
             login = result.login
+            viewerID = result.viewerID
             projects = result.projects
-            remember(visible)
+            personalPlans = result.viewerID.flatMap { try? personalStore?.plans(viewerID: $0) } ?? [:]
+            assignedIDs = Set((visible + result.unplaced).filter {
+                AssigneeRules.contains($0.assignees, result.login)
+            }.map(\.issueID))
+            remember(visible + result.unplaced)
             cache.store(visible, fetchedAt: now())
             offlineSince = nil
             offlineReason = nil
@@ -96,16 +115,52 @@ public final class GitHubTaskProvider: TaskProvider {
             // Any read failure except an ended sign-in shows the cache (design §9: "Offline / Fehler").
             let mapped = Self.taskError(error)
             guard currentRead == read else { return displayed() }
-            if mapped == .signedOut { throw mapped }
+            if mapped == .signedOut { forgetAccount(); throw mapped }
+            if case GitHubAPIError.http(let code) = error, code == 403 || code == 404 {
+                assignedIDs.removeAll()
+                records.removeAll()
+            }
             guard let cached = cache.load() else {
                 throw mapped == .offline ? TaskWriteError.failed(String(localized: "Keine Verbindung zu GitHub.", bundle: .module)) : mapped
             }
-            remember(cached.records)
+            let previous = records.values.filter { $0.placements.isEmpty && assignedIDs.contains($0.issueID) }
+            remember(cached.records + previous)
             if projects.isEmpty { projects = Self.projects(in: cached.records) }
             offlineSince = cached.fetchedAt
             if case .failed(let message) = mapped { offlineReason = message } else { offlineReason = nil }
             return displayed()
         }
+    }
+
+    /// Only the paginated assigned-issue snapshot supplies candidates. Ad hoc reads
+    /// from search, links and board details cannot enroll an unrelated issue.
+    public var outsideProjects: [GitHubInboxIssue] {
+        guard let login, viewerID != nil else { return [] }
+        let selection = selectedProjectIDs() ?? defaultSelectedProjectIDs
+        return assignedIDs.compactMap { id -> GitHubInboxIssue? in
+            guard let record = records[id], record.isOpen, AssigneeRules.contains(record.assignees, login) else { return nil }
+            let active = record.placements.filter { !GitHubMapping.isDone($0.status) }
+            if !record.placements.isEmpty && active.isEmpty { return nil }
+            let listed = active.contains { selection.contains($0.project.id) }
+            guard !listed || personalPlans[id] != nil else { return nil }
+            let projects = active.map { TaskContainer(id: $0.project.id, name: $0.project.title, colorHex: nil) }
+            let item = displayedItem(record, selection: selection) ?? GitHubMapping.taskItem(record)
+            return GitHubInboxIssue(item: item, personalPlan: personalPlans[id], projects: projects, listedInProject: listed)
+        }.sorted { ($0.item.container.id, $0.id) < ($1.item.container.id, $1.id) }
+    }
+
+    /// Changing a personal window has no network side effects.
+    public func setPersonalPlan(_ plan: PersonalIssuePlan?, issue: GitHubInboxIssue, session: UUID) throws -> TaskItem? {
+        guard account == session, let viewerID, let personalStore, offlineSince == nil,
+              let record = records[issue.id], let login, assignedIDs.contains(issue.id),
+              record.isOpen, AssigneeRules.contains(record.assignees, login),
+              issue.item.version == GitHubMapping.version(record),
+              record.placements.isEmpty || (plan == nil && personalPlans[issue.id] != nil) else {
+            throw TaskWriteError.accessDenied
+        }
+        try personalStore.set(plan, viewerID: viewerID, issueID: issue.id)
+        personalPlans[issue.id] = plan
+        return displayedItem(record, selection: selectedProjectIDs() ?? defaultSelectedProjectIDs)
     }
 
     /// Change one label atomically; another person's concurrent labels must survive.
@@ -128,16 +183,24 @@ public final class GitHubTaskProvider: TaskProvider {
     }
 
     public func task(id: TaskID) async throws -> TaskItem? {
+        let session = account
         do {
-            guard let record = try await api.issue(nodeID: id.rawValue) else { return nil }
+            guard let record = try await api.issue(nodeID: id.rawValue) else {
+                if session == account { records[id.rawValue] = nil }
+                return nil
+            }
+            guard session == account else { throw CancellationError() }
             records[record.issueID] = record
+            if record.placements.isEmpty, let item = displayedItem(record, selection: []) { return item }
             return GitHubMapping.taskItem(record)
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch GitHubAPIError.network {
-            return records[id.rawValue].map(GitHubMapping.taskItem)
+            guard session == account, let record = records[id.rawValue] else { return nil }
+            if record.placements.isEmpty, let item = displayedItem(record, selection: []) { return item }
+            return GitHubMapping.taskItem(record)
         } catch {
             throw Self.taskError(error)
         }
@@ -429,6 +492,9 @@ public final class GitHubTaskProvider: TaskProvider {
     public func unlistedReason(_ item: TaskItem) -> UnlistedReason? {
         let assignees = item.assignees ?? []
         if item.statuses.isEmpty {
+            if assignedIDs.contains(item.id.rawValue), personalPlans[item.id.rawValue] != nil, assignees.contains(where: { isLogin($0) }) {
+                return nil
+            }
             return .noProject(others: assignees.filter { !isLogin($0) })
         }
         if let login, !AssigneeRules.belongsInTaskList(assignees, viewer: login) { return .handedOver }
@@ -462,6 +528,9 @@ public final class GitHubTaskProvider: TaskProvider {
 
     private func write(_ edit: TaskEdit, to record: GitHubIssueRecord) async throws {
         let writer = GitHubWriter(api: api)
+        if record.placements.isEmpty && (!edit.due.isUnchanged || !edit.priority.isUnchanged || !edit.estimateMinutes.isUnchanged) {
+            throw TaskWriteError.accessDenied
+        }
         let writable = record.placements.filter(\.project.canWrite)
         // Everything that can fail on its own is checked before the first request, so no edit is written half.
         let explicitStatus = try Self.resolveStatusChanges(edit.statusChanges, in: writable)
@@ -582,6 +651,13 @@ public final class GitHubTaskProvider: TaskProvider {
     private func displayedItem(_ record: GitHubIssueRecord, selection: Set<String>) -> TaskItem? {
         guard record.isOpen else { return nil }
         if let login, !AssigneeRules.belongsInTaskList(record.assignees, viewer: login) { return nil }
+        if record.placements.isEmpty, assignedIDs.contains(record.issueID),
+           let plan = personalPlans[record.issueID], let login, AssigneeRules.contains(record.assignees, login) {
+            var item = GitHubMapping.taskItem(record)
+            item.earliestStartDay = plan.start
+            item.due = plan.due.map { DueDate(year: $0.year, month: $0.month, day: $0.day) }
+            return item
+        }
         var shown = record
         shown.placements = record.placements.filter { selection.contains($0.project.id) }
         guard shown.placements.contains(where: { !GitHubMapping.isDone($0.status) }) else { return nil }

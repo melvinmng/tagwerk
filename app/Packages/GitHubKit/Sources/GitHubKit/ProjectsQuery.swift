@@ -67,6 +67,7 @@ enum ProjectsQuery {
     /// Assigned issues can reveal shared projects that the viewer does not own.
     static let assignedIssues = """
     query($cursor: String) {
+      viewer { id login }
       search(query: "is:issue is:open assignee:@me archived:false", type: ISSUE, first: 50, after: $cursor) {
         pageInfo { hasNextPage endCursor }
         nodes { ... on Issue { \(issueWithProjects) } }
@@ -339,6 +340,8 @@ enum ProjectsQuery {
     }
 
     struct SearchData: Decodable {
+        struct Identity: Decodable { let id: String; let login: String }
+        let viewer: Identity?
         struct Search: Decodable { let pageInfo: PageInfo; let nodes: [IssueData.IssueNode?] }
         let search: Search
     }

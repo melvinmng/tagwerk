@@ -1,0 +1,204 @@
+import Foundation
+import Testing
+import TagwerkCore
+@testable import GitHubKit
+
+@MainActor
+private final class PersonalStore: PersonalIssuePlanStore {
+    var values: [String: [String: PersonalIssuePlan]] = [:]
+    func plans(viewerID: String) throws -> [String: PersonalIssuePlan] { values[viewerID] ?? [:] }
+    func set(_ plan: PersonalIssuePlan?, viewerID: String, issueID: String) throws {
+        values[viewerID, default: [:]][issueID] = plan
+    }
+}
+
+extension GitHubTaskProviderReadTests {
+    private func node(_ number: Int = 7, assignees: [String] = ["octo"], state: String = "OPEN",
+                      items: [String] = [], labels: [String] = []) -> String {
+        let names = labels.map { #"{"name":"\#($0)"}"# }.joined(separator: ",")
+        return Fixtures.searchNode(id: "I_\(number)", number: number, state: state, assignees: assignees, items: items)
+            .replacingOccurrences(of: #""labels":{"nodes":[]}"#, with: #""labels":{"nodes":[\#(names)]}"#)
+    }
+
+    private func enqueuePersonal(_ nodes: [String], viewer: String = "U1") {
+        transport.enqueueJSON("/graphql", Fixtures.viewerProjects)
+        transport.enqueueJSON("/graphql", """
+        {"data":{"viewer":{"id":"\(viewer)","login":"octo"},"search":{"pageInfo":{"hasNextPage":false,"endCursor":null},
+        "nodes":[\(nodes.joined(separator: ","))]}}}
+        """)
+        transport.enqueueJSON("/graphql", Fixtures.noUnassigned)
+    }
+
+    private func detail(_ content: String) {
+        transport.enqueueJSON("/graphql", #"{"data":{"node":\#(content)}}"#)
+    }
+
+    private var placement: String {
+        #"{"id":"PVTI_a","updatedAt":"2026-11-17T11:00:00Z","isArchived":false,"project":{"id":"PVT_1"},"fieldValues":{"nodes":[{"date":"2026-11-20","field":{"name":"Due date"}}]}}"#
+    }
+
+    @Test func personalScopeOnlyIncludesOwnOpenIssuesAndDistinguishesDeselectedProjects() async throws {
+        let source = makeProvider(selection: ["PVT_2"])
+        let archived = placement.replacingOccurrences(of: "false", with: "true")
+        let done = placement.replacingOccurrences(of: #""date":"2026-11-20""#, with: #""name":"Done""#)
+            .replacingOccurrences(of: "Due date", with: "Status")
+        let other = placement.replacingOccurrences(of: "PVT_1", with: "PVT_2")
+        enqueuePersonal([node(), node(), node(8, assignees: []), node(9, state: "CLOSED"), node(10, assignees: ["other"]),
+                         node(11, items: [placement]), node(12, items: [archived]), node(13, items: [done]),
+                         node(14, items: [placement, other]), node(15).replacingOccurrences(of: "projectItems", with: "missing")])
+        let tasks = try await source.openTasks()
+        #expect(tasks.map(\.id.rawValue) == ["I_14"])
+        #expect(source.outsideProjects.filter(\.needsProject).map(\.id) == ["I_7"])
+        #expect(source.outsideProjects.flatMap(\.projects).map(\.id) == ["PVT_1"])
+        #expect(transport.requests.count == 3)
+    }
+
+    @Test func personalWindowIsLocalReversibleAndScopedToVerifiedIdentity() async throws {
+        let store = PersonalStore()
+        let source = makeProvider(personalStore: store)
+        enqueuePersonal([node()])
+        let original = try await source.openTasks()
+        #expect(original.isEmpty)
+        let issue = try #require(source.outsideProjects.first)
+        let session = source.account
+        let first = PlanDay(year: 2026, month: 12, day: 2)
+        let last = PlanDay(year: 2026, month: 12, day: 4)
+        #expect(PersonalIssuePlan(start: last, due: first) == nil)
+        let plan = try #require(PersonalIssuePlan(start: first, due: last))
+        let count = transport.requests.count
+        let item = try source.setPersonalPlan(plan, issue: issue, session: session)
+        #expect(item?.earliestStartDay == first)
+        #expect(item?.due == DueDate(year: 2026, month: 12, day: 4))
+        #expect(transport.requests.count == count)
+        transport.enqueue("/graphql", .failure(.notConnectedToInternet))
+        let offline = try await source.openTasks()
+        #expect(offline.first == item)
+        #expect(source.offlineSince != nil)
+        #expect(throws: TaskWriteError.accessDenied) { try source.setPersonalPlan(nil, issue: issue, session: session) }
+        source.forgetAccount()
+        #expect(source.outsideProjects.isEmpty)
+        enqueuePersonal([node()], viewer: "U2")
+        let switched = try await source.openTasks()
+        #expect(switched.isEmpty)
+        #expect(throws: TaskWriteError.accessDenied) { try source.setPersonalPlan(plan, issue: issue, session: session) }
+        let relaunched = makeProvider(personalStore: store)
+        enqueuePersonal([node()])
+        let reloaded = try await relaunched.openTasks()
+        #expect(reloaded.first == item)
+        enqueuePersonal([node(items: [placement])])
+        let project = try await relaunched.openTasks()
+        #expect(project.count == 1)
+        #expect(project.first?.earliestStartDay == nil)
+        #expect(project.first?.due == DueDate(year: 2026, month: 11, day: 20))
+        let note = try #require(relaunched.outsideProjects.first)
+        #expect(note.personalPlan == plan)
+        #expect(note.listedInProject)
+        let remaining = try relaunched.setPersonalPlan(nil, issue: note, session: relaunched.account)
+        #expect(remaining == project.first)
+        #expect(relaunched.outsideProjects.isEmpty)
+        enqueuePersonal([node(assignees: ["other"])])
+        let handedOver = try await relaunched.openTasks()
+        #expect(handedOver.isEmpty)
+        #expect(relaunched.outsideProjects.isEmpty)
+        #expect(transport.requests.allSatisfy { $0.url?.path == "/graphql" })
+    }
+
+    @Test func issueEditsUseOriginalAndNeverPatchPersonalDates() async throws {
+        let source = makeProvider(personalStore: PersonalStore())
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let entry = try #require(source.outsideProjects.first)
+        let plan = PersonalIssuePlan(start: nil, due: PlanDay(year: 2026, month: 11, day: 30))
+        _ = try source.setPersonalPlan(plan, issue: entry, session: source.account)
+        let path = "/repos/octo/r/issues/7"
+        var edit = TaskEdit()
+        edit.title = .set("New title")
+        edit.notes = .set("New body")
+        edit.isCompleted = .set(true)
+        detail(node())
+        transport.enqueueJSON(path, "{}")
+        let closed = node(state: "CLOSED").replacingOccurrences(of: "Issue 7", with: "New title")
+            .replacingOccurrences(of: #""body":"""#, with: #""body":"New body""#)
+        detail(closed)
+        let saved = try await source.apply(edit, to: entry.item.id, expectedVersion: entry.item.version)
+        #expect(saved.isCompleted && saved.title == "New title")
+        #expect(source.outsideProjects.isEmpty)
+        let body = try #require(transport.requests(to: path).first?.httpBody)
+        let patch = try JSONDecoder().decode([String: String].self, from: body)
+        #expect(patch == ["title": "New title", "body": "New body", "state": "closed", "state_reason": "completed"])
+        detail(closed)
+        transport.enqueueJSON(path, "{}")
+        detail(node())
+        var reopen = TaskEdit()
+        reopen.isCompleted = .set(false)
+        let open = try await source.apply(reopen, to: entry.item.id, expectedVersion: saved.version)
+        #expect(!open.isCompleted)
+        #expect(open.due == DueDate(year: 2026, month: 11, day: 30))
+        #expect(transport.requests(to: path).map(\.httpMethod) == ["PATCH", "PATCH"])
+    }
+
+    @Test func handoverConfirmsServerAssignmentAndRemovesPersonalTask() async throws {
+        let source = makeProvider(personalStore: PersonalStore())
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let issue = try #require(source.outsideProjects.first)
+        _ = try source.setPersonalPlan(PersonalIssuePlan(start: nil, due: nil), issue: issue, session: source.account)
+        let path = "/repos/octo/r/issues/7/assignees"
+        detail(node())
+        transport.enqueueJSON(path, "{}")
+        transport.enqueueJSON(path, "{}")
+        detail(node(assignees: ["other"]))
+        var edit = TaskEdit()
+        edit.assignees = .set(AssigneeChange(add: ["other"], remove: ["octo"]))
+        let saved = try await source.apply(edit, to: issue.item.id, expectedVersion: issue.item.version)
+        #expect(saved.assignees == ["other"])
+        #expect(transport.requests(to: path).map(\.httpMethod) == ["POST", "DELETE"])
+        #expect(source.cachedTasks.isEmpty)
+        #expect(source.outsideProjects.isEmpty)
+    }
+
+    @Test func staleVersionAndProjectOnlyChangesNeverMutateTheIssue() async throws {
+        let source = makeProvider()
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let issue = try #require(source.outsideProjects.first)
+        var edit = TaskEdit()
+        edit.due = .set(DueDate(year: 2027, month: 1, day: 1))
+        detail(node())
+        do {
+            _ = try await source.apply(edit, to: issue.item.id, expectedVersion: issue.item.version)
+            Issue.record("A project field must not be written")
+        } catch TaskWriteError.accessDenied {}
+        detail(node(assignees: ["octo", "other"]))
+        edit = TaskEdit()
+        edit.title = .set("New title")
+        do {
+            _ = try await source.apply(edit, to: issue.item.id, expectedVersion: issue.item.version)
+            Issue.record("A stale version must not be written")
+        } catch TaskWriteError.conflict(let fresh) {
+            #expect(fresh.assignees == ["octo", "other"])
+        }
+        #expect(transport.requests.allSatisfy { $0.url?.path == "/graphql" })
+    }
+
+    @Test func atomicLabelChangesKeepConcurrentLabelsAndConfirmRemovalOfLastLabel() async throws {
+        let source = makeProvider()
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let item = try #require(source.outsideProjects.first?.item)
+        let label = try JSONDecoder().decode(RepositoryLabel.self, from: Data(#"{"id":7,"name":"bug","color":"ffcc00"}"#.utf8))
+        let path = "/repos/octo/r/issues/7/labels"
+        detail(node())
+        transport.enqueueJSON(path, "[]")
+        detail(node(labels: ["bug", "concurrent"]))
+        let added = try await source.toggleLabel(label, on: item, selected: true, session: source.account)
+        #expect(added.labels == ["bug", "concurrent"])
+        detail(node(labels: ["bug", "concurrent"]))
+        transport.enqueueJSON(path, "[]")
+        detail(node())
+        let cleared = try await source.toggleLabel(label, on: added, selected: false, session: source.account)
+        #expect(cleared.labels?.isEmpty != false)
+        #expect(transport.requests(to: path).map(\.httpMethod) == ["POST", "DELETE"])
+        #expect(transport.requests(to: path).last?.url?.path == path + "/bug")
+    }
+}

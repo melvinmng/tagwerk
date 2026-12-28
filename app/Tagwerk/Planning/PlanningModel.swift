@@ -807,7 +807,16 @@ final class PlanningModel {
     }
 
     /// Plans `id` for `day` (Tagwerk only). Future time blocks require a decision first.
+    private func canAssign(_ id: TaskID, to day: PlanDay) -> Bool {
+        if id.source == .github, let first = taskList.items.first(where: { $0.id == id })?.earliestStartDay, day < first {
+            lastError = String(localized: "Dieser Tag liegt vor dem persönlichen Startdatum.")
+            return false
+        }
+        return true
+    }
+
     func assign(_ id: TaskID, to day: PlanDay) async {
+        guard canAssign(id, to: day) else { return }
         if !blocks.futureBlocks(for: id, after: now()).isEmpty {
             pendingBlockDecision = PendingBlockDecision(taskID: id, day: day)
             return
@@ -821,6 +830,7 @@ final class PlanningModel {
         let current = now()
         var assignedAny = false
         for id in ids {
+            guard canAssign(id, to: day) else { continue }
             if !blocks.futureBlocks(for: id, after: current).isEmpty {
                 pendingBlockDecision = PendingBlockDecision(taskID: id, day: day)
                 continue
@@ -833,6 +843,7 @@ final class PlanningModel {
 
     /// Assigns with a decision made beforehand (editor switch "Zeitblöcke mitverschieben").
     func assign(_ id: TaskID, to day: PlanDay, moveBlocks: Bool) async {
+        guard canAssign(id, to: day) else { return }
         do {
             if moveBlocks {
                 try blocks.moveFutureBlocks(of: id, to: day, after: now())
@@ -857,6 +868,13 @@ final class PlanningModel {
 
     /// Writes only what changed: changed blocks first (so moving the day sees their new times), then the day, then new blocks and effort.
     func applyPlanning(_ edit: PlannedEdit, for task: TaskItem) async {
+        if let day = edit.day, day != edit.originalDay, !canAssign(task.id, to: day) { return }
+        for block in edit.blocks where !block.isDeleted && block.start != block.event.start {
+            guard canAssign(task.id, to: PlanDay(date: block.start, calendar: calendar)) else { return }
+        }
+        for block in edit.newBlocks {
+            guard canAssign(task.id, to: PlanDay(date: block.start, calendar: calendar)) else { return }
+        }
         for block in edit.blocks {
             let original = Int(block.event.end.timeIntervalSince(block.event.start) / 60)
             do {
@@ -899,7 +917,7 @@ final class PlanningModel {
 
     /// Plans a selection for `day`; future blocks move along without asking (one decision for many tasks).
     func plan(_ ids: [TaskID], to day: PlanDay) async {
-        for id in ids {
+        for id in ids where canAssign(id, to: day) {
             do {
                 try blocks.moveFutureBlocks(of: id, to: day, after: now())
             } catch {
@@ -1123,6 +1141,7 @@ final class PlanningModel {
 
     /// Writes a time block for `task` into the plan calendar (and plans the task for that day).
     func createBlock(for task: TaskItem, start: Date, minutes: Int) async {
+        guard canAssign(task.id, to: PlanDay(date: start, calendar: calendar)) else { return }
         do {
             try blocks.createBlock(for: task, start: start, minutes: minutes)
         } catch {
@@ -1842,6 +1861,7 @@ final class PlanningModel {
     /// array to every call, because the plan of the target day is only read again after the last move.
     private func moveTaskWithoutReload(_ id: TaskID, to day: PlanDay, taken: inout [Range<Int>],
                                        inputs: inout [PlanDay: PlanInputDay?]) async {
+        guard canAssign(id, to: day) else { return }
         let previous = planStore.assignment(for: id)
         var moved: [(id: String, start: Date)] = []
         if let previous, previous != day {
@@ -1986,7 +2006,8 @@ final class PlanningModel {
         let firstDay = inputs.first { $0.day > today && ($0.hours?.minutes ?? 0) > 0 }?.day ?? today
         let items = tasks.map { task in
             LeftoverPlacement.Item(taskKey: task.id.key, minutes: suggestedBlockMinutes(for: task, on: firstDay),
-                                   due: task.due.map { PlanDay($0) }, priority: task.priority)
+                                   due: task.due.map { PlanDay($0) }, priority: task.priority,
+                                   earliestStartDay: task.earliestStartDay)
         }
         let nowMinutes = minutes(now(), from: today.startDate(in: calendar))
         let result = LeftoverPlacement.place(tasks: items, days: inputs, nowMinutes: nowMinutes, today: today)

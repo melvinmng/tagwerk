@@ -39,7 +39,9 @@ struct DestinationPage: View {
         case .morningDay(let day): MorningDayView(day: day)
         case .projectProgressOverview: ProjectProgressOverviewView()
         case .gitHubInbox:
-            if environment.isGitHubActive { GitHubInboxView().id(environment.gitHub.login) }
+            if environment.isGitHubActive { GitHubInboxView().id(environment.gitHub.account) }
+        case .gitHubPersonalInbox:
+            if environment.isGitHubActive { GitHubPersonalInboxView().id(environment.gitHub.account) }
         case .jiraInbox:
             if let source = environment.activeJiraInboxSource {
                 JiraInboxView(source: source).id(ObjectIdentifier(source))

@@ -1,4 +1,5 @@
 import Foundation
+import GitHubKit
 import Observation
 import TagwerkCore
 import TagwerkTelemetry
@@ -1013,6 +1014,19 @@ final class TaskListModel {
             return String(localized: "#\(number) angelegt, aber \(names) konnte nicht zugewiesen werden.")
         }
         return String(localized: "\(names) konnte nicht zugewiesen werden.")
+    }
+
+    func setPersonalPlan(_ plan: PersonalIssuePlan?, issue: GitHubInboxIssue, session: UUID) throws {
+        guard let source = provider(for: .github) as? GitHubTaskProvider, !loadingSources.contains(.github)
+        else { throw TaskWriteError.accessDenied }
+        let item = try source.setPersonalPlan(plan, issue: issue, session: session)
+        if let item {
+            replace(item)
+        } else {
+            items.removeAll { $0.id == issue.item.id }
+            refreshReminderMarks()
+            refreshWaitingMarks()
+        }
     }
 
     private func replace(_ item: TaskItem) {

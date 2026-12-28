@@ -13231,6 +13231,16 @@
         }
       }
     },
+    "Das Startdatum muss vor oder auf der Fälligkeit liegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The start date must be on or before the due date."
+          }
+        }
+      }
+    },
     "Das Zeitfenster ist zu kurz für die gewählte Dauer.": {
       "localizations": {
         "en": {
@@ -15185,6 +15195,16 @@
         }
       }
     },
+    "Die Daten bleiben auf diesem Gerät. Das Startdatum begrenzt die Planung und erstellt keinen Kalendertermin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These dates stay on this device. The start date sets the earliest day for planning. It does not create a calendar event."
+          }
+        }
+      }
+    },
     "Die Daten bleiben in Tagwerk auf diesem Gerät. Sie fehlen in Tagwerk-Sicherungen und beim Abgleich. Gerätesicherungen des Systems können sie enthalten.": {
       "localizations": {
         "en": {
@@ -16954,6 +16974,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This barcode is not in “My foods”. Without your consent, Tagwerk does not ask Open Food Facts."
+          }
+        }
+      }
+    },
+    "Dieser Tag liegt vor dem persönlichen Startdatum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This day is before your personal start date."
           }
         }
       }
@@ -22116,6 +22146,16 @@
         }
       }
     },
+    "Für die Aufgabenliste gelten jetzt die Projektdaten. Deine persönlichen Daten bleiben als Notiz erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task list now uses the project dates. Your personal dates are kept as a note."
+          }
+        }
+      }
+    },
     "Für die KI unsichtbar": {
       "localizations": {
         "en": {
@@ -23208,6 +23248,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Closed book"
+          }
+        }
+      }
+    },
+    "Geschlossenes Issue öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open closed issue"
           }
         }
       }
@@ -24379,6 +24429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub shows the issue unchanged."
+          }
+        }
+      }
+    },
+    "GitHub · Ohne Projekt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub · Without a project"
           }
         }
       }
@@ -26087,6 +26147,16 @@
         }
       }
     },
+    "In Aufgaben übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to tasks"
+          }
+        }
+      }
+    },
     "In Health erlauben %@": {
       "localizations": {
         "en": {
@@ -26723,6 +26793,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create issue"
+          }
+        }
+      }
+    },
+    "Issue öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open issue"
           }
         }
       }
@@ -28135,6 +28215,16 @@
         }
       }
     },
+    "Kein aktives Projekt sichtbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No active project visible"
+          }
+        }
+      }
+    },
     "Kein freier Platz in den nächsten Tagen": {
       "localizations": {
         "en": {
@@ -28892,6 +28982,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No suitable alternative in this proposal."
+          }
+        }
+      }
+    },
+    "Keine passenden Issues": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching issues"
           }
         }
       }
@@ -35157,6 +35257,16 @@
         }
       }
     },
+    "Nur persönlich geplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personally planned only"
+          }
+        }
+      }
+    },
     "Nur verschlüsselte Sicherungsdateien schützen auch den Notiztext.": {
       "localizations": {
         "en": {
@@ -36704,6 +36814,16 @@
         }
       }
     },
+    "Persönlich planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan for myself"
+          }
+        }
+      }
+    },
     "Persönliche Beobachtung. Erwartungen, fehlende Einträge und andere Belastungen können das Ergebnis beeinflussen. Daraus lässt sich keine Ursache ableiten.": {
       "localizations": {
         "en": {
@@ -36720,6 +36840,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Personal experiments"
+          }
+        }
+      }
+    },
+    "Persönliche Planung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal plan"
+          }
+        }
+      }
+    },
+    "Persönliche Planung entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove personal plan"
+          }
+        }
+      }
+    },
+    "Persönliche Planung · nur in Tagwerk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal plan · only in Tagwerk"
           }
         }
       }
@@ -37289,6 +37439,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Project missing"
+          }
+        }
+      }
+    },
+    "Projekt hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add project"
           }
         }
       }
@@ -41072,6 +41232,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start %@. End about %@. The lowest month is %@ at about %@. %@"
+          }
+        }
+      }
+    },
+    "Start ab %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start from %@"
           }
         }
       }

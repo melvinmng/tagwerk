@@ -29,6 +29,15 @@ struct LeftoverPlacementTests {
         #expect(result.placed[1].range == 630..<690)
     }
 
+    @Test func personalStartSkipsEarlierFreeDaysAndNeverCreatesAnEarlyBlock() {
+        var task = item("personal", 30)
+        task.earliestStartDay = monday
+        let result = LeftoverPlacement.place(tasks: [task], days: [day(friday), day(monday)], nowMinutes: nil, today: today)
+        #expect(result.placed.map(\.day) == [monday])
+        let earlier = LeftoverPlacement.place(tasks: [task], days: [day(friday)], nowMinutes: nil, today: today)
+        #expect(earlier.unplaced == ["personal"])
+    }
+
     @Test func place_neverOverlapsPlacedOrExistingBlocks() {
         let existing: [Range<Int>] = [600..<660, 720..<780]
         let tasks = (0..<8).map { item("t\($0)", 45) }

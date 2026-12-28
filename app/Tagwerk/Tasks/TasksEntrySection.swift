@@ -101,6 +101,11 @@ struct TasksEntrySection: View {
                     let loaded = environment.taskList.sourceStates[.github] == .loaded && !environment.taskList.loadingSources.contains(.github)
                     inboxRow("GitHub-Posteingang", destination: .gitHubInbox, identifier: "github.inbox",
                              count: loaded ? environment.taskList.unassignedIssues.count : nil)
+                    let outside = environment.gitHub.outsideProjects
+                    if !outside.isEmpty {
+                        inboxRow("GitHub · Ohne Projekt", destination: .gitHubPersonalInbox, identifier: "github.personalInbox",
+                                 count: loaded ? outside.count : nil)
+                    }
                 }
                 if inboxes.contains(.jiraInbox), let source = environment.activeJiraInboxSource {
                     let count = source.offlineSince == nil ? source.inbox.count(at: Date()) : nil
