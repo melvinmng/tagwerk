@@ -98,6 +98,10 @@ final class RecipeTranslationModel: Identifiable {
         let mine = generation
         phase = .translating
         do {
+            guard await store.mayTransfer(noteID, text: original), generation == mine else {
+                if generation == mine { phase = .failed(NoteStore.transferDenied) }
+                return
+            }
             let translated = try await translator.translate(original, to: target)
             guard mine == generation else { return }
             phase = .preview(original: original, translated: translated)
@@ -198,6 +202,10 @@ final class RecipeTranslationModel: Identifiable {
         let mine = generation
         followUpState = .sending
         do {
+            guard await store.mayTransfer(noteID, text: original), generation == mine else {
+                if generation == mine { followUpState = .failed(NoteStore.transferDenied) }
+                return
+            }
             let answer = try await translator.revise(original, to: target, current: editedText, comment: comment)
             guard mine == generation else { return }
             if answer != editedText {

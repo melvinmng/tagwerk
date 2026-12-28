@@ -309,18 +309,24 @@ struct NoteSuggestionModelTests {
         #expect(responder.calls == 1)
     }
 
-    /// While the lock session is open the user has unlocked the note on purpose; closing the lock stops it again.
-    @Test func fetch_sendsALockedNote_whileUnlocked_notAfterTheLockCloses() async {
+    /// An open session alone is insufficient. Every transfer requires its own device check.
+    @Test func fetch_lockedNoteRequiresFreshAuthenticationAndOpenSession() async {
         let evening = note("Training morgen verschieben")
         var sessionIsOpen = true
         notes.lockHoldsBack = { $0 && !sessionIsOpen }
         notes.setLocked([evening.id], true)
         let model = makeModel()
-        await model.fetch(noteID: evening.id, text: "Training morgen verschieben", kind: .evening)
-        #expect(responder.calls == 1)
+        let auth = FakeDeviceOwnerAuthenticator()
+        notes.authenticateForTransfer = { await auth.authenticate(reason: "Test") }
+        auth.result = false
+        await model.fetch(noteID: evening.id, text: evening.text, kind: .evening)
+        #expect(responder.calls == 0 && auth.prompts == 1)
+        auth.result = true
+        await model.fetch(noteID: evening.id, text: evening.text, kind: .evening)
+        #expect(responder.calls == 1 && auth.prompts == 2)
         sessionIsOpen = false
-        await model.fetch(noteID: evening.id, text: "Training morgen verschieben", kind: .evening)
-        #expect(responder.calls == 1)
+        await model.fetch(noteID: evening.id, text: evening.text, kind: .evening)
+        #expect(responder.calls == 1 && auth.prompts == 2)
     }
 
     /// A private kind never goes, locked or unlocked.

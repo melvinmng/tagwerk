@@ -359,7 +359,7 @@ final class AppEnvironment {
                                  searchOnline: Self.searchOnlineSource(taskList: taskList),
                                  notesAllowed: { settings.noteAssistantConsent }),
                              noteAccess: NoteToolAccess(store: noteStore))
-        self.assistant = AssistantModel(responder: ai.client, tools: tools, model: { try await ai.selectedModel() },
+        self.assistant = AssistantModel(responder: ai.client, sharing: ai.sharing, tools: tools, model: { try await ai.selectedModel() },
                                         store: ChatStore(context: context), planning: planning)
         self.voiceOutput = VoiceOutputModel(speaker: SystemSpeaker(), audio: SystemVoiceAudioSession.shared, preferences: {
             VoiceOutputModel.Preferences(germanVoiceID: settings.voiceGermanVoiceID, englishVoiceID: settings.voiceEnglishVoiceID,
@@ -733,6 +733,18 @@ final class AppEnvironment {
         }
         // A locked note is open to the assistant while the lock session is open (NoteStore.lockHoldsBack). When the session ends,
         // the assistant's note session ends with it, so no text of an unlocked note stays in the chat.
+        assistant.dayData = ChatDayData(intake: intake, plan: { budgets.plan(on: $0) }, habits: habits,
+                                        routines: routineStore, focus: focusStore, foods: foods)
+        assistant.calendarReadable = { gateway.calendarAccessState == .fullAccess }
+        assistant.authorizeNoteRead = { [weak assistant, noteLock] in
+            guard let assistant else { return false }
+            guard assistant.tools.noteAccess?.visibleNotes().contains(where: { $0.isLocked }) == true else { return true }
+            guard await noteLock.authenticateForChat() else { return false }
+            if assistant.protectedHistoryStart == nil {
+                assistant.protectedHistoryStart = assistant.conversation?.history.lastIndex { if case .user = $0 { true } else { false } } ?? 0
+            }
+            return true
+        }
         noteLock.attach(to: noteStore, endingNoteSessionOf: assistant)
         noteStore.onLockMarksChanged = { [weak self] in self?.activeSearch?.evaluate() }
     }
