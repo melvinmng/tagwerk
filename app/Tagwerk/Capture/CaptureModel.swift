@@ -540,8 +540,8 @@ final class CaptureModel {
     }
 
     /// "＋" in "Zuletzt und häufig": the same values now, slot by time.
-    func repeatMeal(_ meal: MealValue) async {
-        let date = entryDate
+    func repeatMeal(_ meal: MealValue, at date: Date? = nil) async {
+        let date = date ?? entryDate
         let copy = MealValue(id: UUID(), date: date, kind: MealKind.forTime(date, calendar: calendar), title: meal.title,
                              items: meal.items, origin: meal.origin)
         await saveMeal(copy, estimatedAt: nil, isNew: true)

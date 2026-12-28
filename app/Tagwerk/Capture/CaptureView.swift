@@ -16,6 +16,7 @@ struct CaptureView: View {
     enum CaptureSheet: Identifiable {
         case newMeal(text: String? = nil)
         case meal(MealValue)
+        case copyMealToToday(MealValue)
         case drinks
         case drink(DrinkValue)
         case newWorkout(activity: WorkoutActivity? = nil, minutes: Int? = nil)
@@ -29,6 +30,7 @@ struct CaptureView: View {
             switch self {
             case .newMeal(let text): "newMeal-\(text ?? "")"
             case .meal(let meal): "meal-\(meal.id)"
+            case .copyMealToToday(let meal): "copyMealToToday-\(meal.id)"
             case .drinks: "drinks"
             case .drink(let drink): "drink-\(drink.id)"
             case .newWorkout(let activity, let minutes): "newWorkout-\(activity?.rawValue ?? "")-\(minutes ?? 0)"
@@ -102,6 +104,8 @@ struct CaptureView: View {
                         MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, initialText: text)
                     case .meal(let meal):
                         MealSheet(model: model, estimator: environment.mealEstimator, existing: meal)
+                    case .copyMealToToday(let meal):
+                        MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, copyForToday: meal)
                     case .drinks: DrinkSheet(model: model)
                     case .drink(let drink):
                         DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
@@ -339,7 +343,12 @@ struct CaptureView: View {
                 ForEach(data.meals) { meal in
                     Button { sheet = .meal(meal) } label: { MealRow(meal: meal, calendar: model.calendar) }
                         .tint(.primary)
-                        .contextMenu { deleteButton(meal.id) }
+                        .contextMenu {
+                            Button("Für heute übernehmen", systemImage: "calendar.badge.plus") {
+                                sheet = .copyMealToToday(meal)
+                            }
+                            deleteButton(meal.id)
+                        }
                 }
                 // Entries of other apps: one row with the day total and the app names; it has no editor and no delete.
                 if let foreign {

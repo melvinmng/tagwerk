@@ -870,6 +870,7 @@
   "Nachricht …": "Message …",
   "Name": "Name",
   "Name der Mahlzeit": "Meal name",
+  "Für heute übernehmen": "Copy to today",
   "Nenne, woran die KI die Aufgaben erkennt, z. B. eine Liste oder ein Repo.": "Say what the AI should use to recognize the tasks, e.g. a list or a repo.",
   "Nenne, woran die KI die Aufgaben erkennt, z. B. „Aufgaben aus der Liste Studium nicht nach 18 Uhr“. Vorgaben gelten ohne Gewähr.": "Say what the AI should use to recognize the tasks, e.g. “Tasks from the Studies list not after 6 PM”. Preferences are applied on a best-effort basis.",
   "Nennt Termine, Blöcke und Deadlines von heute.": "Lists today’s events, blocks and deadlines.",

@@ -22331,6 +22331,16 @@
         }
       }
     },
+    "Für heute übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy to today"
+          }
+        }
+      }
+    },
     "Für jeden ChatGPT-Zugriff auf eine gesperrte Notiz musst du sie öffnen und dich erneut authentifizieren. Private Ordner bleiben ausgeschlossen.": {
       "localizations": {
         "en": {

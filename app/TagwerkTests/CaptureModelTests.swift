@@ -469,6 +469,35 @@ struct CaptureModelTests {
         #expect(model.undo?.text == "Müsli erfasst")
     }
 
+    @Test func mealCopyForToday_keepsTheHistoricalEntryAndOnlySavesOnConfirmation() async {
+        let source = meal("Müsli", at: now.addingTimeInterval(-40 * 86_400))
+        store.addMeal(source, estimatedAt: source.date)
+        let model = make()
+        let history = PlanDay(date: source.date, calendar: calendar)
+        await model.go(to: history)
+        #expect(model.repeatSuggestions(filter: "").isEmpty)
+
+        var draft = MealDraft(copying: source, at: model.currentDate, calendar: model.calendar)
+        #expect(draft.id != source.id)
+        #expect(draft.items[0].id != source.items[0].id)
+        #expect(draft.date == now && draft.kind == .lunch)
+        #expect(draft.estimatedAt == nil && draft.value.hasEstimate)
+        draft.title = "Müsli extra"
+        draft.items[0].factor = 1.5
+        #expect(model.day == history && model.meals == [source])
+        #expect(store.meals(on: model.today, calendar: calendar).isEmpty)
+        #expect(model.undo == nil)
+
+        await model.saveMeal(draft.value, estimatedAt: draft.estimatedAt, isNew: true)
+        #expect(store.meals(on: model.today, calendar: calendar) == [draft.value])
+        #expect(model.todayIntake.kcal == 600)
+        #expect(model.meals == [source])
+        #expect(model.estimatedAt(meal: source.id) == source.date)
+        await model.undoLast()
+        #expect(store.meals(on: model.today, calendar: calendar).isEmpty)
+        #expect(store.meals(on: history, calendar: calendar) == [source])
+    }
+
     @Test func delete_thenUndo_restores() async {
         let lunch = meal("Salat", at: now)
         store.addMeal(lunch, estimatedAt: nil)

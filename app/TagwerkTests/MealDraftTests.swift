@@ -75,6 +75,28 @@ struct MealDraftTests {
         #expect(draft.value.nutrient(.sugar) == nil && draft.value.nutrient(.saturatedFat) == nil && draft.value.nutrient(.salt) == nil)
     }
 
+    @Test func copiedTypedMeal_keepsEditableFieldsAndUnknownNutrients() {
+        var typed = typedDraft()
+        typed.setManualNutrient(.salt, 0)
+        let original = typed.value
+        var copy = MealDraft(copying: original, at: original.date, calendar: .tagwerk)
+        #expect(copy.isManualSingle && copy.canSave)
+        #expect(copy.manualNutrient(.salt) == 0 && copy.manualNutrient(.sugar) == nil)
+        copy.manualKcal = 150
+        #expect(copy.value.kcal == 150 && original.kcal == 200)
+    }
+
+    @Test func copiedFood_keepsItsPortionAndNameWhenTheMealIsRenamed() {
+        let item = FoodValue(name: "Skyr", reference: .per100g, kcal: 62, protein: 11).item(amount: 250)
+        let original = MealValue(id: UUID(), date: Date(), kind: .breakfast, title: "Skyr", items: [item], origin: .manual)
+        var copy = MealDraft(copying: original, at: original.date, calendar: .tagwerk)
+        #expect(!copy.isManualSingle)
+        copy.title = "Nach dem Sport"
+        #expect(copy.value.items[0].name == "Skyr")
+        #expect(copy.value.items[0].amount == "250 g")
+        #expect(copy.value.kcal == 155 && copy.value.protein == 27.5)
+    }
+
     // MARK: Own foods (plan nutrition, strand E)
 
     @Test func foodItem_showsAsItemList_notAsFourFields() {
