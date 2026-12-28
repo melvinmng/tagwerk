@@ -218,6 +218,36 @@ public struct SearchSection: Sendable, Identifiable {
     public let rows: [SearchRow]
 }
 
+/// A sheet-local index of the last input for each source. Value snapshots keep edits, reordered
+/// rows and newly concealed content distinct even when the underlying identifiers stay the same.
+public struct SearchIndex: Sendable {
+    fileprivate struct Documents<Record: Equatable & Sendable>: Sendable {
+        private var records: [Record] = []
+        private var prepared: [SearchDocument] = []
+
+        mutating func documents(for values: [Record], build: (Record) -> SearchDocument) -> [SearchDocument] {
+            if records == values { return prepared }
+            var documents: [SearchDocument] = []
+            documents.reserveCapacity(values.count)
+            for value in values {
+                if Task.isCancelled { return [] }
+                documents.append(build(value))
+            }
+            records = values
+            prepared = documents
+            return documents
+        }
+    }
+
+    fileprivate var events = Documents<CalendarEvent>()
+    fileprivate var calendarNames: [String: String] = [:]
+    fileprivate var tasks = Documents<TaskItem>()
+    fileprivate var completed = Documents<CompletedTask>()
+    fileprivate var notes = Documents<NoteSearchItem>()
+
+    public init() {}
+}
+
 public struct SearchResults: Sendable {
     public static let empty = SearchResults(sections: [])
 
@@ -241,13 +271,27 @@ public struct SearchResults: Sendable {
 
     public static func make(query: SearchQuery, filter: SearchFilter, includeCompleted: Bool, input: SearchInput,
                             now: Date, calendar: Calendar) -> SearchResults {
+        var index = SearchIndex()
+        return make(query: query, filter: filter, includeCompleted: includeCompleted, input: input,
+                    now: now, calendar: calendar, index: &index)
+    }
+
+    public static func make(query: SearchQuery, filter: SearchFilter, includeCompleted: Bool, input: SearchInput,
+                            now: Date, calendar: Calendar, index: inout SearchIndex) -> SearchResults {
         var rowsByKind: [SearchSectionKind: [SearchRow]] = [:]
 
         if filter != .tasks, let events = input.events {
+            if index.calendarNames != input.calendarNames {
+                index.calendarNames = input.calendarNames
+                index.events = .init()
+            }
+            let documents = index.events.documents(for: events) {
+                SearchDocument(event: $0, calendarName: input.calendarNames[$0.calendarID])
+            }
             var matches: [String: SearchMatch] = [:]
             var matching: [CalendarEvent] = []
-            for event in events {
-                let document = SearchDocument(event: event, calendarName: input.calendarNames[event.calendarID])
+            for (event, document) in zip(events, documents) {
+                guard !Task.isCancelled else { return .empty }
                 if let match = query.match(document) {
                     matches[event.id] = match
                     matching.append(event)
@@ -261,8 +305,10 @@ public struct SearchResults: Sendable {
         if filter != .events {
             var taskMatches: [TaskID: SearchMatch] = [:]
             var matching: [TaskItem] = []
-            for task in input.openTasks {
-                if let match = query.match(SearchDocument(task: task)) {
+            let documents = index.tasks.documents(for: input.openTasks) { SearchDocument(task: $0) }
+            for (task, document) in zip(input.openTasks, documents) {
+                guard !Task.isCancelled else { return .empty }
+                if let match = query.match(document) {
                     taskMatches[task.id] = match
                     matching.append(task)
                 }
@@ -274,8 +320,10 @@ public struct SearchResults: Sendable {
             if includeCompleted {
                 var completedMatches: [TaskID: SearchMatch] = [:]
                 var matchingCompleted: [CompletedTask] = []
-                for task in input.completed {
-                    if let match = query.match(SearchDocument(task: task.item)) {
+                let documents = index.completed.documents(for: input.completed) { SearchDocument(task: $0.item) }
+                for (task, document) in zip(input.completed, documents) {
+                    guard !Task.isCancelled else { return .empty }
+                    if let match = query.match(document) {
                         completedMatches[task.id] = match
                         matchingCompleted.append(task)
                     }
@@ -289,11 +337,19 @@ public struct SearchResults: Sendable {
         }
 
         if filter == .all {
-            rowsByKind[.notes] = input.notes
-                .sorted { ($0.updatedAt, $0.id.uuidString) > ($1.updatedAt, $1.id.uuidString) }
-                .compactMap { note in
-                    query.match(SearchDocument(noteText: note.text, kindLabel: note.kindLabel, scanText: note.scanText)).map { .note(note, $0) }
-                }
+            let documents = index.notes.documents(for: input.notes) {
+                SearchDocument(noteText: $0.text, kindLabel: $0.kindLabel, scanText: $0.scanText)
+            }
+            var notes: [(note: NoteSearchItem, match: SearchMatch)] = []
+            for (note, document) in zip(input.notes, documents) {
+                guard !Task.isCancelled else { return .empty }
+                if let match = query.match(document) { notes.append((note, match)) }
+            }
+            notes.sort {
+                if $0.note.updatedAt != $1.note.updatedAt { return $0.note.updatedAt > $1.note.updatedAt }
+                return $0.note.id.uuidString > $1.note.id.uuidString
+            }
+            rowsByKind[.notes] = notes.map { .note($0.note, $0.match) }
             // Only the name is searched, never a note or an entry of the history.
             rowsByKind[.friends] = input.friends.compactMap { friend in
                 query.match(SearchDocument(friendName: friend.name)).map { .friend(friend, $0) }

@@ -127,6 +127,80 @@ struct SearchModelTests {
         }
     }
 
+    @Test func delayedMatchPublishesOnlyTheLatestQueryAndDiscardsClosedWork() async {
+        let gate = Gate()
+        let model = SearchModel(sources: probe.sources(), now: testNow, calendar: calendar, sleep: { delay in
+            if delay != SearchModel.debounce { await gate.wait() }
+        })
+        model.text = "statistik"
+        await model.settle()
+        #expect(titles(model.results) == ["Statistik lernen"])
+        probe.tasks += (0..<120).map { makeTask("Planning \($0)", source: .local) }
+        model.text = "Planning"
+        await gate.waitUntilEntered()
+        #expect(model.isMatching && model.results.isEmpty)
+        model.text = "Planning 11"
+        model.text = "Mathe"
+        gate.open()
+        await model.settle()
+        #expect(titles(model.results) == ["Mathe Übung"])
+        #expect(!model.isMatching)
+        model.text = "Planning"
+        model.text = "x"
+        #expect(!model.isMatching && model.results.isEmpty)
+        model.text = "Planning"
+        model.close()
+        await model.settle()
+        #expect(model.isClosed && model.results.isEmpty && !model.isMatching)
+        #expect(probe.onlineTexts.isEmpty)
+    }
+
+    @Test func sourceRevisionChangeDiscardsAConcealedPassageBeforePublication() async {
+        let gate = Gate()
+        let id = UUID()
+        let timestamp = testNow()
+        var sources = probe.sources()
+        sources.snapshotValidator = {
+            let snapshot = probe.notes
+            return { snapshot == probe.notes }
+        }
+        let model = SearchModel(sources: sources, now: testNow, calendar: calendar, sleep: { delay in
+            if delay != SearchModel.debounce { await gate.wait() }
+        })
+        model.text = "warm"
+        await model.settle()
+        probe.tasks = (0..<100).map { makeTask("Plan \($0)", source: .local) }
+        probe.notes = [NoteSearchItem(id: id, text: "Log\nSynthetic passage", kindLabel: "Diary", updatedAt: timestamp,
+                                      scanText: "Synthetic attachment")]
+        model.text = "synthetic"
+        await gate.waitUntilEntered()
+        probe.notes = [NoteSearchItem(id: id, text: "Log", kindLabel: "Diary", updatedAt: timestamp, isConcealed: true)]
+        gate.open()
+        await model.settle()
+        #expect(model.results.isEmpty)
+        model.text = "Log"
+        await model.settle()
+        #expect(titles(model.results) == ["Log"])
+        #expect(!String(describing: model.results).contains("Synthetic"))
+    }
+
+    @Test func loadedCalendarAndReminderRecordsDisappearWhenAccessIsRevoked() async {
+        let access = SearchProbe()
+        probe.events = [searchEvent("Event sample", start: day(2026, 11, 25))]
+        probe.tasks = [makeTask("Reminder sample", source: .reminders), makeTask("Local sample", source: .local)]
+        var sources = probe.sources()
+        sources.calendarAccess = { access.events != nil }
+        sources.remindersAccess = { access.events != nil }
+        let model = SearchModel(sources: sources, now: testNow, calendar: calendar, sleep: { _ in })
+        model.text = "sample"
+        await model.settle()
+        #expect(titles(model.results).count == 3)
+        access.events = nil
+        model.evaluate()
+        #expect(model.eventState == .noAccess)
+        #expect(titles(model.results) == ["Local sample"])
+    }
+
     @Test func resultMetadataIsBatchedAcrossRowsAndPagesAndRefreshedAfterChanges() async throws {
         let events = (0...SearchModel.pageSize).map { searchEvent("Studium \($0)", start: testNow()) }
         let task = makeTask("Studium planen", source: .local)

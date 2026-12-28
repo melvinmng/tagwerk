@@ -130,7 +130,13 @@ struct SearchSheet: View {
                     Text("Gesperrte Notizen werden nur über den Titel gefunden.")
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }
-                if model.results.isEmpty, model.jiraTargets.isEmpty, model.jiraHits.isEmpty, model.eventState != .loading { noResults }
+                if model.isMatching {
+                    if model.eventState != .loading || model.filter == .tasks {
+                        ProgressView().accessibilityLabel(Text("Suchen"))
+                    }
+                } else if model.results.isEmpty, model.jiraTargets.isEmpty, model.jiraHits.isEmpty, model.eventState != .loading {
+                    noResults
+                }
                 if !model.jiraTargets.isEmpty {
                     JiraTargetResults(model: model, create: { newIssueFor = $0 })
                 }

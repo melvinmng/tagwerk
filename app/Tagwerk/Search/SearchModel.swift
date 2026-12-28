@@ -5,7 +5,7 @@ import TagwerkCore
 
 /// Where the search reads from. Everything is a closure so the model needs no EventKit, network or phase 5 types.
 struct SearchSources {
-    /// Open tasks in app order; already loaded, so reading them is instant.
+    /// Loaded tasks. The matcher sorts only those that matched.
     var openTasks: @MainActor () -> [TaskItem]
     /// Events of a period; `nil` means no calendar access. The result is already prepared (time blocks dropped,
     /// duplicates merged). The real source fetches off the main thread.
@@ -29,6 +29,41 @@ struct SearchSources {
     var checkOffShopping: (@MainActor (String) async -> Void)?
     /// GitHub issue search for one text; `nil` while GitHub is not connected.
     var searchOnline: (@MainActor (String) async throws -> [OnlineIssue])?
+    /// Capture the source revisions when starting a background match, then verify them before publishing.
+    var snapshotValidator: @MainActor () -> (@MainActor () -> Bool) = { { true } }
+    var forgetNotes: @MainActor () -> Void = {}
+    var calendarAccess: @MainActor () -> Bool = { true }
+    var selectedCalendars: @MainActor () -> Set<String>? = { nil }
+    var remindersAccess: @MainActor () -> Bool = { true }
+}
+
+/// Value types only. No database or authorization object leaves the main actor.
+private struct SearchEvaluation: Sendable {
+    let query: SearchQuery
+    let filter: SearchFilter
+    let includeCompleted: Bool
+    let input: SearchInput
+    let now: Date
+    let calendar: Calendar
+
+    var usesBackground: Bool {
+        let taskCount = input.openTasks.count + input.completed.count
+        let otherCount = input.notes.count + input.friends.count + input.shopping.count + input.githubTargets.count
+        if taskCount + otherCount + (input.events?.count ?? 0) >= 100 { return true }
+        // A few long documents or scans can still be expensive to normalize.
+        return input.notes.reduce(0) { $0 + $1.text.utf8.count + $1.scanText.utf8.count } >= 32_768
+    }
+
+    func run(index: inout SearchIndex) -> SearchResults {
+        SearchResults.make(query: query, filter: filter, includeCompleted: includeCompleted, input: input,
+                           now: now, calendar: calendar, index: &index)
+    }
+
+    @concurrent func match(using previous: SearchIndex) async -> (SearchResults, SearchIndex) {
+        var index = previous
+        let results = run(index: &index)
+        return (results, index)
+    }
 }
 
 /// State of the search sheet: text, filter, loading, paging. Lives as long as the sheet is open and keeps no
@@ -56,6 +91,7 @@ final class SearchModel {
     var includeCompleted = false { didSet { if includeCompleted != oldValue { includeCompletedChanged() } } }
 
     private(set) var results: SearchResults = .empty
+    private(set) var isMatching = false
     private(set) var query: SearchQuery?
     private(set) var eventState: EventState = .idle
     private(set) var onlineState: OnlineState = .idle
@@ -79,10 +115,12 @@ final class SearchModel {
     var plannedTaskIDs: Set<TaskID> { assignmentSnapshot ?? [] }
     @ObservationIgnored private var loadedEvents: [CalendarEvent] = [] {
         didSet {
+            loadedSelection = sources.selectedCalendars()
             calendarNames = loadedEvents.isEmpty ? [:] : sources.calendarNames()
             deadlineEventIDs = loadedEvents.isEmpty ? [] : sources.deadlineEventIDs(loadedEvents)
         }
     }
+    @ObservationIgnored private var loadedSelection: Set<String>?
     /// Periods fetched so far: the initial window, then one per extension. A refetch repeats each one,
     /// because EventKit answers at most four years per request.
     @ObservationIgnored private var fetchedIntervals: [DateInterval] = []
@@ -94,6 +132,8 @@ final class SearchModel {
     @ObservationIgnored private var githubTargetsTask: Task<Void, Never>?
     @ObservationIgnored private var visibleCounts: [SearchSectionKind: Int] = [:]
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
+    @ObservationIgnored private var matchingTask: Task<Void, Never>?
+    @ObservationIgnored private var searchIndex = SearchIndex()
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var refetchTask: Task<Void, Never>?
     @ObservationIgnored private var completedTask: Task<Void, Never>?
@@ -123,7 +163,7 @@ final class SearchModel {
             onlineGeneration += 1
             resetPaging()
         }
-        evaluate()
+        evaluate(typing: true)
         guard query != nil else {
             debounceTask?.cancel()
             return
@@ -372,21 +412,78 @@ final class SearchModel {
 
     // MARK: Results
 
-    /// Filters everything that is loaded for the current text; tasks, notes and shopping are always current.
+    /// A newly locked note must disappear from the rows and the index before returning.
+    func protectionChanged() {
+        sources.forgetNotes()
+        searchIndex = SearchIndex()
+        results = .empty
+        evaluate()
+    }
+
     func evaluate() {
+        evaluate(typing: false)
+    }
+
+    private func evaluate(typing: Bool) {
+        matchingTask?.cancel()
+        matchingTask = nil
+        isMatching = false
         guard !isClosed, let query else {
             results = .empty
             assignmentSnapshot = nil
+            searchIndex = SearchIndex()
+            sources.forgetNotes()
             return
         }
-        let input = SearchInput(events: eventState == .loaded ? loadedEvents : nil, calendarNames: calendarNames,
-                                openTasks: sources.openTasks(), completed: completedLoaded ? completed : [], online: online,
-                                notes: sources.notes(), shopping: sources.shopping(),
+        if eventState == .loaded, !sources.calendarAccess() {
+            loadedEvents = []
+            eventState = .noAccess
+            searchIndex = SearchIndex()
+        }
+        if !loadedEvents.isEmpty, let selected = sources.selectedCalendars(), selected != loadedSelection {
+            loadedEvents = loadedEvents.filter { selected.contains($0.calendarID) }
+            searchIndex = SearchIndex()
+        }
+        var open = filter == .events ? [] : sources.openTasks()
+        var finished = filter != .events && includeCompleted && completedLoaded ? completed : []
+        if !sources.remindersAccess() {
+            open.removeAll { $0.id.source == .reminders }
+            finished.removeAll { $0.item.id.source == .reminders }
+        }
+        let input = SearchInput(events: filter != .tasks && eventState == .loaded ? loadedEvents : nil, calendarNames: calendarNames,
+                                openTasks: open, completed: finished, online: online,
+                                notes: filter == .all ? sources.notes() : [], shopping: filter == .all ? sources.shopping() : [],
                                 settings: filter == .all ? sources.settings(query.text) : [],
                                 githubTargets: filter == .all ? githubTargets : [],
                                 friends: filter == .all ? sources.friends() : [])
-        results = SearchResults.make(query: query, filter: filter, includeCompleted: includeCompleted, input: input,
-                                     now: now(), calendar: calendar)
+        let request = SearchEvaluation(query: query, filter: filter, includeCompleted: includeCompleted,
+                                       input: input, now: now(), calendar: calendar)
+        guard request.usesBackground else {
+            let rows = request.run(index: &searchIndex)
+            publish(rows)
+            return
+        }
+        let stillCurrent = sources.snapshotValidator()
+        results = .empty
+        isMatching = true
+        matchingTask = Task { [weak self, searchIndex, sleep] in
+            if typing { await sleep(.milliseconds(45)) }
+            guard !Task.isCancelled else { return }
+            let (rows, updated) = await request.match(using: searchIndex)
+            guard let self, !Task.isCancelled, !isClosed else { return }
+            matchingTask = nil
+            isMatching = false
+            guard stillCurrent() else {
+                evaluate()
+                return
+            }
+            self.searchIndex = updated
+            publish(rows)
+        }
+    }
+
+    private func publish(_ rows: SearchResults) {
+        results = rows
         if assignmentSnapshot == nil, results.sections.contains(where: { $0.kind == .openTasks }) {
             assignmentSnapshot = sources.plannedTaskIDs()
         }
@@ -416,6 +513,11 @@ final class SearchModel {
     /// Stops running work; answers that arrive later change nothing.
     func close() {
         isClosed = true
+        matchingTask?.cancel()
+        matchingTask = nil
+        isMatching = false
+        searchIndex = SearchIndex()
+        sources.forgetNotes()
         debounceTask?.cancel()
         loadTask?.cancel()
         refetchTask?.cancel()
@@ -439,6 +541,7 @@ final class SearchModel {
         await refetchTask?.value
         await completedTask?.value
         await githubTargetsTask?.value
+        while let matchingTask { await matchingTask.value }
     }
     #endif
 }
