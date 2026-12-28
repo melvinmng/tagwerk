@@ -1,31 +1,200 @@
 import Foundation
 import SQLite3
 import SwiftData
+import TagwerkCore
 import Testing
 @testable import Tagwerk
 
-/// Isolated legacy Build 18 schema fixture whose `AppSettings` physically omits all newly added
-/// fallback and module-selection columns (`appleModelFallbackEnabled`, `moduleSetupVersion`,
-/// `remoteModuleEnabled` … `bibleStudyModuleEnabled`).
-private enum LegacyBuild18Schema: VersionedSchema {
-    static let versionIdentifier = Schema.Version(0, 18, 0)
-
-    static var models: [any PersistentModel.Type] {
-        [AppSettings.self, LocalTask.self, NoteRecord.self]
+/// Unversioned legacy `3a02f96a` schema fixture: all 62 unchanged model types plus all 179 stored `AppSettings`
+/// properties verbatim from `3a02f96a` (without the 11 newly added fallback and module-selection columns).
+/// Note: After PR #521 merges into `main`, `PersonalIssuePlanRecord` and any #521 `AppSettings` fields
+/// must be mirrored into the pre-upgrade fixture as well.
+private enum Legacy3a02f96aStore {
+    static var modelTypes: [any PersistentModel.Type] {
+        [AppSettings.self] + ModelContainerFactory.modelTypes.filter { $0 != Tagwerk.AppSettings.self }
     }
 
     @Model
     final class AppSettings {
         var workdayStartMinutes: Int = 540
         var workdayEndMinutes: Int = 1080
+        var lunchStartMinutes: Int = 720
+        var lunchDurationMinutes: Int = 60
         var bufferMinutes: Int = 10
+        var leadTimeMinutes: Int = 120
+        var deadlineCalendarNotifications: Bool = true
+        var githubTaskNotifications: Bool = true
+        var jiraTaskNotifications: Bool = true
+        var jiraSelectionsData: Data? = nil
+        var reminderTaskNotifications: Bool = true
+        var localTaskNotifications: Bool = true
+        var selectedCalendarIDs: [String]? = nil
+        var selectedReminderListIDs: [String]? = nil
         var setupCompleted: Bool = false
+        var selectedProjectIDs: [String]? = nil
+        var gitHubContactLinksData: Data? = nil
+        var weekScheduleData: Data? = nil
+        var planCalendarID: String? = nil
+        var deadlineCalendarIDs: [String]? = nil
+        var defaultTaskMinutes: Int = 30
+        var defaultEventMinutes: Int = 60
+        var mergeDuplicateEvents: Bool = true
+        var dayTimelineStyle: String = "list"
+        var prefersTimelineList: Bool = false
+        var aiModelSlug: String? = nil
+        var aiModelsData: Data? = nil
+        var aiModelsFetchedAt: Date? = nil
+        var aiReasoningEffort: String? = nil
+        var aiWorkAhead: Bool = true
+        var aiLongerDays: String = "forDeadlines"
+        var aiPlanningRulesData: Data?
+        var dayPlannerSettingsData: Data?
+        var goalKilocalories: Int = 2300
+        var goalWaterMilliliters: Int = 2000
+        var goalWorkoutsPerWeek: Int = 3
+        var goalWorkoutMinutesPerWeek: Int = 150
+        var goalStepsPerDay: Int = 8000
+        var workoutGoalMigrated: Bool = false
+        var proteinGoalEnabled: Bool = false
+        var goalProteinGrams: Int = 120
+        var goalPlansMigrated: Bool = false
+        var activityCreditPercent: Int = 50
+        var countsForeignNutrition: Bool = false
+        var foodLookupConsent: Bool = false
+        var foodLookupContact: String? = nil
+        var saturatedFatEnabled: Bool = false
+        var saltEnabled: Bool = false
+        var bodyFatEnabled: Bool = false
+        var morningWeightEnabled: Bool = true
+        var drinkPreset1Milliliters: Int = 250
+        var drinkPreset2Milliliters: Int = 330
+        var drinkPreset3Milliliters: Int = 500
+        var mealEstimationConsent: Bool = false
+        var shoppingListID: String? = nil
+        var shoppingSuggestionDismissed: Bool = false
+        var shoppingCategoriesSeeded: Bool = false
+        var shoppingSortConsent: Bool = false
+        var shoppingSortConsentVersion: Int = 0
+        var shoppingRecipeConsent: Bool = false
+        var mailSummaryConsent: Bool = false
+        var noteAssistantConsent: Bool = false
+        var healthCardDismissed: Bool = false
+        var showsIntakeInPlan: Bool = true
+        var widgetShowsNutrition: Bool = true
+        var bedtimeMinutes: Int = 1380
+        var eveningRemindersEnabled: Bool = true
+        var morningReminderEnabled: Bool = false
+        var morningReminderMinutes: Int = 450
+        var weekPlanningReminderEnabled: Bool = false
+        var weekPlanningReminderWeekday: Int = 1
+        var weekPlanningReminderMinutes: Int = 1080
+        var recentRepositories: [String]? = nil
+        var weekPlanningCardDismissedDayKey: String? = nil
+        var bibleStudyOfferRaw: String = "evening"
+        var bibleStudyReminderEnabled: Bool = false
+        var bibleStudyReminderTimesData: Data? = nil
+        var bibleStudyReminderShowsPassage: Bool = true
+        var bibleStudySkippedDayKey: String? = nil
+        var bibleStudySuggestionSnoozedUntil: Date? = nil
+        var bibleStudySuggestionShownKeys: String? = nil
+        var lightsOffsetUpgradeDone: Bool = false
+        var showsRoutinesInPlan: Bool = true
+        var noteSuggestionConsent: Bool = false
+        var noteSortOrderRaw: String = "modified"
+        var noteSortAscending: Bool = false
+        var noteGroupsByDate: Bool = true
         var noteLockEnabled: Bool = false
         var noteLockPrivateFolders: Bool = false
+        var noteLockExplained: Bool = false
+        var movementSourceMigrated: Bool = false
+        var backupIncludesPrivateNotes: Bool = true
+        var autoBackupEnabled: Bool = false
+        var backupFolderBookmark: Data? = nil
+        var lastAutoBackupAt: Date? = nil
+        var lastBackupError: String? = nil
+        var backupEncryptionEnabled: Bool = false
+        var backupPlainHintShown: Bool = false
+        var quietHoursEnabled: Bool = false
+        var quietHoursStartsAtBedtime: Bool = true
+        var quietStartMinutes: Int = 1380
+        var quietEndMinutes: Int = 420
+        var reminderDefaultsData: Data? = nil
+        var focusQuietSince: Date? = nil
+        var focusQuietCatchUpFrom: Date? = nil
+        var focusQuietCatchUpAt: Date? = nil
+        var focusQuietCatchUpUntil: Date? = nil
+        var focusWorkMinutes: Int = 25
+        var focusShortBreakMinutes: Int = 5
+        var focusLongBreakMinutes: Int = 15
+        var focusRounds: Int = 4
+        var focusUsesPomodoro: Bool = true
+        var focusAsksDurationAtStart: Bool = true
+        var focusLastStartMinutes: Int? = nil
+        var effortHistoryInPlanning: Bool = true
+        var travelTimeEnabled: Bool = true
+        var homeAddress: String? = nil
+        var homeLatitude: Double? = nil
+        var homeLongitude: Double? = nil
+        var travelTransportRaw: String = "automobile"
+        var travelShowsReturn: Bool = false
+        var voiceInputEnabled: Bool = true
+        var voiceExplained: Bool = false
+        var voiceRecognitionLanguage: String = "auto"
+        var recipeLanguage: String = "auto"
+        var voiceAnswerLanguage: String? = nil
+        var shoppingLanguage: String = "recipes"
+        var dictationPlaceLanguagesData: Data? = nil
+        var shoppingItemsLanguage: String? = nil
+        var voiceReadAloud: String = "never"
+        var voiceGermanVoiceID: String? = nil
+        var voiceEnglishVoiceID: String? = nil
+        var voiceRate: Double = 0.5
+        var voiceAnnounceActions: Bool = true
+        var voiceModeSendDelay: Double = 2
+        var voiceModeSilenceLimit: Double = 30
+        var voiceModeExplained: Bool = false
+        var siriTipShoppingDone: Bool = false
+        var siriTipWaterDone: Bool = false
+        var adviceEnabled: Bool = true
+        var adviceShowsInMorning: Bool = true
+        var adviceShowsInPlan: Bool = true
+        var adviceRowDismissedDayKey: String? = nil
+        var adviceSeenDayKey: String? = nil
+        var friendCloseDays: Int = 14
+        var friendFriendsDays: Int = 28
+        var friendAcquaintancesDays: Int = 84
+        var friendMorningSuggestionEnabled: Bool = true
+        var friendEveningQuestionEnabled: Bool = true
+        var friendCalendarSuggestionsEnabled: Bool = true
+        var friendSuggestionDoneDayKey: String? = nil
         var financeEnabled: Bool = false
-        var adviceEnabled: Bool = false
-        var bibleStudyOfferRaw: String = "routineEvening"
-        var aiModelSlug: String? = nil
+        var financeIntroShown: Bool = false
+        var financeEncryptionPromptShown: Bool = false
+        var financeLockEnabled: Bool = true
+        var financeInBackup: Bool = true
+        var financeVariableSpendingCents: Int = 0
+        var financeVariableMarginPercent: Int = 15
+        var financeBufferCents: Int = 0
+        var financeCancelTaskOffered: Bool = true
+        var financeBalanceTaskOffered: Bool = true
+        var financeBalanceTaskKey: String = ""
+        var financeTaxRateMilliPercent: Int = 26_375
+        var financeTaxAllowanceCents: Int = 100_000
+        var financeTaxPartialExemptionPercent: Int = 30
+        var financeTaxValuesDayKey: String = ""
+        var waitingSectionExpanded: Bool = false
+        var waitingFollowUpNotifications: Bool = true
+        var waitingDefaultFollowUpDays: Int = 3
+        var bodyHeightCm: Int? = nil
+        var birthYear: Int? = nil
+        var formulaSexRaw: String? = nil
+        var bodyOverridesRaw: String? = nil
+        var healthBodyHeightCm: Int? = nil
+        var healthBirthYear: Int? = nil
+        var healthFormulaSexRaw: String? = nil
+        var healthBodyProfileReadAt: Date? = nil
+        var goalPlanningConsent: Bool = false
+        var goalDataOffGroupsRaw: String? = nil
 
         init() {}
     }
@@ -41,20 +210,20 @@ struct ModelStoreLocationTests {
         #expect(url.path.hasPrefix(applicationSupport.path))
     }
 
-    @Test @MainActor func legacyBuild18StoreWithoutNewColumnsMigratesAndPreservesDataAndNoteProtection() throws {
+    @Test @MainActor func legacy3a02f96aFullSchemaStoreMigratesAndPreservesDataAndNoteProtection() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let storeURL = directory.appendingPathComponent("build18.store")
+        let storeURL = directory.appendingPathComponent("legacy-3a02f96a.store")
 
-        // 1. Write an authentic on-disk Build 18 SQLite store lacking all 11 newly added AppSettings columns.
+        // 1. Write a full 63-table, 179-column AppSettings unversioned SQLite store matching `3a02f96a` on disk.
         do {
-            let legacySchema = Schema(versionedSchema: LegacyBuild18Schema.self)
+            let legacySchema = Schema(Legacy3a02f96aStore.modelTypes)
             let legacyConfig = ModelConfiguration(schema: legacySchema, url: storeURL, cloudKitDatabase: .none)
             let legacyContainer = try ModelContainer(for: legacySchema, configurations: legacyConfig)
             let legacyContext = legacyContainer.mainContext
 
-            let legacySettings = LegacyBuild18Schema.AppSettings()
+            let legacySettings = Legacy3a02f96aStore.AppSettings()
             legacySettings.setupCompleted = true
             legacySettings.noteLockEnabled = true
             legacySettings.noteLockPrivateFolders = true
@@ -64,31 +233,62 @@ struct ModelStoreLocationTests {
             legacySettings.bufferMinutes = 25
             legacyContext.insert(legacySettings)
 
-            legacyContext.insert(LocalTask(title: "Alt-Aufgabe Build 18"))
-            let lockedNote = NoteRecord(text: "Geschützte Build-18-Notiz")
+            let legacyTask = LocalTask(title: "Alt-Aufgabe 3a02f96a")
+            legacyContext.insert(legacyTask)
+            let plannedDay = PlanDay(year: 2026, month: 12, day: 29)
+            legacyContext.insert(DayAssignment(taskKey: "local:\(legacyTask.id.uuidString)", day: plannedDay))
+            let lockedNote = NoteRecord(text: "Geschützte Alt-Notiz")
             lockedNote.isLocked = true
             legacyContext.insert(lockedNote)
+            legacyContext.insert(FriendRecord(givenName: "Lea", familyName: "Test", circle: .close, createdAt: .now))
+            let habit = Habit(
+                id: UUID(),
+                name: "Lesen",
+                symbol: "book",
+                order: 0,
+                source: .manual,
+                daysPerWeek: 7,
+                daylightMinutes: 20,
+                start: plannedDay,
+                pausedSince: nil,
+                pauses: []
+            )
+            legacyContext.insert(HabitRecord(habit, createdAt: .now))
+            legacyContext.insert(FinanceAccountRecord(name: "Giro", kind: .checking, createdAt: .now))
             try legacyContext.save()
         }
 
-        // 2. Verify on raw SQLite that the new columns physically do not exist before migration.
+        // 2. Verify on raw SQLite that all 63 tables exist and none of the 11 new AppSettings columns exist yet.
+        let legacyTables = try Self.tableNames(in: storeURL)
+        #expect(legacyTables.count == 63)
         let legacyColumns = try Self.tableColumns(in: storeURL, table: "ZAPPSETTINGS")
-        #expect(!legacyColumns.contains("ZAPPLEMODELFALLBACKENABLED"))
-        #expect(!legacyColumns.contains("ZMODULESETUPVERSION"))
-        #expect(!legacyColumns.contains("ZREMOTEMODULEENABLED"))
-        #expect(!legacyColumns.contains("ZNOTESMODULEENABLED"))
+        #expect(legacyColumns.count >= 179)
+        let newColumns = [
+            "ZAPPLEMODELFALLBACKENABLED", "ZMODULESETUPVERSION", "ZREMOTEMODULEENABLED",
+            "ZNOTESMODULEENABLED", "ZSHOPPINGMODULEENABLED", "ZCAPTUREMODULEENABLED",
+            "ZALARMMODULEENABLED", "ZFRIENDSMODULEENABLED", "ZEXPERIMENTSMODULEENABLED",
+            "ZJOURNALMODULEENABLED", "ZBIBLESTUDYMODULEENABLED",
+        ]
+        for column in newColumns {
+            #expect(!legacyColumns.contains(column))
+        }
 
         // 3. Reopen the exact on-disk file with the current TagwerkSchemaV1 container (no reset, no recovery).
         let upgraded = try ModelContainerFactory.make(url: storeURL)
         let context = upgraded.mainContext
 
         let tasks = try context.fetch(FetchDescriptor<LocalTask>())
-        #expect(tasks.map(\.title) == ["Alt-Aufgabe Build 18"])
+        #expect(tasks.map(\.title) == ["Alt-Aufgabe 3a02f96a"])
 
         let notes = try context.fetch(FetchDescriptor<NoteRecord>())
         #expect(notes.count == 1)
-        #expect(notes.first?.text == "Geschützte Build-18-Notiz")
+        #expect(notes.first?.text == "Geschützte Alt-Notiz")
         #expect(notes.first?.isLocked == true)
+
+        #expect(try context.fetchCount(FetchDescriptor<DayAssignment>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<FriendRecord>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<HabitRecord>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<FinanceAccountRecord>()) == 1)
 
         let settings = try AppSettings.current(in: context)
         #expect(settings.setupCompleted)
@@ -112,7 +312,7 @@ struct ModelStoreLocationTests {
         #expect(modules.isEnabled(.bibleStudy))
     }
 
-    @Test func storeRecovery_archivesSidecarsAndAllowsFreshStore() throws {
+    @Test @MainActor func storeRecovery_archivesSidecarsAndAllowsFreshStore() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -132,6 +332,26 @@ struct ModelStoreLocationTests {
 
         let fresh = try ModelContainerFactory.make(url: storeURL)
         #expect(try fresh.mainContext.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+    }
+
+    private static func tableNames(in storeURL: URL) throws -> Set<String> {
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(storeURL.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        defer { sqlite3_close(db) }
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'Z%' AND substr(name, 1, 2) != 'Z_';", -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        defer { sqlite3_finalize(stmt) }
+        var names: Set<String> = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            if let name = sqlite3_column_text(stmt, 0) {
+                names.insert(String(cString: name).uppercased())
+            }
+        }
+        return names
     }
 
     private static func tableColumns(in storeURL: URL, table: String) throws -> Set<String> {

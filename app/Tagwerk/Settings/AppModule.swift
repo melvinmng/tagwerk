@@ -143,9 +143,9 @@ enum ModuleToggleOutcome: Equatable {
 final class ModuleController {
     private let settings: AppSettings
     private let context: ModelContext
-    private let hasActiveAlarms: @MainActor () -> Bool
-    private let hasAnyAlarms: @MainActor () -> Bool
-    private let hasFinanceData: @MainActor () -> Bool
+    private let hasActiveAlarms: @MainActor @Sendable () -> Bool
+    private let hasAnyAlarms: @MainActor @Sendable () -> Bool
+    private let hasFinanceData: @MainActor @Sendable () -> Bool
     private let onChanged: @MainActor (AppModule, Bool) -> Void
 
     /// Non-nil when a deep link or shortcut pointed at a disabled module.
@@ -153,9 +153,9 @@ final class ModuleController {
     var disabledRouteNotice: AppModule?
 
     init(settings: AppSettings, context: ModelContext,
-         hasActiveAlarms: @escaping @MainActor () -> Bool = { false },
-         hasAnyAlarms: @escaping @MainActor () -> Bool = { false },
-         hasFinanceData: @escaping @MainActor () -> Bool = { false },
+         hasActiveAlarms: @escaping @MainActor @Sendable () -> Bool = { false },
+         hasAnyAlarms: @escaping @MainActor @Sendable () -> Bool = { false },
+         hasFinanceData: @escaping @MainActor @Sendable () -> Bool = { false },
          onChanged: @escaping @MainActor (AppModule, Bool) -> Void = { _, _ in }) {
         self.settings = settings
         self.context = context
@@ -279,14 +279,14 @@ final class ModuleController {
             let notes = (try? context.fetch(FetchDescriptor<NoteRecord>())) ?? []
             return notes.contains { note in
                 guard note.deletedAt == nil else { return false }
-                guard note.kind == .free || note.kind == .dreamLog || note.kind == .morningStart || note.kind == .eveningWrapUp else { return false }
+                guard note.kind == .free || note.kind == .dream || note.kind == .morning || note.kind == .evening else { return false }
                 return note.folderID.map { !excludedFolderIDs.contains($0) } ?? true
             }
         case .shopping:
             let folders = (try? context.fetch(FetchDescriptor<NoteFolderRecord>())) ?? []
             let recipeFolderIDs = Set(folders.filter { $0.role == .recipes }.map(\.id))
             let hasRecipes = ((try? context.fetch(FetchDescriptor<NoteRecord>())) ?? []).contains {
-                $0.deletedAt == nil && ($0.kind == .recipe || ($0.folderID.map(recipeFolderIDs.contains) ?? false))
+                $0.deletedAt == nil && ($0.folderID.map(recipeFolderIDs.contains) ?? false)
             }
             return hasRecipes || settings.shoppingListID != nil
         case .finance:

@@ -52,19 +52,20 @@ struct ModuleControllerTests {
     }
 
     @Test func activeAlarmsBlockDisablingAlarmModule() throws {
+        @MainActor final class FlagBox { var active = true }
         let container = try ModelContainerFactory.make(inMemory: true)
         let context = container.mainContext
         let settings = try AppSettings.current(in: context)
-        var activeAlarms = true
+        let alarms = FlagBox()
         let controller = ModuleController(settings: settings, context: context,
-                                          hasActiveAlarms: { activeAlarms },
-                                          hasAnyAlarms: { activeAlarms })
+                                          hasActiveAlarms: { alarms.active },
+                                          hasAnyAlarms: { alarms.active })
         controller.classifyInitialInstall(freshInstall: false)
 
         #expect(controller.setEnabled(false, for: .alarm) == .blockedByActiveAlarm)
         #expect(controller.isEnabled(.alarm))
 
-        activeAlarms = false
+        alarms.active = false
         #expect(controller.setEnabled(false, for: .alarm) == .applied)
         #expect(!controller.isEnabled(.alarm))
     }

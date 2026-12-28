@@ -201,17 +201,22 @@ final class AIEnvironment {
 extension AIEnvironment {
     /// Production wiring: keychain session and URLSession transport. With `-TagwerkDemoAI` in the
     /// simulator, a signed-in demo session with scripted answers instead.
-    static func make(settings: AppSettings) -> AIEnvironment {
+    static func make(settings: AppSettings, localModel: (any AppleLanguageModelGenerating)? = nil) -> AIEnvironment {
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
+        let resolvedLocal: any AppleLanguageModelGenerating = localModel
+            ?? (isTestHost ? UnavailableAppleLanguageModel() : SystemAppleLanguageModel())
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains(DemoAITransport.launchArgument) {
             let transport = DemoAITransport()
             let store = InMemoryChatGPTCredentialStore(tokens: DemoAITransport.tokens, clientID: "demo")
             let session = ChatGPTSessionStore(store: store, transport: transport)
-            return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport), settings: settings)
+            return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport),
+                                 settings: settings, localModel: resolvedLocal)
         }
         #endif
         let transport = URLSessionAITransport()
         let session = ChatGPTSessionStore(store: KeychainChatGPTCredentialStore(), transport: transport)
-        return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport), settings: settings)
+        return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport),
+                             settings: settings, localModel: resolvedLocal)
     }
 }

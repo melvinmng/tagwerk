@@ -12229,6 +12229,16 @@
         }
       }
     },
+    "Bleibt auf diesem Gerät – ohne Übertragung an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays on this device — without sending anything to ChatGPT."
+          }
+        }
+      }
+    },
     "Bleibt erhalten": {
       "localizations": {
         "en": {
@@ -30975,6 +30985,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Local"
+          }
+        }
+      }
+    },
+    "Lokal auf dem Gerät": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locally on device"
+          }
+        }
+      }
+    },
+    "Lokal sortieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort locally"
+          }
+        }
+      }
+    },
+    "Lokal zusammenfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarize locally"
+          }
+        }
+      }
+    },
+    "Lokal übersetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate locally"
           }
         }
       }
@@ -51997,12 +52047,32 @@
         }
       }
     },
+    "ins Deutsche, lokal auf dem Gerät": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "into German, locally on device"
+          }
+        }
+      }
+    },
     "ins Deutsche, mit ChatGPT": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "into German, with ChatGPT"
+          }
+        }
+      }
+    },
+    "ins Englische, lokal auf dem Gerät": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "into English, locally on device"
           }
         }
       }
@@ -54478,6 +54548,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Translate, language"
+          }
+        }
+      }
+    },
+    "Übersetzt lokal auf diesem Gerät – ohne Übertragung an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translates locally on this device — without sending anything to ChatGPT."
           }
         }
       }

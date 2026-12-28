@@ -2513,11 +2513,12 @@ struct BackupTests {
     }
 
     @Test func wakePlansRoundTripThroughLocalBackupAndLegacyFilesPreserveAlarms() throws {
+        let context = source.mainContext
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 
-        let plan = WakePlan(label: "Arbeit", time: WakeTime(hour: 6, minute: 45), enabled: true)
+        let plan = WakePlan(title: "Arbeit", enabled: true, time: 6 * 60 + 45)
         var restoredPlans: [WakePlan]?
         let backup = BackupService(context: context, settings: sourceSettings,
                                    safetyCopyDirectory: directory.appending(path: "safety"),

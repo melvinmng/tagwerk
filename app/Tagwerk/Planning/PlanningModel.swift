@@ -130,7 +130,7 @@ final class PlanningModel {
     /// Bumped by "Heute" and by a return after `NowMarker.realignAfter`; the day views align to "now" when it changes.
     private(set) var nowAlignmentToken = 0
     /// Bumped whenever the model finishes a reload or rejects a write, clearing pending grid commits.
-    private(set) var pendingClearToken = 0
+    var pendingClearToken = 0
     /// Bumped when a day is opened by a jump (date picker, month, "Zeigen"), never by paging.
     private(set) var dayOpeningToken = 0
     /// The day a jump opened, until its day view took it over to scroll to the first entry (`openingHandled()`).
@@ -176,8 +176,8 @@ final class PlanningModel {
     /// Tasks with a repetition: reminders with a rule and local tasks (for "Aufwand ändern …" and ↻).
     private(set) var recurringTaskIDs: Set<TaskID> = []
     var resolvedLinks: [String: ResolvedLink] = [:]
-    private(set) var pendingBlockDecision: PendingBlockDecision?
-    private(set) var lastError: String?
+    var pendingBlockDecision: PendingBlockDecision?
+    var lastError: String?
 
     let taskList: TaskListModel
     let calendarStore: CalendarStore
@@ -199,25 +199,65 @@ final class PlanningModel {
     }
 
     /// Progress of every open task with an effort that already has blocks.
-    private(set) var sessionProgress: [TaskID: SessionProgress] = [:]
+    var sessionProgress: [TaskID: SessionProgress] = [:]
     /// Tasks whose blocks hold less time than their effort ("Noch einzuplanen", mockup RZ1).
-    private(set) var toSchedule: [TaskItem] = []
+    var toSchedule: [TaskItem] = []
     /// Minutes already in blocks per task (session window), for the AI's remaining effort.
-    private(set) var blockedMinutesByTask: [TaskID: Int] = [:]
+    var blockedMinutesByTask: [TaskID: Int] = [:]
     /// Repetition rules of repeating tasks, for their session window.
     var recurrenceRules: [TaskID: RecurrenceRule] = [:]
     /// Full recurrences of open repeating tasks, to compare a changed rule with the current one.
     var recurrences: [TaskID: Recurrence] = [:]
     /// The block created by the last "Duplizieren", for "Widerrufen".
-    private(set) var lastDuplicate: CalendarEvent?
+    var lastDuplicate: CalendarEvent?
     /// Open AI suggestion batches that touch the shown range.
     private(set) var suggestionBatches: [SuggestionBatch] = []
     /// Duration counted for tasks without effort.
     var defaultTaskMinutes: Int { settings.defaultTaskMinutes }
     /// Placeholder events of the shown days that may belong to a real event (design §13.15 M1).
-    private(set) var mergeSuggestions: [MergeSuggestion] = []
+    var mergeSuggestions: [MergeSuggestion] = []
     /// Kept event ID → the accepted merges whose copies it hides.
     var appliedMerges: [String: [MergeSuggestion]] = [:]
+
+    /// The last move between days, for "Widerrufen".
+    struct DayMove: Equatable {
+        let taskID: TaskID
+        let previousDay: PlanDay?
+        /// Moved blocks with their former start.
+        let blocks: [(id: String, start: Date)]
+        /// Blocks this move created ("In den nächsten freien Block"); taking the move back deletes them.
+        var createdBlockIDs: [String] = []
+        var movedBlocks: Int { blocks.count }
+
+        static func == (lhs: DayMove, rhs: DayMove) -> Bool {
+            lhs.taskID == rhs.taskID && lhs.previousDay == rhs.previousDay && lhs.blocks.map(\.id) == rhs.blocks.map(\.id)
+                && lhs.createdBlockIDs == rhs.createdBlockIDs
+        }
+    }
+
+    var lastMove: DayMove?
+
+    /// The evening entry "☾ Morgen planen" on today's capacity card.
+    struct EveningEntry: Equatable {
+        let day: PlanDay
+        let freeMinutes: Int
+        let leftCount: Int
+    }
+
+    /// Today has no working time left: a day off, or the clock has reached the end of today's work.
+    var isTodayOver = false
+    /// Once today is over: open tasks planned for today or due today (without a later day) and without a
+    /// future time block ("Von heute übrig"). Recurring reminders are left out; their next occurrence follows.
+    var leftFromToday: [TaskItem] = []
+    /// The same selection before today is over: what the sheet "Unerledigtes verschieben" works on, when the capacity card
+    /// offers it in the late afternoon or on an overbooked day (RO10a). Equal to `leftFromToday` once today is over.
+    var openFromToday: [TaskItem] = []
+    /// The next working day within five days after today (decision 5).
+    var nextPlanDay: PlanDay?
+    /// Today's evening line, only while today is shown and over and a working day follows.
+    var eveningEntry: EveningEntry?
+    /// The last "Alle auf morgen", for one "Widerrufen".
+    var lastMoveGroup: [DayMove]?
 
     // MARK: Deadline marks state (plan deadline-marking)
 

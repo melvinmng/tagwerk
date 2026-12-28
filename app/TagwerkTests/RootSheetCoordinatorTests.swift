@@ -7,7 +7,7 @@ struct RootSheetCoordinatorTests {
     @Test func dispatchesPendingItemsInStrictPriorityOrder() {
         let coordinator = RootSheetCoordinator()
         let financeID = UUID()
-        let friendPrompt = FriendContactPrompt(friendID: UUID(), friendName: "Lea", taskTitle: "Anrufen")
+        let friendPrompt = FriendContactPrompt(friendID: UUID(), taskKey: "local:test", firstName: "Lea")
         var events: [String] = []
 
         coordinator.enqueueShareInbox()

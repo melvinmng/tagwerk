@@ -78,8 +78,10 @@ struct MailTaskSheet: View {
         } footer: {
             if case .failed(let message) = model.phase {
                 Text(message).foregroundStyle(.redText)
-            } else if showsMail && environment.settings.mailSummaryConsent {
+            } else if showsMail && environment.settings.mailSummaryConsent && environment.ai.isSignedIn {
                 Text("Gesendet werden nur Betreff, Absendername und Text, nur auf dein Tippen.")
+            } else if showsMail && !environment.ai.isSignedIn && environment.ai.hasLocalFallback {
+                Text("Bleibt auf diesem Gerät – ohne Übertragung an ChatGPT.")
             }
         }
     }
@@ -116,6 +118,19 @@ struct MailTaskSheet: View {
             } label: {
                 HStack {
                     Label("Mit ChatGPT zusammenfassen", systemImage: "sparkles")
+                    if model.phase == .loading {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(model.phase == .loading || model.bodyText.isEmpty)
+        } else if environment.ai.hasLocalFallback {
+            Button {
+                model.summarizeLocally()
+            } label: {
+                HStack {
+                    Label("Lokal zusammenfassen", systemImage: "cpu")
                     if model.phase == .loading {
                         Spacer()
                         ProgressView()

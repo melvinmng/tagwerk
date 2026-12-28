@@ -5351,5 +5351,13 @@
   "Mit den Grundlagen starten": "Start with the basics",
   "Mit Auswahl fortfahren": "Continue with selection",
   "Lokales Apple-Modell (auf dem Gerät)": "Local Apple model (on-device)",
-  "%@ Unterstützte Text-Hilfen (Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung, Text-Rezepte und Mahlzeitenschätzungen aus Text) laufen damit ausschließlich lokal auf deinem iPhone, ohne Daten an OpenAI zu senden und ohne ChatGPT-Freigabe. Fotos, Web-Links und ChatGPT-Planung erfordern weiterhin ChatGPT und deine jeweilige Freigabe.": "%@ Supported text helpers (mail summaries, shopping sorting, translation, plain-text recipes and text-based meal estimates) run strictly on your iPhone without sending data to OpenAI and without ChatGPT consent. Photos, web links and ChatGPT planning still require ChatGPT and your respective consent."
+  "%@ Unterstützte Text-Hilfen (Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung, Text-Rezepte und Mahlzeitenschätzungen aus Text) laufen damit ausschließlich lokal auf deinem iPhone, ohne Daten an OpenAI zu senden und ohne ChatGPT-Freigabe. Fotos, Web-Links und ChatGPT-Planung erfordern weiterhin ChatGPT und deine jeweilige Freigabe.": "%@ Supported text helpers (mail summaries, shopping sorting, translation, plain-text recipes and text-based meal estimates) run strictly on your iPhone without sending data to OpenAI and without ChatGPT consent. Photos, web links and ChatGPT planning still require ChatGPT and your respective consent.",
+  "Bleibt auf diesem Gerät – ohne Übertragung an ChatGPT.": "Stays on this device — without sending anything to ChatGPT.",
+  "Lokal zusammenfassen": "Summarize locally",
+  "Lokal sortieren": "Sort locally",
+  "Lokal auf dem Gerät": "Locally on device",
+  "ins Englische, lokal auf dem Gerät": "into English, locally on device",
+  "ins Deutsche, lokal auf dem Gerät": "into German, locally on device",
+  "Lokal übersetzen": "Translate locally",
+  "Übersetzt lokal auf diesem Gerät – ohne Übertragung an ChatGPT.": "Translates locally on this device — without sending anything to ChatGPT."
 }

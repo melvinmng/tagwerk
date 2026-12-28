@@ -432,17 +432,29 @@ struct ShoppingListView: View {
                 .disabled(!environment.ai.isSignedIn)
             }
             Section {
+                let canUseLocal = !environment.ai.isSignedIn && environment.ai.hasLocalFallback
+                let canSortOrTranslate = environment.ai.isSignedIn || canUseLocal
                 Button(action: startSorting) {
-                    Label("Mit ChatGPT sortieren", systemImage: "sparkles")
-                    if !environment.ai.isSignedIn { Text("Anmeldung unter Einstellungen › KI") }
+                    Label(canUseLocal ? String(localized: "Lokal sortieren") : String(localized: "Mit ChatGPT sortieren"),
+                          systemImage: canUseLocal ? "cpu" : "sparkles")
+                    if canUseLocal {
+                        Text("Lokal auf dem Gerät")
+                    } else if !environment.ai.isSignedIn {
+                        Text("Anmeldung unter Einstellungen › KI")
+                    }
                 }
-                .disabled(!environment.ai.isSignedIn || busy)
+                .disabled(!canSortOrTranslate || busy)
                 Button(action: startTranslating) {
                     Label("Artikel übersetzen …", systemImage: "globe")
-                    Text(environment.ai.isSignedIn ? Self.translateSubtitle(environment.settings.contentLanguages.shoppingLanguage())
-                                                   : String(localized: "Anmeldung unter Einstellungen › KI"))
+                    if environment.ai.isSignedIn {
+                        Text(Self.translateSubtitle(environment.settings.contentLanguages.shoppingLanguage()))
+                    } else if canUseLocal {
+                        Text(Self.localTranslateSubtitle(environment.settings.contentLanguages.shoppingLanguage()))
+                    } else {
+                        Text("Anmeldung unter Einstellungen › KI")
+                    }
                 }
-                .disabled(!environment.ai.isSignedIn || model.openItems.isEmpty || busy)
+                .disabled(!canSortOrTranslate || model.openItems.isEmpty || busy)
                 Button { showsCategories = true } label: { Label("Kategorien verwalten", systemImage: "list.bullet.indent") }
             }
             Section {
@@ -568,8 +580,9 @@ struct ShoppingListView: View {
 
     /// The first tap asks for consent; nothing is sent before the user agreed.
     private func startSorting() {
-        guard environment.ai.isSignedIn, sorting == nil, translation?.isTranslating != true else { return }
-        if environment.settings.hasShoppingSortConsent { sort() } else { showsSortConsent = true }
+        let canUseLocal = !environment.ai.isSignedIn && environment.ai.hasLocalFallback
+        guard (environment.ai.isSignedIn || canUseLocal), sorting == nil, translation?.isTranslating != true else { return }
+        if canUseLocal || environment.settings.hasShoppingSortConsent { sort() } else { showsSortConsent = true }
     }
 
     private func sort() {
@@ -611,6 +624,13 @@ struct ShoppingListView: View {
         language == .english ? String(localized: "ins Englische, mit ChatGPT") : String(localized: "ins Deutsche, mit ChatGPT")
     }
 
+    /// "ins Englische, lokal auf dem Gerät"
+    static func localTranslateSubtitle(_ language: VoiceLanguage) -> String {
+        language == .english
+            ? String(localized: "ins Englische, lokal auf dem Gerät")
+            : String(localized: "ins Deutsche, lokal auf dem Gerät")
+    }
+
     /// "N Artikel übersetzt" with "Rückgängig" is a notice of the central `UndoCenter`: it stays on the topmost surface and its timer
     /// survives leaving this page. The model keeps the state the undo needs; the view hands the notice over when a rename happened and
     /// withdraws it when the state is cleared (undone).
@@ -631,8 +651,9 @@ struct ShoppingListView: View {
 
     /// The first tap asks for the consent; nothing is sent before the user agreed.
     private func startTranslating() {
-        guard environment.ai.isSignedIn, sorting == nil, translation?.isTranslating != true else { return }
-        if environment.settings.hasShoppingSortConsent { translate() } else { showsTranslateConsent = true }
+        let canUseLocal = !environment.ai.isSignedIn && environment.ai.hasLocalFallback
+        guard (environment.ai.isSignedIn || canUseLocal), sorting == nil, translation?.isTranslating != true else { return }
+        if canUseLocal || environment.settings.hasShoppingSortConsent { translate() } else { showsTranslateConsent = true }
     }
 
     private func translate() {

@@ -196,7 +196,7 @@ final class AppEnvironment {
     /// The search sheet is open. Set through `openSearch()`; assistant, notifications and links close it.
     var isSearchPresented = false
     /// The model of the open (or last) search sheet; it holds nothing after `close()`.
-    @ObservationIgnored private(set) var activeSearch: SearchModel?
+    @ObservationIgnored var activeSearch: SearchModel?
     /// Set by `DemoData` once the sample data is created; the UI tests wait for the marker view it drives.
     var isDemoDataReady = false
     /// Number of EventKit changes `startObservingChanges()` has finished handling, and whether one is being handled now.
@@ -253,7 +253,7 @@ final class AppEnvironment {
     @ObservationIgnored private var notificationUpdates: Task<Void, Never>?
     @ObservationIgnored private var gitHubRegistration: Task<Void, Never>?
     @ObservationIgnored var snapshotUpdates: Task<Void, Never>?
-    @ObservationIgnored private var adviceSwitchUpdates: Task<Void, Never>?
+    @ObservationIgnored var adviceSwitchUpdates: Task<Void, Never>?
     @ObservationIgnored var pendingSnapshot: Task<Void, Never>?
 
     /// `notificationCenter` defaults to the system center, `health` to HealthKit and `reminderStore` to the
@@ -549,33 +549,6 @@ final class AppEnvironment {
         self.friends = friends
         let financeStore = FinanceStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         self.financeStore = financeStore
-        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
-        let hasAlarms: @MainActor () -> Bool = isTestHost ? { false } : { !WakeStore.shared.plans.isEmpty }
-        let hasActiveAlarms: @MainActor () -> Bool = isTestHost ? { false } : { WakeStore.shared.plans.contains(where: \.enabled) }
-        self.modules = ModuleController(
-            settings: settings,
-            context: context,
-            hasActiveAlarms: hasActiveAlarms,
-            hasAnyAlarms: hasAlarms,
-            hasFinanceData: { financeStore.hasData },
-            onChanged: { [weak self] module, enabled in
-                guard let self else { return }
-                if module == .remote {
-                    Task {
-                        if enabled {
-                            await self.activateGitHubIfSignedIn()
-                            await self.activateJiraIfUnlocked()
-                        } else {
-                            await self.suspendRemoteSources()
-                        }
-                    }
-                }
-                self.activeSearch?.evaluate()
-                self.writeSnapshot()
-            }
-        )
-        self.modules.classifyInitialInstall(freshInstall: freshInstall, isUITest: UITestMode.isActive,
-                                            uiTestArguments: ProcessInfo.processInfo.arguments)
         let financeTasks = FinanceTasks(store: financeStore, settings: settings, lock: financeLock, taskList: taskList)
         self.financeTasks = financeTasks
         let waitingStore = WaitingStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
@@ -716,6 +689,33 @@ final class AppEnvironment {
             cache: UITestMode.isActive ? nil : SwiftDataProjectProgressCache(context: context),
             now: { UITestMode.now() })
         self.projectProgress = projectProgress
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
+        let hasAlarms: @MainActor @Sendable () -> Bool = { isTestHost ? false : !WakeStore.shared.plans.isEmpty }
+        let hasActiveAlarms: @MainActor @Sendable () -> Bool = { isTestHost ? false : WakeStore.shared.plans.contains(where: \.enabled) }
+        self.modules = ModuleController(
+            settings: settings,
+            context: context,
+            hasActiveAlarms: hasActiveAlarms,
+            hasAnyAlarms: hasAlarms,
+            hasFinanceData: { financeStore.hasData },
+            onChanged: { [weak self] module, enabled in
+                guard let self else { return }
+                if module == .remote {
+                    Task {
+                        if enabled {
+                            await self.activateGitHubIfSignedIn()
+                            await self.activateJiraIfUnlocked()
+                        } else {
+                            await self.suspendRemoteSources()
+                        }
+                    }
+                }
+                self.activeSearch?.evaluate()
+                self.writeSnapshot()
+            }
+        )
+        self.modules.classifyInitialInstall(freshInstall: freshInstall, isUITest: UITestMode.isActive,
+                                            uiTestArguments: ProcessInfo.processInfo.arguments)
         taskList.onCompletionChanged = { id, isCompleted in
             if !isCompleted { financeTasks.balanceTaskReopened(id) }
             // "Rückgängig": the sample goes and a block that was cut gets its end back, before the plan reads again.

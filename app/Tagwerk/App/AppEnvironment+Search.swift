@@ -255,7 +255,7 @@ extension AppEnvironment {
                 let live = notes.notes().filter { note in
                     if note.kind == .journal || (journalFolderID != nil && note.folderID == journalFolderID) { return journalOn }
                     if note.kind == .bibleStudy || (bibleFolderID != nil && note.folderID == bibleFolderID) { return bibleOn }
-                    if note.kind == .recipe || (recipeFolderID != nil && note.folderID == recipeFolderID) { return shoppingOn }
+                    if recipeFolderID != nil && note.folderID == recipeFolderID { return shoppingOn }
                     return notesOn
                 }
                 let items = Self.appSearchNotes(
@@ -271,7 +271,7 @@ extension AppEnvironment {
                 return items
             },
             shopping: { modules.isEnabled(.shopping) ? Self.searchShoppingSource(shopping: shopping)() : [] },
-            friends: { modules.isEnabled(.friends) ? Self.searchFriendsSource(store: friendsStore)() : [] },
+            friends: { [friendsStore = self.friendsStore] in modules.isEnabled(.friends) ? Self.searchFriendsSource(store: friendsStore)() : [] },
             settings: { SettingsSearchIndex.searchItems(for: $0) },
             githubTargets: githubTargets,
             jira: { [weak taskList] in taskList?.provider(for: .jira) as? JiraTaskProvider },

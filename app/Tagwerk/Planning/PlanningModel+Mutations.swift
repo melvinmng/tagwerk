@@ -130,24 +130,6 @@ extension PlanningModel {
 
     // MARK: Moving tasks between days (mockup WT1)
 
-    /// The last move between days, for "Widerrufen".
-    struct DayMove: Equatable {
-        let taskID: TaskID
-        let previousDay: PlanDay?
-        /// Moved blocks with their former start.
-        let blocks: [(id: String, start: Date)]
-        /// Blocks this move created ("In den nächsten freien Block"); taking the move back deletes them.
-        var createdBlockIDs: [String] = []
-        var movedBlocks: Int { blocks.count }
-
-        static func == (lhs: DayMove, rhs: DayMove) -> Bool {
-            lhs.taskID == rhs.taskID && lhs.previousDay == rhs.previousDay && lhs.blocks.map(\.id) == rhs.blocks.map(\.id)
-                && lhs.createdBlockIDs == rhs.createdBlockIDs
-        }
-    }
-
-    private(set) var lastMove: DayMove?
-
     /// Sets the work day by dragging (user rule 2026-11-18): only the blocks on the former day that still lie
     /// ahead move along, at the same time, or into the next free stretch of the new day if that time is taken.
     func moveTask(_ id: TaskID, to day: PlanDay) async {
@@ -219,28 +201,6 @@ extension PlanningModel {
     }
 
     // MARK: Planning tomorrow (plan-tomorrow, MP2)
-
-    /// The evening entry "☾ Morgen planen" on today's capacity card.
-    struct EveningEntry: Equatable {
-        let day: PlanDay
-        let freeMinutes: Int
-        let leftCount: Int
-    }
-
-    /// Today has no working time left: a day off, or the clock has reached the end of today's work.
-    private(set) var isTodayOver = false
-    /// Once today is over: open tasks planned for today or due today (without a later day) and without a
-    /// future time block ("Von heute übrig"). Recurring reminders are left out; their next occurrence follows.
-    private(set) var leftFromToday: [TaskItem] = []
-    /// The same selection before today is over: what the sheet "Unerledigtes verschieben" works on, when the capacity card
-    /// offers it in the late afternoon or on an overbooked day (RO10a). Equal to `leftFromToday` once today is over.
-    private(set) var openFromToday: [TaskItem] = []
-    /// The next working day within five days after today (decision 5).
-    private(set) var nextPlanDay: PlanDay?
-    /// Today's evening line, only while today is shown and over and a working day follows.
-    private(set) var eveningEntry: EveningEntry?
-    /// The last "Alle auf morgen", for one "Widerrufen".
-    private(set) var lastMoveGroup: [DayMove]?
 
     /// "Überfällig" appears today and tomorrow, not on later days (decision 3).
     func showsOverdue(on day: PlanDay) -> Bool {

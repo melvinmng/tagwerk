@@ -45,6 +45,15 @@ protocol AppleLanguageModelGenerating: Sendable {
     func generate(instructions: String, prompt: String) async throws -> String
 }
 
+/// Deterministic stub for test hosts so unit and UI tests never contact the host's live system language model.
+struct UnavailableAppleLanguageModel: AppleLanguageModelGenerating {
+    var availability: AppleModelAvailability { .unavailable }
+
+    func generate(instructions: String, prompt: String) async throws -> String {
+        throw ChatGPTError.notSignedIn
+    }
+}
+
 /// Live on-device adapter backed by Apple's `FoundationModels` framework.
 struct SystemAppleLanguageModel: AppleLanguageModelGenerating {
     var availability: AppleModelAvailability {
@@ -153,14 +162,15 @@ final class FallbackResponder: ResponseStreaming, @unchecked Sendable {
                     }
                     continuation.finish()
                 } catch {
+                    let fallbackEnabled = await self.isFallbackEnabled()
                     let canFallback = localEligible
                         && self.local.availability == .available
-                        && (await self.isFallbackEnabled())
+                        && fallbackEnabled
                     if !emittedAny, canFallback, Self.isRecoverableFallbackError(error), !Task.isCancelled {
                         do {
                             let output = try await self.executeLocal(instructions: instructions, input: input, jsonSchema: jsonSchema)
                             continuation.yield(.textDelta(output))
-                            continuation.yield(.completed)
+                            continuation.yield(.completed(usage: nil))
                             continuation.finish()
                         } catch {
                             continuation.finish(throwing: error)
@@ -186,7 +196,7 @@ final class FallbackResponder: ResponseStreaming, @unchecked Sendable {
                 do {
                     let output = try await self.executeLocal(instructions: instructions, input: input, jsonSchema: jsonSchema)
                     continuation.yield(.textDelta(output))
-                    continuation.yield(.completed)
+                    continuation.yield(.completed(usage: nil))
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)

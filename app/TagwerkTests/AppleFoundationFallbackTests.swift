@@ -171,14 +171,20 @@ struct AppleFoundationFallbackTests {
     }
 
     @Test func consentRevokedDuringAwaitAbortsBeforePrimarySend() async throws {
+        @MainActor final class SettingsHolder {
+            let settings: AppSettings
+            init(_ settings: AppSettings) { self.settings = settings }
+            func revoke() { settings.mailSummaryConsent = false }
+        }
         let container = try ModelContainerFactory.make(inMemory: true)
         let settings = try AppSettings.current(in: container.mainContext)
         settings.mailSummaryConsent = true
         settings.appleModelFallbackEnabled = true
+        let holder = SettingsHolder(settings)
 
         let spy = SpyAIHTTPTransport { request in
             // Revoke consent mid-flight while `loadModels()` is awaiting the network.
-            await MainActor.run { settings.mailSummaryConsent = false }
+            await holder.revoke()
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             let body = Data(#"{"models":[{"slug":"gpt-5","display_name":"GPT-5","visibility":"list","supported_reasoning_levels":[]}]}"#.utf8)
             return (body, response)
