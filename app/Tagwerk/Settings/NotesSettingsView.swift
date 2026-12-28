@@ -29,7 +29,7 @@ struct NotesSettingsView: View {
                 Text("Import")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Liest einen entpackten Notion-Export. Nichts davon verlässt dein iPhone.")
+                Text("Tagwerk liest den entpackten Notion-Export auf dem iPhone. Der iCloud-Abgleich umfasst auch die importierten Notizen, wenn er aktiv ist.")
                     .foregroundStyle(.secondaryText)
             }
         }

@@ -180,12 +180,11 @@ final class NoteLock {
         !isUnlocked && NoteProtection.isProtectedFolder(isPrivateFolder: privateFolderIDs.contains(folderID), settings: protection)
     }
 
-    /// The sentence for a locked note where the assistant is offered (#233 B9 shows it under "Mit ChatGPT bearbeiten"). The
-    /// assistant reads and edits a locked note while it is unlocked, until the user leaves Tagwerk.
+    /// Opening a note locally does not authorize a subsequent read in chat.
     static func assistantNotice(isUnlocked: Bool) -> String {
         isUnlocked
-            ? String(localized: "Entsperrt: Der Assistent kann diese Notiz lesen und ändern, bis du Tagwerk verlässt.")
-            : String(localized: "Gesperrt: Diese Notiz geht nicht an ChatGPT. Entsperre sie, wenn der Assistent sie lesen soll.")
+            ? String(localized: "Entsperrt. Zum Lesen im Chat ist eine erneute Bestätigung erforderlich.")
+            : String(localized: "Gesperrt. Um diese Notiz im Chat zu teilen, entsperre sie und bestätige den Zugriff.")
     }
 
     /// The reason the system prompt shows.

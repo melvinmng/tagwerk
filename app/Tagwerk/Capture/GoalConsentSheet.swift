@@ -14,7 +14,7 @@ struct GoalConsentSheet: View {
             WrappingTextLabel(text: String(localized: "Zum Planen deiner Ziele sendet Tagwerk Angaben über deinen Körper und deine Ernährung an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
             DisclosurePoint("paperplane", "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Durchschnittswerte enthalten auch Einträge anderer Apps aus Health, wenn du sie mitzählen lässt.")
             DisclosurePoint("heart.slash", "**Nicht gesendet werden** einzelne Mahlzeiten, Fotos, Notizen, Aufgaben und Termine.")
-            DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Ziele planen“ verlässt nichts davon das iPhone.")
+            DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Erst mit „Ziele planen“ sendet Tagwerk deine Auswahl an ChatGPT.")
             DisclosurePoint("cross.case", "**Keine medizinische Beratung:** Vorschläge sind Schätzungen. Bei Erkrankungen, Schwangerschaft oder Essstörungen sprich mit einer Ärztin oder einem Arzt.")
             WrappingTextLabel.footnote("Wie OpenAI die gesendeten Daten behandelt, richtet sich nach den Einstellungen deines ChatGPT-Kontos.")
             WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Erfassen“ widerrufen. Ein Widerruf beendet auch ein laufendes Gespräch.")

@@ -5127,6 +5127,36 @@
         }
       }
     },
+    "**Nur auf dein Tippen:** Erst mit „Mit ChatGPT zusammenfassen“ sendet Tagwerk diese Angaben an ChatGPT. Die Vorschläge übernimmst du erst, wenn du sie bestätigst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only when you tap:** Tagwerk sends these details to ChatGPT only when you choose “Summarize with ChatGPT”. Suggestions are applied only after you confirm them."
+          }
+        }
+      }
+    },
+    "**Nur auf dein Tippen:** Erst mit „Ziele planen“ sendet Tagwerk deine Auswahl an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only when you tap:** Tagwerk sends your selection to ChatGPT only when you choose “Plan goals”."
+          }
+        }
+      }
+    },
+    "**Nur auf dein Tippen:** Erst wenn du „Vorschläge holen“ wählst, sendet Tagwerk die Notiz dafür an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only when you tap:** Tagwerk sends the note to ChatGPT for suggestions only when you choose “Get suggestions”."
+          }
+        }
+      }
+    },
     "**Nur auf dein Tippen:** Gesucht wird erst, wenn du „Online suchen“ tippst oder einen Strichcode scannst, nie beim Tippen im Suchfeld.": {
       "localizations": {
         "en": {
@@ -5148,22 +5178,12 @@
         }
       }
     },
-    "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ verlässt nichts das iPhone. Auch ein Link wird erst dann geladen.": {
+    "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ sendet Tagwerk dafür nichts an ChatGPT. Auch ein Link wird erst dann geladen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Only when you tap:** without your tap on “Add ingredients to the shopping list”, “Save as recipe only”, “Get recipe” or “Translate”, nothing leaves the iPhone. A link is loaded only then, too."
-          }
-        }
-      }
-    },
-    "**Nur auf dein Tippen:** Ohne „Mit ChatGPT zusammenfassen“ verlässt nichts das iPhone. Die Vorschläge übernimmst du erst, wenn du sie bestätigst.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only when you tap:** Nothing leaves the iPhone without “Summarize with ChatGPT”. You accept the suggestions only when you confirm them."
+            "value": "**Only when you tap:** without your tap on “Add ingredients to the shopping list”, “Save as recipe only”, “Get recipe” or “Translate”, Tagwerk sends nothing to ChatGPT for this recipe. A link is loaded only then, too."
           }
         }
       }
@@ -5179,16 +5199,6 @@
         }
       }
     },
-    "**Nur auf dein Tippen:** Ohne „Schätzen“ und ohne ein Foto, das du für ein Etikett aufnimmst oder auswählst, verlässt nichts das iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only when you tap:** Without “Estimate” and without a photo you take or choose for a label, nothing leaves the iPhone."
-          }
-        }
-      }
-    },
     "**Nur auf dein Tippen:** Ohne „Schätzen“ verlässt nichts das iPhone.": {
       "extractionState": "stale",
       "localizations": {
@@ -5196,36 +5206,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "**Only when you tap:** Nothing leaves your iPhone without “Estimate”."
-          }
-        }
-      }
-    },
-    "**Nur auf dein Tippen:** Ohne „Sortieren“ verlässt nichts das iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only on your tap:** Without “Sort”, nothing leaves the iPhone."
-          }
-        }
-      }
-    },
-    "**Nur auf dein Tippen:** Ohne „Vorschläge holen“ verlässt keine Notiz das iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only when you tap:** without “Get suggestions”, no note leaves the iPhone."
-          }
-        }
-      }
-    },
-    "**Nur auf dein Tippen:** Ohne „Ziele planen“ verlässt nichts davon das iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Only when you tap:** Without “Plan goals”, none of this leaves the iPhone."
           }
         }
       }
@@ -5263,12 +5243,32 @@
         }
       }
     },
-    "**Nur auf dein Tippen:** Ohne „Übersetzen“ verlässt nichts das iPhone.": {
+    "**Nur auf dein Tippen:** Tagwerk sendet die Angaben erst an ChatGPT, wenn du „Schätzen“ wählst oder ein Etikett fotografierst oder auswählst.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Only on your tap:** Without “Translate”, nothing leaves the iPhone."
+            "value": "**Only when you tap:** Tagwerk sends this information to ChatGPT only when you choose “Estimate” or take or select a photo of a label."
+          }
+        }
+      }
+    },
+    "**Nur auf dein Tippen:** Tagwerk sendet diese Angaben erst an ChatGPT, wenn du „Sortieren“ wählst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only when you tap:** Tagwerk sends these details to ChatGPT only when you choose “Sort”."
+          }
+        }
+      }
+    },
+    "**Nur auf dein Tippen:** Tagwerk sendet diese Angaben erst an ChatGPT, wenn du „Übersetzen“ wählst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Only when you tap:** Tagwerk sends these details to ChatGPT only when you choose “Translate”."
           }
         }
       }
@@ -7163,12 +7163,12 @@
         }
       }
     },
-    "Alle Felder sind freiwillig. Die Reflexion liegt nur auf diesem iPhone.": {
+    "Alle Felder sind freiwillig. Wenn der iCloud-Abgleich aktiv ist, wird auch deine Reflexion synchronisiert.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All fields are optional. The reflection stays on this iPhone only."
+            "value": "All fields are optional. If iCloud sync is on, it includes your reflection."
           }
         }
       }
@@ -13801,6 +13801,16 @@
         }
       }
     },
+    "Deine Antworten sind freiwillig. Tagwerk speichert sie beim Verlassen und synchronisiert sie, wenn der iCloud-Abgleich aktiv ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your answers are optional. Tagwerk saves them when you leave and syncs them if iCloud sync is on."
+          }
+        }
+      }
+    },
     "Deine Einträge zu Essen, Trinken und Training sind in diesem Chat nicht verfügbar. Änderungen bestätigst du vor der Übernahme.": {
       "localizations": {
         "en": {
@@ -16658,6 +16668,16 @@
         }
       }
     },
+    "Diese Übersicht ist schreibgeschützt. Tagwerk sendet sie nicht an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This summary is read-only. Tagwerk does not send it to ChatGPT."
+          }
+        }
+      }
+    },
     "Diesem Anmeldedienst vertrauen?": {
       "localizations": {
         "en": {
@@ -18856,12 +18876,12 @@
         }
       }
     },
-    "Entsperrt: Der Assistent kann diese Notiz lesen und ändern, bis du Tagwerk verlässt.": {
+    "Entsperrt. Zum Lesen im Chat ist eine erneute Bestätigung erforderlich.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unlocked: the assistant can read and edit this note until you leave Tagwerk."
+            "value": "Unlocked. Reading this note in chat requires confirmation again."
           }
         }
       }
@@ -21249,16 +21269,6 @@
         }
       }
     },
-    "Freiwillig. Beim Verlassen speichert Tagwerk deine Antworten nur auf diesem iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Answers are optional. When you leave this step, Tagwerk saves them only on this iPhone."
-          }
-        }
-      }
-    },
     "Freiwillig. Ein Tipp speichert sofort, ein weiterer entfernt die Auswahl. Fehlende Bewertungen bleiben leer.": {
       "localizations": {
         "en": {
@@ -23228,22 +23238,12 @@
         }
       }
     },
-    "Gesperrt sieht der Assistent die Notiz nicht. Entsperrt kann er sie lesen und ändern, bis du Tagwerk verlässt.": {
+    "Gesperrt. Um diese Notiz im Chat zu teilen, entsperre sie und bestätige den Zugriff.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The assistant does not see the note while it is locked. Unlocked, it can read and edit it until you leave Tagwerk."
-          }
-        }
-      }
-    },
-    "Gesperrt: Diese Notiz geht nicht an ChatGPT. Entsperre sie, wenn der Assistent sie lesen soll.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Locked: this note does not go to ChatGPT. Unlock it if the assistant should read it."
+            "value": "Locked. Unlock this note and confirm access to share it in chat."
           }
         }
       }
@@ -25007,16 +25007,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "This shows what Tagwerk may write to Health. A refusal can only be changed in the Health app under Profile › Apps › Tagwerk; until then the entry stays in Tagwerk and is not transferred to Health. iOS does not show whether reading is allowed."
-          }
-        }
-      }
-    },
-    "Hier wird nur gelesen. Nichts davon verlässt dein iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Read-only here. None of this leaves your iPhone."
           }
         }
       }
@@ -30159,16 +30149,6 @@
         }
       }
     },
-    "Liest einen entpackten Notion-Export. Nichts davon verlässt dein iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reads an unpacked Notion export. None of it leaves your iPhone."
-          }
-        }
-      }
-    },
     "Liest vor · Stopp": {
       "localizations": {
         "en": {
@@ -34853,6 +34833,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit tomorrow only"
+          }
+        }
+      }
+    },
+    "Nur verschlüsselte Sicherungsdateien schützen auch den Notiztext.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only encrypted backup files protect the text of the note."
           }
         }
       }
@@ -40856,16 +40846,6 @@
         }
       }
     },
-    "Steht unverschlüsselt in der Sicherung": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Is unencrypted in the backup"
-          }
-        }
-      }
-    },
     "Stelle": {
       "localizations": {
         "en": {
@@ -41970,6 +41950,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk reads your events to plan your day. The calendar isn’t changed."
+          }
+        }
+      }
+    },
+    "Tagwerk liest den entpackten Notion-Export auf dem iPhone. Der iCloud-Abgleich umfasst auch die importierten Notizen, wenn er aktiv ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk reads the unzipped Notion export on your iPhone. If iCloud sync is on, it includes the imported notes."
           }
         }
       }
@@ -49090,6 +49080,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading the label needs your consent."
+          }
+        }
+      }
+    },
+    "Zum Lesen im Chat entsperrst du die Notiz und bestätigst jeden Zugriff erneut. Private Ordner bleiben ausgeschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To share a locked note in chat, unlock it and confirm each read. Private folders are always excluded."
           }
         }
       }

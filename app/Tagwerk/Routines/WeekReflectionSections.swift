@@ -85,9 +85,9 @@ struct WeekReflectionFields: View {
             if !inPlanning { Text("Reflexion").foregroundStyle(.secondaryText) }
         } footer: {
             if inPlanning {
-                WrappingTextLabel.footnote("Freiwillig. Beim Verlassen speichert Tagwerk deine Antworten nur auf diesem iPhone.")
+                WrappingTextLabel.footnote("Deine Antworten sind freiwillig. Tagwerk speichert sie beim Verlassen und synchronisiert sie, wenn der iCloud-Abgleich aktiv ist.")
             } else {
-                WrappingTextLabel.footnote("Alle Felder sind freiwillig. Die Reflexion liegt nur auf diesem iPhone.")
+                WrappingTextLabel.footnote("Alle Felder sind freiwillig. Wenn der iCloud-Abgleich aktiv ist, wird auch deine Reflexion synchronisiert.")
             }
         }
     }
