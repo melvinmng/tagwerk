@@ -769,6 +769,8 @@
   "Kalender %@": "Calendar %@",
   "Kalender „Tagwerk“ anlegen": "Create “Tagwerk” calendar",
   "Kalender-Diagnose": "Calendar diagnostics",
+  "Der Kalorienwert ist zu groß. Gib einen kleineren Wert ein oder lass das Feld leer.": "The calorie value is too large. Enter a smaller value or leave the field blank.",
+  "Gib eine Zahl größer als 0 ein oder lass das Feld leer.": "Enter a number greater than 0 or leave the field blank.",
   "Kalorien (optional)": "Calories (optional)",
   "Kalorien: %@ kcal": "Calories: %@ kcal",
   "Kategorie nach dem Sprechen: %@": {

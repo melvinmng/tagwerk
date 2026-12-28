@@ -275,6 +275,26 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
     func testWaterEdit() throws { try inspect("waterEdit", title: "Wasser", largeText: true) }
     func testWorkout() throws { try inspect("workout", title: "Training") }
 
+    func testWorkoutEnergyErrorDisablesSavingUntilCorrected() {
+        launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestFinance", "-TagwerkUITestScreen", "layout.workout"])
+        let calories = app.textFields["Kalorien (optional)"].firstMatch
+        let save = app.navigationBars["Training"].buttons["Sichern"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        eventually("An empty calorie field should allow saving") { save.isEnabled }
+        scrollTo(calories)
+        calories.tap()
+        calories.typeText("0")
+        let warning = app.staticTexts["Gib eine Zahl größer als 0 ein oder lass das Feld leer."].firstMatch
+        eventually("Zero calories should show an error and disable saving") {
+            warning.exists && save.exists && !save.isEnabled
+        }
+        calories.typeText(XCUIKeyboardKey.delete.rawValue)
+        calories.typeText("250")
+        eventually("A positive value should clear the error and enable saving") {
+            !warning.exists && save.isEnabled
+        }
+    }
+
     func testWorkoutAtLargeText() throws {
         try inspect("workout", title: "Training", largeText: true)
         // The fixed morning clock and the bound of the native picker must agree.

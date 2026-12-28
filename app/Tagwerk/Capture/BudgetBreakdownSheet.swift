@@ -82,5 +82,7 @@ struct BudgetBreakdownSheet: View {
             : String(localized: "Aktiv · \(CaptureText.date(day, calendar: model.calendar))")
     }
 
-    private func kcal(_ value: Double) -> String { String(localized: "\(IntakeFormat.grouped(Int(value.rounded()))) kcal") }
+    private func kcal(_ value: Double) -> String {
+        String(localized: "\(IntakeFormat.kcalNumber(value, estimated: false)) kcal")
+    }
 }
