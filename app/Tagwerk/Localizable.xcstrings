@@ -11001,16 +11001,6 @@
         }
       }
     },
-    "Beim Planen geht je Aufgabe auch eine erwartete Dauer in Minuten mit, abgeleitet aus deinen bisherigen Messungen. Die Messungen selbst und die Labels bleiben auf dem iPhone. Abschalten kannst du das unter Einstellungen › Fokus-Timer.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When planning, an expected duration in minutes is also sent for each task, derived from your earlier measurements. The measurements themselves and the labels stay on your iPhone. You can turn this off under Settings › Focus timer."
-          }
-        }
-      }
-    },
     "Beim Sichern wählst du, für welche Termine die Änderung gilt.": {
       "localizations": {
         "en": {
@@ -46030,6 +46020,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "When you use AI features, the data they need (events, tasks, and for issues also repo contents and GitHub usernames of assignable and assigned people) goes to OpenAI."
+          }
+        }
+      }
+    },
+    "Wenn du auf „Mit KI planen“ tippst, sendet Tagwerk die Aufgaben für deinen Plan an ChatGPT. Aus deinen bisherigen Messungen kann Tagwerk für jede Aufgabe eine Dauer in Minuten schätzen und mitsenden. Die Messungen selbst und die Labels bleiben auf dem iPhone. Die Schätzung kannst du unter Einstellungen › Fokus-Timer ausschalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you tap “Plan with AI”, Tagwerk sends the tasks for your plan to ChatGPT. Tagwerk can use past measurements to estimate how many minutes each task will take and include that estimate. The measurements and labels stay on your iPhone. You can turn off estimates in Settings › Focus timer."
           }
         }
       }

@@ -247,7 +247,7 @@ struct AIPrivacyView: View {
                 Text("Daten und Freigaben").foregroundStyle(.secondaryText)
             }
             Section {
-                WrappingTextLabel(text: String(localized: "Beim Planen geht je Aufgabe auch eine erwartete Dauer in Minuten mit, abgeleitet aus deinen bisherigen Messungen. Die Messungen selbst und die Labels bleiben auf dem iPhone. Abschalten kannst du das unter Einstellungen › Fokus-Timer."))
+                WrappingTextLabel(text: String(localized: "Wenn du auf „Mit KI planen“ tippst, sendet Tagwerk die Aufgaben für deinen Plan an ChatGPT. Aus deinen bisherigen Messungen kann Tagwerk für jede Aufgabe eine Dauer in Minuten schätzen und mitsenden. Die Messungen selbst und die Labels bleiben auf dem iPhone. Die Schätzung kannst du unter Einstellungen › Fokus-Timer ausschalten."))
             } header: {
                 Text("Aufgaben und Planung").foregroundStyle(.secondaryText)
             }
