@@ -1,4 +1,6 @@
+import AIKit
 import Foundation
+import Observation
 import HealthBridge
 import RemindersKit
 import SwiftData
@@ -113,6 +115,7 @@ struct PerformanceAuditBenchmarks {
         print("TWPERF \(try await benchM1PlanningReload())")
         print("TWPERF \(try await benchM2SearchCorpus())")
         print("TWPERF \(benchM3ChatStreamingMarkdown())")
+        await benchFakeStream()
         print("TWPERF \(try benchM8FriendsAndFinanceBodyReads())")
     }
 
@@ -349,9 +352,85 @@ struct PerformanceAuditBenchmarks {
             _ = sum
         }
 
+        let records = (0..<300).map { offset in
+            ReminderRecord(id: "rem-\(offset)", title: "Test", notes: nil, due: nil, ekPriority: 0,
+                           isCompleted: offset % 2 == 0, listID: "test", lastModified: now,
+                           completedAt: offset % 2 == 0 ? now : nil)
+        }
+        let reminders = InMemoryReminderStore(lists: [ListInfo(id: "test", title: "Test", colorHex: nil, kind: .local)],
+                                               records: records, defaultList: "test", now: { now })
+        let provider = RemindersTaskProvider(store: reminders, estimates: estimateStore, selectedListIDs: { nil })
+        let interval = DateInterval(start: now.addingTimeInterval(-15), duration: 30)
+        var estimated: [Int] = []
+        let actualMs = try await Self.measureAsync {
+            let open = try await provider.openTasks()
+            let done = await provider.completedTasks(in: interval)
+            estimated = (open + done.map(\.item)).compactMap(\.estimateMinutes)
+        }
+        #expect(estimated.count == 300 && estimated.reduce(0, +) == 13_500)
+        print("TWPERF M2_PROVIDER openAndCompleted300Ms=\(Self.fmt(actualMs)) estimates=\(estimated.count)")
+
         return "M2_SEARCH | notePlainText300=\(Self.fmt(plainTextMs))ms | prepEvents1000=\(Self.fmt(prepEventsMs))ms | keystrokeOpen(p50=\(Self.fmt(Self.percentile(timesOpen, 0.5)))ms, p95=\(Self.fmt(Self.percentile(timesOpen, 0.95)))ms, sum8=\(Self.fmt(timesOpen.reduce(0, +)))ms) | keystrokeWithComp(p50=\(Self.fmt(Self.percentile(timesWithCompleted, 0.5)))ms, p95=\(Self.fmt(Self.percentile(timesWithCompleted, 0.95)))ms) | estimates300(N+1=\(Self.fmt(nPlus1Ms))ms vs bulk=\(Self.fmt(bulkMs))ms)"
         }
     }
+
+    private struct SampleResponder: ResponseStreaming {
+        let chunks: [String]
+        func respond(model: String, instructions: String, input: [InputItem], tools: [ToolDefinition],
+                     jsonSchema: (name: String, schema: Data)?) -> AsyncThrowingStream<StreamEvent, Error> {
+            AsyncThrowingStream { stream in
+                Task {
+                    for chunk in chunks {
+                        stream.yield(.textDelta(chunk))
+                        try? await Task.sleep(for: .milliseconds(3))
+                    }
+                    stream.yield(.completed(usage: nil))
+                    stream.finish()
+                }
+            }
+        }
+    }
+
+    @MainActor private final class NoTools: ToolHandler {
+        var definitions: [ToolDefinition] { [] }
+        func kind(of name: String) -> ToolKind { .read }
+        func run(_ call: ToolCall) async -> String { "" }
+    }
+
+    @MainActor private final class StreamProbe {
+        let conversation: Conversation
+        var previews = 0
+        var lastSize = 0
+        init(_ value: Conversation) { conversation = value }
+        func observe() {
+            withObservationTracking {
+                let size = conversation.streamingText.utf8.count
+                if size > 0 && size != lastSize { previews += 1 }
+                lastSize = size
+            } onChange: { [weak self] in
+                Task { @MainActor in self?.observe() }
+            }
+        }
+    }
+
+    private func benchFakeStream() async {
+        let full = Self.syntheticMarkdownDocument(sections: 6)
+        let characters = Array(full)
+        let step = max(1, characters.count / 400)
+        let chunks = stride(from: 0, to: characters.count, by: step).map {
+            String(characters[$0..<min($0 + step, characters.count)])
+        }
+        let chat = Conversation(responder: SampleResponder(chunks: chunks), tools: NoTools(),
+                                model: { "test" }, instructions: { "" })
+        let observer = StreamProbe(chat)
+        observer.observe()
+        let elapsed = await Self.measureAsync { await chat.send("Synthetic input") }
+        #expect(chat.history == [.user("Synthetic input"), .assistant(full)])
+        #expect(chat.streamingText.isEmpty && chat.state == .idle)
+        #expect(observer.previews > 0)
+        print("TWPERF M3_FAKE chunks=\(chunks.count) visiblePrefixes=\(observer.previews) durationMs=\(Self.fmt(elapsed)) finalBytes=\(full.utf8.count) exact=true")
+    }
+
     // MARK: M3 - Chat Streaming O(N^2) Markdown Parsing & NSCache Thrashing
 
     private func benchM3ChatStreamingMarkdown() -> String {
@@ -568,6 +647,7 @@ struct PerformanceAuditBenchmarks {
         let ctx = container.mainContext
         let settings = try AppSettings.current(in: ctx)
         settings.financeEnabled = true
+        settings.financeLockEnabled = false
         try ctx.save()
         let calendar = testCalendar()
         let now = testNow()
@@ -658,7 +738,13 @@ struct PerformanceAuditBenchmarks {
         print("TWPERF cold \(exercise())")
         print("TWPERF warm1 \(exercise())")
         print("TWPERF warm2 \(exercise())")
-        return "warm3 \(exercise())"
+        let last = "warm3 \(exercise())"
+        settings.financeLockEnabled = true
+        try ctx.save()
+        #expect(lock.isConcealed)
+        let concealed = Self.measure { _ = financeModel.entrySubtitle }
+        print("TWPERF M8_CONCEALED pluginMs=\(Self.fmt(concealed))")
+        return last
         }
     }
 }

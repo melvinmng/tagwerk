@@ -439,6 +439,28 @@ stage_failed() {
   exit 1
 }
 
+# Run the additional A/B sample only on the dedicated manual branch. Both invocations
+# use this one runner, the same test script, synthetic data and UI selection.
+if [[ "${GITHUB_EVENT_NAME:-}" == workflow_dispatch && "${GITHUB_REF_NAME:-}" == verify/quick-win-performance-sample \
+      && -n "${TAGWERK_UI_ONLY:-}" && -z "${TAGWERK_SOURCE_ONLY:-}" ]]; then
+  if [[ "${TAGWERK_SAMPLE_LABEL:-}" != baseline ]]; then
+    sample_base=84023d55cd9997903527ffc6f9e0dd327172a7ce
+    git -C "$SCRIPT_DIR/.." merge-base --is-ancestor "$sample_base" "$GITHUB_SHA"
+    sample_folder=$(mktemp -d "$RUNNER_TEMP/tagwerk-perf.XXXXXXXX")
+    git -C "$SCRIPT_DIR/.." archive "$sample_base" | tar -xf - -C "$sample_folder"
+    for sample_file in test-all.sh TagwerkTests/PerformanceAuditBenchmarks.swift; do
+      cp "$SCRIPT_DIR/$sample_file" "$sample_folder/app/$sample_file"
+    done
+    echo "TWPERF sample=baseline source=$sample_base runnerJob=$GITHUB_JOB"
+    TAGWERK_SAMPLE_LABEL=baseline TAGWERK_TEST_LOG_DIR="$sample_folder/logs" \
+      TAGWERK_TEST_RESULTS_DIR="$sample_folder/results" TAGWERK_TEST_DERIVED_DATA="$sample_folder/derived" \
+      "$sample_folder/app/test-all.sh"
+    [[ "$sample_folder" == "$RUNNER_TEMP"/tagwerk-perf.???????? ]] && rm -rf -- "$sample_folder"
+    export TAGWERK_SAMPLE_LABEL=candidate
+    echo "TWPERF sample=candidate source=$GITHUB_SHA runnerJob=$GITHUB_JOB"
+  fi
+fi
+
 # Per-checkout derived data and logs, simulator from the machine-wide pool, so several checkouts can test at the same time.
 source "$SCRIPT_DIR/../scripts/test-env.sh"
 # One run per checkout; a second run would share the derived data folder.
@@ -860,6 +882,16 @@ else
   fi
 fi
 
+if [[ -n "${TAGWERK_SAMPLE_LABEL:-}" && -n "${TAGWERK_ONLY_UI_TESTS:-}" ]]; then
+  echo "    measuring app queries for the $TAGWERK_SAMPLE_LABEL sample"
+  SAMPLE_ARGS=(-project "$SCRIPT_DIR/Tagwerk.xcodeproj" -scheme Tagwerk -destination "$DESTINATION" -derivedDataPath "$DERIVED")
+  remove_embedded_resource_bundles "$DERIVED/Build/Products" "*-iphonesimulator"
+  build_for_testing "${SAMPLE_ARGS[@]}" || stage_failed
+  verify_embedded_resource_bundles "$DERIVED/Build/Products" || { FAILED_PHASE="build"; stage_failed; }
+  run_tests test-without-building "${SAMPLE_ARGS[@]}" -only-testing:TagwerkTests/PerformanceAuditBenchmarks || stage_failed
+  grep -Eo 'TWPERF [^[:cntrl:]]*' "$LOG_DIR/app-scheme-Tagwerk.log" || true
+fi
+
 CURRENT_STAGE="app UI tests"
 echo "==> $CURRENT_STAGE"
 if [[ -n "${TAGWERK_SKIP_UI_TESTS:-}" ]]; then
@@ -944,6 +976,7 @@ fi
 
 # Temporary measurement branch: retain only the synthetic metric lines of passing tests.
 for metric_log in "$LOG_DIR"/app-scheme-Tagwerk.log(N) "$LOG_DIR"/iteration-*.log(N) "$LOG_DIR"/app-UI-tests.log(N); do
+  [[ -n "${TAGWERK_SAMPLE_LABEL:-}" && "$metric_log" == */app-scheme-Tagwerk.log ]] && continue
   grep -Eo 'TWPERF [^[:cntrl:]]*' "$metric_log" || true
 done
 CURRENT_STAGE="done"
