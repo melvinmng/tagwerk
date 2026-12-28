@@ -3,7 +3,11 @@ import XCTest
 final class TaskFlowUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    override var extraLaunchArguments: [String] {
+        if name.contains("DueShortcutKeepsTime") { return ["-TagwerkUITestNow", "2026-12-28T09:30"] }
+        let largeText = name.contains("DueShortcutsAtLargestText") ? ["-TagwerkUITestTextSize", "accessibility5"] : []
+        return Self.morningClockArguments + largeText
+    }
 
     func testCompletionInSelectionModeKeepsOtherSelectionAndOffersUndo() throws {
         tab("Aufgaben")
@@ -153,6 +157,62 @@ final class TaskFlowUITests: UITestCase {
         reminders.tap()
         waitFor("Antippen setzt oder entfernt eine Erinnerung.")
         XCTAssertTrue(app.buttons["Eigene …"].firstMatch.exists, "The page does not offer an own reminder")
+    }
+
+    func testNewTaskDueShortcutKeepsTimeAndSkipsTheCurrentMonday() {
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+        let title = "Ein Termin am Montag"
+        typeIn("Titel", text: title)
+        let sheet = app.navigationBars["Neue Aufgabe"]
+        sheet.staticTexts["Neue Aufgabe"].firstMatch.tap()
+
+        let due = app.switches["Fällig"].firstMatch
+        XCTAssertEqual(due.value as? String, "0")
+        tapButton("Heute")
+        eventually("Today did not enable the due date") { due.value as? String == "1" }
+
+        let time = app.switches["Uhrzeit"].firstMatch
+        scrollTo(time)
+        tapSettingsSwitch(time)
+        eventually("The time did not turn on") { time.value as? String == "1" }
+        tapButton("Nächster Montag")
+        tapButton("Hinzufügen")
+        waitUntilGone(sheet)
+
+        let row = app.buttons[AccessibilityID.Tasks.row(title)].firstMatch
+        scrollTo(row)
+        XCTAssertTrue(row.label.contains("fällig 04.01.2027, 09:30"), row.label)
+    }
+
+    func testNewTaskDueShortcutsAtLargestTextKeepTheDatePickerAndOffSwitch() {
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+
+        let due = app.switches["Fällig"].firstMatch
+        scrollTo(due)
+        XCTAssertEqual(due.value as? String, "0")
+        let labels = ["Heute", "Morgen", "Nächster Montag"]
+        for label in labels {
+            let button = app.buttons[label].firstMatch
+            scrollTo(button)
+            XCTAssertEqual(button.label, label)
+            XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget)
+            XCTAssertGreaterThanOrEqual(button.frame.width, Self.minimumTapTarget)
+            XCTAssertGreaterThanOrEqual(button.frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX)
+        }
+        tapButton("Nächster Montag")
+
+        let date = app.datePickers.firstMatch
+        scrollTo(date)
+        dragUntilClearOfBars(due, towardsTopWhileAbsent: true, what: "Due switch")
+        XCTAssertEqual(due.value as? String, "1")
+        tapSettingsSwitch(due)
+        waitUntilGone(date)
+        XCTAssertEqual(due.value as? String, "0")
     }
 
     /// The focus sheet of a task offers "Erledigt" while the timer runs (FO1b). Ending within the first minute needs no

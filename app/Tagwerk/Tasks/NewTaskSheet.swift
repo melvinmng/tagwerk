@@ -12,6 +12,7 @@ struct NewTaskSheet: View {
     let onCreated: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var target: TaskSource
 
@@ -38,7 +39,7 @@ struct NewTaskSheet: View {
         hasPrefilledTitle = prefilledTitle?.isEmpty == false
         _title = State(initialValue: prefilledTitle ?? "")
         _notes = State(initialValue: NewTaskPrefill.notes(text: prefilledNotes, url: prefilledURL) ?? "")
-        let dueFields = NewTaskPrefill.dueFields(prefilledDue, calendar: model.calendar, fallback: Date())
+        let dueFields = NewTaskPrefill.dueFields(prefilledDue, calendar: model.calendar, fallback: model.now())
         _hasDue = State(initialValue: dueFields.hasDue)
         _dueDate = State(initialValue: dueFields.date)
         _hasTime = State(initialValue: dueFields.hasTime)
@@ -57,7 +58,7 @@ struct NewTaskSheet: View {
     @State private var notes = ""
     @State private var hasDue = false
     @State private var hasTime = false
-    @State private var dueDate = Date()
+    @State private var dueDate: Date
     @State private var priority: Priority?
     @State private var jiraForm = JiraCreationModel()
     private var jira: JiraTaskProvider? { model.provider(for: .jira) as? JiraTaskProvider }
@@ -118,6 +119,12 @@ struct NewTaskSheet: View {
             }
             return state == .loaded
         }
+    }
+
+    private var canUseDueShortcuts: Bool {
+        guard Self.availableTargets(in: model).contains(target) else { return false }
+        guard target == .jira else { return true }
+        return (jiraReviewSource == nil || jira === jiraReviewSource) && jiraForm.fields?.permits("duedate") == true
     }
 
     private var canSave: Bool {
@@ -281,6 +288,7 @@ struct NewTaskSheet: View {
                     if target != .jira || jiraForm.fields?.permits("duedate") == true || hasDue {
                         Toggle("Fällig", isOn: $hasDue.animation())
                     }
+                    if canUseDueShortcuts { dueShortcuts }
                     if hasDue {
                         if !target.isRemote { Toggle("Uhrzeit", isOn: $hasTime) }
                         FormDateTimePicker(title: "Datum", selection: $dueDate, includesTime: hasTime && !target.isRemote)
@@ -359,6 +367,36 @@ struct NewTaskSheet: View {
         .onDisappear {
             if !isSaving { creation?.finish(.taskCancelled) }
         }
+    }
+
+    private var dueShortcuts: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(WrappingRowLayout())
+        return layout {
+            dueShortcut("Heute", option: .today)
+            dueShortcut("Morgen", option: .tomorrow)
+            dueShortcut("Nächster Montag", option: .nextMonday)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Fälligkeit festlegen")
+    }
+
+    private func dueShortcut(_ title: LocalizedStringResource, option: RescheduleOption) -> some View {
+        Button {
+            guard canUseDueShortcuts else { return }
+            let calendar = model.calendar
+            // Keep the picker's time when changing the day, even while the time switch is off.
+            let current = DueDate(date: dueDate, includeTime: true, calendar: calendar)
+            dueDate = rescheduled(current, option: option, now: model.now(), calendar: calendar).startDate(in: calendar)
+            withAnimation { hasDue = true }
+        } label: {
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 44, maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .secondaryFormAction()
     }
 
     private func save() async {

@@ -126,6 +126,10 @@ Die Erweiterung prüft die Arbeitszeiten auch im Hintergrund. Bei weniger als 15
 
 Zum Prüfen auf einem signierten iPhone eine App erlauben, eine zweite sperren und beide bei laufendem Timer, in der Pause, nach dem Fortsetzen und nach dem Abbruch öffnen. Auch eine fünfminütige Runde bei geschlossener App, eine zweite Pomodoro-Runde, das Entziehen der Berechtigung in Bildschirmzeit und einen Neustart ohne aktive Sitzung prüfen.
 
+## Aufgaben anlegen
+
+Unter **Aufgaben → Neue Aufgabe** setzt **Heute**, **Morgen** oder **Nächster Montag** die Fälligkeit mit einem Tipp. Am Montag meint **Nächster Montag** den Montag der folgenden Woche. Eine gewählte Uhrzeit bleibt bei lokalen Aufgaben und Apple Erinnerungen erhalten. Über **Datum** kannst du ein beliebiges Datum wählen. Schalte **Fällig** aus, um die Fälligkeit zu entfernen. Bei Jira erscheinen die Schaltflächen, wenn das gewählte Projekt und der Vorgangstyp eine Fälligkeit zulassen.
+
 ## GitHub-Aufgaben verbinden (optional)
 
 Für Aufgaben aus GitHub verwendest du eine **eigene OAuth App**. Die lokale App und Apple Erinnerungen kannst du bereits nach Schritt 3 verwenden.

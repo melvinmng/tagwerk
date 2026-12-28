@@ -5,8 +5,9 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
     override var extraLaunchArguments: [String] {
         let jira = name.contains("GitHubOnly") ? [] : ["-TagwerkUITestJiraTasks"]
         let github = name.contains("JiraOnly") ? [] : ["-TagwerkUITestGitHubTasks"]
-        let clock = name.contains("TimeBlock") ? Self.morningClockArguments : []
-        return jira + github + clock
+        let clock = name.contains("TimeBlock") || name.contains("AvailableProjectAndType") ? Self.morningClockArguments : []
+        let noDueField = name.contains("NoDueField") ? ["-TagwerkUITestJiraNoDueField"] : []
+        return jira + github + clock + noDueField
     }
 
     private var jiraRow: XCUIElement { app.buttons[AccessibilityID.Tasks.row("Beispielvorgang")].firstMatch }
@@ -50,17 +51,44 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         openRemote()
         XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
         tapButton("Neue Aufgabe")
-        XCTAssertTrue(app.navigationBars["Neue Aufgabe"].waitForExistence(timeout: Self.timeout))
+        let sheet = app.navigationBars["Neue Aufgabe"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Jira-Vorgang"].firstMatch.isSelected)
         typeIn("Titel", text: "Neue Prüfung")
         let add = app.buttons["Hinzufügen"].firstMatch
         eventually("The project and issue type must be loaded before saving") { add.exists && add.isEnabled }
         try Self.exportLayout(app, screen: "Remote › Jira › Neuer Vorgang")
+        sheet.staticTexts["Neue Aufgabe"].firstMatch.tap()
+        let tomorrow = app.buttons["Morgen"].firstMatch
+        scrollTo(tomorrow)
+        tomorrow.tap()
+        let due = app.switches["Fällig"].firstMatch
+        eventually("Tomorrow did not enable the Jira due date") { due.value as? String == "1" }
+        XCTAssertFalse(app.switches["Uhrzeit"].firstMatch.exists)
         add.tap()
+        waitUntilGone(sheet)
         let created = app.buttons[AccessibilityID.Tasks.row("Neue Prüfung")].firstMatch
-        XCTAssertTrue(created.waitForExistence(timeout: Self.timeout))
+        scrollTo(created)
         XCTAssertTrue(created.label.contains("APP-43"), created.label)
+        XCTAssertTrue(created.label.contains("fällig morgen"), created.label)
         XCTAssertTrue(jiraRow.exists)
+    }
+
+    func testJiraOnlyHidesDueShortcutsWhenTheCreateFormHasNoDueField() {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        tapButton("Neue Aufgabe")
+        typeIn("Titel", text: "Vorgang ohne Fälligkeit")
+        let add = app.buttons["Hinzufügen"].firstMatch
+        eventually("The project and issue type must be loaded before inspecting the form") { add.exists && add.isEnabled }
+        app.navigationBars["Neue Aufgabe"].staticTexts["Neue Aufgabe"].firstMatch.tap()
+
+        // Inspect the end of the form too: the due controls would follow the Jira fields.
+        scrollTo(app.descendants(matching: .any)["Wiederholen"].firstMatch)
+        for title in ["Heute", "Morgen", "Nächster Montag"] {
+            XCTAssertFalse(app.buttons[title].firstMatch.exists, title)
+        }
+        XCTAssertFalse(app.switches["Fällig"].firstMatch.exists)
     }
 
     func testJiraOnlyProjectBoardOpensTheSameIssue() throws {
