@@ -88,18 +88,24 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         XCTAssertTrue(eventRow.label.contains("Ganztägig"))
         eventRow.tap()
 
+        XCTAssertTrue(app.navigationBars["Kalendertermine"].waitForExistence(timeout: Self.timeout))
         onScreen(label: "Mit Uhrzeit.*", matching: true).tap()
         let atStart = app.buttons["Zum Beginn"].firstMatch
         XCTAssertTrue(atStart.waitForExistence(timeout: Self.timeout))
         atStart.tap()
+        eventually("The timed default did not become selected") { atStart.isSelected }
         app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Kalendertermine"].waitForExistence(timeout: Self.timeout))
         onScreen(label: "Ganztägig.*", matching: true).tap()
         let sameDay = app.buttons["Am Tag selbst"].firstMatch
         XCTAssertTrue(sameDay.waitForExistence(timeout: Self.timeout))
         sameDay.tap()
+        eventually("The all-day default did not become selected") { sameDay.isSelected }
         app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Kalendertermine"].waitForExistence(timeout: Self.timeout))
         app.navigationBars.buttons.firstMatch.tap()
 
+        XCTAssertTrue(app.navigationBars["Standard-Erinnerungen"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(eventRow.waitForExistence(timeout: Self.timeout))
         let label = eventRow.label
         XCTAssertTrue(label.contains("Mit Uhrzeit"), label)
