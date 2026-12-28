@@ -16,22 +16,22 @@ import UIKit
 /// diagnostics without modifying CI scripts or production code.
 @MainActor
 struct PerformanceAuditBenchmarks {
-    private static func ms(_ duration: Duration) -> Double {
+    nonisolated private static func ms(_ duration: Duration) -> Double {
         Double(duration.components.seconds) * 1_000.0
             + Double(duration.components.attoseconds) / 1_000_000_000_000_000.0
     }
 
-    private static func fmt(_ value: Double) -> String {
+    nonisolated private static func fmt(_ value: Double) -> String {
         String(format: "%.2f", value)
     }
 
-    private static func percentile(_ sorted: [Double], _ p: Double) -> Double {
+    nonisolated private static func percentile(_ sorted: [Double], _ p: Double) -> Double {
         guard !sorted.isEmpty else { return 0 }
         let idx = min(sorted.count - 1, max(0, Int((Double(sorted.count - 1) * p).rounded())))
         return sorted[idx]
     }
 
-    private static func measure(_ block: () throws -> Void) rethrows -> Double {
+    nonisolated private static func measure(_ block: () throws -> Void) rethrows -> Double {
         let clock = ContinuousClock()
         let start = clock.now
         try block()
@@ -737,8 +737,8 @@ struct PerformanceAuditBenchmarks {
                 showsNutrition: settings.widgetShowsNutrition, calendar: calendar
             )
         }
-        let totalEvents = snap.days.reduce(0) { $0 + $1.eventCount }
-        let totalBlocks = snap.days.reduce(0) { $0 + $1.blockCount }
+        let totalEvents = try snap.days.reduce(0) { acc, day in acc + (try #require(day.eventCount)) }
+        let totalBlocks = try snap.days.reduce(0) { acc, day in acc + (try #require(day.blockCount)) }
         #expect(snap.days.count == 3)
         #expect(totalEvents > 0)
         #expect(totalBlocks > 0)
