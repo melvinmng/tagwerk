@@ -385,7 +385,8 @@ struct TaskListView: View {
                 isSelecting: isSelecting,
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
-                waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), onOpen: { openOrSelect(item) }) {
+                waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), issueLink: TaskIssueLink(item),
+                onOpen: { openOrSelect(item) }) {
             if isWritable(item) { Task { await model.complete(item.id) } }
             else if item.id.source == .jira { openOrSelect(item) }
             else { showsOfflineInfo = true }
