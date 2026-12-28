@@ -1,3 +1,4 @@
+import Foundation
 import TagwerkFinance
 import Testing
 @testable import Tagwerk
