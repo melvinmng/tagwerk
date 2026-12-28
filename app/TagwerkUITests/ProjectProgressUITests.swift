@@ -33,7 +33,7 @@ class ProjectProgressUITestCase: UITestCase {
 
     func openProject(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let project = row(title)
-        XCTAssertTrue(project.waitForExistence(timeout: Self.timeout), "The project \(title) is missing", file: file, line: line)
+        scrollTo(project, what: "The project \(title)", file: file, line: line)
         project.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: Self.timeout), "The page of \(title) did not open",
                       file: file, line: line)
@@ -51,8 +51,8 @@ class ProjectProgressUITestCase: UITestCase {
 final class ProjectProgressUITests: ProjectProgressUITestCase {
     func testOverviewOpensFromTasksAndListsEverySource() {
         openOverview()
-        for title in ["Beispiel-Projekt", "Privat & Haushalt", "Studium", "Lokal"] {
-            XCTAssertTrue(row(title).waitForExistence(timeout: Self.timeout), "The project \(title) is not listed")
+        for title in ["Lokal", "Beispiel-Projekt", "Privat & Haushalt", "Studium"] {
+            scrollTo(row(title), what: "The project \(title)")
         }
     }
 
@@ -67,15 +67,35 @@ final class ProjectProgressUITests: ProjectProgressUITestCase {
         XCTAssertTrue(row("Beispiel-Projekt").waitForExistence(timeout: Self.timeout))
         waitUntilGone(row("Studium"))
         selectSegment("Alle")
-        XCTAssertTrue(row("Studium").waitForExistence(timeout: Self.timeout))
+        scrollTo(row("Studium"), what: "The project Studium")
+    }
+
+    func testOverviewSearchRespectsSourceFilter() {
+        openOverview()
+        selectSegment("Erinnerungen")
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The projects have no search field")
+        field.tap()
+        field.typeText("beispiel\n")
+
+        let empty = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "beispiel")).firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout), "The empty search does not show the query")
+        XCTAssertFalse(row("Beispiel-Projekt").exists, "Search showed a project from another source")
+
+        replaceText(of: field, with: "studium\n")
+        XCTAssertTrue(row("Studium").waitForExistence(timeout: Self.timeout), "Search did not find the matching reminder list")
+        XCTAssertFalse(row("Privat & Haushalt").exists, "Search showed a project whose name does not match")
+        XCTAssertFalse(empty.exists, "The empty search message stayed after a match")
     }
 
     func testProjectWithoutMovementIsMarkedAsResting() {
         openOverview()
+        let example = row("Beispiel-Projekt")
+        scrollTo(example, what: "The project Beispiel-Projekt")
+        XCTAssertFalse(example.label.contains("ruht"), "An active project is marked as resting")
         let studies = row("Studium")
-        XCTAssertTrue(studies.waitForExistence(timeout: Self.timeout))
+        scrollTo(studies, what: "The project Studium")
         XCTAssertTrue(studies.label.contains("ruht seit"), "The resting project does not say so: \(studies.label)")
-        XCTAssertFalse(row("Beispiel-Projekt").label.contains("ruht"), "An active project is marked as resting")
     }
 
     func testProjectPageShowsChartCountsAndOpenItems() {

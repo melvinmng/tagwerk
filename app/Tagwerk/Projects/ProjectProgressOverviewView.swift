@@ -8,10 +8,14 @@ struct ProjectProgressOverviewView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var filter = ProjectSourceFilter.all
     @State private var service: TaskSource?
+    @State private var query = ""
 
     private var store: ProjectProgressStore { environment.projectProgress }
     private var calendar: Calendar { environment.planning.calendar }
     private var now: Date { UITestMode.now() }
+    private var showsServicePicker: Bool {
+        filter == .remote && store.catalog.jiraConnected && store.catalog.gitHubConnected
+    }
 
     /// One row of the overview: the project and what is known of it.
     private struct Row: Identifiable {
@@ -21,11 +25,17 @@ struct ProjectProgressOverviewView: View {
         var id: String { reference.key }
     }
 
-    private var rows: [Row] {
-        store.catalog.references.filter {
-            filter.includes($0.kind) && (filter != .remote || !store.catalog.jiraConnected || !store.catalog.gitHubConnected ||
-                                        service == nil || service == $0.kind.taskSource)
-        }.map { reference in
+    private var sourceReferences: [ProjectProgressReference] {
+        let selectedService = showsServicePicker ? service : nil
+        return store.catalog.references.filter { reference in
+            filter.includes(reference.kind) && (selectedService == nil || selectedService == reference.kind.taskSource)
+        }
+    }
+
+    private func rows(for references: [ProjectProgressReference]) -> [Row] {
+        let now = self.now
+        let calendar = self.calendar
+        return references.map { reference in
             let state = store.state(of: reference)
             let summary = state.load.map {
                 ProjectProgress.summary(facts: $0.facts, period: .fourWeeks, now: now, calendar: calendar)
@@ -35,9 +45,13 @@ struct ProjectProgressOverviewView: View {
     }
 
     var body: some View {
-        let rows = self.rows
+        let search = ProjectProgressSearch(query)
+        let references = sourceReferences
+        let rows = self.rows(for: search.isEmpty ? references : references.filter(search.matches))
         List {
-            if store.isCatalogLoaded && store.catalog.references.isEmpty {
+            if !store.isCatalogLoaded {
+                ProgressView("Wird geladen …")
+            } else if store.catalog.references.isEmpty {
                 emptyState
             } else {
                 Section {
@@ -55,7 +69,7 @@ struct ProjectProgressOverviewView: View {
                         .listRowInsets(EdgeInsets())
                     }
                 }
-                if filter == .remote, store.catalog.jiraConnected, store.catalog.gitHubConnected {
+                if showsServicePicker {
                     Picker("Dienst", selection: $service) {
                         Text("Beide Dienste").tag(TaskSource?.none)
                         Text("GitHub").tag(Optional(TaskSource.github))
@@ -66,12 +80,17 @@ struct ProjectProgressOverviewView: View {
                 rowSection(title: "Zuletzt bewegt", rows: sorted(rows.filter { isActive($0) }))
                 rowSection(title: "Länger nicht bewegt", rows: sorted(rows.filter { isQuiet($0) }))
                 rowSection(title: "Noch nicht geladen", rows: rows.filter { $0.summary == nil })
-                if rows.isEmpty && store.isCatalogLoaded {
+                if references.isEmpty {
                     Text("Keine Projekte in dieser Quelle.").foregroundStyle(.secondaryText)
+                } else if rows.isEmpty {
+                    ContentUnavailableView.search(text: search.text)
+                        .listRowBackground(Color.clear)
                 }
                 footer(rows)
             }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .adaptiveListSearch(text: $query, prompt: Text("Projekte durchsuchen"))
         .navigationTitle("Projektfortschritt")
         .navigationBarTitleDisplayMode(typeSize >= .xxLarge ? .inline : .automatic)
         .toolbarBackground(.visible, for: .navigationBar)

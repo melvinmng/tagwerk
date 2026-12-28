@@ -37103,6 +37103,16 @@
         }
       }
     },
+    "Projekte durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search projects"
+          }
+        }
+      }
+    },
     "Projekte und Tasks der Woche eingetragen?": {
       "localizations": {
         "en": {
