@@ -64,6 +64,8 @@ final class SearchModel {
     private(set) var isLoadingCompleted = false
     /// Set by `close()`; answers that arrive afterwards change nothing.
     private(set) var isClosed = false
+    // The visible rows and the show-more button both depend on this state.
+    private var visibleCounts: [SearchSectionKind: Int] = [:]
 
     @ObservationIgnored private let sources: SearchSources
     @ObservationIgnored private let now: () -> Date
@@ -80,7 +82,6 @@ final class SearchModel {
     /// Candidates for the section "Repositories & Projekte"; empty until `loadGitHubTargets` has read them (and when GitHub is not connected).
     @ObservationIgnored private var githubTargets: [GitHubTargetSearchItem] = []
     @ObservationIgnored private var githubTargetsTask: Task<Void, Never>?
-    @ObservationIgnored private var visibleCounts: [SearchSectionKind: Int] = [:]
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var refetchTask: Task<Void, Never>?
