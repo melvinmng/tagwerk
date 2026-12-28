@@ -14174,6 +14174,16 @@
         }
       }
     },
+    "Der Kalorienwert ist zu groß. Gib einen kleineren Wert ein oder lass das Feld leer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calorie value is too large. Enter a smaller value or leave the field blank."
+          }
+        }
+      }
+    },
     "Der Kommentar wird sofort veröffentlicht. Andere Änderungen bleiben im Entwurf.": {
       "localizations": {
         "en": {
@@ -23874,6 +23884,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter an amount greater than 0."
+          }
+        }
+      }
+    },
+    "Gib eine Zahl größer als 0 ein oder lass das Feld leer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a number greater than 0 or leave the field blank."
           }
         }
       }

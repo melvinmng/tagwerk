@@ -9,6 +9,7 @@ struct WorkoutSheet: View {
     var initialActivity: WorkoutActivity? = nil
     var initialMinutes: Int? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var activity: WorkoutActivity = .strength
     @State private var minutes = 45
     @State private var start = Date()
@@ -19,6 +20,8 @@ struct WorkoutSheet: View {
     @State private var saving = false
 
     var body: some View {
+        let energy = WorkoutEnergyInput(kilocaloriesText, locale: locale)
+        let energyError = energy.error
         NavigationStack {
             Form {
                 Section {
@@ -48,13 +51,20 @@ struct WorkoutSheet: View {
                     } value: {
                         HStack(spacing: 6) {
                             TextField("–", text: $kilocaloriesText, prompt: Text("–").foregroundStyle(.secondaryText))
-                                .keyboardType(.numberPad)
+                                .keyboardType(.decimalPad)
                                 .keyboardDoneButton()
                                 .multilineTextAlignment(.trailing)
                                 .frame(maxWidth: energyWidth, minHeight: 44)
                                 .accessibilityLabel("Kalorien (optional)")
-                            Text("kcal").foregroundStyle(.secondaryText)
+                                .accessibilityHint(Text(verbatim: energyError ?? ""))
+                            Text("kcal")
+                                .foregroundStyle(.secondaryText)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .accessibilityHidden(true)
                         }
+                    }
+                    if let energyError {
+                        WrappingTextLabel(text: energyError, style: .footnote, color: UIColor(Color.orangeText))
                     }
                 } footer: {
                     WrappingTextLabel.footnote("Der Beginn ist so vorbelegt, dass das Training jetzt endet. Tagwerk schätzt keinen Verbrauch; ein leeres Feld bleibt leer.")
@@ -84,17 +94,20 @@ struct WorkoutSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
-                        guard !saving else { return }
+                        guard prepared, !saving, energyError == nil else { return }
                         saving = true
-                        let workout = makeWorkout()
+                        let workout = makeWorkout(kilocalories: energy.kilocalories)
                         let isNew = existing == nil
                         Task { await model.saveWorkout(workout, isNew: isNew) }
                         dismiss()
                     }
-                    .disabled(saving)
+                    .disabled(!prepared || saving || energyError != nil)
                 }
             }
             .onAppear(perform: prepare)
+            .onChange(of: energyError) { _, error in
+                if let error { AccessibilityNotification.Announcement(error).post() }
+            }
         }
     }
 
@@ -106,7 +119,7 @@ struct WorkoutSheet: View {
             activity = existing.activity
             minutes = existing.minutes
             start = existing.start
-            kilocaloriesText = existing.kilocalories.map { String(Int($0.rounded())) } ?? ""
+            kilocaloriesText = WorkoutEnergyInput.editingText(existing.kilocalories, locale: locale)
         } else {
             let defaults = model.workoutDefaults
             activity = initialActivity ?? defaults.activity
@@ -116,9 +129,8 @@ struct WorkoutSheet: View {
     }
 
     /// The ID is fixed per sheet, so a second tap can never create a second workout.
-    private func makeWorkout() -> WorkoutValue {
-        let kilocalories = Double(kilocaloriesText.trimmingCharacters(in: .whitespaces)).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-        return WorkoutValue(id: workoutID, activity: activity, start: start, minutes: minutes,
-                            kilocalories: kilocalories, sourceName: nil, isOwn: true)
+    private func makeWorkout(kilocalories: Double?) -> WorkoutValue {
+        WorkoutValue(id: workoutID, activity: activity, start: start, minutes: minutes,
+                     kilocalories: kilocalories, sourceName: nil, isOwn: true)
     }
 }

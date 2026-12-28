@@ -59,7 +59,7 @@ struct TrendView<Planning: View>: View {
         if let mean = model.intakeMean {
             VStack(alignment: .leading, spacing: 2) {
                 Text(IntakeFormat.kcal(mean.eaten, estimated: true)).font(.title2.weight(.semibold)).monospacedDigit()
-                Text("Tagesmittel · Budget \(IntakeFormat.grouped(Int(mean.budget.rounded())))")
+                Text("Tagesmittel · Budget \(IntakeFormat.kcalNumber(mean.budget, estimated: false))")
                     .font(.subheadline).foregroundStyle(.secondaryText)
             }
             .accessibilityElement(children: .combine)

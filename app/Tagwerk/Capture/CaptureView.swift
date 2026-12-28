@@ -628,8 +628,8 @@ struct WorkoutRow: View {
                     Text(caption).font(.caption).foregroundStyle(.secondaryText)
                 }
             } value: {
-                if let kilocalories = workout.kilocalories, kilocalories > 0 {
-                    Text("\(Int(kilocalories.rounded())) kcal").monospacedDigit().foregroundStyle(.secondaryText)
+                if let kilocalories = workout.kilocalories.flatMap(WorkoutEnergy.roundedKilocalories) {
+                    Text("\(kilocalories) kcal").monospacedDigit().foregroundStyle(.secondaryText)
                 }
             }
         }
