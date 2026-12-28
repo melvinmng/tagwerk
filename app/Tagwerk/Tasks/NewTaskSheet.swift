@@ -125,7 +125,8 @@ struct NewTaskSheet: View {
     }
 
     private var canSave: Bool {
-        guard !isSaving, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        let whitespace: CharacterSet = validateCreation == nil ? .whitespaces : .whitespacesAndNewlines
+        guard !isSaving, !title.trimmingCharacters(in: whitespace).isEmpty else { return false }
         if let jiraReviewSource, jira !== jiraReviewSource || model.sourceStates[.jira] != .loaded { return false }
         if target == .jira {
             guard !jiraCreated, !jiraUnconfirmed || jiraChecked else { return false }

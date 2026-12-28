@@ -24,10 +24,10 @@ public enum MarkdownText {
         return result.joined(separator: "\n")
     }
 
-    private static func plainLine(_ line: String) -> String {
+    private static func plainLine(_ line: String, removing prefix: NSRegularExpression = blockPrefix) -> String {
         var text = line.trimmingCharacters(in: .whitespaces)
         if matches(horizontalRule, text) || matches(tableSeparator, text) { return "" }
-        text = replace(blockPrefix, in: text, with: "")
+        text = replace(prefix, in: text, with: "")
         if text.hasPrefix("|") || text.hasSuffix("|") {
             text = text.split(separator: "|", omittingEmptySubsequences: true)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -217,7 +217,7 @@ public enum MarkdownText {
     /// Only the visible text of an unmarked checkbox can prefill a task. A decoded entity must not add another line.
     public static func newTaskTitle(at index: Int, in markdown: String) -> String? {
         guard let line = checkboxLine(at: index, in: markdown), !hasTaskMarker(line.text) else { return nil }
-        let title = plainLine(line.text)
+        let title = plainLine(line.text, removing: checkbox)
         guard !title.isEmpty, !title.contains(where: \.isNewline), !hasTaskMarker(title) else { return nil }
         return title
     }
@@ -324,7 +324,7 @@ public enum MarkdownText {
         try! NSRegularExpression(pattern: pattern, options: options)
     }
 
-    private static let blockPrefix = make(#"^(?:>\s*)*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?"#)
+    private static let blockPrefix = make(#"^(?:>\s*)*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?"#)
     private static let horizontalRule = make(#"^(?:-{3,}|\*{3,}|_{3,})$"#)
     private static let tableSeparator = make(#"^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?$"#)
     private static let image = make(#"!\[[^\]]*\]\([^)]*\)"#)
@@ -337,7 +337,8 @@ public enum MarkdownText {
     private static let emphasisStar = make(#"(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])"#)
     private static let emphasisUnderscore = make(#"(?<![\w])_(?=\S)(.+?)(?<=\S)_(?![\w])"#)
     private static let entity = make(#"&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z]+);"#)
-    private static let checkbox = make(#"^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+\S"#)
+    // Match the prefix only. The first visible character must remain part of the task title.
+    private static let checkbox = make(#"^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(?=\S)"#)
     private static let attachmentReference = make(
         #"(?<![\w/:.\-])attachment:([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})"#, .caseInsensitive)
 }
