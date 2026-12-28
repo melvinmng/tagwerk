@@ -40,7 +40,7 @@ struct FocusShieldStore {
         do {
             try coordinate { url in
                 try persist(state, at: url)
-                apply(state.flatMap { $0.plan?.isWorking(at: now()) == true ? $0.exceptions : nil })
+                apply(state?.activeExceptions(at: now()))
             }
         } catch {
             apply(nil)
@@ -52,6 +52,12 @@ struct FocusShieldStore {
         try coordinate { url in
             guard var state = try load(url), let plan = state.plan, plan.owns(name) else { return }
             let date = now()
+            guard state.isEnabled, state.isConfigured else {
+                apply(nil)
+                state.plan = nil
+                try persist(state, at: url)
+                return
+            }
             guard plan.isWorking(at: date) else {
                 apply(nil)
                 if !plan.work.contains(where: { $0.end > date }) {
@@ -60,31 +66,28 @@ struct FocusShieldStore {
                 }
                 return
             }
-            let refreshed = try Self.refresh(state.exceptions)
-            if refreshed != state.exceptions {
-                state.exceptions = refreshed
-                try persist(state, at: url)
+            let original = state.exceptions
+            do {
+                try state.refresh(using: Self.refresh)
+            } catch {
+                apply(nil)
+                try persist(FocusShieldState(isEnabled: false), at: url)
+                return
             }
-            apply(plan.isWorking(at: now()) ? state.exceptions : nil)
+            if state.exceptions != original { try persist(state, at: url) }
+            apply(state.activeExceptions(at: now()))
         }
     }
 
-    /// Never lose an exception silently. Invalid tokens must not turn a partial
-    /// restriction into a complete one.
     static func refresh(_ exceptions: Set<ApplicationToken>) throws -> Set<ApplicationToken> {
-        guard !exceptions.isEmpty else { return [] }
         var tokens = Array(exceptions)
         try ManagedSettingsStore.refresh(&tokens)
-        let updated = Set(tokens)
-        guard updated.count == exceptions.count else { throw CocoaError(.fileReadCorruptFile) }
-        return updated
+        return Set(tokens)
     }
 
     private func load(_ file: URL) throws -> FocusShieldState? {
         do {
-            let state = try PropertyListDecoder().decode(FocusShieldState.self, from: Data(contentsOf: file))
-            guard state.exceptions.count <= FocusShieldState.maximumExceptions else { throw CocoaError(.fileReadCorruptFile) }
-            return state
+            return try PropertyListDecoder().decode(FocusShieldState.self, from: Data(contentsOf: file))
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             return nil
         }

@@ -9041,12 +9041,32 @@
         }
       }
     },
+    "App-Sperre ausschalten und Auswahl auf diesem Gerät löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off app blocking and delete your selection on this device?"
+          }
+        }
+      }
+    },
     "App-Sperre wird vorbereitet …": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Setting up app blocking…"
+          }
+        }
+      }
+    },
+    "App-Sperre zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset app blocking"
           }
         }
       }
@@ -10378,6 +10398,16 @@
         }
       }
     },
+    "Ausschalten und löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off and delete"
+          }
+        }
+      }
+    },
     "Ausschnitt": {
       "localizations": {
         "en": {
@@ -11688,6 +11718,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checking image…"
+          }
+        }
+      }
+    },
+    "Bildschirmzeit freigeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Screen Time access"
           }
         }
       }
@@ -14297,6 +14337,16 @@
         }
       }
     },
+    "Der Schalter pausiert die Sperre. Deine Auswahl bleibt nur auf diesem Gerät, bis du sie zurücksetzt. In Pausen und nach Fokusende gibt Tagwerk die Apps frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The switch pauses blocking. Your selection stays on this device only until you reset it. Tagwerk unblocks apps during breaks and when focus ends."
+          }
+        }
+      }
+    },
     "Der Schlüssel fehlt auf diesem iPhone. Solange du das Passwort nicht erneut eingibst, sichert Tagwerk nichts.": {
       "localizations": {
         "en": {
@@ -14525,6 +14575,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The text no longer fits the recipe: sections, ingredients and steps must stay in the same lines."
+          }
+        }
+      }
+    },
+    "Der Timer läuft ohne Sperre, bis du Bildschirmzeit freigibst und deine Auswahl bestätigst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The timer runs without blocking apps until you allow Screen Time access and confirm your choice."
           }
         }
       }
@@ -31976,16 +32036,6 @@
         }
       }
     },
-    "Mit deiner Bildschirmzeit-Freigabe sperrt Tagwerk während der Arbeitsphasen alle sperrbaren Apps außer deinen Ausnahmen. In Pausen und nach dem Ende sind sie wieder frei. Die Auswahl bleibt auf diesem Gerät und wird beim Ausschalten gelöscht.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "With your Screen Time permission, Tagwerk blocks all supported apps except those you allow during work periods. They’re available during breaks and when you finish. Your selection stays on this device and is deleted when you turn this off."
-          }
-        }
-      }
-    },
     "Mit dem Repository verknüpft": {
       "localizations": {
         "en": {
@@ -35748,6 +35798,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "When this is off, the selected projects, boards and filters are combined. Each issue appears only once."
+          }
+        }
+      }
+    },
+    "Ohne eigene Ausnahmen fortfahren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue without custom exceptions"
+          }
+        }
+      }
+    },
+    "Ohne eigene Ausnahmen sperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block without custom exceptions"
+          }
+        }
+      }
+    },
+    "Ohne eigene Ausnahmen sperren?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block apps without custom exceptions?"
           }
         }
       }
@@ -42054,6 +42134,16 @@
         }
       }
     },
+    "Tagwerk kann „Immer erlaubt“ nicht auslesen. Wähle deine Ausnahmen einmal hier aus. Andere Bildschirmzeit-Regeln gelten weiterhin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk can’t read the Always Allowed list. Choose your exceptions here once. Other Screen Time rules still apply."
+          }
+        }
+      }
+    },
     "Tagwerk legt geplante Zeitblöcke als Termine in einem eigenen Kalender „Tagwerk“ an. Du siehst sie auch in der Kalender-App.": {
       "localizations": {
         "en": {
@@ -47770,6 +47860,26 @@
         }
       }
     },
+    "Wähle 1 bis 50 einzelne Apps ohne Kategorien oder Websites. Deine bisherige Auswahl bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose 1 to 50 individual apps without categories or websites. Your previous selection is unchanged."
+          }
+        }
+      }
+    },
+    "Wähle 1 bis 50 einzelne Apps, die Tagwerk während deiner Fokuszeit nicht sperren soll.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose 1 to 50 individual apps to exclude from blocking during focus."
+          }
+        }
+      }
+    },
     "Wähle Menschen aus deinen Kontakten aus und halte fest, wann du sie zuletzt gesehen hast. Eine Ampel zeigt dir, bei wem es Zeit wäre, dich zu melden.": {
       "localizations": {
         "en": {
@@ -47796,16 +47906,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose “Move to” on a card to put it here."
-          }
-        }
-      }
-    },
-    "Wähle bis zu 50 einzelne Apps, die während deiner Fokuszeit verfügbar bleiben.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose up to 50 individual apps to keep available while you focus."
           }
         }
       }
@@ -47912,16 +48012,6 @@
         }
       }
     },
-    "Wähle höchstens 50 einzelne Apps ohne Kategorien oder Websites. Deine bisherige Auswahl bleibt erhalten.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select up to 50 individual apps and no categories or websites. Your previous selection was kept."
-          }
-        }
-      }
-    },
     "Wähle im Aufgabenmenü unter „Einplanen“ den gewünschten Tag.": {
       "localizations": {
         "en": {
@@ -47968,6 +48058,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose …"
+          }
+        }
+      }
+    },
+    "Während der Arbeitsphasen kann iOS alle sperrbaren Apps blockieren, auch Apps unter „Immer erlaubt“. Wähle wichtige Apps in Tagwerk aus, wenn du sie brauchst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "During work periods, iOS may block all eligible apps, including those in Always Allowed. Select any essential apps you need in Tagwerk."
           }
         }
       }

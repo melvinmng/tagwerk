@@ -38,10 +38,62 @@ struct FocusShieldPlan: Codable, Equatable, Sendable {
     }
 }
 
-/// A missing file means the feature is off. An enabled preference can have no
-/// active schedule, e.g. while paused or after the last work interval.
-struct FocusShieldState: Codable, Equatable {
-    static let maximumExceptions = 50
-    var exceptions: Set<ApplicationToken>
+typealias FocusShieldState = FocusShieldSettings<ApplicationToken>
+
+/// Preferences are local to this installation. A missing file opts into setup,
+/// never into imposing a restriction. The extension enforces the same rule.
+struct FocusShieldSettings<Token: Codable & Hashable>: Codable, Equatable {
+    static var maximumExceptions: Int { 50 }
+    private(set) var isEnabled: Bool
+    private(set) var exceptions: Set<Token>
+    private(set) var confirmedWithoutExceptions: Bool
     var plan: FocusShieldPlan?
+
+    init(isEnabled: Bool = true) {
+        self.isEnabled = isEnabled
+        exceptions = []
+        confirmedWithoutExceptions = false
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        // Earlier versions stored only enabled settings. Empty legacy selections
+        // had no independent confirmation, so ask before shielding all categories.
+        isEnabled = try values.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        exceptions = try values.decode(Set<Token>.self, forKey: .exceptions)
+        confirmedWithoutExceptions = try values.decodeIfPresent(Bool.self, forKey: .confirmedWithoutExceptions) ?? false
+        plan = try values.decodeIfPresent(FocusShieldPlan.self, forKey: .plan)
+        guard exceptions.count <= Self.maximumExceptions else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    var isConfigured: Bool { !exceptions.isEmpty || confirmedWithoutExceptions }
+
+    mutating func setEnabled(_ enabled: Bool) {
+        isEnabled = enabled
+        if !enabled { plan = nil }
+    }
+
+    mutating func select(_ tokens: Set<Token>) {
+        exceptions = tokens
+        confirmedWithoutExceptions = false
+    }
+
+    mutating func confirmWithoutExceptions() {
+        guard exceptions.isEmpty else { return }
+        confirmedWithoutExceptions = true
+    }
+
+    /// Dropping even one exception during refresh could unexpectedly block an app.
+    mutating func refresh(using transform: (Set<Token>) throws -> Set<Token>) throws {
+        guard !exceptions.isEmpty else { return }
+        let updated = try transform(exceptions)
+        guard updated.count == exceptions.count else { throw CocoaError(.fileReadCorruptFile) }
+        exceptions = updated
+    }
+
+    func activeExceptions(at date: Date) -> Set<Token>? {
+        guard isEnabled, isConfigured, exceptions.count <= Self.maximumExceptions,
+              plan?.isWorking(at: date) == true else { return nil }
+        return exceptions
+    }
 }
