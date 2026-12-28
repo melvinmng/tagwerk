@@ -147,6 +147,20 @@ struct ConversationTests {
         #expect(conversation.streamingText.isEmpty && conversation.state == .idle)
     }
 
+    @Test func cancellationAfterVisibleTextDiscardsUnfinishedHistoryAndActions() async {
+        let pending = PendingResponse()
+        let conversation = Conversation(responder: pending, tools: handler, model: { "test" }, instructions: { "" })
+        let send = Task { await conversation.send("First") }
+        await pending.consumed.wait()
+        #expect(conversation.streamingText.hasPrefix("Visible"))
+        send.cancel()
+        pending.finish.open()
+        await send.value
+        #expect(conversation.state == .idle && conversation.streamingText.isEmpty)
+        #expect(conversation.history == [.user("First")])
+        #expect(conversation.pendingActions.isEmpty && handler.ran.isEmpty)
+    }
+
     @Test func readTool_runsWithoutConfirmation_andContinues() async {
         responder.enqueue(.events([call("c1", "list_tasks"), .completed(usage: nil)]))
         responder.enqueue(.events([.textDelta("Du hast 2 Aufgaben."), .completed(usage: nil)]))
@@ -420,6 +434,24 @@ struct ConversationTests {
         #expect(conversation.history.isEmpty)
         #expect(conversation.pendingActions.isEmpty)
         #expect(conversation.state == .idle)
+    }
+}
+
+/// Suspend on the next read after the conversation consumed the prefix and requested action.
+/// A cancelled stream can end with nil instead of throwing.
+private final class PendingResponse: ResponseStreaming {
+    let consumed = Gate()
+    let finish = Gate()
+    private let events = Mutex<[StreamEvent]>([.textDelta("Visible"), .textDelta(" draft"), call("1", "create_task")])
+
+    func respond(model: String, instructions: String, input: [InputItem], tools: [ToolDefinition],
+                 jsonSchema: (name: String, schema: Data)?) -> AsyncThrowingStream<StreamEvent, Error> {
+        AsyncThrowingStream(unfolding: { [self] in
+            if let next = events.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) { return next }
+            consumed.open()
+            await finish.wait()
+            return nil
+        })
     }
 }
 
