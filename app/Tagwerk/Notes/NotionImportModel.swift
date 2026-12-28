@@ -11,7 +11,7 @@ enum NotionImportTarget: Hashable, CaseIterable, Identifiable {
 }
 
 /// Reads the folder of an unpacked Notion export, shows what an import would do and then stores it. Only a folder is read
-/// (there is no ZIP reader); the text of the files never leaves the device.
+/// (there is no ZIP reader); the import does not send the text to ChatGPT.
 @MainActor
 @Observable
 final class NotionImportModel {

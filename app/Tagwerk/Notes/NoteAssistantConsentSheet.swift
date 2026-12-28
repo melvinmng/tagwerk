@@ -4,7 +4,7 @@ import SwiftUI
 /// while "Notizen mit ChatGPT" is off. "Einverstanden" sets the same setting as the switch under Einstellungen › KI.
 /// Built like `NoteConsentSheet`. The wording has to agree with the footer of the switch and with `AIPrivacyView`.
 struct NoteAssistantConsentSheet: View {
-    /// Names of the folders that never leave the device, as the user sees them (`NoteToolAccess.privateFolderNames`).
+    /// Names of the folders that are never shared with ChatGPT, as the user sees them (`NoteToolAccess.privateFolderNames`).
     let privateFolderNames: [String]
     let onAgree: () -> Void
     let onDecline: () -> Void
@@ -18,7 +18,7 @@ struct NoteAssistantConsentSheet: View {
             DisclosurePoint("sparkles", "**Gilt überall beim Assistenten:** in diesem Notiz-Chat und für die Suche des Assistenten in allen anderen Gesprächen.")
             DisclosurePoint("lock", "**Nie gesendet werden:** \(NoteToolAccess.listText(privateFolderNames)), gelöschte Notizen und die Anhänge selbst.")
             DisclosurePoint("checkmark.circle", "**Nichts ändert sich ohne dich:** Jede Änderung, jede neue Notiz und jedes Löschen bestätigst du einzeln.")
-            DisclosurePoint("hand.tap", "**Nur im Gespräch:** Ohne deine Nachricht an den Assistenten verlässt nichts das iPhone. Gelesene Notiztexte gelten nur für das laufende Gespräch und werden nicht im Verlauf gespeichert; die Antworten des Assistenten schon.")
+            DisclosurePoint("hand.tap", "**Nur im Gespräch:** Tagwerk sendet Notizen erst auf deine Anfrage an ChatGPT. Der iCloud-Abgleich ist davon unabhängig. Der Verlauf kann Antworten enthalten, die aus deinen Notizen zitieren.")
             WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „KI“ widerrufen.")
         }
     }

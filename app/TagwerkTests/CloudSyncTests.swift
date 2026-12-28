@@ -1,4 +1,6 @@
+import AIKit
 import Foundation
+import RemindersKit
 import UniformTypeIdentifiers
 import SwiftData
 import Testing
@@ -12,9 +14,11 @@ struct CloudSyncTests {
         var snapshot: CloudSnapshot?
         var files: [UUID: Data] = [:]
         var offline = false
+        var accountChecks = 0
         var writes = 0
 
         func account() async throws -> String {
+            accountChecks += 1
             if offline { throw CloudFailure.unavailable }
             return owner
         }
@@ -46,7 +50,7 @@ struct CloudSyncTests {
         let suite = UUID().uuidString
         var context: ModelContext { container.mainContext }
 
-        init(_ database: Database, enabled: Bool? = true, canProtect: Bool = true) throws {
+        init(_ database: Database, enabled: Bool? = nil, canProtect: Bool = true, freshInstall: Bool = true) throws {
             container = try ModelContainerFactory.make(inMemory: true)
             let context = container.mainContext
             settings = try AppSettings.current(in: context)
@@ -56,7 +60,7 @@ struct CloudSyncTests {
             let defaults = try #require(UserDefaults(suiteName: suite))
             if let enabled { defaults.set(enabled, forKey: "tagwerk.cloud.enabled") }
             sync = CloudSync(local: store, database: database, defaults: defaults,
-                             checkpointURL: directory.appending(path: "checkpoint"), freshInstall: true)
+                             checkpointURL: directory.appending(path: "checkpoint"), freshInstall: freshInstall)
         }
 
         func cleanUp() {
@@ -65,10 +69,144 @@ struct CloudSyncTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func firstSyncPublishesLocalChangesWithoutEnablingByHand(freshInstall: Bool) async throws {
+        let db = Database()
+        let source = try Device(db, freshInstall: freshInstall)
+        let target = try Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        #expect(source.sync.enabled)
+        source.context.insert(LocalTask(title: "Offline task"))
+        db.offline = true
+        await source.sync.sync()
+        #expect(source.sync.failure == .unavailable && source.sync.enabled)
+        #expect(db.writes == 0 && db.snapshot == nil)
+        db.offline = false
+        await source.sync.sync()
+        #expect(source.sync.failure == nil && source.sync.lastSync != nil)
+        #expect(db.writes == 1)
+        await target.sync.sync()
+        #expect(target.sync.enabled && target.sync.failure == nil)
+        let restored = try target.context.fetch(FetchDescriptor<LocalTask>())
+        #expect(restored.map(\.title) == ["Offline task"])
+        #expect(db.writes == 1)
+    }
+
+    @Test func optingOutSurvivesRelaunchAndPreventsCloudAccess() async throws {
+        let db = Database()
+        let source = try Device(db, enabled: true)
+        let target = try Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        source.context.insert(LocalTask(title: "Remote task"))
+        await source.sync.sync()
+        try #require(db.snapshot != nil)
+        let checks = db.accountChecks
+        target.sync.setEnabled(false)
+        await target.sync.sync()
+        let defaults = try #require(UserDefaults(suiteName: target.suite))
+        let restarted = CloudSync(local: target.store, database: db, defaults: defaults,
+                                  checkpointURL: target.directory.appending(path: "checkpoint"), freshInstall: false)
+        #expect(!restarted.enabled)
+        await restarted.sync()
+        #expect(db.accountChecks == checks && db.writes == 1)
+        #expect(try target.context.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+    }
+
+    @Test func chatGrantsSurviveRelaunchButStayOffTheRestoredInstallation() async throws {
+        let db = Database()
+        let source = try Device(db)
+        let target = try Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        let defaults = try #require(UserDefaults(suiteName: source.suite))
+        let original = ChatSharing(defaults: defaults)
+        for area in [ChatArea.calendar, .notes] {
+            original.begin("Synthetic request")
+            let grant = Task { await original.authorize(area, detail: "Read") }
+            defer { grant.cancel() }
+            for _ in 0..<500 where original.pending == nil { await Task.yield() }
+            let request = try #require(original.pending)
+            original.answer(.always, id: request.id)
+            #expect(await grant.value)
+        }
+        let relaunched = ChatSharing(defaults: defaults)
+        try #require(relaunched.allowed == [.calendar, .notes])
+        relaunched.begin("Read calendar")
+        #expect(await relaunched.authorize(.calendar, detail: "Today"))
+        #expect(relaunched.pending == nil)
+
+        source.settings.noteAssistantConsent = true
+        let notes = NoteStore(context: source.context, attachments: source.files)
+        notes.ensureDefaultFolders()
+        let ordinary = try #require(notes.create(text: "Synthetic ordinary note"))
+        let locked = try #require(notes.create(text: "Synthetic protected note"))
+        notes.setLocked([locked.id], true)
+        source.settings.noteLockEnabled = true
+        let child = try notes.createFolder(name: "Private subtree", parentID: notes.ensureJournalFolder().id)
+        let dream = try #require(notes.folder(role: .dreamLog))
+        let excluded = try [child, notes.ensureBibleStudyFolder(), dream].map { folder in
+            try #require(notes.create(text: "Excluded marker", folderID: folder.id))
+        }
+        await source.sync.sync()
+        try #require(source.sync.failure == nil && db.snapshot != nil)
+        await target.sync.sync()
+        try #require(target.sync.failure == nil)
+        let authenticator = FakeDeviceOwnerAuthenticator()
+        let env = try AppEnvironment(modelContainer: target.container, notificationCenter: FakeNotificationCenter(),
+                                     health: FakeHealthStore(), reminderStore: InMemoryReminderStore(lists: [], records: []),
+                                     deviceOwnerAuthenticator: authenticator)
+        try #require(env.notes.note(id: ordinary.id)?.text == ordinary.text)
+        try #require(env.settings.noteLockEnabled && env.notes.note(id: locked.id)?.isLocked == true)
+        for note in excluded { try #require(env.notes.note(id: note.id)?.text == note.text) }
+        let restoredDefaults = try #require(UserDefaults(suiteName: target.suite))
+        let sharing = ChatSharing(defaults: restoredDefaults)
+        try #require(!env.settings.noteAssistantConsent && sharing.allowed.isEmpty)
+        let fake = FakePlanResponder()
+        let model = AssistantModel(responder: fake, sharing: sharing, tools: env.assistant.tools,
+                                   model: { "test" }, store: ChatStore(context: target.context), planning: env.planning)
+        model.authorizeNoteRead = env.assistant.authorizeNoteRead
+        model.hasNoteConsent = env.assistant.hasNoteConsent
+        model.noteTools = env.assistant.noteTools
+        model.open(note: ordinary.id)
+        #expect(!model.isPresented && !model.tools.offersNotes)
+        env.settings.noteAssistantConsent = true
+        try #require(await env.noteLock.unlock(reason: "Test session"))
+        let unlocked = authenticator.prompts
+        model.open(notes: nil)
+        fake.enqueueEvents([.functionCall(callID: "list", name: "list_notes",
+                                          arguments: #"{"folder_id":null,"query":null}"#), .completed(usage: nil)])
+        fake.enqueue("Summary")
+        let turn = Task { await model.send("List notes") }
+        defer { turn.cancel() }
+        for _ in 0..<500 where sharing.pending == nil { await Task.yield() }
+        let prompt = try #require(sharing.pending)
+        try #require(prompt.area == .notes && fake.calls.count == 1)
+        #expect(!String(describing: fake.calls[0].input).contains(ordinary.text))
+        sharing.answer(.always, id: prompt.id)
+        await turn.value
+        try #require(fake.calls.count == 2)
+        let payload = String(describing: fake.calls[1].input)
+        #expect(payload.contains(ordinary.text) && payload.contains(locked.text))
+        #expect(authenticator.prompts == unlocked + 1)
+        for (index, call) in fake.calls.enumerated() {
+            let sent = String(describing: call.input) + fake.instructions[index]
+            #expect(!sent.contains("Private subtree") && !sent.contains("Excluded marker"))
+            for note in excluded { #expect(!sent.contains(note.id.uuidString)) }
+        }
+        // A permanent grant and an open app session still require a fresh device check for every read.
+        try #require(sharing.allowed.contains(.notes))
+        sharing.begin("Read again")
+        authenticator.result = false
+        let registry = ChatRegistry(owner: model, handler: model.tools)
+        let args = AppTools.json(["note_ids": [NoteToolAccess.key(for: locked.id)]])
+        let call = ToolCall(id: "read", name: "read_note", arguments: Data(args.utf8))
+        #expect(await registry.run(call).contains(locked.text) == false)
+        #expect(authenticator.prompts == unlocked + 2)
+    }
+
     @Test func reinstallRestoresPortableRecordsAndSeparateAttachmentsWithoutReplacingHealth() async throws {
         let db = Database()
         let source = try Device(db)
-        let target = try Device(db, enabled: nil)
+        let target = try Device(db)
         defer { source.cleanUp(); target.cleanUp() }
         BackupTests.populate(source.context, settings: source.settings, now: testNow())
         BackupTests.addAttachments(source.files, context: source.context)
@@ -134,7 +272,7 @@ struct CloudSyncTests {
 
     @Test func offlineInstallNeverCreatesAnEmptyCloudAndAccountChangesStopUploads() async throws {
         let db = Database()
-        let device = try Device(db, enabled: nil)
+        let device = try Device(db)
         let existing = try Device(db)
         defer { device.cleanUp(); existing.cleanUp() }
         db.offline = true
@@ -142,7 +280,8 @@ struct CloudSyncTests {
         #expect(device.sync.failure == .unavailable && db.writes == 0)
         db.offline = false
         await device.sync.sync()
-        #expect(!device.sync.enabled && db.writes == 0)
+        #expect(device.sync.enabled && device.sync.failure == nil && db.writes == 0)
+        existing.context.insert(LocalTask(title: "Existing task"))
         await existing.sync.sync()
         db.owner = "other"
         existing.settings.bufferMinutes = 43

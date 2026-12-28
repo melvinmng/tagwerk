@@ -27,7 +27,7 @@ struct CloudSection: View {
         } header: {
             Text("iCloud")
         } footer: {
-            Text("Tagwerk gleicht Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Das schließt gesperrte Notizen und das Tagebuch ein. Löschungen gelten auf allen verbundenen Geräten. Ausschalten behält die Daten in iCloud.")
+            Text("Standardmäßig gleicht Tagwerk Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Dazu gehören auch gesperrte Notizen und dein Tagebuch. Löschungen gelten auf allen verbundenen Geräten. Beim Ausschalten bleiben die Daten in iCloud.")
             Text("Gesundheitsdaten, Chats, Wecker und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.")
         }
         .confirmationDialog("Welche Änderungen sollen bei Konflikten gelten?", isPresented: $resolving) {

@@ -33,6 +33,8 @@ Der Assistent registriert dieselben lesenden Funktionen für alle Gesprächseins
 
 ## Ausgänge und Nachweise
 
+Der iCloud-Abgleich und die Chat-Freigaben sind unabhängig. Auch bei aktivem Abgleich erhält ChatGPT keine Inhalte aus privaten Notizordnern. Eine neue Installation kann die Notizen aus iCloud wiederherstellen, übernimmt aber weder die Freigabe „Notizen mit ChatGPT“ noch die gespeicherten Freigaben einzelner Chat-Bereiche.
+
 Die drei Entscheidungen gelten pro Bereich. Einmalige Freigaben gelten für das jeweilige Ergebnis. Eine Ablehnung sperrt erneute Abrufe dieses Bereichs innerhalb derselben Frage. Dauerhaft gespeicherte Bereichsnamen sind unter Einstellungen › KI › Chat-Freigaben widerrufbar. Die Abmeldung löscht sie. Der Verlauf und die ausgehende Nutzlast sind getrennt. Ein erneuter Versuch darf bereits übertragene Ergebnisse nicht automatisch erneut senden.
 
 Direkte Aktionen mit festem Ausgabeformat wie Planerstellung und -korrektur, Änderungen an einer Karte, Notizvorschläge, Mailzusammenfassung, Mahlzeit- und Etikettenerkennung, Rezeptimport, Übersetzung und Einkaufssortierung sind keine freien Chats. Sie erhalten keine zusätzlichen Lesewerkzeuge. Ihre eigenen Eingaben und Freigabewege bleiben gesondert zu prüfen.

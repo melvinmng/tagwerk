@@ -147,7 +147,7 @@ struct BibleReadingPlanSheet: View {
                 if model.unit == .verses {
                     WrappingTextLabel.footnote("Jedes Kapitel wird in gleich große Teile geteilt; ein Abschnitt reicht nie über ein Kapitelende.")
                 }
-                WrappingTextLabel.footnote("Bleibt auf deinem iPhone und geht nie an ChatGPT.")
+                WrappingTextLabel.footnote("Wird bei aktiviertem iCloud-Abgleich synchronisiert. Geht nie an ChatGPT.")
             }
         }
     }

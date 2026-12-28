@@ -2,7 +2,7 @@ import SwiftUI
 import TagwerkCore
 
 /// The notes of one folder (or of "Alle Notizen", "Zuletzt gelöscht"): search, sorting, selection, quick
-/// capture at the bottom, pinning, moving and deleting. Notes stay on this device. It has no navigation stack of its own.
+/// capture at the bottom, pinning, moving and deleting. It has no navigation stack of its own.
 struct NotesListView: View {
     @Environment(AppEnvironment.self) var environment
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

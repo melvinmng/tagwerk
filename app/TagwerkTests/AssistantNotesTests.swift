@@ -325,7 +325,7 @@ struct AssistantNotesTests {
 
     @Test func privateNotesSentence_followsRenamedFolders() async throws {
         let sentence = AssistantModel.privateNotesSentence(folderNames: ["Gebet", "Bible Study", "Dream Log"], language: .german)
-        #expect(sentence == "Darauf habe ich keinen Zugriff. Gebet, Bible Study und Dream Log bleiben auf deinem iPhone und werden nie an ChatGPT gesendet.")
+        #expect(sentence == "Darauf habe ich keinen Zugriff. Tagwerk sendet Gebet, Bible Study und Dream Log nie an ChatGPT.")
     }
 
     @Test func activityText_listNotes_fromFullAndFromStoredOutput() async throws {

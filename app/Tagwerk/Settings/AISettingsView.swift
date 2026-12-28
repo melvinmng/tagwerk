@@ -26,7 +26,7 @@ struct AISettingsView: View {
             Section {
                 Toggle("Notizen mit ChatGPT", isOn: Bindable(environment.settings).noteAssistantConsent)
             } footer: {
-                Text("Der Assistent findet Notizen über seine Suche (Titel und ein kurzer Ausschnitt), liest bei Bedarf die ganze Notiz und kann Notizen ändern, anlegen und löschen; jede Änderung bestätigst du einzeln. Gelesene Notiztexte werden nicht im Verlauf gespeichert, die Antworten des Assistenten schon. Tagebuch mit Gott, Bible Study und Dream Log bleiben immer auf dem iPhone.")
+                Text("Auf deine Anfrage kann der Assistent Notizen suchen, lesen und bearbeiten. Jede Änderung bestätigst du einzeln. Antworten im Verlauf können Notizen zitieren. Tagwerk sendet Tagebuch mit Gott, Bible Study und Dream Log nie an ChatGPT. Das gilt auch bei aktivem iCloud-Abgleich.")
                     .foregroundStyle(.secondaryText)
             }
             Section {
@@ -247,7 +247,7 @@ struct AIPrivacyView: View {
                 Text("Daten und Freigaben").foregroundStyle(.secondaryText)
             }
             Section {
-                WrappingTextLabel(text: String(localized: "Wenn du auf „Mit KI planen“ tippst, sendet Tagwerk die Aufgaben für deinen Plan an ChatGPT. Aus deinen bisherigen Messungen kann Tagwerk für jede Aufgabe eine Dauer in Minuten schätzen und mitsenden. Die Messungen selbst und die Labels bleiben auf dem iPhone. Die Schätzung kannst du unter Einstellungen › Fokus-Timer ausschalten."))
+                WrappingTextLabel(text: String(localized: "Wenn du auf „Mit KI planen“ tippst, sendet Tagwerk die Aufgaben für deinen Plan an ChatGPT. Aus deinen bisherigen Messungen kann Tagwerk für jede Aufgabe eine Dauer in Minuten schätzen und mitsenden. Die Messungen selbst und die Labels gehen dabei nicht an ChatGPT. Die Schätzung kannst du unter Einstellungen › Fokus-Timer ausschalten."))
             } header: {
                 Text("Aufgaben und Planung").foregroundStyle(.secondaryText)
             }

@@ -21,7 +21,6 @@ final class CloudSync {
     @ObservationIgnored private let checkpointURL: URL
     @ObservationIgnored private let flush: () -> Void
     @ObservationIgnored private let refresh: () async -> Void
-    @ObservationIgnored private var discover: Bool
     @ObservationIgnored private var scheduled: Task<Void, Never>?
     @ObservationIgnored nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
     @ObservationIgnored private var requested = false
@@ -41,10 +40,8 @@ final class CloudSync {
         if freshInstall, FileManager.default.fileExists(atPath: checkpointURL.path) {
             self.resetHistory = true
         }
-        self.enabled = defaults.bool(forKey: Self.preference)
-        self.discover = defaults.object(forKey: Self.preference) == nil &&
-            (freshInstall || defaults.bool(forKey: "tagwerk.cloud.discover"))
-        defaults.set(discover, forKey: "tagwerk.cloud.discover")
+        // New installations and upgrades start enabled unless this device explicitly opted out.
+        self.enabled = defaults.object(forKey: Self.preference) == nil || defaults.bool(forKey: Self.preference)
         lastSync = (try? checkpoint())?.date
     }
 
@@ -64,8 +61,6 @@ final class CloudSync {
 
     func setEnabled(_ value: Bool) {
         guard !running else { return }
-        discover = false
-        defaults.set(false, forKey: "tagwerk.cloud.discover")
         defaults.set(value, forKey: Self.preference)
         enabled = value
         failure = nil
@@ -94,7 +89,7 @@ final class CloudSync {
     }
 
     func sync(choice: CloudChoice? = nil) async {
-        guard enabled || discover else { return }
+        guard enabled else { return }
         guard !running else { requested = true; return }
         running = true
         defer {
@@ -129,15 +124,6 @@ final class CloudSync {
         try Task.checkCancellation()
         guard try await database.account() == account else { throw CloudFailure.accountChanged }
         if remote == nil, state?.hashes != nil { throw CloudFailure.missingSnapshot }
-        if discover {
-            // An empty installation may resume an existing account's synchronization. Never
-            // create a snapshot for a new user without an explicit decision.
-            discover = false
-            defaults.set(false, forKey: "tagwerk.cloud.discover")
-            guard remote != nil else { return }
-            enabled = true
-            defaults.set(true, forKey: Self.preference)
-        }
         if state == nil { try save(Checkpoint(account: account)) }
         flush()
         let original = try local.read()
@@ -148,6 +134,8 @@ final class CloudSync {
             guard initial.keys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
             merged = try CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes, defaults: initial, choice: choice)
         } else {
+            // Wait for portable content or a changed setting before creating the first snapshot.
+            guard original != (try local.defaults()) else { return }
             merged = original
         }
 

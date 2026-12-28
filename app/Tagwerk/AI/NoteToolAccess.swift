@@ -29,7 +29,7 @@ struct NoteToolAccess {
 
     static func key(for id: UUID) -> String { keyPrefix + id.uuidString }
 
-    /// The names of the folders that never leave the device, as the user sees them (a renamed folder keeps its new name);
+    /// The names of the folders that are never shared with ChatGPT, as the user sees them (a renamed folder keeps its new name);
     /// a folder that does not exist yet shows its default name. Journal, Bible Study and Dream Log, in this order.
     func privateFolderNames() -> [String] {
         let roles: [NoteFolderRole] = [.journal, .bibleStudy, .dreamLog]

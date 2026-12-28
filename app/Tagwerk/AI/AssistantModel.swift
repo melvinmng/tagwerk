@@ -657,7 +657,7 @@ final class AssistantModel {
         if goalConsentWasGiven && !allowed { endGoalSession() }
     }
 
-    /// Names of the folders that never leave the device, for the context line of the notes chat.
+    /// Names of the folders that are never shared with ChatGPT, for the context line of the notes chat.
     var privateFolderNames: [String] { noteTools?.access.privateFolderNames() ?? [] }
 
     /// Name of a visible folder, for the context line; `nil` for private and unknown folders.
@@ -813,7 +813,7 @@ final class AssistantModel {
     /// sees them (a renamed folder keeps its new name). `language` is the language of the answer.
     static func privateNotesSentence(folderNames: [String], language: VoiceLanguage) -> String {
         let names = NoteToolAccess.listText(folderNames, locale: formatLocale(language))
-        return Localized.string("Darauf habe ich keinen Zugriff. \(names) bleiben auf deinem iPhone und werden nie an ChatGPT gesendet.",
+        return Localized.string("Darauf habe ich keinen Zugriff. Tagwerk sendet \(names) nie an ChatGPT.",
                                 in: language, bundle: .main)
     }
 

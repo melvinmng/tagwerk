@@ -158,7 +158,7 @@ final class ChatRegistry: ToolHandler {
         if areas.contains(.notes) {
             guard await owner.authorizeNoteRead(), base.notesAllowed, sharing.generation == generation else {
                 sharing.denyForCurrentQuestion(.notes)
-                return AppTools.error("Unlock the note in Notes and authenticate for this read. Private folders remain on the device.")
+                return AppTools.error("Unlock the note in Notes and authenticate for this read. Private folders are never sent to ChatGPT.")
             }
         }
         guard !Task.isCancelled, sharing.active else { return Self.unavailable }
@@ -252,7 +252,7 @@ final class ChatRegistry: ToolHandler {
         unavailable, AppTools.error("Invalid day."),
         AppTools.error("Calendar permission missing. Enable full calendar access for Tagwerk in iOS Settings."),
         AppTools.error("Enable Notes with ChatGPT in Settings or search tasks or events only."),
-        AppTools.error("Unlock the note in Notes and authenticate for this read. Private folders remain on the device."),
+        AppTools.error("Unlock the note in Notes and authenticate for this read. Private folders are never sent to ChatGPT."),
         AppTools.error("Possible credentials found. Remove them locally or ask for a narrower result.")
     ]
 

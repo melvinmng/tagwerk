@@ -5273,12 +5273,12 @@
         }
       }
     },
-    "**Nur im Gespräch:** Ohne deine Nachricht an den Assistenten verlässt nichts das iPhone. Gelesene Notiztexte gelten nur für das laufende Gespräch und werden nicht im Verlauf gespeichert; die Antworten des Assistenten schon.": {
+    "**Nur im Gespräch:** Tagwerk sendet Notizen erst auf deine Anfrage an ChatGPT. Der iCloud-Abgleich ist davon unabhängig. Der Verlauf kann Antworten enthalten, die aus deinen Notizen zitieren.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Only in conversation:** without your message to the assistant, nothing leaves the iPhone. Note texts it has read apply only to the running conversation and are not saved in the history; the assistant’s replies are."
+            "value": "**Only in chat:** Tagwerk sends notes to ChatGPT only when you ask. iCloud sync is independent of this permission. Chat history may include replies that quote your notes."
           }
         }
       }
@@ -9492,6 +9492,16 @@
         }
       }
     },
+    "Auf deine Anfrage kann der Assistent Notizen suchen, lesen und bearbeiten. Jede Änderung bestätigst du einzeln. Antworten im Verlauf können Notizen zitieren. Tagwerk sendet Tagebuch mit Gott, Bible Study und Dream Log nie an ChatGPT. Das gilt auch bei aktivem iCloud-Abgleich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you ask, the assistant can search, read and edit notes. You confirm each change. Replies in the chat history can quote notes. Tagwerk never sends Journal, Bible Study or Dream Log to ChatGPT, even when iCloud sync is on."
+          }
+        }
+      }
+    },
     "Auf dem Foto war keine Nährwerttabelle zu erkennen. Versuch es mit einem schärferen Foto oder trag die Werte selbst ein.": {
       "localizations": {
         "en": {
@@ -11070,16 +11080,6 @@
         }
       }
     },
-    "Beides bleibt auf deinem iPhone und geht nie an ChatGPT.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Both stay on your iPhone and never go to ChatGPT."
-          }
-        }
-      }
-    },
     "Beides ist freiwillig. Alle Funktionen bleiben verfügbar. Du kannst jede Freigabe unter Einstellungen › Datenschutz › Tagwerk verbessern jederzeit widerrufen.": {
       "localizations": {
         "en": {
@@ -12008,26 +12008,6 @@
         }
       }
     },
-    "Bleibt auf deinem iPhone und geht nie an ChatGPT.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stays on your iPhone and never goes to ChatGPT."
-          }
-        }
-      }
-    },
-    "Bleibt auf dem iPhone: Gesperrte Notizen gehen nicht an ChatGPT. Entsperrt kann der Assistent sie lesen und ändern, bis du Tagwerk verlässt.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stays on the iPhone: locked notes do not go to ChatGPT. Unlocked, the assistant can read and edit them until you leave Tagwerk."
-          }
-        }
-      }
-    },
     "Bleibt auf dem iPhone: Gesperrte Notizen gehen nie an ChatGPT, auch nicht entsperrt.": {
       "extractionState": "stale",
       "localizations": {
@@ -12771,12 +12751,12 @@
         }
       }
     },
-    "Darauf habe ich keinen Zugriff. %@ bleiben auf deinem iPhone und werden nie an ChatGPT gesendet.": {
+    "Darauf habe ich keinen Zugriff. Tagwerk sendet %@ nie an ChatGPT.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I don’t have access to that. %@ stay on your iPhone and are never sent to ChatGPT."
+            "value": "I don’t have access to that. Tagwerk never sends %@ to ChatGPT."
           }
         }
       }
@@ -13947,16 +13927,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The item will also be removed from Apple Reminders."
-          }
-        }
-      }
-    },
-    "Der Assistent findet Notizen über seine Suche (Titel und ein kurzer Ausschnitt), liest bei Bedarf die ganze Notiz und kann Notizen ändern, anlegen und löschen; jede Änderung bestätigst du einzeln. Gelesene Notiztexte werden nicht im Verlauf gespeichert, die Antworten des Assistenten schon. Tagebuch mit Gott, Bible Study und Dream Log bleiben immer auf dem iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The assistant finds notes through its search (title and a short excerpt), reads the whole note when needed and can change, create and delete notes; you confirm every change individually. Note texts it has read are not saved in the history, the assistant's replies are. Journal, Bible Study and Dream Log always stay on the iPhone."
           }
         }
       }
@@ -22251,6 +22221,16 @@
         }
       }
     },
+    "Für jeden ChatGPT-Zugriff auf eine gesperrte Notiz musst du sie öffnen und dich erneut authentifizieren. Private Ordner bleiben ausgeschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For each ChatGPT request to read a locked note, you need to open the note and authenticate again. Private folders are always excluded."
+          }
+        }
+      }
+    },
     "Für morgen eingeplant": {
       "localizations": {
         "en": {
@@ -25704,22 +25684,22 @@
         }
       }
     },
-    "Importiert werden die Seiten, die in Notion zu „Bible Studies“ gehören, je Bibelbuch eine Notiz. Sitzungen lassen sich daraus nicht ableiten. Der Text bleibt auf deinem iPhone.": {
+    "Importiert werden die Seiten, die in Notion zu „Bible Studies“ gehören, je Bibelbuch eine Notiz. Sitzungen lassen sich daraus nicht ableiten. Der Text wird nicht an ChatGPT gesendet.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pages that belong to “Bible Studies” in Notion are imported, one note per book of the Bible. Sessions can’t be derived from them. The text stays on your iPhone."
+            "value": "Pages that belong to “Bible Studies” in Notion are imported, one note per book of the Bible. Sessions can’t be derived from them. The text is not sent to ChatGPT."
           }
         }
       }
     },
-    "Importiert werden die Seiten, die in Notion zu „Tagebuch mit Gott“ gehören. Der Text bleibt auf deinem iPhone.": {
+    "Importiert werden die Seiten, die in Notion zu „Tagebuch mit Gott“ gehören. Der Text wird nicht an ChatGPT gesendet.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pages that belong to “Tagebuch mit Gott” in Notion are imported. The text stays on your iPhone."
+            "value": "Pages that belong to “Tagebuch mit Gott” in Notion are imported. The text is not sent to ChatGPT."
           }
         }
       }
@@ -40636,6 +40616,16 @@
         }
       }
     },
+    "Standardmäßig gleicht Tagwerk Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Dazu gehören auch gesperrte Notizen und dein Tagebuch. Löschungen gelten auf allen verbundenen Geräten. Beim Ausschalten bleiben die Daten in iCloud.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By default, Tagwerk syncs settings, local tasks, plans, routines, friends, finances and all notes and attachments through your Apple Account. This includes locked notes and your journal. Deletions apply to all connected devices. Turning sync off keeps your data in iCloud."
+          }
+        }
+      }
+    },
     "Stark": {
       "localizations": {
         "en": {
@@ -41893,16 +41883,6 @@
         }
       }
     },
-    "Tagwerk gleicht Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Das schließt gesperrte Notizen und das Tagebuch ein. Löschungen gelten auf allen verbundenen Geräten. Ausschalten behält die Daten in iCloud.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tagwerk syncs preferences, local tasks, planning, routines, friends, finances and all notes and attachments through your Apple Account. This includes locked notes and your journal. Deletions apply to all connected devices. Turning sync off keeps your data in iCloud."
-          }
-        }
-      }
-    },
     "Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.": {
       "localizations": {
         "en": {
@@ -42035,12 +42015,12 @@
         }
       }
     },
-    "Tagwerk misst den Aufwand beim Abhaken aus den Zeitblöcken der Aufgabe. Fokus-Timer-Zeit zählt nur, soweit sie außerhalb dieser Blöcke liegt, ohne Zeitblock zählt sie allein. Die Messwerte bleiben auf dem iPhone. Ist der Schalter an, geht bei der KI-Planung je Aufgabe nur eine erwartete Dauer in Minuten mit, keine Labels und keine Statistik.": {
+    "Tagwerk misst den Aufwand beim Abhaken aus den Zeitblöcken der Aufgabe. Fokus-Timer-Zeit zählt nur, soweit sie außerhalb dieser Blöcke liegt, ohne Zeitblock zählt sie allein. Die einzelnen Messwerte gehen nicht an ChatGPT. Ist der Schalter an, geht bei der KI-Planung je Aufgabe nur eine erwartete Dauer in Minuten mit, keine Labels und keine Statistik.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk measures the effort when you complete a task, from the time blocks of the task. Focus timer time only counts where it lies outside those blocks, and counts alone when there is no time block. The measurements stay on your iPhone. When the switch is on, AI planning receives only an expected duration in minutes per task, no labels and no statistics."
+            "value": "Tagwerk measures the effort when you complete a task, from the time blocks of the task. Focus timer time only counts where it lies outside those blocks, and counts alone when there is no time block. Individual measurements are not sent to ChatGPT. When the switch is on, AI planning receives only an expected duration in minutes per task, no labels and no statistics."
           }
         }
       }
@@ -46684,12 +46664,12 @@
         }
       }
     },
-    "Wenn du auf „Mit KI planen“ tippst, sendet Tagwerk die Aufgaben für deinen Plan an ChatGPT. Aus deinen bisherigen Messungen kann Tagwerk für jede Aufgabe eine Dauer in Minuten schätzen und mitsenden. Die Messungen selbst und die Labels bleiben auf dem iPhone. Die Schätzung kannst du unter Einstellungen › Fokus-Timer ausschalten.": {
+    "Wenn du auf „Mit KI planen“ tippst, sendet Tagwerk die Aufgaben für deinen Plan an ChatGPT. Aus deinen bisherigen Messungen kann Tagwerk für jede Aufgabe eine Dauer in Minuten schätzen und mitsenden. Die Messungen selbst und die Labels gehen dabei nicht an ChatGPT. Die Schätzung kannst du unter Einstellungen › Fokus-Timer ausschalten.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When you tap “Plan with AI”, Tagwerk sends the tasks for your plan to ChatGPT. Tagwerk can use past measurements to estimate how many minutes each task will take and include that estimate. The measurements and labels stay on your iPhone. You can turn off estimates in Settings › Focus timer."
+            "value": "When you tap “Plan with AI”, Tagwerk sends the tasks for your plan to ChatGPT. Tagwerk can use past measurements to estimate how many minutes each task will take and include that estimate. The measurements and labels are not sent to ChatGPT for planning. You can turn off estimates in Settings › Focus timer."
           }
         }
       }
