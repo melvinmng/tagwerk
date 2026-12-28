@@ -401,11 +401,19 @@ struct PerformanceAuditBenchmarks {
         let conversation: Conversation
         var previews = 0
         var lastSize = 0
+        var parsedBlocks = 0
+        var prefixParseMs = 0.0
         init(_ value: Conversation) { conversation = value }
         func observe() {
             withObservationTracking {
-                let size = conversation.streamingText.utf8.count
-                if size > 0 && size != lastSize { previews += 1 }
+                let preview = conversation.streamingText
+                let size = preview.utf8.count
+                if size > 0 && size != lastSize {
+                    previews += 1
+                    prefixParseMs += PerformanceAuditBenchmarks.measure {
+                        parsedBlocks += ChatMarkdown.blocks(preview).count
+                    }
+                }
                 lastSize = size
             } onChange: { [weak self] in
                 Task { @MainActor in self?.observe() }
@@ -427,8 +435,8 @@ struct PerformanceAuditBenchmarks {
         let elapsed = await Self.measureAsync { await chat.send("Synthetic input") }
         #expect(chat.history == [.user("Synthetic input"), .assistant(full)])
         #expect(chat.streamingText.isEmpty && chat.state == .idle)
-        #expect(observer.previews > 0)
-        print("TWPERF M3_FAKE chunks=\(chunks.count) visiblePrefixes=\(observer.previews) durationMs=\(Self.fmt(elapsed)) finalBytes=\(full.utf8.count) exact=true")
+        #expect(observer.previews > 0 && observer.parsedBlocks > 0)
+        print("TWPERF M3_FAKE chunks=\(chunks.count) visiblePrefixes=\(observer.previews) prefixParseMs=\(Self.fmt(observer.prefixParseMs)) durationMs=\(Self.fmt(elapsed)) finalBytes=\(full.utf8.count) exact=true")
     }
 
     // MARK: M3 - Chat Streaming O(N^2) Markdown Parsing & NSCache Thrashing
