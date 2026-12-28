@@ -23,6 +23,7 @@ extension PlanningModel {
     /// come with the state of the page (`neighbourExtras`), so a preview and the page after it show the same cards.
     /// Week scope: no suggestions. The result is dropped when the scope or the anchor changed in the meantime.
     func loadNeighbours(using shared: PageRead? = nil) async {
+        guard !Task.isCancelled else { return }
         let scope = self.scope, anchor = self.anchor, access = pageAccess
         let ranges = Self.neighbourRanges(scope: scope, anchor: anchor, weekStart: range.lowerBound, calendar: calendar)
         guard !ranges.isEmpty else {

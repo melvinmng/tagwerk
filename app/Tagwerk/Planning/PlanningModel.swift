@@ -383,7 +383,9 @@ final class PlanningModel {
         let lastPanel = scope == .day ? last : anchor
         let end = max(last.adding(days: 1, calendar: calendar), lastPanel.adding(days: 14, calendar: calendar))
         let interval = DateInterval(start: first.startDate(in: calendar), end: end.startDate(in: calendar))
-        let ids = access.calendars.map { $0.union(deadlineMarks.marks().map(\.calendarID)) }
+        let ids = access.calendars.map {
+            $0.union(deadlineMarks.marks().map(\.calendarID)).union(deadlineMarks.allLinks().map(\.calendarID))
+        }
         let events = access.calendarAccess == .fullAccess
             ? calendarStore.eventWindow(in: interval, calendarIDs: ids)
             : CalendarEventWindow(interval: interval, calendarIDs: ids, events: [])
@@ -407,6 +409,10 @@ final class PlanningModel {
     /// calendar events are sampled afterwards, so changes during that read are included.
     func reload(remindersChanged: Bool = false) async {
         neighbourLoad?.cancel()
+        if let previewAccess, previewAccess != pageAccess {
+            neighbourPlans = [:]
+            neighbourExtras = [:]
+        }
         if let running = reloadTask {
             reloadPending = true
             if remindersChanged { remindersInvalidated = true }
@@ -537,14 +543,16 @@ final class PlanningModel {
         dormantCount = dormant.count
         nextFollowUpDay = dormant.compactMap { taskList.waitingMarks[$0.id.key]?.followUp }.min()
         let inOverdue = Set(overdue.map(\.id))
-        let blockedToday = taskIDsWithBlocks(on: today, window: window)
-        let due = taskList.items.filter { task in
+        let candidates = taskList.items.filter { task in
             guard !task.isCompleted, !recurringIDs.contains(task.id), taskList.waitingState(of: task) == .followUpDue else { return false }
             // A due day up to today keeps the task in "Heute offen" or "Überfällig", where it carries the waiting badge.
             if let dueDate = task.due, PlanDay(dueDate) <= today { return false }
             if let planned = allAssignments[task.id], planned >= today { return false }
-            return !inOverdue.contains(task.id) && !blockedToday.contains(task.id)
+            return !inOverdue.contains(task.id)
         }
+        guard !candidates.isEmpty else { followUps = []; return }
+        let blockedToday = taskIDsWithBlocks(on: today, window: window)
+        let due = candidates.filter { !blockedToday.contains($0.id) }
         followUps = WaitingRule.followUpOrder(sortedTasks(due, calendar: calendar)) { taskList.waitingMarks[$0.id.key]?.followUp }
     }
 

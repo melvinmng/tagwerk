@@ -81,6 +81,11 @@ public struct CalendarEventWindow: Sendable {
         self.records = events
     }
 
+    /// Store decorators can adjust the records without resolving IDs across the entire window.
+    public func mapEvents(_ transform: (CalendarEvent) -> CalendarEvent) -> CalendarEventWindow {
+        CalendarEventWindow(interval: interval, calendarIDs: calendarIDs, events: records.map(transform))
+    }
+
     /// A missing result means the requested range or calendars need a separate fetch.
     public func events(in slice: DateInterval, calendarIDs selected: Set<String>?) -> [CalendarEvent]? {
         guard interval.start <= slice.start, slice.end <= interval.end else { return nil }
