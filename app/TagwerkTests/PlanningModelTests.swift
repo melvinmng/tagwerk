@@ -2942,7 +2942,7 @@ struct PlanningModelTests {
         #expect(planner.upcomingDeadlines.compactMap(\.eventID) == ["due", "marked"])
         #expect(planner.deadlineSuggestions.map(\.id) == ["candidate"])
         #expect(planner.preparation["event:marked"] == PreparationSummary(minutes: 75, count: 2))
-        #expect(planner.preparationTargets["prep"]?.deadlineKey == "event:marked")
+        #expect(planner.preparationTarget(forEventID: "prep")?.deadlineKey == "event:marked")
         #expect(planner.deadlineMarks.allLinks().map(\.deadlineTitle) == [marked.title, marked.title])
         for date in [before, after] {
             let reference = try #require(expected[date])
