@@ -18,6 +18,28 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         selectSegment("Remote")
     }
 
+    func testGitHubOnlyTaskMenuOffersGitHubAndCopyLink() {
+        openRemote()
+        checkIssueMenu(of: githubRow, openTitle: "Auf GitHub öffnen", excludedTitle: "In Jira öffnen")
+    }
+
+    func testJiraOnlyTaskMenuOffersJiraAndCopyLink() {
+        openRemote()
+        checkIssueMenu(of: jiraRow, openTitle: "In Jira öffnen", excludedTitle: "Auf GitHub öffnen")
+    }
+
+    private func checkIssueMenu(of row: XCUIElement, openTitle: String, excludedTitle: String) {
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        scrollClearOfTabBar(row).press(forDuration: 1.0)
+        XCTAssertTrue(onScreen(label: openTitle).isEnabled)
+        XCTAssertFalse(app.buttons[excludedTitle].firstMatch.exists)
+        // Exercise copy without opening a browser or reading another process's pasteboard.
+        let copy = onScreen(label: "Link kopieren")
+        copy.tap()
+        waitUntilGone(copy)
+        XCTAssertTrue(row.exists)
+    }
+
     func testJiraOnlyOpensAnIssueAndSavesTheTitle() throws {
         openRemote()
         XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
