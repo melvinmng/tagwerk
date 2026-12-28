@@ -102,12 +102,12 @@ struct HabitAutomaticSourcesTests {
         #expect(model.missingSuggestions.count == 10)
         let plan = model.adopt(model.missingSuggestions)
         // "Wasser trinken" is wanted with the water source, which the existing habit has: it becomes manual.
-        #expect(plan.adoptions.count == 9 && plan.leftOut.map(\.key) == ["bible"])
+        #expect(plan.adoptions.count == 10)
         #expect(model.habits.first { $0.name == "Wasser trinken" }?.source == .manual)
-        #expect(model.habits.count == 10)
+        #expect(model.habits.last?.source == .bibleStudy)
+        #expect(model.missingSuggestions.isEmpty)
         #expect(Set(model.habits.map(\.source).filter { $0 != .manual }).count == model.habits.filter { $0.source != .manual }.count)
-        #expect(model.habits.map(\.order) == Array(0..<10))
-        #expect(!model.canAddHabit)
+        #expect(model.habits.map(\.order) == Array(0..<11))
     }
 
     @Test func adopt_isOfferedOnlyForMissingNames() async {

@@ -17,7 +17,6 @@ struct HabitSheet: View {
     @State private var isLoaded = false
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSave: Bool { !trimmedName.isEmpty && (habit != nil || model.canAddHabit) }
     private var sources: [HabitSource] { [.manual, .movement, .water, .workout, .steps, .eveningClosed, .journal, .bibleStudy] }
 
     var body: some View {
@@ -87,11 +86,6 @@ struct HabitSheet: View {
                         Text("Pausierte Tage zählen weder in die Quote noch brechen sie eine Serie.")
                             .foregroundStyle(.secondaryText)
                     }
-                } else if !model.canAddHabit {
-                    Section {} footer: {
-                        Text("Höchstens \(HabitRules.maximumActive) aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.")
-                            .foregroundStyle(.secondaryText)
-                    }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -99,7 +93,7 @@ struct HabitSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done, action: save).disabled(!canSave) }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done, action: save).disabled(trimmedName.isEmpty) }
             }
             .confirmationDialog("Gewohnheit löschen?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {

@@ -1607,7 +1607,6 @@
   "Gewohnheit öffnen": "Open habit",
   "Gewohnheiten": "Habits",
   "Gewohnheiten · %lld von %lld": "Habits · %1$lld of %2$lld",
-  "Höchstens %lld aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.": "At most %lld active habits. Pause or delete one to add a new one.",
   "Neue Gewohnheit": "New habit",
   "Pausieren": "Pause",
   "Pausierte Tage zählen weder in die Quote noch brechen sie eine Serie.": "Paused days neither count toward the rate nor break a streak.",
@@ -1809,8 +1808,6 @@
   "Sitzung abgeschlossen": "Session completed",
   "Tagesabschluss erledigt": "Evening wrap-up done",
   "Bible-Study-Sitzung abgeschlossen": "Bible Study session completed",
-  "Höchstens %lld aktive Gewohnheiten. Jede automatische Quelle gilt für höchstens eine Gewohnheit; ist sie schon vergeben, hakst du die Gewohnheit von Hand ab.": "At most %lld active habits. Each automatic source serves one habit at most; if it is already used, you tick the habit by hand.",
-  "Passt nicht mehr dazu: Pausiere oder lösche eine Gewohnheit.": "No longer fits: pause or delete a habit.",
   "Quelle schon vergeben: Du hakst sie von Hand ab.": "Source already used: you tick it by hand.",
   "Datensicherung": "Data backup",
   "Jetzt sichern": "Back up now",
@@ -4515,7 +4512,6 @@
   "Spalte %lld ⌄": "Column %lld ⌄",
   "Freigaben": "Permissions",
   "Keine geänderten Termine": "No modified events",
-  "%lld von %lld aktiv": "%lld of %lld active",
   "Fest vorgegeben": "Fixed",
   "Zuhause entfernen": "Remove home address",
   "Zuhause entfernen?": "Remove home address?",
@@ -4532,7 +4528,6 @@
   "Ohne erkannten Text": "When no speech is detected",
   "Bei Stille wird nichts gesendet.": "Nothing is sent during silence.",
   "Tagwerk hört zu und sendet, was du sagst, nach einer kurzen Pause an ChatGPT. Mit „Pausieren und prüfen“ stoppst du den Versand und öffnest den Entwurf. Die Antwort wird vorgelesen, danach hört Tagwerk wieder zu.": "Tagwerk listens and sends your words to ChatGPT after a short pause. Tap “Pause and review” to stop sending and open the draft. After reading the reply aloud, Tagwerk listens again.",
-  "Aktive verwalten": "Manage active habits",
   "Mit der Verpackung abgleichen": "Check against the package",
   "Ein Strich bedeutet unbekannt, nicht 0.": "A dash means unknown, not 0.",
   "„%@“ anlegen": "Create “%@”",
@@ -5261,5 +5256,7 @@
   "%@ · %@ als Summe der Einträge. Dazu die Anzahl der Tage mit Einträgen, mit Schätzwerten und ohne Angaben.": "%@ · Total logged for %@, plus the number of days with entries, estimates and missing data.",
   "%@ · %@ pro Tag mit Datum. Schätzwerte und fehlende Angaben sind gekennzeichnet.": "%@ · Daily values for %@ with dates. Estimates and missing data are marked.",
   "%@ · Bis zu %lld Mahlzeiten mit dem höchsten Wert für %@. Nur Datum, Mahlzeitentyp, Wert und Schätzhinweis.": "%@ · Up to %lld meals ranked by %@. Only the date, meal type, value and whether it is estimated.",
-  "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate."
+  "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate.",
+  "Jede automatische Quelle gilt für eine Gewohnheit. Ist sie schon vergeben, hakst du die neue Gewohnheit von Hand ab.": "Each automatic source can be used for one habit. If it’s already in use, check off the new habit manually.",
+  "%lld aktiv": "%lld active"
 }

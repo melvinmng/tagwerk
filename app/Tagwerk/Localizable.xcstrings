@@ -3476,6 +3476,16 @@
         }
       }
     },
+    "%lld aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld active"
+          }
+        }
+      }
+    },
     "%lld aktualisiert": {
       "localizations": {
         "en": {
@@ -4346,16 +4356,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld of %2$lld days rated"
-          }
-        }
-      }
-    },
-    "%lld von %lld aktiv": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld of %lld active"
           }
         }
       }
@@ -6802,16 +6802,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Active energy, budget, percent"
-          }
-        }
-      }
-    },
-    "Aktive verwalten": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manage active habits"
           }
         }
       }
@@ -25272,26 +25262,6 @@
         }
       }
     },
-    "Höchstens %lld aktive Gewohnheiten. Jede automatische Quelle gilt für höchstens eine Gewohnheit; ist sie schon vergeben, hakst du die Gewohnheit von Hand ab.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At most %lld active habits. Each automatic source serves one habit at most; if it is already used, you tick the habit by hand."
-          }
-        }
-      }
-    },
-    "Höchstens %lld aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At most %lld active habits. Pause or delete one to add a new one."
-          }
-        }
-      }
-    },
     "Höchstens 10 Personen je Issue.": {
       "localizations": {
         "en": {
@@ -26753,6 +26723,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Each line becomes an item."
+          }
+        }
+      }
+    },
+    "Jede automatische Quelle gilt für eine Gewohnheit. Ist sie schon vergeben, hakst du die neue Gewohnheit von Hand ab.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each automatic source can be used for one habit. If it’s already in use, check off the new habit manually."
           }
         }
       }
@@ -36090,16 +36070,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Location → %@"
-          }
-        }
-      }
-    },
-    "Passt nicht mehr dazu: Pausiere oder lösche eine Gewohnheit.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No longer fits: pause or delete a habit."
           }
         }
       }
