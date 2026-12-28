@@ -113,6 +113,7 @@ struct FriendTaskAccess {
 struct FriendHistoryRow: Identifiable, Equatable {
     let id: UUID
     var kind: FriendContactKind
+    var day: PlanDay
     /// "Mo., 14. Dez.".
     var dayText: String
     var note: String
@@ -239,7 +240,7 @@ final class FriendsModel {
     func history(of id: UUID) -> [FriendHistoryRow] {
         store.contacts(of: id).compactMap { record in
             guard let day = NoteDayKey.day(record.dayKey) else { return nil }
-            return FriendHistoryRow(id: record.id, kind: record.kind,
+            return FriendHistoryRow(id: record.id, kind: record.kind, day: day,
                                     dayText: FriendText.entryDayText(day, today: store.today, calendar: store.calendar, locale: locale),
                                     note: record.note)
         }
@@ -284,14 +285,14 @@ final class FriendsModel {
     }
 
     /// The day the person is due again when `draft` is saved; `nil` when the person is gone.
-    func dueDay(of draft: FriendContactDraft, for id: UUID) -> PlanDay? {
-        guard let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return nil }
-        return draft.dueDay(existing: input, today: store.today, calendar: store.calendar)
+    func dueDay(of draft: FriendContactDraft, for id: UUID, replacing contactID: UUID? = nil) -> PlanDay? {
+        guard let input = store.lampInputs(rhythm: rhythm(), excluding: contactID).first(where: { $0.id == id }) else { return nil }
+        return draft.dueDay(existing: input, today: store.today, calendar: store.calendar, clearsSnooze: contactID == nil)
     }
 
     /// Whether the person has an entry of the draft's kind on the draft's day already.
-    func isDuplicate(_ draft: FriendContactDraft, for id: UUID) -> Bool {
-        guard let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return false }
+    func isDuplicate(_ draft: FriendContactDraft, for id: UUID, replacing contactID: UUID? = nil) -> Bool {
+        guard let input = store.lampInputs(rhythm: rhythm(), excluding: contactID).first(where: { $0.id == id }) else { return false }
         return draft.duplicates(in: input.contacts)
     }
 

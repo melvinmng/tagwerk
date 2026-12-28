@@ -29200,6 +29200,16 @@
         }
       }
     },
+    "Kontakteintrag bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit contact entry"
+          }
+        }
+      }
+    },
     "Konten": {
       "localizations": {
         "en": {
@@ -47898,6 +47908,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For “Waiting for”, choose someone from Friends or Contacts. Links stay on this device."
+          }
+        }
+      }
+    },
+    "Wähle heute oder ein früheres Datum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose today or an earlier date."
           }
         }
       }

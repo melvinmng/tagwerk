@@ -49,13 +49,14 @@ final class FriendsStore {
         return contactRecords(of: friendID).sorted { ($0.dayKey, $0.createdAt) > ($1.dayKey, $1.createdAt) }
     }
 
-    /// People and entries as the rules of the lamp read them. Entries with an unreadable day or kind are left out.
-    func lampInputs(rhythm: FriendRhythm) -> [FriendLampInput] {
+    /// People and entries as the rules of the lamp read them. Previews can exclude the entry being replaced.
+    func lampInputs(rhythm: FriendRhythm, excluding contactID: UUID? = nil) -> [FriendLampInput] {
         _ = revision
         let allContacts = Dictionary(grouping: (try? context.fetch(FetchDescriptor<FriendContactRecord>())) ?? [], by: \.friendID)
         return friends().map { friend in
             let contacts = (allContacts[friend.id] ?? []).compactMap { record -> FriendContact? in
-                guard let day = NoteDayKey.day(record.dayKey), let kind = FriendContactKind(rawValue: record.kindRaw) else { return nil }
+                guard record.id != contactID,
+                      let day = NoteDayKey.day(record.dayKey), let kind = FriendContactKind(rawValue: record.kindRaw) else { return nil }
                 return FriendContact(day: day, kind: kind)
             }
             return FriendLampInput(id: friend.id, sortName: friend.sortName,
