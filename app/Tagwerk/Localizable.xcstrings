@@ -32412,6 +32412,16 @@
         }
       }
     },
+    "Montag bis Freitag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monday to Friday"
+          }
+        }
+      }
+    },
     "Morgen": {
       "localizations": {
         "en": {
@@ -32489,6 +32499,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dawn"
+          }
+        }
+      }
+    },
+    "Mo–Fr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mon–Fri"
           }
         }
       }
@@ -38527,6 +38547,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "View collection"
+          }
+        }
+      }
+    },
+    "Samstag und Sonntag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saturday and Sunday"
+          }
+        }
+      }
+    },
+    "Sa–So": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sat–Sun"
           }
         }
       }
