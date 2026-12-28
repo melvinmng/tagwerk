@@ -60,14 +60,15 @@ public enum JournalTemplate {
             .filter { !$0.isEmpty && !known.contains(normalize($0)) }
     }
 
-    private static var knownLines: Set<String> {
+    // Both supported templates are fixed, independent of the current device language.
+    private static let knownLines: Set<String> = {
         var lines = Set<String>()
         for language in [VoiceLanguage.german, .english] {
             lines.insert(normalize(moodQuestion(language: language)))
             for section in Section.allCases { lines.insert(normalize(heading(section, language: language))) }
         }
         return lines
-    }
+    }()
 
     static func normalize(_ line: String) -> String {
         var text = line.trimmingCharacters(in: .whitespacesAndNewlines)

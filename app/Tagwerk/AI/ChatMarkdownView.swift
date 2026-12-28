@@ -10,32 +10,43 @@ import TagwerkCore
 ///
 /// Raw HTML never runs and nothing is loaded: the rules sanitize it first (see `ChatMarkdown`). Links open in Safari
 /// through the system's `openURL`.
-struct ChatMarkdownView: View {
+struct ChatMarkdownView: View, Equatable {
     let text: String
+    var isStreaming = false
     /// The sentence being read aloud (prepared text); it is highlighted where the answer contains it.
     var spokenSentence: String?
 
+    private static let history = ChatMarkdownCache()
+
+    var body: some View {
+        let blocks = Self.history.blocks(for: text, isStreaming: isStreaming)
+        ChatBlocksView(blocks: blocks, spokenSentence: spokenSentence, spacing: 8)
+    }
+}
+
+/// Transient prefixes have no future readers and must not evict completed answers.
+@MainActor
+final class ChatMarkdownCache {
     private final class CachedBlocks {
         let blocks: [ChatBlock]
         init(_ blocks: [ChatBlock]) { self.blocks = blocks }
     }
 
-    private static let blockCache: NSCache<NSString, CachedBlocks> = {
-        let cache = NSCache<NSString, CachedBlocks>()
-        cache.countLimit = 200
-        return cache
-    }()
+    private let blockCache = NSCache<NSString, CachedBlocks>()
+    private let parse: (String) -> [ChatBlock]
 
-    private var parsedBlocks: [ChatBlock] {
-        let key = text as NSString
-        if let cached = Self.blockCache.object(forKey: key) { return cached.blocks }
-        let parsed = ChatMarkdown.blocks(text)
-        Self.blockCache.setObject(CachedBlocks(parsed), forKey: key)
-        return parsed
+    init(parse: @escaping (String) -> [ChatBlock] = ChatMarkdown.blocks) {
+        self.parse = parse
+        blockCache.countLimit = 200
     }
 
-    var body: some View {
-        ChatBlocksView(blocks: parsedBlocks, spokenSentence: spokenSentence, spacing: 8)
+    func blocks(for text: String, isStreaming: Bool) -> [ChatBlock] {
+        if isStreaming { return parse(text) }
+        let key = text as NSString
+        if let cached = blockCache.object(forKey: key) { return cached.blocks }
+        let parsed = parse(text)
+        blockCache.setObject(CachedBlocks(parsed), forKey: key)
+        return parsed
     }
 }
 

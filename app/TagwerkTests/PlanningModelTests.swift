@@ -2870,6 +2870,159 @@ struct PlanningModelTests {
 
     // MARK: Neighbour pages
 
+    @Test(arguments: [3, 10])
+    func batchedPagesPreserveCalendarVisibilityAndLocalMidnights(month: Int) async throws {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let day = PlanDay(year: 2027, month: month, day: month == 3 ? 28 : 31)
+        let before = day.adding(days: -1, calendar: berlin)
+        let after = day.adding(days: 1, calendar: berlin)
+        let midnight = day.startDate(in: berlin)
+        let next = after.startDate(in: berlin)
+        let length = month == 3 ? 1380 : 1500
+        #expect(day.dayLengthMinutes(in: berlin) == length)
+        settings.selectedCalendarIDs = ["visible"]
+        settings.deadlineCalendarIDs = ["due"]
+        accessStore.accessState = .fullAccess
+        calendarStore.calendars += ["visible", "due", "hidden", "linked"].map { ListInfo(id: $0, title: $0, colorHex: nil, kind: .calDAV) }
+        let overnight = timetableEvent("overnight", "Shift", start: midnight.addingTimeInterval(-1800),
+                                       minutes: length + 60, calendarID: "visible")
+        var due = timetableEvent("due", "Submission", start: midnight, calendarID: "due", allDay: true)
+        due.end = next
+        let marked = timetableEvent("marked", "Presentation", start: next.addingTimeInterval(36000), calendarID: "hidden")
+        let hidden = timetableEvent("private", "Abgabe Intern", start: midnight.addingTimeInterval(18000), calendarID: "hidden")
+        let keyword = timetableEvent("candidate", "Klausur", start: midnight.addingTimeInterval(28800), calendarID: "visible")
+        let prep = timetableEvent("prep", "Lerngruppe", start: midnight.addingTimeInterval(43200), minutes: 45, calendarID: "visible")
+        let linked = timetableEvent("linked", "Abgabe", start: midnight.addingTimeInterval(57600), minutes: 30, calendarID: "linked")
+        let boundary = timetableEvent("edge", "Next", start: day.adding(days: 14, calendar: berlin).startDate(in: berlin),
+                                      calendarID: "due")
+        calendarStore.storedEvents = [overnight, due, marked, hidden, keyword, prep, linked, boundary]
+        let planner = PlanningModel(taskList: taskList, calendarStore: calendarStore, reminderStore: accessStore,
+                                    planStore: planStore, efforts: RecurringEffortStore(context: container.mainContext),
+                                    blocks: blocks, settings: settings, marks: EventMarkStore(context: container.mainContext),
+                                    now: { midnight }, calendar: berlin)
+        planner.deadlineMarks.mark(marked, series: false)
+        planner.deadlineMarks.link(prep, toDeadline: "event:marked", title: "Previous", until: marked.start, series: false)
+        planner.deadlineMarks.link(linked, toDeadline: "event:marked", title: "Previous", until: marked.start, series: false)
+
+        // Independent, unbatched reads form the reference, with no side effects on the displayed links.
+        var expected: [PlanDay: (plan: DayPlan, extras: DayPageExtras)] = [:]
+        for date in [before, day, after] {
+            expected[date] = await planner.dayPage(date)
+        }
+        let separateCalendarReads = calendarStore.readCount
+        let separateReminderReads = accessStore.reminderReads
+        #expect(planner.deadlineMarks.allLinks().first?.deadlineTitle == "Previous")
+        planner.runsBackgroundLoads = true
+        // Move twice before the shared read completes. Only the final local day may publish or refresh links.
+        planner.anchor = day.adding(days: -2, calendar: berlin)
+        let gate = Gate()
+        accessStore.reminderGate = gate
+        let pending = Task { await planner.reload() }
+        await gate.waitUntilEntered()
+        planner.step(1)
+        planner.step(1)
+        #expect(planner.anchor == day)
+        #expect(planner.deadlineMarks.allLinks().allSatisfy { $0.deadlineTitle == "Previous" })
+        Task { @MainActor in gate.open() }
+        await planner.reload()
+        await pending.value
+        await planner.neighbourLoad?.value
+        #expect(Set(planner.neighbourPlans.keys) == [before, after])
+        #expect(calendarStore.readCount - separateCalendarReads < separateCalendarReads)
+        #expect(accessStore.reminderReads - separateReminderReads == 1)
+        #expect(separateReminderReads == 3)
+        let current = try #require(planner.days.first)
+        #expect(current == expected[day]?.plan)
+        #expect(current.capacityInput.busyIntervals.contains(0..<length))
+        #expect(planner.neighbourPlans[before]?.capacityInput.busyIntervals == [1410..<1440])
+        #expect(planner.neighbourPlans[after]?.capacityInput.busyIntervals == [0..<30])
+        #expect(planner.allDayEvents(for: current).isEmpty)
+        #expect(!current.events.contains { $0.calendarID == "hidden" || $0.calendarID == "linked" })
+        #expect(planner.upcomingDeadlines.compactMap(\.eventID) == ["due", "marked"])
+        #expect(planner.deadlineSuggestions.map(\.id) == ["candidate"])
+        #expect(planner.preparation["event:marked"] == PreparationSummary(minutes: 75, count: 2))
+        #expect(planner.preparationTarget(forEventID: "prep")?.deadlineKey == "event:marked")
+        #expect(planner.deadlineMarks.allLinks().map(\.deadlineTitle) == [marked.title, marked.title])
+        for date in [before, after] {
+            let reference = try #require(expected[date])
+            let extras = try #require(planner.neighbourExtras[date])
+            #expect(planner.neighbourPlans[date] == reference.plan)
+            #expect(extras.upcomingDeadlines == reference.extras.upcomingDeadlines)
+            #expect(extras.deadlineSuggestions == reference.extras.deadlineSuggestions)
+            #expect(extras.preparation == reference.extras.preparation)
+            #expect(extras.preparationTargets == reference.extras.preparationTargets)
+        }
+        #expect(planner.neighbourExtras[after]?.upcomingDeadlines.compactMap(\.eventID) == ["marked", "edge"])
+    }
+
+    @Test func weeklyPreviewsShareRecurrencesAndDropThemWhenReminderAccessEnds() async throws {
+        let item = try await addDailyReminder(effort: 45)
+        let planner = await model()
+        planner.scope = .week
+        planner.runsBackgroundLoads = true
+        let before = accessStore.reminderReads
+        let calendarReads = calendarStore.readCount
+        await planner.reload()
+        await planner.neighbourLoad?.value
+        let nextWeek = today.adding(days: 7, calendar: calendar)
+        #expect(accessStore.reminderReads == before + 1)
+        #expect(calendarStore.readCount == calendarReads + 2)
+        #expect(planner.recurringTaskIDs.contains(item.id))
+        #expect(planner.neighbourPlans[nextWeek]?.recurring.map(\.minutes) == [45])
+        accessStore.accessState = .denied
+        await planner.reload()
+        await planner.neighbourLoad?.value
+        #expect(accessStore.reminderReads == before + 1)
+        #expect(planner.recurringTaskIDs.isEmpty)
+        #expect(planner.neighbourPlans[nextWeek]?.recurring.isEmpty == true)
+    }
+
+    @Test func aLatePageReadCannotPublishAfterPagingOrLosingAccess() async {
+        accessStore.accessState = .fullAccess
+        let planner = await model()
+        let gate = Gate()
+        accessStore.reminderGate = gate
+        let pending = Task { await planner.loadNeighbours() }
+        await gate.waitUntilEntered()
+        planner.step(1)
+        planner.step(1)
+        let newDay = planner.anchor
+        gate.open()
+        await pending.value
+        #expect(planner.neighbourPlans[newDay.adding(days: 1, calendar: calendar)] == nil)
+        #expect(planner.neighbourPlans[today.adding(days: -1, calendar: calendar)] == nil)
+        accessStore.reminderGate = nil
+        planner.runsBackgroundLoads = true
+        calendarStore.storedEvents = [timetableEvent("item", "Shift", start: at(21, 12))]
+        await planner.reload()
+        await planner.neighbourLoad?.value
+        #expect(planner.days.map(\.day) == [newDay])
+        #expect(planner.neighbourPlans[newDay.adding(days: 1, calendar: calendar)]?.events.map(\.id) == ["item"])
+        calendarStore.calendarAccessState = .denied
+        planner.anchor = newDay.adding(days: 1, calendar: calendar)
+        #expect(!planner.adoptCachedPage())
+        await planner.reload()
+        await planner.neighbourLoad?.value
+        #expect(planner.days.flatMap(\.events).isEmpty)
+        #expect(planner.neighbourPlans.values.flatMap(\.events).isEmpty)
+    }
+
+    @Test func pageWindowScopesDuplicateIdentifiersAfterSelectingDayAndCalendar() throws {
+        let first = timetableEvent("shared", "One", start: at(18, 11), calendarID: "visible")
+        let second = timetableEvent("shared", "Two", start: at(19, 11), calendarID: "visible")
+        let other = timetableEvent("shared", "Three", start: at(18, 11), calendarID: "hidden")
+        let window = CalendarEventWindow(interval: DateInterval(start: at(18, 0), end: at(20, 0)),
+                                         calendarIDs: ["visible", "hidden"], events: [first, second, other])
+        let slice = DateInterval(start: at(18, 0), end: at(19, 0))
+        #expect(window.events(in: slice, calendarIDs: ["visible"]) == [first])
+        #expect(window.events(in: slice, calendarIDs: ["visible", "hidden"]) == CalendarBlockRules.uniqueIDs([first, other]))
+        #expect(window.events(in: slice, calendarIDs: []) == [])
+        #expect(window.events(in: slice, calendarIDs: nil) == nil)
+        #expect(window.events(in: slice, calendarIDs: ["new"]) == nil)
+        #expect(window.events(in: DateInterval(start: at(17, 0), end: at(19, 0)), calendarIDs: ["visible"]) == nil)
+    }
+
     @Test func neighbourPlans_dayScope_holdsPreviousAndNextDay() async {
         let model = await model()
         await model.loadNeighbours()

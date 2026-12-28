@@ -5,6 +5,7 @@ import TagwerkCore
 /// In-memory calendar; tests can change versions to simulate edits in the Calendar app.
 @MainActor
 final class FakeCalendarStore: CalendarStore {
+    var calendarAccessState: AccessState = .fullAccess
     var storedEvents: [CalendarEvent] = []
     /// Runs at the start of every update, so a test can change the calendar between a read and the write.
     var beforeUpdate: (() -> Void)?
@@ -34,6 +35,7 @@ final class FakeCalendarStore: CalendarStore {
 
     func events(in interval: DateInterval, calendarIDs: Set<String>?) -> [CalendarEvent] {
         readCount += 1
+        guard calendarAccessState == .fullAccess else { return [] }
         return storedEvents.filter { $0.end > interval.start && $0.start < interval.end && (calendarIDs?.contains($0.calendarID) ?? true) }
             .map(withAlarms)
     }

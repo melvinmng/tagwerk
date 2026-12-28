@@ -18,6 +18,7 @@ final class FinanceLock {
     @ObservationIgnored private var lockGeneration = 0
     /// The check that runs right now; a second request waits for it instead of asking again.
     @ObservationIgnored private var pending: Task<Bool, Never>?
+    @ObservationIgnored var onSessionChange: (() -> Void)?
 
     init(settings: AppSettings, authenticator: any DeviceOwnerAuthenticating) {
         self.settings = settings
@@ -34,8 +35,10 @@ final class FinanceLock {
 
     /// Reads the passcode state again (it may have changed in the iOS settings).
     func refresh() {
+        let previous = canAuthenticate
         canAuthenticate = authenticator.canAuthenticate()
         biometry = authenticator.biometry()
+        if previous != canAuthenticate { onSessionChange?() }
     }
 
     // MARK: Session
@@ -50,6 +53,7 @@ final class FinanceLock {
             let succeeded = await authenticator.authenticate(reason: reason)
             guard succeeded, !Task.isCancelled, self.lockGeneration == generation else { return false }
             self.isUnlocked = true
+            self.onSessionChange?()
             return true
         }
         pending = task
@@ -64,6 +68,7 @@ final class FinanceLock {
         pending?.cancel()
         pending = nil
         isUnlocked = false
+        onSessionChange?()
     }
 
     /// The app went to the background: everything is closed again.

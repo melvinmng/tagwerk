@@ -13,6 +13,7 @@ final class SearchProbe {
     var calendarTitle = "Uni"
     var planned: Set<TaskID> = []
     var marked: Set<String> = []
+    var selectedCalendars: Set<String>?
     private(set) var nameReads = 0
     private(set) var planReads = 0
     private(set) var deadlineBatches: [[String]] = []
@@ -68,6 +69,7 @@ final class SearchProbe {
                 self.settingsTexts.append(text)
                 return self.settingsHits
             })
+        sources.selectedCalendars = { self.selectedCalendars }
         if githubTargets != nil {
             sources.githubTargets = {
                 self.githubTargetReads += 1
@@ -125,6 +127,105 @@ struct SearchModelTests {
             case .githubTarget(let item): item.title
             }
         }
+    }
+
+    @Test func delayedMatchPublishesOnlyTheLatestQueryAndDiscardsClosedWork() async {
+        let gate = Gate()
+        let model = SearchModel(sources: probe.sources(), now: testNow, calendar: calendar, sleep: { delay in
+            if delay != SearchModel.debounce { await gate.wait() }
+        })
+        model.text = "statistik"
+        await model.settle()
+        #expect(titles(model.results) == ["Statistik lernen"])
+        probe.tasks += (0..<120).map { makeTask("Planning \($0)", source: .local) }
+        model.text = "Planning"
+        await gate.waitUntilEntered()
+        #expect(model.isMatching && model.results.isEmpty)
+        model.text = "Planning 11"
+        model.text = "Mathe"
+        gate.open()
+        await model.settle()
+        #expect(titles(model.results) == ["Mathe Übung"])
+        #expect(!model.isMatching)
+        model.text = "Planning"
+        model.text = "x"
+        #expect(!model.isMatching && model.results.isEmpty)
+        model.text = "Planning"
+        model.close()
+        await model.settle()
+        #expect(model.isClosed && model.results.isEmpty && !model.isMatching)
+        #expect(probe.onlineTexts.isEmpty)
+    }
+
+    @Test func sourceRevisionChangeDiscardsAConcealedPassageBeforePublication() async {
+        let gate = Gate()
+        let id = UUID()
+        let timestamp = testNow()
+        var sources = probe.sources()
+        sources.snapshotValidator = {
+            let snapshot = probe.notes
+            return { snapshot == probe.notes }
+        }
+        let model = SearchModel(sources: sources, now: testNow, calendar: calendar, sleep: { delay in
+            if delay != SearchModel.debounce { await gate.wait() }
+        })
+        model.text = "warm"
+        await model.settle()
+        probe.tasks = (0..<100).map { makeTask("Plan \($0)", source: .local) }
+        probe.notes = [NoteSearchItem(id: id, text: "Log\nSynthetic passage", kindLabel: "Diary", updatedAt: timestamp,
+                                      scanText: "Synthetic attachment")]
+        model.text = "synthetic"
+        await gate.waitUntilEntered()
+        probe.notes = [NoteSearchItem(id: id, text: "Log", kindLabel: "Diary", updatedAt: timestamp, isConcealed: true)]
+        gate.open()
+        await model.settle()
+        #expect(model.results.isEmpty)
+        model.text = "Log"
+        await model.settle()
+        #expect(titles(model.results) == ["Log"])
+        #expect(!String(describing: model.results).contains("Synthetic"))
+    }
+
+    @Test func loadedCalendarAndReminderRecordsDisappearWhenAccessIsRevoked() async {
+        let access = SearchProbe()
+        probe.events = [searchEvent("Event sample", start: day(2026, 11, 25))]
+        probe.tasks = [makeTask("Reminder sample", source: .reminders), makeTask("Local sample", source: .local)]
+        probe.shopping = [ShoppingSearchItem(id: "shopping", name: "Shopping sample", quantity: "1")]
+        var sources = probe.sources()
+        sources.calendarAccess = { access.events != nil }
+        sources.remindersAccess = { access.events != nil }
+        let model = SearchModel(sources: sources, now: testNow, calendar: calendar, sleep: { _ in })
+        model.text = "sample"
+        await model.settle()
+        #expect(Set(titles(model.results)) == ["Event sample", "Reminder sample", "Local sample", "Shopping sample"])
+        access.events = nil
+        model.refreshAccess()
+        #expect(model.eventState == .noAccess)
+        #expect(titles(model.results) == ["Local sample"])
+    }
+
+    @Test func extensionDuringCalendarSelectionChangeFiltersBothWindowsBeforePublication() async {
+        let previous = searchEvent("Meeting previous", start: day(2026, 11, 25))
+        var current = searchEvent("Meeting current", start: day(2025, 11, 15))
+        current.calendarID = "visible"
+        let hidden = searchEvent("Meeting hidden", start: day(2025, 11, 16))
+        probe.eventsByCall = [[previous], [current, hidden]]
+        probe.marked = [previous.id, current.id, hidden.id]
+        let model = probe.model()
+        model.text = "meeting"
+        await model.settle()
+        #expect(titles(model.results) == [previous.title])
+        let gate = Gate()
+        probe.gate = gate
+        let pending = Task { await model.extendWindow() }
+        await gate.waitUntilEntered()
+        probe.selectedCalendars = ["visible"]
+        gate.open()
+        await pending.value
+        await model.settle()
+        #expect(titles(model.results) == [current.title])
+        #expect(model.deadlineEventIDs == [current.id])
+        #expect(probe.deadlineBatches == [[previous.id], [current.id]])
     }
 
     @Test func resultMetadataIsBatchedAcrossRowsAndPagesAndRefreshedAfterChanges() async throws {
@@ -541,6 +642,32 @@ struct SearchModelTests {
         gate.open()
         await search.value
         #expect(model.results.isEmpty)
+    }
+
+    @Test func signingOutDuringAMatchRemovesIndexedIssuesAndIgnoresThePendingOnlineAnswer() async {
+        probe.githubTargets = [repository("octo/statistik-app")]
+        probe.tasks += (0..<120).map { makeTask("Statistik \($0)", source: .github) }
+        probe.online = .success([issue("I_1", "Statistik-Bug")])
+        let gate = Gate()
+        probe.onlineGate = gate
+        let model = probe.model()
+        model.text = "statistik"
+        await model.settle()
+        #expect(model.results.sections.map(\.kind).contains(.githubTargets))
+        let online = Task { await model.searchOnline() }
+        await gate.waitUntilEntered()
+        model.evaluate()
+        #expect(model.isMatching)
+        model.gitHubSignedOut()
+        gate.open()
+        await online.value
+        await model.settle()
+        #expect(titles(model.results) == ["Statistik lernen"])
+        #expect(!model.showsOnlineSearchRow)
+        model.text = "stat"
+        await model.settle()
+        #expect(titles(model.results) == ["Statistik lernen"])
+        #expect(probe.githubTargetReads == 1)
     }
 
     @Test func notesMatchTextAndKindLabel() async {

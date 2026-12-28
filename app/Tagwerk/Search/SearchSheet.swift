@@ -71,7 +71,7 @@ struct SearchSheet: View {
         }
         .onAppear { fieldFocused = true }
         .onChange(of: phase) { _, phase in
-            if phase == .active { model.retryCalendarAccess() }
+            if phase == .active { model.refreshAccess() }
         }
         .sheet(item: $openTask, onDismiss: refreshAfterSheet) { task in
             AppTaskEditorSheet(item: task, containers: openContainers, allowsComments: true, respectsOffline: true,
@@ -130,7 +130,13 @@ struct SearchSheet: View {
                     Text("Gesperrte Notizen werden nur über den Titel gefunden.")
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }
-                if model.results.isEmpty, model.jiraTargets.isEmpty, model.jiraHits.isEmpty, model.eventState != .loading { noResults }
+                if model.isMatching {
+                    if model.eventState != .loading || model.filter == .tasks {
+                        ProgressView().accessibilityLabel(Text("Suchen"))
+                    }
+                } else if model.results.isEmpty, model.jiraTargets.isEmpty, model.jiraHits.isEmpty, model.eventState != .loading {
+                    noResults
+                }
                 if !model.jiraTargets.isEmpty {
                     JiraTargetResults(model: model, create: { newIssueFor = $0 })
                 }

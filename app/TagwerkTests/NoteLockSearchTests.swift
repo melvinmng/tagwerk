@@ -98,6 +98,27 @@ struct NoteLockSearchTests {
         #expect(!"\(model.results)".contains("1234"))
     }
 
+    @Test func lockDuringLargeSearchDropsTheIndexAndPendingPassages() async throws {
+        let locked = try note("Router\n" + String(repeating: "Synthetic details ", count: 2100))
+        #expect(await environment.noteLock.setEnabled(true))
+        environment.notes.setLocked([locked.id], true)
+        environment.openSearch()
+        let model = try #require(environment.activeSearch)
+        model.text = "Synthetic"
+        await model.settle()
+        #expect(noteItems(model).count == 1)
+        model.text = "details"
+        #expect(model.isMatching)
+        environment.noteLock.lockNow()
+        #expect(noteItems(model).isEmpty)
+        await model.settle()
+        #expect(noteItems(model).isEmpty)
+        model.text = "Router"
+        await model.settle()
+        let result = try #require(noteItems(model).first)
+        #expect(result.isConcealed && result.text == "Router" && result.scanText.isEmpty)
+    }
+
     @Test func lockingANote_endsTheAssistantNoteSession() async throws {
         let locked = try note()
         let session = environment.assistant.tools.noteSession
