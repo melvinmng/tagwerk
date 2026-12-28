@@ -12,6 +12,7 @@ struct ProjectBoardView: View {
     @State private var selected: ProjectBoardColumn.Key?
     /// How many closed cards each column shows (rule 7), by the id of the column.
     @State private var shownClosed: [String: Int] = [:]
+    @State private var query = ""
     /// The task whose editor is open, and the containers the editor offers (like the search reads them).
     @State private var editing: TaskItem?
     @State private var editingContainers: [TaskContainer] = []
@@ -103,6 +104,7 @@ struct ProjectBoardView: View {
             .font(.footnote).foregroundStyle(.secondaryText)
             .listRowBackground(Color.clear)
         }
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 if case .failed = state {
@@ -139,6 +141,7 @@ struct ProjectBoardView: View {
                 }
             }
         }
+        .adaptiveListSearch(text: $query, prompt: Text("Titel oder Issue-Nummer"))
     }
 
     private func noteSection(_ notes: [String]) -> some View {
@@ -158,7 +161,13 @@ struct ProjectBoardView: View {
     @ViewBuilder
     private func cards(of column: ProjectBoardColumn, columns: [ProjectBoardColumn], fieldName: String?, layout: ProjectBoardLayout) -> some View {
         let title = ProjectBoardTexts.columnTitle(column, fieldName: fieldName)
-        if column.count == 0 {
+        let shown = shownClosed[column.id] ?? ProjectBoardRules.closedPageSize
+        let results = ProjectBoardCardResults(column: column, query: query, closedLimit: shown)
+        if results.isFiltering && results.cards.isEmpty {
+            Section {
+                Text("Keine passenden Karten").font(.headline)
+            }
+        } else if column.count == 0 {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(ProjectBoardTexts.noCards(in: title)).font(.headline)
@@ -171,11 +180,9 @@ struct ProjectBoardView: View {
                 .accessibilityIdentifier(AccessibilityID.ProjectBoard.emptyColumn)
             }
         } else {
-            let shown = shownClosed[column.id] ?? ProjectBoardRules.closedPageSize
             Section {
-                ForEach(column.open) { card($0, column: title, columns: columns, fieldName: fieldName, layout: layout) }
-                ForEach(column.closed.prefix(shown)) { card($0, column: title, columns: columns, fieldName: fieldName, layout: layout) }
-                if column.closed.count > shown {
+                ForEach(results.cards) { card($0, column: title, columns: columns, fieldName: fieldName, layout: layout) }
+                if results.hasMore {
                     Button("Weitere zeigen") { shownClosed[column.id] = shown + ProjectBoardRules.closedPageSize }
                         .accessibilityIdentifier(AccessibilityID.ProjectBoard.showMore)
                 }
