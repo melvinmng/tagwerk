@@ -113,10 +113,14 @@ public struct ExperimentPair: Identifiable, Equatable, Sendable {
 /// The unfiltered records remain available for coverage and the per-pair breakdown.
 public struct ExperimentComparison: Sendable {
     public let pairs: [ExperimentPair]
-    public private(set) var higherA = 0
-    public private(set) var higherB = 0
-    public private(set) var equal = 0
+    // Keep the original pairs in each row so the counts and displayed ratings always use the same filter.
+    public private(set) var higherAPairs: [ExperimentPair] = []
+    public private(set) var higherBPairs: [ExperimentPair] = []
+    public private(set) var equalPairs: [ExperimentPair] = []
     public private(set) var excluded = 0
+    public var higherA: Int { higherAPairs.count }
+    public var higherB: Int { higherBPairs.count }
+    public var equal: Int { equalPairs.count }
     public var compared: Int { higherA + equal + higherB }
 
     public init(days: [ExperimentDay], omittingMarked: Bool = false) {
@@ -131,11 +135,11 @@ public struct ExperimentComparison: Sendable {
             if omittingMarked && pair.marked {
                 excluded += 1
             } else if a > b {
-                higherA += 1
+                higherAPairs.append(pair)
             } else if a < b {
-                higherB += 1
+                higherBPairs.append(pair)
             } else {
-                equal += 1
+                equalPairs.append(pair)
             }
         }
     }

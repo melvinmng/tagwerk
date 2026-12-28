@@ -12,6 +12,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule, wakeConfirmation
     case dueDate, planDate, bulkDate, monthTasks, morningRecord, morningGratitude
     case journalReview, bookReview, importSummary, shareText, shareFiles, shareFailure, pendingAttachments
+    case experimentResults, experimentMarkedResults
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
     case shoppingChanges, table, collection, focusWeek, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
@@ -247,6 +248,8 @@ struct UITestLayoutSheet: View {
             BulkDateSheet(title: "Datum wählen", calendar: planning.calendar) { _ in }
         case .journalReview, .bookReview, .importSummary:
             NotionImportView(layoutModel: importModel)
+        case .experimentResults, .experimentMarkedResults:
+            ExperimentResultsFixture(markEveryPair: page == .experimentMarkedResults)
         case .monthTasks:
             PlanTaskPicker(model: planning, day: planning.today)
         case .morningRecord, .morningGratitude:

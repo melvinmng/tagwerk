@@ -74,7 +74,7 @@ struct PlanHeaderLayoutTests {
 
     /// Width of the header button (caption, title and chevron) at the text size the bar uses.
     private func renderedWidth(caption: String, title: String, isCurrent: Bool, size: DynamicTypeSize) -> CGFloat {
-        let label = PageTitleLabel(caption: caption, title: title, isCurrent: isCurrent, titleScales: false)
+        let label = PageTitleLabel(caption: caption, title: title, isCurrent: isCurrent, inToolbar: true)
             .fixedSize()
             .environment(\.dynamicTypeSize, min(size, RealBar.largestTextSize))
         return ImageRenderer(content: label).uiImage?.size.width ?? .infinity
