@@ -238,7 +238,8 @@ struct FinanceModelTests {
         #expect(store.balances(of: ids["Girokonto"]!).count == 1)
     }
 
-    @Test func correctBalance_changesOnlyTheSelectedRecord_andAcceptsNegativeAndZero() throws {
+    @Test func correctBalance_changesOnlyTheSelectedRecord_andAcceptsNegativeAndZero() async throws {
+        try #require(await lock.unlock())
         let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
         let otherAccount = try #require(store.addAccount(name: "Tagesgeld", kind: .savings))
         let earlier = today.adding(days: -1, calendar: calendar)
@@ -270,6 +271,7 @@ struct FinanceModelTests {
     }
 
     @Test func correctBalance_rejectsMissingOrReplacedRecords() throws {
+        settings.financeLockEnabled = false
         let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
         let removed = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
         let removedID = removed.id
@@ -287,7 +289,8 @@ struct FinanceModelTests {
         #expect(store.latestBalance(of: account.id)?.amountCents == 200)
     }
 
-    @Test func correctBalance_rejectsEmptyOrInvalidInput_andRespectsTheLock() throws {
+    @Test func correctBalance_rejectsEmptyOrInvalidInput_andRespectsTheLock() async throws {
+        try #require(await lock.unlock())
         let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
         let target = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
         let locale = Locale(identifier: "de_DE")
@@ -296,7 +299,7 @@ struct FinanceModelTests {
         for text in ["", " ", "12,345", "-"] {
             #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey, text: text, locale: locale))
         }
-        settings.financeLockEnabled = true
+        lock.lockNow()
         #expect(lock.isConcealed)
         #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey, text: "2", locale: locale))
 
