@@ -10670,6 +10670,16 @@
         }
       }
     },
+    "Aus dem Eingang entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from inbox"
+          }
+        }
+      }
+    },
     "Aus dieser Mail ließ sich keine Aufgabe ableiten. Trag die Aufgabe selbst ein.": {
       "localizations": {
         "en": {
@@ -14565,6 +14575,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your values will replace the marked fields on %@."
+          }
+        }
+      }
+    },
+    "Deine Änderungen gehen verloren. Der geteilte Inhalt bleibt im Eingang.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your changes will be lost. The shared item will stay in your inbox."
+          }
+        }
+      }
+    },
+    "Deine Änderungen gehen verloren. Der geteilte Inhalt wird mit allen Anhängen aus dem Eingang entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your changes will be lost. The shared item and all its attachments will be removed from your inbox."
           }
         }
       }
@@ -36476,6 +36506,16 @@
         }
       }
     },
+    "Notizentwurf verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard note draft?"
+          }
+        }
+      }
+    },
     "Notizordner": {
       "localizations": {
         "en": {
@@ -55566,6 +55606,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save changes"
+          }
+        }
+      }
+    },
+    "Änderungen verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes"
           }
         }
       }

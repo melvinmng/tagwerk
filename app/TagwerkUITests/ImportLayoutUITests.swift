@@ -59,8 +59,13 @@ final class ImportLayoutUITests: UITestCase {
             eventually("The folder choice did not update") {
                 folder.exists && folder.isHittable && folder.value as? String == "Brain Dump"
             }
+            bar.swipeDown()
+            cancel.tap()
+            tapButton("Weiter bearbeiten")
+            XCTAssertEqual(folder.value as? String, "Brain Dump")
         }
         cancel.tap()
+        if target == "note" { tapButton("Änderungen verwerfen") }
         waitUntilGone(bar)
     }
 
@@ -190,6 +195,49 @@ final class ImportLayoutUITests: UITestCase {
         XCTAssertTrue(retry.isHittable && later.isHittable)
         try Self.exportLayout(app, screen: "AX3/dark Teilen › Notiz nicht verfügbar")
         later.tap()
+        waitUntilGone(bar)
+    }
+
+    func testSharedNoteKeepsEditsUntilDiscardIsConfirmed() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "share.note"])
+        let bar = app.navigationBars["Neue Notiz"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        let editor = app.textViews["Notiz"].firstMatch
+        typeIn("Notiz", text: "8472")
+        tapButton("Tastatur ausblenden")
+        waitUntilGone(app.keyboards.firstMatch)
+        let edited = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(edited.contains("8472"))
+        bar.swipeDown()
+        tapButton("Verwerfen")
+        waitFor("Aus dem Eingang entfernen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(editor.value as? String, edited)
+
+        let folder = onScreen(label: "Ordner")
+        folder.tap()
+        onScreen(label: "Brain Dump").tap()
+        eventually("Missing chosen destination") { folder.exists && folder.isHittable && folder.value as? String == "Brain Dump" }
+        bar.buttons["Abbrechen"].firstMatch.tap()
+        waitFor("Änderungen verwerfen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(editor.value as? String, edited)
+        XCTAssertEqual(folder.value as? String, "Brain Dump")
+        tapButton("Verwerfen")
+        tapButton("Aus dem Eingang entfernen")
+        waitUntilGone(bar)
+    }
+
+    func testSharedNoteCancelsWithoutPromptAfterRestoringFolder() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "share.note"])
+        let bar = app.navigationBars["Neue Notiz"].firstMatch
+        let folder = onScreen(label: "Ordner")
+        for name in ["Brain Dump", "Notizen"] {
+            folder.tap()
+            onScreen(label: name).tap()
+            eventually("Missing chosen destination") { folder.exists && folder.isHittable && folder.value as? String == name }
+        }
+        bar.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(bar)
     }
 
