@@ -17756,6 +17756,16 @@
         }
       }
     },
+    "Dieser Zeitblock endet nach der Aufgabenfrist (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This time block ends after the task’s deadline (%@)."
+          }
+        }
+      }
+    },
     "Dieser Zeitraum wird intern frei gehalten. Wähle eine andere Zeit oder gib den Puffer für diesen Tag frei.": {
       "localizations": {
         "en": {

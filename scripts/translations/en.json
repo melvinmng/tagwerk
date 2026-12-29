@@ -5040,6 +5040,7 @@
   "%lld von 5": "%lld out of 5",
   "Besonderheit": "Special circumstance",
   "Optional": "Optional",
+  "Dieser Zeitblock endet nach der Aufgabenfrist (%@).": "This time block ends after the task’s deadline (%@).",
   "Dieser Zeitraum wird intern frei gehalten. Wähle eine andere Zeit oder gib den Puffer für diesen Tag frei.": "This time is reserved in Tagwerk. Choose another time or release this day’s buffer.",
   "Vollständige Paare": "Complete pairs",
   "Ohne Bewertung": "Unrated",
