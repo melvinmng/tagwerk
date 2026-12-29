@@ -182,7 +182,7 @@ struct JiraIsolationTests {
         jira.assignees = [jiraID]
         jira.assigneeNames[jiraID] = "Kim W."
 
-        let remote = [git, jira].flatMap {
+        let remote: [WaitingPersonSuggestions.Suggestion] = [git, jira].flatMap {
             WaitingPersonSuggestions.remotePeople($0, viewer: nil, jiraAccount: nil, links: links, friends: store)
         }
         let suggestions = WaitingPersonSuggestions.make(recent: ["Kim"], friends: store.friends().map { ($0.id, $0.displayName) },
