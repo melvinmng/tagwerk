@@ -804,6 +804,7 @@
   "Künftig immer bei „%@“ aus „%@“": "Always do this for “%1$@” from “%2$@”",
   "Kürzer": "Shorter",
   "Labels": "Labels",
+  "Labels nach Name oder Beschreibung suchen": "Search labels by name or description",
   "Labels (kommagetrennt)": "Labels (comma-separated)",
   "Leeren": {
     "shouldTranslate": false

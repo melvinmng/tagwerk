@@ -30075,6 +30075,16 @@
         }
       }
     },
+    "Labels nach Name oder Beschreibung suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search labels by name or description"
+          }
+        }
+      }
+    },
     "Labels sind nur lesbar.": {
       "localizations": {
         "en": {

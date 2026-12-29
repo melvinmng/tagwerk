@@ -54,7 +54,7 @@ struct GitHubLabelPicker: View {
                         if loading || writing { ProgressView() }
                     }
                     Section {
-                        let found = labels.filter { query.isEmpty || $0.name.localizedStandardContains(query) }
+                        let found = RepositoryLabel.filtered(labels, matching: query)
                         if found.isEmpty && !loading && message == nil { Text("Keine Labels gefunden") }
                         ForEach(found) { label in
                             let selected = selection.contains(label.name)
@@ -103,7 +103,7 @@ struct GitHubLabelPicker: View {
                     }
                 }
                 .navigationTitle("Labels")
-                .searchable(text: $query)
+                .searchable(text: $query, prompt: "Labels nach Name oder Beschreibung suchen")
                 .refreshable { await load(refresh: true) }
                 .task { await load(refresh: true) }
                 .toolbar { Button("Fertig") { presented = false }.disabled(writing) }

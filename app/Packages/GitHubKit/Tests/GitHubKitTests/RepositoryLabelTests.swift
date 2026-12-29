@@ -3,6 +3,28 @@ import Testing
 import TagwerkCore
 @testable import GitHubKit
 
+@Suite struct RepositoryLabelSearchTests {
+    @Test(arguments: [
+        ("  \tCRASH\n", [4]),
+        ("dashboard", [2, 4]),
+        ("gOoD fIrSt", [9]),
+        ("missing", []),
+        ("", [2, 4, 9]),
+        (" \t\n", [2, 4, 9])
+    ])
+    func filtersLoadedLabels(query: String, expectedIDs: [Int]) throws {
+        let labels = try JSONDecoder().decode([RepositoryLabel].self, from: Data("""
+            [
+              {"id":2,"name":"Dashboard","color":"0075ca","description":""},
+              {"id":4,"name":"bug","color":"d73a4a","description":"Crash on the dashboard"},
+              {"id":9,"name":"Good First Issue","color":"7057ff"}
+            ]
+            """.utf8))
+
+        #expect(RepositoryLabel.filtered(labels, matching: query).map(\.id) == expectedIDs)
+    }
+}
+
 extension GitHubRepoReadTests {
     private func label(_ name: String = "bug") throws -> RepositoryLabel {
         try JSONDecoder().decode(RepositoryLabel.self, from: Data(#"{"id":7,"name":"\#(name)","color":"ffcc00"}"#.utf8))
