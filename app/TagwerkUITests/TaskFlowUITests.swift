@@ -33,6 +33,36 @@ final class TaskFlowUITests: UITestCase {
         }
     }
 
+    func testNewTaskProtectsTextFromSwipeAndKeepsBothFieldsWhenEditingContinues() {
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+        typeIn("Titel", text: "Picknick")
+        typeIn("Notiz", text: "Obst mitbringen")
+        tapButton("Tastatur ausblenden")
+        waitUntilGone(app.keyboards.firstMatch)
+
+        let bar = app.navigationBars["Neue Aufgabe"].firstMatch
+        let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        let cancel = bar.buttons["Abbrechen"].firstMatch
+        eventually("The swipe dismissed the draft") { cancel.exists && cancel.isHittable }
+        cancel.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["Weiterbearbeiten"].tap()
+        waitUntilGone(alert)
+        XCTAssertEqual(app.textFields["Titel"].firstMatch.value as? String, "Picknick")
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Obst mitbringen")).firstMatch
+        XCTAssertTrue(note.exists, "The note was lost")
+        XCTAssertTrue(app.buttons["Lokal"].firstMatch.isSelected)
+
+        cancel.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["Verwerfen"].tap()
+        waitUntilGone(bar)
+    }
+
     func testCreateEditCompleteUndo() throws {
         tab("Aufgaben")
         tapButton("Neue Aufgabe")
