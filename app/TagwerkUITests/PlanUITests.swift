@@ -117,25 +117,6 @@ final class PlanUITests: UITestCase {
         XCTAssertTrue(block.label.contains("10:00–10:30"), "The move changed the block's time range")
     }
 
-    /// The week lists the events of its days (#259) in the rows of the day list; a tap opens the sheet of the event as in the
-    /// day view.
-    func testWeekListsEventsAndOpensThem() throws {
-        waitFor("Sprechstunde")
-        tapButton("Woche")
-        // Today can lie further down in the list; the rows exist only while they are on screen.
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
-        scrollTo(row)
-        row.tap()
-        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
-        let address = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label CONTAINS %@ AND label CONTAINS %@", "Ort", "Hauptstraße 5"
-        )).firstMatch
-        XCTAssertTrue(address.waitForExistence(timeout: Self.timeout), "The address must remain associated with its label")
-        try Self.exportLayout(app, screen: "Planen › Termin")
-        tapButton("Fertig")
-        waitUntilGone(app.buttons["Fertig"].firstMatch)
-    }
-
     func testLinkEventSearchesTaskTitleAndList() {
         waitFor("Sprechstunde")
         tapButton("Woche")
@@ -155,11 +136,31 @@ final class PlanUITests: UITestCase {
 
         onScreen(label: "Literatur sichten").tap()
         waitUntilGone(picker)
+        waitUntilGone(app.navigationBars["Termin"].firstMatch)
         scrollTo(event)
         event.tap()
         let unlink = app.buttons["Verknüpfung lösen"].firstMatch
         scrollTo(unlink)
         XCTAssertTrue(unlink.isHittable)
+    }
+
+    /// The week lists the events of its days (#259) in the rows of the day list; a tap opens the sheet of the event as in the
+    /// day view.
+    func testWeekListsEventsAndOpensThem() throws {
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        // Today can lie further down in the list; the rows exist only while they are on screen.
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
+        scrollTo(row)
+        row.tap()
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
+        let address = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", "Ort", "Hauptstraße 5"
+        )).firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: Self.timeout), "The address must remain associated with its label")
+        try Self.exportLayout(app, screen: "Planen › Termin")
+        tapButton("Fertig")
+        waitUntilGone(app.buttons["Fertig"].firstMatch)
     }
 
     /// The route `plan/unplanned` (widget "Ungeplant", #363) opens the week of today with the drawer "Ungeplant" at medium height:
