@@ -149,7 +149,7 @@ struct WakeList: View {
                     let fire = entry.fire
                     if selecting {
                         alarmRow(plan, fire: fire, now: now)
-                            .disabled(fire == nil)
+                            .disabled(fire == nil && selection[plan.id] == nil)
                     } else {
                         alarmRow(plan, fire: fire, now: now)
                             .contextMenu {
@@ -252,13 +252,14 @@ struct WakeList: View {
     }
 
     private func alarmRow(_ plan: WakePlan, fire: Date?, now: Date) -> some View {
-        let selected = selection[plan.id] != nil
+        let selected = fire != nil && selection[plan.id] == fire
+        let stale = !skipping && selection[plan.id] != nil && !selected
         let regular = WakePlan.at(plan.time, on: plan.date)
         let options = fire.map { plan.editingOccurrence(on: $0).options } ?? plan.options
         return HStack(alignment: .top, spacing: 12) {
             Button {
                 if !selecting { draft = plan }
-                else if selected { selection[plan.id] = nil }
+                else if selected || stale { selection[plan.id] = nil }
                 else { selection[plan.id] = fire }
             } label: {
                 VStack(alignment: .leading, spacing: 7) {
@@ -268,10 +269,15 @@ struct WakeList: View {
                             .lineLimit(1).minimumScaleFactor(0.7)
                         if selecting {
                             Spacer(minLength: 0)
-                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            let mark = selected ? "checkmark.circle.fill" : "circle"
+                            Image(systemName: stale ? "exclamationmark.triangle" : mark)
                                 .font(.title2).foregroundStyle(Color.accentColor)
                                 .accessibilityHidden(true)
                         }
+                    }
+                    if stale {
+                        Text("Weckzeit nicht mehr aktuell. Zum Abwählen tippen.")
+                            .font(.subheadline).foregroundStyle(.orangeText)
                     }
                     if let fire {
                         Text(WakeFireText.day(fire, now: now)).font(.subheadline.weight(.medium))
@@ -343,20 +349,29 @@ struct WakeList: View {
         skipping = true
         Task {
             defer { skipping = false }
-            for (id, fire) in dates {
-                guard let plan = store.plans.first(where: { $0.id == id }),
-                      let updated = plan.skipping(fire, after: .now) else {
-                    selection[id] = nil
-                    alarmFailure = String(localized: "Der Alarm hat sich geändert. Bitte prüfe die Auswahl.")
-                    return
-                }
-                guard await store.save(updated) else {
-                    alarmFailure = plan.title + " · " + (store.error ?? String(localized: "Bitte erneut versuchen."))
-                    return
-                }
-                selection[id] = nil
+            let result = await WakeSkipSelection.apply(dates, plans: { store.plans }) { await store.save($0) }
+            if selecting { selection = result.remaining }
+            guard let failure = result.failure else {
+                selecting = false
+                return
             }
-            selecting = false
+            let reason: String
+            switch failure {
+            case .stale:
+                reason = selecting
+                    ? String(localized: "Veraltete Weckzeiten wurden abgewählt. Bitte prüfe die Auswahl.")
+                    : String(localized: "Der Alarm hat sich geändert. Bitte prüfe die Auswahl.")
+            case let .save(title, fire):
+                let error = store.error ?? String(localized: "Bitte erneut versuchen.")
+                let alarm = dates.count > 1 ? title + " · " + fire.formatted(date: .abbreviated, time: .shortened) : title
+                reason = alarm + " · " + error
+            }
+            if dates.count > 1 {
+                let progress = String(localized: "Übersprungen: \(result.skippedCount) von \(dates.count). Noch ausgewählt: \(result.remaining.count).")
+                alarmFailure = progress + "\n" + reason
+            } else {
+                alarmFailure = reason
+            }
         }
     }
 

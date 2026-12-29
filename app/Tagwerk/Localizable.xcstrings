@@ -46489,6 +46489,16 @@
         }
       }
     },
+    "Veraltete Weckzeiten wurden abgewählt. Bitte prüfe die Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarms that changed or have already passed were deselected. Check your selection."
+          }
+        }
+      }
+    },
     "Verarbeitet": {
       "localizations": {
         "en": {
@@ -48807,6 +48817,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In-app alarm sound"
+          }
+        }
+      }
+    },
+    "Weckzeit nicht mehr aktuell. Zum Abwählen tippen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This alarm time is no longer current. Tap to deselect."
           }
         }
       }
@@ -56288,6 +56308,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skipped"
+          }
+        }
+      }
+    },
+    "Übersprungen: %lld von %lld. Noch ausgewählt: %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped %lld of %lld alarms. Still selected: %lld."
           }
         }
       }
