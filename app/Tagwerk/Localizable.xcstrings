@@ -51779,6 +51779,16 @@
         }
       }
     },
+    "nicht gelesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unread"
+          }
+        }
+      }
+    },
     "nicht gewählt": {
       "localizations": {
         "en": {

@@ -3567,6 +3567,7 @@
   "1 Lesetag im Rückstand": "1 reading day behind",
   "%lld Lesetage im Rückstand": "%lld reading days behind",
   "gelesen": "read",
+  "nicht gelesen": "unread",
   "gelesen bis %@": "read up to %@",
   "als Nächstes · heute": "next · today",
   "als Nächstes · war für %@ geplant": "next · was planned for %@",
