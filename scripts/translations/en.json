@@ -5466,5 +5466,6 @@
   "%@ wieder aktivieren": "Restore %@",
   "Alle wieder aktivieren": "Restore all",
   "Titel oder Kalendername": "Title or calendar name",
-  "Gleiche Weckzeit · %@": "Same alarm time · %@"
+  "Gleiche Weckzeit · %@": "Same alarm time · %@",
+  "Änderungen an der Mahlzeit verwerfen?": "Discard changes to this meal?"
 }

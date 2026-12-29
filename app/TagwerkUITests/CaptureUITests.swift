@@ -71,6 +71,53 @@ final class CaptureUITests: UITestCase {
         eventually("The water value did not change from \(before)") { !waterValue.isEmpty && waterValue != before }
     }
 
+    func testMealSheet_existingMealRequiresExplicitDiscardOnlyAfterEditing() {
+        tab("Erfassen")
+        captureButton("Tagesprotokoll").tap()
+        let original = "2 Brötchen mit Käse"
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", original)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        scrollClearOfTabBar(row).tap()
+        let title = app.textFields["Name der Mahlzeit"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, original)
+        replaceText(of: title, with: "Frühstück")
+        let editor = app.navigationBars["Essen"].firstMatch
+        editor.staticTexts["Essen"].firstMatch.tap()
+        waitUntilGone(app.keyboards.firstMatch)
+        editor.swipeDown()
+        XCTAssertTrue(editor.exists)
+
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(title.value as? String, "Frühstück")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
+        waitUntilGone(editor)
+
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        scrollClearOfTabBar(row).tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, original)
+        tapButton("Abbrechen")
+        waitUntilGone(editor)
+    }
+
+    func testMealSheet_newMealProtectsIncompleteNutrientEntry() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        tapButton("Nährwerte eintragen")
+        typeIn("Kalorien", text: "95")
+        XCTAssertFalse(app.buttons["Sichern"].firstMatch.isEnabled, "A meal without a name cannot be saved")
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(app.textFields["Kalorien"].firstMatch.value as? String, "95")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
+        waitUntilGone(app.navigationBars["Essen"].firstMatch)
+    }
+
     func testCopyYesterdayMealToTodayOpensAnIndependentDraft() throws {
         tab("Erfassen")
         tapButton("Vorheriger Tag")
