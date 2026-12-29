@@ -173,6 +173,26 @@ final class FinanceModel {
         (balancesAgeInDays ?? 0) >= Self.staleAfterDays
     }
 
+    enum AccountNameMatch: Equatable {
+        case active, archived, both
+    }
+
+    /// The sheet only needs to know where the name occurs. Never look up accounts behind the lock.
+    func accountNameMatch(_ name: String, excluding id: UUID?) -> AccountNameMatch? {
+        let candidate = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !candidate.isEmpty, settings.financeEnabled, !lock.isConcealed else { return nil }
+
+        var match: AccountNameMatch?
+        for account in store.accounts(includingArchived: true) where account.id != id {
+            let existing = account.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard existing.caseInsensitiveCompare(candidate) == .orderedSame else { continue }
+            let status: AccountNameMatch = account.isArchived ? .archived : .active
+            if let match, match != status { return .both }
+            match = status
+        }
+        return match
+    }
+
     // MARK: Writing accounts
 
     /// Creates an account (`id == nil`) or changes one. A new account may get a first balance of today. `false` when the name is
