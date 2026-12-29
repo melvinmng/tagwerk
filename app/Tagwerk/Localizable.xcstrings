@@ -36486,16 +36486,6 @@
         }
       }
     },
-    "Notiztitel suchen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search note titles"
-          }
-        }
-      }
-    },
     "Notiztitel und Ordner": {
       "localizations": {
         "en": {
@@ -45564,6 +45554,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Title or issue number"
+          }
+        }
+      }
+    },
+    "Titel oder Zutat suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search by title or ingredient"
           }
         }
       }

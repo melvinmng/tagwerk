@@ -1,15 +1,25 @@
 import SwiftUI
 import TagwerkCore
 
-/// The notes that can be the source of "Rezept hinzufügen": the notes of the folder "Rezepte" first, and any other note
-/// of the user on request. Private notes (journal, Bible Study, Dream Log, and anything lying in such a folder) never
-/// appear: a note is only ever sent to ChatGPT when the user picked it, and these are never offered.
+/// Local search for the recipe picker. Only offered notes contribute titles and ingredient lines.
 enum RecipeNoteSource {
     struct Entry: Identifiable, Equatable {
         let id: UUID
         let title: String
-        /// A recipe note with an ingredient section: it is read on the device.
-        let isStructured: Bool
+        private let foldedIngredients: [String]
+        var isStructured: Bool { !foldedIngredients.isEmpty }
+
+        @MainActor
+        fileprivate init(note: NoteRecord) {
+            id = note.id
+            let noteTitle = NoteText.title(note.text)
+            title = noteTitle.isEmpty ? String(localized: "Ohne Titel") : noteTitle
+            foldedIngredients = RecipeNote.parse(note.text)?.ingredients.map(SearchText.fold) ?? []
+        }
+
+        fileprivate func matches(_ foldedQuery: String) -> Bool {
+            SearchText.fold(title).contains(foldedQuery) || foldedIngredients.contains { $0.contains(foldedQuery) }
+        }
     }
 
     /// The notes of the folder "Rezepte", newest first.
@@ -26,10 +36,10 @@ enum RecipeNoteSource {
         return entries(store.notes(.all).filter { $0.folderID == nil || $0.folderID != recipesFolderID }, store: store)
     }
 
-    static func matching(_ entries: [Entry], titleQuery: String) -> [Entry] {
-        let query = SearchText.fold(titleQuery.trimmingCharacters(in: .whitespacesAndNewlines))
+    static func matching(_ entries: [Entry], query: String) -> [Entry] {
+        let query = SearchText.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !query.isEmpty else { return entries }
-        return entries.filter { SearchText.fold($0.title).contains(query) }
+        return entries.filter { $0.matches(query) }
     }
 
     /// Whether a note may be offered: a free note with text that does not lie in a private folder.
@@ -44,8 +54,7 @@ enum RecipeNoteSource {
     private static func entries(_ notes: [NoteRecord], store: NoteStore) -> [Entry] {
         notes.filter { isOffered($0, store: store) }
             .sorted { $0.createdAt > $1.createdAt }
-            .map { Entry(id: $0.id, title: NoteText.title($0.text).isEmpty ? String(localized: "Ohne Titel") : NoteText.title($0.text),
-                         isStructured: RecipeNote.parse($0.text) != nil) }
+            .map { Entry(note: $0) }
     }
 }
 
@@ -80,7 +89,7 @@ struct RecipeNoteSection: View {
 
     private func entry(for id: UUID) -> RecipeNoteSource.Entry? {
         guard let note = store.note(id: id), RecipeNoteSource.isOffered(note, store: store) else { return nil }
-        return RecipeNoteSource.Entry(id: id, title: NoteText.title(note.text), isStructured: RecipeNote.parse(note.text) != nil)
+        return RecipeNoteSource.Entry(note: note)
     }
 }
 
@@ -154,7 +163,7 @@ private struct RecipeNoteSearchResults: View {
     @FocusState private var isSearchFocused: Bool
 
     var body: some View {
-        let matches = RecipeNoteSource.matching(entries, titleQuery: query)
+        let matches = RecipeNoteSource.matching(entries, query: query)
         searchField
         if entries.isEmpty {
             Text(emptyMessage).foregroundStyle(.secondaryText)
@@ -175,7 +184,7 @@ private struct RecipeNoteSearchResults: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(.secondaryText)
                 .accessibilityHidden(true)
-            WrappingFieldPrompt("Notiztitel suchen", isEmpty: query.isEmpty) {
+            WrappingFieldPrompt("Titel oder Zutat suchen", isEmpty: query.isEmpty) {
                 TextField("", text: $query)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()

@@ -5384,7 +5384,7 @@
     "other": "Move due date · %lld tasks"
   },
   "%lld im Entwurf": "%lld left in draft",
-  "Notiztitel suchen": "Search note titles",
+  "Titel oder Zutat suchen": "Search by title or ingredient",
   "Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.": "Only the text of this line will be used as the task title. You can edit it before saving.",
   "Entferne mögliche Zugangsdaten aus dem Aufgabentitel.": "Remove any possible credentials from the task title.",
   "→ Aufgabe": "→ Task",
