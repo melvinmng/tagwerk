@@ -270,9 +270,12 @@ struct PlanningModelTests {
 
     private let tomorrow = PlanDay(year: 2026, month: 11, day: 19)
 
-    /// A model whose clock reads `now` (default: Wednesday 10:00); `clock` lets a test move the time.
+    /// A model whose clock reads a time in the default test week.
     private func model(at hour: Int, _ minute: Int = 0, day: Int = 18) async -> PlanningModel {
-        let now = at(day, hour, minute)
+        await model(now: at(day, hour, minute))
+    }
+
+    private func model(now: Date) async -> PlanningModel {
         await taskList.reload()
         let model = PlanningModel(taskList: taskList, calendarStore: calendarStore, reminderStore: accessStore,
                                   planStore: planStore, efforts: RecurringEffortStore(context: container.mainContext),
@@ -467,6 +470,64 @@ struct PlanningModelTests {
         #expect(planStore.assignment(for: id("Fahrrad")) == today)
         #expect(planStore.assignment(for: id("Login", .github)) == today)
         #expect(model.lastMoveGroup == nil)
+    }
+
+    @Test func moveLeftovers_countsOnlyTasksMovedPastTheirDueDayAcrossNewYear() async throws {
+        let friday = PlanDay(year: 2027, month: 12, day: 31)
+        let monday = PlanDay(year: 2028, month: 1, day: 3)
+        let dueFriday = DueDate(year: 2027, month: 12, day: 31)
+        let dueSunday = DueDate(year: 2028, month: 1, day: 2, hour: 23, minute: 59)
+        let dueMonday = DueDate(year: 2028, month: 1, day: 3, hour: 1)
+        let dueTuesday = DueDate(year: 2028, month: 1, day: 4)
+        let tasks = [
+            makeTask("Friday deadline", source: .local, due: dueFriday),
+            makeTask("Sunday deadline", source: .local, due: dueSunday),
+            makeTask("Monday deadline", source: .local, due: dueMonday),
+            makeTask("Tuesday deadline", source: .local, due: dueTuesday),
+            makeTask("No deadline", source: .local),
+            makeTask("Already moved", source: .local, due: dueFriday),
+        ]
+        local.tasks = tasks
+        for task in tasks { planStore.assign(task.id, to: friday) }
+        let model = await model(now: friday.date(wallMinutes: 19 * 60, calendar: calendar))
+        let target = try #require(model.nextPlanDay)
+        #expect(target == monday)
+        let leftovers = model.openFromToday
+        #expect(Set(leftovers.map(\.id)) == Set(tasks.map(\.id)))
+        let alreadyMoved = id("Already moved")
+        #expect(LeftoverPreview.taskIDsAfterDueDay(leftovers, on: target)
+                == [id("Friday deadline"), id("Sunday deadline"), alreadyMoved])
+
+        // The plan can change after the list of leftovers was read.
+        planStore.assign(alreadyMoved, to: target)
+        let report = await LeftoverSheet.moveTasks(leftovers, to: target, using: model)
+        #expect(report.moved == 5)
+        #expect(report.late == 2)
+        #expect(report.unplaced == 0)
+        #expect(model.lastMoveGroup == report.moves)
+        #expect(tasks.allSatisfy { planStore.assignment(for: $0.id) == target })
+        #expect(local.appliedEdits.isEmpty)
+        #expect(local.tasks == tasks)
+
+        await model.undoMoveGroup()
+        #expect(planStore.assignment(for: alreadyMoved) == target)
+        #expect(tasks.filter { $0.id != alreadyMoved }.allSatisfy { planStore.assignment(for: $0.id) == friday })
+        #expect(calendarStore.storedEvents.isEmpty)
+    }
+
+    @Test func moveLeftovers_excludesAssignmentsPrunedDuringReload() async {
+        let removed = makeTask("Removed task", source: .local, due: DueDate(year: 2026, month: 11, day: 18))
+        local.tasks = [removed]
+        let model = await model(at: 18, 40)
+        let leftovers = model.openFromToday
+        #expect(leftovers.map(\.id) == [removed.id])
+        local.tasks = []
+        await taskList.reload()
+
+        let report = await LeftoverSheet.moveTasks(leftovers, to: tomorrow, using: model)
+        #expect(planStore.assignment(for: removed.id) == nil)
+        #expect(report.moved == 0)
+        #expect(report.late == 0)
     }
 
     @Test func placeInFreeBlocks_createsBlocksAndPlansTheDays() async throws {

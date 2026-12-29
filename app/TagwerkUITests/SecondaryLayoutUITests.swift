@@ -99,7 +99,16 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertLessThanOrEqual(timestamp.frame.maxX, app.frame.maxX)
     }
 
-    func testLeftovers() throws { try inspect("leftovers", title: "Unerledigtes verschieben") }
+    func testLeftovers() throws {
+        try inspect("leftovers", title: "Unerledigtes verschieben", largeText: true)
+        let action = app.buttons["Alles auf morgen"].firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: Self.timeout))
+        scrollTo(action)
+        eventually("The move action must expose both the deadline warning and the capacity to VoiceOver") {
+            guard let preview = action.value as? String else { return false }
+            return preview.contains("1 Aufgabe würde nach ihrem Fälligkeitstag eingeplant.") && preview.contains("frei")
+        }
+    }
     func testMonthTasks() throws { try inspect("monthTasks", title: "Aufgabe im Monat einplanen") }
     func testMorningRecord() throws { try inspect("morningRecord", title: "Tagesstart im Archiv") }
     func testMorningGratitudeAtLargeText() throws {

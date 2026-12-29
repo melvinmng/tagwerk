@@ -2366,6 +2366,16 @@
         }
       }
     },
+    "%lld Aufgaben würden nach ihrem Fälligkeitstag eingeplant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tasks would be scheduled after their due dates."
+          }
+        }
+      }
+    },
     "%lld Aufgaben, %lld Notizen, %lld Gewohnheiten, %lld Mahlzeiten": {
       "extractionState": "stale",
       "localizations": {
@@ -5481,6 +5491,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 task doesn’t fit: %@ (%@)"
+          }
+        }
+      }
+    },
+    "1 Aufgabe würde nach ihrem Fälligkeitstag eingeplant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 task would be scheduled after its due date."
           }
         }
       }
