@@ -146,7 +146,7 @@ struct FocusTimerTextTests {
             #expect(row.accessibilityValue == "Kurze Pause, Pausiert, noch 3 Minuten")
             #expect(row.symbol != runningRow.symbol)
         }
-        #expect(Localized.string("Freier Fokus", in: .english, bundle: .main) == "Focus session")
+        #expect(Localized.string("Freier Fokus", in: .english, bundle: .main) == "Free focus")
     }
 
     // MARK: Block ended early (FO15b)
