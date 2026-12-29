@@ -33,6 +33,38 @@ struct LeftoverSheetTextTests {
         #expect(LeftoverSheetText.lineTitle(count: 3) == "Unerledigtes verschieben · 3 Aufgaben")
     }
 
+    @Test func dueLabel_distinguishesMissingDateDateOnlyAndTime() {
+        let german = Locale(identifier: "de_DE")
+        let dateOnly = DueDate(year: 2026, month: 11, day: 19)
+        let midnight = DueDate(year: 2026, month: 11, day: 19, hour: 0, minute: 0)
+        let timed = DueDate(year: 2026, month: 11, day: 21, hour: 14, minute: 30)
+
+        #expect(LeftoverSheetText.dueLabel(nil, today: today, calendar: calendar, locale: german) == "Ohne Fälligkeit")
+        #expect(LeftoverSheetText.dueLabel(dateOnly, today: today, calendar: calendar, locale: german) == "Fälligkeit: heute")
+        #expect(LeftoverSheetText.dueLabel(midnight, today: today, calendar: calendar, locale: german) == "Fälligkeit: heute, 00:00")
+        #expect(LeftoverSheetText.dueLabel(timed, today: today, calendar: calendar, locale: german) == "Fälligkeit: 21.11., 14:30")
+    }
+
+    @Test func durationLabel_marksTheConfiguredDefault() {
+        #expect(LeftoverSheetText.durationLabel(estimate: 90, defaultMinutes: 25) == "Geschätzte Dauer: 1 h 30")
+        #expect(LeftoverSheetText.durationLabel(estimate: nil, defaultMinutes: 25) == "Standarddauer: 25 min")
+    }
+
+    @Test func singleMoveWarning_onlyMarksTargetsAfterTheDueDay() {
+        let monday = PlanDay(year: 2026, month: 11, day: 23)
+        let saturdayDue = DueDate(year: 2026, month: 11, day: 21)
+        let mondayDue = DueDate(year: 2026, month: 11, day: 23, hour: 8)
+        let tuesdayDue = DueDate(year: 2026, month: 11, day: 24)
+        let target = LeftoverSheetText.singleMoveTitle(day: monday, today: today, calendar: calendar)
+
+        #expect(LeftoverSheetText.singleMoveWarning(due: saturdayDue, day: monday, today: today, calendar: calendar)
+                == "\(target) · nach Fälligkeit")
+        #expect(LeftoverSheetText.singleMoveWarning(due: mondayDue, day: monday, today: today, calendar: calendar) == nil)
+        #expect(LeftoverSheetText.singleMoveWarning(due: tuesdayDue, day: monday, today: today, calendar: calendar) == nil)
+        #expect(LeftoverSheetText.singleMoveWarning(due: nil, day: monday, today: today, calendar: calendar) == nil)
+        #expect(LeftoverSheetText.singleMoveWarning(due: saturdayDue, day: nil, today: today, calendar: calendar) == nil)
+    }
+
     @Test func header_sumsMinutes() {
         #expect(LeftoverSheetText.header(count: 3, minutes: 150) == "3 Aufgaben · 2 h 30")
         #expect(LeftoverSheetText.header(count: 1, minutes: 45) == "1 Aufgabe · 45 min")

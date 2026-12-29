@@ -1061,6 +1061,16 @@
         }
       }
     },
+    "%@ verschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move %@"
+          }
+        }
+      }
+    },
     "%@ von %@": {
       "localizations": {
         "de": {
@@ -1552,6 +1562,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · manual"
+          }
+        }
+      }
+    },
+    "%@ · nach Fälligkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · after due date"
           }
         }
       }
@@ -21942,6 +21962,16 @@
         }
       }
     },
+    "Fälligkeit: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due: %@"
+          }
+        }
+      }
+    },
     "Fälligkeit: %@ → %@": {
       "localizations": {
         "de": {
@@ -23384,6 +23414,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimated because you turned on AI rating. Tap a level to confirm or change it."
+          }
+        }
+      }
+    },
+    "Geschätzte Dauer: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated duration: %@"
           }
         }
       }
@@ -35880,6 +35920,16 @@
         }
       }
     },
+    "Ohne Fälligkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No due date"
+          }
+        }
+      }
+    },
     "Ohne Fälligkeit entfällt die Wiederholung.": {
       "localizations": {
         "en": {
@@ -41276,7 +41326,6 @@
       }
     },
     "Standarddauer: %@": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
