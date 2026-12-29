@@ -88,6 +88,13 @@ enum CapacityText {
         return parts.joined(separator: " · ")
     }
 
+    /// Recurring effort is informational. Scheduled blocks already count towards occupied time.
+    static func recurringHint(_ items: [RecurringItem]) -> String? {
+        let minutes = items.lazy.filter { !$0.isDone && $0.minutes > 0 }.reduce(0) { $0 + $1.minutes }
+        guard minutes > 0 else { return nil }
+        return String(localized: "Serienaufwand \(duration(minutes)) · Zählt erst mit Zeitblock als belegt.")
+    }
+
     /// Keep the workload neutral and highlight only the missing time.
     struct UntimedDetails {
         let workload: String

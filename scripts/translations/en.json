@@ -221,6 +221,7 @@
   "%@ nach Hause": "%@ home",
   "%@ offen": "%@ open",
   "%@ reserviert": "%@ reserved",
+  "Serienaufwand %@ · Zählt erst mit Zeitblock als belegt.": "Recurring effort %@ · Counts as busy only when scheduled in a time block.",
   "%@ von %@": "%1$@ of %2$@",
   "%@ von %@ eingeplant": "%1$@ of %2$@ scheduled",
   "%@ vorgeschlagen · nach dem Übernehmen %@ frei": "%1$@ suggested · %2$@ free after accepting",
