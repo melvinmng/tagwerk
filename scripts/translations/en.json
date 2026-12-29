@@ -5463,5 +5463,9 @@
     "other": "%lld alarms skipped"
   },
   "%@ wieder aktivieren": "Restore %@",
-  "Alle wieder aktivieren": "Restore all"
+  "Alle wieder aktivieren": "Restore all",
+  "Kein früherer Stand": "No earlier balance",
+  "%@ gegenüber dem vorigen Stand": "%@ since the previous balance",
+  "%@ mehr als zuvor": "Up by %@ since the previous balance",
+  "%@ weniger als zuvor": "Down by %@ since the previous balance"
 }
