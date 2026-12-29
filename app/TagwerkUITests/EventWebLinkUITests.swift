@@ -42,7 +42,8 @@ final class EventWebLinkUITests: DayPlannerUITestCase {
     }
 
     private func openEvent(_ title: String, english: Bool = false) {
-        let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        // The list announces the start time first, the grid announces the title first.
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         guard revealInDayView(entry, english: english) else { return }
         entry.tap()
         XCTAssertTrue(app.buttons[english ? "Done" : "Fertig"].firstMatch.waitForExistence(timeout: Self.timeout))

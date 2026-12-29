@@ -43,7 +43,10 @@ final class RoutineUITests: UITestCase {
             add.tap()
             XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
             typeIn("Name", text: "Check \(number)")
-            tapButton("Fertig")
+            // The keyboard also exposes a Done button that only dismisses the keyboard.
+            let save = editor.buttons["Fertig"]
+            eventually("The new item should be ready to save") { save.isEnabled && save.isHittable }
+            save.tap()
             waitUntilGone(editor)
         }
 

@@ -72,14 +72,21 @@ final class NoteEditorUITests: UITestCase {
         tapButton("Fertig")
 
         let line = pageText("Zug buchen")
+        // WebKit selects words on a long press on text. Use the checkbox of the second line.
+        let box = app.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "elementType == %d", XCUIElement.ElementType.switch.rawValue))
+            .element(boundBy: 1)
         let marker = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "→ Aufgabe")).firstMatch
         let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
         func openTaskSheet() {
             XCTAssertTrue(line.waitForExistence(timeout: 3 * Self.timeout))
-            line.press(forDuration: 1)
+            XCTAssertTrue(box.waitForExistence(timeout: Self.timeout))
+            let row = line.frame
+            XCTAssertTrue((row.minY...row.maxY).contains(box.frame.midY))
+            box.press(forDuration: 1)
             let action = app.buttons["Als Aufgabe anlegen"].firstMatch
-            // A press during the first paint can focus the link without opening its menu.
-            if !action.waitForExistence(timeout: Self.timeout) { line.press(forDuration: 1) }
+            // A press during the first paint can focus the checkbox without opening its menu.
+            if !action.waitForExistence(timeout: Self.timeout) { box.press(forDuration: 1) }
             XCTAssertTrue(action.waitForExistence(timeout: Self.timeout))
             action.tap()
             waitFor("Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.")

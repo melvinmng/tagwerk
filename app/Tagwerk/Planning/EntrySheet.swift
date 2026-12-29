@@ -617,13 +617,7 @@ struct EntrySheet: View {
             copiedEventLink = link.url
             AccessibilityNotification.Announcement(String(localized: "Link kopiert")).post()
         } label: {
-            Label {
-                Text("Link kopieren").fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "doc.on.doc").accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
+            FormActionLabel("Link kopieren", systemImage: "doc.on.doc")
         }
         .accessibilityValue(Text(verbatim: link.host))
         .accessibilityIdentifier(AccessibilityID.EventLink.copy)
