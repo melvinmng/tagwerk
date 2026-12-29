@@ -4548,6 +4548,7 @@
   "%lld von %lld Artikeln": "%lld of %lld items",
   "Danach im Entwurf · %lld": "Remaining in draft · %lld",
   "%lld hinzufügen": "Add %lld",
+  "Der gewählte Plantag liegt nach der Fälligkeit.": "The selected day is after the due date.",
   "Nur der Plantag ändert sich.": "Only the planned day changes.",
   "Nur die Fälligkeit ändert sich.": "Only the due date changes.",
   "Für %@ einplanen": "Schedule for %@",

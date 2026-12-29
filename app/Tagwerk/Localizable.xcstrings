@@ -14749,6 +14749,16 @@
         }
       }
     },
+    "Der gewählte Plantag liegt nach der Fälligkeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected day is after the due date."
+          }
+        }
+      }
+    },
     "Der iCloud-Abgleich umfasst auch Freunde, Verlauf und Notizen. Die KI-Funktionen sehen sie nicht.": {
       "localizations": {
         "en": {
