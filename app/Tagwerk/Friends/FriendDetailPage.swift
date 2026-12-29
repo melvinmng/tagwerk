@@ -19,6 +19,7 @@ struct FriendDetailPage: View {
     @State private var isDeleting = false
     @State private var showsPicker = false
     @State private var choiceAfterPicker: PickedContacts?
+    @State private var nameDraft: FriendNameDraft?
 
     /// The history shows this many entries before "Alle n Einträge".
     private static let shortHistoryCount = 3
@@ -35,6 +36,10 @@ struct FriendDetailPage: View {
         .navigationTitle(environment.friends.name(of: friendID))
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
+        .sheet(item: $nameDraft) { draft in
+            FriendNameSheet(draft: draft)
+                .modifier(UITestAppearance())
+        }
         .sheet(item: $contactTarget) { target in
             Group {
                 if let entry = target.entry {
@@ -134,6 +139,15 @@ struct FriendDetailPage: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            if !data.isFromContacts {
+                Button {
+                    noteIsFocused = false
+                    nameDraft = FriendNameDraft(id: friendID, store: environment.friendsStore)
+                } label: {
+                    FormActionLabel("Name ändern", systemImage: "pencil")
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.detailRename)
+            }
             Button { showsRhythm.toggle() } label: {
                 HStack {
                     WrappingTextLabel(text: data.circleLine)
