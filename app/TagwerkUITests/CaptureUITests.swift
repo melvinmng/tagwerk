@@ -123,6 +123,31 @@ final class CaptureUITests: UITestCase {
         eventually("The drink did not come back after \"Rückgängig\"") { rows.count == before }
     }
 
+    func testDrinkSheet_repeatOffersUndoInsideTheSheet() {
+        tab("Erfassen")
+        onScreen(label: "Trinken").tap()
+        let rows = app.buttons.matching(NSPredicate(format: "label MATCHES %@", #"[0-9]{1,2}[:.][0-9]{2}, [0-9]+ ml"#))
+        let original = rows.matching(NSPredicate(format: "label MATCHES %@", #"0?9[:.]10, 500 ml"#)).firstMatch
+        let copy = rows.matching(NSPredicate(format: "label MATCHES %@", #"0?9[:.]30, 500 ml"#)).firstMatch
+        let repeatButton = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Noch einmal 500 ml von "
+        )).firstMatch
+        scrollTo(repeatButton)
+        XCTAssertTrue(original.exists)
+        XCTAssertFalse(copy.exists)
+        repeatButton.tap()
+
+        let undo = undoButtons.firstMatch
+        eventually("The repeat action did not offer reachable undo inside the sheet") {
+            undo.exists && undo.isHittable
+        }
+        XCTAssertTrue(copy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(original.exists)
+        undo.tap()
+        XCTAssertTrue(copy.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(original.exists)
+    }
+
     /// Decision BU4b: the head reads "Ziel + Aktiv − Gegessen = Noch" as one element, and a tap on it opens the breakdown.
     func testCaptureHead_showsBudgetEquation() throws {
         tab("Erfassen")

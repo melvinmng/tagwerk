@@ -34276,6 +34276,26 @@
         }
       }
     },
+    "Noch einmal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log again"
+          }
+        }
+      }
+    },
+    "Noch einmal %lld ml von %@ erfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log %lld ml from %@ again"
+          }
+        }
+      }
+    },
     "Noch einmal vergleichen": {
       "localizations": {
         "en": {

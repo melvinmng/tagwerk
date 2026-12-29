@@ -372,6 +372,31 @@ struct CaptureModelTests {
         #expect(model.undo == nil)
     }
 
+    @Test(arguments: [0, 1])
+    func repeatingDrink_usesCurrentTimeOnShownDay_andUndoRemovesOnlyTheCopy(daysBack: Int) async throws {
+        let model = make()
+        let shownDay = model.today.adding(days: -daysBack, calendar: calendar)
+        let originalTime = shownDay.date(wallMinutes: 9 * 60, calendar: calendar)
+        let original = DrinkValue(id: UUID(), date: originalTime, milliliters: 330)
+        store.addDrink(original)
+        await model.go(to: shownDay)
+
+        clock.now = clock.now.addingTimeInterval(23)
+        await model.repeatDrink(original)
+
+        let copy = try #require(model.drinks.first { $0.id != original.id })
+        let expectedTime = shownDay.date(wallMinutes: 12 * 60 + 40, calendar: calendar).addingTimeInterval(23)
+        #expect(copy.date == expectedTime)
+        #expect(copy.milliliters == original.milliliters)
+        #expect(model.drinks.contains(original))
+        #expect(model.intake.waterMilliliters == 660)
+        #expect(model.undo?.action == .remove(copy.id))
+
+        await model.undoLast()
+        #expect(model.drinks == [original])
+        #expect(model.intake.waterMilliliters == 330)
+    }
+
     @Test func offeringANotice_tellsTheCapsule_andUndoWithdrawsIt() async throws {
         let model = make()
         await model.reload()

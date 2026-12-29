@@ -2341,6 +2341,8 @@
     "other": "The %lld open items stay as they are."
   },
   "Noch einmal versuchen": "Try again",
+  "Noch einmal": "Log again",
+  "Noch einmal %lld ml von %@ erfassen": "Log %lld ml from %@ again",
   "So lassen": "Leave as is",
   "%lld von %lld Artikeln · %@": "%1$lld of %2$lld items · %3$@",
   "Bleibt unverändert": "Stays unchanged",
