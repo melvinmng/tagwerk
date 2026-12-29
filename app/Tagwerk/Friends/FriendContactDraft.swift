@@ -20,13 +20,11 @@ struct FriendContactDraft: Equatable {
     /// Whether the draft lies after `today` (the sheet does not offer such days, the store refuses them).
     func isInTheFuture(today: PlanDay) -> Bool { day > today }
 
-    /// The day the person is due again when the draft is saved: the latest end of all rests, the draft included. Saving ends a "Später"
-    /// and a pause is not part of the question, so neither counts.
-    func dueDay(existing input: FriendLampInput, today: PlanDay, calendar: Calendar) -> PlanDay? {
+    /// The latest end of all rests, including the draft. A new entry clears the person's snooze.
+    func dueDay(existing input: FriendLampInput, today: PlanDay, calendar: Calendar, clearsSnooze: Bool = true) -> PlanDay? {
         var input = input
         input.contacts.append(FriendContact(day: day, kind: kind))
-        input.snoozedUntil = nil
-        input.isPaused = false
+        if clearsSnooze { input.snoozedUntil = nil }
         return FriendLamp.status(input, today: today, calendar: calendar).dueDay
     }
 

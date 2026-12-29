@@ -77,6 +77,30 @@ final class ShoppingUITests: UITestCase {
         XCTAssertTrue(row.isHittable)
     }
 
+    func testAddingTwentyOfTwentyThreeItemsLeavesOnlyTheEditableRemainder() {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        let add = app.buttons["shopping.add"].firstMatch
+        let first = (1...20).map { "A\($0)" }.joined(separator: ",")
+        field.tap()
+        field.typeText(first + ",2 Eier,1 l Milch,3 kg Reis")
+        eventually("The first batch cannot be submitted") { add.isEnabled && add.isHittable }
+        add.tap()
+        eventually("The field should contain only the last three items with their quantities") {
+            field.value as? String == "2 Eier, 1 l Milch, 3 kg Reis" && add.isEnabled
+        }
+        let chip = app.buttons["＋ 2 Eier"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: Self.timeout))
+        chip.tap()
+        eventually("Removing a chip must also update the editable draft") {
+            field.value as? String == "1 l Milch, 3 kg Reis"
+        }
+        add.tap()
+        eventually("The field should be empty after the remaining items are saved") {
+            !add.isEnabled && (field.value as? String ?? "").isEmpty
+        }
+    }
+
     func testAddSortAndCheckOffItem() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
@@ -175,6 +199,58 @@ final class ShoppingUITests: UITestCase {
         undo.tap()
         XCTAssertTrue(completedSection.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(row.exists, "Restoring a completed item must keep it completed")
+    }
+
+    func testRecipeNoteSearchFiltersBothPickersAndKeepsTheSelection() {
+        openShoppingList()
+        tapButton("Mehr")
+        tapButton("Rezept hinzufügen …")
+        XCTAssertTrue(app.navigationBars["Rezept hinzufügen"].waitForExistence(timeout: Self.timeout))
+        tapButton("Notiz")
+
+        let recipes = app.descendants(matching: .any)[AccessibilityID.Shopping.recipeFolderSearch].firstMatch
+        let soup = app.buttons["Demo Linsensuppe"].firstMatch
+        scrollTo(recipes)
+        recipes.tap()
+        recipes.typeText("gemusebruhe\n")
+        waitFor("Keine Notizen gefunden.")
+        waitUntilGone(soup)
+        tapButton("Suche leeren")
+
+        recipes.tap()
+        recipes.typeText("linsensuppe\n")
+        scrollTo(soup)
+        soup.tap()
+        eventually("The recipe note should be selected") { soup.exists && soup.isSelected }
+        tapButton("Suche leeren")
+        recipes.tap()
+        recipes.typeText("unbekannt\n")
+        waitFor("Keine Notizen gefunden.")
+        XCTAssertTrue(soup.isSelected)
+        tapButton("Suche leeren")
+        XCTAssertTrue(soup.isSelected)
+
+        tapButton("Andere Notiz wählen …")
+        let otherNotes = app.navigationBars["Andere Notiz wählen"]
+        XCTAssertTrue(otherNotes.waitForExistence(timeout: Self.timeout))
+        let otherSearch = app.descendants(matching: .any)[AccessibilityID.Shopping.recipeOtherNotesSearch].firstMatch
+        let gift = app.buttons["Geschenkidee für Lea"].firstMatch
+        otherSearch.tap()
+        otherSearch.typeText("geschenkidee\n")
+        tapButton("Geschenkidee für Lea")
+        waitUntilGone(otherNotes)
+        eventually("The other note should be selected") { gift.exists && gift.isSelected }
+
+        tapButton("Andere Notiz wählen …")
+        XCTAssertTrue(otherNotes.waitForExistence(timeout: Self.timeout))
+        otherSearch.tap()
+        otherSearch.typeText("allgemeine stimmung\n")
+        waitFor("Keine Notizen gefunden.")
+        tapButton("Suche leeren")
+        XCTAssertTrue(onScreen(.button, label: "Geschenkidee für Lea").isSelected)
+        otherNotes.buttons["Abbrechen"].tap()
+        waitUntilGone(otherNotes)
+        XCTAssertTrue(gift.isSelected)
     }
 
     /// An entry of the menu "Mehr". The entries carry their number in the label ("Erledigte entfernen (1)"), and a menu item does not

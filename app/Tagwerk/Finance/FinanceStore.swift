@@ -144,16 +144,33 @@ final class FinanceStore {
         return balanceRecords(of: accountID).sorted { ($0.dayKey, $0.createdAt) > ($1.dayKey, $1.createdAt) }
     }
 
+    func balance(_ id: UUID, accountID: UUID, dayKey: String) -> FinanceBalanceRecord? {
+        _ = revision
+        let descriptor = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate {
+            $0.id == id && $0.accountID == accountID && $0.dayKey == dayKey
+        })
+        return try? context.fetch(descriptor).first
+    }
+
     func latestBalance(of accountID: UUID) -> FinanceBalanceRecord? {
         balances(of: accountID).first
     }
 
     /// Writes the balance of an account on a day; an existing balance of that day is replaced. `nil` when the account does not
-    /// exist or the day lies after today.
+    /// exist or the day lies after today. With a balance ID, only that existing record can be updated.
     @discardableResult
-    func setBalance(accountID: UUID, day: PlanDay, cents: Int) -> FinanceBalanceRecord? {
+    func setBalance(accountID: UUID, day: PlanDay, cents: Int, replacingID: UUID? = nil) -> FinanceBalanceRecord? {
         guard accountRecord(accountID) != nil, day <= today else { return nil }
-        let record = writeBalance(accountID: accountID, dayKey: NoteDayKey.string(day), cents: cents)
+        let dayKey = NoteDayKey.string(day)
+        if let replacingID {
+            guard let record = balance(replacingID, accountID: accountID, dayKey: dayKey) else { return nil }
+            if record.amountCents != cents {
+                record.amountCents = cents
+                save()
+            }
+            return record
+        }
+        let record = writeBalance(accountID: accountID, dayKey: dayKey, cents: cents)
         save()
         return record
     }

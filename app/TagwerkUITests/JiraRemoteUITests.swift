@@ -181,4 +181,25 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(githubRow.exists)
     }
+
+    func testMixedBulkDueMenuShowsEligibleCountBeforeChoosingADate() {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
+        tapButton("Auswählen")
+        let summary = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
+        scrollClearOfTabBar(jiraRow, above: summary).tap()
+        eventually("Jira issue should be selected") { summary.label.hasPrefix("1 ausgewählt") }
+        scrollClearOfTabBar(githubRow, above: summary).tap()
+        eventually("Both issues should be selected") { summary.label.hasPrefix("2 ausgewählt") }
+
+        tapButton("Aktionen")
+        tapButton("Fälligkeit verschieben · 2 Aufgaben")
+        tapButton("Datum wählen …")
+        let dateSheet = app.navigationBars["Fällig am"].firstMatch
+        XCTAssertTrue(dateSheet.waitForExistence(timeout: Self.timeout))
+        tapButton("Abbrechen")
+        waitUntilGone(dateSheet)
+        XCTAssertTrue(summary.label.hasPrefix("2 ausgewählt"))
+    }
 }

@@ -196,6 +196,8 @@ enum AccessibilityID {
         static let recipeToList = "shopping.recipeToList"
         static let recipeSaveOnly = "shopping.recipeSaveOnly"
         static let recipeExcerpt = "shopping.recipeExcerpt"
+        static let recipeFolderSearch = "shopping.recipeFolder.search"
+        static let recipeOtherNotesSearch = "shopping.recipeOtherNotes.search"
     }
 
     enum TaskLoad {
@@ -550,6 +552,9 @@ enum AccessibilityID {
         static let historyDeleteConfirm = "financeHistory.deleteConfirm"
         static let historyEdit = "financeHistory.edit"
         static func historyRow(_ dayKey: String) -> String { "financeHistory.row.\(dayKey)" }
+        static let balanceCorrectionAmount = "financeBalanceCorrection.amount"
+        static let balanceCorrectionSave = "financeBalanceCorrection.save"
+        static let balanceCorrectionCancel = "financeBalanceCorrection.cancel"
         /// The "±" key above the keyboard of a money field.
         static let moneySign = "finance.money.sign"
     }

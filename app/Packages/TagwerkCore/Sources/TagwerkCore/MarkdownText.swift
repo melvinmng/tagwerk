@@ -24,10 +24,10 @@ public enum MarkdownText {
         return result.joined(separator: "\n")
     }
 
-    private static func plainLine(_ line: String) -> String {
+    private static func plainLine(_ line: String, removing prefix: NSRegularExpression = blockPrefix) -> String {
         var text = line.trimmingCharacters(in: .whitespaces)
         if matches(horizontalRule, text) || matches(tableSeparator, text) { return "" }
-        text = replace(blockPrefix, in: text, with: "")
+        text = replace(prefix, in: text, with: "")
         if text.hasPrefix("|") || text.hasSuffix("|") {
             text = text.split(separator: "|", omittingEmptySubsequences: true)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -165,7 +165,7 @@ public enum MarkdownText {
         return markdown
     }
 
-    /// The mark behind a checkbox line of a Bible Study note whose text became a task (BS5b). "→ Task" is read as well, so a line
+    /// The mark behind a checkbox line whose text became a task. "→ Task" is read as well, so a line
     /// stays marked when the note was written in the other language.
     public static let taskMarker = "→ Aufgabe"
     private static let taskMarkers = ["→ Aufgabe", "→ Task"]
@@ -180,12 +180,11 @@ public enum MarkdownText {
 
     /// Appends the task marker to the checkbox line at `index`. A line that already has it, and a position that does not exist,
     /// leave the text unchanged; no other line changes.
-    public static func markingCheckboxAsTask(at index: Int, in markdown: String) -> String {
+    public static func markingCheckboxAsTask(at index: Int, in markdown: String, marker: String = taskMarker) -> String {
         guard let line = checkboxLine(at: index, in: markdown), !hasTaskMarker(line.text) else { return markdown }
-        var lines = markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         let withoutTrailingSpace = line.text.replacingOccurrences(of: #"\s+$"#, with: "", options: .regularExpression)
-        lines[line.offset] = withoutTrailingSpace + " " + taskMarker
-        return lines.joined(separator: lineBreak(of: markdown))
+        let suffix = taskMarkers.contains(marker) ? marker : taskMarker
+        return markdown.replacingCharacters(in: line.range, with: withoutTrailingSpace + " " + suffix)
     }
 
     /// Whether the line ends with the task marker.
@@ -215,14 +214,23 @@ public enum MarkdownText {
         return nil
     }
 
-    private static func checkboxLine(at index: Int, in markdown: String) -> (offset: Int, text: String)? {
+    /// Only the visible text of an unmarked checkbox can prefill a task. A decoded entity must not add another line.
+    public static func newTaskTitle(at index: Int, in markdown: String) -> String? {
+        guard let line = checkboxLine(at: index, in: markdown), !hasTaskMarker(line.text) else { return nil }
+        let title = plainLine(line.text, removing: checkbox)
+        guard !title.isEmpty, !title.contains(where: \.isNewline), !hasTaskMarker(title) else { return nil }
+        return title
+    }
+
+    private static func checkboxLine(at index: Int, in markdown: String) -> (range: Range<String.Index>, text: String)? {
         guard index >= 0 else { return nil }
         var inFence = false
         var position = 0
-        for (offset, text) in markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init).enumerated() {
+        for source in markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let text = String(source)
             if isFence(text) { inFence.toggle(); continue }
             guard !inFence, matches(checkbox, text) else { continue }
-            if position == index { return (offset, text) }
+            if position == index { return (source.startIndex..<source.endIndex, text) }
             position += 1
         }
         return nil
@@ -329,7 +337,8 @@ public enum MarkdownText {
     private static let emphasisStar = make(#"(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])"#)
     private static let emphasisUnderscore = make(#"(?<![\w])_(?=\S)(.+?)(?<=\S)_(?![\w])"#)
     private static let entity = make(#"&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z]+);"#)
-    private static let checkbox = make(#"^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+\S"#)
+    // Match the prefix only. The first visible character must remain part of the task title.
+    private static let checkbox = make(#"^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(?=\S)"#)
     private static let attachmentReference = make(
         #"(?<![\w/:.\-])attachment:([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})"#, .caseInsensitive)
 }

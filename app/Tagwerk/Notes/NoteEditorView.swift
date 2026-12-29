@@ -42,7 +42,7 @@ struct NoteEditorView: View {
     @State var lockIntroIDs: [UUID] = []
     /// What the insert features put on top of the page (scanner, share sheet, rename prompt).
     @State var inserts = NoteInsertState()
-    /// The checkbox line of a Bible Study note that is about to become a task.
+    /// The checkbox line that is about to become a task.
     @State var checkboxTask: CheckboxTaskDraft?
     /// The attachment imports that are still waiting (photos, clipboard, scan); they end when the page goes away or locks.
     @State var imports = NoteImportTasks()
@@ -163,7 +163,7 @@ struct NoteEditorView: View {
             .noteInsertPresentations(inserts, attachments: store.attachments,
                                      actions: NoteInsertActions(onScanFinished: addScan, onDrawingFinished: finishDrawing, onRename: renameAttachment,
                                                                 onTableFinished: finishTable, onEditTableAsText: { beginEditing(atLine: $0) }))
-            .checkboxTask($checkboxTask, model: environment.taskList, onCreated: markCheckboxAsTask)
+            .checkboxTask($checkboxTask, model: environment.taskList, isCurrent: isCurrentCheckboxTask, onCreated: markCheckboxAsTask)
             .alert(failureText ?? "", isPresented: failureBinding) { Button("OK", role: .cancel) {} }
             .alert(notice ?? "", isPresented: noticeBinding) { Button("OK", role: .cancel) {} }
             .sheet(isPresented: $isAddingToShopping) {

@@ -3837,6 +3837,16 @@
         }
       }
     },
+    "%lld im Entwurf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld left in draft"
+          }
+        }
+      }
+    },
     "%lld kcal": {
       "localizations": {
         "en": {
@@ -11672,6 +11682,16 @@
         }
       }
     },
+    "Betrag korrigieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correct amount"
+          }
+        }
+      }
+    },
     "Betroffene Einträge (%lld)": {
       "localizations": {
         "en": {
@@ -17205,6 +17225,16 @@
         }
       }
     },
+    "Diesen Stand gibt es nicht mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This balance no longer exists."
+          }
+        }
+      }
+    },
     "Diesen Stand zurückholen": {
       "localizations": {
         "en": {
@@ -19309,6 +19339,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove the extra characters at the end."
+          }
+        }
+      }
+    },
+    "Entferne mögliche Zugangsdaten aus dem Aufgabentitel.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove any possible credentials from the task title."
           }
         }
       }
@@ -22335,6 +22375,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move due date"
+          }
+        }
+      }
+    },
+    "Fälligkeit verschieben · %lld Aufgaben": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Fälligkeit verschieben · %lld Aufgabe"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Fälligkeit verschieben · %lld Aufgaben"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Move due date · %lld task"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Move due date · %lld tasks"
+                }
+              }
+            }
           }
         }
       }
@@ -28963,6 +29043,16 @@
         }
       }
     },
+    "Keine Karten gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cards found."
+          }
+        }
+      }
+    },
     "Keine Karten in „%@“": {
       "localizations": {
         "en": {
@@ -29079,6 +29169,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No projects in this source."
+          }
+        }
+      }
+    },
+    "Keine Quellen gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sources found."
           }
         }
       }
@@ -29893,6 +29993,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contacts, Get in touch, Lamp, Rhythm, Circles, Visit, Meeting, Call"
+          }
+        }
+      }
+    },
+    "Kontakteintrag bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit contact entry"
           }
         }
       }
@@ -35594,6 +35704,16 @@
         }
       }
     },
+    "Notiztitel suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search note titles"
+          }
+        }
+      }
+    },
     "Notiztitel und Ordner": {
       "localizations": {
         "en": {
@@ -35797,6 +35917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only the planned day changes."
+          }
+        }
+      }
+    },
+    "Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the text of this line will be used as the task title. You can edit it before saving."
           }
         }
       }
@@ -38568,6 +38698,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sources"
+          }
+        }
+      }
+    },
+    "Quellen suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search sources"
           }
         }
       }
@@ -44396,6 +44536,16 @@
         }
       }
     },
+    "Titel oder Issue-Nummer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title or issue number"
+          }
+        }
+      }
+    },
     "Titel → %@": {
       "localizations": {
         "en": {
@@ -49146,6 +49296,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For “Waiting for”, choose someone from Friends or Contacts. Links stay on this device."
+          }
+        }
+      }
+    },
+    "Wähle heute oder ein früheres Datum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose today or an earlier date."
           }
         }
       }
@@ -55504,6 +55664,16 @@
     },
     "•": {
       "shouldTranslate": false
+    },
+    "→ Aufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "→ Task"
+          }
+        }
+      }
     },
     "↻ %@ reserviert": {
       "localizations": {

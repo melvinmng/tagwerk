@@ -5394,5 +5394,22 @@
   "Trinkziel übertroffen": "Water goal exceeded",
   "Beginn und Ende sind gleich. Wähle unterschiedliche Uhrzeiten, damit die Ruhezeit gilt.": "Quiet hours are inactive because the start and end times match. Choose different times.",
   "Kündbar bis %@": "Can cancel by %@",
-  "Kündigungsfristen in den nächsten 30 Tagen": "Cancellation deadlines in the next 30 days"
+  "Kündigungsfristen in den nächsten 30 Tagen": "Cancellation deadlines in the next 30 days",
+  "Fälligkeit verschieben · %lld Aufgaben": {
+    "one": "Move due date · %lld task",
+    "other": "Move due date · %lld tasks"
+  },
+  "%lld im Entwurf": "%lld left in draft",
+  "Notiztitel suchen": "Search note titles",
+  "Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.": "Only the text of this line will be used as the task title. You can edit it before saving.",
+  "Entferne mögliche Zugangsdaten aus dem Aufgabentitel.": "Remove any possible credentials from the task title.",
+  "→ Aufgabe": "→ Task",
+  "Keine Karten gefunden.": "No cards found.",
+  "Titel oder Issue-Nummer": "Title or issue number",
+  "Kontakteintrag bearbeiten": "Edit contact entry",
+  "Wähle heute oder ein früheres Datum.": "Choose today or an earlier date.",
+  "Betrag korrigieren": "Correct amount",
+  "Diesen Stand gibt es nicht mehr.": "This balance no longer exists.",
+  "Keine Quellen gefunden.": "No sources found.",
+  "Quellen suchen": "Search sources"
 }

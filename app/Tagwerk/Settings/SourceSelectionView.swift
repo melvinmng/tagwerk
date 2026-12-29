@@ -17,32 +17,46 @@ struct SourceSelectionView: View {
     var onReload: (() -> Void)?
 
     @State private var onlyActive = false
+    @State private var query = ""
 
     var body: some View {
-        let available = items.filter { lockedIDs[$0.id] == nil }
-        let active = available.filter { current.contains($0.id) }
-        let fixed = items.filter { lockedIDs[$0.id] != nil }
-        List {
-            if !available.isEmpty {
+        if source != .projects && !items.isEmpty {
+            sourceList
+                .adaptiveListSearch(text: $query, prompt: Text("Quellen suchen"))
+                .autocorrectionDisabled()
+        } else {
+            sourceList
+        }
+    }
+
+    private var sourceList: some View {
+        let selected = current
+        let rows = SourceSelectionRows(items: items, selectedIDs: selected, lockedIDs: Set(lockedIDs.keys),
+                                       onlyActive: onlyActive, query: source == .projects ? "" : query)
+        return List {
+            if rows.availableCount > 0 {
                 Section {
-                    Text("\(active.count) von \(available.count) aktiv").font(.headline)
+                    Text("\(rows.activeCount) von \(rows.availableCount) aktiv").font(.headline)
                     AdaptiveSegments(title: "Anzeige", selection: $onlyActive, options: [false, true]) {
                         $0 ? Text("Aktiv") : Text("Alle")
                     }
-                    if onlyActive && active.isEmpty {
+                    if onlyActive && rows.activeCount == 0 && !rows.isSearching {
                         Button("Alle anzeigen") { onlyActive = false }
                     }
                 }
             }
-            ForEach(onlyActive ? active : available) { item in
+            if rows.isSearching && rows.selectable.isEmpty && rows.fixed.isEmpty {
+                Text("Keine Quellen gefunden.").foregroundStyle(.secondaryText)
+            }
+            ForEach(rows.selectable) { item in
                 FormSelectionRow(title: Text(item.title), color: Color(hex: item.colorHex) ?? .accentColor,
-                                 isSelected: current.contains(item.id)) {
+                                 isSelected: selected.contains(item.id)) {
                     toggle(item.id)
                 }
             }
-            if !fixed.isEmpty {
+            if !rows.fixed.isEmpty {
                 Section {
-                    ForEach(fixed) { item in
+                    ForEach(rows.fixed) { item in
                         if let note = lockedIDs[item.id] {
                             HStack(spacing: 10) {
                                 Image(systemName: "lock.fill")
@@ -120,6 +134,27 @@ struct SourceSelectionView: View {
         var updated = current
         if updated.contains(id) { updated.remove(id) } else { updated.insert(id) }
         selection = updated.sorted()
+    }
+}
+
+struct SourceSelectionRows {
+    let activeCount: Int
+    let availableCount: Int
+    let selectable: [ListInfo]
+    let fixed: [ListInfo]
+    let isSearching: Bool
+
+    init(items: [ListInfo], selectedIDs: Set<String>, lockedIDs: Set<String>, onlyActive: Bool, query: String) {
+        let available = items.filter { !lockedIDs.contains($0.id) }
+        let active = available.filter { selectedIDs.contains($0.id) }
+        availableCount = available.count
+        activeCount = active.count
+
+        let name = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        isSearching = !name.isEmpty
+        let matchesName: (ListInfo) -> Bool = { name.isEmpty || $0.title.localizedStandardContains(name) }
+        selectable = (onlyActive ? active : available).filter(matchesName)
+        fixed = items.filter { lockedIDs.contains($0.id) && matchesName($0) }
     }
 }
 

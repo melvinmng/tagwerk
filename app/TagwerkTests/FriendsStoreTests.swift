@@ -98,14 +98,21 @@ struct FriendsStoreTests {
 
     @Test func updateContact_changesFieldsAndRefusesFutureAndDuplicates() throws {
         let friend = try addJonas()
-        let first = try #require(store.logContact(friendID: friend.id, day: ago(5), kind: .met))
+        let first = try #require(store.logContact(friendID: friend.id, day: ago(5), kind: .met, source: .evening, eventKey: "event"))
         let second = try #require(store.logContact(friendID: friend.id, day: ago(2), kind: .wrote))
-        #expect(store.updateContact(first.id, day: ago(4), kind: .called, note: " Telefon "))
-        #expect(first.dayKey == "2026-11-14" && first.kind == .called && first.note == "Telefon")
-        #expect(!store.updateContact(first.id, day: today.adding(days: 1, calendar: calendar), kind: .called, note: ""))
+        let id = first.id
+        let createdAt = first.createdAt
+        #expect(store.updateContact(id, day: ago(4), kind: .called, note: ""))
+        #expect(store.updateContact(id, day: ago(4), kind: .called, note: " Telefon "))
+        #expect(!store.updateContact(id, day: today.adding(days: 1, calendar: calendar), kind: .called, note: ""))
         #expect(!store.updateContact(second.id, day: ago(4), kind: .called, note: ""))
         #expect(store.updateContact(second.id, day: ago(4), kind: .wrote, note: ""))
         #expect(!store.updateContact(UUID(), day: today, kind: .met, note: ""))
+        let history = store.contacts(of: friend.id)
+        #expect(Set(history.map(\.id)) == [id, second.id])
+        let edited = try #require(history.first { $0.id == id })
+        #expect(edited.dayKey == "2026-11-14" && edited.kind == .called && edited.note == "Telefon")
+        #expect(edited.source == .evening && edited.eventKey == "event" && edited.createdAt == createdAt)
     }
 
     @Test func deleteContact_removesOnlyThatEntry() throws {

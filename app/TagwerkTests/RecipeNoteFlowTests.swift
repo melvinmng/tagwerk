@@ -135,6 +135,50 @@ struct RecipeSourceTests {
         #expect(!RecipeNoteSource.isOffered(empty, store: store))
     }
 
+    @Test func titleSearch_matchesDisplayedTitlesInEachSource_andKeepsNewestFirst() throws {
+        let recipes = try #require(store.folder(role: .recipes))
+        let older = try #require(store.create(text: "# Ofen-Kürbis", folderID: recipes.id))
+        advance()
+        _ = try #require(store.create(text: "# Nudeln\n\n## Zutaten\n- Kürbis", folderID: recipes.id))
+        advance()
+        let newer = try #require(store.create(text: "# **Kürbis** mit Reis", folderID: recipes.id))
+        let outside = try #require(store.create(text: "Ideen mit Kürbis"))
+        _ = try #require(store.create(text: "Einkaufsidee\nKürbis mitnehmen"))
+
+        let recipeEntries = RecipeNoteSource.recipeNotes(in: store)
+        let otherEntries = RecipeNoteSource.otherNotes(in: store)
+        #expect(RecipeNoteSource.matching(recipeEntries, titleQuery: "  KURBIS\n").map(\.id) == [newer.id, older.id])
+        #expect(RecipeNoteSource.matching(otherEntries, titleQuery: "kurbis").map(\.id) == [outside.id])
+        #expect(RecipeNoteSource.matching(recipeEntries, titleQuery: "unbekannt").isEmpty)
+        #expect(RecipeNoteSource.matching(recipeEntries, titleQuery: "").map(\.id) == recipeEntries.map(\.id))
+        #expect(RecipeNoteSource.matching(otherEntries, titleQuery: " \n  ") == otherEntries)
+    }
+
+    @Test func titleSearch_searchesOnlyOfferedNotes() throws {
+        let recipes = try #require(store.folder(role: .recipes))
+        let recipe = try #require(store.create(text: "Suchwort Rezept", folderID: recipes.id))
+        let other = try #require(store.create(text: "Suchwort Notiz"))
+        let locked = try #require(store.create(text: "Suchwort Gesperrt", folderID: recipes.id))
+        store.setLocked([locked.id], true)
+        let trashed = try #require(store.create(text: "Suchwort Gelöscht"))
+        store.trash(trashed.id)
+        store.createBlank(folderID: recipes.id)
+        _ = try #require(store.create(text: "Suchwort Tagebuch", kind: .journal))
+        _ = try #require(store.create(text: "Suchwort Traum", kind: .dream))
+        _ = try #require(store.create(text: "Suchwort Bibel", kind: .bibleStudy, folderID: recipes.id))
+        _ = try #require(store.create(text: "Suchwort Abend", kind: .evening))
+        // A restored hierarchy can include children below system folders, which the UI cannot create.
+        let privateSubfolder = NoteFolderRecord(name: "Privat", parentID: store.ensureJournalFolder().id)
+        container.mainContext.insert(privateSubfolder)
+        try container.mainContext.save()
+        _ = try #require(store.create(text: "Suchwort Unterordner", folderID: privateSubfolder.id))
+
+        let recipesFound = RecipeNoteSource.matching(RecipeNoteSource.recipeNotes(in: store), titleQuery: "Suchwort")
+        let otherFound = RecipeNoteSource.matching(RecipeNoteSource.otherNotes(in: store), titleQuery: "Suchwort")
+        #expect(recipesFound.map(\.id) == [recipe.id])
+        #expect(otherFound.map(\.id) == [other.id])
+    }
+
     @Test func withoutARecipesFolder_nothingIsListed() throws {
         let fresh = try ModelContainerFactory.make(inMemory: true)
         let freshStore = NoteStore(context: fresh.mainContext, now: { testNow() })

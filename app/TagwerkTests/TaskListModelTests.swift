@@ -223,6 +223,60 @@ struct TaskListModelTests {
         #expect(model.items.isEmpty)
     }
 
+    @Test(arguments: [RescheduleOption.tomorrow, .date(DueDate(year: 2026, month: 11, day: 23))])
+    func bulkReschedule_changesOnlyEligibleSelectedTasks(option: RescheduleOption) async {
+        let localTask = makeTask("Fahrrad", source: .local)
+        let unselected = makeTask("Lesen", source: .local)
+        local.tasks = [localTask, unselected]
+        let cached = makeTask("Offline", source: .github)
+        let github = FakeTaskProvider(source: .github, tasks: [cached])
+        github.offlineSince = testNow()
+        let writableJira = makeTask("Termin bearbeiten", source: .jira)
+        var restrictedJira = makeTask("Termin gesperrt", source: .jira)
+        restrictedJira.editableFields.remove(.due)
+        let jira = FakeTaskProvider(source: .jira, tasks: [writableJira, restrictedJira])
+        let model = TaskListModel(providers: [local, github, jira], now: testNow, calendar: testCalendar())
+        await model.reload()
+
+        let missing = TaskID(source: .local, rawValue: "Removed")
+        let selection: Set<TaskID> = [localTask.id, cached.id, writableJira.id, restrictedJira.id, missing]
+        #expect(Set(model.dueRescheduleIDs(in: selection)) == [localTask.id, writableJira.id])
+        #expect(model.dueRescheduleIDs(in: [cached.id, restrictedJira.id, missing]).isEmpty)
+
+        await model.reschedule(Array(selection), option: option)
+
+        let expected = DueDate(year: 2026, month: 11, day: option == .tomorrow ? 19 : 23)
+        #expect(local.appliedEdits.map(\.id) == [localTask.id])
+        #expect(jira.appliedEdits.map(\.id) == [writableJira.id])
+        #expect(github.appliedEdits.isEmpty)
+        #expect(local.tasks.first { $0.id == localTask.id }?.due == expected)
+        #expect(jira.tasks.first { $0.id == writableJira.id }?.due == expected)
+        #expect(model.lastError == nil)
+    }
+
+    @Test func bulkReschedule_rechecksEligibilityBeforeWriting() async {
+        let githubTask = makeTask("Online beim Öffnen", source: .github)
+        let github = FakeTaskProvider(source: .github, tasks: [githubTask])
+        var jiraTask = makeTask("Bearbeitbar beim Öffnen", source: .jira)
+        let jira = FakeTaskProvider(source: .jira, tasks: [jiraTask])
+        let model = TaskListModel(providers: [github, jira], now: testNow, calendar: testCalendar())
+        await model.reload()
+
+        let selection: Set<TaskID> = [githubTask.id, jiraTask.id]
+        let previouslyEligible = model.dueRescheduleIDs(in: selection)
+        #expect(Set(previouslyEligible) == selection)
+        github.offlineSince = testNow()
+        jiraTask.editableFields.remove(.due)
+        jira.tasks = [jiraTask]
+        await model.reload()
+
+        #expect(model.dueRescheduleIDs(in: selection).isEmpty)
+        await model.reschedule(previouslyEligible, option: .date(DueDate(year: 2026, month: 11, day: 23)))
+        #expect(github.appliedEdits.isEmpty)
+        #expect(jira.appliedEdits.isEmpty)
+        #expect(model.lastError == nil)
+    }
+
     @Test func reload_mergesAllProviders() async {
         let model = makeModel()
         await model.reload()

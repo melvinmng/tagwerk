@@ -135,6 +135,43 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         (toggle.value as? String) == "1"
     }
 
+    func testBoardSearchFiltersTheActiveColumnAndClears() {
+        openBoard("Beispiel-Projekt")
+        let search = adaptiveListSearchField
+        let languageModel = card("Sprachmodell wechseln")
+        let widgets = card("Widget-Größen prüfen")
+        XCTAssertTrue(widgets.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("sprachmodell")
+        XCTAssertTrue(languageModel.waitForExistence(timeout: Self.timeout))
+        waitUntilGone(widgets)
+        XCTAssertTrue(count(of: ready).contains("2"))
+
+        replaceText(of: search, with: "319")
+        XCTAssertTrue(app.staticTexts["Keine Karten gefunden."].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(card("Strichcode-Scan").exists)
+
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        XCTAssertTrue(languageModel.waitForExistence(timeout: Self.timeout))
+        scrollTo(widgets)
+    }
+
+    func testBoardSearchOpensACompletedIssueByNumber() {
+        openBoard("Beispiel-Projekt")
+        choose(done)
+        let otherIssue = card("Wochenrückblick")
+        XCTAssertTrue(otherIssue.waitForExistence(timeout: Self.timeout))
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("#319")
+        waitUntilGone(otherIssue)
+
+        openEditor(of: "Strichcode-Scan")
+        XCTAssertTrue(isOn(completedSwitch))
+    }
+
     /// Flips "Erledigt" in the open editor, saves and waits until the editor is closed.
     private func toggleCompletedAndSave(file: StaticString = #filePath, line: UInt = #line) {
         let wasOn = isOn(completedSwitch)

@@ -13,19 +13,87 @@ struct ShoppingInputTests {
         #expect(!ShoppingInput.needsPreview(items: [], wasDictated: true))
     }
 
+    @Test func draft_keepsOnlyTheThreeUnsubmittedSourcesAndAllowsEditing() {
+        let first = (1...20).map { "Artikel\($0)" }
+        let submitted = ShoppingInput.Draft(first.joined(separator: ",") + "; zwei kg Mehl und 1 l Milch, three cans beans")
+        #expect(submitted.items.map(\.name) == first)
+        #expect(submitted.hasOverflow)
+        var draft = submitted
+        let remaining = draft.finish(submitted, report: .init(added: first))
+        #expect(remaining == 3)
+        #expect(draft.text == "zwei kg Mehl, 1 l Milch, three cans beans")
+        #expect(draft.items.map(\.quantity) == ["2 kg", "1 l", "3 cans"])
+        #expect(!draft.hasOverflow)
+        draft.edit("4 kg Mehl, 1 l Milch, three cans beans")
+        #expect(draft.items.first?.quantity == "4 kg")
+        let retry = draft
+        let left = draft.finish(retry, report: .init(added: ["Mehl", "Milch", "Beans"]))
+        #expect(left == 0 && draft.text.isEmpty && draft.items.isEmpty)
+    }
+
+    @Test func draft_mapsFailuresAfterChipRemovalAndKeepsOverflowLast() {
+        let rest = (6...20).map { "Artikel\($0)" }
+        let first = ["2 Milch", "zwei Milch", "3 Milch", "Eier", "Salz"] + rest
+        var draft = ShoppingInput.Draft(first.joined(separator: ", ") + ", 5 Milch, 2 kg Reis")
+        draft.removeChip(at: 0)
+        #expect(draft.items.count == 19)
+        #expect(draft.text.hasPrefix("zwei Milch, 3 Milch"))
+        let submitted = draft
+        let report = ShoppingModel.AddReport(added: rest, reopened: ["Eier"], alreadyOnList: ["Milch"],
+                                             failed: ["Milch", "Salz"], failedIndices: [0, 3], errorMessage: "Fehler")
+        let remaining = draft.finish(submitted, report: report)
+        #expect(remaining == 4)
+        #expect(draft.text == "zwei Milch, Salz, 5 Milch, 2 kg Reis")
+        #expect(draft.items.map(\.name) == ["Milch", "Salz", "Milch", "Reis"])
+    }
+
+    @Test func draft_removedChipStaysRemovedThroughEditingAndCompleteFailure() {
+        var draft = ShoppingInput.Draft("Reis, Reis, Milch")
+        draft.removeChip(at: 1)
+        draft.edit(draft.text + ", Zucker")
+        let submitted = draft
+        let report = ShoppingModel.AddReport(failed: ["Reis", "Milch", "Zucker"], failedIndices: [0, 1, 2])
+        let remaining = draft.finish(submitted, report: report)
+        #expect(remaining == 3 && draft.text == "Reis, Milch, Zucker")
+    }
+
+    @Test func draft_keepsThePreviewForOneDictatedFailureUntilSuccess() {
+        let submitted = ShoppingInput.Draft("ein Brot und zwei Eier", wasDictated: true)
+        var draft = submitted
+        let remaining = draft.finish(submitted, report: .init(added: ["Brot"], failed: ["Eier"], failedIndices: [1]))
+        #expect(remaining == 1 && draft.text == "zwei Eier" && draft.showsChips)
+        let retry = draft
+        let left = draft.finish(retry, report: .init(added: ["Eier"]))
+        #expect(left == 0 && !draft.wasDictated)
+        draft.edit("Butter")
+        #expect(!draft.showsChips)
+    }
+
+    @Test func draft_lateResultDoesNotReplaceNewOrRetypedText() {
+        let submitted = ShoppingInput.Draft("Reis, Milch", wasDictated: true)
+        var draft = submitted
+        draft.edit("Kaffee")
+        let remaining = draft.finish(submitted, report: .init(added: ["Reis"], failed: ["Milch"], failedIndices: [1]))
+        #expect(remaining == 0 && draft.text == "Kaffee")
+        draft.edit("")
+        draft.edit(submitted.text)
+        let left = draft.finish(submitted, report: .init(added: ["Reis", "Milch"]))
+        #expect(left == 0 && draft.text == "Reis, Milch" && !draft.wasDictated)
+    }
+
     @Test func feedback_texts() {
-        #expect(ShoppingInput.feedback(.init(added: ["Kaffee", "Reis", "Zwiebeln"]), droppedCount: 0) == "3 hinzugefügt")
-        #expect(ShoppingInput.feedback(.init(alreadyOnList: ["Eier"]), droppedCount: 0) == "Eier steht schon drauf")
-        #expect(ShoppingInput.feedback(.init(alreadyOnList: ["Eier", "Milch"]), droppedCount: 0) == "Eier, Milch stehen schon drauf")
-        #expect(ShoppingInput.feedback(.init(reopened: ["Kaffee"]), droppedCount: 0) == "Kaffee wieder geöffnet")
-        #expect(ShoppingInput.feedback(.init(added: ["Reis"], alreadyOnList: ["Eier"]), droppedCount: 3)
-                == "1 hinzugefügt · Eier steht schon drauf · Höchstens 20 Artikel auf einmal")
+        #expect(ShoppingInput.feedback(.init(added: ["Kaffee", "Reis", "Zwiebeln"]), remainingCount: 0) == "3 hinzugefügt")
+        #expect(ShoppingInput.feedback(.init(alreadyOnList: ["Eier"]), remainingCount: 0) == "Eier steht schon drauf")
+        #expect(ShoppingInput.feedback(.init(alreadyOnList: ["Eier", "Milch"]), remainingCount: 0) == "Eier, Milch stehen schon drauf")
+        #expect(ShoppingInput.feedback(.init(reopened: ["Kaffee"]), remainingCount: 0) == "Kaffee wieder geöffnet")
+        #expect(ShoppingInput.feedback(.init(added: ["Reis"], alreadyOnList: ["Eier"]), remainingCount: 3)
+                == "1 hinzugefügt · Eier steht schon drauf · 3 im Entwurf")
     }
 
     @Test func feedback_failureAppendsTheErrorText() {
-        let report = ShoppingModel.AddReport(added: ["Reis"], failed: ["Eier"], errorMessage: "Kein Zugriff auf diese Quelle.")
-        #expect(ShoppingInput.feedback(report, droppedCount: 0) == "1 hinzugefügt · Kein Zugriff auf diese Quelle.")
-        #expect(ShoppingInput.feedback(.init(), droppedCount: 0) == "")
+        let report = ShoppingModel.AddReport(added: ["Reis"], failed: ["Eier"], failedIndices: [1], errorMessage: "Kein Zugriff auf diese Quelle.")
+        #expect(ShoppingInput.feedback(report, remainingCount: 1) == "1 hinzugefügt · Kein Zugriff auf diese Quelle. · 1 im Entwurf")
+        #expect(ShoppingInput.feedback(.init(), remainingCount: 0) == "")
     }
 
     @Test func chipTitle_showsQuantityBeforeName() {
