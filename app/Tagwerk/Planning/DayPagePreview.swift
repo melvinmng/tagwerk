@@ -61,7 +61,7 @@ struct WeekPagePreview: View {
     private func weekRows(of plan: DayPlan) -> some View {
         let content = model.weekContent(for: plan)
         let marks = DayPageExtras(deadlineEventIDs: Set(content.timed.compactMap { $0.deadline?.eventID }))
-        VStack(alignment: .leading, spacing: 8) {
+        Group(subviews: Group {
             ForEach(content.allDay) { event in
                 TimelineLine(allDay: event, source: plan.copySources[event.id],
                              reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
@@ -76,6 +76,13 @@ struct WeekPagePreview: View {
             ForEach(plan.assigned) { task in Text(task.title).font(.subheadline).lineLimit(1) }
             ForEach(content.deadlines) { deadline in
                 Text(deadline.title).font(.subheadline).foregroundStyle(.redText).lineLimit(1)
+            }
+        }) { rows in
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(rows) { row in
+                    if row.id != rows.first?.id { Divider() }
+                    row
+                }
             }
         }
     }

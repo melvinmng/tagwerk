@@ -98,6 +98,9 @@ final class PlanUITests: UITestCase {
         // Today can lie further down in the list; the rows exist only while they are on screen.
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
         scrollTo(row)
+        XCTAssertTrue(row.label.contains("15:00"))
+        XCTAssertEqual(row.label.components(separatedBy: "16:00").count, 2)
+        try Self.exportLayout(app, screen: "Planen › Wochenzeiten")
         row.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
         let address = app.descendants(matching: .any).matching(NSPredicate(
