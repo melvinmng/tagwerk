@@ -440,13 +440,20 @@ struct JiraIsolationTests {
         #expect(model.items.map(\.title) == ["Build"] && model.sourceStates[.github] == .loaded)
     }
 
-    @Test func anExpiredJiraSessionLeavesTheGitHubConnectionAndRowsAlone() async throws {
+    @Test(arguments: [true, false])
+    func anExpiredJiraSessionLeavesTheGitHubConnectionAndRowsAlone(refreshDirectory: Bool) async throws {
         let jira = DemoJira.provider(transport: network)
         let model = TaskListModel(providers: [github, jira], now: testNow)
         var lost: [TaskSource] = []
         model.onSignedOut = { lost.append($0) }
         await model.reload()
-        try await network.respond("/project/search", status: 401)
+        // A warm directory skips project discovery. In both paths the first live request must detect expiry.
+        if refreshDirectory {
+            jira.invalidateDirectory()
+            try await network.respond("/project/search", status: 401)
+        } else {
+            try await network.respond("/search/jql", method: "POST", status: 401)
+        }
         try await network.respond("/refresh", method: "POST", status: 401)
         await model.reload(only: [.jira])
         #expect(lost == [.jira])
