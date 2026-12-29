@@ -24190,6 +24190,16 @@
         }
       }
     },
+    "Gesamte Gruppe: Ø %@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entire group: average of %@ per month"
+          }
+        }
+      }
+    },
     "Gesamte Liste leeren? %lld Artikel werden gelöscht.": {
       "localizations": {
         "en": {
@@ -34448,6 +34458,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Home · %@"
+          }
+        }
+      }
+    },
+    "Nach Namen suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search by name"
           }
         }
       }
