@@ -14739,6 +14739,26 @@
         }
       }
     },
+    "Der geteilte Inhalt bleibt im Eingang.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shared item will stay in the inbox."
+          }
+        }
+      }
+    },
+    "Der geteilte Inhalt wird ebenfalls aus dem Eingang entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shared item will also be removed from the inbox."
+          }
+        }
+      }
+    },
     "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.": {
       "localizations": {
         "en": {
@@ -46999,6 +47019,16 @@
         }
       }
     },
+    "Weiterbearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep editing"
+          }
+        }
+      }
+    },
     "Weitere": {
       "localizations": {
         "en": {
@@ -53596,6 +53626,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save changes"
+          }
+        }
+      }
+    },
+    "Änderungen verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes?"
           }
         }
       }
