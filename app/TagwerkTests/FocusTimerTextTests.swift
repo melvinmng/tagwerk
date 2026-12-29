@@ -86,6 +86,19 @@ struct FocusTimerTextTests {
         #expect(Localized.string("Freier Fokus", in: .english, bundle: .main) == "Free focus")
     }
 
+    @Test func sessionDetail_distinguishesTheTwoOccurrencesOfTheRepeatedHour() throws {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let start = try #require(utc.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 0, minute: 50)))
+        let end = start.addingTimeInterval(20 * 60)
+        let session = FocusBrick(session: (start, end, "", .completed(.two), 1200))
+        let details = FocusTimerText.sessionDetail(session, calendar: berlin, locale: Locale(identifier: "en_GB"))
+        #expect(details.contains("02:50") && details.contains("02:10"))
+        #expect(details.contains(#/\+0?2/#) && details.contains(#/\+0?1/#))
+    }
+
     @Test func endsAt_inBothLanguages() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

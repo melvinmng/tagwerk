@@ -117,9 +117,14 @@ enum FocusTimerText {
         var parts: [String] = []
         if let end = brick.endedAt {
             let overnight = brick.start.map { !calendar.isDate($0, inSameDayAs: end) } ?? false
-            let format = Date.FormatStyle(date: overnight ? .abbreviated : .omitted, time: .shortened, locale: locale,
-                                          calendar: calendar, timeZone: calendar.timeZone)
+            let zone = calendar.timeZone
+            var format = Date.FormatStyle(date: overnight ? .abbreviated : .omitted, time: .shortened, locale: locale,
+                                          calendar: calendar, timeZone: zone)
             if let start = brick.start {
+                // In the repeated hour the local end time can precede the local start time.
+                if zone.secondsFromGMT(for: start) != zone.secondsFromGMT(for: end) {
+                    format = format.timeZone(.localizedGMT(.short))
+                }
                 parts.append("\(start.formatted(format))–\(end.formatted(format))")
             } else {
                 parts.append(String(localized: "bis \(end.formatted(format))"))

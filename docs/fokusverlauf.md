@@ -7,6 +7,7 @@ Jede Sitzung zeigt den gespeicherten Titel, Beginn und Ende sowie die tatsächli
 ## Zuordnung und Berechnung
 
 - Das Sitzungsende bestimmt den Kalendertag und die Woche. Bei einer Sitzung über Mitternacht stehen beide Daten in der Zeitangabe. Die gesamte Fokuszeit zählt zum Endtag.
+- Wechselt während einer Sitzung die Uhrzeit zwischen Sommer- und Winterzeit, erscheinen beide Uhrzeiten mit ihrem jeweiligen UTC-Versatz.
 - Die Liste beginnt mit der zuerst beendeten Sitzung. Bei gleichem Ende bleibt die Reihenfolge der eingelesenen Sitzungen erhalten.
 - Die Tagesbilanz summiert die Fokussekunden aller Bausteine und zeigt die vollen Minuten. Zweimal 1 Minute und 40 Sekunden ergeben 200 Sekunden und damit 3 volle Minuten. Für die Wochenbilanz werden wie bisher alle Sekunden der Woche addiert. Dadurch können Restsekunden verschiedener Tage zusammen eine weitere Minute ergeben.
 - Sitzungen unter einer Minute und verworfene Sitzungen ergeben keinen Baustein. Die Stufen beginnen weiterhin bei 1, 10, 25, 50 und 90 Fokusminuten. „Erledigt“ zählt auch vor Ablauf des Timers als abgeschlossen.
