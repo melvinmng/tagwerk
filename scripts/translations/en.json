@@ -5475,5 +5475,7 @@
   "%@ gegenüber dem vorigen Stand": "%@ since the previous balance",
   "%@ mehr als zuvor": "Up by %@ since the previous balance",
   "%@ weniger als zuvor": "Down by %@ since the previous balance",
-  "Titel oder Zutat suchen": "Search by title or ingredient"
+  "Titel oder Zutat suchen": "Search by title or ingredient",
+  "Nach Namen suchen": "Search by name",
+  "Gesamte Gruppe: Ø %@ je Monat": "Entire group: average of %@ per month"
 }

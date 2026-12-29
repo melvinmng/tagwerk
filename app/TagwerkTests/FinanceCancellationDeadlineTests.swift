@@ -42,6 +42,46 @@ struct FinanceCancellationDeadlineTests {
         #expect(FinanceRecurringPage.CancellationDeadline.upcoming(for: invalid, today: today).isEmpty)
     }
 
+    @Test func nameSearchFiltersRowsAndDeadlinesWhileKeepingGroupTotals() {
+        let today = FinanceDay(year: 2026, month: 12, day: 15)
+        let paused = recurring("Studio Nord", cancelBy: "2026-12-29")
+        paused.isPaused = true
+        let other = recurring("Rent", cancelBy: "2026-12-16")
+        other.note = "Studio"
+        let active = recurring("Fitnessstudio", cancelBy: "2026-12-21")
+        let groups = [
+            FinanceRecurringGroup(direction: .expense, records: [paused, other, active], monthlyTotal: Money(cents: 1_000)),
+            FinanceRecurringGroup(direction: .saving, records: [], monthlyTotal: .zero),
+        ]
+
+        let results = FinanceRecurringPage.SearchResults(groups: groups, query: "  sTUDio\n", today: today)
+
+        #expect(results.groups.map(\.id) == [.expense])
+        #expect(results.groups.flatMap(\.records).map(\.id) == [paused.id, active.id])
+        #expect(results.groups.first?.source.monthlyTotal.cents == 1_000)
+        #expect(results.deadlines.map(\.recordID) == [active.id, paused.id])
+    }
+
+    @Test func clearingUnmatchedSearchRestoresEmptyGroupsAndDeadlines() {
+        let today = FinanceDay(year: 2026, month: 12, day: 15)
+        let rent = recurring("Rent", cancelBy: "2026-12-20")
+        let groups = [
+            FinanceRecurringGroup(direction: .income, records: [], monthlyTotal: .zero),
+            FinanceRecurringGroup(direction: .expense, records: [rent], monthlyTotal: Money(cents: 500)),
+            FinanceRecurringGroup(direction: .saving, records: [], monthlyTotal: .zero),
+        ]
+        let missing = FinanceRecurringPage.SearchResults(groups: groups, query: "insurance", today: today)
+        #expect(missing.groups.isEmpty)
+        #expect(missing.deadlines.isEmpty)
+
+        for query in ["", " \n "] {
+            let restored = FinanceRecurringPage.SearchResults(groups: groups, query: query, today: today)
+            #expect(restored.groups.map(\.id) == [.income, .expense, .saving])
+            #expect(restored.groups.flatMap(\.records).map(\.id) == [rent.id])
+            #expect(restored.deadlines.map(\.recordID) == [rent.id])
+        }
+    }
+
     private func recurring(_ title: String, cancelBy: String?) -> FinanceRecurringRecord {
         let record = FinanceRecurringRecord(title: title, direction: .expense, amountCents: 500, createdAt: testNow())
         record.cancelByDayKey = cancelBy
