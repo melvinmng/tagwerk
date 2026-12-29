@@ -2043,6 +2043,8 @@
   "Gesendet werden nur Betreff, Absendername und Text, nur auf dein Tippen.": "Only the subject, the sender’s name and the text are sent, and only when you tap.",
   "Geteilt": "Shared",
   "Geteilt (%lld)": "Shared (%lld)",
+  "Geteilte Inhalte durchsuchen": "Search shared items",
+  "Keine passenden geteilten Inhalte": "No matching shared items",
   "Keine Verbindung. Die Zusammenfassung braucht Internet.": "No connection. The summary needs the internet.",
   "Mail aus Zwischenablage": "Mail from clipboard",
   "Mail zu Aufgabe": "Mail to task",
