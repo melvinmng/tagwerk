@@ -10,6 +10,7 @@ struct FriendAddSheet: View {
     @State private var givenName = ""
     @State private var familyName = ""
     @State private var circle: FriendCircle = .friends
+    @State private var nameIndex = FriendNameIndex()
     @FocusState private var givenNameIsFocused: Bool
 
     private var hasName: Bool {
@@ -30,6 +31,13 @@ struct FriendAddSheet: View {
                         TextField("", text: $familyName)
                             .textContentType(.familyName)
                             .accessibilityIdentifier(AccessibilityID.Friends.addFamilyName)
+                    }
+                    let matches = nameIndex.circles(givenName: givenName, familyName: familyName)
+                    if !matches.isEmpty {
+                        let circles = matches.map(FriendText.circleName).formatted(.list(type: .and))
+                        WrappingTextLabel(
+                            text: String(localized: "Diesen Namen gibt es schon in \(circles). Du kannst eine weitere Person mit diesem Namen anlegen."),
+                            style: .subheadline, identifier: AccessibilityID.Friends.addNameWarning)
                     }
                 }
                 Section {
@@ -74,6 +82,9 @@ struct FriendAddSheet: View {
                         .disabled(!hasName)
                         .accessibilityIdentifier(AccessibilityID.Friends.addSave)
                 }
+            }
+            .onChange(of: environment.friendsStore.revision, initial: true) {
+                nameIndex = FriendNameIndex(environment.friendsStore.friends().map { ($0.displayName, $0.circle) })
             }
             .onAppear { givenNameIsFocused = true }
         }
