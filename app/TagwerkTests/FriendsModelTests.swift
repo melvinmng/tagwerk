@@ -196,6 +196,35 @@ struct FriendsModelTests {
         #expect(kinds.count == 2 && kinds.contains(.called) && kinds.contains(.met))
     }
 
+    @Test func undoSeenTodayRestoresTheOriginalSnoozeAndLampAfterMidnight() throws {
+        let friend = try add("Jonas", metDaysAgo: 21)
+        model.postpone(friend.id)
+        let history = model.history(of: friend.id)
+        #expect(model.markSeenToday(friend.id) == .logged)
+        #expect(friend.snoozedUntilKey == nil)
+        #expect(model.sections.fine.first?.status.isSnoozed == false)
+
+        box.now = ago(-1).startDate(in: calendar)
+        try #require(box.notices.last).action()
+        #expect(friend.snoozedUntilKey == "2026-11-25")
+        #expect(model.history(of: friend.id) == history)
+        let status = try #require(model.sections.fine.first?.status)
+        #expect(status.isSnoozed && status.daysLeft == 6)
+    }
+
+    @Test func undoSeenTodayKeepsAnEditedMeetingAndLeavesTheSnoozeCleared() throws {
+        let friend = try add("Jonas", metDaysAgo: 21)
+        model.postpone(friend.id)
+        #expect(model.markSeenToday(friend.id) == .logged)
+        let id = try #require(model.history(of: friend.id).first).id
+        #expect(store.updateContact(id, day: today, kind: .met, note: "Workshop"))
+        let revision = store.revision
+        try #require(box.notices.last).action()
+        #expect(store.revision == revision)
+        #expect(model.history(of: friend.id).first?.note == "Workshop")
+        #expect(friend.snoozedUntilKey == nil)
+    }
+
     // MARK: Contact sheet
 
     @Test func save_writesTheEntryAndOffersUndo() throws {
@@ -210,6 +239,26 @@ struct FriendsModelTests {
         #expect(notice.title == "David" && notice.showsAction)
         notice.action()
         #expect(store.contacts(of: david.id).count == 1 && model.sections.now.map(\.id) == [david.id])
+    }
+
+    @Test func undoDraftRestoresOnlyTheSnoozeAndKeepsUnrelatedChanges() throws {
+        let friend = try add("David", metDaysAgo: 21)
+        let other = try add("Lea")
+        store.snooze(friend.id, until: ago(-3))
+        let draft = FriendContactDraft(kind: .called, day: ago(2), note: " Workshop ")
+        #expect(model.save(draft, for: friend.id))
+        #expect(friend.snoozedUntilKey == nil)
+        store.setPaused(friend.id, true)
+        store.setNote(friend.id, "Birthday")
+        store.logContact(friendID: other.id, day: today, kind: .wrote)
+        let revision = store.revision
+
+        try #require(box.notices.last).action()
+        #expect(store.revision == revision + 1)
+        #expect(friend.snoozedUntilKey == "2026-11-21")
+        #expect(friend.isPaused && friend.note == "Birthday")
+        #expect(model.history(of: friend.id).map(\.day) == [ago(21)])
+        #expect(model.history(of: other.id).map(\.kind) == [.wrote])
     }
 
     @Test func save_refusesADuplicateAndAFutureDay() throws {
