@@ -5286,5 +5286,6 @@
   "Markierte Bereiche enthalten in der Sicherung weniger Einträge.": "The backup contains fewer entries in the marked areas.",
   "Weniger Einträge in der Sicherung. Auf dem iPhone %lld, in der Sicherung %lld": "Fewer entries in the backup. %lld on this iPhone, %lld in the backup",
   "Deadline suchen": "Search deadlines",
-  "Keine Deadline nach diesem Termin": "No deadline after this event"
+  "Keine Deadline nach diesem Termin": "No deadline after this event",
+  "Geplante Variante": "Planned option"
 }

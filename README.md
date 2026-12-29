@@ -217,9 +217,13 @@ Wähle für vier oder sechs Wochen einen oder zwei Wochentage, an denen beide Va
 
 Beim **Vorlesungspuffer** hält „Tag planen“ nach deiner einmaligen Bestätigung an A-Tagen 30 Minuten ab der eingestellten Uhrzeit intern frei. Der übliche Terminabstand zählt mit. Tagwerk legt dafür keinen Termin an und verschiebt keine bestehenden Einträge. „Heute freigeben“ hebt die Freihaltung für diesen Tag auf. Die Zuordnung zu A bleibt bestehen. An B-Tagen gilt die normale Planung. Eine spontane Pause ist immer möglich. Die übrigen Vorlagen geben Hinweise und starten keinen Timer.
 
-Im **Tagesabschluss** kannst du eine Bewertung, den tatsächlichen Ablauf und eine Besonderheit eintragen. Du kannst einen Tag auch auslassen oder einen ausgefallenen Anlass kennzeichnen. Im Wochenrückblick siehst du die Werte über den gesamten Versuch und kannst sie korrigieren. Nur vollständige Paare zählen. „Ohne Besonderheiten“ blendet Paare mit mindestens einem markierten Tag für den Vergleich aus. Kleine Fallzahlen, Erwartungen und fehlende Antworten begrenzen die Aussagekraft. Die Beobachtung belegt keine Ursache.
+Im **Tagesabschluss** siehst du die für den Tag geplante Variante und kannst eine Bewertung, den tatsächlichen Ablauf und eine Besonderheit eintragen. Bearbeitbare vergangene Versuchstage bleiben im Tagesabschluss auch nach dem regulären Ende oder einem Abbruch erreichbar. Du kannst einen Tag auch auslassen oder einen ausgefallenen Anlass kennzeichnen. Im Wochenrückblick siehst du die Werte über den gesamten Versuch und kannst sie korrigieren. Nur vollständige Paare zählen. „Ohne Besonderheiten“ blendet Paare mit mindestens einem markierten Tag für den Vergleich aus. Kleine Fallzahlen, Erwartungen und fehlende Antworten begrenzen die Aussagekraft. Die Beobachtung belegt keine Ursache.
 
 Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
+
+## Finanzen
+
+Unter **Finanzen → Rechner** aktualisiert **Änderungen sichern** eine geöffnete gespeicherte Rechnung direkt, während **Als Kopie sichern** eine neue gespeicherte Fassung anlegt.
 
 ## Aus anderen Apps teilen
 
@@ -227,6 +231,10 @@ Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleibe
 - **Eingang:** höchstens 20 offene Einträge, Dateien bis 25 MB, Einträge nach 14 Tagen verworfen. Ein weggewischtes Blatt kommt höchstens dreimal wieder, danach steht der Eintrag unter „Geteilt (n)“ in „Aufgaben“.
 - **Datensicherung:** Der Eingang ist ein Zwischenspeicher, von der Sicherung ausgenommen und nicht durchsuchbar.
 - **Mail zu Aufgabe:** Aus einer geteilten Mail (oder Text aus der Zwischenablage über das Menü am „+“ in „Aufgaben“) wird eine Aufgabe mit dem Betreff als Titel und, wenn die Mail eine Nachrichten-ID hat, einem Link zurück zur Mail. Auf Wunsch schlägt ChatGPT Titel, Zusammenfassung und Fälligkeit vor, nur nach Zustimmung unter Einstellungen › KI und nur auf dein Tippen auf „Mit ChatGPT zusammenfassen“. Gesendet werden Betreff, Absendername und Text (höchstens 12 000 Zeichen), nie Anhänge, Adressen, Empfänger oder die Nachrichten-ID.
+
+## Sprechmodus
+
+Im Sprechmodus zeigt die Bedienleiste die aktive Erkennungssprache (Deutsch oder Englisch; bei größerer Schrift kurz als **DE** oder **EN**). Ein Tippen wechselt die Sprache direkt im laufenden Betrieb und merkt sich die Auswahl für den Chat. Läuft gerade die Spracherkennung oder der Versand-Countdown, bleibt der bis dahin erkannte Text erhalten und die Aufnahme startet nahtlos in der gewählten Sprache neu; in Pause, Sprachausgabe, Signalton oder während des Sendens gilt die neue Sprache ab dem nächsten Zuhören. Während des abschließenden Sendens und der Bestätigungsfrist für Aktionskarten ist der Sprachwechsel ausgeblendet.
 
 ## Tagwerk verbessern
 

@@ -43,6 +43,8 @@ final class VoiceModeController {
     @ObservationIgnored var onMoveToDraft: (String) -> Void = { _ in }
     /// The voice mode ended; the sheet shows the normal chat again.
     @ObservationIgnored var onEnded: () -> Void = {}
+    /// Called after `switchLanguage()` changed the language, with the new language.
+    @ObservationIgnored var onLanguageSwitched: ((VoiceLanguage) -> Void)?
 
     @ObservationIgnored private let assistant: VoiceModeAssistant
     @ObservationIgnored private let session: RecognitionSession
@@ -118,6 +120,11 @@ final class VoiceModeController {
     func interrupt() { apply(machine.userInterrupt(now: now())) }
     func typeInstead() { apply(machine.typeInstead()) }
     func cancelConfirmation() { apply(machine.cancelConfirmation(now: now())) }
+    func switchLanguage() {
+        let previous = machine.language
+        apply(machine.switchLanguage(now: now()))
+        if machine.language != previous { onLanguageSwitched?(machine.language) }
+    }
     func end() { apply(machine.end()) }
 
     func tick() {
@@ -139,7 +146,7 @@ final class VoiceModeController {
             level = value
         case .finished:
             level = 0
-            apply(machine.recognizerFinished(text: machine.text, now: now()))
+            apply(machine.recognizerFinished(text: machine.recognizedText, now: now()))
         case .failed:
             level = 0
             apply(machine.recognizerFailed())

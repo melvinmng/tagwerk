@@ -24,6 +24,17 @@ class FinanceCalculatorUITestCase: FinanceUITestCase {
         }
     }
 
+    func replaceValue(_ value: String, field key: String) {
+        let field = app.textFields["financeCalculator.field.\(key)"]
+        scrollTo(field, maxSwipes: 16)
+        replaceText(of: field, with: value)
+        // The next drag must start in the form, not on the number pad.
+        if app.keyboards.firstMatch.exists {
+            tapButton("Tastatur ausblenden")
+            waitUntilGone(app.keyboards.firstMatch)
+        }
+    }
+
     func amount(_ key: String, beginsWith prefix: String) {
         let row = app.staticTexts["financeCalculator.result.\(key)"]
         scrollTo(row, maxSwipes: 20)
@@ -143,6 +154,73 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         scrollTo(saved, maxSwipes: 16)
         saved.tap()
         amount("netPresentValue", beginsWith: "889,69")
+    }
+
+    func testUpdatingAndCopyingASavedCalculation() {
+        openFinance()
+        let entry = app.buttons["finance.calculators"]
+        scrollTo(entry, maxSwipes: 16)
+        entry.tap()
+
+        let initial = app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch
+        scrollTo(initial, maxSwipes: 16)
+        initial.tap()
+
+        let years = app.textFields["financeCalculator.field.years"]
+        XCTAssertTrue(years.waitForExistence(timeout: Self.timeout), "The years field is missing")
+        eventually("The saved calculation did not load its inputs") { years.value as? String == "20" }
+        replaceValue("10", field: "years")
+
+        app.buttons["financeCalculator.save"].tap()
+        let alert = app.alerts["Rechnung sichern"]
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "The save dialog is missing")
+        let titleField = alert.textFields.firstMatch
+        XCTAssertTrue(titleField.waitForExistence(timeout: Self.timeout), "The title field is missing")
+        XCTAssertEqual(titleField.value as? String, "ETF 200 €")
+        replaceText(of: titleField, with: "ETF 10 Jahre")
+        let updateButton = alert.buttons["Änderungen sichern"].firstMatch
+        XCTAssertTrue(updateButton.waitForExistence(timeout: Self.timeout), "The update action is missing")
+        updateButton.tap()
+        waitUntilGone(alert)
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Rechner"].waitForExistence(timeout: Self.timeout), "The calculators list did not reappear")
+
+        let updatedRows = app.buttons.containing(.staticText, identifier: "ETF 10 Jahre")
+        scrollTo(updatedRows.firstMatch, maxSwipes: 16)
+        XCTAssertEqual(updatedRows.count, 1)
+        XCTAssertFalse(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch.exists)
+
+        updatedRows.firstMatch.tap()
+        XCTAssertTrue(years.waitForExistence(timeout: Self.timeout), "The years field is missing on reopen")
+        eventually("The updated calculation did not keep its inputs") { years.value as? String == "10" }
+        replaceValue("15", field: "years")
+
+        app.buttons["financeCalculator.save"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "The save dialog is missing for copy")
+        let copyTitleField = alert.textFields.firstMatch
+        XCTAssertTrue(copyTitleField.waitForExistence(timeout: Self.timeout), "The title field is missing for copy")
+        replaceText(of: copyTitleField, with: "ETF 15 Jahre")
+        let copyButton = alert.buttons["Als Kopie sichern"].firstMatch
+        XCTAssertTrue(copyButton.waitForExistence(timeout: Self.timeout), "The copy action is missing")
+        copyButton.tap()
+        waitUntilGone(alert)
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Rechner"].waitForExistence(timeout: Self.timeout), "The calculators list did not reappear after copy")
+
+        let copyRows = app.buttons.containing(.staticText, identifier: "ETF 15 Jahre")
+        scrollTo(copyRows.firstMatch, maxSwipes: 16)
+        XCTAssertEqual(copyRows.count, 1)
+        copyRows.firstMatch.tap()
+        amount("deposits", beginsWith: "36.000,00")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Rechner"].waitForExistence(timeout: Self.timeout), "The calculators list did not reappear before opening original")
+        scrollTo(updatedRows.firstMatch, maxSwipes: 16)
+        XCTAssertEqual(updatedRows.count, 1)
+        updatedRows.firstMatch.tap()
+        amount("deposits", beginsWith: "24.000,00")
     }
 
     func testPurchasingPowerAudit() throws {

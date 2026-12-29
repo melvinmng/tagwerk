@@ -509,4 +509,151 @@ struct VoiceModeMachineTests {
         #expect(machine.start(now: t0, cards: card) == [.startListening(.german)])
         #expect(machine.openCards == card)
     }
+
+    // MARK: Language switch
+
+    @Test func switchLanguage_whileListening_preservesTextRestartsAndJoins() {
+        var machine = listening()
+        machine.heard(final: "Hallo ", volatile: " Welt ", now: at(1))
+        let effects = machine.switchLanguage(now: at(2))
+        #expect(effects == [.cancelListening, .startListening(.english)])
+        #expect(machine.language == .english)
+        #expect(machine.phase == .starting)
+        #expect(machine.text == "Hallo Welt")
+        #expect(machine.recognizedText == "")
+
+        machine.recordingStarted(now: at(2.5))
+        #expect(machine.phase == .listening)
+        machine.heard(final: "how are", volatile: "you", now: at(3))
+        #expect(machine.text == "Hallo Welt how are you")
+        #expect(machine.recognizedText == "how are you")
+
+        #expect(machine.tick(now: at(5)) == [.stopListening])
+        #expect(machine.phase == .finalizing)
+        #expect(machine.recognizerFinished(text: "how are you?", now: at(5.2)) == [.send("Hallo Welt how are you?")])
+        #expect(machine.phase == .sending)
+        #expect(machine.text == "")
+    }
+
+    @Test func switchLanguage_whileCountdown_cancelsCountdownPreservesTextAndJoins() {
+        var machine = listening()
+        machine.heard(final: "Erster Teil", volatile: "", now: at(1))
+        _ = machine.tick(now: at(2))
+        #expect(machine.phase == .countdown(deadline: at(3)))
+
+        let effects = machine.switchLanguage(now: at(2.5))
+        #expect(effects == [.cancelListening, .startListening(.english)])
+        #expect(machine.language == .english)
+        #expect(machine.phase == .starting)
+        #expect(machine.text == "Erster Teil")
+        // Old countdown deadline must not trigger finalizing while restarting.
+        #expect(machine.tick(now: at(3)).isEmpty)
+
+        machine.recordingStarted(now: at(3.5))
+        machine.heard(final: "second part", volatile: "", now: at(4))
+        #expect(machine.text == "Erster Teil second part")
+        #expect(machine.tick(now: at(6)) == [.stopListening])
+        #expect(machine.recognizerFinished(text: "second part.", now: at(6.2)) == [.send("Erster Teil second part.")])
+    }
+
+    @Test func switchLanguage_whileListening_withNoNewSpeech_stillSendsPreservedText() {
+        var machine = listening()
+        machine.heard(final: "Nur deutsch", volatile: "", now: at(1))
+        _ = machine.switchLanguage(now: at(2))
+        machine.recordingStarted(now: at(2.5))
+        #expect(machine.tick(now: at(4.5)) == [.stopListening])
+        #expect(machine.recognizerFinished(text: "", now: at(4.7)) == [.send("Nur deutsch")])
+    }
+
+    @Test func switchLanguage_thenUnaskedFinishOrStartingTimeout_keepsCombinedTextOnce() {
+        var unasked = listening()
+        unasked.heard(final: "Hallo", volatile: "", now: at(1))
+        _ = unasked.switchLanguage(now: at(2))
+        unasked.recordingStarted(now: at(2.5))
+        unasked.heard(final: "world", volatile: "", now: at(3))
+        #expect(unasked.recognizerFinished(text: "world", now: at(3.2)) == [.moveToDraft("Hallo world"), .announce(.failed)])
+        #expect(unasked.text == "")
+
+        var timedOut = listening()
+        timedOut.heard(final: "Hallo", volatile: "", now: at(1))
+        _ = timedOut.switchLanguage(now: at(2))
+        #expect(timedOut.tick(now: at(2 + VoiceModeMachine.startTimeout)) == [.cancelListening, .moveToDraft("Hallo"), .announce(.failed)])
+        #expect(timedOut.text == "")
+    }
+
+    @Test func switchLanguage_whileStarting_togglesBackAndKeepsBufferedText() {
+        var machine = listening()
+        machine.heard(final: "Hallo", volatile: "", now: at(1))
+        _ = machine.switchLanguage(now: at(2))
+        #expect(machine.language == .english)
+        let effects = machine.switchLanguage(now: at(2.2))
+        #expect(effects == [.cancelListening, .startListening(.german)])
+        #expect(machine.language == .german)
+        #expect(machine.phase == .starting)
+        #expect(machine.text == "Hallo")
+    }
+
+    @Test func switchLanguage_whilePaused_updatesLanguageForResume() {
+        var machine = listening()
+        _ = machine.pause()
+        #expect(machine.phase == .paused(.user))
+
+        #expect(machine.switchLanguage(now: at(2)).isEmpty)
+        #expect(machine.language == .english)
+        #expect(machine.phase == .paused(.user))
+        #expect(machine.resume(now: at(3)) == [.stopSpeaking, .startListening(.english)])
+    }
+
+    @Test func switchLanguage_whileSpeakingToneOrSending_updatesLanguageForNextListen() {
+        var speaking = sending()
+        _ = speaking.turnFinished(.answered(speech: "Antwort.", cards: .none), now: at(5))
+        #expect(speaking.phase == .speaking)
+        #expect(speaking.switchLanguage(now: at(6)).isEmpty)
+        #expect(speaking.language == .english)
+        #expect(speaking.speakingFinished(now: at(7)) == [.playTone])
+        #expect(speaking.toneFinished(now: at(7.5)) == [.startListening(.english)])
+
+        var tone = sending()
+        _ = tone.turnFinished(.answered(speech: "", cards: .none), now: at(5))
+        #expect(tone.phase == .tone)
+        #expect(tone.switchLanguage(now: at(5.2)).isEmpty)
+        #expect(tone.language == .english)
+        #expect(tone.toneFinished(now: at(5.5)) == [.startListening(.english)])
+
+        var inFlight = sending()
+        #expect(inFlight.phase == .sending)
+        #expect(inFlight.switchLanguage(now: at(4)).isEmpty)
+        #expect(inFlight.language == .english)
+        _ = inFlight.turnFinished(.answered(speech: "", cards: .none), now: at(5))
+        #expect(inFlight.toneFinished(now: at(5.5)) == [.startListening(.english)])
+    }
+
+    @Test func switchLanguage_inIdleEndedFinalizingOrConfirming_isIgnored() {
+        var idle = VoiceModeMachine(language: .german, sendDelay: 2, silenceLimit: 30)
+        #expect(idle.switchLanguage(now: t0).isEmpty)
+        #expect(idle.language == .german)
+        #expect(idle.phase == .idle)
+
+        var ended = listening()
+        _ = ended.end()
+        #expect(ended.switchLanguage(now: at(1)).isEmpty)
+        #expect(ended.language == .german)
+        #expect(ended.phase == .ended)
+
+        var finalizing = listening()
+        finalizing.heard(final: "Hallo", volatile: "", now: at(1))
+        _ = finalizing.tick(now: at(3))
+        #expect(finalizing.phase == .finalizing)
+        #expect(finalizing.switchLanguage(now: at(3.1)).isEmpty)
+        #expect(finalizing.language == .german)
+        #expect(finalizing.phase == .finalizing)
+
+        var confirming = listeningWithCards(card)
+        _ = reply(&confirming, "Ja", at: 8)
+        confirming.recordingStarted(now: at(11.5))
+        guard case .confirming = confirming.phase else { Issue.record("\(confirming.phase)"); return }
+        #expect(confirming.switchLanguage(now: at(12)).isEmpty)
+        #expect(confirming.language == .german)
+        guard case .confirming = confirming.phase else { Issue.record("\(confirming.phase)"); return }
+    }
 }
