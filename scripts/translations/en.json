@@ -5463,5 +5463,7 @@
     "other": "%lld alarms skipped"
   },
   "%@ wieder aktivieren": "Restore %@",
-  "Alle wieder aktivieren": "Restore all"
+  "Alle wieder aktivieren": "Restore all",
+  "Nicht zugeordnet": "Unlinked",
+  "Person oder Konto filtern": "Filter by person or account"
 }
