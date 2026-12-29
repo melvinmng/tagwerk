@@ -14,8 +14,7 @@ struct EventReminderPage: View {
     let model: EventReminderModel
     var calendar: Calendar = .tagwerk
     /// The start of the event or block: a reminder at a time of day is stored as a distance to it.
-    let start: Date
-    let title: String
+    private var start: Date { model.event.start }
     @Environment(AppEnvironment.self) private var environment
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -33,7 +32,7 @@ struct EventReminderPage: View {
     var body: some View {
         Form {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.headline)
+                Text(model.event.title).font(.headline)
                 if model.calendarAlarms.isAllDay {
                     Text("Ganztägig · \(start.formatted(date: .abbreviated, time: .omitted))")
                 } else {
