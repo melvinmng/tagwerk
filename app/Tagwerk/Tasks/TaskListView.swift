@@ -5,6 +5,7 @@ import TagwerkCore
 /// The "Aufgaben" tab (mockup 2).
 struct TaskListView: View {
     @Bindable var model: TaskListModel
+    var isActive: Bool = true
     /// Shows a planned day in the "Planen" tab (editor section "Geplant").
     var onShowDay: ((PlanDay) -> Void)?
     /// Opens the effort sheet of a repeating task.
@@ -340,12 +341,18 @@ struct TaskListView: View {
                     Task { await model.reschedule(item.id, option: .date(day)) }
                 }
             }
-
-
-            .alert("Hinweis", isPresented: hasError) {
-                Button("OK") { model.clearError() }
+            .confirmationDialog("Zeitblöcke mitverschieben?", isPresented: hasPendingBlockDecision, titleVisibility: .visible) {
+                // Consume the decision before SwiftUI resets the presentation binding on dismissal.
+                Button("Mitverschieben") { Task.immediate { await environment.planning.resolveBlocks(move: true) } }
+                Button("Blöcke löschen", role: .destructive) { Task.immediate { await environment.planning.resolveBlocks(move: false) } }
+                Button("Abbrechen", role: .cancel) { environment.planning.cancelBlockDecision() }
             } message: {
-                Text(model.lastError ?? "")
+                Text("Für diese Aufgabe gibt es geplante Zeitblöcke im Kalender.")
+            }
+            .alert("Hinweis", isPresented: hasError) {
+                Button("OK") { model.clearError(); environment.planning.clearError() }
+            } message: {
+                Text(model.lastError ?? environment.planning.lastError ?? "")
             }
         }
     }
@@ -429,7 +436,7 @@ struct TaskListView: View {
                 }
                 .tint(.indigo)
             } else {
-                Button { Task { await environment.planning.planToday([item.id]) } } label: {
+                Button { Task { await environment.planning.plan(item.id, option: .today) } } label: {
                     Label("Heute", systemImage: "sun.max")
                 }
                 .tint(.orange)
@@ -723,8 +730,14 @@ struct TaskListView: View {
             : String(localized: "„\(item.title)“ endgültig löschen?")
     }
 
+    private var hasPendingBlockDecision: Binding<Bool> {
+        Binding(get: { isActive && !environment.isSearchPresented && environment.planning.pendingBlockDecision != nil },
+                set: { if !$0 { environment.planning.cancelBlockDecision() } })
+    }
+
     private var hasError: Binding<Bool> {
-        Binding(get: { model.lastError != nil }, set: { if !$0 { model.clearError() } })
+        Binding(get: { isActive && !environment.isSearchPresented && (model.lastError != nil || environment.planning.lastError != nil) },
+                set: { if !$0 { model.clearError(); environment.planning.clearError() } })
     }
 }
 
