@@ -371,6 +371,29 @@ struct ShoppingModelTests {
         #expect(store.saveCount == 1 && store.createCount == 0)
     }
 
+    @Test func editor_rechecksAccessAndListBeforeSavingACorrectedDraft() async throws {
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "milk" })
+        let editor = ShoppingItemEditor(model: model, item: item)
+        editor.quantity = "2"
+        store.accessState = .denied
+        #expect(await !editor.save())
+        #expect(editor.errorMessage == String(localized: "Kein Zugriff auf Erinnerungen"))
+
+        editor.quantity = "3"
+        store.accessState = .fullAccess
+        store.records[item.id]?.listID = "uni"
+        #expect(await !editor.save())
+        #expect(editor.errorMessage == String(localized: "Der Artikel ist nicht mehr auf der Liste."))
+        #expect(editor.canSave && editor.quantity == "3")
+        #expect(store.saveCount == 0 && store.records[item.id]?.notes == item.quantity)
+
+        store.records[item.id]?.listID = "shop"
+        #expect(await editor.save())
+        #expect(store.saveCount == 1 && store.records[item.id]?.notes == "3")
+        #expect(editor.errorMessage == nil)
+    }
+
     @Test func editor_blocksSaveAndDeleteWhileReloadingAfterWrite() async throws {
         store.records["bananas"]?.notes = "6\nreif"
         await model.reload()
