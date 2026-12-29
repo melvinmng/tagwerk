@@ -212,9 +212,9 @@ public struct FoodValue: Sendable, Hashable, Codable, Identifiable {
         return parts.joined(separator: " · ")
     }
 
-    /// A number without trailing zeros, at most one decimal place: "250", "1,5".
+    /// A number without trailing zeros, at most two decimal places: "250", "1,5", "0,25".
     static func number(_ value: Double, locale: Locale) -> String {
-        FormatterCache.format(value, locale: locale, style: .none, minimumFractionDigits: 0, maximumFractionDigits: 1) ?? "\(value)"
+        FormatterCache.format(value, locale: locale, style: .none, minimumFractionDigits: 0, maximumFractionDigits: 2) ?? "\(value)"
     }
 }
 
