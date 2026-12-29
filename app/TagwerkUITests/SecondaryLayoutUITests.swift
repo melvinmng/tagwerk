@@ -73,6 +73,27 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         try AuditAllowlist.audit(app, screen: "Details › Deadline neu zuordnen", for: [.textClipped])
     }
 
+    func testMissingDeadlineFindsReplacementByCalendarName() {
+        launchApp(extraArguments: Self.morningClockArguments + [
+            "-TagwerkUITestScreen", "layout.orphanedMark", "-TagwerkUITestTextSize", "accessibility3"
+        ])
+        tapButton("deadline.reassign")
+        let search = adaptiveListSearchField
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing replacement search") }
+        let original = app.staticTexts["deadline.original"].firstMatch
+        let result = eventChoice(containing: "Abgabe Kurzbericht")
+        search.tap()
+        search.typeText("demo uni\n")
+        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(original.exists)
+
+        tapButton("Suche leeren")
+        search.tap()
+        search.typeText("sprechstunde\n")
+        XCTAssertTrue(eventChoice(containing: "Sprechstunde").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(result.waitForNonExistence(timeout: Self.timeout))
+    }
+
     func testPlanningHistory() throws {
         try inspect("planningHistory", title: "Diagnose")
         verifyPlanningTimestamp()
@@ -260,6 +281,33 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertTrue(app.navigationBars["Termin wählen"].waitForExistence(timeout: Self.timeout))
     }
     func testLinkEvent() throws { try inspect("linkEvent", title: "Termin wählen") }
+
+    func testPreparationFindsEventsByCalendarNameAndStillOffersSeriesChoices() {
+        launchApp(extraArguments: Self.morningClockArguments + [
+            "-TagwerkUITestScreen", "layout.linkEvent", "-TagwerkUITestTextSize", "accessibility3"
+        ])
+        let search = adaptiveListSearchField
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing preparation search") }
+        search.tap()
+        search.typeText("demo uni\n")
+        let result = eventChoice(containing: "Abgabe Kurzbericht")
+        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout))
+
+        tapButton("Suche leeren")
+        search.tap()
+        search.typeText("sport\n")
+        let recurring = eventChoice(containing: "Sport")
+        XCTAssertTrue(recurring.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(result.waitForNonExistence(timeout: Self.timeout))
+        recurring.tap()
+        XCTAssertTrue(app.buttons["Nur diesen Termin"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Alle bis zur Deadline"].exists)
+    }
+
+    private func eventChoice(containing title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+    }
+
     func testLinkDeadline() throws {
         try inspect("linkDeadline", title: "Deadline wählen")
         let picker = app.navigationBars["Deadline wählen"].firstMatch
