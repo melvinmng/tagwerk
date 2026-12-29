@@ -28286,6 +28286,16 @@
         }
       }
     },
+    "Keine Kontakte ausgewählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No contacts selected"
+          }
+        }
+      }
+    },
     "Keine Kontakte gefunden": {
       "localizations": {
         "en": {
@@ -34750,6 +34760,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can only be moved to a later day."
+          }
+        }
+      }
+    },
+    "Nur ausgewählte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected only"
           }
         }
       }
