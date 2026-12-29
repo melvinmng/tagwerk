@@ -21130,6 +21130,16 @@
         }
       }
     },
+    "Fokuszeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus time"
+          }
+        }
+      }
+    },
     "Fokuszeit vorbei": {
       "localizations": {
         "en": {
@@ -23208,6 +23218,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Total"
+          }
+        }
+      }
+    },
+    "Gesamtdauer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total duration"
           }
         }
       }
@@ -36769,6 +36789,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Break: %lld min"
+          }
+        }
+      }
+    },
+    "Pausen gesamt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total break time"
           }
         }
       }
