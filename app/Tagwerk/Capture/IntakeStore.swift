@@ -77,6 +77,19 @@ final class IntakeStore {
         return ((try? context.fetch(descriptor)) ?? []).map(\.value)
     }
 
+    /// Include workouts already in progress, even across midnight. Siri accepts up to 600 minutes.
+    /// Longer restored records remain candidates regardless of their start.
+    func overlappingWorkout(_ interval: DateInterval, excluding editedID: String?) -> WorkoutValue? {
+        let lookbackMinutes = 600
+        let earliest = interval.start.addingTimeInterval(-TimeInterval(lookbackMinutes) * 60)
+        let end = interval.end
+        let descriptor = FetchDescriptor<WorkoutRecord>(predicate: #Predicate {
+            $0.start < end && ($0.start > earliest || $0.minutes > lookbackMinutes)
+        }, sortBy: [SortDescriptor(\.start)])
+        let candidates = ((try? context.fetch(descriptor)) ?? []).map(\.value)
+        return IntakeRules.overlappingWorkout(interval, in: candidates, excluding: editedID)
+    }
+
     /// Meals since `date`, newest first ("Zuletzt und häufig").
     func meals(since date: Date) -> [MealValue] {
         let descriptor = FetchDescriptor<MealRecord>(predicate: #Predicate { $0.date >= date },

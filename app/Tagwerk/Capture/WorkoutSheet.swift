@@ -59,7 +59,7 @@ struct WorkoutSheet: View {
                 } footer: {
                     WrappingTextLabel.footnote("Der Beginn ist so vorbelegt, dass das Training jetzt endet. Tagwerk schätzt keinen Verbrauch; ein leeres Feld bleibt leer.")
                 }
-                if let warning = model.overlapWarning(start: start, minutes: minutes) {
+                if let warning = model.overlapWarning(start: start, minutes: minutes, excluding: existing?.id) {
                     Section {
                         Label(warning, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orangeText)

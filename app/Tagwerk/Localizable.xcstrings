@@ -54325,6 +54325,22 @@
         }
       }
     },
+    "Überschneidet sich mit deinem Eintrag „%@“ (%@). Beide Trainings werden gezählt.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Überschneidet sich mit deinem Eintrag „%1$@“ (%2$@). Beide Trainings werden gezählt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overlaps with your entry “%1$@” (%2$@). Both workouts will be counted."
+          }
+        }
+      }
+    },
     "Überschneidet sich mit „%@“ (%@, %@). Das Training würde doppelt gezählt.": {
       "localizations": {
         "de": {

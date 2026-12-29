@@ -5280,5 +5280,6 @@
   "Fälligkeit: %@": "Due: %@",
   "Geschätzte Dauer: %@": "Estimated duration: %@",
   "Ohne Fälligkeit": "No due date",
-  "Heute überfällig": "Overdue today"
+  "Heute überfällig": "Overdue today",
+  "Überschneidet sich mit deinem Eintrag „%@“ (%@). Beide Trainings werden gezählt.": "Overlaps with your entry “%1$@” (%2$@). Both workouts will be counted."
 }
