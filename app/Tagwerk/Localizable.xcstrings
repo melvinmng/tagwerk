@@ -7827,6 +7827,16 @@
         }
       }
     },
+    "Als Vorlage verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as template"
+          }
+        }
+      }
+    },
     "Als erledigt markieren": {
       "localizations": {
         "en": {

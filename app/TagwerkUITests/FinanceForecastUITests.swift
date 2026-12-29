@@ -168,3 +168,82 @@ final class FinanceForecastLargeTextUITests: FinanceForecastUITestCase {
         try AuditAllowlist.audit(app, screen: "AX5/dark Finanzen › Sparziele", for: [.textClipped, .contrast])
     }
 }
+
+final class FinancePlannedTemplateUITests: FinanceForecastUITestCase {
+    override var extraLaunchArguments: [String] {
+        super.extraLaunchArguments + ["-TagwerkUITestFinanceTemplate"]
+    }
+
+    func testCancellingATemplateDoesNotAddAnItem() {
+        openForecastArea("forecast")
+        let originals = app.buttons.matching(identifier: "financeForecast.edit.Erstattung")
+        let source = originals.firstMatch
+        openTemplate(of: source)
+
+        let title = app.textFields["financePlanned.title"]
+        XCTAssertEqual(title.value as? String, "Erstattung")
+        app.buttons["financePlanned.cancel"].tap()
+        waitUntilGone(title)
+
+        XCTAssertTrue(source.isHittable)
+        XCTAssertEqual(originals.count, 1, "Opening the template added a second item before saving")
+    }
+
+    func testSavingATemplateCreatesASeparateItemWithTheDraftValues() {
+        openForecastArea("forecast")
+        let source = app.buttons["financeForecast.edit.Erstattung"].firstMatch
+        let title = app.textFields["financePlanned.title"]
+        let cancel = app.buttons["financePlanned.cancel"]
+        let date = app.datePickers.firstMatch.buttons.firstMatch
+
+        scrollClearOfTabBar(source, maxSwipes: 20).tap()
+        XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
+        let originalDate = dateReading(date)
+        cancel.tap()
+        waitUntilGone(title)
+
+        openTemplate(of: source)
+        XCTAssertEqual(title.value as? String, "Erstattung")
+        let copyDate = dateReading(date)
+        XCTAssertTrue(date.isHittable, "The new item's date must be editable")
+        XCTAssertNotEqual(copyDate, originalDate)
+        assertRefundValues()
+        replaceText(of: title, with: "Neue Erstattung")
+        app.buttons["financePlanned.save"].tap()
+        waitUntilGone(title)
+
+        let copy = app.buttons["financeForecast.edit.Neue Erstattung"].firstMatch
+        dragUntilClearOfBars(copy, towardsTopWhileAbsent: true, what: "Saved copy")
+        copy.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, "Neue Erstattung")
+        XCTAssertEqual(dateReading(date), copyDate)
+        assertRefundValues()
+        cancel.tap()
+        waitUntilGone(title)
+
+        scrollClearOfTabBar(source, maxSwipes: 20).tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, "Erstattung")
+        XCTAssertEqual(dateReading(date), originalDate)
+        assertRefundValues()
+    }
+
+    private func openTemplate(of source: XCUIElement) {
+        scrollClearOfTabBar(source, maxSwipes: 20).press(forDuration: 1)
+        onScreen(label: "Als Vorlage verwenden").tap()
+        XCTAssertTrue(app.navigationBars["Neuer Einmalposten"].waitForExistence(timeout: Self.timeout))
+    }
+
+    private func dateReading(_ date: XCUIElement) -> String {
+        [date.label, date.value as? String ?? ""].joined(separator: " ")
+    }
+
+    private func assertRefundValues(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(app.buttons["Art"].firstMatch.value as? String, "Einnahme", file: file, line: line)
+        XCTAssertEqual(app.textFields["financePlanned.amount"].value as? String, "24,75", file: file, line: line)
+        let include = app.switches.matching(NSPredicate(format: "label == %@", "In Prognose einbeziehen")).firstMatch
+        XCTAssertEqual(include.value as? String, "0", file: file, line: line)
+        XCTAssertEqual(element("financePlanned.note").value as? String, "Beleg aufheben", file: file, line: line)
+    }
+}

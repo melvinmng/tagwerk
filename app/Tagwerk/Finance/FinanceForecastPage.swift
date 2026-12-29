@@ -9,7 +9,7 @@ struct FinanceForecastPage: View {
     @State private var sheet: PlannedSheet?
 
     private struct PlannedSheet: Identifiable {
-        let recordID: UUID?
+        let mode: FinancePlannedSheet.Mode
         let id = UUID()
     }
 
@@ -51,7 +51,7 @@ struct FinanceForecastPage: View {
                 ForEach(model.store.plannedItems(), id: \.id) { record in
                     plannedRow(record, model: model)
                 }
-                Button { sheet = PlannedSheet(recordID: nil) } label: { Label("Einmalposten hinzufügen", systemImage: "plus.circle") }
+                Button { sheet = PlannedSheet(mode: .create) } label: { Label("Einmalposten hinzufügen", systemImage: "plus.circle") }
                     .accessibilityIdentifier("financeForecast.addItem")
             } header: {
                 WrappingTextLabel(text: String(localized: "Geplante Einmalposten"), style: .headline)
@@ -67,17 +67,17 @@ struct FinanceForecastPage: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 AddToolbarButton(title: "Einmalposten hinzufügen", identifier: "financeForecast.addItem.toolbar") {
-                    sheet = PlannedSheet(recordID: nil)
+                    sheet = PlannedSheet(mode: .create)
                 }
             }
         }
-        .sheet(item: $sheet) { FinancePlannedSheet(recordID: $0.recordID) }
+        .sheet(item: $sheet) { FinancePlannedSheet(mode: $0.mode) }
     }
 
     private func plannedRow(_ record: FinancePlannedItemRecord, model: FinanceModel) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
-                sheet = PlannedSheet(recordID: record.id)
+                sheet = PlannedSheet(mode: .edit(record.id))
             } label: {
                 let signedCents = record.direction == .income ? record.amountCents : -record.amountCents
                 VStack(alignment: .leading, spacing: 4) {
@@ -97,6 +97,11 @@ struct FinanceForecastPage: View {
         }
         .swipeActions {
             Button(role: .destructive) { model.store.deletePlannedItem(record.id, undo: environment.undo) } label: { Label("Löschen", systemImage: "trash") }
+        }
+        .contextMenu {
+            Button("Als Vorlage verwenden", systemImage: "plus.square.on.square") {
+                sheet = PlannedSheet(mode: .template(record.editDraft))
+            }
         }
     }
 
