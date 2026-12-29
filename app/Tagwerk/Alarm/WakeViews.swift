@@ -425,6 +425,7 @@ struct WakeEditor: View {
     @State private var editingSteps = false
     @State private var selectedStep: UUID?
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.locale) private var locale
     @State private var issue: String?
     private let store = WakeStore.shared
     private static let workweekDays = Set(2...6)
@@ -572,14 +573,36 @@ struct WakeEditor: View {
                 }
             }
         } footer: {
-            if once && !plan.weekdays.isEmpty {
+            let plans = store.plans
+            TimelineView(.everyMinute) { context in
+                scheduleFooter(at: context.date, plans: plans)
+            }
+        }
+    }
+
+    private func scheduleFooter(at now: Date, plans: [WakePlan]) -> some View {
+        let draft = editedPlan
+        let original = plans.first { $0.id == draft.id }
+        let result = planForSaving(draft, original: original)
+        let upcoming = WakeSchedulePreview(plan: result, on: once ? draft.date : nil, after: now, among: plans)
+        return VStack(alignment: .leading, spacing: 6) {
+            if once && !draft.weekdays.isEmpty {
                 Text("Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.").foregroundStyle(.secondaryText)
-            } else {
-                TimelineView(.everyMinute) { context in
-                    if let next = editedPlan.next(after: context.date) {
-                        Text(WakeFireText.detail(next, now: context.date)).foregroundStyle(.secondaryText)
-                    }
+            } else if let upcoming {
+                Text(WakeFireText.detail(upcoming.fire, now: now)).foregroundStyle(.secondaryText)
+            }
+            if let upcoming, !upcoming.matchingAlarms.isEmpty {
+                let titles = upcoming.matchingAlarms.map { $0.customTitle ?? String(localized: "Wecker") }
+                    .formatted(.list(type: .and).locale(locale))
+                Label {
+                    Text("Gleiche Weckzeit · \(titles)")
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
                 }
+                .foregroundStyle(.orangeText)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("wake.collisionNotice")
             }
         }
     }
@@ -874,6 +897,11 @@ struct WakeEditor: View {
         }
     }
 
+    private func planForSaving(_ draft: WakePlan, original: WakePlan?) -> WakePlan {
+        guard once, let original else { return draft }
+        return original.changingOccurrence(to: draft)
+    }
+
     private func save() async {
         checking = true
         defer { checking = false }
@@ -883,7 +911,7 @@ struct WakeEditor: View {
             let unchanged = once ? original.editingOccurrence(on: draft.date) : original.editingDraft(now: .now)
             if draft == unchanged { dismiss(); return }
         }
-        let result = once ? original?.changingOccurrence(to: draft) ?? draft : draft
+        let result = planForSaving(draft, original: original)
         if result.enabled && (draft.weekdays.isEmpty || once) && WakePlan.at(draft.time, on: draft.date) <= .now {
             issue = String(localized: "Bitte eine zukünftige Uhrzeit wählen.")
             return
