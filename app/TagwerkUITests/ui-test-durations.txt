@@ -67,6 +67,8 @@ NoteEditorUITests 395
 NoteInsertUITests 795
 NoteLockDeniedUITests 200
 NoteLockUITests 440
+# Estimate for four selection flows with authentication and filtering, pending runner timings.
+NoteSelectionUITests 220
 NotesUITests 240
 NowMarkerUITests 50
 PagedNeighboursAccessibilityUITests 180
