@@ -57,6 +57,81 @@ struct ShoppingModelTests {
         #expect(model.sections.count == 2)
     }
 
+    @Test func reload_keepsBothHalvesOfTheNewestReadOfTheSameList() async {
+        await model.reload()
+        var changes = 0
+        model.onNamesChanged = { changes += 1 }
+        store.records["milk"] = nil
+        store.afterReadingCompletedReminders = { [store, model] in
+            // A category refresh must still use the last complete read.
+            model.refreshSections()
+            #expect(model.openItems.map(\.id) == ["bananas", "milk"])
+            store.records["eggs-new"]?.isCompleted = false
+            store.records["eggs-new"]?.completedAt = nil
+            await model.reload()
+        }
+
+        await model.reload()
+
+        #expect(Set(model.openItems.map(\.id)) == ["bananas", "eggs-new"])
+        #expect(model.completedItems.map(\.id) == ["eggs-old"])
+        #expect(changes == 1)
+    }
+
+    @Test(arguments: [true, false], [true, false])
+    func reload_ignoresLateResultsAfterSwitchingLists(duringOpenRead: Bool, reloadAgain: Bool) async {
+        var changes = 0
+        model.onNamesChanged = { changes += 1 }
+        let switchList: @MainActor () async -> Void = { [store, settings, model] in
+            store.beforeReadingOpenReminders = nil
+            settings.shoppingListID = "uni"
+            if reloadAgain { await model.reload() }
+        }
+        if duringOpenRead {
+            store.beforeReadingOpenReminders = switchList
+        } else {
+            store.afterReadingCompletedReminders = switchList
+        }
+
+        await model.reload()
+
+        #expect(model.state == .ready)
+        #expect(model.listTitle == "Uni")
+        #expect(model.openItems.map(\.id) == ["essay"])
+        #expect(model.sections.flatMap(\.items).map(\.id) == ["essay"])
+        #expect(model.completedItems.map(\.id) == ["foreign-done"])
+        #expect(store.completedIntervals.count == (duringOpenRead ? 1 : 2))
+        #expect(changes == 1)
+    }
+
+    @Test(arguments: [ShoppingModel.State.accessDenied, .noList, .listMissing], [true, false])
+    func reload_staysEmptyWhenTheListBecomesUnavailable(expected: ShoppingModel.State, reloadAgain: Bool) async {
+        await model.reload()
+        store.afterReadingCompletedReminders = { [store, settings, model] in
+            let lists = store.listInfos
+            switch expected {
+            case .accessDenied: store.accessState = .denied
+            case .noList: settings.shoppingListID = nil
+            case .listMissing: store.listInfos.removeAll()
+            case .ready: Issue.record("Expected an unavailable list")
+            }
+            if reloadAgain {
+                await model.reload()
+                // Restoring availability alone must not revive the request that predated the clear.
+                store.accessState = .fullAccess
+                settings.shoppingListID = "shop"
+                store.listInfos = lists
+            }
+        }
+
+        await model.reload()
+        model.refreshSections()
+
+        #expect(model.state == expected)
+        #expect(model.listTitle == nil)
+        #expect(model.openItems.isEmpty && model.completedItems.isEmpty && model.sections.isEmpty)
+    }
+
     @Test func shareTextRequiresCurrentAccessAndTheSameListEvenBeforeReload() async {
         let original = store.records
         await model.reload()
