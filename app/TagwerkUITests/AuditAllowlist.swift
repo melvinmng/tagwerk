@@ -555,7 +555,7 @@ enum AuditAllowlist {
         Entry(auditType: .dynamicType, labels: [
             "Art", "Girokonto", "Zählt als liquide", "Datum", "Verlauf", "Wische über einen Stand, um ihn zu löschen\\.",
             "\\d+\\. [A-Za-zäöü]+ \\d{4}", "[\\d.]+,\\d\\d.€", "Stand vom .*",
-            "(?s)Optional\\. Der Stand gilt für heute; .*", "(?s)Leere Felder bleiben beim letzten Stand\\. .*",
+            "(?s)Optional\\. Der Stand gilt für heute; .*", "(?s)Leere Felder übernehmen den letzten Stand bis zum gewählten Datum\\. .*",
         ], screens: financeSheetScreens + ["Finanzen › Verlauf"], reason:
             "The labelled rows, footers and history rows of the two sheets and the history (picker \"Art\" with its value, the switch, the date "
             + "picker, the section header and footer, a row with its date and amount): \"partially unsupported\" for one to five of them per "

@@ -11391,6 +11391,16 @@
         }
       }
     },
+    "Bereits erfasst · %@ am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already recorded · %@ on %@"
+          }
+        }
+      }
+    },
     "Bereits erfasste Mahlzeiten ändern sich nicht.": {
       "localizations": {
         "en": {
@@ -13537,6 +13547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Date"
+          }
+        }
+      }
+    },
+    "Datum unbekannt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown date"
           }
         }
       }
@@ -27995,6 +28015,16 @@
         }
       }
     },
+    "Kein Stand bis zu diesem Datum. Kein Eintrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No balance by this date. No entry."
+          }
+        }
+      }
+    },
     "Kein Wasser erfasst": {
       "localizations": {
         "en": {
@@ -29926,22 +29956,22 @@
         }
       }
     },
-    "Leere Felder bleiben beim letzten Stand. Schulden werden als negativer Betrag geführt.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empty fields stay at the last balance. Debts are entered as a negative amount."
-          }
-        }
-      }
-    },
     "Leere Felder übernehmen den Jahresüberschuss und im letzten Jahr den Restwert.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Blank fields use the annual surplus and add the residual value in the final year."
+          }
+        }
+      }
+    },
+    "Leere Felder übernehmen den letzten Stand bis zum gewählten Datum. Schulden werden als negativer Betrag geführt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty fields use the latest balance on or before the selected date. Enter debts as negative amounts."
           }
         }
       }
@@ -51909,16 +51939,6 @@
         }
       }
     },
-    "noch kein Stand": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "no balance yet"
-          }
-        }
-      }
-    },
     "noch leer": {
       "localizations": {
         "en": {
@@ -52390,16 +52410,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "unverändert": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "unchanged"
           }
         }
       }
@@ -53532,6 +53542,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Accept the longer working time first."
+          }
+        }
+      }
+    },
+    "Übernimmt %@ vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carries forward %@ from %@"
           }
         }
       }

@@ -98,11 +98,6 @@ final class FinanceModel {
         let balanceDay: PlanDay?
     }
 
-    func balanceCents(for accountID: UUID, on day: PlanDay) -> Int? {
-        let key = NoteDayKey.string(day)
-        return store.balances(of: accountID).first { $0.dayKey == key }?.amountCents
-    }
-
     /// The accounts that are not archived, with their latest balances, in the order of the list.
     var accountLines: [AccountLine] {
         store.accounts().map { account in
@@ -154,6 +149,36 @@ final class FinanceModel {
 
     // MARK: Balances
 
+    struct BalanceEntryLine: Identifiable {
+        let id: UUID
+        let name: String
+        let carried: BalanceEntryValue?
+        let latest: BalanceEntryValue?
+    }
+
+    struct BalanceEntryValue: Equatable {
+        let cents: Int
+        let day: PlanDay?
+
+        init(_ record: FinanceBalanceRecord) {
+            cents = record.amountCents
+            day = NoteDayKey.day(record.dayKey)
+        }
+    }
+
+    /// Returns value snapshots so typing in the balance sheet does not require further database reads.
+    func balanceEntryLines(on day: PlanDay) -> [BalanceEntryLine] {
+        guard !lock.isConcealed else { return [] }
+        let accounts = store.accounts()
+        guard !accounts.isEmpty else { return [] }
+        let sources = store.balanceSources(on: day)
+        return accounts.map { account in
+            BalanceEntryLine(id: account.id, name: account.name,
+                             carried: sources.carried[account.id].map(BalanceEntryValue.init),
+                             latest: sources.latest[account.id].map(BalanceEntryValue.init))
+        }
+    }
+
     /// What "Rückgängig" needs to bring a deleted balance back.
     struct DeletedBalance: Equatable {
         let accountID: UUID
@@ -161,7 +186,7 @@ final class FinanceModel {
         let cents: Int
     }
 
-    /// Writes one balance per account for `day` from what the user typed: an empty text keeps the account at its last balance.
+    /// Writes one balance per account for `day` from what the user typed. An empty field uses the latest balance on or before that day.
     /// `false` when a text is not an amount or the day lies after today; nothing is written then.
     @discardableResult
     func recordBalances(day: PlanDay, texts: [UUID: String]) -> Bool {
