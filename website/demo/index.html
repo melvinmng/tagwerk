@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Tagwerk for iPhone | App demo</title>
+  <meta name="description" content="See how I plan tasks around meetings and turn a recipe into a shopping list in Tagwerk.">
+  <meta property="og:title" content="Tagwerk for iPhone">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://melvinmng.github.io/tagwerk/demo/">
+  <meta property="og:image" content="https://melvinmng.github.io/tagwerk/demo/cover.png">
+  <meta property="og:image:alt" content="A Jira ticket on the calendar and its focus timer in Tagwerk">
+  <meta property="og:description" content="A 64-second recording of my iPhone app with sample tasks, a calendar and a shopping list.">
+  <link rel="icon" href="../icon.png">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #11232c; font: 17px/1.5 system-ui, sans-serif }
+    main { max-width: 1080px; margin: auto; padding: 0 32px 32px }
+    header, header a, footer, button { display: flex; align-items: center; justify-content: space-between }
+    header { padding: 24px 0; margin-bottom: 4vh }
+    header a:first-child { gap: 12px; color: inherit; font-size: 24px; font-weight: 680; letter-spacing: -.8px; text-decoration: none }
+    img { border-radius: 10px }
+    a, summary { color: #006556; text-underline-offset: 4px }
+    article { display: grid; grid-template-columns: minmax(0, 1fr) 44%; gap: 7%; align-items: center }
+    h1 { margin: 0; font-size: clamp(32px, 3.3vw, 46px); letter-spacing: -.04em; line-height: 1.15 }
+    p { margin: 16px 0 }
+    video { display: block; width: 100%; max-height: 78svh; height: auto; background: #11232c; border-radius: 16px }
+    nav { margin: 28px 0 16px }
+    button { width: 100%; font: inherit; font-size: 16px; text-align: left; background: none; color: inherit; border: 0; border-top: 1px solid #dfe6e7; padding: 13px 4px; gap: 14px; cursor: pointer }
+    button::before { content: ''; border: 6px solid transparent; border-left: 9px solid #006556; border-right: 0 }
+    button:hover, button[aria-current] { color: #006556; background: #eff9f6 }
+    time { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums }
+    footer { flex-wrap: wrap; gap: 8px; color: #53646c; font-size: 14px }
+    details { margin-top: 32px; max-width: 66ch }
+    summary { cursor: pointer }
+    @media (max-width: 760px) {
+      main { max-width: 510px; padding: 0 18px 26px }
+      header { margin: 0; padding: 16px 0 }
+      article { display: flex; flex-direction: column; gap: 24px }
+      video { max-height: 61svh; width: auto; max-width: 100% }
+      nav { margin-top: 18px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../"><img src="../icon.png" alt="" width="40" height="40">Tagwerk</a>
+      <a href="https://github.com/melvinmng/tagwerk">GitHub</a>
+    </header>
+    <article>
+      <video controls playsinline preload="metadata" width="1080" height="1350" poster="cover.png" src="tagwerk.mp4" aria-label="Tagwerk for iPhone, silent demo with on-screen text"></video>
+      <section>
+        <h1>Tagwerk for iPhone</h1>
+        <p>I used to check my calendar, open Jira to find a task, then go back to my calendar to see if I had time for it.</p>
+        <p>I built Tagwerk so I could put a task straight into a free slot and start a focus timer there. It works with Jira, GitHub and Apple Reminders.</p>
+        <nav aria-label="Video chapters" hidden>
+          <button data-start="0">Check the day’s schedule <time>0:00</time></button>
+          <button data-start="6">Schedule a Jira ticket <time>0:06</time></button>
+          <button data-start="27.3">Start the focus timer <time>0:27</time></button>
+          <button data-start="34.3">Make a shopping list from a recipe <time>0:34</time></button>
+        </nav>
+        <footer><span>1:04, recorded with sample data</span><a href="tagwerk.mp4" download>Download MP4</a></footer>
+      </section>
+    </article>
+    <details>
+      <summary>Read the video description</summary>
+      <p>In the iPhone simulator, I have half an hour before a design review at ten. I pick a Jira ticket estimated at 30 minutes and schedule it for 9:30. When I start the timer five minutes late, it gives me the 25 minutes left before the meeting.</p>
+      <p>At 5:30 pm I open a pasta recipe in Notes. I’m cooking for four, so I double the servings. The shopping list now calls for eight tomatoes and two bunches of basil. I leave out the spaghetti, oil and salt I already have and check off the two remaining items at the store.</p>
+    </details>
+  </main>
+  <script>
+    const video = document.querySelector('video');
+    const chapters = [...document.querySelectorAll('[data-start]')];
+    document.querySelector('nav').hidden = false;
+    for (const chapter of chapters) {
+      chapter.addEventListener('click', () => {
+        video.currentTime = Number(chapter.dataset.start);
+        video.play().catch(() => video.focus());
+        if (video.getBoundingClientRect().top < 0) video.scrollIntoView({block: 'center'});
+      });
+    }
+    function highlightChapter() {
+      const current = chapters.filter(item => Number(item.dataset.start) <= video.currentTime).pop();
+      for (const chapter of chapters) {
+        if (chapter === current && !video.ended) chapter.setAttribute('aria-current', 'time');
+        else chapter.removeAttribute('aria-current');
+      }
+    }
+    video.addEventListener('timeupdate', highlightChapter);
+    video.addEventListener('ended', highlightChapter);
+  </script>
+</body>
+</html>
