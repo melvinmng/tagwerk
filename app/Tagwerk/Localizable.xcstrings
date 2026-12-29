@@ -12446,6 +12446,16 @@
         }
       }
     },
+    "Bisheriges Ende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous end"
+          }
+        }
+      }
+    },
     "Bitte Wecker in den iOS-Einstellungen erlauben.": {
       "localizations": {
         "en": {
@@ -34381,12 +34391,12 @@
         }
       }
     },
-    "Mögliche Schnarchphasen: %lld": {
+    "Mögliche Schnarchphasen: %lld (ursprüngliche Aufzeichnung)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Possible snoring episodes: %lld"
+            "value": "Possible snoring episodes: %lld (original recording)"
           }
         }
       }
@@ -35170,6 +35180,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New time block"
+          }
+        }
+      }
+    },
+    "Neues Ende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New end"
           }
         }
       }
@@ -40866,6 +40886,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bedtime %@"
+          }
+        }
+      }
+    },
+    "Schlafzeit kürzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorten sleep time"
           }
         }
       }
@@ -50356,6 +50386,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select an issue to take it on yourself or assign it to someone else."
+          }
+        }
+      }
+    },
+    "Wähle ein früheres Ende. Nach dem Sichern kannst du die Schlafzeit nicht wieder verlängern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an earlier end time. Once you save, you can’t extend this sleep session again."
           }
         }
       }
