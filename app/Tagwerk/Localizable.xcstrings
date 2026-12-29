@@ -9302,6 +9302,26 @@
         }
       }
     },
+    "Archiviert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archived"
+          }
+        }
+      }
+    },
+    "Archivierte Konten (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archived accounts (%lld)"
+          }
+        }
+      }
+    },
     "Art": {
       "localizations": {
         "en": {
@@ -38272,6 +38292,16 @@
         }
       }
     },
+    "Reaktivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reactivate"
+          }
+        }
+      }
+    },
     "Reale Rendite": {
       "localizations": {
         "en": {
@@ -39231,6 +39261,16 @@
         }
       }
     },
+    "Scan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan"
+          }
+        }
+      }
+    },
     "Scanne deinen gespeicherten Code.": {
       "localizations": {
         "en": {
@@ -39347,6 +39387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Snooze"
+          }
+        }
+      }
+    },
+    "Schlummern beenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End snooze"
           }
         }
       }
@@ -44610,6 +44660,16 @@
         }
       }
     },
+    "Unbekannter Fehler": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown error"
+          }
+        }
+      }
+    },
     "Unerledigt von heute": {
       "localizations": {
         "en": {
@@ -46513,6 +46573,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wake check"
+          }
+        }
+      }
+    },
+    "Wach-Prüfung abbrechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel wake check"
           }
         }
       }

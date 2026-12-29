@@ -1141,6 +1141,70 @@ struct PlanningModelTests {
         #expect(model.pendingBlockDecision == nil)
     }
 
+    @Test(arguments: [true, false])
+    func planningOneTaskForTodayWaitsForTheBlockDecision(move: Bool) async throws {
+        let model = await model()
+        let task = local.tasks[0]
+        let block = try blocks.createBlock(for: task, start: at(19, 14), minutes: 60)
+
+        await model.plan(task.id, option: .today)
+
+        #expect(model.pendingBlockDecision == PendingBlockDecision(taskID: task.id, day: today))
+        #expect(planStore.assignment(for: task.id) == today.adding(days: 1, calendar: calendar))
+        #expect(calendarStore.event(id: block.id) == block)
+
+        await model.resolveBlocks(move: move)
+
+        #expect(model.pendingBlockDecision == nil)
+        #expect(planStore.assignment(for: task.id) == today)
+        if move {
+            #expect(calendarStore.event(id: block.id)?.start == at(18, 14))
+            #expect(calendarStore.event(id: block.id)?.end == at(18, 15))
+        } else {
+            #expect(calendarStore.event(id: block.id) == nil)
+        }
+        #expect(model.lastError == nil)
+        #expect(local.appliedEdits.isEmpty)
+    }
+
+    @Test func cancellingTodayKeepsTheOriginalDayAndBlock() async throws {
+        let model = await model()
+        let task = local.tasks[0]
+        let block = try blocks.createBlock(for: task, start: at(19, 14), minutes: 60)
+        await model.plan(task.id, option: .today)
+        #expect(model.pendingBlockDecision != nil)
+
+        model.cancelBlockDecision()
+
+        #expect(model.pendingBlockDecision == nil)
+        #expect(planStore.assignment(for: task.id) == today.adding(days: 1, calendar: calendar))
+        #expect(calendarStore.event(id: block.id) == block)
+        #expect(calendarStore.writes == [.createBlock])
+    }
+
+    @Test func planningBeforeThePersonalStartDayReportsAClearableError() async throws {
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        github.tasks[0].earliestStartDay = tomorrow
+        let task = github.tasks[0]
+        let model = await model()
+        let block = try blocks.createBlock(for: task, start: at(19, 14), minutes: 60)
+        let message = String(localized: "Dieser Tag liegt vor dem persönlichen Startdatum.")
+
+        await model.assign(task.id, to: today)
+        #expect(model.lastError == message)
+        #expect(model.pendingBlockDecision == nil)
+        model.clearError()
+        #expect(model.lastError == nil)
+
+        await model.plan(task.id, option: .today)
+        #expect(model.lastError == message)
+        #expect(model.pendingBlockDecision == nil)
+        model.clearError()
+        #expect(model.lastError == nil)
+        #expect(planStore.assignment(for: task.id) == tomorrow)
+        #expect(calendarStore.event(id: block.id) == block)
+    }
+
     @Test func dayOverride_changesCapacity() async {
         let model = await model()
         model.setDayOverride(.hours(WorkHours(startMinutes: 540, endMinutes: 1200)), on: today)

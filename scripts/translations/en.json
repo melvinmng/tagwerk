@@ -5287,5 +5287,16 @@
   "Weniger Einträge in der Sicherung. Auf dem iPhone %lld, in der Sicherung %lld": "Fewer entries in the backup. %lld on this iPhone, %lld in the backup",
   "Deadline suchen": "Search deadlines",
   "Keine Deadline nach diesem Termin": "No deadline after this event",
-  "Geplante Variante": "Planned option"
+  "Geplante Variante": "Planned option",
+  "Nächster Alarm": "Next alarm",
+  "Schlummern": "Snooze",
+  "Schlummern beenden": "End snooze",
+  "Unbekannter Fehler": "Unknown error",
+  "Wach-Prüfung": "Wake check",
+  "Wach-Prüfung abbrechen": "Cancel wake check",
+  "Scan": "Scan",
+  "Öffnen": "Open",
+  "Archivierte Konten (%lld)": "Archived accounts (%lld)",
+  "Archiviert": "Archived",
+  "Reaktivieren": "Reactivate"
 }

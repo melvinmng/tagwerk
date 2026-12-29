@@ -14,6 +14,8 @@ final class VoiceInputModel {
     /// Field access and send action, set by the composer.
     @ObservationIgnored var readDraft: () -> String = { "" }
     @ObservationIgnored var writeDraft: (String) -> Void = { _ in }
+    /// Keep a rejected final transcript in the field for editing.
+    @ObservationIgnored var rejectSend: @MainActor (String) -> Bool = { _ in false }
     @ObservationIgnored var onSend: (String) -> Void = { _ in }
     /// Called after `switchLanguage()` changed the language, with the new language; the factory remembers it for the place.
     @ObservationIgnored var onLanguageSwitched: ((VoiceLanguage) -> Void)?
@@ -69,6 +71,11 @@ final class VoiceInputModel {
     }
     func setLanguage(_ language: VoiceLanguage) { machine.setLanguage(language) }
 
+    func fillDraft(_ text: String) {
+        writeDraft(text)
+        draftIsSpoken = !text.isEmpty
+    }
+
     /// The field was sent or cleared by hand: the next text is typed until a new recording fills it.
     func draftConsumed() { draftIsSpoken = false }
 
@@ -97,11 +104,14 @@ final class VoiceInputModel {
                 session.cancel()
                 level = 0
             case .fill(let text):
-                writeDraft(text)
-                draftIsSpoken = !text.isEmpty
+                fillDraft(text)
             case .send(let text):
+                if rejectSend(text) {
+                    fillDraft(text)
+                    continue
+                }
                 writeDraft("")
-                draftIsSpoken = false
+                draftConsumed()
                 onSend(text)
             case .restoreDraft(let text):
                 writeDraft(text)

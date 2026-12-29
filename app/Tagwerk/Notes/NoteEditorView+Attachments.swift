@@ -94,30 +94,41 @@ extension NoteEditorView {
         }
     }
 
-    /// Removes the reference of a drawing from the text; the file goes when the page closes (`removeUnreferenced`).
-    func deleteDrawing(_ id: UUID) {
+    // MARK: Attachment menus
+
+    func deleteAttachment(_ id: UUID, title: String) {
         guard mayWriteImport, store.note(id: noteID)?.text == lastSavedText else { return }
-        let original = text
-        let updated = MarkdownText.removingReference(to: id, in: original)
-        guard updated != original else { return }
-        text = updated
-        saveText()
-        inserts.offerDrawingUndo(remainingText: updated, undo: environment.undo) {
-            guard mayWriteImport, text == updated, store.note(id: noteID)?.text == updated,
-                  store.attachments?.record(id: id) != nil else { return }
+        inserts.deleteAttachment(id, title: title, from: text, undo: environment.undo) { value in
             selection = nil
-            text = original
+            text = value
             saveText()
+        } canRestore: { updated in
+            mayWriteImport && text == updated && store.note(id: noteID)?.text == updated
+                && store.attachments?.record(id: id) != nil
         }
     }
 
-    /// The menu of a long press on a scan card or a drawing in the page.
+    /// The long-press menu only operates on attachments belonging to this note.
     func attachmentMenu(for url: URL) -> UIMenu? {
         guard url.scheme?.lowercased() == MarkdownText.attachmentScheme, let id = HTMLSanitizer.attachmentID(inReference: url.absoluteString),
-              let record = store.attachments?.record(id: id) else { return nil }
-        if record.roleRaw == NoteAttachmentStore.Role.drawing.rawValue { return drawingMenu(for: id) }
-        guard record.roleRaw == NoteAttachmentStore.Role.scan.rawValue else { return nil }
-        return scanMenu(for: record)
+              let record = store.attachments?.record(id: id), record.noteID == noteID, !record.isCompanion,
+              let role = NoteAttachmentStore.Role(rawValue: record.roleRaw) else { return nil }
+        switch role {
+        case .drawing: return drawingMenu(for: id)
+        case .scan: return scanMenu(for: record)
+        case .plain: return plainMenu(for: record)
+        case .strokes: return nil
+        }
+    }
+
+    private func plainMenu(for record: NoteAttachmentRecord) -> UIMenu {
+        let id = record.id
+        let isImage = UTType(record.typeIdentifier)?.conforms(to: .image) == true
+        var actions = [UIAction(title: String(localized: "Öffnen"), image: UIImage(systemName: "eye")) { _ in openAttachment(id) }]
+        if !isImage { actions.append(renameAction(for: id)) }
+        actions.append(shareAction(for: id))
+        actions.append(deleteAction(for: id, title: isImage ? String(localized: "Bild") : String(localized: "Datei")))
+        return UIMenu(children: actions)
     }
 
     private func drawingMenu(for id: UUID) -> UIMenu {
@@ -126,13 +137,7 @@ extension NoteEditorView {
                             attributes: strokes == nil ? .disabled : []) { _ in
             if let strokes { inserts.cover = .drawing(DrawingSession(editing: id, drawing: strokes)) }
         }
-        let share = UIAction(title: String(localized: "Teilen"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
-            if let url = store.attachments?.exportURL(for: id) { inserts.sharing = NoteInsertState.Sharing(urls: [url]) }
-        }
-        let delete = UIAction(title: String(localized: "Löschen"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
-            deleteDrawing(id)
-        }
-        return UIMenu(children: [edit, share, delete])
+        return UIMenu(children: [edit, shareAction(for: id), deleteAction(for: id, title: String(localized: "Zeichnung"))])
     }
 
     private func scanMenu(for record: NoteAttachmentRecord) -> UIMenu {
@@ -155,21 +160,42 @@ extension NoteEditorView {
                 }
             })
         }
-        actions.append(UIAction(title: String(localized: "Umbenennen"), image: UIImage(systemName: "pencil")) { _ in
-            inserts.renaming = NoteInsertState.Renaming(id: id, name: (record.fileName as NSString).deletingPathExtension)
-        })
-        actions.append(UIAction(title: String(localized: "Teilen"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
-            if let url = store.attachments?.exportURL(for: id) { inserts.sharing = NoteInsertState.Sharing(urls: [url]) }
-        })
+        actions.append(renameAction(for: id))
+        actions.append(shareAction(for: id))
+        actions.append(deleteAction(for: id, title: String(localized: "Scan")))
         return UIMenu(children: actions)
     }
 
-    /// Renames a scan and the label of its reference in the text, so the page shows the new name. It is an own save of the page.
+    private func renameAction(for id: UUID) -> UIAction {
+        UIAction(title: String(localized: "Umbenennen"), image: UIImage(systemName: "pencil")) { _ in
+            guard mayWriteImport, let record = store.attachments?.record(id: id), record.noteID == noteID else { return }
+            inserts.renaming = NoteInsertState.Renaming(id: id, name: (record.fileName as NSString).deletingPathExtension)
+        }
+    }
+
+    private func shareAction(for id: UUID) -> UIAction {
+        UIAction(title: String(localized: "Teilen"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
+            if let url = store.attachments?.exportURL(for: id) { inserts.sharing = NoteInsertState.Sharing(urls: [url]) }
+        }
+    }
+
+    private func deleteAction(for id: UUID, title: String) -> UIAction {
+        UIAction(title: String(localized: "Löschen"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+            deleteAttachment(id, title: title)
+        }
+    }
+
+    /// Scans use the base name as their label. Imported files show the full name, including the extension.
     func renameAttachment(_ id: UUID, to name: String) {
-        guard let attachments = store.attachments else { return }
+        guard mayWriteImport, store.note(id: noteID)?.text == lastSavedText,
+              let attachments = store.attachments, let record = attachments.record(id: id), record.noteID == noteID,
+              MarkdownText.attachmentIDs(in: text).contains(id) else { return }
+        let previousName = record.fileName
         attachments.rename(id, to: name)
-        guard let renamed = attachments.record(id: id) else { return }
-        text = MarkdownText.renamingReference(of: id, to: (renamed.fileName as NSString).deletingPathExtension, in: text)
+        guard record.fileName != previousName else { return }
+        let label = record.roleRaw == NoteAttachmentStore.Role.scan.rawValue
+            ? (record.fileName as NSString).deletingPathExtension : record.fileName
+        text = MarkdownText.renamingReference(of: id, to: label, in: text)
         saveText()
     }
 

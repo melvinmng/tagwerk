@@ -10,10 +10,17 @@ final class FakeVoiceAssistant: VoiceModeAssistant {
     var onTurnFinished: ((AssistantModel.TurnOutcome) -> Void)?
     var openCards = OpenCards.none
     var sent: [String] = []
+    var blockedText: String?
     var confirmed: [[String]] = []
     var declined: [[String]] = []
     /// Outcomes reported for the next sends, in order.
     var replies: [AssistantModel.TurnOutcome] = []
+
+    func rejectIfCredential(_ text: String) -> Bool {
+        guard text == blockedText else { return false }
+        onTurnFinished?(.rejected)
+        return true
+    }
 
     func send(_ text: String, spoken: Bool) async {
         sent.append(text)
@@ -175,6 +182,19 @@ struct VoiceModeControllerTests {
         await harness.sayAndSend("Nimm den Arbeitskalender")
         #expect(harness.assistant.sent.last == "Nimm den Arbeitskalender")
         #expect(harness.assistant.declined.isEmpty)
+    }
+
+    @Test func blockedUtterance_returnsToDraftWithoutSending() async {
+        let harness = VoiceModeHarness()
+        let text = "Passwort zurücksetzen"
+        harness.assistant.blockedText = text
+        await harness.startListening()
+        await harness.say(text, until: { harness.ended == 1 })
+        #expect(harness.draft == [text])
+        #expect(harness.assistant.sent.isEmpty)
+        #expect(harness.controller.phase == .ended)
+        #expect(harness.audio.currentMode == nil)
+        #expect(harness.assistant.onTurnFinished == nil)
     }
 
     @Test func doNotSend_movesTextToDraft() async {
