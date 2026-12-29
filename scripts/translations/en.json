@@ -5352,6 +5352,7 @@
   "Sa–So": "Sat–Sun",
   "Samstag und Sonntag": "Saturday and Sunday",
   "Blockdauer · %lld min": "Block duration · %lld min",
+  "%lld min über das Blockende hinaus": "%lld min past the end of the time block",
   "Fokusdauer · %lld min": "Focus duration · %lld min",
   "Im Zeitblock bleiben %lld min. Die Höchstdauer beträgt %lld min.": "The time block has %1$lld min left. The maximum focus duration is %2$lld min.",
   "Im Zeitblock bleiben %lld min. Die Mindestdauer beträgt %lld min.": "The time block has %1$lld min left. The minimum focus duration is %2$lld min.",
