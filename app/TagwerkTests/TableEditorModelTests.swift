@@ -75,12 +75,12 @@ struct TableEditorModelTests {
         model.addColumn()
         #expect(undo.notice == nil)
         model.deleteColumn(undo: undo)
-        model.finishRemoval()
+        model.finishUndo()
         #expect(undo.notice == nil)
         model.focus = (1, 0)
         model.deleteRow(undo: undo)
         undo.showDeletion("Other") {}
-        model.finishRemoval()
+        model.finishUndo()
         #expect(undo.notice?.title == "Other")
     }
 
@@ -132,6 +132,71 @@ struct TableEditorModelTests {
         #expect(!model.canMoveRowDown)
         model.insertRowAbove()
         #expect(model.table.rows == [["r1c1"], ["r2c1"], [""], ["r3c1"]])
+    }
+
+    @Test func columnMovesKeepTheFocusedCellAndStopAtBothEdges() {
+        let model = model(columns: 3)
+        let original = model.table
+        #expect(!model.canMoveColumnLeft && model.canMoveColumnRight)
+        model.moveColumnLeft()
+        #expect(model.table == original && model.focus == (0, 0))
+        model.moveColumnRight()
+        #expect(model.focus == (0, 1) && model.text(row: 0, column: 1) == "H1")
+
+        model.focus = (2, 1)
+        #expect(model.canMoveColumnLeft && model.canMoveColumnRight)
+        model.moveColumnRight()
+        #expect(model.focus == (2, 2) && model.text(row: 2, column: 2) == "r2c1")
+        #expect(model.canMoveColumnLeft && !model.canMoveColumnRight)
+        model.moveColumnRight()
+        #expect(model.focus == (2, 2) && model.table.header == ["H2", "H3", "H1"])
+        model.moveColumnLeft()
+        model.moveColumnLeft()
+        #expect(model.focus == (2, 0) && model.table == original)
+    }
+
+    @Test func columnMovesAreDisabledWithOnlyOneColumn() {
+        let model = model(columns: 1)
+        let original = model.table
+        #expect(!model.canMoveColumnLeft && !model.canMoveColumnRight)
+        model.moveColumnLeft()
+        model.moveColumnRight()
+        #expect(model.table == original && model.focus == (0, 0))
+    }
+
+    @Test func columnMoveUndoReordersLaterEditsAndRestoresFocus() {
+        let model = model()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.focus = (1, 0)
+        model.setAlignment(.right)
+        model.moveColumnRight(undo: undo)
+        #expect(model.focus == (1, 1) && model.alignmentOfFocusedColumn == .right)
+        #expect(undo.notice != nil)
+        model.setAlignment(.center)
+        model.setText("Edited", row: 1, column: 1)
+        model.addRow()
+        model.setText("New", row: 3, column: 1)
+        undo.perform()
+        #expect(model.table.header == ["H1", "H2"])
+        #expect(model.table.alignments == [.center, .none])
+        #expect(model.table.rows == [["Edited", "r1c2"], ["r2c1", "r2c2"], ["New", ""]])
+        #expect(model.focus == (1, 0))
+    }
+
+    @Test func validColumnMovesReplaceStaleUndoAndEdgeActionsKeepIt() {
+        let model = model(columns: 3)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.deleteColumn(undo: undo)
+        let deletion = undo.notice?.id
+        model.moveColumnLeft(undo: undo)
+        #expect(deletion != nil && undo.notice?.id == deletion)
+        model.moveColumnRight(undo: undo)
+        let move = undo.notice?.id
+        #expect(move != nil && move != deletion)
+        model.moveColumnRight(undo: undo)
+        #expect(undo.notice?.id == move)
+        model.insertColumnLeft()
+        #expect(undo.notice == nil)
     }
 
     @Test func cellText_readsAndWritesHeaderAndBody() {
