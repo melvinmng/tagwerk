@@ -8,14 +8,14 @@ struct RecipeRowEditor: View {
     let categories: [String]
     let onSave: (RecipeRow) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name: String
+    @State private var name: RecipeIngredientNameDraft
     @State private var category: String
 
     init(row: RecipeRow, categories: [String], onSave: @escaping (RecipeRow) -> Void) {
         self.row = row
         self.categories = categories
         self.onSave = onSave
-        _name = State(initialValue: row.candidate.listName)
+        _name = State(initialValue: RecipeIngredientNameDraft(text: row.candidate.listName))
         _category = State(initialValue: row.candidate.category)
     }
 
@@ -28,7 +28,11 @@ struct RecipeRowEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(form: "Name", text: $name)
+                    TextField(form: "Name", text: $name.text, axis: .vertical)
+                        .lineLimit(1...5)
+                } footer: {
+                    WrappingTextLabel(text: name.hint, style: .footnote,
+                                      color: UIColor(name.isTooLong || name.hasLineBreak ? Color.redText : Color.secondaryText))
                 }
                 Section {
                     Picker("Kategorie", selection: $category) {
@@ -50,10 +54,11 @@ struct RecipeRowEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.apply) {
-                        onSave(row.edited(name: name, category: category))
+                        guard name.canApply else { return }
+                        onSave(row.edited(name: name.text, category: category))
                         dismiss()
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!name.canApply)
                 }
             }
         }

@@ -5275,5 +5275,8 @@
   "Ändere den Suchbegriff oder leere das Suchfeld.": "Try a different search term or clear the search field.",
   "Neuen Namen für „%@“ eingeben": "Enter a new name for “%@”",
   "„%@“ ist bereits für einen anderen Artikel vorgeschlagen.": "“%@” is already suggested for another item.",
-  "„%@“ steht bereits auf der Einkaufsliste.": "“%@” is already on the shopping list."
+  "„%@“ steht bereits auf der Einkaufsliste.": "“%@” is already on the shopping list.",
+  "%lld von %lld Zeichen": "%lld of %lld characters",
+  "%lld von %lld Zeichen. Bitte kürze den Namen.": "%lld of %lld characters. Please shorten the name.",
+  "Entferne die Zeilenumbrüche im Namen.": "Remove line breaks from the name."
 }
