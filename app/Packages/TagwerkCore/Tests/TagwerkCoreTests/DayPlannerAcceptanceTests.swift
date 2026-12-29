@@ -164,6 +164,15 @@ struct DayPlannerAcceptanceTests {
         #expect(plan(scenario) == plan(DayScenario(events: scenario.events)))
     }
 
+    @Test func movementWithNoWeekdaysProducesNoSuggestion() {
+        var scenario = DayScenario(events: [])
+        let withoutMovement = plan(scenario)
+        scenario.rules.movement = MovementRule(isEnabled: true, weekdays: [])
+        #expect(plan(scenario) == withoutMovement)
+        scenario.rules.movement.weekdays = [4]
+        #expect(describe(plan(scenario)).contains { $0.contains("tagwerk://recovery/") })
+    }
+
     @Test func at12_tenTasks_improvementSearch() {
         let proposal = plan(AcceptanceScenarios.at12())
         expect(proposal,
