@@ -10930,6 +10930,16 @@
         }
       }
     },
+    "Beendet am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ended on %@"
+          }
+        }
+      }
+    },
     "Beendet am %@ · %lld von %lld Abschnitten gelesen": {
       "localizations": {
         "de": {
@@ -18902,6 +18912,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ends on"
+          }
+        }
+      }
+    },
+    "Endet heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ends today"
           }
         }
       }

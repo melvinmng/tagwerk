@@ -5277,5 +5277,7 @@
   "Mo–Fr": "Mon–Fri",
   "Alle Tage": "Every day",
   "Alle Statuswechsel zeigen (%lld)": "Show all status transitions (%lld)",
-  "Alle Statusdauern zeigen (%lld)": "Show all status durations (%lld)"
+  "Alle Statusdauern zeigen (%lld)": "Show all status durations (%lld)",
+  "Beendet am %@": "Ended on %@",
+  "Endet heute": "Ends today"
 }
