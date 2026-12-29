@@ -11,6 +11,42 @@ struct TableEditorModelTests {
         return TableEditorModel(table: MarkdownTable(header: header, rows: Array(body)))
     }
 
+    @Test func newTableTracksOnlyOutstandingCellEdits() {
+        let model = TableEditorModel(table: .empty)
+        model.advance()
+        #expect(!model.hasChanges)
+        model.editCell("Title", row: 0, column: 1)
+        #expect(model.hasChanges)
+        model.editCell("Value", row: 1, column: 1)
+        model.editCell("", row: 0, column: 1)
+        #expect(model.hasChanges)
+        model.editCell("", row: 1, column: 1)
+        #expect(!model.hasChanges)
+    }
+
+    @Test func existingTableTracksStructureAndAlignmentUntilRestored() {
+        let model = model()
+        model.focus = (1, 0)
+        #expect(!model.hasChanges)
+        model.moveRowDown()
+        #expect(model.hasChanges)
+        model.moveRowUp()
+        #expect(!model.hasChanges)
+        model.setAlignment(.center)
+        #expect(model.hasChanges)
+        model.setAlignment(.none)
+        #expect(!model.hasChanges)
+        model.addColumn()
+        #expect(model.hasChanges)
+        model.deleteColumn()
+        #expect(!model.hasChanges)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.deleteRow(undo: undo)
+        #expect(model.hasChanges)
+        undo.perform()
+        #expect(!model.hasChanges)
+    }
+
     @Test func lineBreakAdvancesOnceWithoutChangingTheCell() {
         let model = model()
         model.editCell("H\n1", row: 0, column: 0)

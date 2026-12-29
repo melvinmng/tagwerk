@@ -36004,6 +36004,16 @@
         }
       }
     },
+    "Neu verteilt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rescheduled"
+          }
+        }
+      }
+    },
     "Neu · %lld": {
       "localizations": {
         "en": {
@@ -36735,6 +36745,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove unavailable items from selection"
+          }
+        }
+      }
+    },
+    "Nicht zugeordnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlinked"
           }
         }
       }
@@ -39700,6 +39720,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete person"
+          }
+        }
+      }
+    },
+    "Person oder Konto filtern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter by person or account"
           }
         }
       }
@@ -44827,6 +44857,16 @@
         }
       }
     },
+    "Stellt die vorherigen Lesetermine wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the previous reading dates"
+          }
+        }
+      }
+    },
     "Stellt verworfene Vorschläge wieder her": {
       "localizations": {
         "en": {
@@ -45243,6 +45283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit table"
+          }
+        }
+      }
+    },
+    "Tabellenänderungen verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes to the table?"
           }
         }
       }
@@ -47850,6 +47900,16 @@
         }
       }
     },
+    "Ungesicherte Änderungen verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard unsaved changes?"
+          }
+        }
+      }
+    },
     "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": {
       "localizations": {
         "en": {
@@ -48027,6 +48087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Option B"
+          }
+        }
+      }
+    },
+    "Veraltete Weckzeiten wurden abgewählt. Bitte prüfe die Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarms that changed or have already passed were deselected. Check your selection."
           }
         }
       }
@@ -50399,6 +50469,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In-app alarm sound"
+          }
+        }
+      }
+    },
+    "Weckzeit nicht mehr aktuell. Zum Abwählen tippen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This alarm time is no longer current. Tap to deselect."
           }
         }
       }
@@ -58058,6 +58138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skipped"
+          }
+        }
+      }
+    },
+    "Übersprungen: %lld von %lld. Noch ausgewählt: %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped %lld of %lld alarms. Still selected: %lld."
           }
         }
       }

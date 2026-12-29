@@ -75,10 +75,8 @@ extension NoteStore {
         guard !sections.isEmpty else { return nil }
         let record = BibleReadingPlanRecord(book: book.key, unit: unit, amount: amount, startDayKey: startDay.dayKey, createdAt: now())
         record.apply(BibleReadingPlan(book: book.number, sections: sections, weekdays: weekdays, anchorDay: startDay))
-        let previous = revision
         context.insert(record)
-        saveReadingPlans()
-        if revision != previous {
+        if saveReadingPlans() {
             // A new plan replaces the previous one in the overview. Never revive two running plans.
             dismissReadingPlanUndo?()
             dismissReadingPlanUndo = nil
@@ -98,7 +96,7 @@ extension NoteStore {
         plan.weekdays = weekdays
         plan.redistribute(from: today)
         record.apply(plan)
-        saveReadingPlans()
+        saveReadingPlanChange(record.id)
     }
 
     /// Marks the sections up to `index` as read (only a running plan). The last section closes the plan.
@@ -107,7 +105,7 @@ extension NoteStore {
         plan.markRead(throughSection: index)
         record.apply(plan)
         closeIfFinished(record, plan)
-        saveReadingPlans()
+        saveReadingPlanChange(record.id)
     }
 
     /// Opens section `index` and the ones after it again. A closed plan runs again, unless another plan runs.
@@ -116,21 +114,58 @@ extension NoteStore {
         plan.reopen(fromSection: index)
         record.apply(plan)
         if record.closedAt != nil, activeReadingPlan == nil, !plan.isFinished { record.closedAt = nil }
-        saveReadingPlans()
+        saveReadingPlanChange(record.id)
     }
 
     /// "Ab heute neu verteilen": the backlog is gone, the next section is planned for `today`.
-    func redistributeReadingPlan(_ record: BibleReadingPlanRecord, today: PlanDay) {
-        guard var plan = record.plan else { return }
+    func redistributeReadingPlan(_ record: BibleReadingPlanRecord, today: PlanDay, undo: UndoCenter? = nil) {
+        guard activeReadingPlan === record, var plan = record.plan, plan.next != nil else { return }
+        let previousDay = record.anchorDayKey
+        let previousSection = record.anchorSection
         plan.redistribute(from: today)
-        record.apply(plan)
-        saveReadingPlans()
+        guard let expected = moveReadingPlanAnchor(record, dayKey: plan.anchorDay.dayKey, section: plan.anchorSection),
+              let undo, activeReadingPlan === record, BibleReadingPlanBackup(record) == expected else { return }
+
+        // A restore can recreate an identical plan with the same UUID. Only undo on the original persisted row.
+        let modelID = record.persistentModelID
+        let id = UUID()
+        var notice = UndoCenter.Notice(id: id, title: String(localized: "Leseplan")) { [weak self] in
+            guard let self, redistributionUndo?.noticeID == id else { return }
+            redistributionUndo = nil
+            guard let current = activeReadingPlan, current.persistentModelID == modelID,
+                  BibleReadingPlanBackup(current) == expected else { return }
+            moveReadingPlanAnchor(current, dayKey: previousDay, section: previousSection)
+        }
+        notice.caption = "Neu verteilt"
+        notice.actionHint = "Stellt die vorherigen Lesetermine wieder her"
+        notice.onExpire = { [weak self] in
+            if self?.redistributionUndo?.noticeID == id { self?.redistributionUndo = nil }
+        }
+        redistributionUndo = (record.id, id, { [weak undo] in undo?.dismiss(id) })
+        undo.show(notice)
+    }
+
+    /// Capture the intended state before notifying observers. A failed save reverts only the two anchor fields.
+    @discardableResult
+    private func moveReadingPlanAnchor(_ record: BibleReadingPlanRecord, dayKey: String, section: Int) -> BibleReadingPlanBackup? {
+        let previousDay = record.anchorDayKey
+        let previousSection = record.anchorSection
+        guard previousDay != dayKey || previousSection != section else { return nil }
+        record.anchorDayKey = dayKey
+        record.anchorSection = section
+        let expected = BibleReadingPlanBackup(record)
+        guard saveReadingPlanChange(record.id) else {
+            record.anchorDayKey = previousDay
+            record.anchorSection = previousSection
+            return nil
+        }
+        return expected
     }
 
     func closeReadingPlan(_ record: BibleReadingPlanRecord) {
         guard record.closedAt == nil else { return }
         record.closedAt = now()
-        saveReadingPlans()
+        saveReadingPlanChange(record.id)
     }
 
     /// Reactivates the offered plan and reschedules unread sections from today, keeping the exact reading position.
@@ -153,10 +188,8 @@ extension NoteStore {
     /// Deletes the plan only; sessions and notes stay (LP12).
     func deleteReadingPlan(_ record: BibleReadingPlanRecord, undo: UndoCenter? = nil) {
         let snapshot = BibleReadingPlanBackup(record)
-        let previous = revision
         context.delete(record)
-        saveReadingPlans()
-        guard revision != previous, let undo else { return }
+        guard saveReadingPlanChange(snapshot.id), let undo else { return }
         undo.showDeletion(String(localized: "Leseplan")) { [weak self] in
             guard let self else { return }
             dismissReadingPlanUndo = nil
@@ -176,8 +209,22 @@ extension NoteStore {
         guard let record = activeReadingPlan, record.book == session.book,
               let start = session.resolvedStart, let end = session.resolvedEnd, var plan = record.plan,
               plan.advance(sessionStart: start, sessionEnd: end) else { return }
+        dismissRedistributionUndo(for: record.id)
         record.apply(plan)
         closeIfFinished(record, plan)
+    }
+
+    @discardableResult
+    private func saveReadingPlanChange(_ planID: UUID) -> Bool {
+        guard saveReadingPlans() else { return false }
+        dismissRedistributionUndo(for: planID)
+        return true
+    }
+
+    private func dismissRedistributionUndo(for planID: UUID) {
+        guard redistributionUndo?.planID == planID else { return }
+        redistributionUndo?.dismiss()
+        redistributionUndo = nil
     }
 
     private func closeIfFinished(_ record: BibleReadingPlanRecord, _ plan: BibleReadingPlan) {

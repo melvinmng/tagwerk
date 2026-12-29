@@ -38,6 +38,7 @@ final class WaitingSheetModel {
     private var plannedDays: [TaskID: PlanDay] = [:]
     private var blockCounts: [TaskID: Int] = [:]
     private var editorDue: DueDate?
+    private var selectedChoice: FollowUpChoice
 
     /// The remote dependency is read-only. Only the local follow-up can be changed here.
     var isGitHubFollowUp: Bool {
@@ -50,7 +51,10 @@ final class WaitingSheetModel {
     private(set) var friendID: UUID?
     private var pickedName: String?
     var note: String
-    var choice: FollowUpChoice
+    var choice: FollowUpChoice {
+        get { selectedChoice }
+        set { updateSchedule(choice: newValue, due: editorDue) }
+    }
     /// Deleting calendar blocks cannot be undone. Each form starts with deletion off.
     var deleteFutureBlocks = false
 
@@ -69,6 +73,7 @@ final class WaitingSheetModel {
         self.friendID = existing?.friendID
         self.pickedName = existing?.friendID == nil ? nil : existing?.personName
         self.note = existing?.note ?? ""
+        let choice: FollowUpChoice
         if let lead = existing?.leadDays, lead > 0, tasks.first?.due != nil {
             choice = .beforeDue(lead)
         } else if let existing {
@@ -82,6 +87,7 @@ final class WaitingSheetModel {
         } else {
             choice = .date(today.adding(days: defaultDays, calendar: calendar))
         }
+        self.selectedChoice = choice
         for task in tasks {
             if let day = plannedDayOf(task.id), day >= today { plannedDays[task.id] = day }
             blockCounts[task.id] = blockCountOf(task.id)
@@ -196,17 +202,30 @@ final class WaitingSheetModel {
     // MARK: Hint, planning and footer
 
     func updateEditorDue(_ due: DueDate?) {
-        let wasUndated = editorDue == nil
-        editorDue = due
+        var choice = self.choice
         if due == nil, case .beforeDue(let days) = choice {
             choice = .days(days)
-        } else if wasUndated, due != nil, existing == nil, defaultDays > 0, choice == .days(defaultDays) {
+        } else if editorDue == nil, due != nil, existing == nil, defaultDays > 0, choice == .days(defaultDays) {
             choice = .beforeDue(defaultDays)
         }
+        updateSchedule(choice: choice, due: due)
+    }
+
+    /// Compare the final deadline and follow-up together. A hidden switch must not restore an earlier deletion choice.
+    private func updateSchedule(choice: FollowUpChoice, due: DueDate?) {
+        guard choice != selectedChoice || due != editorDue else { return }
+        let previous = deleteFutureBlocks ? blockDeletionTaskIDs : nil
+        editorDue = due
+        selectedChoice = choice
+        if let previous, previous != blockDeletionTaskIDs { deleteFutureBlocks = false }
     }
 
     private var restingTasks: [TaskItem] {
         tasks.filter { rests(withDue: tasks.count == 1 ? editorDue : $0.due) }
+    }
+
+    private var blockDeletionTaskIDs: Set<TaskID> {
+        Set(restingTasks.compactMap { (blockCounts[$0.id] ?? 0) > 0 ? $0.id : nil })
     }
 
     private var futureBlockCount: Int {

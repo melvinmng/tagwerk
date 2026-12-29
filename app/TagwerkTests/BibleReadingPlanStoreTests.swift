@@ -195,6 +195,126 @@ struct BibleReadingPlanStoreTests {
         #expect(record.plan?.status(today: later, calendar: calendar) == .dueToday)
     }
 
+    @Test func undoRedistribution_restoresEveryDueDateAndKeepsPartialProgressAndNoteEdits() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let record = try createRomansPlan(weekdays: [2, 4, 6])
+        store.markReadingPlanRead(record, throughSection: 0)
+        store.redistributeReadingPlan(record, today: PlanDay(year: 2026, month: 12, day: 11))
+        let session = readSession(BiblePassage(start: ref(2, 1), end: ref(3, 5)))
+        let savedSession = BibleStudySessionBackup(session)
+        let note = try #require(store.bibleNote(bookKey: romans.key))
+        let saturday = PlanDay(year: 2026, month: 12, day: 19)
+        let before = try #require(store.readingPlanOffer(today: saturday, calendar: calendar))
+        let dates = before.plan.sections.indices.map { before.plan.dueDay(ofSection: $0, calendar: calendar) }
+        #expect(dates[15] == PlanDay(year: 2027, month: 1, day: 13))
+        #expect(before.status == .behind(readingDays: 3))
+        let habitRevision = store.habitRevision
+        let sections = record.sectionsData
+        var changes = 0
+        store.onBibleStudyChanged = { changes += 1 }
+
+        store.redistributeReadingPlan(record, today: saturday, undo: undo)
+        let moved = try #require(record.plan)
+        #expect(moved.anchorSection == 2 && moved.status(today: saturday, calendar: calendar) == .restDay)
+        #expect(moved.dueDay(ofSection: 15, calendar: calendar) == PlanDay(year: 2027, month: 1, day: 20))
+        #expect(moved.next == before.next && moved.readThrough == ref(3, 5))
+        #expect(undo.notice?.showsAction == true && changes == 1)
+        store.updateText(note.id, text: note.text + "\nObservation")
+        let editedNote = NoteBackup(note)
+        undo.perform()
+
+        let reloaded = NoteStore(context: ModelContext(container))
+        let restored = try #require(reloaded.readingPlanOffer(today: saturday, calendar: calendar))
+        let restoredDates = restored.plan.sections.indices.map { restored.plan.dueDay(ofSection: $0, calendar: calendar) }
+        #expect(restoredDates == dates && restored == before)
+        #expect(reloaded.activeReadingPlan?.sectionsData == sections)
+        #expect(reloaded.sessions().map(BibleStudySessionBackup.init) == [savedSession])
+        let savedNote = try #require(reloaded.bibleNote(bookKey: romans.key))
+        #expect(NoteBackup(savedNote) == editedNote)
+        #expect(undo.notice == nil && changes == 2 && store.habitRevision == habitRevision)
+    }
+
+    @Test func undoRedistribution_retiresAfterPaceProgressOrClosureChanges() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let record = try createRomansPlan()
+        let later = today.adding(days: 3, calendar: calendar)
+        store.redistributeReadingPlan(record, today: later, undo: undo)
+        let first = try #require(undo.notice)
+        store.updateReadingPlan(record, unit: .chapters, amount: 1, weekdays: [2, 4], today: later)
+        #expect(undo.notice == nil)
+        store.updateReadingPlan(record, unit: .chapters, amount: 1, weekdays: Set(1...7), today: later)
+        first.action()
+        #expect(record.anchorDayKey == later.dayKey)
+
+        let nextWeek = later.adding(days: 7, calendar: calendar)
+        store.redistributeReadingPlan(record, today: nextWeek, undo: undo)
+        #expect(undo.notice != nil)
+        _ = readSession(BiblePassage(start: ref(1, 1), end: ref(1, 10)))
+        #expect(undo.notice == nil)
+        undo.perform()
+        #expect(record.anchorDayKey == nextWeek.dayKey && record.plan?.readThrough == ref(1, 10))
+
+        store.redistributeReadingPlan(record, today: nextWeek.adding(days: 7, calendar: calendar), undo: undo)
+        #expect(undo.notice != nil)
+        store.closeReadingPlan(record)
+        #expect(undo.notice == nil)
+    }
+
+    @Test func undoRedistribution_refusesChangesOutsideThePlanEditor() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let record = try createRomansPlan()
+        store.redistributeReadingPlan(record, today: today.adding(days: 5, calendar: calendar), undo: undo)
+        #expect(undo.notice != nil)
+        record.weekdayMask = 62
+        try container.mainContext.save()
+        let changed = BibleReadingPlanBackup(record)
+        let revision = store.revision
+        undo.perform()
+        #expect(BibleReadingPlanBackup(record) == changed && store.revision == revision)
+    }
+
+    @Test func undoRedistribution_rejectsAnIdenticalReplacementWithTheSamePlanID() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let record = try createRomansPlan()
+        store.redistributeReadingPlan(record, today: today.adding(days: 3, calendar: calendar), undo: undo)
+        let moved = BibleReadingPlanBackup(record)
+        let replacement = moved.makeRecord()
+        container.mainContext.delete(record)
+        container.mainContext.insert(replacement)
+        try container.mainContext.save()
+        #expect(undo.notice != nil)
+        undo.perform()
+        #expect(store.activeReadingPlan === replacement)
+        #expect(BibleReadingPlanBackup(replacement) == moved)
+    }
+
+    @Test func undoRedistribution_onlyRevertsTheLatestMove() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let record = try createRomansPlan()
+        store.redistributeReadingPlan(record, today: today.adding(days: 3, calendar: calendar), undo: undo)
+        let first = try #require(undo.notice)
+        let intermediate = BibleReadingPlanBackup(record)
+        let later = today.adding(days: 7, calendar: calendar)
+        store.redistributeReadingPlan(record, today: later, undo: undo)
+        first.action()
+        #expect(record.anchorDayKey == later.dayKey)
+        undo.perform()
+        #expect(BibleReadingPlanBackup(record) == intermediate && undo.notice == nil)
+    }
+
+    @Test func redistribute_ignoresUnchangedOrClosedPlansAndPreservesOtherNotices() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let record = try createRomansPlan()
+        undo.showDeletion("Other") {}
+        let original = try #require(undo.notice)
+        let revision = store.revision
+        store.redistributeReadingPlan(record, today: today, undo: undo)
+        #expect(undo.notice?.id == original.id && store.revision == revision)
+        store.closeReadingPlan(record)
+        store.redistributeReadingPlan(record, today: today.adding(days: 1, calendar: calendar), undo: undo)
+        #expect(undo.notice?.id == original.id && record.anchorDayKey == today.dayKey)
+    }
+
     @Test func closePlan_keepsSessionsAndNotes() throws {
         let record = try createRomansPlan()
         _ = readSession(BiblePassage(start: ref(1, 1), end: ref(1, 32)))

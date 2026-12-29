@@ -18,7 +18,17 @@ struct FinancePlannedSheet: View {
     @State private var draft = FinancePlannedItemDraft()
     @State private var amount = ""
     @State private var date = Date.now
-    @State private var loaded = false
+    @State private var initialValues: FinancePlannedFormValues?
+    @State private var showsDiscardConfirmation = false
+
+    private var formValues: FinancePlannedFormValues {
+        FinancePlannedFormValues(draft: draft, amount: amount, date: date, calendar: environment.finance.calendar)
+    }
+
+    private var hasChanges: Bool {
+        guard let initialValues else { return false }
+        return formValues != initialValues
+    }
 
     private var title: Text {
         switch mode {
@@ -28,13 +38,13 @@ struct FinancePlannedSheet: View {
     }
 
     private var canSave: Bool {
-        loaded && !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        initialValues != nil && !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && (MoneyField.cents(from: amount, allowsNegative: false) ?? 0) > 0
     }
 
     var body: some View {
         let model = environment.finance
-        let selectedDay = PlanDay(date: date, calendar: model.calendar)
+        let selectedDay = formValues.day
         let forecastDay = FinanceDay(year: selectedDay.year, month: selectedDay.month, day: selectedDay.day)
         NavigationStack {
             Form {
@@ -49,7 +59,7 @@ struct FinancePlannedSheet: View {
                 Section {
                     Toggle("In Prognose einbeziehen", isOn: $draft.isIncluded)
                         .accessibilityIdentifier("financePlanned.include")
-                    if loaded, let exclusion = dateWindow?.exclusion(for: forecastDay, isIncluded: draft.isIncluded) {
+                    if initialValues != nil, let exclusion = dateWindow?.exclusion(for: forecastDay, isIncluded: draft.isIncluded) {
                         FinancePlannedDateNotice(exclusion: exclusion, calendar: model.calendar, identifier: "financePlanned.dateNotice")
                     }
                     if !draft.isIncluded {
@@ -75,10 +85,11 @@ struct FinancePlannedSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .modifier(FinanceSheetActions(title: title,
                                           cancelID: "financePlanned.cancel", saveID: "financePlanned.save",
-                                          canSave: canSave, save: save))
+                                          canSave: canSave, save: save, cancel: cancel))
             .onAppear {
-                guard !loaded else { return }
-                loaded = true
+                guard initialValues == nil else { return }
+                // Capture all prefilled fields, including the default date on early returns.
+                defer { initialValues = formValues }
                 date = model.store.today.adding(days: 1, calendar: model.calendar).startDate(in: model.calendar)
                 switch mode {
                 case .create:
@@ -93,7 +104,20 @@ struct FinancePlannedSheet: View {
                 amount = FinanceText.fieldText(draft.amountCents)
             }
         }
+        .interactiveDismissDisabled(hasChanges)
+        .alert("Ungesicherte Änderungen verwerfen?", isPresented: $showsDiscardConfirmation) {
+            Button("Verwerfen", role: .destructive) { dismiss() }
+            Button("Weiter bearbeiten", role: .cancel) {}
+        }
         .modifier(UITestAppearance())
+    }
+
+    private func cancel() {
+        if hasChanges {
+            showsDiscardConfirmation = true
+        } else {
+            dismiss()
+        }
     }
 
     private func save() {
@@ -107,6 +131,19 @@ struct FinancePlannedSheet: View {
             model.store.addPlannedItem(draft)
         }
         dismiss()
+    }
+}
+
+/// Amount and date are edited outside the draft. Preserve even incomplete input and compare only the visible calendar day.
+struct FinancePlannedFormValues: Equatable {
+    private let draft: FinancePlannedItemDraft
+    private let amount: String
+    let day: PlanDay
+
+    init(draft: FinancePlannedItemDraft, amount: String, date: Date, calendar: Calendar) {
+        self.draft = draft
+        self.amount = amount
+        day = PlanDay(date: date, calendar: calendar)
     }
 }
 

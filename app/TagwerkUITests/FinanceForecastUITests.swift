@@ -180,6 +180,37 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertEqual(include.value as? String, "1")
     }
 
+    func testNewPlannedItemProtectsAnInvalidAmountUntilDiscarded() {
+        openForecastArea("forecast")
+        let add = app.buttons["financeForecast.addItem.toolbar"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        add.tap()
+        let amount = app.textFields["financePlanned.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: Self.timeout))
+        let cancel = app.buttons["financePlanned.cancel"]
+        cancel.tap()
+        waitUntilGone(amount)
+
+        add.tap()
+        XCTAssertTrue(amount.waitForExistence(timeout: Self.timeout))
+        amount.tap()
+        amount.typeText("12,345")
+        XCTAssertTrue(app.staticTexts["Kein gültiger Betrag"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["financePlanned.save"].isEnabled)
+        if app.keyboards.firstMatch.exists {
+            tapButton("Tastatur ausblenden")
+            waitUntilGone(app.keyboards.firstMatch)
+        }
+        app.navigationBars["Neuer Einmalposten"].swipeDown()
+        XCTAssertTrue(amount.exists)
+        cancel.tap()
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(amount.value as? String, "12,345")
+        cancel.tap()
+        tapButton("Verwerfen")
+        waitUntilGone(amount)
+    }
+
     func testPlannedItemCanBeExcludedFromTheForecast() {
         openForecastArea("forecast")
         let include = app.switches["financeForecast.include.Laptop"]
@@ -237,6 +268,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         waitUntilGone(notice)
         XCTAssertEqual(include.value as? String, "0")
         app.buttons["financePlanned.cancel"].tap()
+        tapButton("Verwerfen")
         waitUntilGone(include)
 
         let rowNotice = app.staticTexts["financeForecast.dateNotice.Today Expense"].firstMatch
@@ -271,6 +303,26 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         let rowNotice = app.staticTexts["financeForecast.dateNotice.Later Expense"].firstMatch
         _ = scrollClearOfTabBar(rowNotice)
         XCTAssertEqual(rowNotice.label, expected)
+    }
+
+    func testPlannedItemCanReturnToItsOriginalDirectionAtLargestTextSize() {
+        openForecastArea("forecast")
+        let edit = app.buttons["financeForecast.edit.Laptop"].firstMatch
+        scrollClearOfTabBar(edit, maxSwipes: 24).tap()
+        let direction = app.buttons["Art"].firstMatch
+        scrollTo(direction)
+        direction.tap()
+        onScreen(label: "Einnahme").tap()
+        let cancel = app.buttons["financePlanned.cancel"]
+        XCTAssertTrue(cancel.isHittable)
+        cancel.tap()
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(direction.value as? String, "Einnahme")
+
+        direction.tap()
+        onScreen(label: "Ausgabe").tap()
+        cancel.tap()
+        waitUntilGone(cancel)
     }
 
     func testRecurringItemCanBeAdded() throws {
