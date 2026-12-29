@@ -94,7 +94,7 @@ struct RootView: View {
     private var tabsWithNavigation: some View {
         TabView(selection: tabSelection) {
             Tab("Planen", systemImage: "calendar", value: 0) {
-                PlanView(model: environment.planning,
+                PlanView(model: environment.planning, isActive: selectedTab == 0,
                          onOpenTask: { id in
                              // The calendar behind the voice mode only scrolls; no second sheet (plan stage 2, point 17).
                              guard !environment.voiceMode.isRunning else { return }
@@ -108,7 +108,7 @@ struct RootView: View {
             }
 
             Tab("Aufgaben", systemImage: "checklist", value: 1) {
-                TaskListView(model: environment.taskList, onShowDay: showDay,
+                TaskListView(model: environment.taskList, isActive: selectedTab == 1, onShowDay: showDay,
                              onEditRecurring: { item, day in recurringEdit = RecurringEdit(item: item, day: day) })
             }
 
