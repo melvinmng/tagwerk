@@ -4,14 +4,16 @@ import TagwerkCore
 @testable import GitHubKit
 
 @Suite struct RepositoryLabelSearchTests {
-    @Test(arguments: [
+    private static let searchCases: [(String, [Int])] = [
         ("  \tCRASH\n", [4]),
         ("dashboard", [2, 4]),
         ("gOoD fIrSt", [9]),
         ("missing", []),
         ("", [2, 4, 9]),
         (" \t\n", [2, 4, 9])
-    ])
+    ]
+
+    @Test(arguments: RepositoryLabelSearchTests.searchCases)
     func filtersLoadedLabels(query: String, expectedIDs: [Int]) throws {
         let labels = try JSONDecoder().decode([RepositoryLabel].self, from: Data("""
             [
