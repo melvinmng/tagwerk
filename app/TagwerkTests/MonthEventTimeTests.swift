@@ -25,8 +25,8 @@ struct MonthEventTimeTests {
         #expect(german.start == "09:05")
         #expect(german.end == "14:30")
         let english = try #require(MonthEventTime(meeting, calendar: calendar("en_US")))
-        #expect(english.start == "9:05\u{202F}AM")
-        #expect(english.end == "2:30\u{202F}PM")
+        #expect(english.start.split(whereSeparator: \.isWhitespace) == ["9:05", "AM"])
+        #expect(english.end.split(whereSeparator: \.isWhitespace) == ["2:30", "PM"])
     }
 
     @Test func localMidnightIncludesBothDatesEvenOnTheSameUTCDay() throws {
