@@ -3608,6 +3608,8 @@
   "Lesetage: An den anderen Tagen steht kein Abschnitt an.": "Reading days: no section is due on the other days.",
   "Jedes Kapitel wird in gleich große Teile geteilt; ein Abschnitt reicht nie über ein Kapitelende.": "Each chapter is split into equal parts; a section never runs past the end of a chapter.",
   "Leseplan anlegen": "Create reading plan",
+  "Leseplan fortsetzen": "Resume reading plan",
+  "Leseplan fortsetzen · %@": "Resume reading plan · %@",
   "Ein Buch in festen Abschnitten lesen": "Read a book in fixed sections",
   "Leseplan · Rest von Abschnitt %lld": "Reading plan · Rest of section %lld",
   "Leseplan · Abschnitt %lld von %lld": "Reading plan · Section %1$lld of %2$lld",
