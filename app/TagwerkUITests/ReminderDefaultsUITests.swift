@@ -80,6 +80,18 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         XCTAssertTrue(timeBlocksRow().label.contains("Zum Beginn"), "The overview does not show the choice")
     }
 
+    func testCustomDefaultShowsARelativePreviewWithoutAnEvent() {
+        openReminderDefaults()
+        timeBlocksRow().tap()
+        let custom = app.buttons["Eigene …"].firstMatch
+        scrollTo(custom)
+        custom.tap()
+        XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["1 Stunde vorher"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts[AccessibilityID.EventReminders.fireDatePreview].exists)
+        XCTAssertFalse(app.staticTexts["Der Hinweis liegt in der Vergangenheit."].exists)
+    }
+
     /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen" › "Sichern", then "Planen" (see `PlanUITests`, from which this
     /// is taken: the row lies at the edge of the tab bar, so the tap is retried when the editor did not open).
     private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {

@@ -14204,6 +14204,16 @@
         }
       }
     },
+    "Der Hinweis liegt in der Vergangenheit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This alert time has already passed."
+          }
+        }
+      }
+    },
     "Der Jira-Vorgang bleibt unverändert.": {
       "localizations": {
         "en": {

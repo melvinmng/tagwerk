@@ -125,6 +125,7 @@ enum AccessibilityID {
     enum EventReminders {
         /// The row "Erinnerungen" in the detail sheet of an event or time block; its value is the short form of the alarms.
         static let row = "eventReminders.row"
+        static let fireDatePreview = "eventReminders.fireDatePreview"
     }
 
     enum EventEdit {
