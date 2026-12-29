@@ -236,7 +236,9 @@ struct PlanTaskPicker: View {
                 Button {
                     Task { await model.assign(task.id, to: day) }
                     dismiss()
-                } label: { TaskChoiceLabel(task: task, symbol: "calendar.badge.plus") }
+                } label: {
+                    TaskChoiceLabel(task: task, symbol: "calendar.badge.plus", titleOverride: BlockPlanner.blockTitle(for: task))
+                }
                 .foregroundStyle(.primary)
             }
             .overlay {
@@ -246,7 +248,8 @@ struct PlanTaskPicker: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .adaptiveListSearch(text: $search, prompt: Text("Aufgabe suchen"))
+            .adaptiveListSearch(text: $search, prompt: Text("Titel, #42 oder ABC-7"))
+            .autocorrectionDisabled()
             .navigationTitle(day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()

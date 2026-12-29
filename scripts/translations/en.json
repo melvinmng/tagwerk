@@ -5464,5 +5464,6 @@
   },
   "%@ wieder aktivieren": "Restore %@",
   "Alle wieder aktivieren": "Restore all",
-  "Diesen Namen gibt es schon in %@. Du kannst eine weitere Person mit diesem Namen anlegen.": "This name already appears in %@. You can add another person with the same name."
+  "Diesen Namen gibt es schon in %@. Du kannst eine weitere Person mit diesem Namen anlegen.": "This name already appears in %@. You can add another person with the same name.",
+  "Titel, #42 oder ABC-7": "Title, #42 or ABC-7"
 }

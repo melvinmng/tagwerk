@@ -704,12 +704,13 @@ struct TaskLinkPicker: View {
 struct TaskChoiceLabel: View {
     let task: TaskItem
     let symbol: String
+    var titleOverride: String? = nil
 
     var body: some View {
         let path = ([task.container.name] + task.subContainers.map(\.name)).filter { !$0.isEmpty }.joined(separator: " · ")
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(task.title)
+                Text(titleOverride ?? task.title)
                 if !path.isEmpty { Text(path).font(.caption).foregroundStyle(.secondaryText) }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -719,7 +720,7 @@ struct TaskChoiceLabel: View {
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(task.title)
+        .accessibilityLabel(titleOverride ?? task.title)
         .accessibilityValue(path)
     }
 }
