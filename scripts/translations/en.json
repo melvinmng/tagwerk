@@ -5477,5 +5477,14 @@
   "Keine Kontakteinträge gefunden": "No matching contact entries",
   "Artikeländerungen verwerfen?": "Discard changes to this item?",
   "Treffer auswählen": "Select results",
-  "%@ Der geplante Tag bleibt unverändert. Prüfe die Zeitblöcke im Kalender.": "%@ The planned day hasn’t changed. Check the time blocks in your calendar."
+  "%@ Der geplante Tag bleibt unverändert. Prüfe die Zeitblöcke im Kalender.": "%@ The planned day hasn’t changed. Check the time blocks in your calendar.",
+  "Sichtbare Quellen": "Visible sources",
+  "Aktivieren (%lld)": "Enable (%lld)",
+  "Deaktivieren (%lld)": "Disable (%lld)",
+  "Sichtbare Quellen deaktivieren?": "Disable visible sources?",
+  "Deaktivieren": "Disable",
+  "%lld sichtbare Quellen werden in Tagwerk deaktiviert.": {
+    "one": "%lld visible source will be disabled in Tagwerk.",
+    "other": "%lld visible sources will be disabled in Tagwerk."
+  }
 }
