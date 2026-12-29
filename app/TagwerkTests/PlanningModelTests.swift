@@ -1613,6 +1613,65 @@ struct PlanningModelTests {
         #expect(model.alarms(ofEvent: second.id) == [.at(daysBefore: 1, hour: 18, minute: 0)])
     }
 
+    @Test func blockDayShortcuts_previewFromTodayAndWriteOnlyTheConfirmedDay() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let block = try blocks.createBlock(for: task, start: at(27, 14, 8), minutes: 45)
+        model.showDay(of: block)
+
+        let first = model.movedBlockInterval(block, on: model.planDay(for: .tomorrow))
+        let selected = model.movedBlockInterval(block, on: model.planDay(for: .nextMonday))
+        #expect(first == DateInterval(start: at(19, 14, 15), end: at(19, 15)))
+        #expect(selected == DateInterval(start: at(23, 14, 15), end: at(23, 15)))
+        #expect(calendarStore.writes == [.createBlock])
+        #expect(planStore.assignment(for: task.id) == PlanDay(date: block.start, calendar: calendar))
+
+        try await model.moveBlockReportingErrors(block, to: selected)
+        #expect(calendarStore.writes == [.createBlock, .updateEvent])
+        #expect(calendarStore.updateSpans == [.thisEvent])
+        #expect(calendarStore.event(id: block.id)?.start == selected.start)
+        #expect(calendarStore.event(id: block.id)?.end == selected.end)
+        #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 23))
+    }
+
+    @Test func blockDayMove_failedWriteKeepsAssignmentAndAllowsRetryWithoutGlobalError() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let block = try blocks.createBlock(for: task, start: at(18, 14), minutes: 60)
+        let selected = model.movedBlockInterval(block, on: tomorrow)
+        calendarStore.storedEvents[0].isEditable = false
+
+        await #expect(throws: TaskWriteError.self) {
+            try await model.moveBlockReportingErrors(block, to: selected)
+        }
+        #expect(model.lastError == nil)
+        #expect(calendarStore.event(id: block.id)?.start == block.start)
+        #expect(planStore.assignment(for: task.id) == today)
+
+        calendarStore.storedEvents[0].isEditable = true
+        try await model.moveBlockReportingErrors(block, to: selected)
+        #expect(calendarStore.event(id: block.id)?.start == selected.start)
+        #expect(planStore.assignment(for: task.id) == tomorrow)
+        #expect(model.lastError == nil)
+    }
+
+    @Test(arguments: [PlanDay(year: 2027, month: 3, day: 28), PlanDay(year: 2027, month: 10, day: 31)])
+    func blockDayMove_savesPreviewAtTheSameClockTimeOnShortAndLongDays(day: PlanDay) async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let block = try blocks.createBlock(for: task, start: at(18, 9, 15), minutes: 90)
+        let preview = model.movedBlockInterval(block, on: day)
+        #expect(PlanDay(date: preview.start, calendar: calendar) == day)
+        #expect(calendar.component(.hour, from: preview.start) == 9)
+        #expect(calendar.component(.minute, from: preview.start) == 15)
+        #expect(preview.duration == 90 * 60)
+
+        try await model.moveBlockReportingErrors(block, to: preview)
+        let saved = try #require(calendarStore.event(id: block.id))
+        #expect(DateInterval(start: saved.start, end: saved.end) == preview)
+        #expect(planStore.assignment(for: task.id) == day)
+    }
+
     @Test func moveBlock_changesEventAndAssignment() async throws {
         let model = await model()
         let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
@@ -1654,9 +1713,10 @@ struct PlanningModelTests {
         let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
         var block = try blocks.createBlock(for: task, start: at(18, 14), minutes: 60)
         block.version = "stale"
-        await model.moveBlock(block, toStartMinutes: 15 * 60, on: today)
+        await model.moveBlock(block, toStartMinutes: 15 * 60, on: tomorrow)
         #expect(model.lastError != nil)
         #expect(calendarStore.event(id: block.id)?.start == at(18, 14))
+        #expect(planStore.assignment(for: task.id) == today)
     }
 
     @Test func gaps_today_startFromNowAndSkipBlocks() async throws {

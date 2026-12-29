@@ -1678,7 +1678,15 @@ final class PlanningModel {
         set { settings.prefersTimelineList = !newValue }
     }
 
-    /// Shared by the preview and the write so snapping and day boundaries agree.
+    /// Resolve the original clock time on the selected day before applying the grid rules.
+    func movedBlockInterval(_ block: CalendarEvent, on day: PlanDay) -> DateInterval {
+        let parts = calendar.dateComponents([.hour, .minute], from: block.start)
+        let wallStart = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        let elapsed = day.elapsedMinutes(forWallMinutes: wallStart, calendar: calendar)
+        return movedBlockInterval(block, toStartMinutes: elapsed, on: day)
+    }
+
+    /// Grid positions are elapsed minutes from midnight, also on 23- and 25-hour days.
     func movedBlockInterval(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) -> DateInterval {
         let dayStart = day.startDate(in: calendar)
         let length = Int(block.end.timeIntervalSince(block.start) / 60)
@@ -1687,20 +1695,27 @@ final class PlanningModel {
         return DateInterval(start: start, duration: TimeInterval(range.count * 60))
     }
 
+    /// Save the exact preview. The sheet handles a failed write locally and keeps its selection.
+    func moveBlockReportingErrors(_ block: CalendarEvent, to target: DateInterval) async throws {
+        let moved = try calendarStore.moveBlock(id: block.id, to: target.start, end: target.end,
+                                                expectedVersion: block.version)
+        let day = PlanDay(date: moved.start, calendar: calendar)
+        if PlanDay(date: block.start, calendar: calendar) != day, let taskID = resolvedLinks[block.id]?.taskID
+            ?? block.url.flatMap(TaskLinkURL.parse) {
+            planStore.assign(taskID, to: day)
+        }
+        await reload()
+    }
+
     func moveBlock(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) async {
         let target = movedBlockInterval(block, toStartMinutes: toStartMinutes, on: day)
         do {
-            _ = try calendarStore.moveBlock(id: block.id, to: target.start, end: target.end,
-                                            expectedVersion: block.version)
-            if PlanDay(date: block.start, calendar: calendar) != day, let taskID = resolvedLinks[block.id]?.taskID
-                ?? block.url.flatMap(TaskLinkURL.parse) {
-                planStore.assign(taskID, to: day)
-            }
+            try await moveBlockReportingErrors(block, to: target)
         } catch {
             lastError = TaskListModel.message(for: error)
             pendingClearToken &+= 1
+            await reload()
         }
-        await reload()
     }
 
     /// Changes the length of a block (snapped to 15 min, at least 15 min), keeping its start.
