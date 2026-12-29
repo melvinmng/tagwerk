@@ -16,6 +16,11 @@ struct EventWebLink {
         self.host = host
     }
 
+    /// A search result can outlive a calendar edit, including a change to the meeting token alone.
+    func confirmedURL(matching current: URL?) -> URL? {
+        current == url ? url : nil
+    }
+
     /// Use the ASCII domain from the URL authority, including punycode for international names.
     /// Checking the name locally avoids resolving or contacting the destination when the sheet opens.
     private static func isWebDomain(_ host: String) -> Bool {
