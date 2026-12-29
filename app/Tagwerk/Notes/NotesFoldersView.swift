@@ -9,6 +9,7 @@ struct NotesFoldersView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let store: NoteStore
 
+    @State private var folderQuery = ""
     @State private var isCreating = false
     @State private var creatingParentID: UUID?
     @State private var renaming: NoteFolderRecord?
@@ -22,26 +23,23 @@ struct NotesFoldersView: View {
     }
 
     var body: some View {
-        let counts = displayedCounts()
         let tree = store.folderTree()
-        let sections = NoteFolderSections.sections(tree)
         List {
-            Section {
-                scopeRow(.all, symbol: "tray.full", title: "Alle Notizen", count: store.count)
-                scopeRow(.standard, symbol: "note.text", title: "Notizen", count: store.notes(.own).count)
-                ForEach(NoteFolderSections.pinned(tree)) { folderRow($0, count: counts[$0.id] ?? 0) }
-            }
-            ForEach(sections, id: \.kind) { section in
-                switch section.kind {
-                case .own: ownSection(section.folders, counts: counts)
-                case .routines: routinesSection(section.folders, counts: counts)
-                case .personal: personalSection(section.folders, counts: counts)
+            if let matches = NoteFolderSearch(folderQuery).ownMatches(in: tree) {
+                let counts = store.folderCounts()
+                Section("Meine Ordner") {
+                    if matches.isEmpty {
+                        Text("Keine eigenen Ordner gefunden.").foregroundStyle(.secondaryText)
+                    }
+                    ForEach(matches) { match in
+                        folderRow(match.node, count: counts[match.id] ?? 0, path: match.path)
+                    }
                 }
-            }
-            Section {
-                scopeRow(.trash, symbol: "trash", title: "Zuletzt gelöscht", count: store.trashedCount)
+            } else {
+                overview(tree)
             }
         }
+        .adaptiveListSearch(text: $folderQuery, prompt: Text("Ordner oder Pfad"))
         // A deletion notice can survive navigation back to the folders. Keep the trash row above it.
         .undoCapsuleHost(.sheet)
         .navigationTitle("Notizen")
@@ -96,6 +94,27 @@ struct NotesFoldersView: View {
     }
 
     // MARK: Sections
+
+    @ViewBuilder
+    private func overview(_ tree: [NoteFolderNode]) -> some View {
+        let counts = displayedCounts()
+        let sections = NoteFolderSections.sections(tree)
+        Section {
+            scopeRow(.all, symbol: "tray.full", title: "Alle Notizen", count: store.count)
+            scopeRow(.standard, symbol: "note.text", title: "Notizen", count: store.notes(.own).count)
+            ForEach(NoteFolderSections.pinned(tree)) { folderRow($0, count: counts[$0.id] ?? 0) }
+        }
+        ForEach(sections, id: \.kind) { section in
+            switch section.kind {
+            case .own: ownSection(section.folders, counts: counts)
+            case .routines: routinesSection(section.folders, counts: counts)
+            case .personal: personalSection(section.folders, counts: counts)
+            }
+        }
+        Section {
+            scopeRow(.trash, symbol: "trash", title: "Zuletzt gelöscht", count: store.trashedCount)
+        }
+    }
 
     /// "Meine Ordner": the heading carries the plus button, so a new folder is one tap away even without a folder.
     private func ownSection(_ folders: [NoteFolderNode], counts: [UUID: Int]) -> some View {
@@ -200,13 +219,13 @@ struct NotesFoldersView: View {
         }
     }
 
-    private func folderRow(_ node: NoteFolderNode, count: Int) -> some View {
+    private func folderRow(_ node: NoteFolderNode, count: Int, path: String? = nil) -> some View {
         let folder = node.folder
         return Button {
             environment.pluginPath.append(.notesFolder(.folder(folder.id)))
         } label: {
-            rowLabel(symbol: folder.role == nil ? "folder" : Self.symbol(for: folder.role), title: Text(folder.name), count: count, depth: node.depth, role: folder.role,
-                     isLocked: isProtected(folderID: folder.id))
+            rowLabel(symbol: folder.role == nil ? "folder" : Self.symbol(for: folder.role), title: Text(path ?? folder.name),
+                     count: count, depth: path == nil ? node.depth : 1, role: folder.role, isLocked: isProtected(folderID: folder.id))
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -232,7 +251,7 @@ struct NotesFoldersView: View {
 
     /// A private folder behind the lock (the switch "Private Ordner sperren" is on): its row carries the lock.
     private func isProtected(folderID: UUID) -> Bool {
-        NoteProtection.isProtectedFolder(isPrivateFolder: NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info)).contains(folderID),
+        NoteProtection.isProtectedFolder(isPrivateFolder: store.privateFolderIDs().contains(folderID),
                                          settings: environment.noteLock.protection)
     }
 

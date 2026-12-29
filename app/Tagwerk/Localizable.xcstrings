@@ -30114,6 +30114,16 @@
         }
       }
     },
+    "Keine eigenen Ordner gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching folders."
+          }
+        }
+      }
+    },
     "Keine eigenen oder unzugewiesenen Issues in offenen Projekten": {
       "localizations": {
         "en": {
