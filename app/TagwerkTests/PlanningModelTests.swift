@@ -1341,6 +1341,26 @@ struct PlanningModelTests {
         calendar.date(from: DateComponents(year: year, month: month, day: day))!
     }
 
+    @Test func newBlockWarning_tracksStartAndDurationWithoutPreventingCreation() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        calendarStore.storedEvents = [
+            event("day", "Holiday", day: 18, (0, 0), (24, 0), allDay: true),
+            event("a", "Review", day: 18, (13, 30), (14, 0)),
+            event("b", "Workshop", day: 18, (15, 0), (16, 0)),
+        ]
+
+        #expect(model.newBlockWarning(start: at(18, 14), end: at(18, 15)) == nil)
+        #expect(model.newBlockWarning(start: at(18, 14), end: at(18, 15, 1)) == PlanningModel.Overlap.one("Workshop").fitText)
+        #expect(model.newBlockWarning(start: at(18, 13, 45), end: at(18, 15, 15)) == PlanningModel.Overlap.several(2).fitText)
+        #expect(model.newBlockWarning(start: at(18, 16), end: at(18, 17)) == nil)
+        #expect(calendarStore.writes.isEmpty)
+
+        await model.createBlock(for: task, start: at(18, 14), minutes: 61)
+        #expect(calendarStore.writes == [.createBlock])
+        #expect(model.days.first?.blocks.first?.end == at(18, 15, 1))
+    }
+
     @Test func createBlock_fromDayView_writesEventAndAssigns() async throws {
         let model = await model()
         let task = try #require(taskList.items.first { $0.title == "Fahrrad" })

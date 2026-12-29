@@ -592,6 +592,11 @@ extension PlanningModel {
         }
     }
 
+    func newBlockWarning(start: Date, end: Date) -> String? {
+        let conflict = overlap(start: start, end: end, excluding: nil)
+        return conflict == .none ? nil : conflict.fitText
+    }
+
     /// The alarms of an event (one occurrence for a series), shown in the event editor.
     func alarms(ofEvent id: String) -> [ReminderOffset] { calendarStore.alarms(ofEvent: id) }
 
