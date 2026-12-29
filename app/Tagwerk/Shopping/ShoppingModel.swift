@@ -58,6 +58,7 @@ final class ShoppingModel {
     @ObservationIgnored private var nameSignature: Set<String>?
 
     @ObservationIgnored private var reloadID = 0
+    @ObservationIgnored private var loadedListID: String?
     @ObservationIgnored private var openRecords: [ReminderRecord] = []
     @ObservationIgnored private var completedRecords: [ReminderRecord] = []
 
@@ -93,6 +94,7 @@ final class ShoppingModel {
             guard isCurrent(listID) else { continue }
             guard let list = store.lists().first(where: { $0.id == listID }) else { return clear(.listMissing) }
 
+            loadedListID = listID
             openRecords = open
             completedRecords = completed.sorted { ($0.completedAt ?? .distantPast, $0.id) > ($1.completedAt ?? .distantPast, $1.id) }
             state = .ready
@@ -177,6 +179,7 @@ final class ShoppingModel {
     }
 
     private func clear(_ newState: State) {
+        loadedListID = nil
         state = newState
         listTitle = nil
         openRecords = []
@@ -209,6 +212,7 @@ final class ShoppingModel {
     /// its quantity), a recently completed one is reopened, anything else becomes a new plain reminder.
     /// A caller that loaded the list just before passes `reloadFirst: false` to save the second read.
     func add(_ items: [ParsedItem], reloadFirst: Bool = true, existing policy: ExistingItemPolicy = .replaceQuantity) async -> AddReport {
+        let requestedListID = settings.shoppingListID
         if reloadFirst { await reload() }
         var report = AddReport()
         guard state == .ready, let listID = settings.shoppingListID else {
@@ -217,6 +221,13 @@ final class ShoppingModel {
             report.errorMessage = state == .accessDenied
                 ? TaskListModel.message(for: TaskWriteError.accessDenied)
                 : String(localized: "Es ist keine Einkaufsliste eingerichtet.")
+            return report
+        }
+        // A refresh may have followed a new selection while this submission was waiting.
+        guard requestedListID == listID, loadedListID == listID, store.accessState == .fullAccess else {
+            report.failed = items.map(\.name)
+            report.failedIndices = Array(items.indices)
+            report.errorMessage = String(localized: "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar.")
             return report
         }
         // The loaded state is carried along item by item, so a name given twice in one input is created once.

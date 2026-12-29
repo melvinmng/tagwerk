@@ -165,6 +165,20 @@ struct ShoppingModelTests {
         for item in model.openItems { #expect(names[item.id] == model.categoryName(of: item)) }
     }
 
+    @Test(arguments: [true, false])
+    func add_neverWritesAcrossAListSwitch(reloadFirst: Bool) async {
+        await model.reload()
+        if reloadFirst {
+            store.afterReadingCompletedReminders = { [settings] in settings.shoppingListID = "uni" }
+        } else {
+            settings.shoppingListID = "uni"
+        }
+        let report = await model.add([ParsedItem(name: "Milch", quantity: "2")], reloadFirst: reloadFirst)
+        #expect(report.failedIndices == [0])
+        #expect(store.createCount == 0 && store.saveCount == 0)
+        #expect(store.records["milk"]?.notes == "1")
+    }
+
     @Test func add_afterAFreshLoad_skipsTheLeadingReload() async {
         await model.reload()
         let calls = store.openReminderCalls
