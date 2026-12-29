@@ -241,7 +241,7 @@ private struct RemoteContactList: View {
                 NavigationLink("Weitere Konten suchen") { RemoteContactDirectory(groups: groups) }
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Person oder Konto filtern")
+        .adaptiveListSearch(text: $query, prompt: Text("Person oder Konto filtern"))
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }

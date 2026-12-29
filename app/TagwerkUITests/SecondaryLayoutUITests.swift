@@ -468,7 +468,7 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         launchApp(extraArguments: Self.morningClockArguments + [
             "-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting", "-TagwerkUITestScreen", "layout.gitHubContacts"
         ])
-        let field = app.searchFields.firstMatch
+        let field = adaptiveListSearchField
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@alex")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
