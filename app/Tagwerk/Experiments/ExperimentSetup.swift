@@ -23,19 +23,34 @@ struct ExperimentBadge: View {
 struct ExperimentSetup: View {
     let planning: PlanningModel
     @Environment(\.dismiss) private var dismiss
+    @State private var templateDefaults: [ExperimentKind: ExperimentPlan]
     @State private var draft: ExperimentPlan
     @State private var drafts: [ExperimentKind: ExperimentPlan] = [:]
+    @State private var confirmsDiscard = false
     @State private var confirmsHold = false
     @State private var failed = false
+    private let discardTitle: LocalizedStringResource = "Experimententwurf verwerfen?"
 
     init(planning: PlanningModel) {
         self.planning = planning
-        _draft = State(initialValue: ExperimentKind.buffer.draft(start: planning.today, calendar: planning.calendar))
+        let start = planning.today
+        let calendar = planning.calendar
+        let initial = ExperimentKind.buffer.draft(start: start, calendar: calendar)
+        _draft = State(initialValue: initial)
+        _templateDefaults = State(initialValue: Dictionary(uniqueKeysWithValues: ExperimentKind.allCases.map { kind in
+            (kind, kind == .buffer ? initial : kind.draft(start: start, calendar: calendar))
+        }))
     }
 
     private var calendar: Calendar { planning.calendar }
     private var custom: Bool { draft.kind == .custom }
     private var buffer: Bool { draft.kind == .buffer }
+    private var hasChanges: Bool {
+        if draft != templateDefaults[draft.kind] { return true }
+        // The active draft owns the shared schedule. Inactive drafts can hold older copies of it.
+        return drafts.values.contains { $0.withSchedule(from: draft) != templateDefaults[$0.kind] }
+    }
+
     private var earliest: PlanDay { planning.experiments.earliestStart(for: draft) }
     private var scheduled: ExperimentPlan {
         var result = draft
@@ -58,13 +73,29 @@ struct ExperimentSetup: View {
         .navigationTitle("Experiment anlegen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Abbrechen") {
+                    if hasChanges { confirmsDiscard = true } else { dismiss() }
+                }
+                .confirmationDialog(discardTitle, isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                    discardActions { dismiss() }
+                }
+            }
+        }
+        .dismissalConfirmationDialog(discardTitle, shouldPresent: hasChanges) {
+            discardActions {} // The system dismisses the sheet after the destructive action.
         }
         .alert("Experiment konnte nicht starten", isPresented: $failed) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Prüfe das Startdatum und ob schon ein Experiment läuft. Deine Eingaben bleiben im Formular.")
         }
+    }
+
+    @ViewBuilder
+    private func discardActions(onDiscard: @escaping () -> Void) -> some View {
+        Button("Entwurf verwerfen", role: .destructive, action: onDiscard)
+        Button("Weiterbearbeiten", role: .cancel) {}
     }
 
     private var templateSection: some View {
@@ -82,13 +113,10 @@ struct ExperimentSetup: View {
     }
 
     private func select(_ kind: ExperimentKind) {
-        guard draft.kind != kind else { return }
+        guard draft.kind != kind, let defaults = templateDefaults[kind] else { return }
         drafts[draft.kind] = draft
-        var next = drafts[kind] ?? kind.draft(start: draft.start, calendar: calendar)
-        next.start = draft.start
-        next.weekdays = draft.weekdays
-        next.weeks = draft.weeks
-        draft = next
+        let next = drafts.removeValue(forKey: kind) ?? defaults
+        draft = next.withSchedule(from: draft)
     }
 
     private var questionSection: some View {
@@ -102,8 +130,10 @@ struct ExperimentSetup: View {
                     if custom {
                         if arm == .a {
                             TextField("Variante A", text: $draft.a, axis: .vertical)
+                                .accessibilityIdentifier("experiment.variant.a")
                         } else {
                             TextField("Variante B", text: $draft.b, axis: .vertical)
+                                .accessibilityIdentifier("experiment.variant.b")
                         }
                     } else {
                         Text(draft.label(arm)).fixedSize(horizontal: false, vertical: true)
@@ -270,5 +300,15 @@ struct ExperimentSetup: View {
         } catch {
             failed = true
         }
+    }
+}
+
+private extension ExperimentPlan {
+    func withSchedule(from other: Self) -> Self {
+        var result = self
+        result.start = other.start
+        result.weekdays = other.weekdays
+        result.weeks = other.weeks
+        return result
     }
 }
