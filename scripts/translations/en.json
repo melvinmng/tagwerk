@@ -5455,6 +5455,7 @@
   "Übernimmt %@ vom %@": "Carries forward %@ from %@",
   "Nächste Weckzeit": "Next wake time",
   "Für heute übernehmen": "Copy to today",
+  "Als Vorlage für heute verwenden": "Use as a template for today",
   "Geplantes Ende · %@": "Estimated end · %@",
   "Zeitblock · %lld min": "Time block · %lld min",
   "Projekte durchsuchen": "Search projects",
