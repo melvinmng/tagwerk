@@ -337,6 +337,7 @@ enum AccessibilityID {
     enum Travel {
         /// The capsule "10 min zu früh" of a trip that starts before the previous event ends.
         static let warningCapsule = "travel.warningCapsule"
+        static let departurePreview = "travel.departurePreview"
     }
 
     enum Capture {

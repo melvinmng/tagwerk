@@ -9,6 +9,7 @@ struct TravelOverrideView: View {
     let event: CalendarEvent
     let model: PlanningModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var mode: Mode
     @State private var minutes: Int
     @State private var transport: TravelTransport?
@@ -44,7 +45,9 @@ struct TravelOverrideView: View {
             Section {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(event.title).font(.headline)
-                    Text(event.start.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondaryText)
+                    Text(event.start, format: Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale,
+                                                               calendar: model.calendar, timeZone: model.calendar.timeZone))
+                        .foregroundStyle(.secondaryText)
                     if event.isRecurring {
                         Label("Beim Sichern wählst du, für welche Termine die Änderung gilt.", systemImage: "repeat")
                             .font(.footnote).foregroundStyle(.secondaryText)
@@ -61,6 +64,10 @@ struct TravelOverrideView: View {
                                  in: TravelOverrideRules.minimumFixedMinutes...TravelOverrideRules.maximumFixedMinutes,
                                  step: TravelOverrideRules.stepMinutes, kind: .durationMinutes, unit: "min",
                                  display: CapacityText.duration)
+                    if let preview = FixedTravelDeparturePreview(eventStart: event.start, mode: choice.mode,
+                                                                 calendar: model.calendar, locale: locale) {
+                        departureRow(preview)
+                    }
                 }
                 modeRow(String(localized: "Keine"), detail: nil, selected: mode == .none) { mode = .none }
             } footer: {
@@ -94,6 +101,24 @@ struct TravelOverrideView: View {
         .confirmationDialog("Dieser Termin wiederholt sich", isPresented: $askingSeries, titleVisibility: .visible) {
             Button("Nur diesen Termin") { apply(series: false) }
             Button("Diesen und alle folgenden") { apply(series: true) }
+        }
+    }
+
+    private func departureRow(_ preview: FixedTravelDeparturePreview) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            AdaptiveValueRow {
+                Text("Abfahrtszeit")
+            } value: {
+                Text(verbatim: preview.text).foregroundStyle(.secondaryText)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Abfahrtszeit"))
+            .accessibilityValue(Text(verbatim: preview.text))
+            .accessibilityIdentifier(AccessibilityID.Travel.departurePreview)
+            if preview.beginsBeforeEventDay {
+                Text("Das Tagesraster zeigt nur den Teil der Fahrzeit am Termintag.")
+                    .font(.footnote).foregroundStyle(.secondaryText)
+            }
         }
     }
 

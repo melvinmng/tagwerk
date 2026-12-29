@@ -158,12 +158,22 @@ final class PlanUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Fahrzeit"].waitForExistence(timeout: Self.timeout), "The page \"Fahrzeit\" does not open")
         let automatic = app.buttons["Automatisch"].firstMatch
         let fixed = app.buttons["Feste Dauer"].firstMatch
+        let departure = app.descendants(matching: .any)[AccessibilityID.Travel.departurePreview].firstMatch
         XCTAssertTrue(automatic.isSelected)
+        XCTAssertFalse(departure.exists)
         XCTAssertGreaterThanOrEqual(fixed.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Fahrzeit")
         fixed.tap()
         eventually("A fixed duration should replace automatic travel") { fixed.isSelected && !automatic.isSelected }
+        XCTAssertTrue(departure.waitForExistence(timeout: Self.timeout), "The fixed duration has no departure preview")
+        XCTAssertEqual(departure.label, "Abfahrtszeit")
+        let departureTime = try XCTUnwrap(departure.value as? String)
+        XCTAssertNotNil(departureTime.range(of: #"^\d{2}:\d{2}$"#, options: .regularExpression))
         try Self.exportLayout(app, screen: "Planen › Feste Fahrzeit")
+        let none = app.buttons["Keine"].firstMatch
+        scrollTo(none)
+        none.tap()
+        eventually("No travel time should hide the departure preview") { none.isSelected && !departure.exists }
         app.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(app.navigationBars["Fahrzeit"])
     }
