@@ -18,6 +18,7 @@ struct NotesListView: View {
     @State var editMode: EditMode = .inactive
     @State var selection = Set<UUID>()
     @State var movingNoteIDs: [UUID] = []
+    @State private var duplicationFailed = false
     @State private var confirmsEmptyTrash = false
     @State var deletingForGood: [UUID] = []
     @State private var isStartingBibleStudy = false
@@ -83,6 +84,9 @@ struct NotesListView: View {
             _ = await lock.unlock(reason: NoteLock.reason)
         }
         .noteLockIntro(ids: $lockIntroIDs, store: store)
+        .alert(NoteStore.duplicateFailure, isPresented: $duplicationFailed) {
+            Button("OK", role: .cancel) {}
+        }
     }
 
     @ViewBuilder private var listBody: some View {
@@ -492,6 +496,15 @@ struct NotesListView: View {
                 }
                 if note.kind == .free {
                     Button { lock.afterUnlock(whenConcealed: isConcealed) { movingNoteIDs = [note.id] } } label: { Label("Bewegen", systemImage: "folder") }
+                }
+                if !editMode.isEditing, store.canDuplicate(note) {
+                    Button("Duplizieren", systemImage: "plus.square.on.square") {
+                        if let copy = store.duplicate(note.id) {
+                            environment.pluginPath.append(.note(copy.id))
+                        } else {
+                            duplicationFailed = true
+                        }
+                    }
                 }
                 lockItems(note, privateFolderIDs: privateFolderIDs)
                 // The text of a hidden note is not shared.

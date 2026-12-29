@@ -7867,6 +7867,16 @@
         }
       }
     },
+    "Als Vorlage verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as template"
+          }
+        }
+      }
+    },
     "Als erledigt markieren": {
       "localizations": {
         "en": {
@@ -15906,6 +15916,16 @@
         }
       }
     },
+    "Die Notiz ließ sich nicht duplizieren. Prüfe, ob alle Anhänge verfügbar sind.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The note couldn’t be duplicated. Check that all attachments are available."
+          }
+        }
+      }
+    },
     "Die Notiz ließ sich nicht übersetzen. Versuch es noch einmal.": {
       "localizations": {
         "en": {
@@ -21805,6 +21825,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Friends"
+          }
+        }
+      }
+    },
+    "Freunde durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search friends"
           }
         }
       }
@@ -31628,6 +31658,16 @@
         }
       }
     },
+    "Mehrzeilige Notizen und unklare Mengenangaben werden ausgelassen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiline notes and unclear quantities are left out."
+          }
+        }
+      }
+    },
     "Mein Fazit": {
       "localizations": {
         "en": {
@@ -36016,6 +36056,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leave open"
+          }
+        }
+      }
+    },
+    "Offene Artikel teilen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Open Items …"
           }
         }
       }

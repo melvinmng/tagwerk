@@ -1,6 +1,37 @@
 import XCTest
 
 final class NotesUITests: UITestCase {
+    func testDuplicateFromContextMenuOpensIndependentCopy() {
+        openNotes()
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen, ")).firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
+        folder.tap()
+        let cards = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ideen Hausarbeit"))
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(cards.count, 1)
+        cards.firstMatch.press(forDuration: 1.0)
+        tapButton("Duplizieren")
+
+        // The demo original is pinned. The new page must show the same text and offer to pin the copy.
+        let line = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Gliederung überarbeiten")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 3 * Self.timeout), "The copy did not open with the original text")
+        tapButton("Mehr")
+        XCTAssertTrue(app.buttons["Anheften"].firstMatch.waitForExistence(timeout: Self.timeout), "The pinned original opened instead")
+        tapButton("Bearbeiten")
+        XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        app.typeText("X")
+        eventually("The edit did not reach the copy") {
+            (self.app.textViews.firstMatch.value as? String)?.hasSuffix("Quellen suchenX") == true
+        }
+        tapButton("Fertig")
+        XCTAssertTrue(line.waitForExistence(timeout: 3 * Self.timeout))
+        app.navigationBars.buttons.firstMatch.tap()
+        eventually("The folder must keep both the original and the edited copy") {
+            cards.count == 2 && cards.matching(NSPredicate(format: "label CONTAINS %@", "Quellen suchenX")).count == 1
+        }
+    }
+
     func testCreateAndFindNote() {
         openNotes()
         let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Brain Dump")).firstMatch

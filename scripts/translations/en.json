@@ -5359,5 +5359,10 @@
   "ins Englische, lokal auf dem Gerät": "into English, locally on device",
   "ins Deutsche, lokal auf dem Gerät": "into German, locally on device",
   "Lokal übersetzen": "Translate locally",
-  "Übersetzt lokal auf diesem Gerät – ohne Übertragung an ChatGPT.": "Translates locally on this device — without sending anything to ChatGPT."
+  "Übersetzt lokal auf diesem Gerät – ohne Übertragung an ChatGPT.": "Translates locally on this device — without sending anything to ChatGPT.",
+  "Als Vorlage verwenden": "Use as template",
+  "Offene Artikel teilen …": "Share Open Items …",
+  "Mehrzeilige Notizen und unklare Mengenangaben werden ausgelassen.": "Multiline notes and unclear quantities are left out.",
+  "Die Notiz ließ sich nicht duplizieren. Prüfe, ob alle Anhänge verfügbar sind.": "The note couldn’t be duplicated. Check that all attachments are available.",
+  "Freunde durchsuchen": "Search friends"
 }
