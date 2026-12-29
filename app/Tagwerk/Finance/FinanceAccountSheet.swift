@@ -2,7 +2,7 @@ import SwiftUI
 import TagwerkCore
 
 /// The sheet that creates an account or changes one: name, kind, whether it counts as liquid, a note and, for a new account, the
-/// first balance (of today). There is no field for an IBAN or a bank.
+/// first balance and its date. There is no field for an IBAN or a bank.
 struct FinanceAccountSheet: View {
     /// `nil` creates a new account.
     let accountID: UUID?
@@ -16,6 +16,7 @@ struct FinanceAccountSheet: View {
     @State private var liquidTouched = false
     @State private var note = ""
     @State private var firstBalance = ""
+    @State private var firstBalanceDay: PlanDay?
     @State private var didLoad = false
 
     private var canSave: Bool {
@@ -39,8 +40,10 @@ struct FinanceAccountSheet: View {
                     Section {
                         MoneyField(title: Text("Erster Stand"), text: $firstBalance, allowsNegative: true,
                                    identifier: AccessibilityID.Finance.accountFirstBalance)
+                        firstBalanceDatePicker
                     } footer: {
-                        WrappingTextLabel(text: String(localized: "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein."), style: .footnote, color: UIColor(Color.secondaryText))
+                        WrappingTextLabel(text: String(localized: "Der erste Stand ist optional. Schulden trägst du als negativen Betrag ein."),
+                                          style: .footnote, color: UIColor(Color.secondaryText))
                     }
                 }
 
@@ -71,6 +74,18 @@ struct FinanceAccountSheet: View {
         .modifier(UITestAppearance())
     }
 
+    private var firstBalanceDatePicker: some View {
+        let store = environment.financeStore
+        let calendar = store.calendar
+        let date = Binding(
+            get: { (firstBalanceDay ?? store.today).startDate(in: calendar) },
+            set: { firstBalanceDay = PlanDay(date: $0, calendar: calendar) }
+        )
+        return DatePicker("Datum", selection: date, in: ...store.today.startDate(in: calendar), displayedComponents: .date)
+            .environment(\.calendar, calendar)
+            .environment(\.timeZone, calendar.timeZone)
+    }
+
     private func load() {
         guard !didLoad else { return }
         didLoad = true
@@ -83,9 +98,11 @@ struct FinanceAccountSheet: View {
     }
 
     private func save() {
-        let cents = MoneyField.cents(from: firstBalance, allowsNegative: true)
+        guard canSave else { return }
+        let amount = firstBalance.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cents = MoneyField.cents(from: amount, allowsNegative: true)
         guard environment.finance.saveAccount(id: accountID, name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note,
-                                              firstBalanceCents: cents) else { return }
+                                              firstBalanceCents: cents, firstBalanceDay: firstBalanceDay) else { return }
         dismiss()
     }
 }

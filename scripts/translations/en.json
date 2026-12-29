@@ -4140,7 +4140,7 @@
   "Liquide Konten sind das Geld, das du kurzfristig ausgeben kannst, etwa Girokonto und Tagesgeld.": "Liquid accounts hold the money you can spend soon, such as a current account and a savings account with instant access.",
   "Ohne IBAN und ohne Namen der Bank: Tagwerk braucht beides nicht.": "No IBAN and no bank name: Tagwerk needs neither.",
   "Erster Stand": "First balance",
-  "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.": "Optional. The balance is for today; enter debts as a negative amount.",
+  "Der erste Stand ist optional. Schulden trägst du als negativen Betrag ein.": "The first balance is optional. Enter debts as a negative amount.",
   "Neues Konto": "New account",
   "Konto ändern": "Edit account",
   "Konto hinzufügen": "Add account",
