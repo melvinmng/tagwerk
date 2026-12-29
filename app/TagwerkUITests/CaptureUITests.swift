@@ -14,7 +14,8 @@ final class CaptureUITests: UITestCase {
         }
         let large = name.contains("NutrientCard") || name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let history = name.contains("WeightAndBodyFat") ? ["-TagwerkUITestWeightHistory"] : []
-        return Self.morningClockArguments + large + history
+        let foodSaveFailure = name.contains("FoodSaveFailure") ? ["-TagwerkUITestFailFirstFoodSave"] : []
+        return Self.morningClockArguments + large + history + foodSaveFailure
     }
 
     /// The budget line of the day head, one element: "Noch etwa 1.480 Kilokalorien: Ziel 2.300, plus 260 aktiv, minus etwa 1.340 gegessen".
@@ -494,5 +495,36 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["155 kcal"].firstMatch.exists, "The item is not exact: 155 kcal without a tilde expected")
         tapButton("Sichern")
         eventually("The meal was not saved: the budget did not change from \(before)") { budgetLine.label != before }
+    }
+
+    func testFoodSaveFailure_keepsFormAndRetryCreatesOneFood() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        selectSegment("Meine Lebensmittel")
+        tapButton(AccessibilityID.Food.newButton)
+
+        let foodName = "Haferflocken zum Frühstück"
+        typeIn(AccessibilityID.Food.nameField, text: foodName)
+        let nameField = app.textFields[AccessibilityID.Food.nameField].firstMatch
+        let kcal = app.textFields["Kalorien"].firstMatch
+        XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout))
+        kcal.tap()
+        kcal.typeText("372")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        tapButton(AccessibilityID.Food.saveButton)
+
+        let alert = app.alerts["Lebensmittel konnte nicht gesichert werden."].firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["OK"].tap()
+        waitUntilGone(alert)
+        XCTAssertEqual(nameField.value as? String, foodName)
+        XCTAssertEqual(kcal.value as? String, "372")
+
+        tapButton(AccessibilityID.Food.saveButton)
+        waitUntilGone(nameField)
+        let rows = app.buttons.matching(identifier: AccessibilityID.Food.row)
+            .matching(NSPredicate(format: "label CONTAINS %@", foodName))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(rows.count, 1)
     }
 }

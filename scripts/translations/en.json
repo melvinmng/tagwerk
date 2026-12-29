@@ -5290,5 +5290,7 @@
   "Der geteilte Inhalt wird ebenfalls aus dem Eingang entfernt.": "The shared item will also be removed from the inbox.",
   "Der geteilte Inhalt bleibt im Eingang.": "The shared item will stay in the inbox.",
   "Mehrfachauswahl": "Multiple selection",
-  "Login oder Kontaktname": "Login or contact name"
+  "Login oder Kontaktname": "Login or contact name",
+  "Lebensmittel konnte nicht gesichert werden.": "Couldn’t save the food.",
+  "Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.": "Your entries are still in the form. Tap “Save” to try again."
 }

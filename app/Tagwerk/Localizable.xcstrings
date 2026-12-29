@@ -14041,6 +14041,16 @@
         }
       }
     },
+    "Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your entries are still in the form. Tap “Save” to try again."
+          }
+        }
+      }
+    },
     "Deine Einträge zu Essen, Trinken und Training sind in diesem Chat nicht verfügbar. Änderungen bestätigst du vor der Übernahme.": {
       "localizations": {
         "en": {
@@ -30414,6 +30424,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add food"
+          }
+        }
+      }
+    },
+    "Lebensmittel konnte nicht gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the food."
           }
         }
       }

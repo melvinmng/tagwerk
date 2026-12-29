@@ -118,7 +118,7 @@ struct ProductSearchModelTests {
 
     @Test func preview_takeOver_isANewFoodWithTheSourceNote_andNotYetSaved() throws {
         let container = try ModelContainerFactory.make(inMemory: true)
-        let store = FoodStore(context: container.mainContext)
+        let store = FoodStore(container: container)
         let product = candidate("Skyr", code: "4000000000001")
         let seed = ProductPreviewModel(candidate: product, isSignedIn: false).takeOverSeed(retrievedOn: Date(timeIntervalSince1970: 1_795_262_400))
         #expect(store.isEmpty, "showing the preview saves nothing")
