@@ -4,22 +4,27 @@ struct FinanceCancellationTaskAction: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var showsError = false
     let record: FinanceRecurringRecord
+    let fields: FinanceCancellationTaskFields
 
     var body: some View {
         let tasks = environment.financeTasks
-        if tasks.offersCancellationTask(for: record) {
+        if let offer = tasks.cancellationTaskOffer(for: record, fields: fields) {
             Section {
-                if record.cancelTaskKey != nil {
+                switch offer {
+                case .linked:
                     Label("Kündigungsaufgabe angelegt", systemImage: "checkmark.circle")
                         .foregroundStyle(.secondaryText)
-                } else {
+                case .saveFirst:
+                    WrappingTextLabel(text: String(localized: "Sichere den Posten und öffne ihn erneut, um die Kündigungsaufgabe anzulegen."),
+                                      identifier: "financeRecurring.cancelTaskSaveFirst")
+                case .create:
                     Button {
-                        Task { showsError = !(await tasks.createCancellationTask(for: record.id)) }
+                        Task { showsError = !(await tasks.createCancellationTask(for: record.id, fields: fields)) }
                     } label: { Label("Als Aufgabe anlegen", systemImage: "checklist") }
                         .disabled(tasks.creatingCancellationTasks.contains(record.id))
                         .accessibilityIdentifier("financeRecurring.cancelTask")
+                    if showsError { Text("Die Aufgabe konnte nicht angelegt werden.").foregroundStyle(.redText) }
                 }
-                if showsError { Text("Die Aufgabe konnte nicht angelegt werden.").foregroundStyle(.redText) }
             } footer: {
                 WrappingTextLabel(text: String(localized: "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant."), style: .footnote)
             }

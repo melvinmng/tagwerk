@@ -34,8 +34,8 @@ struct FinanceTasksTests {
 
     @Test func cancellationCreatesOneLocalTaskOnTheDeadline() async throws {
         let item = subscription()
-        #expect(await tasks.createCancellationTask(for: item.id))
-        #expect(await tasks.createCancellationTask(for: item.id))
+        #expect(await tasks.createCancellationTask(for: item.id, fields: item.cancellationTaskFields))
+        #expect(await tasks.createCancellationTask(for: item.id, fields: item.cancellationTaskFields))
         #expect(provider.createdDrafts.count == 1)
         let draft = try #require(provider.createdDrafts.first)
         let postName = "Fitnessstudio"
@@ -49,9 +49,79 @@ struct FinanceTasksTests {
         #expect(draft.notes?.contains(where: \.isNumber) == false)
     }
 
+    @Test func changedTitleOrDeadlineRequiresSavingBeforeCreation() async throws {
+        let item = subscription()
+        let original = item.cancellationTaskFields
+        let renamed = FinanceCancellationTaskFields(title: "Sportverein", cancelByDayKey: item.cancelByDayKey)
+        let rescheduled = FinanceCancellationTaskFields(title: item.title, cancelByDayKey: "2027-02-28")
+        for fields in [renamed, rescheduled] {
+            #expect(tasks.cancellationTaskOffer(for: item, fields: fields) == .saveFirst)
+            #expect(!(await tasks.createCancellationTask(for: item.id, fields: fields)))
+        }
+        #expect(provider.createdDrafts.isEmpty)
+        #expect(item.cancelTaskKey == nil)
+
+        var edit = item.editDraft
+        edit.title = renamed.title
+        edit.cancelByDayKey = rescheduled.cancelByDayKey
+        #expect(store.update(recurring: item.id, edit))
+        let reopened = try #require(store.recurring().first { $0.id == item.id })
+        #expect(!(await tasks.createCancellationTask(for: item.id, fields: original)))
+        #expect(await tasks.createCancellationTask(for: reopened.id, fields: reopened.cancellationTaskFields))
+        #expect(provider.createdDrafts.count == 1)
+        let task = try #require(provider.createdDrafts.first)
+        #expect(task.title == String(localized: "\(renamed.title) kündigen"))
+        #expect(task.due == DueDate(year: 2027, month: 2, day: 28))
+    }
+
+    @Test func removingTheDeadlineHidesCreationAndClearsTheSavedOffer() async {
+        let item = subscription()
+        let original = item.cancellationTaskFields
+        let removed = FinanceCancellationTaskFields(title: item.title, cancelByDayKey: nil)
+        #expect(tasks.cancellationTaskOffer(for: item, fields: removed) == nil)
+        #expect(!(await tasks.createCancellationTask(for: item.id, fields: removed)))
+
+        var edit = item.editDraft
+        edit.cancelByDayKey = nil
+        #expect(store.update(recurring: item.id, edit))
+        #expect(tasks.cancellationTaskOffer(for: item, fields: item.cancellationTaskFields) == nil)
+        #expect(tasks.cancellationTaskOffer(for: item, fields: original) == .saveFirst)
+        #expect(!(await tasks.createCancellationTask(for: item.id, fields: original)))
+        #expect(provider.createdDrafts.isEmpty)
+    }
+
+    @Test func surroundingWhitespaceDoesNotChangeTheSavedTaskTitle() async {
+        let item = subscription()
+        let fields = FinanceCancellationTaskFields(title: " Fitnessstudio\n", cancelByDayKey: item.cancelByDayKey)
+        #expect(await tasks.createCancellationTask(for: item.id, fields: fields))
+        #expect(provider.createdDrafts.first?.title == FinanceTasks.cancellationTitle(item.title))
+    }
+
+    @Test func editingTheItemLeavesItsLinkedTaskUnchanged() async throws {
+        let item = subscription()
+        #expect(await tasks.createCancellationTask(for: item.id, fields: item.cancellationTaskFields))
+        let original = try #require(provider.tasks.first)
+        var edit = item.editDraft
+        edit.title = "Sportverein"
+        edit.cancelByDayKey = "2027-02-28"
+        let fields = FinanceCancellationTaskFields(title: edit.title, cancelByDayKey: edit.cancelByDayKey)
+        #expect(tasks.cancellationTaskOffer(for: item, fields: fields) == .linked)
+        #expect(store.update(recurring: item.id, edit))
+        #expect(await tasks.createCancellationTask(for: item.id, fields: fields))
+        edit.cancelByDayKey = nil
+        #expect(store.update(recurring: item.id, edit))
+        #expect(tasks.cancellationTaskOffer(for: item, fields: item.cancellationTaskFields) == nil)
+        #expect(item.cancelTaskKey == original.id.key)
+        #expect(provider.createdDrafts.count == 1)
+        #expect(provider.appliedEdits.isEmpty)
+        #expect(provider.tasks.map(\.id) == [original.id])
+        #expect(provider.tasks.first?.title == original.title)
+        #expect(provider.tasks.first?.due == original.due)
+    }
+
     @Test func aPostTitleContainingAnAmountIsReplacedWithAGenericTitle() async throws {
         let item = subscription(title: "Fitnessstudio 29,90 €")
-        #expect(await tasks.createCancellationTask(for: item.id))
+        #expect(await tasks.createCancellationTask(for: item.id, fields: item.cancellationTaskFields))
         let draft = try #require(provider.createdDrafts.first)
         #expect(draft.title == String(localized: "Vertrag kündigen"))
         #expect(draft.notes == String(localized: "Aus Finanzen"))
@@ -59,12 +129,12 @@ struct FinanceTasksTests {
 
     @Test func clearingADeletedTaskReferenceLetsTheUserCreateItAgain() async throws {
         let item = subscription()
-        #expect(await tasks.createCancellationTask(for: item.id))
+        #expect(await tasks.createCancellationTask(for: item.id, fields: item.cancellationTaskFields))
         let id = try #require(provider.tasks.first?.id)
         try await provider.delete(id, expectedVersion: nil)
         await tasks.refreshCancellationTask(for: item.id)
         #expect(item.cancelTaskKey == nil)
-        #expect(await tasks.createCancellationTask(for: item.id))
+        #expect(await tasks.createCancellationTask(for: item.id, fields: item.cancellationTaskFields))
         #expect(provider.createdDrafts.count == 2)
         #expect(item.cancelTaskKey != id.key)
     }
@@ -72,12 +142,18 @@ struct FinanceTasksTests {
     @Test func cancellationNeedsAnEnabledOfferAndARealDeadline() async {
         let undated = subscription(deadline: nil)
         let invalid = subscription(deadline: "2027-02-31")
-        #expect(!tasks.offersCancellationTask(for: undated))
-        #expect(!tasks.offersCancellationTask(for: invalid))
+        #expect(tasks.cancellationTaskOffer(for: undated, fields: undated.cancellationTaskFields) == nil)
+        #expect(tasks.cancellationTaskOffer(for: invalid, fields: invalid.cancellationTaskFields) == nil)
         let dated = subscription()
+        let changed = FinanceCancellationTaskFields(title: "Sportverein", cancelByDayKey: dated.cancelByDayKey)
         settings.financeCancelTaskOffered = false
-        #expect(!tasks.offersCancellationTask(for: dated))
-        #expect(!(await tasks.createCancellationTask(for: dated.id)))
+        #expect(tasks.cancellationTaskOffer(for: dated, fields: dated.cancellationTaskFields) == nil)
+        #expect(tasks.cancellationTaskOffer(for: dated, fields: changed) == nil)
+        #expect(!(await tasks.createCancellationTask(for: dated.id, fields: dated.cancellationTaskFields)))
+        settings.financeCancelTaskOffered = true
+        settings.financeEnabled = false
+        #expect(tasks.cancellationTaskOffer(for: dated, fields: changed) == nil)
+        #expect(!(await tasks.createCancellationTask(for: dated.id, fields: dated.cancellationTaskFields)))
         #expect(provider.createdDrafts.isEmpty)
     }
 

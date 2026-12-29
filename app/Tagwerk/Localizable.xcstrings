@@ -41812,6 +41812,16 @@
         }
       }
     },
+    "Sichere den Posten und öffne ihn erneut, um die Kündigungsaufgabe anzulegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save and reopen this item to create the cancellation task."
+          }
+        }
+      }
+    },
     "Sicherheitskopie löschen?": {
       "localizations": {
         "en": {
