@@ -15267,6 +15267,26 @@
         }
       }
     },
+    "Der Zeitblock überschneidet sich mit %lld Terminen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block overlaps with %lld events."
+          }
+        }
+      }
+    },
+    "Der Zeitblock überschneidet sich mit „%@“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block overlaps with “%@”."
+          }
+        }
+      }
+    },
     "Der Zeitblock „%@“ überschneidet sich %@. Er wird nicht verschoben.": {
       "localizations": {
         "en": {

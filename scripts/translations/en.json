@@ -5465,5 +5465,7 @@
     "other": "%lld alarms skipped"
   },
   "%@ wieder aktivieren": "Restore %@",
-  "Alle wieder aktivieren": "Restore all"
+  "Alle wieder aktivieren": "Restore all",
+  "Der Zeitblock überschneidet sich mit „%@“.": "The time block overlaps with “%@”.",
+  "Der Zeitblock überschneidet sich mit %lld Terminen.": "The time block overlaps with %lld events."
 }
