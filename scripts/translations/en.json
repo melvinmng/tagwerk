@@ -5464,5 +5464,6 @@
     "other": "%lld alarms skipped"
   },
   "%@ wieder aktivieren": "Restore %@",
-  "Alle wieder aktivieren": "Restore all"
+  "Alle wieder aktivieren": "Restore all",
+  "Name oder Quelle": "Name or source"
 }
