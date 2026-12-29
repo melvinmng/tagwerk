@@ -12806,6 +12806,16 @@
         }
       }
     },
+    "Bisheriges Ende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous end"
+          }
+        }
+      }
+    },
     "Bitte Wecker in den iOS-Einstellungen erlauben.": {
       "localizations": {
         "en": {
@@ -18142,6 +18152,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use this service"
+          }
+        }
+      }
+    },
+    "Diesen Namen gibt es schon in %@. Du kannst eine weitere Person mit diesem Namen anlegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This name already appears in %@. You can add another person with the same name."
           }
         }
       }
@@ -35493,12 +35513,12 @@
         }
       }
     },
-    "Mögliche Schnarchphasen: %lld": {
+    "Mögliche Schnarchphasen: %lld (ursprüngliche Aufzeichnung)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Possible snoring episodes: %lld"
+            "value": "Possible snoring episodes: %lld (original recording)"
           }
         }
       }
@@ -36312,6 +36332,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New time block"
+          }
+        }
+      }
+    },
+    "Neues Ende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New end"
           }
         }
       }
@@ -42162,6 +42192,16 @@
         }
       }
     },
+    "Schlafzeit kürzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorten sleep time"
+          }
+        }
+      }
+    },
     "Schlafzeit starten": {
       "localizations": {
         "en": {
@@ -46989,16 +47029,6 @@
         }
       }
     },
-    "Titel oder Issue-Nummer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Title or issue number"
-          }
-        }
-      }
-    },
     "Titel oder Kalender": {
       "localizations": {
         "en": {
@@ -47035,6 +47065,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Title → %@"
+          }
+        }
+      }
+    },
+    "Titel, #123, @login, owner/repo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title, #123, @login, owner/repo"
+          }
+        }
+      }
+    },
+    "Titel, #42 oder ABC-7": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title, #42 or ABC-7"
           }
         }
       }
@@ -51962,6 +52012,16 @@
         }
       }
     },
+    "Wähle ein früheres Ende. Nach dem Sichern kannst du die Schlafzeit nicht wieder verlängern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an earlier end time. Once you save, you can’t extend this sleep session again."
+          }
+        }
+      }
+    },
     "Wähle eine Erinnerungsliste als Einkaufsliste.": {
       "localizations": {
         "en": {
@@ -54180,6 +54240,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Counts towards your load only once you plan it."
+          }
+        }
+      }
+    },
+    "Zählt für den Trend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used for the trend"
           }
         }
       }

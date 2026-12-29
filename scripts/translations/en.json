@@ -5456,7 +5456,6 @@
   "Entferne mögliche Zugangsdaten aus dem Aufgabentitel.": "Remove any possible credentials from the task title.",
   "→ Aufgabe": "→ Task",
   "Keine Karten gefunden.": "No cards found.",
-  "Titel oder Issue-Nummer": "Title or issue number",
   "Kontakteintrag bearbeiten": "Edit contact entry",
   "Wähle heute oder ein früheres Datum.": "Choose today or an earlier date.",
   "Betrag korrigieren": "Correct amount",
@@ -5639,5 +5638,14 @@
   "%lld sichtbare Quellen werden in Tagwerk deaktiviert.": {
     "one": "%lld visible source will be disabled in Tagwerk.",
     "other": "%lld visible sources will be disabled in Tagwerk."
-  }
+  },
+  "Titel, #123, @login, owner/repo": "Title, #123, @login, owner/repo",
+  "Diesen Namen gibt es schon in %@. Du kannst eine weitere Person mit diesem Namen anlegen.": "This name already appears in %@. You can add another person with the same name.",
+  "Titel, #42 oder ABC-7": "Title, #42 or ABC-7",
+  "Bisheriges Ende": "Previous end",
+  "Neues Ende": "New end",
+  "Schlafzeit kürzen": "Shorten sleep time",
+  "Mögliche Schnarchphasen: %lld (ursprüngliche Aufzeichnung)": "Possible snoring episodes: %lld (original recording)",
+  "Wähle ein früheres Ende. Nach dem Sichern kannst du die Schlafzeit nicht wieder verlängern.": "Choose an earlier end time. Once you save, you can’t extend this sleep session again.",
+  "Zählt für den Trend": "Used for the trend"
 }

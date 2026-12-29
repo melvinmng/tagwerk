@@ -128,6 +128,36 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists)
     }
 
+    func testGoalPreviewUpdatesBeforeSaveAndCancelDiscardsChanges() {
+        openForecastArea("goals")
+        let goal = element("financeGoals.goal.Urlaub")
+        XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout))
+        goal.tap()
+        let remaining = app.staticTexts["financeGoal.remaining"]
+        let rate = app.staticTexts["financeGoal.rate"]
+        XCTAssertTrue(rate.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(rate.label.hasPrefix("171,43"))
+
+        let saved = app.textFields["financeGoal.saved"]
+        replaceText(of: saved, with: "500")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        eventually("The preview should use the unsaved amount") {
+            remaining.label.hasPrefix("700,00") && rate.label.hasPrefix("100,00")
+        }
+        app.buttons["financeGoal.cancel"].tap()
+        waitUntilGone(saved)
+        goal.tap()
+        XCTAssertTrue(rate.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(rate.label.hasPrefix("171,43"))
+
+        let target = app.textFields["financeGoal.target"]
+        replaceText(of: target, with: "0")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        waitUntilGone(rate)
+        XCTAssertFalse(remaining.exists)
+        XCTAssertFalse(app.buttons["financeGoal.save"].isEnabled)
+    }
+
     func testEditingAPlannedItemLeavesItsInclusionSwitchUntouched() throws {
         openForecastArea("forecast")
         let edit = app.buttons["financeForecast.edit.Laptop"].firstMatch

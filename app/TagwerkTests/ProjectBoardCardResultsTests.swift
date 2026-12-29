@@ -37,6 +37,28 @@ struct ProjectBoardCardResultsTests {
         #expect(results.cards.isEmpty)
     }
 
+    @Test(arguments: ["  @ANN\n", " Team/APP "])
+    func identifiersMatchWholeValuesIgnoringCaseAndKeepTitleMatches(query: String) {
+        let other = ProjectItemFact(id: "other", title: "Review", assignees: ["anna"], repository: "team/app-ios")
+        let assigned = ProjectItemFact(id: "assigned", title: "Review", assignees: ["lee", "sam", "ann"], repository: "team/app")
+        let title = ProjectItemFact(id: "title", title: "Ask @ann about team/app")
+        let column = ProjectBoardColumn(key: .open, isTarget: true, open: [other, assigned, title])
+
+        let results = ProjectBoardCardResults(column: column, query: query, closedLimit: ProjectBoardRules.closedPageSize)
+
+        #expect(results.cards == [assigned, title])
+    }
+
+    @Test(arguments: ["@", "ann", "app", "team/", "other/app"])
+    func incompleteOrUnrelatedIdentifiersDoNotMatchMetadata(query: String) {
+        let issue = ProjectItemFact(id: "issue", title: "Review", assignees: ["ann"], repository: "team/app")
+        let column = ProjectBoardColumn(key: .open, isTarget: true, open: [issue])
+
+        let results = ProjectBoardCardResults(column: column, query: query, closedLimit: ProjectBoardRules.closedPageSize)
+
+        #expect(results.cards.isEmpty)
+    }
+
     @Test func searchUsesOnlyCardsInTheSelectedColumn() throws {
         let open = ProjectItemFact(id: "open", title: "Board prüfen")
         let closed = ProjectItemFact(id: "closed", title: "Board prüfen", state: .completed)
@@ -54,13 +76,19 @@ struct ProjectBoardCardResultsTests {
         let pageSize = ProjectBoardRules.closedPageSize
         let expandedLimit = 2 * pageSize
         let closed = (1...(expandedLimit + 1)).map { number in
-            ProjectItemFact(id: "issue-\(number)", title: "Board-Aufgabe", number: number, state: .completed)
+            ProjectItemFact(id: "issue-\(number)", title: "Board-Aufgabe", number: number, state: .completed,
+                            assignees: ["user-\(number)"], repository: "team/repo-\(number)")
         }
         let column = ProjectBoardColumn(key: .done, isTarget: true, closed: closed)
         let last = try #require(closed.last)
         let before = ProjectBoardCardResults(column: column, query: "", closedLimit: expandedLimit)
         let matchingTitle = ProjectBoardCardResults(column: column, query: "Aufgabe", closedLimit: expandedLimit)
         let matchingNumber = ProjectBoardCardResults(column: column, query: "#\(expandedLimit + 1)", closedLimit: expandedLimit)
+        for query in ["@user-\(expandedLimit + 1)", "team/repo-\(expandedLimit + 1)"] {
+            let results = ProjectBoardCardResults(column: column, query: query, closedLimit: expandedLimit)
+            #expect(results.cards == [last])
+            #expect(!results.hasMore)
+        }
         let cleared = ProjectBoardCardResults(column: column, query: " \n", closedLimit: expandedLimit)
 
         #expect(before.cards == Array(closed.prefix(expandedLimit)))

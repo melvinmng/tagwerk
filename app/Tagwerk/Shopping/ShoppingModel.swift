@@ -73,6 +73,8 @@ final class ShoppingModel {
     @ObservationIgnored var onNamesChanged: (() -> Void)?
     @ObservationIgnored private var nameSignature: Set<String>?
 
+    @ObservationIgnored private var reloadID = 0
+    @ObservationIgnored private var loadedListID: String?
     @ObservationIgnored private var openRecords: [ReminderRecord] = []
     @ObservationIgnored private var completedRecords: [ReminderRecord] = []
 
@@ -88,20 +90,36 @@ final class ShoppingModel {
     // MARK: Loading
 
     func reload() async {
-        guard store.accessState == .fullAccess else { return clear(.accessDenied) }
-        guard let listID = settings.shoppingListID else { return clear(.noList) }
-        guard let list = store.lists().first(where: { $0.id == listID }) else { return clear(.listMissing) }
-        let current = now()
-        // The end lies slightly ahead, so an item completed this very moment is not cut off by clock rounding.
-        let window = DateInterval(start: current.addingTimeInterval(-Self.completedWindow), end: current.addingTimeInterval(60))
-        openRecords = await store.openReminders(in: [listID])
-        completedRecords = await store.completedReminders(in: window, listIDs: [listID])
-            .sorted { ($0.completedAt ?? .distantPast, $0.id) > ($1.completedAt ?? .distantPast, $1.id) }
-        state = .ready
-        listTitle = list.title
-        completedItems = completedRecords.map(Self.item)
-        refreshSections()
-        notifyIfNamesChanged()
+        reloadID &+= 1
+        let currentReloadID = reloadID
+        func isCurrent(_ listID: String) -> Bool {
+            currentReloadID == reloadID && store.accessState == .fullAccess && settings.shoppingListID == listID
+        }
+
+        // Settings can change before their reload starts. Follow the selection only until a newer reload takes over.
+        while currentReloadID == reloadID {
+            guard store.accessState == .fullAccess else { return clear(.accessDenied) }
+            guard let listID = settings.shoppingListID else { return clear(.noList) }
+            guard store.lists().contains(where: { $0.id == listID }) else { return clear(.listMissing) }
+            let current = now()
+            // The end lies slightly ahead, so an item completed this very moment is not cut off by clock rounding.
+            let window = DateInterval(start: current.addingTimeInterval(-Self.completedWindow), end: current.addingTimeInterval(60))
+            let open = await store.openReminders(in: [listID])
+            guard isCurrent(listID) else { continue }
+            let completed = await store.completedReminders(in: window, listIDs: [listID])
+            guard isCurrent(listID) else { continue }
+            guard let list = store.lists().first(where: { $0.id == listID }) else { return clear(.listMissing) }
+
+            loadedListID = listID
+            openRecords = open
+            completedRecords = completed.sorted { ($0.completedAt ?? .distantPast, $0.id) > ($1.completedAt ?? .distantPast, $1.id) }
+            state = .ready
+            listTitle = list.title
+            completedItems = completedRecords.map(Self.item)
+            refreshSections()
+            notifyIfNamesChanged()
+            return
+        }
     }
 
     /// Open and completed items of the shopping list with the date they were last touched; the source of the
@@ -177,6 +195,7 @@ final class ShoppingModel {
     }
 
     private func clear(_ newState: State) {
+        loadedListID = nil
         state = newState
         listTitle = nil
         openRecords = []
@@ -209,6 +228,7 @@ final class ShoppingModel {
     /// its quantity), a recently completed one is reopened, anything else becomes a new plain reminder.
     /// A caller that loaded the list just before passes `reloadFirst: false` to save the second read.
     func add(_ items: [ParsedItem], reloadFirst: Bool = true, existing policy: ExistingItemPolicy = .replaceQuantity) async -> AddReport {
+        let requestedListID = settings.shoppingListID
         if reloadFirst { await reload() }
         var report = AddReport()
         guard state == .ready, let listID = settings.shoppingListID else {
@@ -217,6 +237,13 @@ final class ShoppingModel {
             report.errorMessage = state == .accessDenied
                 ? TaskListModel.message(for: TaskWriteError.accessDenied)
                 : String(localized: "Es ist keine Einkaufsliste eingerichtet.")
+            return report
+        }
+        // A refresh may have followed a new selection while this submission was waiting.
+        guard requestedListID == listID, loadedListID == listID, store.accessState == .fullAccess else {
+            report.failed = items.map(\.name)
+            report.failedIndices = Array(items.indices)
+            report.errorMessage = String(localized: "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar.")
             return report
         }
         // The loaded state is carried along item by item, so a name given twice in one input is created once.

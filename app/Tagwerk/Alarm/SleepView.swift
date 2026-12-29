@@ -31,13 +31,6 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
     }
 }
 
-private struct Night: Identifiable, Codable {
-    var id = UUID()
-    var start: Date
-    var end: Date
-    var snores: Int?
-}
-
 @MainActor @Observable final class SleepSession {
     static let shared = SleepSession()
     private static let startKey = "wake.sleepStart"
@@ -142,12 +135,13 @@ private struct Night: Identifiable, Codable {
 struct SleepView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.openURL) private var openURL
+    @State private var editingNight: Night?
 
     static func endSession() { SleepSession.shared.stop() }
 
     var body: some View {
         @Bindable var session = SleepSession.shared
-        let scale = max(43_200, session.nights.map { $0.end.timeIntervalSince($0.start) }.max() ?? 0)
+        let scale = max(43_200, session.nights.map(\.duration).max() ?? 0)
         Form {
             DaylightHeader(evening: true, title: String(localized: "Schlafzeit"),
                            detail: session.start == nil ? String(localized: "Bereit für die Nacht") : String(localized: "Zeitmessung läuft"))
@@ -226,6 +220,10 @@ struct SleepView: View {
             }
         }
         .navigationTitle("Schlaf")
+        .sheet(item: $editingNight) { night in
+            SleepEndEditor(night: night, nights: $session.nights)
+                .modifier(UITestAppearance())
+        }
         .onChange(of: session.recording) { _, _ in session.error = nil }
     }
 
@@ -260,21 +258,34 @@ struct SleepView: View {
     }
 
     private func nightRow(_ night: Night, scale: TimeInterval) -> some View {
-        let duration = Duration.seconds(max(0, night.end.timeIntervalSince(night.start)))
         let sameDay = Calendar.current.isDate(night.start, inSameDayAs: night.end)
-        let start = night.start.formatted(date: .abbreviated, time: .shortened)
-        let end = night.end.formatted(date: sameDay ? .omitted : .abbreviated, time: .shortened)
+        let start = night.start.formatted(date: .abbreviated, time: night.timeStyle)
+        let end = night.end.formatted(date: sameDay ? .omitted : .abbreviated, time: night.timeStyle)
         return VStack(alignment: .leading, spacing: 6) {
-            Text(duration.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
-                .font(.title2.bold()).monospacedDigit()
-            Text(verbatim: "\(start) – \(end)").font(.subheadline).foregroundStyle(.secondaryText)
-            ProgressView(value: max(0, night.end.timeIntervalSince(night.start)), total: scale)
-                .tint(.indigo).accessibilityHidden(true)
-            if let count = night.snores {
-                Label("Mögliche Schnarchphasen: \(count)", systemImage: "waveform").font(.footnote)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(night.formattedDuration)
+                    .font(.title2.bold()).monospacedDigit()
+                Text(verbatim: "\(start) – \(end)").font(.subheadline).foregroundStyle(.secondaryText)
+                ProgressView(value: night.duration, total: scale)
+                    .tint(.indigo).accessibilityHidden(true)
+                if let count = night.snores {
+                    Label("Mögliche Schnarchphasen: \(count) (ursprüngliche Aufzeichnung)", systemImage: "waveform")
+                        .font(.footnote)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            if night.duration > 1 {
+                Button {
+                    editingNight = night
+                } label: {
+                    Label("Schlafzeit kürzen", systemImage: "scissors")
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityValue(Text(verbatim: start))
             }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }

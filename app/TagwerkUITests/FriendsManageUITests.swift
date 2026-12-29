@@ -109,6 +109,30 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue(anna.label.contains("Noch offen"), "A person without an entry is not \"Noch offen\": \(anna.label)")
     }
 
+    func testMatchingNameShowsExistingCircleAndAllowsCreation() {
+        openFriends()
+        openAddMenu(AccessibilityID.Friends.addWithoutContact)
+        let given = app.textFields[AccessibilityID.Friends.addGivenName]
+        XCTAssertTrue(given.waitForExistence(timeout: Self.timeout))
+        given.tap()
+        given.typeText("Jonas")
+        let warning = app.staticTexts[AccessibilityID.Friends.addNameWarning]
+        XCTAssertFalse(warning.exists)
+        let family = app.textFields[AccessibilityID.Friends.addFamilyName]
+        family.tap()
+        family.typeText("Weber")
+        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(warning.label.contains("Enge Freunde"))
+        family.typeText("s")
+        XCTAssertTrue(warning.waitForNonExistence(timeout: Self.timeout))
+        family.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        let save = app.buttons[AccessibilityID.Friends.addSave]
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: Self.timeout))
+    }
+
     func testImportAddsTwoAndUpdatesOne() {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addFromContacts)

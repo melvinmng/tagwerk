@@ -54,6 +54,45 @@ struct WeightTests {
         #expect(days[PlanDay(year: 2026, month: 11, day: 20)]?.kilograms == 82.6)
     }
 
+    @Test func daySelection_marksOnlyTheEarliestOnDaysWithMultipleMeasurements() {
+        let morning = foreign(20, 6, 30, kg: 82.6)
+        let midnight = own(21, 0, 0, kg: 82)
+        let measurements = [own(20, 23, 59, kg: 83), morning, own(19, kg: 81), own(21, kg: 83), midnight, own(20, kg: 82)]
+        let selection = WeightRules.daySelection(measurements, calendar: berlin)
+        #expect(selection.markedIDs == [morning.id, midnight.id])
+        #expect(selection.values == WeightRules.dayValues(measurements, calendar: berlin))
+        #expect(selection.values.count == 3)
+    }
+
+    @Test func daySelection_exactTiesKeepTheFirstIDAndItsBodyFat() {
+        let first = WeightMeasurement(id: UUID(), date: date(20), kilograms: 82, bodyFatPercent: 21)
+        let second = WeightMeasurement(id: UUID(), date: date(20), kilograms: 82, bodyFatPercent: 22)
+        for pair in [[first, second], [second, first]] {
+            let selection = WeightRules.daySelection(pair, calendar: berlin)
+            #expect(selection.markedIDs == [pair[0].id])
+            #expect(selection.values[PlanDay(date: first.date, calendar: berlin)]?.bodyFatPercent == pair[0].bodyFatPercent)
+        }
+    }
+
+    @Test func daySelection_usesMergedOrderAndIgnoresHealthMirrors() {
+        let mine = own(20, kg: 82)
+        let mirror = foreign(20, kg: 82)
+        let single = WeightRules.merge(own: [mine], foreign: [mirror])
+        #expect(WeightRules.daySelection(single, calendar: berlin).markedIDs.isEmpty)
+        let merged = WeightRules.merge(own: [mine], foreign: [mirror, foreign(20, kg: 83)])
+        let selection = WeightRules.daySelection(merged, calendar: berlin)
+        #expect(selection.markedIDs == [mine.id])
+        #expect(selection.values[PlanDay(date: mine.date, calendar: berlin)]?.kilograms == mine.kilograms)
+    }
+
+    @Test func daySelection_twoIdenticalHealthReadingsMarkOnlyTheFirstMergedID() {
+        let a = foreign(20, kg: 82, id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!)
+        let b = foreign(20, kg: 82, id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!)
+        let merged = WeightRules.merge(own: [], foreign: [b, a])
+        #expect(merged.count == 2)
+        #expect(WeightRules.daySelection(merged, calendar: berlin).markedIDs == [a.id])
+    }
+
     @Test func dayValue_assignsLateAndEarlyMomentsToTheirCalendarDay() {
         // 23:30 belongs to the 20th, 00:30 to the 21st, in every time zone the calendar names.
         for zone in ["Europe/Berlin", "UTC", "America/Los_Angeles"] {

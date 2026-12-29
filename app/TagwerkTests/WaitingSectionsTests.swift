@@ -183,6 +183,46 @@ struct WaitingSectionsTests {
         #expect(model.visibleTaskIDs(waitingExpanded: true) == [dormant.id, followUp.id, plain.id])
     }
 
+    @Test func bulkActions_skipCollapsedTasksAndRespectOfflineSources() async {
+        let resting = makeTask("Waiting", source: .local)
+        let followUp = makeTask("Follow up", source: .local)
+        let cached = makeTask("Offline", source: .github)
+        let local = FakeTaskProvider(source: .local, tasks: [resting, followUp, makeTask("Unselected", source: .local)])
+        let github = FakeTaskProvider(source: .github, tasks: [cached])
+        github.offlineSince = testNow()
+        let model = makeModel([local, github], marks: [mark(resting), mark(followUp, followUp: today)])
+        await model.reload()
+        let selection: Set<TaskID> = [resting.id, followUp.id, cached.id]
+        #expect(Set(model.bulkTaskIDs(in: selection, waitingExpanded: true, for: .planOrWait)) == selection)
+        #expect(Set(model.bulkTaskIDs(in: selection, waitingExpanded: false, for: .planOrWait)) == [followUp.id, cached.id])
+        #expect(model.bulkTaskIDs(in: selection, waitingExpanded: false, for: .due) == [followUp.id])
+        let writable = model.bulkTaskIDs(in: selection, waitingExpanded: false, for: .completeOrDelete)
+        #expect(writable == [followUp.id])
+        await model.delete(writable)
+        #expect(local.deleted.map { $0.0 } == [followUp.id])
+        #expect(github.deleted.isEmpty)
+    }
+
+    @Test func bulkActions_recheckVisibilityAfterReload() async {
+        var waiting = makeTask("Due today", source: .local, due: due(0))
+        let removed = makeTask("Removed", source: .local)
+        let kept = makeTask("Still visible", source: .local)
+        let local = FakeTaskProvider(source: .local, tasks: [waiting, removed, kept])
+        let model = makeModel([local], marks: [mark(waiting, followUp: later(5))])
+        await model.reload()
+        let selection = model.visibleTaskIDs(waitingExpanded: false)
+        #expect(selection == [waiting.id, removed.id, kept.id])
+
+        // The same task now rests in the closed section. Another disappears and a new one arrives.
+        waiting.due = due(3)
+        local.tasks = [waiting, kept, makeTask("New", source: .local)]
+        await model.reload()
+        for target in [TaskListModel.BulkTarget.planOrWait, .completeOrDelete, .due] {
+            #expect(model.bulkTaskIDs(in: selection, waitingExpanded: false, for: target) == [kept.id])
+            #expect(model.bulkTaskIDs(in: [waiting.id, removed.id], waitingExpanded: false, for: target).isEmpty)
+        }
+    }
+
     @Test func headerToggle_writesTheSetting() {
         // The head of "Warte auf" reads and writes this setting (no view state), so the section keeps its state over a restart.
         let settings = AppSettings()

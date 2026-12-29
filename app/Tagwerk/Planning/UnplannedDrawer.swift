@@ -140,7 +140,10 @@ private struct UnplannedDrawerContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField(form: "Ungeplante suchen", text: $search)
+            TextField("Ungeplante suchen", text: $search, prompt: Text("Titel, #42 oder ABC-7").foregroundStyle(.secondaryText))
+                .accessibilityLabel("Ungeplante suchen")
+                .accessibilityHint("Titel, #42 oder ABC-7")
+                .autocorrectionDisabled()
                 .focused(isSearching)
                 .submitLabel(.search)
                 .textFieldStyle(.roundedBorder)
@@ -192,7 +195,12 @@ private struct UnplannedDrawerList: View {
         let days = choices.days(for: task)
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: BlockPlanner.blockTitle(for: task)).fixedSize(horizontal: false, vertical: true)
+                if task.id.source.isRemote && !task.container.name.isEmpty {
+                    Text(verbatim: task.container.name)
+                        .font(.caption).foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 WrappingRowLayout(spacing: 6) {
                     if let due = task.due {
                         Text(DueText.text(due, now: model.now(), calendar: model.calendar))

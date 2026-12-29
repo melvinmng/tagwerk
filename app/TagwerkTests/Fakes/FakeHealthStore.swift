@@ -52,6 +52,8 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
     var failNutritionReads = false
     /// Runs inside a step read before it returns, e.g. to navigate while the query is still running.
     var onStepsRead: (@MainActor @Sendable (DateInterval) async -> Void)?
+    /// Runs after the caller has read its own weights but before Health returns.
+    var onForeignWeightsRead: (@MainActor @Sendable () async -> Void)?
 
     init(access: HealthAccess = .authorized, stepsAccess: StepsAccess = .asked) {
         _access = access
@@ -225,7 +227,8 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
     }
 
     func foreignWeights(in interval: DateInterval) async throws -> [ForeignWeight] {
-        lock.withLock {
+        if let onForeignWeightsRead { await onForeignWeightsRead() }
+        return lock.withLock {
             guard (_groupAccess[.body] ?? .notAsked) == .asked else { return [] }
             return _foreignWeights.filter { $0.date >= interval.start && $0.date < interval.end }
         }

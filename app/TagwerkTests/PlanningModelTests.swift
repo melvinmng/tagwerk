@@ -945,6 +945,36 @@ struct PlanningModelTests {
         #expect(calendarStore.storedEvents.map(\.id) == [block.id])
     }
 
+    @Test(arguments: [
+        PlanDay(year: 2026, month: 3, day: 29),
+        PlanDay(year: 2026, month: 10, day: 25),
+        PlanDay(year: 2026, month: 11, day: 1),
+    ])
+    func duplicatePreviewMatchesSavedStartInBerlin(day: PlanDay) async throws {
+        planStore.setOverride(.hours(WorkHours(startMinutes: 540, endMinutes: 1080)), on: day)
+        addTask("Reading", estimate: 90)
+        await taskList.reload()
+        let task = try #require(taskList.items.first { $0.title == "Reading" })
+        let alarms: [ReminderOffset] = [.before(amount: 15, unit: .minutes)]
+        let block = try blocks.createBlock(for: task, start: day.date(wallMinutes: 14 * 60, calendar: calendar),
+                                           minutes: 60, alarms: alarms)
+        let midnight = day.startDate(in: calendar)
+        let planner = await model(now: midnight)
+        let original = try #require(calendarStore.event(id: block.id))
+        let target = try #require(planner.duplicateTarget(for: original))
+        #expect(target.count == 30)
+
+        await planner.duplicateBlock(original)
+        let copy = try #require(copies(of: original).first)
+        #expect(copy.start == day.date(wallMinutes: 15 * 60, calendar: calendar))
+        #expect(copy.end.timeIntervalSince(copy.start) == 30 * 60)
+        #expect(calendarStore.alarms(ofEvent: copy.id) == alarms)
+        for locale in [Locale(identifier: "de_DE"), Locale(identifier: "en_US")] {
+            let preview = EntrySheet.duplicateStartText(blockStart: original.start, target: target, calendar: calendar, locale: locale)
+            #expect(preview == DateText.time(copy.start, calendar: calendar, locale: locale))
+        }
+    }
+
     // MARK: Alarms of a duplicate (KE5b)
 
     /// A task with room for a copy and its first block, written with `alarms`.
@@ -2229,6 +2259,49 @@ struct PlanningModelTests {
         let sections = model.unplannedSections(search: "fahr")
         #expect(sections.dueInRange.isEmpty)
         #expect(sections.other.map(\.title) == ["Fahrrad"])
+    }
+
+    @Test(arguments: [PlanScope.week, .month])
+    func unplannedSections_exactGitHubNumberAcrossRepositoriesAndReset(scope: PlanScope) async {
+        var due = makeTask("Login", source: .github, due: DueDate(year: 2026, month: 11, day: 19))
+        due.url = URL(string: "https://github.com/team/app/issues/42")
+        var other = makeTask("Login API", source: .github)
+        other.url = URL(string: "https://github.com/team/api/issues/42")
+        var longer = makeTask("Fix #420", source: .github)
+        longer.url = URL(string: "https://github.com/team/app/issues/420")
+        github.tasks = [longer, other, due]
+        local.tasks[0].url = due.url
+        let model = await model()
+        model.scope = scope
+        await model.reload()
+
+        let original = model.unplannedSections(search: "")
+        let hits = model.unplannedSections(search: " #42\n")
+        #expect(hits.dueInRange.map(\.id) == [due.id])
+        #expect(hits.other.map(\.id) == [other.id])
+        #expect(model.unplannedSections(search: "#4").other.isEmpty)
+        #expect(model.unplannedSections(search: "fix #4").other.map(\.id) == [longer.id])
+
+        let cleared = model.unplannedSections(search: "")
+        #expect(cleared.dueInRange.map(\.id) == original.dueInRange.map(\.id))
+        #expect(cleared.other.map(\.id) == original.other.map(\.id))
+    }
+
+    @Test func unplannedSections_matchesFullJiraKeyIgnoringCaseAndKeepsTitleSearch() async {
+        var issue = makeTask("Login prüfen", source: .jira)
+        issue.url = URL(string: "https://team.example.invalid/browse/ABC-7")
+        var longer = makeTask("Login ändern", source: .jira)
+        longer.url = URL(string: "https://team.example.invalid/browse/ABC-70")
+        await taskList.register(FakeTaskProvider(source: .jira, tasks: [issue, longer]))
+        let model = await model()
+        model.scope = .month
+        await model.reload()
+
+        #expect(model.unplannedSections(search: " aBc-7 ").other.map(\.id) == [issue.id])
+        #expect(model.unplannedSections(search: "ABC-70").other.map(\.id) == [longer.id])
+        #expect(model.unplannedSections(search: "PRÜF").other.map(\.id) == [issue.id])
+        await model.assign(issue.id, to: today)
+        #expect(model.unplannedSections(search: "ABC-7").other.isEmpty)
     }
 
     @Test(arguments: [PlanScope.week, .month])

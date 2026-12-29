@@ -91,10 +91,15 @@ struct FinanceRecurringGroup: Identifiable {
 
 struct FinanceTrackedGoal {
     let saved: Money
+    let remaining: Money
     let assignedPerMonth: Money
     let status: SavingsGoalStatus
 
     let progress: Decimal
+
+    var requiredMonthlyRate: Money? {
+        !status.isReached && status.remainingMonths > 0 ? status.requiredPerMonth : nil
+    }
 }
 
 extension FinanceModel {
@@ -140,6 +145,10 @@ extension FinanceModel {
     }
 
     func trackedGoal(_ goal: FinanceGoalRecord) -> FinanceTrackedGoal? {
+        trackedGoal(goal.editDraft, recordID: goal.id)
+    }
+
+    func trackedGoal(_ goal: FinanceGoalDraft, recordID: UUID?) -> FinanceTrackedGoal? {
         guard let targetDay = FinanceDay(key: goal.targetDayKey), goal.targetCents > 0 else { return nil }
         let savedCents: Int
         if let accountID = goal.accountID {
@@ -150,10 +159,14 @@ extension FinanceModel {
         let saved = Money(cents: Int64(savedCents))
         let target = Money(cents: Int64(goal.targetCents))
         let today = forecastDay
-        let assigned = store.recurring().filter { $0.direction == .saving && $0.goalID == goal.id }
-        let assignedPerMonth = monthlyEquivalent(assigned, today: today)
+        let assignedPerMonth = recordID.map { id in
+            let assigned = store.recurring().filter { $0.direction == .saving && $0.goalID == id }
+            return monthlyEquivalent(assigned, today: today)
+        } ?? Decimal.zero
         let status = SavingsGoal.status(target: target, saved: saved, today: today, targetDay: targetDay, assignedPerMonth: assignedPerMonth)
-        return FinanceTrackedGoal(saved: saved, assignedPerMonth: Money(rounding: assignedPerMonth), status: status, progress: min(1, saved.amount / target.amount))
+        return FinanceTrackedGoal(saved: saved, remaining: max(.zero, target - saved),
+                                  assignedPerMonth: Money(rounding: assignedPerMonth), status: status,
+                                  progress: min(1, saved.amount / target.amount))
     }
 
     /// The latest complete day and the closest earlier complete day that is at least 21 days away.

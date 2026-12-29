@@ -2042,6 +2042,107 @@ struct BackupTests {
         #expect(backup.folderName == folder.lastPathComponent)
     }
 
+    @Test func automaticBackup_switchingBetweenSameNamedFoldersStartsANewInterval() throws {
+        let root = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = root.appending(path: "A/Backups", directoryHint: .isDirectory)
+        let second = root.appending(path: "B/Backups", directoryHint: .isDirectory)
+        for folder in [first, second] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try backup.chooseFolder(first)
+        let firstName = backup.suggestedFileName
+        #expect(backup.runAutomaticBackupIfDue() == .written(firstName))
+        let firstFile = first.appendingPathComponent(firstName)
+        let original = try Data(contentsOf: firstFile)
+        let existing = second.appendingPathComponent("Tagwerk-Sicherung-2026-10-01-0800.json")
+        try Data("keep".utf8).write(to: existing)
+
+        clock.now = clock.now.addingTimeInterval(3600)
+        #expect(backup.runAutomaticBackupIfDue() == .notDue)
+        try backup.chooseFolder(second)
+        #expect(sourceSettings.lastAutoBackupAt == nil)
+        #expect(backup.status == .overdue(since: nil, days: 0))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: second.path) == [existing.lastPathComponent])
+        let secondName = backup.suggestedFileName
+        #expect(backup.runAutomaticBackupIfDue() == .written(secondName))
+        #expect(backup.status == .backedUp(at: clock.now))
+        #expect(backup.runAutomaticBackupIfDue() == .notDue)
+        #expect(FileManager.default.fileExists(atPath: second.appendingPathComponent(secondName).path))
+        #expect(try Data(contentsOf: existing) == Data("keep".utf8))
+        #expect(try Data(contentsOf: firstFile) == original)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: first.path) == [firstName])
+    }
+
+    @Test func automaticBackup_reselectingTheSameFolderPreservesTheLastSuccess() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try backup.chooseFolder(folder)
+        let savedAt = clock.now
+        #expect(backup.runAutomaticBackupIfDue() == .written(backup.suggestedFileName))
+        clock.now = clock.now.addingTimeInterval(3600)
+        let reopened = BackupService(context: source.mainContext, settings: sourceSettings, calendar: calendar,
+                                     now: { [clock] in clock.now }, keyStore: sourceKeys)
+        try reopened.chooseFolder(folder.resolvingSymlinksInPath())
+        #expect(sourceSettings.lastAutoBackupAt == savedAt)
+        #expect(reopened.status == .backedUp(at: savedAt))
+        #expect(reopened.runAutomaticBackupIfDue() == .notDue)
+    }
+
+    @Test func automaticBackup_clearingTheFolderForgetsItsHistoryAndKeepsItsFiles() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try backup.chooseFolder(folder)
+        let name = backup.suggestedFileName
+        #expect(backup.runAutomaticBackupIfDue() == .written(name))
+        sourceSettings.lastBackupError = BackupService.message(for: .writeFailed)
+        backup.clearFolder()
+        #expect(backup.folderName == nil && backup.status == .folderMissing)
+        #expect(sourceSettings.lastAutoBackupAt == nil && sourceSettings.lastBackupError == nil)
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path))
+        try backup.chooseFolder(folder)
+        #expect(backup.status == .overdue(since: nil, days: 0))
+    }
+
+    @Test func automaticBackup_failedFolderSelectionPreservesThePreviousState() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try backup.chooseFolder(folder)
+        let bookmark = try #require(sourceSettings.backupFolderBookmark)
+        let name = backup.suggestedFileName
+        #expect(backup.runAutomaticBackupIfDue() == .written(name))
+        let message = BackupService.message(for: .writeFailed)
+        sourceSettings.lastBackupError = message
+        #expect(throws: BackupService.BackupError.folderUnavailable) {
+            try backup.chooseFolder(folder.appendingPathComponent(name))
+        }
+        #expect(sourceSettings.backupFolderBookmark == bookmark && backup.folderName == folder.lastPathComponent)
+        #expect(sourceSettings.lastAutoBackupAt == clock.now && backup.status == .failed(message: message))
+    }
+
+    @Test func automaticBackup_replacingAnUnreadableBookmarkDropsTheOldErrorAndDate() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        sourceSettings.backupFolderBookmark = Data("invalid".utf8)
+        sourceSettings.lastAutoBackupAt = clock.now
+        sourceSettings.lastBackupError = BackupService.message(for: .folderUnavailable)
+        sourceSettings.autoBackupEnabled = false
+        try backup.chooseFolder(folder)
+        #expect(sourceSettings.lastAutoBackupAt == nil && sourceSettings.lastBackupError == nil)
+        #expect(backup.status == .off && backup.runAutomaticBackupIfDue() == .disabled)
+        sourceSettings.autoBackupEnabled = true
+        #expect(backup.status == .overdue(since: nil, days: 0))
+
+        // A directory occupying the file name prevents the first write. The next minute must still be due.
+        let occupied = folder.appendingPathComponent(backup.suggestedFileName, isDirectory: true)
+        try FileManager.default.createDirectory(at: occupied, withIntermediateDirectories: false)
+        #expect(backup.runAutomaticBackupIfDue() == .failed(.writeFailed))
+        #expect(sourceSettings.lastAutoBackupAt == nil && backup.status == .failed(message: BackupService.message(for: .writeFailed)))
+        clock.now = clock.now.addingTimeInterval(60)
+        #expect(backup.runAutomaticBackupIfDue() == .written(backup.suggestedFileName))
+        #expect(backup.status == .backedUp(at: clock.now))
+    }
+
     @Test func automaticBackup_keepsSevenOwnFiles_andNeverTouchesOthers() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

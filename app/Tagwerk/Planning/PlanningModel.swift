@@ -825,11 +825,21 @@ final class PlanningModel {
         }
     }
 
-    /// Unplanned tasks for the drawer (mockup D1): due within the shown range first, then the rest
-    /// (by due date, then title); `search` filters both.
+    /// The drawer and month picker share the same search and task order within each section.
     func unplannedSections(search: String) -> (dueInRange: [TaskItem], other: [TaskItem]) {
-        let query = search.trimmingCharacters(in: .whitespaces)
-        let matching = unplanned.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matching: [TaskItem]
+        if query.isEmpty {
+            matching = unplanned
+        } else if query.first == "#", query.dropFirst().allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let number = Int(query.dropFirst()) {
+            // As in the global search, "#42" never matches a title containing "#420".
+            matching = unplanned.filter { $0.id.source == .github && $0.issueNumber == number }
+        } else {
+            matching = unplanned.filter {
+                $0.title.localizedCaseInsensitiveContains(query) || $0.jiraKey?.caseInsensitiveCompare(query) == .orderedSame
+            }
+        }
         let range = self.range
         let sorted = sortedTasks(matching, calendar: calendar)
         let inRange = { (task: TaskItem) in task.due.map { range.contains(PlanDay($0)) } ?? false }

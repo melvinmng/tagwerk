@@ -675,15 +675,22 @@ struct EntrySheet: View {
         }
     }
 
+    /// Free slots count elapsed minutes from the original block's local midnight.
+    static func duplicateStartText(blockStart: Date, target: Range<Int>, calendar: Calendar, locale: Locale = .current) -> String {
+        let day = PlanDay(date: blockStart, calendar: calendar)
+        return DateText.time(elapsedMinutes: target.lowerBound, on: day, calendar: calendar, locale: locale)
+    }
+
     /// "Duplizieren" with its target (mockup DU1); disabled with a reason when the day has no free stretch.
     @ViewBuilder
     private func duplicateRow(_ event: CalendarEvent) -> some View {
         if let target = model.duplicateTarget(for: event) {
+            let start = Self.duplicateStartText(blockStart: event.start, target: target, calendar: model.calendar)
             Button {
                 Task { await model.duplicateBlock(event); dismiss() }
             } label: {
                 LabeledContent("Duplizieren") {
-                    Text(verbatim: "\(DateText.time(minutes: target.lowerBound, calendar: model.calendar)) · \(CapacityText.duration(target.count))")
+                    Text(verbatim: "\(start) · \(CapacityText.duration(target.count))")
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -740,12 +747,13 @@ struct TaskLinkPicker: View {
 struct TaskChoiceLabel: View {
     let task: TaskItem
     let symbol: String
+    var titleOverride: String? = nil
 
     var body: some View {
         let path = TaskLinkSearch.pathComponents(for: task).joined(separator: " · ")
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(task.title)
+                Text(titleOverride ?? task.title)
                 if !path.isEmpty { Text(path).font(.caption).foregroundStyle(.secondaryText) }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -755,7 +763,7 @@ struct TaskChoiceLabel: View {
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(task.title)
+        .accessibilityLabel(titleOverride ?? task.title)
         .accessibilityValue(path)
     }
 }

@@ -197,6 +197,25 @@ final class WaitingManageUITests: WaitingUITestCase {
         XCTAssertEqual(open, (closed ?? 0) + 3, "\"Alle\" must count the resting tasks only while their section is open")
     }
 
+    func testCollapsingWaitingDropsSelectionEvenAfterReopening() throws {
+        openTasks()
+        expandWaiting()
+        tapButton("Auswählen")
+        tapButton("Alle")
+        let summary = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
+        eventually("Select all should include the three resting tasks") { (self.selectedCount() ?? 0) > 3 }
+        let open = try XCTUnwrap(selectedCount())
+        scrollClearOfTabBar(waitingHeader, above: summary, maxSwipes: 16).tap()
+        eventually("Closing the section should drop all three resting tasks") {
+            (self.waitingHeader.value as? String) == "eingeklappt" && self.selectedCount() == open - 3
+        }
+        scrollClearOfTabBar(waitingHeader, above: summary).tap()
+        eventually("Reopening should leave the resting tasks unselected") {
+            (self.waitingHeader.value as? String) == "aufgeklappt" && self.app.navigationBars.buttons["Alle"].exists
+        }
+        XCTAssertEqual(selectedCount(), open - 3)
+    }
+
     func testEditorWaitingSectionAudit() throws {
         openTasks()
         openEditor(of: "Bericht überarbeiten")
