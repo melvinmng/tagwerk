@@ -1,6 +1,7 @@
 import Foundation
 import TagwerkCore
 import Testing
+import UIKit
 @testable import Tagwerk
 
 @MainActor
@@ -125,6 +126,41 @@ struct GitHubInboxTests {
             try await list.assignFromInbox(original, to: "octo")
         }
         #expect(github.appliedEdits.count == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func linkWorksWithoutAssignmentPermissionOrWhileOffline(offline: Bool) async throws {
+        var original = issue(42)
+        if !offline { original.editableFields = [.title] }
+        let address = "https://github.com/team/app/issues/42?view=full#issuecomment-1"
+        original.url = try #require(URL(string: address))
+        let github = FakeTaskProvider(source: .github, tasks: [original])
+        if offline { github.offlineSince = testNow() }
+        let list = TaskListModel(providers: [github])
+        await list.reload()
+
+        let row = try #require(GitHubInbox(issues: list.unassignedIssues).groups.first?.issues.first)
+        let actions = GitHubInbox.IssueActions(row, offline: list.sourceStates[.github]?.isOffline == true)
+        #expect(!actions.canAssign)
+        let link = try #require(actions.link)
+        #expect(link.url.absoluteString == address)
+        let pasteboard = UIPasteboard.withUniqueName()
+        defer { UIPasteboard.remove(withName: pasteboard.name) }
+        link.copy(to: pasteboard)
+        #expect(pasteboard.url?.absoluteString == address)
+        let failure = offline ? TaskWriteError.offline : .accessDenied
+        await #expect(throws: failure) { try await list.assignFromInbox(row, to: "octo") }
+        #expect(github.appliedEdits.isEmpty)
+    }
+
+    @Test func missingOrInvalidLinksDoNotAffectAssignment() {
+        var row = issue(42)
+        for url in [nil, URL(string: "https://github.com/team/app/pull/42"), URL(string: "https://example.org/team/app/issues/42")] {
+            row.url = url
+            let actions = GitHubInbox.IssueActions(row, offline: false)
+            #expect(actions.link == nil)
+            #expect(actions.canAssign)
+        }
     }
 
     @Test func offlineIsReadOnlyAndVoiceOverAnnouncesBothMarkers() async {

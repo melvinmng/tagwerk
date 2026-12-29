@@ -45,6 +45,9 @@ final class DemoGitHubIssues {
                 editableFields: [.title, .notes, .assignees], labels: fact.labels, assignees: fact.assignees,
                 statuses: [SubContainerStatus(subContainerID: "PVT_demo_tagwerk", subContainerName: "Beispiel-Projekt",
                                               current: fact.status, options: [], isWritable: true)])
+            if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubNoAssignment") {
+                item.editableFields.remove(.assignees)
+            }
             if fact.id == "t8", ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubWaiting") {
                 item.blockerLogins = ["alex"]
                 item.openBlockerReferences = ["demo/app#42 · Referenzlauf"]

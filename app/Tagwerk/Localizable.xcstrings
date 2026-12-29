@@ -27975,6 +27975,26 @@
         }
       }
     },
+    "Issue-Link": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue link"
+          }
+        }
+      }
+    },
+    "Issue-Link für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue link for %@"
+          }
+        }
+      }
+    },
     "Issues und Projekte": {
       "localizations": {
         "en": {
@@ -33670,6 +33690,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "With your ChatGPT account, Tagwerk can plan your day, week and month, and the assistant can change tasks for you."
+          }
+        }
+      }
+    },
+    "Mit dem Linksymbol öffnest oder kopierst du den Issue-Link. Tippe zum Zuweisen auf ein Issue mit Personensymbol.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the link icon to open or copy the issue link. To assign an issue, tap one marked with a person icon."
           }
         }
       }
@@ -50326,16 +50356,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose the person in the list: name, picture and birthday are read again. History and circle stay."
-          }
-        }
-      }
-    },
-    "Wähle ein Issue aus, um es selbst zu übernehmen oder einer Person zuzuweisen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select an issue to take it on yourself or assign it to someone else."
           }
         }
       }
