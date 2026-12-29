@@ -62,10 +62,12 @@ enum ShoppingInput {
     static func feedback(_ report: ShoppingModel.AddReport, remainingCount: Int) -> String {
         var parts: [String] = []
         if !report.added.isEmpty { parts.append(String(localized: "\(report.added.count) hinzugefügt")) }
-        if report.alreadyOnList.count == 1 {
-            parts.append(String(localized: "\(report.alreadyOnList[0]) steht schon drauf"))
-        } else if !report.alreadyOnList.isEmpty {
-            parts.append(String(localized: "\(report.alreadyOnList.joined(separator: ", ")) stehen schon drauf"))
+        parts.append(contentsOf: report.quantityChanges.map(\.feedback))
+        let unchanged = report.unchanged
+        if unchanged.count == 1 {
+            parts.append(String(localized: "\(unchanged[0]) steht schon drauf"))
+        } else if !unchanged.isEmpty {
+            parts.append(String(localized: "\(unchanged.joined(separator: ", ")) stehen schon drauf"))
         }
         if !report.reopened.isEmpty {
             parts.append(String(localized: "\(report.reopened.joined(separator: ", ")) wieder geöffnet"))

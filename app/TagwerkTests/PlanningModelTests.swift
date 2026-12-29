@@ -1884,6 +1884,34 @@ struct PlanningModelTests {
         #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 23))
     }
 
+    @Test func blockDayWarning_usesTheSnappedPreviewAndStillAllowsMoving() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let block = try blocks.createBlock(for: task, start: at(18, 14, 8), minutes: 45)
+        let original = model.movedBlockInterval(block, on: today)
+        let target = model.movedBlockInterval(block, on: tomorrow)
+        calendarStore.storedEvents += [
+            event("before", "Lunch", day: 19, (13, 30), (14, 15)),
+            event("after", "Review", day: 19, (15, 0), (16, 0)),
+            event("allDay", "Conference", day: 19, (0, 0), (23, 59), allDay: true),
+        ]
+        #expect(model.movedBlockWarning(block, at: original) == nil)
+        #expect(model.movedBlockWarning(block, at: target) == nil)
+
+        calendarStore.storedEvents.append(event("call", "Team call", day: 19, (14, 59), (15, 30)))
+        let warning = try #require(model.movedBlockWarning(block, at: target))
+        #expect(warning.contains("Team call"))
+        calendarStore.storedEvents.append(event("meeting", "Meeting", day: 19, (14, 0), (14, 30)))
+        let multiple = try #require(model.movedBlockWarning(block, at: target))
+        #expect(multiple.contains("2"))
+        #expect(model.movedBlockWarning(block, at: original) == nil)
+        #expect(calendarStore.writes == [.createBlock])
+
+        try await model.moveBlockReportingErrors(block, to: target)
+        #expect(calendarStore.event(id: block.id)?.start == at(19, 14, 15))
+        #expect(calendarStore.event(id: block.id)?.end == at(19, 15))
+    }
+
     @Test func blockDayMove_failedWriteKeepsAssignmentAndAllowsRetryWithoutGlobalError() async throws {
         let model = await model()
         let task = try #require(taskList.items.first { $0.title == "Fahrrad" })

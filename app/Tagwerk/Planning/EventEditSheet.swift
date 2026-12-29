@@ -15,6 +15,7 @@ struct NewEventSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var request: SystemEditorRequest?
     @State private var creation: TelemetryMeasurement?
+    @State private var usingTagwerkEditor = false
 
     private var draft: EventDraft {
         model.newEventDraft(on: day, gridRange: gridRange, template: template)
@@ -30,7 +31,7 @@ struct NewEventSheet: View {
             }
             .ignoresSafeArea()
             .onDisappear { creation?.finish(.calendarCancelled) }
-        } else if environment.gateway.calendarAccessState == .fullAccess, !model.writableCalendars.isEmpty {
+        } else if !usingTagwerkEditor, environment.gateway.calendarAccessState == .fullAccess, !model.writableCalendars.isEmpty {
             ProgressView().onAppear {
                 guard request == nil else { return }
                 creation = AppTelemetry.client.begin()
@@ -38,8 +39,9 @@ struct NewEventSheet: View {
                 request = SystemEditorRequest(store: pair.store, event: pair.event)
             }
         } else {
-            // Keep calendar creation available when there is no writable calendar yet.
+            // Creating the first writable calendar must not replace the open form with Apple's editor.
             EventEditSheet(model: model, draft: draft)
+                .onAppear { usingTagwerkEditor = true }
         }
     }
 }
@@ -70,17 +72,19 @@ struct EventEditSheet: View {
     @State private var probe: EventProbeLaunch?
     /// The alarms of the event (plan P4). A new event starts with the default for events.
     @State private var reminderList: ReminderListModel
-    /// The list when the sheet opened; alarms are written only when it changed, so alarms Tagwerk cannot show stay as they are.
-    @State private var initialReminders: [ReminderOffset]
+    @State private var initial: EventEditSnapshot
+    private enum Exit { case close, systemEditor }
+    @State private var pendingExit: Exit?
 
     init(model: PlanningModel, existing: CalendarEvent, onSaved: ((CalendarEvent) -> Void)? = nil) {
         self.model = model
         self.existing = existing
         self.onSaved = onSaved
-        _draft = State(initialValue: EventDraft(existing))
+        let draft = EventDraft(existing)
+        _draft = State(initialValue: draft)
         let list = ReminderListModel(list: model.alarms(ofEvent: existing.id), isAllDay: existing.isAllDay)
         _reminderList = State(initialValue: list)
-        _initialReminders = State(initialValue: list.offsets)
+        _initial = State(initialValue: EventEditSnapshot(draft, reminders: list.offsets))
     }
 
     /// Create a new event, or edit a copy for a probe when it supplies an apply action.
@@ -92,7 +96,7 @@ struct EventEditSheet: View {
         let list = ReminderListModel(list: draft.alarms ?? model.defaultEventReminders(isAllDay: draft.isAllDay),
                                      isAllDay: draft.isAllDay)
         _reminderList = State(initialValue: list)
-        _initialReminders = State(initialValue: list.offsets)
+        _initial = State(initialValue: EventEditSnapshot(draft, reminders: list.offsets))
     }
 
     var body: some View {
@@ -135,7 +139,12 @@ struct EventEditSheet: View {
                 }
                 if applyToProbe == nil {
                     Section {
-                        Button("Wiederholung und Teilnehmende …") { openSystemEditor() }
+                        Button("Wiederholung und Teilnehmende …") {
+                            // For an existing event Apple opens the stored version, without local edits.
+                            if existing != nil && hasChanges { pendingExit = .systemEditor }
+                            else { openSystemEditor() }
+                        }
+                        .disabled(!hasValidRange)
                     } footer: {
                         Text("Wiederholung, Teilnehmende und Hinweise stellst du in Apples Termin-Editor ein.")
                             .foregroundStyle(.secondaryText)
@@ -169,6 +178,7 @@ struct EventEditSheet: View {
                         .foregroundStyle(.secondaryText)
                 }
             }
+            .disabled(isSaving)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: draft.isAllDay) { _, allDay in changeAllDay(to: allDay) }
             .navigationTitle(applyToProbe != nil ? "Details" : (existing == nil ? "Neuer Termin" : "Termin bearbeiten"))
@@ -176,7 +186,11 @@ struct EventEditSheet: View {
             .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    SheetToolbarButton(.cancel) { dismiss() }
+                    SheetToolbarButton(.cancel) {
+                        if hasChanges { pendingExit = .close }
+                        else { dismiss() }
+                    }
+                    .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if let applyToProbe {
@@ -203,9 +217,10 @@ struct EventEditSheet: View {
             }
             .sheet(item: $systemEditor) { request in
                 SystemEventEditor(store: request.store, event: request.event) { action, event in
+                    systemEditor = nil
+                    if action == .canceled && existing == nil && hasChanges { return }
                     if let outcome = action.telemetryOutcome { editing?.finish(outcome) }
                     editing = nil
-                    systemEditor = nil
                     if action != .canceled {
                         let saved = action == .saved ? event.map(EventKitGateway.calendarEvent) : nil
                         Task {
@@ -223,12 +238,30 @@ struct EventEditSheet: View {
                 dismiss()
             })
         }
+        .interactiveDismissDisabled(hasChanges || isSaving)
+        .alert("Änderungen am Termin verwerfen?", isPresented: askingToDiscard, presenting: pendingExit) { exit in
+            switch exit {
+            case .close:
+                Button("Verwerfen und schließen", role: .destructive) { dismiss() }
+            case .systemEditor:
+                Button("Verwerfen und Apple-Editor öffnen", role: .destructive) { openSystemEditor() }
+            }
+            Button("Weiter bearbeiten", role: .cancel) {}
+        }
         .onAppear {
             if applyToProbe == nil, editing == nil { editing = AppTelemetry.client.begin() }
         }
         .onDisappear {
             if !isSaving { editing?.finish(.calendarCancelled) }
         }
+    }
+
+    private var hasChanges: Bool {
+        EventEditSnapshot(draft, reminders: reminderList.offsets) != initial
+    }
+
+    private var askingToDiscard: Binding<Bool> {
+        Binding(get: { pendingExit != nil }, set: { if !$0 { pendingExit = nil } })
     }
 
     private var hasValidRange: Bool {
@@ -359,7 +392,7 @@ struct EventEditSheet: View {
         let list = reminderList.offsets
         // A new event always carries Tagwerk's list, also an empty one, so the default alert iOS adds is removed (#358).
         if existing == nil { return list }
-        return list == initialReminders && draft.isAllDay == existing?.isAllDay ? nil : list
+        return list == initial.reminders && draft.isAllDay == initial.isAllDay ? nil : list
     }
 
     private func save(span: EventSpan) {

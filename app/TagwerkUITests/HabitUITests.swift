@@ -5,7 +5,7 @@ final class HabitUITests: UITestCase {
 
     private func stateValue(of row: XCUIElement) -> String { (row.value as? String) ?? "" }
 
-    func testAddPauseAndResumeAfterAdoptingAllSuggestions() {
+    private func openListWithAllSuggestions() {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.habits"])
         tapButton("Gewohnheiten auswählen")
         let suggestions = app.navigationBars["Gewohnheiten auswählen"]
@@ -13,6 +13,28 @@ final class HabitUITests: UITestCase {
         tapButton("Übernehmen")
         waitUntilGone(suggestions)
         XCTAssertTrue(app.staticTexts["10 aktiv"].waitForExistence(timeout: Self.timeout))
+    }
+
+    func testSwipePausesAndResumesWithoutOpeningEditor() {
+        openListWithAllSuggestions()
+
+        let row = app.buttons["Tag reflektieren"].firstMatch
+        eventually("The first habit should be active") {
+            row.exists && row.isHittable && self.stateValue(of: row).hasSuffix("Aktiv")
+        }
+        for (action, status, count) in [("Pausieren", "pausiert", 9), ("Fortsetzen", "Aktiv", 10)] {
+            row.swipeLeft()
+            tapButton(action)
+            XCTAssertTrue(app.staticTexts["\(count) aktiv"].waitForExistence(timeout: Self.timeout))
+            eventually("The habit should announce its source and current status") {
+                row.exists && row.isHittable && self.stateValue(of: row).hasSuffix("Tagesabschluss erledigt · \(status)")
+            }
+            XCTAssertFalse(app.navigationBars["Gewohnheit"].exists)
+        }
+    }
+
+    func testAddPauseAndResumeAfterAdoptingAllSuggestions() {
+        openListWithAllSuggestions()
         XCTAssertFalse(app.buttons["Gewohnheiten auswählen"].exists)
 
         let add = onScreen(label: "Gewohnheit anlegen")

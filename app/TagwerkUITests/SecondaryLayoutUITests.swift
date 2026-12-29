@@ -225,6 +225,16 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     }
     func testMoveBlock() throws { try inspect("moveBlock", title: "Auf anderen Tag") }
 
+    func testMoveBlockUpdatesWarningWhenSwitchingDays() {
+        launchApp(extraArguments: ["-TagwerkUITestNow", "2026-11-16T09:30", "-TagwerkUITestScreen", "layout.moveBlock"])
+        let warning = app.staticTexts["moveBlock.warning"].firstMatch
+        onScreen(label: "Morgen").tap()
+        eventually("Tomorrow's overlapping event must be named") { warning.exists && warning.label.contains("Teamtreffen") }
+        XCTAssertTrue(onScreen(label: "Verschieben").isEnabled)
+        onScreen(label: "Nächster Montag").tap()
+        eventually("The warning must disappear on a free day") { !warning.exists }
+    }
+
     func testMoveBlockKeepsTheSelectedDayWhenTheEventIsMissing() {
         // The layout fixture presents a block with no corresponding event in the calendar.
         launchApp(extraArguments: ["-TagwerkUITestNow", "2026-11-16T09:30", "-TagwerkUITestScreen", "layout.moveBlock"])

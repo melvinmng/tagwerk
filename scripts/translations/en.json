@@ -5452,7 +5452,6 @@
     "other": "Move due date · %lld tasks"
   },
   "%lld im Entwurf": "%lld left in draft",
-  "Notiztitel suchen": "Search note titles",
   "Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.": "Only the text of this line will be used as the task title. You can edit it before saving.",
   "Entferne mögliche Zugangsdaten aus dem Aufgabentitel.": "Remove any possible credentials from the task title.",
   "→ Aufgabe": "→ Task",
@@ -5599,5 +5598,23 @@
   "Teilsumme am %@": "Subtotal on %@",
   "Konten ohne Stand: %lld": "Accounts without a balance: %lld",
   "Keine Kontostände für diesen Tag": "No balances for this date",
-  "Summe außerhalb des gültigen Bereichs": "Total out of range"
+  "Summe außerhalb des gültigen Bereichs": "Total out of range",
+  "Noch 1 Tag": "1 day left",
+  "Noch %lld Tage": "%lld days left",
+  "Der Zeitblock überschneidet sich mit „%@“.": "The time block overlaps with “%@”.",
+  "Der Zeitblock überschneidet sich mit %lld Terminen.": "The time block overlaps with %lld events.",
+  "Dieser Zeitblock endet nach der Aufgabenfrist (%@).": "This time block ends after the task’s deadline (%@).",
+  "Menge für %@ auf %@ geändert": "Quantity for %@ changed to %@",
+  "Aufgabentitel kopieren": "Copy task titles",
+  "Als Vorlage für heute verwenden": "Use as a template for today",
+  "Kein früherer Stand": "No earlier balance",
+  "%@ gegenüber dem vorigen Stand": "%@ since the previous balance",
+  "%@ mehr als zuvor": "Up by %@ since the previous balance",
+  "%@ weniger als zuvor": "Down by %@ since the previous balance",
+  "Titel oder Zutat suchen": "Search by title or ingredient",
+  "Nach Namen suchen": "Search by name",
+  "Gesamte Gruppe: Ø %@ je Monat": "Entire group: average of %@ per month",
+  "Änderungen am Termin verwerfen?": "Discard changes to this event?",
+  "Verwerfen und Apple-Editor öffnen": "Discard and open Apple’s editor",
+  "Ungesendete Nachricht verwerfen?": "Discard unsent message?"
 }

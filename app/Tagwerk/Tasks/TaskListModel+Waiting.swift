@@ -32,12 +32,24 @@ extension TaskListModel {
         return WaitingRule.dormantOrder(rows) { $0.followUp }
     }
 
-    /// The tasks a person can see and select: the date sections, "Nachfassen" and, only while it is open, "Warte auf".
+    /// Match the selectable rows in TaskListView, excluding detached hints and collapsed tasks.
+    private func visibleTasks(waitingExpanded: Bool) -> [TaskItem] {
+        var rows = followUpItems
+        rows.append(contentsOf: sections.flatMap(\.1))
+        if waitingExpanded { rows.append(contentsOf: waitingItems) }
+        return rows
+    }
+
     func visibleTaskIDs(waitingExpanded: Bool) -> Set<TaskID> {
-        var ids = Set(sections.flatMap(\.1).map(\.id))
-        ids.formUnion(followUpItems.map(\.id))
-        if waitingExpanded { ids.formUnion(waitingItems.map(\.id)) }
-        return ids
+        Set(visibleTasks(waitingExpanded: waitingExpanded).map(\.id))
+    }
+
+    /// Keep one line per selected row, even when a source supplies a multiline title.
+    func selectedTaskTitles(in selection: Set<TaskID>, waitingExpanded: Bool) -> String? {
+        let titles = visibleTasks(waitingExpanded: waitingExpanded)
+            .filter { selection.contains($0.id) }
+            .map { $0.title.split(whereSeparator: \.isNewline).joined(separator: " ") }
+        return titles.isEmpty ? nil : titles.joined(separator: "\n")
     }
 
     /// Resolve people for the current screen without saving Jira display names in the waiting store.

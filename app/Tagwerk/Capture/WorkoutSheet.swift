@@ -18,6 +18,12 @@ struct WorkoutSheet: View {
                                                  initialActivity: initialActivity, initialMinutes: initialMinutes, locale: locale))
     }
 
+    init(model: CaptureModel, newDraft: WorkoutDraft) {
+        self.model = model
+        existing = nil
+        _draft = State(initialValue: newDraft)
+    }
+
     var body: some View {
         let energyError = draft.energy.error
         NavigationStack {
@@ -123,7 +129,7 @@ struct WorkoutDraft {
         case fixedStart(Date)
     }
 
-    private let id: String
+    let id: String
     private var timeAnchor: TimeAnchor
     var activity: WorkoutActivity
     var minutes: Int
@@ -148,6 +154,18 @@ struct WorkoutDraft {
             minutes = initialMinutes ?? defaults.minutes
             kilocaloriesText = ""
         }
+    }
+
+    /// Only activity and duration carry over, even when the diary shows a different day.
+    @MainActor
+    init?(model: CaptureModel, template: WorkoutValue, locale: Locale = .current) {
+        guard template.isOwn else { return nil }
+        self.locale = locale
+        id = UUID().uuidString
+        timeAnchor = .proposedEnd(model.currentDate)
+        activity = template.activity
+        minutes = template.minutes
+        kilocaloriesText = ""
     }
 
     var keepsProposedEnd: Bool {

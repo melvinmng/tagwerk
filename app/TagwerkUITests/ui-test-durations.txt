@@ -42,6 +42,8 @@ BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
 CaptureUITests 755
+# Estimated from AssistantCardUITests for two chat launches and the discard dialog.
+ChatDismissalUITests 75
 # All three consent dialogs, measured on xcode-27 in run 52265445441.
 ChatSharingUITests 195
 EventReminderUITests 800

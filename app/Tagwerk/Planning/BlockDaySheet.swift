@@ -35,6 +35,16 @@ struct BlockDaySheet: View {
                     }
                     WrappingTextLabel(text: CapacityText.duration(Int(target.duration / 60)), style: .subheadline,
                                       color: UIColor(Color.secondaryText))
+                    if let warning = model.movedBlockWarning(block, at: target) {
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(Color.orangeText)
+                                .accessibilityHidden(true)
+                            WrappingTextLabel(text: warning, style: .subheadline, color: UIColor(Color.orangeText),
+                                              identifier: "moveBlock.warning", bold: true)
+                        }
+                    }
                     if let saveError {
                         WrappingTextLabel(text: saveError, color: UIColor(Color.redText))
                     }

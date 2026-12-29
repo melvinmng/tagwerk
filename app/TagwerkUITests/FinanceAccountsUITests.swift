@@ -233,6 +233,10 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         let older = historyRows().element(boundBy: 1)
         let latestLabel = newest.label
         let originalLabel = older.label
+        XCTAssertEqual(older.value as? String, "Kein früherer Stand")
+        let originalChange = newest.value as? String
+        XCTAssertTrue(originalChange?.hasPrefix("141,78") == true)
+        XCTAssertTrue(originalChange?.hasSuffix("Euro weniger als zuvor") == true)
 
         older.tap()
         let field = app.textFields[AccessibilityID.Finance.balanceCorrectionAmount]
@@ -259,6 +263,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
             self.historyRows().count == 2 && older.label.contains(", 0,00")
         }
         XCTAssertEqual(newest.label, latestLabel)
+        XCTAssertTrue((newest.value as? String)?.hasSuffix("Euro mehr als zuvor") == true)
     }
 
     func testArchivedAccountLeavesTheOverview() {

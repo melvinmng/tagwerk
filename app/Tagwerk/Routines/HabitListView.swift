@@ -31,6 +31,12 @@ struct HabitListView: View {
                         }
                     }
                     .tint(.primary)
+                    .accessibilityLabel(Text(verbatim: habit.name))
+                    .accessibilityValue(Text(verbatim: caption(habit, includeActive: true)))
+                    .accessibilityActions { pauseButton(for: habit) }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        pauseButton(for: habit).tint(.indigo)
+                    }
                 }
                 .onMove { source, destination in
                     var ids = model.habits.map(\.id)
@@ -47,11 +53,22 @@ struct HabitListView: View {
         .sheet(isPresented: $adoptingSuggestions) { HabitSuggestionSheet(model: model) }
     }
 
+    private func pauseButton(for habit: Habit) -> some View {
+        let paused = habit.pausedSince != nil
+        return Button { model.setPaused(habit.id, !paused) } label: {
+            paused ? Label("Fortsetzen", systemImage: "play.circle") : Label("Pausieren", systemImage: "pause.circle")
+        }
+    }
+
     /// "Täglich · Wasserziel erreicht · pausiert".
-    private func caption(_ habit: Habit) -> String {
+    private func caption(_ habit: Habit, includeActive: Bool = false) -> String {
         var parts = [HabitText.rhythm(habit.daysPerWeek)]
         if habit.source != .manual { parts.append(HabitText.sourceTitle(habit.source)) }
-        if habit.pausedSince != nil { parts.append(String(localized: "pausiert")) }
+        if habit.pausedSince != nil {
+            parts.append(String(localized: "pausiert"))
+        } else if includeActive && HabitRules.isActive(habit, on: model.today, today: model.today) {
+            parts.append(String(localized: "Aktiv"))
+        }
         return parts.joined(separator: " · ")
     }
 }
