@@ -128,6 +128,7 @@ struct WakeList: View {
                 Section {
                     if let follow, follow.date < (regular ?? .distantFuture) {
                         DaylightHeader(title: follow.title, detail: WakeFireText.detail(follow.date, now: now))
+                        cancelFollowUpButton(follow)
                     } else if let regular {
                         DaylightHeader(title: String(localized: "Nächster Alarm"), detail: WakeFireText.remaining(regular, now: now))
                     }
@@ -249,6 +250,25 @@ struct WakeList: View {
         )) { Button("OK") {} } message: { Text(alarmFailure ?? "") }
         .sheet(item: $draft) { WakeEditor(plan: $0).modifier(UITestAppearance()) }
         .sheet(item: $tomorrowDraft) { WakeEditor(plan: $0, once: true).modifier(UITestAppearance()) }
+    }
+
+    private func cancelFollowUpButton(_ follow: WakeStore.FollowUp) -> some View {
+        let title = switch follow.snoozed {
+        case true?: String(localized: "Schlummern beenden")
+        case false?: String(localized: "Wach-Prüfung abbrechen")
+        case nil: String(localized: "Abbrechen")
+        }
+        return Button(role: .destructive) {
+            Task {
+                if !(await store.cancelFollowUp(follow.id)) {
+                    alarmFailure = store.error ?? String(localized: "Unbekannter Fehler")
+                }
+            }
+        } label: {
+            FormActionLabel(verbatim: title, systemImage: "xmark.circle", destructive: true)
+        }
+        .disabled(store.busy)
+        .accessibilityIdentifier(AccessibilityID.Wake.cancelFollowUp)
     }
 
     private func alarmRow(_ plan: WakePlan, fire: Date?, now: Date) -> some View {

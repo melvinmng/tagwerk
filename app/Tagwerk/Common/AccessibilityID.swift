@@ -7,6 +7,10 @@ enum AccessibilityID {
         static let demoReady = "app.demoReady"
     }
 
+    enum Wake {
+        static let cancelFollowUp = "wake.cancelFollowUp"
+    }
+
     enum Focus {
         /// The bar above the tab bar while a focus session runs.
         static let bar = "focus.bar"
