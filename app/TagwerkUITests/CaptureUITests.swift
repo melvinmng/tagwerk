@@ -589,6 +589,8 @@ final class CaptureUITests: UITestCase {
         let hideKeyboard = app.buttons[AccessibilityID.Common.hideKeyboard].firstMatch
         XCTAssertTrue(hideKeyboard.waitForExistence(timeout: Self.timeout), "The button above the keyboard is missing")
         hideKeyboard.tap()
+        typeIn("Eiweiß", text: "11")
+        hideKeyboard.tap()
         tapButton(AccessibilityID.Food.saveButton)
 
         // The new food is in the list; choosing it asks for the amount (100 g to start with).
@@ -598,7 +600,19 @@ final class CaptureUITests: UITestCase {
         row.tap()
         let amount = app.textFields[AccessibilityID.Food.amountField].firstMatch
         XCTAssertTrue(amount.waitForExistence(timeout: Self.timeout), "The amount field is missing")
+        // A labeled row can expose the grams as a separate value or as part of its label.
+        func showsGrams(_ text: String) -> Bool {
+            app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label ENDSWITH %@ OR value == %@", text, text)).firstMatch.exists
+        }
+        let add = app.buttons[AccessibilityID.Food.addButton].firstMatch
+        eventually("Missing protein for the initial 100 g") { showsGrams("11 g") }
+        replaceText(of: amount, with: "0")
+        eventually("An invalid amount must clear the preview and disable adding") {
+            !add.isEnabled && !showsGrams("11 g")
+        }
         replaceText(of: amount, with: "250")
+        eventually("Protein must update before adding the food") { add.isEnabled && showsGrams("27,5 g") }
         tapButton(AccessibilityID.Food.addButton)
 
         // The meal view shows the item with its amount and the exact energy (250 g of 62 kcal per 100 g).

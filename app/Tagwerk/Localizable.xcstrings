@@ -23317,6 +23317,16 @@
         }
       }
     },
+    "Für diese Menge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For this amount"
+          }
+        }
+      }
+    },
     "Für diese Rückfrage ist deine Einwilligung nötig.": {
       "localizations": {
         "en": {
@@ -25076,12 +25086,12 @@
         }
       }
     },
-    "Gib eine Menge größer als 0 ein.": {
+    "Gib eine Menge über 0 und höchstens 10.000 ein.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter an amount greater than 0."
+            "value": "Enter an amount greater than 0 and no more than 10,000."
           }
         }
       }
