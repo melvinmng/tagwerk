@@ -310,8 +310,16 @@ enum DemoData {
             for contact in contacts { store.logContact(friendID: friend.id, day: ago(contact.days), kind: contact.kind) }
             return friend
         }
-        _ = add("Jonas", "Weber", .close, [(21, .met), (33, .wrote), (42, .met)])
-        _ = add("David", "Aksoy", .friends, [(41, .met)])
+        let jonas = add("Jonas", "Weber", .close, [(21, .met), (33, .wrote), (42, .met)])
+        let david = add("David", "Aksoy", .friends, [(41, .met)])
+        if UITestMode.isFriendsHistorySearchRequested {
+            if let jonas {
+                store.logContact(friendID: jonas.id, day: ago(70), kind: .called, note: "Übergabe am Bahnhof")
+            }
+            if let david {
+                store.logContact(friendID: david.id, day: ago(75), kind: .called, note: "Übergabe im Büro")
+            }
+        }
         _ = add("Ben", "Schulte", .acquaintances, [(100, .met)])
         _ = add("Nina", "Roth", .close, [(16, .met)])
         if let karl = add("Opa Karl", "", .close, [(5, .called)]) { store.setCustomInterval(karl.id, days: 7) }
