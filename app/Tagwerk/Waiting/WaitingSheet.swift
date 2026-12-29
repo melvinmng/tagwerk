@@ -58,6 +58,7 @@ struct WaitingSheet: View {
 /// rest that is planned.
 struct WaitingPlanningSection: View {
     @Bindable var model: WaitingSheetModel
+    private let deletionWarning = String(localized: "„Rückgängig“ stellt gelöschte Zeitblöcke nicht wieder her.")
 
     var body: some View {
         if model.showsPlanning {
@@ -69,9 +70,14 @@ struct WaitingPlanningSection: View {
                 if let blocks = model.futureBlocksText {
                     Toggle(blocks, isOn: $model.deleteFutureBlocks)
                         .accessibilityIdentifier(AccessibilityID.Waiting.sheetFutureBlocks)
+                        .accessibilityHint(Text(deletionWarning))
                 }
             } header: {
                 Text("Planung").foregroundStyle(.secondaryText)
+            } footer: {
+                if model.futureBlocksText != nil {
+                    Text(deletionWarning)
+                }
             }
         }
     }

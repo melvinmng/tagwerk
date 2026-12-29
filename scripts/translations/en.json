@@ -3786,6 +3786,7 @@
   "Ohne Nachfassdatum ruht die Aufgabe, bis du sie zurückholst.": "Without a follow-up date the task rests until you bring it back.",
   "Geplante Tage ab heute werden entfernt": "Planned days from today on are removed",
   "Geplant für %@ wird entfernt": "The plan for %@ is removed",
+  "„Rückgängig“ stellt gelöschte Zeitblöcke nicht wieder her.": "“Undo” won’t restore deleted time blocks.",
   "1 künftigen Zeitblock löschen": "Delete 1 future time block",
   "%lld künftige Zeitblöcke löschen": "Delete %lld future time blocks",
   "Nur in Tagwerk. Es wird nichts gesendet.": "Only in Tagwerk. Nothing is sent.",
