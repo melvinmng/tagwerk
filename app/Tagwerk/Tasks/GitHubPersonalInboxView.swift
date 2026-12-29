@@ -94,14 +94,16 @@ struct GitHubPersonalInboxView: View {
     }
 }
 
-private struct PersonalDatesSheet: View {
+struct PersonalDatesSheet: View {
     let issue: GitHubInboxIssue
     let session: UUID
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var start: PlanDay?
     @State private var due: PlanDay?
     @State private var failure: String?
+    @State private var removal: Removal?
 
     init(issue: GitHubInboxIssue, session: UUID) {
         self.issue = issue
@@ -129,13 +131,82 @@ private struct PersonalDatesSheet: View {
                     }.disabled(PersonalIssuePlan(start: start, due: due) == nil)
                 }
                 if issue.personalPlan != nil {
-                    Button("Persönliche Planung entfernen", role: .destructive) { save(nil) }
+                    Button("Persönliche Planung entfernen", role: .destructive, action: requestRemoval)
                 }
                 if let failure { Text(verbatim: failure) }
             }
             .navigationTitle("Persönliche Planung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .alert("Persönliche Planung entfernen?", isPresented: isConfirmingRemoval, presenting: removal) { confirmed in
+                Button("Abbrechen", role: .cancel) {}
+                Button("Entfernen", role: .destructive) { confirmRemoval(confirmed) }
+            } message: { confirmed in
+                Text(verbatim: confirmed.message(calendar: environment.taskList.calendar, locale: locale))
+            }
+        }
+    }
+
+    private var isConfirmingRemoval: Binding<Bool> {
+        Binding(get: { removal != nil }, set: { if !$0 { removal = nil } })
+    }
+
+    private var currentRemoval: Removal? {
+        guard environment.gitHub.account == session,
+              let current = environment.gitHub.outsideProjects.first(where: { $0.id == issue.id }),
+              current.item.version == issue.item.version,
+              let plan = current.personalPlan else { return nil }
+        let day = environment.planning.planStore.assignment(for: issue.item.id)
+        return Removal(plan: plan, needsProject: current.needsProject, assignedDay: day)
+    }
+
+    private func requestRemoval() {
+        guard let current = currentRemoval else {
+            failure = String(localized: "Die persönliche Planung hat sich geändert. Öffne sie erneut.")
+            return
+        }
+        failure = nil
+        removal = current
+    }
+
+    private func confirmRemoval(_ confirmed: Removal) {
+        guard currentRemoval == confirmed else {
+            failure = String(localized: "Die persönliche Planung hat sich geändert. Öffne sie erneut.")
+            return
+        }
+        save(nil, unassignDay: confirmed.dayToRemove != nil)
+    }
+
+    struct Removal: Equatable {
+        let plan: PersonalIssuePlan
+        let needsProject: Bool
+        let dayToRemove: PlanDay?
+
+        init(plan: PersonalIssuePlan, needsProject: Bool, assignedDay: PlanDay?) {
+            self.plan = plan
+            self.needsProject = needsProject
+            dayToRemove = needsProject ? assignedDay : nil
+        }
+
+        func message(calendar: Calendar, locale: Locale) -> String {
+            func date(_ day: PlanDay) -> String {
+                DateText.numericDate(day, calendar: calendar, locale: locale)
+            }
+            var lines = [String(localized: "Deine persönliche Planung wird in Tagwerk entfernt.", locale: locale)]
+            if let start = plan.start {
+                lines.append(String(localized: "Persönlicher Start ab \(date(start))", locale: locale))
+            }
+            if let due = plan.due {
+                lines.append(String(localized: "Persönlich fällig am \(date(due))", locale: locale))
+            }
+            if let dayToRemove {
+                lines.append(String(localized: "Die Einplanung am \(date(dayToRemove)) wird ebenfalls entfernt.", locale: locale))
+            }
+            if needsProject {
+                lines.append(String(localized: "Das Issue verschwindet aus deinen Aufgaben.", locale: locale))
+            }
+            lines.append(String(localized: "Das Issue und seine Daten bleiben auf GitHub unverändert.", locale: locale))
+            return lines.joined(separator: "\n")
         }
     }
 
@@ -155,11 +226,11 @@ private struct PersonalDatesSheet: View {
         }
     }
 
-    private func save(_ plan: PersonalIssuePlan?) {
+    private func save(_ plan: PersonalIssuePlan?, unassignDay: Bool = false) {
         do {
             try environment.taskList.setPersonalPlan(plan, issue: issue, session: session)
             let planning = environment.planning
-            if issue.needsProject, plan == nil { planning.planStore.unassign(issue.item.id) }
+            if unassignDay { planning.planStore.unassign(issue.item.id) }
             Task { await planning.reload() }
             dismiss()
         } catch {
