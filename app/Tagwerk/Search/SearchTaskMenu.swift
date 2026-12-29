@@ -16,7 +16,10 @@ enum SearchTaskMenu {
     ///     one "Vermerk bearbeiten …"; repeating or completed tasks get neither. Like planning, it works offline.
     static func entries(for item: TaskItem, isPlanned: Bool, isOffline: Bool, waitingState: WaitingState? = nil,
                         isRecurring: Bool = false) -> [Entry] {
-        var result: [Entry] = [.open, isPlanned ? .showInPlan : .showInTasks, .planToday, .planTomorrow, .planOnDate]
+        var result: [Entry] = [.open, isPlanned ? .showInPlan : .showInTasks]
+        if waitingState != .dormant {
+            result.append(contentsOf: [.planToday, .planTomorrow, .planOnDate])
+        }
         if let waitingState, WaitingRule.canWait(isCompleted: item.isCompleted, isRecurring: isRecurring) {
             result.append(waitingState == .none ? .waitFor : .editWaiting)
         }
@@ -66,13 +69,15 @@ struct SearchTaskMenuContent: View {
         } else if entries.contains(.showInTasks) {
             Button("In Aufgaben zeigen", systemImage: "checklist") { actions.show() }
         }
-        // Planning lives in Tagwerk only, so it is offered for every source, also while the source is offline.
-        Section("Einplanen · nur in Tagwerk") {
-            ControlGroup {
-                TaskPlanButton(option: .today) { actions.plan(.today) }
-                TaskPlanButton(option: .tomorrow) { actions.plan(.tomorrow) }
+        // The three planning actions are always offered together.
+        if entries.contains(.planToday) {
+            Section("Einplanen · nur in Tagwerk") {
+                ControlGroup {
+                    TaskPlanButton(option: .today) { actions.plan(.today) }
+                    TaskPlanButton(option: .tomorrow) { actions.plan(.tomorrow) }
+                }
+                Button("Anderer Tag …", systemImage: "calendar") { actions.planOnDate() }
             }
-            Button("Anderer Tag …", systemImage: "calendar") { actions.planOnDate() }
         }
         if entries.contains(.waitFor) || entries.contains(.editWaiting) {
             // The search sheet closes first, then the sheet "Warte auf …" follows (no sheet over a sheet).
