@@ -5281,5 +5281,7 @@
   "Beendet am %@": "Ended on %@",
   "Endet heute": "Ends today",
   "Artikel suchen": "Search items",
-  "Keine Artikel gefunden": "No items found"
+  "Keine Artikel gefunden": "No items found",
+  "Geteilte Inhalte durchsuchen": "Search shared items",
+  "Keine passenden geteilten Inhalte": "No matching shared items"
 }

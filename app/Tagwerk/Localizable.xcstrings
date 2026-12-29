@@ -23795,6 +23795,16 @@
         }
       }
     },
+    "Geteilte Inhalte durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search shared items"
+          }
+        }
+      }
+    },
     "Geteilte Mails": {
       "localizations": {
         "en": {
@@ -29234,6 +29244,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No matching events"
+          }
+        }
+      }
+    },
+    "Keine passenden geteilten Inhalte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching shared items"
           }
         }
       }
