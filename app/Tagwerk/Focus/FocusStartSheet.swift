@@ -34,10 +34,6 @@ struct FocusStartSheet: View {
 
     private var base: FocusTimerSettings { environment.settings.focusTimerSettings }
 
-    private var blockMinutes: Int? {
-        request.block.map { FocusStart.remainingMinutes(blockStart: $0.start, blockEnd: $0.end, now: environment.focus.now()) }
-    }
-
     private var choice: FocusStartChoice {
         if usesPomodoro { return .pomodoro }
         switch selection {
@@ -125,16 +121,34 @@ struct FocusStartSheet: View {
                         .accessibilityIdentifier(AccessibilityID.Focus.presetDuration(minutes))
                 }
             }
-            ActionGridLayout {
-                if let blockMinutes {
-                    capsule(String(localized: "Bis Blockende · \(blockMinutes) min"), isSelected: selection == .blockEnd) { selection = .blockEnd }
+            if let block = request.block {
+                TimelineView(.explicit(BlockDurationPreview.updates(for: block, from: .now))) { _ in
+                    durationOptions(blockPreview: BlockDurationPreview(block: block, now: environment.focus.now(), base: base))
                 }
-                capsule(String(localized: "Andere …"), isSelected: selection == .other) { selection = .other }
-                    .accessibilityIdentifier(AccessibilityID.Focus.customDuration)
+            } else {
+                durationOptions(blockPreview: nil)
             }
             if selection == .other {
                 ValueStepper("Dauer", value: $customMinutes, in: FocusTimerSettings.workRange, step: 5, kind: .durationMinutes,
                              unit: "min", display: ValueStepper.minutesText)
+            }
+        }
+    }
+
+    private func durationOptions(blockPreview: BlockDurationPreview?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ActionGridLayout {
+                if let blockPreview {
+                    capsule(String(localized: blockPreview.title), isSelected: selection == .blockEnd) { selection = .blockEnd }
+                }
+                capsule(String(localized: "Andere …"), isSelected: selection == .other) { selection = .other }
+                    .accessibilityIdentifier(AccessibilityID.Focus.customDuration)
+            }
+            if selection == .blockEnd, let note = blockPreview?.note {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -181,6 +195,46 @@ struct FocusStartSheet: View {
         Task {
             try? await Task.sleep(for: .milliseconds(400))
             await focus.start(task: request.task, block: request.block, choice: choice)
+        }
+    }
+
+    struct BlockDurationPreview {
+        let remainingMinutes: Int
+        let timerMinutes: Int
+        private let isBeforeBlock: Bool
+
+        /// The rounded duration changes at whole minutes counted back from the end, even for blocks with seconds.
+        static func updates(for block: CalendarEvent, from now: Date) -> some Sequence<Date> {
+            sequence(first: now) { date in
+                if date < block.start { return block.start }
+                guard date < block.end else { return nil }
+                let minutes = FocusStart.remainingMinutes(blockStart: block.start, blockEnd: block.end, now: date)
+                return block.end.addingTimeInterval(-TimeInterval(minutes - 1) * 60)
+            }
+        }
+
+        init(block: CalendarEvent, now: Date, base: FocusTimerSettings) {
+            let remainingMinutes = FocusStart.remainingMinutes(blockStart: block.start, blockEnd: block.end, now: now)
+            self.remainingMinutes = remainingMinutes
+            timerMinutes = FocusStart.settings(base: base, choice: .untilBlockEnd,
+                                               blockRemainingMinutes: remainingMinutes).workMinutes
+            isBeforeBlock = now < block.start
+        }
+
+        var title: LocalizedStringResource {
+            if timerMinutes != remainingMinutes { return "Fokusdauer · \(timerMinutes) min" }
+            if isBeforeBlock { return "Blockdauer · \(timerMinutes) min" }
+            return "Bis Blockende · \(timerMinutes) min"
+        }
+
+        var note: LocalizedStringResource? {
+            if timerMinutes > remainingMinutes {
+                return "Im Zeitblock bleiben \(remainingMinutes) min. Die Mindestdauer beträgt \(timerMinutes) min."
+            }
+            if timerMinutes < remainingMinutes {
+                return "Im Zeitblock bleiben \(remainingMinutes) min. Die Höchstdauer beträgt \(timerMinutes) min."
+            }
+            return nil
         }
     }
 }

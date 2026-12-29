@@ -5,49 +5,51 @@ import TagwerkCore
 struct WorkoutSheet: View {
     let model: CaptureModel
     let existing: WorkoutValue?
-    /// Values from Siri ("Training erfassen"); the user still confirms with "Sichern".
-    var initialActivity: WorkoutActivity? = nil
-    var initialMinutes: Int? = nil
     @Environment(\.dismiss) private var dismiss
-    @State private var activity: WorkoutActivity = .strength
-    @State private var minutes = 45
-    @State private var start = Date()
+    @State private var draft: WorkoutDraft
     @ScaledMetric(relativeTo: .body) private var energyWidth: CGFloat = 88
-    @State private var kilocaloriesText = ""
-    @State private var prepared = false
-    @State private var workoutID = UUID().uuidString
     @State private var saving = false
+
+    /// Siri can prefill the activity and duration. The user still confirms the workout.
+    init(model: CaptureModel, existing: WorkoutValue?, initialActivity: WorkoutActivity? = nil, initialMinutes: Int? = nil) {
+        self.model = model
+        self.existing = existing
+        _draft = State(initialValue: WorkoutDraft(model: model, existing: existing,
+                                                 initialActivity: initialActivity, initialMinutes: initialMinutes))
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    let end = start.addingTimeInterval(Double(minutes) * 60)
-                    FormChoiceRow(title: "Art", selection: $activity, options: WorkoutActivity.allCases,
+                    FormChoiceRow(title: "Art", selection: $draft.activity, options: WorkoutActivity.allCases,
                                   symbol: \.symbolName, name: \.displayName)
-                    ValueStepper("Dauer", value: $minutes, in: 5...300, step: 5, kind: .durationMinutes, unit: "min") {
+                    ValueStepper("Dauer", value: $draft.minutes, in: 5...300, step: 5, kind: .durationMinutes, unit: "min") {
                         IntakeFormat.duration(minutes: $0)
                     }
                     .prominentValue()
                     .listRowBackground(Color.teal.opacity(0.1))
-                    FormDateTimePicker(title: "Beginn", selection: $start, latest: model.currentDate)
+                    FormDateTimePicker(title: "Beginn", selection: $draft.start, latest: model.currentDate)
                     AdaptiveValueRow {
                         WrappingTextLabel(text: String(localized: "Ende"))
                     } value: {
+                        let end = draft.end
                         WrappingRowLayout(spacing: 6) {
-                            if !Calendar.current.isDate(start, inSameDayAs: end) { Text(end, style: .date) }
+                            if !Calendar.current.isDate(draft.start, inSameDayAs: end) { Text(end, style: .date) }
                             Text(end, style: .time).monospacedDigit()
                         }
                         .foregroundStyle(.secondaryText)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityHint("Aus der Dauer berechnet")
+                    .accessibilityHint(draft.keepsProposedEnd
+                                       ? Text("Bleibt bei Daueränderungen gleich")
+                                       : Text("Aus Beginn und Dauer berechnet"))
                     AdaptiveValueRow {
                         WrappingTextLabel(text: String(localized: "Kalorien (optional)"))
                             .accessibilityHidden(true)
                     } value: {
                         HStack(spacing: 6) {
-                            TextField("–", text: $kilocaloriesText, prompt: Text("–").foregroundStyle(.secondaryText))
+                            TextField("–", text: $draft.kilocaloriesText, prompt: Text("–").foregroundStyle(.secondaryText))
                                 .keyboardType(.numberPad)
                                 .keyboardDoneButton()
                                 .multilineTextAlignment(.trailing)
@@ -57,9 +59,14 @@ struct WorkoutSheet: View {
                         }
                     }
                 } footer: {
-                    WrappingTextLabel.footnote("Der Beginn ist so vorbelegt, dass das Training jetzt endet. Tagwerk schätzt keinen Verbrauch; ein leeres Feld bleibt leer.")
+                    VStack(alignment: .leading, spacing: 4) {
+                        if draft.keepsProposedEnd {
+                            WrappingTextLabel.footnote("Wenn du die Dauer änderst, bleibt das Ende gleich, bis du den Beginn selbst änderst.")
+                        }
+                        WrappingTextLabel.footnote("Tagwerk schätzt keinen Verbrauch. Ein leeres Feld bleibt leer.")
+                    }
                 }
-                if let warning = model.overlapWarning(start: start, minutes: minutes) {
+                if let warning = model.overlapWarning(start: draft.start, minutes: draft.minutes) {
                     Section {
                         Label(warning, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orangeText)
@@ -86,7 +93,7 @@ struct WorkoutSheet: View {
                     SheetToolbarButton(.save) {
                         guard !saving else { return }
                         saving = true
-                        let workout = makeWorkout()
+                        let workout = draft.value
                         let isNew = existing == nil
                         Task { await model.saveWorkout(workout, isNew: isNew) }
                         dismiss()
@@ -94,31 +101,72 @@ struct WorkoutSheet: View {
                     .disabled(saving)
                 }
             }
-            .onAppear(perform: prepare)
         }
     }
+}
 
-    private func prepare() {
-        guard !prepared else { return }
-        prepared = true
+/// The workout's start or end stays fixed while the duration is edited.
+struct WorkoutDraft {
+    private enum TimeAnchor {
+        case proposedEnd(Date)
+        case fixedStart(Date)
+    }
+
+    private let id: String
+    private var timeAnchor: TimeAnchor
+    var activity: WorkoutActivity
+    var minutes: Int
+    var kilocaloriesText: String
+
+    @MainActor
+    init(model: CaptureModel, existing: WorkoutValue?, initialActivity: WorkoutActivity? = nil, initialMinutes: Int? = nil) {
         if let existing {
-            workoutID = existing.id
+            id = existing.id
+            timeAnchor = .fixedStart(existing.start)
             activity = existing.activity
             minutes = existing.minutes
-            start = existing.start
             kilocaloriesText = existing.kilocalories.map { String(Int($0.rounded())) } ?? ""
         } else {
+            id = UUID().uuidString
+            timeAnchor = .proposedEnd(model.entryDate)
             let defaults = model.workoutDefaults
             activity = initialActivity ?? defaults.activity
             minutes = initialMinutes ?? defaults.minutes
-            start = model.entryDate.addingTimeInterval(TimeInterval(-minutes * 60))
+            kilocaloriesText = ""
         }
     }
 
-    /// The ID is fixed per sheet, so a second tap can never create a second workout.
-    private func makeWorkout() -> WorkoutValue {
-        let kilocalories = Double(kilocaloriesText.trimmingCharacters(in: .whitespaces)).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-        return WorkoutValue(id: workoutID, activity: activity, start: start, minutes: minutes,
+    var keepsProposedEnd: Bool {
+        if case .proposedEnd = timeAnchor { return true }
+        return false
+    }
+
+    private var duration: TimeInterval { TimeInterval(minutes) * 60 }
+
+    var start: Date {
+        get {
+            switch timeAnchor {
+            case .proposedEnd(let end): end.addingTimeInterval(-duration)
+            case .fixedStart(let start): start
+            }
+        }
+        set {
+            guard newValue != start else { return }
+            timeAnchor = .fixedStart(newValue)
+        }
+    }
+
+    var end: Date {
+        switch timeAnchor {
+        case .proposedEnd(let end): end
+        case .fixedStart(let start): start.addingTimeInterval(duration)
+        }
+    }
+
+    var value: WorkoutValue {
+        let kilocalories = Double(kilocaloriesText.trimmingCharacters(in: .whitespaces))
+            .flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        return WorkoutValue(id: id, activity: activity, start: start, minutes: minutes,
                             kilocalories: kilocalories, sourceName: nil, isOwn: true)
     }
 }

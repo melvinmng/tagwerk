@@ -494,6 +494,16 @@
         }
       }
     },
+    "%@ fehlen noch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ remaining"
+          }
+        }
+      }
+    },
     "%@ frei": {
       "localizations": {
         "en": {
@@ -9792,6 +9802,36 @@
         }
       }
     },
+    "Aufbewahrungsfrist abgelaufen: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention period ended: %@"
+          }
+        }
+      }
+    },
+    "Aufbewahrungsfrist endet bald: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention ends soon: %@"
+          }
+        }
+      }
+    },
+    "Aufbewahrungsfrist: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention deadline: %@"
+          }
+        }
+      }
+    },
     "Aufgabe": {
       "localizations": {
         "en": {
@@ -10308,6 +10348,16 @@
         }
       }
     },
+    "Aus Beginn und Dauer berechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculated from the start time and duration"
+          }
+        }
+      }
+    },
     "Aus Finanzen": {
       "localizations": {
         "en": {
@@ -10374,16 +10424,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "From your calendar"
-          }
-        }
-      }
-    },
-    "Aus der Dauer berechnet": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calculated from the duration"
           }
         }
       }
@@ -12249,6 +12289,16 @@
         }
       }
     },
+    "Bleibt bei Daueränderungen gleich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays fixed when the duration changes"
+          }
+        }
+      }
+    },
     "Bleibt erhalten": {
       "localizations": {
         "en": {
@@ -12285,6 +12335,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unchanged · Suggested “%@”"
+          }
+        }
+      }
+    },
+    "Blockdauer · %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block duration · %lld min"
           }
         }
       }
@@ -14288,16 +14348,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The start is missing."
-          }
-        }
-      }
-    },
-    "Der Beginn ist so vorbelegt, dass das Training jetzt endet. Tagwerk schätzt keinen Verbrauch; ein leeres Feld bleibt leer.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The start is prefilled so that the workout ends now. Tagwerk doesn’t estimate calories burned; an empty field stays empty."
           }
         }
       }
@@ -21380,6 +21430,16 @@
         }
       }
     },
+    "Fokusdauer · %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus duration · %lld min"
+          }
+        }
+      }
+    },
     "Fokuslänge": {
       "localizations": {
         "en": {
@@ -23969,6 +24029,16 @@
         }
       }
     },
+    "Geteilte Inhalte werden höchstens %lld Tage aufbewahrt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared items are kept for up to %lld days."
+          }
+        }
+      }
+    },
     "Geteilte Mails": {
       "localizations": {
         "en": {
@@ -26150,6 +26220,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit in text"
+          }
+        }
+      }
+    },
+    "Im Zeitblock bleiben %lld min. Die Höchstdauer beträgt %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block has %1$lld min left. The maximum focus duration is %2$lld min."
+          }
+        }
+      }
+    },
+    "Im Zeitblock bleiben %lld min. Die Mindestdauer beträgt %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block has %1$lld min left. The minimum focus duration is %2$lld min."
           }
         }
       }
@@ -33172,6 +33262,16 @@
         }
       }
     },
+    "Montag bis Freitag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monday to Friday"
+          }
+        }
+      }
+    },
     "Morgen": {
       "localizations": {
         "en": {
@@ -33249,6 +33349,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dawn"
+          }
+        }
+      }
+    },
+    "Mo–Fr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mon–Fri"
           }
         }
       }
@@ -33350,6 +33460,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Home · %@"
+          }
+        }
+      }
+    },
+    "Nach Namen suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search by name"
           }
         }
       }
@@ -39391,6 +39511,26 @@
         }
       }
     },
+    "Samstag und Sonntag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saturday and Sunday"
+          }
+        }
+      }
+    },
+    "Sa–So": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sat–Sun"
+          }
+        }
+      }
+    },
     "Scanne deinen gespeicherten Code.": {
       "localizations": {
         "en": {
@@ -43086,6 +43226,16 @@
         }
       }
     },
+    "Tagwerk schätzt keinen Verbrauch. Ein leeres Feld bleibt leer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk doesn’t estimate calories burned. An empty field stays empty."
+          }
+        }
+      }
+    },
     "Tagwerk sendet den Text dieser Notiz an ChatGPT. Du siehst die Übersetzung, bevor sich etwas ändert.": {
       "localizations": {
         "en": {
@@ -44129,12 +44279,12 @@
         }
       }
     },
-    "Titel, Abschnitt oder Quelle": {
+    "Titel, Inhalt, Abschnitt oder Quelle": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Title, section or source"
+            "value": "Title, content, section or source"
           }
         }
       }
@@ -47740,6 +47890,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "When you tap “Plan with AI”, Tagwerk sends the tasks for your plan to ChatGPT. Tagwerk can use past measurements to estimate how many minutes each task will take and include that estimate. The measurements and labels are not sent to ChatGPT for planning. You can turn off estimates in Settings › Focus timer."
+          }
+        }
+      }
+    },
+    "Wenn du die Dauer änderst, bleibt das Ende gleich, bis du den Beginn selbst änderst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you set a start time, changing the duration keeps the suggested end time fixed."
           }
         }
       }

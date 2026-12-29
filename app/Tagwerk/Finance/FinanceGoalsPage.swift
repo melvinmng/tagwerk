@@ -56,6 +56,8 @@ struct FinanceGoalsPage: View {
                 }
                 Text("\(FinanceText.forecastAmount(tracked.saved)) bisher gespart")
                     .font(.subheadline).foregroundStyle(.secondaryText)
+                Text("\(FinanceText.forecastAmount(Self.remaining(for: goal, tracked: tracked))) fehlen noch")
+                    .font(.subheadline).foregroundStyle(.secondaryText)
                 if !tracked.status.isReached && !tracked.status.isDue {
                     Text("\(FinanceText.forecastAmount(tracked.status.requiredPerMonth)) je Monat nötig")
                         .font(.subheadline.monospacedDigit())
@@ -73,6 +75,11 @@ struct FinanceGoalsPage: View {
         .padding(.vertical, 4)
         .multilineTextAlignment(.leading)
         .contentShape(Rectangle())
+    }
+
+    static func remaining(for goal: FinanceGoalRecord, tracked: FinanceTrackedGoal) -> Money {
+        let target = Int64(goal.targetCents)
+        return Money(cents: target > tracked.saved.cents ? target - tracked.saved.cents : 0)
     }
 
     @ViewBuilder private func goalStatus(_ status: SavingsGoalStatus) -> some View {
