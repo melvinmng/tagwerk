@@ -31877,6 +31877,16 @@
         }
       }
     },
+    "Link kopieren · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy link · %@"
+          }
+        }
+      }
+    },
     "Link kopiert": {
       "localizations": {
         "en": {
@@ -31913,6 +31923,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open link"
+          }
+        }
+      }
+    },
+    "Link öffnen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open link · %@"
           }
         }
       }

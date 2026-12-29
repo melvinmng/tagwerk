@@ -41,6 +41,46 @@ final class EventWebLinkUITests: DayPlannerUITestCase {
         verifyNoLinkActions()
     }
 
+    func testSearchMenuShowsTheHostAndKeepsSearchOpenAfterCopying() {
+        let hit = openSearchMenu("Team-Jour-fixe")
+        let open = app.buttons["Link öffnen · meet.conference.example.com"].firstMatch
+        let copy = app.buttons["Link kopieren · meet.conference.example.com"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(open.isEnabled)
+        XCTAssertTrue(copy.waitForExistence(timeout: Self.timeout))
+        copy.tap()
+        waitUntilGone(copy)
+        eventually("Search did not return after copying") { hit.exists && hit.isHittable }
+        XCTAssertFalse(app.staticTexts["entry.title"].firstMatch.exists)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testSearchMenuHidesInternalLink() {
+        verifyNoSearchLinkActions("Termin mit internem Link")
+    }
+
+    func testSearchMenuIgnoresLinkInNotes() {
+        verifyNoSearchLinkActions("Termin mit Link in Notiz")
+    }
+
+    private func verifyNoSearchLinkActions(_ title: String) {
+        _ = openSearchMenu(title)
+        let actions = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@",
+                                                        "Link öffnen", "Link kopieren"))
+        XCTAssertEqual(actions.count, 0)
+    }
+
+    private func openSearchMenu(_ title: String) -> XCUIElement {
+        openSearch(typing: title + "\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Termin, " + title)).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        hit.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Im Plan zeigen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        return hit
+    }
+
     private func openEvent(_ title: String, english: Bool = false) {
         // The list announces the start time first, the grid announces the title first.
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
