@@ -5463,5 +5463,9 @@
     "other": "%lld alarms skipped"
   },
   "%@ wieder aktivieren": "Restore %@",
-  "Alle wieder aktivieren": "Restore all"
+  "Alle wieder aktivieren": "Restore all",
+  "%@, %@ Milliliter Wasser, Trinkziel %@ Milliliter": "%@, %@ milliliters of water, water goal %@ milliliters",
+  "%@, kein Wasser erfasst, Trinkziel %@ Milliliter": "%@, no water logged, water goal %@ milliliters",
+  "%@, liegt in der Zukunft, Trinkziel %@ Milliliter": "%@, future day, water goal %@ milliliters",
+  "Die Striche zeigen das tägliche Trinkziel. Gestrichelte Umrisse markieren Tage ohne Eintrag.": "The lines show each day’s water goal. Dashed outlines mark days without an entry."
 }

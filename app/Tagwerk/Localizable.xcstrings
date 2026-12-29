@@ -1711,6 +1711,16 @@
         }
       }
     },
+    "%@, %@ Milliliter Wasser, Trinkziel %@ Milliliter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@ milliliters of water, water goal %@ milliliters"
+          }
+        }
+      }
+    },
     "%@, %@ Schritte": {
       "localizations": {
         "de": {
@@ -1783,6 +1793,16 @@
         }
       }
     },
+    "%@, kein Wasser erfasst, Trinkziel %@ Milliliter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, no water logged, water goal %@ milliliters"
+          }
+        }
+      }
+    },
     "%@, keine Mahlzeit erfasst": {
       "localizations": {
         "en": {
@@ -1799,6 +1819,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, no steps"
+          }
+        }
+      }
+    },
+    "%@, liegt in der Zukunft, Trinkziel %@ Milliliter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, future day, water goal %@ milliliters"
           }
         }
       }
@@ -16703,6 +16733,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The stroke data is missing. The drawing can only be viewed."
+          }
+        }
+      }
+    },
+    "Die Striche zeigen das tägliche Trinkziel. Gestrichelte Umrisse markieren Tage ohne Eintrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The lines show each day’s water goal. Dashed outlines mark days without an entry."
           }
         }
       }

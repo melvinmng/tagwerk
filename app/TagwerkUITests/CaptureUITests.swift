@@ -422,6 +422,7 @@ final class CaptureUITests: UITestCase {
         let completed = all.matching(NSPredicate(format: "label CONTAINS %@", "1 task")).firstMatch
         XCTAssertTrue(completed.exists)
         XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
+        XCTAssertFalse(all[AccessibilityID.WeekReview.waterChart].exists)
         XCTAssertFalse(app.staticTexts["Calories"].exists)
         XCTAssertFalse(app.staticTexts["No workouts"].exists)
         let reflection = onScreen(label: "Reflect on this week")
@@ -442,6 +443,25 @@ final class CaptureUITests: UITestCase {
         XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
         XCTAssertTrue(reflection.isHittable)
         try Self.exportLayout(app, screen: "English dark Weekly review without data")
+    }
+
+    func testEnglishDarkLogWeeklyWaterAnnouncesAmountsAndGoals() {
+        tab("Log")
+        onScreen(label: "Log 500 milliliters of water").tap()
+        let water = app.descendants(matching: .any).matching(identifier: AccessibilityID.Capture.waterMetric)
+            .matching(NSPredicate(format: "value BEGINSWITH %@", "0.5")).firstMatch
+        XCTAssertTrue(water.waitForExistence(timeout: Self.timeout))
+        onScreen(label: "Weekly review").tap()
+        let all = app.descendants(matching: .any)
+        let chart = all[AccessibilityID.WeekReview.waterChart].firstMatch
+        dragUntilClearOfBars(chart, towardsTopWhileAbsent: false, what: "Weekly water chart")
+        // The sparse fixture is pinned to Thursday, 24 December 2026.
+        for prefix in ["Monday, no water logged", "Thursday, 500 milliliters of water", "Friday, future day"] {
+            let day = all.matching(NSPredicate(format: "label BEGINSWITH %@", prefix + ", water goal ")).firstMatch
+            guard day.exists else { return XCTFail("Missing water announcement: \(prefix)") }
+            XCTAssertTrue(day.label.hasSuffix(" milliliters"), day.label)
+            XCTAssertTrue(day.label.filter(\.isNumber).hasSuffix("2000"), day.label)
+        }
     }
 
     func testYearBoundaryWeekKeepsBothDatesClearOfTheControls() throws {
