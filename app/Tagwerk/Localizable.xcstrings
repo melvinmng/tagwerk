@@ -34702,6 +34702,16 @@
         }
       }
     },
+    "Name oder Quelle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name or source"
+          }
+        }
+      }
+    },
     "Namen zurücksetzen": {
       "localizations": {
         "en": {
