@@ -197,6 +197,30 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue((row("Jonas").value as? String ?? "").contains("Später bis"), "The row does not say until when")
     }
 
+    func testCancelPostponementUpdatesTheOpenDetail() {
+        openFriends()
+        openFriend("Jonas")
+        dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Contact status")
+        let originalStatus = statusText.label
+        let later = app.buttons[AccessibilityID.Friends.detailLater]
+        let cancel = app.buttons[AccessibilityID.Friends.detailCancelPostponement]
+        dragUntilClearOfBars(later, towardsTopWhileAbsent: false, what: "Postpone button")
+        XCTAssertFalse(cancel.exists)
+        later.tap()
+
+        dragUntilClearOfBars(cancel, towardsTopWhileAbsent: false, what: "Cancel postponement button")
+        XCTAssertFalse(later.exists)
+        dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Postponed contact status")
+        XCTAssertTrue(statusText.label.contains("Später bis"))
+        dragUntilClearOfBars(cancel, towardsTopWhileAbsent: false, what: "Cancel postponement button")
+        cancel.tap()
+
+        dragUntilClearOfBars(later, towardsTopWhileAbsent: false, what: "Restored postpone button")
+        XCTAssertFalse(cancel.exists)
+        dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Restored contact status")
+        XCTAssertEqual(statusText.label, originalStatus)
+    }
+
     func testPauseAndResume() {
         openFriends()
         let jonas = row("Jonas")

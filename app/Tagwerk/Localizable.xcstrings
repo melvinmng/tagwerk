@@ -45146,6 +45146,16 @@
         }
       }
     },
+    "Verschiebung aufheben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel postponement"
+          }
+        }
+      }
+    },
     "Verschiebungen %lld · Verlängerungen %lld · P1 ergänzt %lld": {
       "localizations": {
         "en": {

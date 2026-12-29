@@ -95,6 +95,7 @@ enum AccessibilityID {
         static let detailAdopt = "friendDetail.adopt"
         static let detailTaskOpen = "friendDetail.taskOpen"
         static let detailLater = "friendDetail.later"
+        static let detailCancelPostponement = "friendDetail.cancelPostponement"
         static let detailPause = "friendDetail.pause"
         static let detailBirthdayToggle = "friendDetail.birthdayToggle"
         static let detailBirthdayMonth = "friendDetail.birthdayMonth"
