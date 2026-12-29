@@ -14739,6 +14739,16 @@
         }
       }
     },
+    "Der erste Stand ist optional. Schulden trägst du als negativen Betrag ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first balance is optional. Enter debts as a negative amount."
+          }
+        }
+      }
+    },
     "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.": {
       "localizations": {
         "en": {
@@ -36410,16 +36420,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Optional"
-          }
-        }
-      }
-    },
-    "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Optional. The balance is for today; enter debts as a negative amount."
           }
         }
       }

@@ -180,18 +180,17 @@ final class FinanceModel {
 
     // MARK: Writing accounts
 
-    /// Creates an account (`id == nil`) or changes one. A new account may get a first balance of today. `false` when the name is
-    /// empty or the account does not exist.
+    /// Creates an account (`id == nil`) or changes one. A new account may get a first balance, dated today by default.
+    /// Returns `false` while locked or when the store rejects the change.
     @discardableResult
     func saveAccount(id: UUID?, name: String, kind: FinanceAccountKind, countsAsLiquid: Bool, note: String,
-                     firstBalanceCents: Int? = nil) -> Bool {
+                     firstBalanceCents: Int? = nil, firstBalanceDay: PlanDay? = nil) -> Bool {
+        guard !lock.isConcealed else { return false }
         if let id {
             return store.updateAccount(id, name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note)
         }
-        guard let record = store.addAccount(name: name, kind: kind) else { return false }
-        store.updateAccount(record.id, name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note)
-        if let firstBalanceCents { store.setBalance(accountID: record.id, day: store.today, cents: firstBalanceCents) }
-        return true
+        let firstBalance = firstBalanceCents.map { (cents: $0, day: firstBalanceDay) }
+        return store.addAccount(name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note, firstBalance: firstBalance) != nil
     }
 
     // MARK: Balances
