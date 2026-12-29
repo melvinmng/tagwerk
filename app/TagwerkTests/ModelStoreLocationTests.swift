@@ -228,8 +228,8 @@ struct ModelStoreLocationTests {
         let plan = try #require(PersonalIssuePlan(start: PlanDay(year: 2027, month: 1, day: 2),
                                                   due: PlanDay(year: 2027, month: 1, day: 4)))
 
-        // 1. Write the unversioned store with the original 179 settings fields.
-        do {
+        // Inspect the committed schema before SwiftData starts closing its last WAL connection.
+        let (legacyTables, legacyColumns) = try autoreleasepool {
             let legacySchema = Schema(Legacy3a02f96aStore.modelTypes(includingPersonalPlans: includingPersonalPlans))
             let legacyConfig = ModelConfiguration(schema: legacySchema, url: storeURL, cloudKitDatabase: .none)
             let legacyContainer = try ModelContainer(for: legacySchema, configurations: legacyConfig)
@@ -271,13 +271,13 @@ struct ModelStoreLocationTests {
             if includingPersonalPlans {
                 try SwiftDataPersonalIssuePlans(container: legacyContainer).set(plan, viewerID: "viewer", issueID: "issue")
             }
+            return try withExtendedLifetime(legacyContainer) {
+                try Self.inspectSchema(at: storeURL)
+            }
         }
 
-        // 2. Verify on raw SQLite that the expected tables exist and none of the 11 new AppSettings columns exist yet.
-        let legacyTables = try Self.tableNames(in: storeURL)
         #expect(legacyTables.count == (includingPersonalPlans ? 64 : 63))
         #expect(legacyTables.contains("ZPERSONALISSUEPLANRECORD") == includingPersonalPlans)
-        let legacyColumns = try Self.tableColumns(in: storeURL, table: "ZAPPSETTINGS")
         #expect(legacyColumns.count >= 179)
         let newColumns = [
             "ZAPPLEMODELFALLBACKENABLED", "ZMODULESETUPVERSION", "ZREMOTEMODULEENABLED",
@@ -289,7 +289,14 @@ struct ModelStoreLocationTests {
             #expect(!legacyColumns.contains(column))
         }
 
-        // 3. Reopen the exact on-disk file with the current TagwerkSchemaV1 container (no reset, no recovery).
+        // Release the upgraded contexts before removing the temporary directory.
+        try autoreleasepool {
+            try verifyUpgrade(at: storeURL, plan: plan, includingPersonalPlans: includingPersonalPlans)
+        }
+    }
+
+    @MainActor private func verifyUpgrade(at storeURL: URL, plan: PersonalIssuePlan, includingPersonalPlans: Bool) throws {
+        // Reopen the exact on-disk file with the current TagwerkSchemaV1 container (no reset, no recovery).
         let upgraded = try ModelContainerFactory.make(url: storeURL)
         let context = upgraded.mainContext
         let plans = SwiftDataPersonalIssuePlans(container: upgraded)
@@ -324,7 +331,7 @@ struct ModelStoreLocationTests {
         #expect(settings.appleModelFallbackEnabled)
         #expect(settings.moduleSetupVersion == 0)
 
-        // 4. Existing-install classification upgrades cleanly without forcing fresh onboarding.
+        // Existing-install classification upgrades cleanly without forcing fresh onboarding.
         let modules = ModuleController(settings: settings, context: context)
         modules.classifyInitialInstall(freshInstall: false)
         #expect(!modules.needsInitialSelection)
@@ -354,47 +361,50 @@ struct ModelStoreLocationTests {
         #expect(!FileManager.default.fileExists(atPath: walURL.path))
         #expect(FileManager.default.fileExists(atPath: archive.appendingPathComponent("broken.store").path))
 
-        let fresh = try ModelContainerFactory.make(url: storeURL)
-        #expect(try fresh.mainContext.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+        try autoreleasepool {
+            let fresh = try ModelContainerFactory.make(url: storeURL)
+            #expect(try fresh.mainContext.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+        }
     }
 
-    private static func tableNames(in storeURL: URL) throws -> Set<String> {
-        var db: OpaquePointer?
-        guard sqlite3_open_v2(storeURL.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        defer { sqlite3_close(db) }
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'Z%' AND substr(name, 1, 2) != 'Z_';", -1, &stmt, nil) == SQLITE_OK, let stmt else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        defer { sqlite3_finalize(stmt) }
-        var names: Set<String> = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            if let name = sqlite3_column_text(stmt, 0) {
-                names.insert(String(cString: name).uppercased())
-            }
-        }
-        return names
-    }
+    private static func inspectSchema(at storeURL: URL) throws -> (tables: Set<String>, columns: Set<String>) {
+        var handle: OpaquePointer?
+        let opened = sqlite3_open_v2(storeURL.path, &handle, SQLITE_OPEN_READONLY, nil)
+        defer { if let handle { sqlite3_close(handle) } }
 
-    private static func tableColumns(in storeURL: URL, table: String) throws -> Set<String> {
-        var db: OpaquePointer?
-        guard sqlite3_open_v2(storeURL.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else {
-            throw CocoaError(.fileReadCorruptFile)
+        func failure(_ operation: String, _ code: Int32) -> NSError {
+            let message = String(cString: sqlite3_errstr(code))
+            return NSError(domain: "SQLite", code: Int(code),
+                           userInfo: [NSLocalizedDescriptionKey: "\(operation) failed (\(code)): \(message)"])
         }
-        defer { sqlite3_close(db) }
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "PRAGMA table_info(\(table));", -1, &stmt, nil) == SQLITE_OK, let stmt else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        defer { sqlite3_finalize(stmt) }
-        var columns: Set<String> = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            if let name = sqlite3_column_text(stmt, 1) {
-                columns.insert(String(cString: name).uppercased())
+
+        guard opened == SQLITE_OK, let db = handle else { throw failure("Open legacy store", opened) }
+        let timeout = sqlite3_busy_timeout(db, 2_000)
+        guard timeout == SQLITE_OK else { throw failure("Set busy timeout", timeout) }
+
+        func names(_ query: String) throws -> Set<String> {
+            var statement: OpaquePointer?
+            let prepared = sqlite3_prepare_v2(db, query, -1, &statement, nil)
+            guard prepared == SQLITE_OK, let statement else { throw failure("Prepare \(query)", prepared) }
+            defer { sqlite3_finalize(statement) }
+            var result: Set<String> = []
+            while true {
+                let step = sqlite3_step(statement)
+                switch step {
+                case SQLITE_ROW:
+                    if let name = sqlite3_column_text(statement, 0) {
+                        result.insert(String(cString: name).uppercased())
+                    }
+                case SQLITE_DONE:
+                    return result
+                default:
+                    throw failure("Read \(query)", step)
+                }
             }
         }
-        return columns
+
+        let tables = try names("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'Z%' AND substr(name, 1, 2) != 'Z_'")
+        let columns = try names("SELECT name FROM pragma_table_info('ZAPPSETTINGS')")
+        return (tables, columns)
     }
 }
