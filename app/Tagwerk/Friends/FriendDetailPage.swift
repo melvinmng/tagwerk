@@ -146,7 +146,7 @@ struct FriendDetailPage: View {
 
     // MARK: Task, later, pause
 
-    /// The ways to deal with the lamp without writing an entry: take the person over as a task, send them away for a week, pause them.
+    /// Reminder actions that do not write a contact entry.
     @ViewBuilder private func reminderSection(_ data: FriendDetailData) -> some View {
         let model = environment.friends
         Section {
@@ -160,7 +160,12 @@ struct FriendDetailPage: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailAdopt)
             }
-            if data.canSnooze {
+            if data.isSnoozed {
+                Button { model.cancelPostponement(friendID) } label: {
+                    FormActionLabel("Verschiebung aufheben", systemImage: "arrow.uturn.backward")
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.detailCancelPostponement)
+            } else if data.canSnooze {
                 Button { model.postpone(friendID) } label: { FormActionLabel("Später (1 Woche)", systemImage: "clock.arrow.circlepath") }
                     .accessibilityIdentifier(AccessibilityID.Friends.detailLater)
             }

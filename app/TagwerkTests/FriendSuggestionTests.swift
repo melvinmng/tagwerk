@@ -197,6 +197,52 @@ struct FriendSuggestionTests {
         #expect(!snoozed.canSnooze)
     }
 
+    @Test func cancelPostponement_restoresDueStatusAndKeepsHistory() throws {
+        let people = try addTheUsualThree()
+        let id = people.jonas.id
+        let original = try #require(model.detail(for: id))
+        let history = model.history(of: id)
+        #expect(original.level == .red && original.canSnooze && !original.isSnoozed)
+
+        model.postpone(id)
+        let postponed = try #require(model.detail(for: id))
+        #expect(postponed.level == .green && postponed.isSnoozed && !postponed.canSnooze)
+        #expect(try #require(suggestion).row.id == people.david.id)
+
+        model.cancelPostponement(id)
+        #expect(people.jonas.snoozedUntilKey == nil)
+        #expect(model.detail(for: id) == original)
+        #expect(model.history(of: id) == history)
+        #expect(model.sections.now.contains { $0.id == id })
+        #expect(try #require(suggestion).row.id == id)
+    }
+
+    @Test func cancelPostponement_keepsTheFriendPaused() throws {
+        let jonas = try add("Jonas", metDaysAgo: 21)
+        model.postpone(jonas.id)
+        model.setPaused(jonas.id, true)
+        #expect(try #require(model.detail(for: jonas.id)).isSnoozed)
+
+        model.cancelPostponement(jonas.id)
+        let detail = try #require(model.detail(for: jonas.id))
+        #expect(detail.isPaused && detail.level == .paused && !detail.isSnoozed)
+        #expect(jonas.snoozedUntilKey == nil && jonas.isPaused)
+        #expect(model.morningState == .hidden)
+
+        model.setPaused(jonas.id, false)
+        #expect(try #require(model.detail(for: jonas.id)).level == .red)
+    }
+
+    @Test func cancelPostponement_leavesAnExpiredPostponementAlone() throws {
+        let jonas = try add("Jonas", metDaysAgo: 21)
+        store.snooze(jonas.id, until: today)
+        let detail = try #require(model.detail(for: jonas.id))
+        #expect(!detail.isSnoozed)
+
+        model.cancelPostponement(jonas.id)
+        #expect(jonas.snoozedUntilKey == NoteDayKey.string(today))
+    }
+
     @Test func pause_takesTheFriendOutOfTheSuggestion() throws {
         let people = try addTheUsualThree()
         model.setPaused(people.jonas.id, true)

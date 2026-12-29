@@ -218,6 +218,10 @@ final class FriendsStore {
         change(id) { $0.snoozedUntilKey = NoteDayKey.string(day) }
     }
 
+    func clearSnooze(_ id: UUID) {
+        change(id) { $0.snoozedUntilKey = nil }
+    }
+
     func setPaused(_ id: UUID, _ paused: Bool) {
         change(id) { $0.isPaused = paused }
     }
