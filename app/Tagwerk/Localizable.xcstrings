@@ -16352,6 +16352,16 @@
         }
       }
     },
+    "Die gewählte Einkaufsliste ist nicht mehr verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected shopping list is no longer available."
+          }
+        }
+      }
+    },
     "Die gewählte Liste erscheint als Einkaufsliste. Ihre Einträge stehen nicht mehr unter „Aufgaben“, werden nicht eingeplant, zählen nicht im Wochenrückblick und lösen keine Tagwerk-Mitteilungen aus. In der App „Erinnerungen“ ändert sich nichts.": {
       "localizations": {
         "en": {
@@ -17228,6 +17238,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You chose %@"
+          }
+        }
+      }
+    },
+    "Du hast keine Schreibrechte für die gewählte Einkaufsliste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You don’t have permission to edit the selected shopping list."
           }
         }
       }
