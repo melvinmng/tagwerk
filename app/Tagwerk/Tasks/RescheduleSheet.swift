@@ -8,6 +8,8 @@ struct RescheduleDateSheet: View {
     let calendar: Calendar
     let onPick: (DueDate) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
     @State private var date: Date
 
     init(item: TaskItem, planning: Bool = false, plannedDay: PlanDay? = nil, calendar: Calendar, now: Date,
@@ -23,6 +25,18 @@ struct RescheduleDateSheet: View {
     static func initialDate(due: DueDate?, planning: Bool, plannedDay: PlanDay?, calendar: Calendar, now: Date) -> Date {
         if planning, let plannedDay { return plannedDay.startDate(in: calendar) }
         return due?.startDate(in: calendar) ?? now
+    }
+
+    static func dueConfirmation(due: DueDate?, selection: Date, calendar: Calendar, locale: Locale) -> String {
+        let day = DueDate(date: selection, includeTime: false, calendar: calendar)
+        let target = rescheduled(due, option: .date(day), now: selection, calendar: calendar)
+
+        // The day is already local. Format the stored fields without normalizing a time in a DST gap.
+        var wallClock = calendar
+        wallClock.timeZone = .gmt
+        let style = Date.FormatStyle(date: .abbreviated, time: target.hasTime ? .shortened : .omitted,
+                                     locale: locale, calendar: wallClock, timeZone: wallClock.timeZone)
+        return target.startDate(in: wallClock).formatted(style)
     }
 
     var body: some View {
@@ -50,7 +64,9 @@ struct RescheduleDateSheet: View {
                     onPick(DueDate(date: date, includeTime: false, calendar: calendar))
                     dismiss()
                 } label: {
-                    let day = date.formatted(date: .abbreviated, time: .omitted)
+                    let day = planning
+                        ? date.formatted(date: .abbreviated, time: .omitted)
+                        : Self.dueConfirmation(due: item.due, selection: date, calendar: calendar, locale: locale)
                     Group {
                         if planning { Text("Für \(day) einplanen") }
                         else { Text("Fällig am \(day)") }
@@ -62,6 +78,7 @@ struct RescheduleDateSheet: View {
                 .background(.bar)
             }
             .environment(\.calendar, calendar)
+            .environment(\.timeZone, planning ? timeZone : calendar.timeZone)
             .navigationTitle(planning ? String(localized: "Einplanen") : String(localized: "Fälligkeit ändern"))
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
