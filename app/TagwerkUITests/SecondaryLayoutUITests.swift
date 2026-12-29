@@ -361,6 +361,23 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertEqual(summary.label, first.label)
         XCTAssertTrue(summary.label.contains("35 Minuten Fokus"))
         try Self.exportLayout(app, screen: "AX3/dark Fokus › Tagesdetails")
+        let early = app.descendants(matching: .any)["focus.collection.session.1"].firstMatch
+        scrollTo(early)
+        XCTAssertTrue(early.label.contains("Freier Fokus"))
+        XCTAssertTrue(early.label.contains("10 Minuten Fokus"))
+        XCTAssertTrue(early.label.contains("Vorzeitig beendet"))
+    }
+
+    func testFocusWeekShowsASingleSessionAtLargeText() throws {
+        try inspect("focusWeek", title: "Sammlung", largeText: true)
+        app.buttons["focus.collection.day.1"].firstMatch.tap()
+        let session = app.descendants(matching: .any)["focus.collection.session.0"].firstMatch
+        scrollTo(session)
+        XCTAssertTrue(session.label.contains("Complete the quarterly progress report for the entire project"))
+        XCTAssertTrue(session.label.contains("9:00–10:00"))
+        XCTAssertTrue(session.label.contains("50 Minuten Fokus"))
+        XCTAssertFalse(session.label.contains("Vorzeitig beendet"))
+        try AuditAllowlist.audit(app, screen: "AX3/dark Fokus › Einzelne Sitzung", for: [.textClipped])
     }
     func testFilters() throws { try inspect("filters", title: "Fokus-Filter", largeText: true) }
     func testIssueTarget() throws { try inspect("issueTarget", title: "Ziel wählen") }
