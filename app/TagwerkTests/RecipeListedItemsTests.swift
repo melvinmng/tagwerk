@@ -46,7 +46,7 @@ struct RecipeListedItemsTests {
 
     @Test func apply_checkedExistingItem_raisesQuantity() async {
         let report = await RecipeImporter.apply([candidate("Zwiebeln", "1")], model: model, categories: categories, locale: german)
-        #expect(report.raised == ["Zwiebeln"])
+        #expect(report.raised == ["Zwiebeln"] && report.quantityChanges.isEmpty)
         #expect(report.added.isEmpty && report.failed.isEmpty)
         #expect(records(titled: "Zwiebeln").map(\.notes) == ["3"], "one entry, quantity raised from 2 to 3")
     }

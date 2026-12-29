@@ -114,20 +114,37 @@ struct ShoppingModelTests {
     }
 
     @Test func add_openDuplicate_createsNothing_replacesQuantity() async {
-        let report = await model.add([ParsedItem(name: "milch", quantity: "2")])
+        store.records["milk"]?.notes = "1 l"
+        let report = await model.add(ShoppingInputParser.parse("2 l milch"))
         #expect(store.createCount == 0)
-        #expect(store.records["milk"]?.notes == "2")
-        #expect(report == ShoppingModel.AddReport(alreadyOnList: ["Milch"]))
-        _ = await model.add([ParsedItem(name: "Milch", quantity: nil)])
-        #expect(store.records["milk"]?.notes == "2")
-        #expect(store.createCount == 0)
+        #expect(store.records["milk"]?.notes == "2 l")
+        #expect(report.alreadyOnList == ["Milch"])
+        #expect(report.quantityChanges == [.init(name: "Milch", quantity: "2 l")])
+        #expect(ShoppingInput.feedback(report, remainingCount: 0) == "Menge für Milch auf 2 l geändert")
+    }
+
+    @Test func add_sameOrMissingQuantity_reportsOnlyDuplicate() async {
+        store.records["milk"]?.notes = " 1 l "
+        for input in ["1 l Milch", "Milch"] {
+            let report = await model.add(ShoppingInputParser.parse(input))
+            #expect(report == ShoppingModel.AddReport(alreadyOnList: ["Milch"]))
+            #expect(ShoppingInput.feedback(report, remainingCount: 0) == "Milch steht schon drauf")
+            #expect(store.records["milk"]?.notes == "1 l")
+            #expect(store.createCount == 0)
+        }
+    }
+
+    @Test func add_repeatedQuantity_reportsOnlyLastSavedValue() async {
+        let report = await model.add(ShoppingInputParser.parse("2 l Milch, 3 l Milch, Milch"))
+        #expect(report.alreadyOnList == ["Milch", "Milch", "Milch"])
+        #expect(ShoppingInput.feedback(report, remainingCount: 0) == "Menge für Milch auf 3 l geändert")
     }
 
     @Test func add_openItemWithLongNotes_keepsNotes() async {
         store.records["milk"]?.notes = "1\nnur Bio"
         let report = await model.add([ParsedItem(name: "Milch", quantity: "3")])
         #expect(store.records["milk"]?.notes == "1\nnur Bio")
-        #expect(report.alreadyOnList == ["Milch"])
+        #expect(report == ShoppingModel.AddReport(alreadyOnList: ["Milch"]))
     }
 
     @Test func add_recentlyCompleted_reopensNewest() async {
@@ -136,7 +153,7 @@ struct ShoppingModelTests {
         #expect(store.records["eggs-new"]?.notes == "10")
         #expect(store.records["eggs-old"]?.isCompleted == true)
         #expect(store.createCount == 0)
-        #expect(report.reopened == ["Eier"])
+        #expect(report == ShoppingModel.AddReport(reopened: ["Eier"]))
         #expect(model.openItems.contains { $0.id == "eggs-new" })
     }
 
@@ -161,6 +178,8 @@ struct ShoppingModelTests {
         let report = await model.add(entries.map(\.item))
         #expect(report.failedIndices.map { entries[$0].source } == ["2 Milch", "4 Milch"])
         #expect(report.added == ["Tee"])
+        #expect(report.quantityChanges.isEmpty && report.alreadyOnList.isEmpty)
+        #expect(store.records["milk"]?.notes == "1")
     }
 
     @Test func add_listMissing_writesNothing() async {

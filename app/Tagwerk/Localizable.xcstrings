@@ -32948,6 +32948,16 @@
         }
       }
     },
+    "Menge für %@ auf %@ geändert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantity for %@ changed to %@"
+          }
+        }
+      }
+    },
     "Menge von %@": {
       "localizations": {
         "en": {
