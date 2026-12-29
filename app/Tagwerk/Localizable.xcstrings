@@ -45568,6 +45568,16 @@
         }
       }
     },
+    "Titel oder Kalendername": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title or calendar name"
+          }
+        }
+      }
+    },
     "Titel → %@": {
       "localizations": {
         "en": {
