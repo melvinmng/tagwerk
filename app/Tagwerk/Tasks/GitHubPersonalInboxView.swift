@@ -8,13 +8,15 @@ struct GitHubPersonalInboxView: View {
     @State private var editing: TaskItem?
     @State private var justClosed: TaskItem?
     @State private var plannedOnly = false
+    @State private var query = ""
 
     private var source: GitHubTaskProvider { environment.gitHub }
     private var list: TaskListModel { environment.taskList }
     private var offline: Bool { source.offlineSince != nil || list.sourceStates[.github]?.isOffline == true }
 
     var body: some View {
-        let issues = source.outsideProjects.filter { !plannedOnly || $0.personalPlan != nil }
+        let search = GitHubInboxSearch(query)
+        let issues = source.outsideProjects.filter { (!plannedOnly || $0.personalPlan != nil) && search.matches($0.item) }
         let groups = Dictionary(grouping: issues, by: { $0.item.container.id })
         List {
             if offline { Label("Nur lesbar, GitHub offline", systemImage: "icloud.slash") }
@@ -24,7 +26,13 @@ struct GitHubPersonalInboxView: View {
                 Button("Geschlossenes Issue öffnen") { editing = justClosed }
             }
             if issues.isEmpty {
-                ContentUnavailableView("Keine passenden Issues", systemImage: "tray")
+                ContentUnavailableView {
+                    Label("Keine passenden Issues", systemImage: search.isEmpty ? "tray" : "magnifyingglass")
+                } actions: {
+                    if !search.isEmpty {
+                        Button("Suche leeren") { query = "" }
+                    }
+                }
             }
             ForEach(groups.keys.sorted(), id: \.self) { repository in
                 Section {
@@ -38,6 +46,7 @@ struct GitHubPersonalInboxView: View {
         }
         .navigationTitle("GitHub · Ohne Projekt")
         .navigationBarTitleDisplayMode(.inline)
+        .adaptiveListSearch(text: $query, prompt: Text("Titel, Repository oder #Nummer"))
         .refreshable { await list.reload(only: [.github]) }
         .sheet(item: $planning) { issue in
             PersonalDatesSheet(issue: issue, session: source.account)
