@@ -206,6 +206,44 @@ final class ShoppingUITests: UITestCase {
         XCTAssertFalse(row.exists, "Restoring a completed item must keep it completed")
     }
 
+    func testClearListCancelThenConfirmUsesTheNewCount() {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        field.tap()
+        field.typeText("Milch\n")
+        let milk = waitFor("Milch, nicht erledigt")
+        tapButton("Mehr")
+        onScreen(label: "Liste leeren (1) …").tap()
+        let question = waitFor("Gesamte Liste leeren? 1 Artikel wird gelöscht.")
+        let clear = onScreen(label: "Liste leeren")
+        // A toolbar popover uses the area outside its choices as the system cancel action.
+        let dismiss = app.otherElements["PopoverDismissRegion"].firstMatch
+        if dismiss.exists {
+            let outside = dismiss.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75))
+            XCTAssertFalse(clear.frame.contains(outside.screenPoint))
+            outside.tap()
+        } else {
+            tapButton("Abbrechen")
+        }
+        waitUntilGone(question)
+        waitUntilGone(clear)
+        XCTAssertTrue(milk.exists)
+
+        field.tap()
+        field.typeText("Brot\n")
+        let bread = waitFor("Brot, nicht erledigt")
+        tapButton("Mehr")
+        onScreen(label: "Liste leeren (2) …").tap()
+        waitFor("Gesamte Liste leeren? 2 Artikel werden gelöscht.")
+        waitFor("Sie verschwinden auch aus Apple Erinnerungen.")
+        tapButton("Liste leeren")
+        waitUntilGone(milk)
+        waitUntilGone(bread)
+        tapButton("Rückgängig")
+        waitFor("Milch, nicht erledigt")
+        waitFor("Brot, nicht erledigt")
+    }
+
     func testRecipeNoteSearchFiltersBothPickersAndKeepsTheSelection() {
         openShoppingList()
         tapButton("Mehr")
