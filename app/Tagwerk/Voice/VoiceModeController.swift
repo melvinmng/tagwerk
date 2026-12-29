@@ -10,6 +10,7 @@ protocol VoiceModeAssistant: AnyObject {
     var onTurnFinished: ((AssistantModel.TurnOutcome) -> Void)? { get set }
     /// Action cards waiting for an answer.
     var openCards: OpenCards { get }
+    func rejectIfCredential(_ text: String) -> Bool
     func send(_ text: String, spoken: Bool) async
     func confirmCards(_ ids: [String]) async
     func declineCards(_ ids: [String]) async
@@ -176,6 +177,11 @@ final class VoiceModeController {
                 session.cancel()
                 level = 0
             case .send(let text):
+                if assistant.rejectIfCredential(text) {
+                    onMoveToDraft(text)
+                    typeInstead()
+                    return
+                }
                 sending = Task { [assistant] in await assistant.send(text, spoken: true) }
             case .prompt(let prompt):
                 speech += 1

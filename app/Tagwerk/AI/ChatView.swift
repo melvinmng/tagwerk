@@ -167,12 +167,13 @@ struct ChatView: View {
     }
 
     private func startVoiceMode() {
+        guard let voice else { return }
         explainingVoiceMode = false
         environment.settings.voiceModeExplained = true
-        voice?.cancel()
+        voice.cancel()
         composing = false
         let mode = environment.voiceMode
-        mode.onMoveToDraft = { text in draft = draft.isEmpty ? text : draft + " " + text }
+        mode.onMoveToDraft = { text in voice.fillDraft(draft.isEmpty ? text : draft + " " + text) }
         mode.onEnded = { detent = .large }
         detent = .medium
         mode.start()
@@ -183,6 +184,7 @@ struct ChatView: View {
         let model = VoiceInputFactory.make(environment, place: .chat)
         model.readDraft = { draft }
         model.writeDraft = { draft = $0 }
+        model.rejectSend = assistant.rejectIfCredential
         model.onSend = { text in
             environment.voiceOutput.stop()
             Task { await assistant.send(text, spoken: true) }
@@ -456,6 +458,17 @@ struct ChatView: View {
         }
     }
 
+    private func sendDraft() {
+        let text = draft
+        guard canSend, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !assistant.rejectIfCredential(text) else { return }
+        let spoken = voice?.draftIsSpoken ?? false
+        draft = ""
+        voice?.draftConsumed()
+        environment.voiceOutput.stop()
+        Task { await assistant.send(text, spoken: spoken) }
+    }
+
     private var composer: some View {
         VStack(spacing: 6) {
             if let pending = conversation?.pendingActions, !pending.isEmpty {
@@ -499,14 +512,7 @@ struct ChatView: View {
                         .disabled(!canSend)
                         .accessibilityLabel("Sprechmodus starten")
                     } else {
-                        Button {
-                            let text = draft
-                            let spoken = voice?.draftIsSpoken ?? false
-                            draft = ""
-                            voice?.draftConsumed()
-                            environment.voiceOutput.stop()
-                            Task { await assistant.send(text, spoken: spoken) }
-                        } label: {
+                        Button(action: sendDraft) {
                             Image(systemName: "arrow.up.circle.fill").font(.title)
                                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge).minimumTapTarget()
                         }
