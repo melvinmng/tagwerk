@@ -20,6 +20,44 @@ class AssistantCardUITestCase: UITestCase {
 }
 
 final class AssistantCardUITests: AssistantCardUITestCase {
+    func testReuseMessageAsDraftCancelsOrReplacesWithoutSending() {
+        openProposedCard()
+        tapButton("Im Chat anpassen …")
+        let field = app.textFields["chat.composer"].firstMatch
+        let reference = app.buttons["Bezug entfernen"].firstMatch
+        XCTAssertTrue(reference.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("Lieber morgen")
+        onScreen(.staticText, label: "Kontext: Aufgaben").tap()
+        waitUntilGone(app.keyboards.firstMatch)
+
+        let original = "Leg eine Aufgabe an"
+        func chooseDraft() {
+            onScreen(.any, label: original).press(forDuration: 1)
+            onScreen(label: "Als Entwurf verwenden").tap()
+            XCTAssertTrue(app.alerts["Entwurf ersetzen?"].firstMatch.waitForExistence(timeout: Self.timeout))
+        }
+        chooseDraft()
+        tapButton("Abbrechen")
+        waitUntilGone(app.alerts.firstMatch)
+        XCTAssertEqual(field.value as? String, "Lieber morgen")
+        XCTAssertTrue(reference.exists)
+
+        chooseDraft()
+        tapButton("Ersetzen")
+        eventually("The message must be editable without the previous proposal reference") {
+            field.value as? String == original && !reference.exists
+        }
+        replaceText(of: field, with: "Morgen")
+        XCTAssertEqual(field.value as? String, "Morgen")
+        onScreen(.staticText, label: "Kontext: Aufgaben").tap()
+        waitUntilGone(app.keyboards.firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)[original].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Überarbeitet"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Verworfen"].firstMatch.exists)
+    }
+
     /// "Anpassen" opens the sheet with the fields; a new title written with "Fertig" shows on the card with the mark, and the
     /// card is still a proposal (nothing was carried out).
     func testActionCard_adjustButton_opensSheet() throws {

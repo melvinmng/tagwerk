@@ -7737,6 +7737,16 @@
         }
       }
     },
+    "Als Entwurf verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as draft"
+          }
+        }
+      }
+    },
     "Als Fokus markieren": {
       "localizations": {
         "en": {
@@ -14082,6 +14092,16 @@
         }
       }
     },
+    "Der Bezug zu den offenen Vorschlägen wird entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes the link to the pending suggestions."
+          }
+        }
+      }
+    },
     "Der Chatverlauf wird nicht gesichert. Tagwerk baut den Zwischenspeicher bei Bedarf neu auf.": {
       "localizations": {
         "en": {
@@ -19006,6 +19026,16 @@
         }
       }
     },
+    "Entwurf ersetzen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace draft?"
+          }
+        }
+      }
+    },
     "Entwurf prüfen": {
       "localizations": {
         "en": {
@@ -19740,6 +19770,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fallback voice"
+          }
+        }
+      }
+    },
+    "Ersetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
           }
         }
       }

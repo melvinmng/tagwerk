@@ -208,6 +208,10 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 
 Gib pro Feld einen Betrag ein. Die [Hinweise zur Betragserfassung](docs/finance-amounts.md) zeigen, wie du Tausendergruppen, Dezimalstellen, Eurozeichen und die Taste **±** verwendest.
 
+## Chatnachrichten wiederverwenden
+
+Halte eine eigene Textnachricht gedrückt und wähle **Als Entwurf verwenden**. Die Aktion ist auch über VoiceOver verfügbar. Du kannst den Text vor dem Senden bearbeiten. Eine vorhandene Eingabe oder einen Bezug zu offenen Vorschlägen ersetzt Tagwerk erst nach deiner Bestätigung. Der Verlauf bleibt unverändert, bis du auf **Senden** tippst.
+
 ## Persönliche Experimente
 
 Unter **Erfassen → Wochenrückblick → Experiment anlegen** kannst du eine Frage zum Vorlesungspuffer, zur Lernzeit oder zur Länge eines Fokusblocks wählen oder eine eigene Frage formulieren. Lege zwei Varianten, die Abendfrage und eine Skala von 1 bis 5 fest. Ein höherer Wert sollte für dich besser sein. Es kann jeweils ein Experiment laufen.
