@@ -87,6 +87,8 @@ enum AccessibilityID {
         static let detailLogContact = "friendDetail.logContact"
         static let detailStatus = "friendDetail.status"
         static let historyRow = "friendDetail.historyRow"
+        static let historySearch = "friendDetail.historySearch"
+        static let historyClearSearch = "friendDetail.historyClearSearch"
         static let detailShowAll = "friendDetail.showAll"
         static let detailNote = "friendDetail.note"
         static let detailCircle = "friendDetail.circle"
@@ -251,6 +253,11 @@ enum AccessibilityID {
 
     enum SettingsAccess {
         static let health = "settings.access.health"
+    }
+
+    enum SettingsSources {
+        static let activateVisible = "settings.sources.activateVisible"
+        static let deactivateVisible = "settings.sources.deactivateVisible"
     }
 
     enum SettingsWaiting {

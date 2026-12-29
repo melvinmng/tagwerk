@@ -371,12 +371,13 @@ final class AppEnvironment {
         self.taskList = taskList
         let planStore = PlanStore(context: context)
         let suggestionStore = SuggestionStore(context: context)
-        let blockPlanner = BlockPlanner(store: gateway, planStore: planStore, links: EventLinkStore(context: context),
+        let calendarStore = UITestMode.calendarStore(wrapping: gateway)
+        let blockPlanner = BlockPlanner(store: calendarStore, planStore: planStore, links: EventLinkStore(context: context),
                                         settings: settings, calendar: .tagwerk)
         let travelTimes = travelTimes ?? Self.makeTravelTimes()
         self.travelTimes = travelTimes
         self.addressSuggester = addressSuggester ?? Self.makeAddressSuggester()
-        self.planning = PlanningModel(taskList: taskList, calendarStore: UITestMode.calendarStore(wrapping: gateway),
+        self.planning = PlanningModel(taskList: taskList, calendarStore: calendarStore,
                                       reminderStore: reminderStore, planStore: planStore,
                                       efforts: RecurringEffortStore(context: context), blocks: blockPlanner, settings: settings,
                                       marks: EventMarkStore(context: context), suggestions: suggestionStore,

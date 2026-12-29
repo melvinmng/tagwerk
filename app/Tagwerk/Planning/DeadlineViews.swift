@@ -183,7 +183,8 @@ private struct MarkReassignSheet: View {
 
     var body: some View {
         NavigationStack {
-            let items = filtered
+            let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+            let items = filterEventChoices(model.reassignCandidates(for: orphan), query: query, model: model)
             List {
                 Section {
                     WrappingTextLabel(text: orphan.title, style: .headline, identifier: "deadline.original")
@@ -192,8 +193,8 @@ private struct MarkReassignSheet: View {
                 }
                 Section {
                     if items.isEmpty {
-                        if search.isEmpty { ContentUnavailableView("Keine passenden Termine", systemImage: "calendar") }
-                        else { ContentUnavailableView.search(text: search) }
+                        if query.isEmpty { ContentUnavailableView("Keine passenden Termine", systemImage: "calendar") }
+                        else { ContentUnavailableView.search(text: query) }
                     }
                     ForEach(items) { event in
                         Button {
@@ -208,17 +209,11 @@ private struct MarkReassignSheet: View {
             }
             .opaqueNavigationBar()
             .scrollDismissesKeyboard(.interactively)
-            .adaptiveListSearch(text: $search, prompt: Text("Termin suchen"))
+            .adaptiveListSearch(text: $search, prompt: Text("Titel oder Kalendername"))
             .navigationTitle("Termin wählen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
         }
-    }
-
-    private var filtered: [CalendarEvent] {
-        let events = model.reassignCandidates(for: orphan)
-        guard !search.isEmpty else { return events }
-        return events.filter { $0.title.localizedCaseInsensitiveContains(search) }
     }
 }
 
@@ -267,6 +262,16 @@ extension View {
             Button("Alle Termine der Serie") { Task { await model.markDeadline(event, series: true) } }
         }
     }
+}
+
+/// Filters the picker's eligible events, keeping their original order.
+@MainActor
+private func filterEventChoices(_ events: [CalendarEvent], query: String, model: PlanningModel) -> [CalendarEvent] {
+    guard !query.isEmpty, !events.isEmpty else { return events }
+    let matchingCalendarIDs = Set(model.calendarStore.eventCalendars()
+        .filter { $0.title.localizedStandardContains(query) }
+        .map(\.id))
+    return events.filter { $0.title.localizedStandardContains(query) || matchingCalendarIDs.contains($0.calendarID) }
 }
 
 /// A calendar event in a picker: title, series sign, time and calendar.
@@ -392,7 +397,8 @@ struct EventLinkPicker: View {
     @State private var candidates: [CalendarEvent] = []
 
     var body: some View {
-        let items = filtered
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let items = filterEventChoices(candidates, query: query, model: model)
         List {
             Section {
                 ForEach(items) { event in
@@ -401,7 +407,7 @@ struct EventLinkPicker: View {
                     }
                     .foregroundStyle(.primary)
                 }
-                if items.isEmpty && search.isEmpty {
+                if items.isEmpty && query.isEmpty {
                     Text("Keine Termine bis zur Deadline").foregroundStyle(.secondaryText)
                 }
             } header: {
@@ -409,10 +415,10 @@ struct EventLinkPicker: View {
             }
         }
         .overlay {
-            if items.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
+            if items.isEmpty && !query.isEmpty { ContentUnavailableView.search(text: query) }
         }
         .scrollDismissesKeyboard(.interactively)
-        .adaptiveListSearch(text: $search, prompt: Text("Termin suchen"))
+        .adaptiveListSearch(text: $search, prompt: Text("Titel oder Kalendername"))
         .navigationTitle("Termin wählen")
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
@@ -435,11 +441,6 @@ struct EventLinkPicker: View {
         let from = text.moment(model.now(), isAllDay: true)
         let to = text.moment(deadline.day.startDate(in: model.calendar), isAllDay: true)
         return String(localized: "Bis zur Deadline · \(from) – \(to)")
-    }
-
-    private var filtered: [CalendarEvent] {
-        guard !search.isEmpty else { return candidates }
-        return candidates.filter { $0.title.localizedCaseInsensitiveContains(search) }
     }
 
     private func pick(_ event: CalendarEvent, linked: Bool) {

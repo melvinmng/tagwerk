@@ -159,6 +159,33 @@ final class PlanUITests: UITestCase {
         XCTAssertTrue(block.label.contains("10:00–10:30"), "The move changed the block's time range")
     }
 
+    func testLinkEventSearchesTaskTitleAndList() {
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
+        scrollTo(event)
+        event.tap()
+
+        let linkTask = app.buttons["Mit Aufgabe verknüpfen …"].firstMatch
+        scrollTo(linkTask)
+        linkTask.tap()
+        let picker = app.navigationBars["Aufgabe wählen"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("sichten Demo Aufgaben")
+
+        onScreen(label: "Literatur sichten").tap()
+        waitUntilGone(picker)
+        waitUntilGone(app.navigationBars["Termin"].firstMatch)
+        scrollTo(event)
+        event.tap()
+        let unlink = app.buttons["Verknüpfung lösen"].firstMatch
+        scrollTo(unlink)
+        XCTAssertTrue(unlink.isHittable)
+    }
+
     /// The week lists the events of its days (#259) in the rows of the day list; a tap opens the sheet of the event as in the
     /// day view.
     func testWeekListsEventsAndOpensThem() throws {

@@ -1232,13 +1232,94 @@ struct PlanningModelTests {
         #expect(local.appliedEdits.isEmpty)
     }
 
+    @Test(arguments: [true, false])
+    func resolveBlocks_partialFailureKeepsDayAndReloadsCalendar(move: Bool) async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let first = try blocks.createBlock(for: task, start: at(18, 12), minutes: 30)
+        let second = try blocks.createBlock(for: task, start: at(18, 14), minutes: 60)
+        await model.reload()
+        #expect(model.days.first?.blocks.count == 2)
+        await model.assign(task.id, to: today.adding(days: 1, calendar: calendar))
+        calendarStore.storedEvents[1].isEditable = false
+        var dayMoves = 0
+        planStore.onDayMoved = { _, _, _ in dayMoves += 1 }
+
+        let announcedID = await model.resolveBlocks(move: move)
+
+        #expect(announcedID == nil)
+        #expect(model.pendingBlockDecision == nil)
+        #expect(model.lastError != nil)
+        #expect(dayMoves == 0)
+        #expect(planStore.assignment(for: task.id) == today)
+        #expect(calendarStore.event(id: first.id)?.start == (move ? at(19, 12) : nil))
+        #expect(calendarStore.event(id: second.id)?.start == second.start)
+        #expect(model.days.first?.blocks.map(\.id) == [second.id])
+    }
+
+    @Test(arguments: [true, false])
+    func resolveBlocks_unavailableCalendarKeepsDay(accessDenied: Bool) async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let block = try blocks.createBlock(for: task, start: at(18, 14), minutes: 60)
+        await model.assign(task.id, to: today.adding(days: 1, calendar: calendar))
+        if accessDenied {
+            calendarStore.calendarAccessState = .denied
+        } else {
+            calendarStore.calendars = []
+        }
+
+        let announcedID = await model.resolveBlocks(move: false)
+
+        #expect(announcedID == nil)
+        #expect(model.lastError != nil)
+        #expect(planStore.assignment(for: task.id) == today)
+        #expect(calendarStore.event(id: block.id)?.start == block.start)
+        #expect(calendarStore.writes == [.createBlock])
+    }
+
+    @Test func resolveBlocks_missingEventLeavesTaskUnplanned() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        try blocks.createBlock(for: task, start: at(18, 14), minutes: 60)
+        planStore.unassign(task.id)
+        await model.assign(task.id, to: today.adding(days: 1, calendar: calendar))
+        calendarStore.beforeUpdate = { [weak calendarStore] in calendarStore?.storedEvents.removeAll() }
+
+        let announcedID = await model.resolveBlocks(move: true)
+
+        #expect(announcedID == nil)
+        #expect(planStore.assignment(for: task.id) == nil)
+        #expect(model.lastError?.contains(String(localized: "Diesen Termin gibt es nicht mehr.")) == true)
+    }
+
+    @Test func resolveBlocks_deletesBeforeAssigningAndOnlyAnnouncesOnce() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        try blocks.createBlock(for: task, start: at(19, 14), minutes: 60)
+        await model.assign(task.id, to: today)
+        planStore.onDayMoved = { [calendarStore] _, _, _ in
+            #expect(calendarStore.storedEvents.isEmpty)
+        }
+
+        let announcedID = await model.resolveBlocks(move: false)
+        let repeatedID = await model.resolveBlocks(move: false)
+
+        #expect(announcedID == task.id)
+        #expect(repeatedID == nil)
+        #expect(planStore.assignment(for: task.id) == today)
+        #expect(calendarStore.storedEvents.isEmpty)
+        #expect(model.lastError == nil)
+    }
+
     @Test func assign_withFutureBlocks_asksAndMoves() async throws {
         let model = await model()
         let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
         let block = try blocks.createBlock(for: task, start: at(19, 14), minutes: 60)
         await model.assign(task.id, to: PlanDay(year: 2026, month: 11, day: 24))
         #expect(model.pendingBlockDecision?.taskID == task.id)
-        await model.resolveBlocks(move: true)
+        let announcedID = await model.resolveBlocks(move: true)
+        #expect(announcedID == task.id)
         #expect(calendarStore.event(id: block.id)?.start == at(24, 14))
         #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 24))
         #expect(model.pendingBlockDecision == nil)

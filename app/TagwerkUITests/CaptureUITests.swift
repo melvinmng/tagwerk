@@ -8,6 +8,9 @@ final class CaptureUITests: UITestCase {
             // The preceding week includes both years and has to share the row with the Today button.
             return ["-TagwerkUITestNow", "2027-01-05T09:30"]
         }
+        if name.contains("MovingADrinkToYesterday") {
+            return ["-TagwerkUITestNow", "2026-12-24T09:30"]
+        }
         if name.contains("EnglishDrinkBalance") {
             return Self.morningClockArguments + ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB",
                                                  "-TagwerkUITestTextSize", "accessibility3"]
@@ -70,6 +73,53 @@ final class CaptureUITests: UITestCase {
         let before = waterValue
         onScreen(label: "250 Milliliter Wasser erfassen").tap()
         eventually("The water value did not change from \(before)") { !waterValue.isEmpty && waterValue != before }
+    }
+
+    func testMealSheet_existingMealRequiresExplicitDiscardOnlyAfterEditing() {
+        tab("Erfassen")
+        captureButton("Tagesprotokoll").tap()
+        let original = "2 Brötchen mit Käse"
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", original)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        scrollClearOfTabBar(row).tap()
+        let title = app.textFields["Name der Mahlzeit"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, original)
+        replaceText(of: title, with: "Frühstück")
+        let editor = app.navigationBars["Essen"].firstMatch
+        editor.staticTexts["Essen"].firstMatch.tap()
+        waitUntilGone(app.keyboards.firstMatch)
+        editor.swipeDown()
+        XCTAssertTrue(editor.exists)
+
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(title.value as? String, "Frühstück")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
+        waitUntilGone(editor)
+
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        scrollClearOfTabBar(row).tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, original)
+        tapButton("Abbrechen")
+        waitUntilGone(editor)
+    }
+
+    func testMealSheet_newMealProtectsIncompleteNutrientEntry() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        tapButton("Nährwerte eintragen")
+        typeIn("Kalorien", text: "95")
+        XCTAssertFalse(app.buttons["Sichern"].firstMatch.isEnabled, "A meal without a name cannot be saved")
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(app.textFields["Kalorien"].firstMatch.value as? String, "95")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
+        waitUntilGone(app.navigationBars["Essen"].firstMatch)
     }
 
     func testCopyYesterdayMealToTodayOpensAnIndependentDraft() throws {
@@ -195,6 +245,55 @@ final class CaptureUITests: UITestCase {
         XCTAssertEqual(editAmount.value as? String, "375 ml")
     }
 
+    func testMovingADrinkToYesterdayUpdatesBothDaysAndCanBeCancelled() {
+        tab("Erfassen")
+        captureButton("Trinken").tap()
+        let drinks = app.navigationBars["Trinken"]
+        let editSheet = app.navigationBars["Wasser"]
+        let balance = app.descendants(matching: .any)[AccessibilityID.Capture.drinkBalance].firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 500 ml")).firstMatch
+        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(balance.label.contains("Bisher 0,75 l"), balance.label)
+        scrollTo(row)
+        let originalLabel = row.label
+
+        for action in ["Abbrechen", "Sichern"] {
+            scrollTo(row)
+            row.tap()
+            XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
+            let date = app.datePickers["Datum und Uhrzeit"].firstMatch.buttons.firstMatch
+            XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
+            let originalDate = [date.label, date.value as? String ?? ""]
+            date.tap()
+            let yesterday = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label == %@", "23. Dez", "23")).firstMatch
+            XCTAssertTrue(yesterday.waitForExistence(timeout: Self.timeout))
+            yesterday.tap()
+            eventually("The date picker did not select yesterday") {
+                date.exists && [date.label, date.value as? String ?? ""] != originalDate
+            }
+            editSheet.buttons[action].tap()
+            waitUntilGone(editSheet)
+            if action == "Abbrechen" {
+                XCTAssertEqual(row.label, originalLabel)
+                XCTAssertTrue(balance.label.contains("Bisher 0,75 l"), balance.label)
+            }
+        }
+
+        waitUntilGone(row)
+        eventually("Today's balance still counts the moved entry") { balance.label.contains("Bisher 0,25 l") }
+        drinks.buttons["Fertig"].tap()
+        waitUntilGone(drinks)
+        let previous = app.buttons["Vorheriger Tag"].firstMatch
+        dragUntilClearOfBars(previous, towardsTopWhileAbsent: true, what: "The previous day button")
+        previous.tap()
+        XCTAssertTrue(app.staticTexts["Gestern"].firstMatch.waitForExistence(timeout: Self.timeout))
+        captureButton("Trinken").tap()
+        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        scrollTo(row)
+        XCTAssertEqual(row.label, originalLabel)
+        XCTAssertTrue(balance.label.contains("Bisher 0,5 l"), balance.label)
+    }
+
     func testDrinkPresets_keepExactAmountAfterReopeningSettings() {
         tab("Einstellungen")
         openSettingsRow("Erfassen", fromTop: false)
@@ -315,6 +414,7 @@ final class CaptureUITests: UITestCase {
         tapButton("Entfernen")
         eventually("Undo is missing after the second removal") { undo.exists && undo.isHittable }
         tapButton("Abbrechen")
+        tapButton("Verwerfen")
         let sheet = app.navigationBars["Essen"]
         eventually("The meal sheet did not close") { !sheet.exists }
         XCTAssertFalse(undo.exists, "The discarded meal draft left an Undo action on the capture tab")

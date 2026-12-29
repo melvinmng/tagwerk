@@ -122,6 +122,13 @@ extension FinanceModel {
         }
     }
 
+    func plannedItems(in forecast: Forecast?) -> [FinancePlannedItemRecord] {
+        let records = store.plannedItems()
+        guard let forecast else { return records }
+        let countedIDs = Set(forecast.months.flatMap(\.plannedItemIDs))
+        return records.filter { countedIDs.contains($0.id) }
+    }
+
     var recurringGroups: [FinanceRecurringGroup] {
         let records = store.recurring()
         let today = forecastDay

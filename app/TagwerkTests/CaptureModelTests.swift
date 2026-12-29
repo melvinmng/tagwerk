@@ -384,6 +384,37 @@ struct CaptureModelTests {
                   origin: .estimated)
     }
 
+    @Test(arguments: [-1, 0])
+    func movingDrinkUpdatesBothDaysAndKeepsItsID(sourceOffset: Int) async throws {
+        let model = make()
+        let today = model.today
+        let source = today.adding(days: sourceOffset, calendar: calendar)
+        let destination = today.adding(days: -1 - sourceOffset, calendar: calendar)
+        let id = UUID()
+        await model.addWater(200, at: source.date(wallMinutes: 480, calendar: calendar), offersUndo: false)
+        await model.addWater(375, at: source.date(wallMinutes: 540, calendar: calendar), offersUndo: false, entryID: id)
+        await model.addWater(600, at: destination.date(wallMinutes: 600, calendar: calendar), offersUndo: false)
+        model.show(source)
+        #expect(model.figures.totals.waterMilliliters == 575)
+        // Read the destination before saving to exercise invalidation of the neighbouring preview.
+        #expect(model.page(for: destination).figures.totals.waterMilliliters == 600)
+        var moved = try #require(model.drinks.first { $0.id == id })
+        moved.date = destination.date(wallMinutes: 615, calendar: calendar)
+
+        await model.updateDrink(moved)
+
+        #expect(model.day == source)
+        #expect(model.figures.totals.waterMilliliters == 200)
+        #expect(model.drinks.allSatisfy { $0.id != id })
+        let preview = model.page(for: destination)
+        #expect(preview.figures.totals.waterMilliliters == 975)
+        #expect(preview.drinks.filter { $0.id == id } == [moved])
+        #expect(model.todayIntake.waterMilliliters == (destination == today ? 975 : 200))
+        model.show(destination)
+        #expect(model.figures.totals.waterMilliliters == 975)
+        #expect(model.drinks.filter { $0.id == id } == [moved])
+    }
+
     @Test func addWater_updatesTotal_andUndoRemovesIt() async {
         let model = make()
         await model.reload()

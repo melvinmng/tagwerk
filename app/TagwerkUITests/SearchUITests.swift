@@ -2,7 +2,12 @@ import XCTest
 
 final class SearchUITests: UITestCase {
     override var extraLaunchArguments: [String] {
-        name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        if name.contains("FutureBlock") {
+            // The probe seeds tomorrow's block with the reminder's committed ID.
+            let readOnly = name.contains("ReadOnly") ? ["-TagwerkUITestReadOnlyCalendar", "Demo Tagwerk"] : []
+            return Self.morningClockArguments + ["-TagwerkUITestProbe", "displaced"] + readOnly
+        }
+        return name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
     }
 
     private func openLargeTextTaskResult(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
@@ -98,6 +103,45 @@ final class SearchUITests: UITestCase {
         hit.press(forDuration: 1.0)
         XCTAssertTrue(app.buttons["Im Plan zeigen"].firstMatch.waitForExistence(timeout: Self.timeout),
                       "The menu does not offer \"Im Plan zeigen\" after planning")
+    }
+
+    private func openFutureBlockDecision() -> XCUIElement {
+        tapButton(AccessibilityID.EventProbe.discard)
+        waitUntilGone(app.navigationBars["Terminprobe"])
+        openSearch(typing: "Pretest\n")
+        let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Pretest vorbereiten")].firstMatch
+        eventually("Missing task with tomorrow's block") { hit.exists && hit.isHittable }
+        hit.press(forDuration: 1.0)
+        onScreen(label: "Heute").tap()
+        return hit
+    }
+
+    func testReadOnlyFutureBlockShowsErrorInSearch() {
+        let hit = openFutureBlockDecision()
+        onScreen(label: "Mitverschieben").tap()
+        let unchangedDay = NSPredicate(format: "label CONTAINS %@", "Der geplante Tag bleibt unverändert.")
+        let message = app.alerts.firstMatch.staticTexts.matching(unchangedDay).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: Self.timeout), "Search did not report the failed move")
+        tapButton("OK")
+        waitUntilGone(message)
+        // The probe seeds the event without assigning a day. A failed move must leave the task unplanned.
+        eventually("The search hit did not return after the error") { hit.exists && hit.isHittable }
+        hit.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["In Aufgaben zeigen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["Im Plan zeigen"].firstMatch.exists)
+    }
+
+    func testDeleteFutureBlockFromSearchHit() {
+        let hit = openFutureBlockDecision()
+        let delete = onScreen(label: "Blöcke löschen")
+        delete.tap()
+        waitUntilGone(delete)
+
+        eventually("The search hit did not return after confirmation") { hit.exists && hit.isHittable }
+        hit.press(forDuration: 1.0)
+        onScreen(label: "Im Plan zeigen").tap()
+        waitUntilGone(app.textFields["Suchen"])
+        waitForDayCaption("Heute")
     }
 
     func testStartFocusFromSearchHit() {

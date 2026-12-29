@@ -5616,5 +5616,28 @@
   "Gesamte Gruppe: Ø %@ je Monat": "Entire group: average of %@ per month",
   "Änderungen am Termin verwerfen?": "Discard changes to this event?",
   "Verwerfen und Apple-Editor öffnen": "Discard and open Apple’s editor",
-  "Ungesendete Nachricht verwerfen?": "Discard unsent message?"
+  "Ungesendete Nachricht verwerfen?": "Discard unsent message?",
+  "Titel, Liste, Unterprojekt": "Title, list, or subproject",
+  "Titel oder Kalendername": "Title or calendar name",
+  "Gleiche Weckzeit · %@": "Same alarm time · %@",
+  "Änderungen an der Mahlzeit verwerfen?": "Discard changes to this meal?",
+  "Das persönliche Startdatum liegt nach diesem Zeitraum.": "Your personal start date falls after this period.",
+  "Dieser Zeitraum liegt bereits in der Vergangenheit.": "This period has already passed.",
+  "Datum und Uhrzeit": "Date and time",
+  "Nur Posten in der Prognose": "Only items counted in the forecast",
+  "Keine Einmalposten in der Prognose.": "No one-off items are counted in the forecast.",
+  "Verlauf durchsuchen": "Search history",
+  "Keine Kontakteinträge gefunden": "No matching contact entries",
+  "Artikeländerungen verwerfen?": "Discard changes to this item?",
+  "Treffer auswählen": "Select results",
+  "%@ Der geplante Tag bleibt unverändert. Prüfe die Zeitblöcke im Kalender.": "%@ The planned day hasn’t changed. Check the time blocks in your calendar.",
+  "Sichtbare Quellen": "Visible sources",
+  "Aktivieren (%lld)": "Enable (%lld)",
+  "Deaktivieren (%lld)": "Disable (%lld)",
+  "Sichtbare Quellen deaktivieren?": "Disable visible sources?",
+  "Deaktivieren": "Disable",
+  "%lld sichtbare Quellen werden in Tagwerk deaktiviert.": {
+    "one": "%lld visible source will be disabled in Tagwerk.",
+    "other": "%lld visible sources will be disabled in Tagwerk."
+  }
 }
