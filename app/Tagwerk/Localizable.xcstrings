@@ -23548,6 +23548,22 @@
         }
       }
     },
+    "Gespeicherte Rechnungen suchen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Rechnungen suchen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search saved calculations"
+          }
+        }
+      }
+    },
     "Gesperrt": {
       "localizations": {
         "en": {
@@ -29122,6 +29138,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No matching issues"
+          }
+        }
+      }
+    },
+    "Keine passenden Rechnungen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine passenden Rechnungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching calculations"
           }
         }
       }

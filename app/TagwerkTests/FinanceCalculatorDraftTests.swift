@@ -6,6 +6,14 @@ struct FinanceCalculatorDraftTests {
     private let german = Locale(identifier: "de_DE")
     private let english = Locale(identifier: "en_US")
 
+    @Test func savedCalculationSearchMatchesTitleAndLocalizedKind() {
+        let calculation = FinanceCalculationRecord(kind: .loan, title: "Wohnung", parameters: Data(), createdAt: .now)
+        #expect(calculationMatchesSearch(calculation, query: "  WOHN  "))
+        #expect(calculationMatchesSearch(calculation, query: calculation.kind.title.uppercased()))
+        #expect(calculationMatchesSearch(calculation, query: "  "))
+        #expect(!calculationMatchesSearch(calculation, query: "not present"))
+    }
+
     @Test func savingsPlanBuildsTheReferenceInputFromLocalizedFields() throws {
         var draft = FinanceCalculatorDraft(kind: .savingsPlan)
         draft.fields = [.start: "0", .monthlyRate: "200,00", .years: "20", .yearlyReturn: "6", .inflation: "2"]
