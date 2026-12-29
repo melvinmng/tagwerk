@@ -167,6 +167,30 @@ struct JiraIsolationTests {
         #expect(jira.assignees == [choice.id] && git.assignees == ["me", "Kim"])
     }
 
+    @Test func waitingSuggestionsDistinguishLinkedAccountsFromSharedFriendNames() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let store = FriendsStore(context: container.mainContext)
+        let first = try #require(store.addFriend(givenName: "Kim", circle: .friends))
+        let second = try #require(store.addFriend(givenName: "Kim", circle: .friends))
+        let cloud = DemoJira.site.id
+        let jiraID = "user-1"
+        let jiraKey = try #require(RemoteContactAccount.jiraKey(cloud: cloud, accountID: jiraID))
+        let links: [String: RemoteContactLink] = ["kim": .friend(first.id), jiraKey: .friend(second.id)]
+        var git = makeTask("1", source: .github)
+        git.assignees = ["Kim"]
+        var jira = makeTask("\(cloud):1", source: .jira)
+        jira.assignees = [jiraID]
+        jira.assigneeNames[jiraID] = "Kim W."
+
+        let remote = [git, jira].flatMap {
+            WaitingPersonSuggestions.remotePeople($0, viewer: nil, jiraAccount: nil, links: links, friends: store)
+        }
+        let suggestions = WaitingPersonSuggestions.make(recent: ["Kim"], friends: store.friends().map { ($0.id, $0.displayName) },
+                                                        assignees: [], viewer: nil, query: "", remote: remote)
+        #expect(suggestions.map(\.label) == ["Kim", "Kim · GitHub · @Kim", "Kim · Jira · Kim W."])
+        #expect(suggestions.map(\.friendID) == [nil, first.id, second.id])
+    }
+
     @Test func oneOrBothServicesShareOneFilterAndPersistSeparateSelections() async throws {
         let jira = DemoJira.provider(transport: network)
         let model = TaskListModel(providers: [github], now: testNow, calendar: testCalendar())

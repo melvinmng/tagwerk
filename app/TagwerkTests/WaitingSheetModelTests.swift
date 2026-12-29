@@ -98,6 +98,8 @@ struct WaitingSheetModelTests {
                                     detachedSince: nil, detachedReason: nil, detachedDetail: "", since: today)
         let model = make([item], existing: mark)
         #expect(model.personName == "Anna" && model.note == "Angebot" && model.choice == .days(7) && model.friendID == mark.friendID)
+        model.note = "Antwort"
+        #expect(model.draft.friendID == mark.friendID)
         // Typing another name drops the link to the friend.
         model.personName = "Anna W."
         model.personTextChanged()
@@ -113,10 +115,18 @@ struct WaitingSheetModelTests {
     @Test func pickingASuggestion_setsNameAndFriend() {
         let model = make([task()])
         let friend = UUID()
-        model.pick(WaitingPersonSuggestions.Suggestion(name: "Lea", friendID: friend))
+        model.pick(WaitingPersonSuggestions.Suggestion(name: "Lea", friendID: friend, accountLabel: "GitHub · @lea"))
         #expect(model.draft.personName == "Lea" && model.draft.friendID == friend)
         model.personTextChanged()
         #expect(model.friendID == friend)
+    }
+
+    @Test func pickingASharedName_savesOnlyTheName() throws {
+        let model = make([task()])
+        let friends = [(UUID(), "Lea"), (UUID(), "Lea")]
+        let suggestions = WaitingPersonSuggestions.make(recent: ["Lea"], friends: friends, assignees: [], viewer: nil, query: "")
+        model.pick(try #require(suggestions.first))
+        #expect(model.draft.personName == "Lea" && model.draft.friendID == nil)
     }
 
     @Test func hint_dueBeforeFollowUp_namesTheDueDay() {
