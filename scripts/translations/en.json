@@ -5435,6 +5435,7 @@
   "Verwerfen und schließen": "Discard and close",
   "Verwerfen und Tag öffnen": "Discard and open day",
   "Weiter bearbeiten": "Keep editing",
+  "Ungesicherte Änderungen verwerfen?": "Discard unsaved changes?",
   "Nur die Änderungen an der Aufgabe werden gesichert.": "Only changes to the task will be saved.",
   "Auch ungesicherte Änderungen an der Aufgabe gehen verloren.": "Any unsaved changes to the task will also be lost.",
   "Issue schließen und Kommentar verwerfen": "Close issue and discard comment",
