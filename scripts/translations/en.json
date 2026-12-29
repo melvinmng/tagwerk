@@ -1176,6 +1176,7 @@
   "Zeitblock löschen": "Delete time block",
   "Zeitblock …": "Time block …",
   "Zeitblöcke mitverschieben": "Also move time blocks",
+  "%@ Der geplante Tag bleibt unverändert. Prüfe die Zeitblöcke im Kalender.": "%@ The planned day hasn’t changed. Check the time blocks in your calendar.",
   "Zeitblöcke mitverschieben?": "Also move time blocks?",
   "Ziel an %lld von %lld Tagen · Ø %@": "Goal met on %1$lld of %2$lld days · avg. %3$@",
   "Ziele": "Goals",
