@@ -2810,6 +2810,46 @@
         }
       }
     },
+    "%lld Notizen endgültig löschen?": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Notiz endgültig löschen?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Notizen endgültig löschen?"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Permanently delete %lld note?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Permanently delete %lld notes?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Notizen kommen nach „Zuletzt gelöscht“.": {
       "localizations": {
         "en": {
@@ -7285,6 +7325,7 @@
       }
     },
     "Alle Notizen in „Zuletzt gelöscht“ endgültig löschen?": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -34253,6 +34294,7 @@
       }
     },
     "Notiz endgültig löschen?": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

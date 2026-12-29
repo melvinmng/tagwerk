@@ -1742,6 +1742,10 @@
   "Bewegen": "Move",
   "Ordner „%@“ löschen?": "Delete folder “%@”?",
   "%lld Notizen kommen nach „Zuletzt gelöscht“.": "%lld notes go to “Recently deleted”.",
+  "%lld Notizen endgültig löschen?": {
+    "one": "Permanently delete %lld note?",
+    "other": "Permanently delete %lld notes?"
+  },
   "Diesen Ordner gibt es auf dieser Ebene schon.": "This folder already exists at this level.",
   "Der Name darf höchstens %lld Zeichen haben.": "The name can have at most %lld characters.",
   "Ordner lassen sich höchstens drei Ebenen tief verschachteln.": "Folders can be nested three levels deep at most.",
