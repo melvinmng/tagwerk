@@ -114,6 +114,63 @@ final class MailTaskModelTests {
         #expect(model.notes == "Eigene Notiz")
     }
 
+    @Test func dueTimeToggle_restoresTheLatestTimeOnTheSelectedDay() {
+        let model = makeModel()
+        model.editDue(DueDate(year: 2026, month: 11, day: 27, hour: 15, minute: 40))
+        model.editDue(DueDate(year: 2026, month: 11, day: 27, hour: 0, minute: 25))
+
+        model.setDueTimeEnabled(false)
+        #expect(model.prefill.due == DueDate(year: 2026, month: 11, day: 27))
+        model.editDue(DueDate(year: 2026, month: 12, day: 1))
+        model.setDueTimeEnabled(true)
+
+        #expect(model.prefill.due == DueDate(year: 2026, month: 12, day: 1, hour: 0, minute: 25))
+    }
+
+    @Test(arguments: [
+        DueDate(year: 2026, month: 3, day: 29),
+        DueDate(year: 2026, month: 10, day: 25)
+    ])
+    func dueTimeToggle_defaultsToNineLocalTimeOnClockChangeDays(_ day: DueDate) throws {
+        let model = makeModel()
+        let calendar = makeTestCalendar()
+        model.editDue(day)
+
+        model.setDueTimeEnabled(true)
+
+        let due = try #require(model.prefill.due)
+        var expected = day.dayComponents()
+        expected.hour = 9
+        expected.minute = 0
+        #expect(calendar.dateComponents([.year, .month, .day, .hour, .minute], from: due.startDate(in: calendar)) == expected)
+    }
+
+    @Test func dueTimeToggle_restoresTheTimeFromASuggestion() async {
+        responder.enqueue(#"{"title":"Send the quote","summary":"Confirm the price.","due":"2026-11-27T16:45"}"#)
+        let model = makeModel()
+        model.summarize()
+        await settle(model)
+        #expect(model.suggestedFields.contains(.due))
+
+        model.setDueTimeEnabled(false)
+        #expect(model.prefill.due == DueDate(year: 2026, month: 11, day: 27))
+        #expect(!model.suggestedFields.contains(.due))
+
+        model.setDueTimeEnabled(true)
+        #expect(model.prefill.due == DueDate(year: 2026, month: 11, day: 27, hour: 16, minute: 45))
+    }
+
+    @Test func removingTheDueDate_clearsTheRememberedTime() {
+        let model = makeModel()
+        model.editDue(DueDate(year: 2026, month: 11, day: 27, hour: 16, minute: 45))
+        model.setDueTimeEnabled(false)
+        model.editDue(nil)
+        model.editDue(DueDate(year: 2026, month: 12, day: 1))
+        model.setDueTimeEnabled(true)
+
+        #expect(model.prefill.due == DueDate(year: 2026, month: 12, day: 1, hour: 9, minute: 0))
+    }
+
     @Test func invalidAnswer_showsNotRecognized() async {
         responder.enqueue("das ist kein JSON")
         let model = makeModel()
