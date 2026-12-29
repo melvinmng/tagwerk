@@ -123,6 +123,52 @@ final class EventReminderUITests: UITestCase {
         XCTAssertFalse(app.buttons["Nur diesen Termin"].exists, "A question for the reach appeared without a change")
     }
 
+    private func openEventEditor() -> XCUIElement {
+        openSprechstunde()
+        let edit = app.buttons["Bearbeiten …"].firstMatch
+        scrollClearOfNotice(edit, inHalfSheet: true)
+        edit.tap()
+        let editor = app.navigationBars["Termin bearbeiten"]
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        return editor
+    }
+
+    func testEventEditorProtectsOnlyPendingReminderChanges() {
+        let editor = openEventEditor()
+        let reminder = app.buttons["15 Minuten vorher"].firstMatch
+        scrollTo(reminder)
+        XCTAssertFalse(reminder.isSelected)
+        reminder.tap()
+        eventually("The reminder was not selected") { reminder.isSelected }
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertTrue(reminder.isSelected)
+        reminder.tap()
+        eventually("The reminder was not removed") { !reminder.isSelected }
+        tapButton("Abbrechen")
+        waitUntilGone(editor)
+        closeSheet()
+        openSprechstunde()
+        XCTAssertEqual(rowValue, "Keine")
+    }
+
+    func testSwitchingEditorsRequiresConsentToDiscardLocalChanges() {
+        let editor = openEventEditor()
+        let allDay = app.switches["Ganztägig"].firstMatch
+        tapSettingsSwitch(allDay)
+        eventually("The event did not switch to all-day") { allDay.value as? String == "1" }
+        let systemEditor = app.buttons["Wiederholung und Teilnehmende …"].firstMatch
+        scrollTo(systemEditor)
+        systemEditor.tap()
+        XCTAssertTrue(app.buttons["Verwerfen und Apple-Editor öffnen"].waitForExistence(timeout: Self.timeout))
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(allDay.value as? String, "1")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen und schließen")
+        waitUntilGone(editor)
+        XCTAssertTrue(app.navigationBars["Termin"].waitForExistence(timeout: Self.timeout))
+    }
+
     /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen" › "Sichern", then back to "Planen" (as in PlanUITests).
     private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
