@@ -574,6 +574,20 @@ struct EventProbePipelineTests {
         #expect(TravelOverrideStore(context: harness.container.mainContext).all().isEmpty)
     }
 
+    @Test func allDayDraftIgnoresTravelChoicesFromTimedDraft() async throws {
+        let harness = try ProbeHarness(travel: true)
+        let model = await harness.makeModel()
+        let draft = harness.draft("Workshop", from: harness.at(20, 0), minutes: 24 * 60,
+                                  location: "Praxis, Berlin", isAllDay: true)
+        for mode in [TravelOverrideMode.fixed(minutes: 20), .none] {
+            let override = TravelOverride(eventKey: "tagwerk-probe:test", seriesFrom: nil, mode: mode)
+            let result = await probe(draft, in: model, travelOverride: override)
+            #expect(result.travel == .off)
+            let friday = try #require(result.after.first { $0.day == harness.planDay(11, 20) })
+            #expect(friday.capacityInput.travelIntervals.isEmpty)
+        }
+    }
+
     @Test func noTravelByHand_isNone() async throws {
         let harness = try ProbeHarness(travel: true)
         let model = await harness.makeModel()

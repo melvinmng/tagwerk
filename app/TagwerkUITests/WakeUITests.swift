@@ -140,6 +140,14 @@ final class WakeUITests: UITestCase {
         openEditor()
         let workweek = app.buttons["wake.preset.workweek"].firstMatch
         let weekend = app.buttons["wake.preset.weekend"].firstMatch
+        // At AX5 the first standard drag would turn the minute wheel. Start below it in the form gutter.
+        waitUntilScreenIsStable()
+        if !workweek.exists || !workweek.isHittable {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.84))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+            waitUntilScreenIsStable()
+        }
         for (button, label) in [(workweek, "Montag bis Freitag"), (weekend, "Samstag und Sonntag")] {
             revealFormControl(button)
             XCTAssertEqual(button.label, label)

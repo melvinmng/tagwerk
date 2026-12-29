@@ -324,12 +324,18 @@ final class CaptureUITests: UITestCase {
     func testQuickEntryWeightOnPreviousDay_savesOnDisplayedDay() {
         tab("Erfassen")
         onScreen(label: "Vorheriger Tag").tap()
-        _ = onScreen(label: "Gestern")
+        // The date button includes the full date. Only count the short title on the visible page.
+        func showsYesterday() -> Bool {
+            app.staticTexts.matching(NSPredicate(format: "label == %@", "Gestern")).allElementsBoundByIndex.contains {
+                app.frame.contains($0.frame) && !$0.frame.isEmpty
+            }
+        }
+        eventually("The previous day did not open") { showsYesterday() }
         onScreen(label: "Gewicht").tap()
         XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
         app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
         waitUntilGone(app.navigationBars["Gewicht"])
-        _ = onScreen(label: "Gestern")
+        eventually("Saving the weight changed the displayed day") { showsYesterday() }
         let recent = captureButton("Letzten Eintrag bearbeiten")
         XCTAssertTrue((recent.value as? String)?.contains("kg") == true)
         XCTAssertFalse(app.buttons["Tagesprotokoll"].firstMatch.exists)

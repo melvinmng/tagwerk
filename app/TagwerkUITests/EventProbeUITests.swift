@@ -13,7 +13,7 @@ class EventProbeUITestCase: UITestCase {
         "testProbePreviewAuditLargestTextAndDark": "displaced", "testProbeConfirmAuditLargestTextAndDark": "displaced",
         "testDeadlineAtRiskIsNamed": "deadline", "testProbeDeadlineAudit": "deadline",
         "testProbeDeadlineAuditLargestTextAndDark": "deadline",
-        "testFitsWithoutConsequences": "free", "testAllDayHidesDurationAndTravel": "free", "testProbeFitsAudit": "free",
+        "testFitsWithoutConsequences": "free", "testAllDayHidesDurationAndTravel": "travel", "testProbeFitsAudit": "free",
         "testManualTravelAcceptsTheSharedRangeAndReturnsToAutomatic": "travel",
         "testProbeFitsAuditLargestTextAndDark": "free",
         "testDayOffSaysItCostsNoWorkingTime": "dayOff", "testProbeDayOffAudit": "dayOff",
@@ -76,12 +76,13 @@ class EventProbeUITestCase: UITestCase {
     }
 
     // Form creates the rows below the fold lazily. Stay above the fixed confirmation bar.
-    func revealResultRow(_ row: XCUIElement) {
+    func revealResultRow(_ row: XCUIElement, fullyVisible: Bool = false) {
         waitUntilScreenIsStable()
+        let footer = app.staticTexts[AccessibilityID.EventProbe.acceptNote].firstMatch
         for step in 0..<32 {
-            if row.exists && row.isHittable { return }
+            // A sliver of a stepper can be hittable while the footer still covers its value.
+            if row.exists && row.isHittable && (!fullyVisible || (footer.exists && row.frame.maxY < footer.frame.minY)) { return }
             // Drag in the form gutter, outside the date and time pickers and the fixed footer.
-            let footer = app.staticTexts[AccessibilityID.EventProbe.acceptNote].firstMatch
             let bottom = footer.exists ? footer.frame.minY : app.frame.height * 0.65
             let start = app.coordinate(withNormalizedOffset: .zero).withOffset(
                 CGVector(dx: step.isMultiple(of: 2) ? 22 : 28, dy: bottom - 50))
@@ -363,18 +364,21 @@ final class EventProbeUITests: EventProbeUITestCase {
     }
 
     func testAllDayHidesDurationAndTravel() {
-        waitForResult()
+        waitForProbe()
+        let noTravel = app.switches[AccessibilityID.EventProbe.noTravel]
+        XCTAssertTrue(noTravel.waitForExistence(timeout: Self.timeout), "The timed draft must offer travel settings")
         XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.EventProbe.duration].firstMatch.exists, "The duration is missing for a timed draft")
-        tapSettingsSwitch(app.switches[AccessibilityID.EventProbe.allDay])
+        enableSwitchByDragging(app.switches[AccessibilityID.EventProbe.allDay])
         waitUntilGone(app.descendants(matching: .any)[AccessibilityID.EventProbe.duration].firstMatch)
-        XCTAssertFalse(app.switches[AccessibilityID.EventProbe.noTravel].exists, "The travel time stays for an all-day draft")
+        waitUntilGone(noTravel)
+        XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.EventProbe.travelMinutes].firstMatch.exists)
     }
 
     func testManualTravelAcceptsTheSharedRangeAndReturnsToAutomatic() {
         waitForProbe()
         let stepper = app.descendants(matching: .any)[AccessibilityID.EventProbe.travelMinutes].firstMatch
         let noTravel = app.switches[AccessibilityID.EventProbe.noTravel]
-        revealResultRow(stepper)
+        revealResultRow(stepper, fullyVisible: true)
         XCTAssertEqual(stepper.value as? String, "automatisch")
 
         replaceStepperValue(stepper, text: "152")
@@ -382,21 +386,21 @@ final class EventProbeUITests: EventProbeUITestCase {
             stepper.value as? String == "150 min" && self.element(containing: "150 min je Weg").exists
         }
 
-        revealResultRow(stepper)
+        revealResultRow(stepper, fullyVisible: true)
         replaceStepperValue(stepper, text: "180")
         eventually("The maximum travel time is not shown in the preview") {
             stepper.value as? String == "180 min" && self.element(containing: "180 min je Weg").exists
         }
 
-        revealResultRow(stepper)
+        revealResultRow(stepper, fullyVisible: true)
         replaceStepperValue(stepper, text: "0")
         eventually("Zero did not restore automatic travel") {
             stepper.value as? String == "automatisch"
                 && self.element(containing: "Fahrzeit unbekannt: ohne Fahrzeit gerechnet.").exists
         }
 
-        revealResultRow(noTravel)
-        tapSettingsSwitch(noTravel)
+        revealResultRow(noTravel, fullyVisible: true)
+        enableSwitchByDragging(noTravel)
         eventually("The no-travel switch did not remove the manual input") {
             noTravel.value as? String == "1" && !stepper.exists
                 && self.element(containing: "Ohne Fahrzeit gerechnet.").exists
