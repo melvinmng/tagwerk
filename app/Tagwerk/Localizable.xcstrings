@@ -39081,6 +39081,16 @@
         }
       }
     },
+    "Scan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan"
+          }
+        }
+      }
+    },
     "Scanne deinen gespeicherten Code.": {
       "localizations": {
         "en": {
