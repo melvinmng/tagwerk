@@ -27,7 +27,7 @@ struct TagwerkApp: App {
             let freshInstall = try container.mainContext.fetchCount(FetchDescriptor<AppSettings>()) == 0
             let environment = try AppEnvironment(modelContainer: container, health: health,
                                                  snapshotWriter: isTestHost ? nil : .live(),
-                                                 focusShield: isTestHost ? .testHost() : .live(),
+                                                 focusShield: isTestHost ? FocusShieldController() : .live(),
                                                  shareInbox: isTestHost ? nil : AppGroup.shareInboxDirectory.map { ShareInbox(directory: $0) },
                                                  controlState: isTestHost ? nil : .live(),
                                                  controlReloader: isTestHost ? nil : SystemControlReloader(),

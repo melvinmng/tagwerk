@@ -3,7 +3,7 @@ import SwiftUI
 
 struct FocusShieldSection: View {
     let shield: FocusShieldController
-    @State private var editing: FocusShieldMode?
+    @State private var showsPicker = false
     @State private var confirmsEmptySelection = false
     @State private var confirmsReset = false
     @Environment(\.openURL) private var openURL
@@ -21,9 +21,21 @@ struct FocusShieldSection: View {
                 Button("Bildschirmzeit freigeben") { shield.requestAccess() }
                     .accessibilityIdentifier("focus.shield.authorize")
             } else if shield.isEnabled {
-                choice(.selected)
-                choice(.allExcept)
-                if shield.canConfirmAll {
+                Button { showsPicker = true } label: {
+                    LabeledContent("Erlaubte Apps") {
+                        Text(verbatim: "\(shield.exceptions.count) / \(FocusShieldState.maximumExceptions)")
+                            .monospacedDigit()
+                    }
+                }
+                .accessibilityIdentifier("focus.shield.exceptions")
+                .familyActivityPicker(
+                    title: String(localized: "Erlaubte Apps"),
+                    headerText: String(localized: "Wähle 1 bis 50 einzelne Apps, die Tagwerk während deiner Fokuszeit nicht sperren soll."),
+                    footerText: String(localized: "Öffne eine Kategorie, um einzelne Apps auszuwählen. Websites und ganze Kategorien sind keine Ausnahmen."),
+                    isPresented: $showsPicker,
+                    selection: Binding(get: { shield.selection }, set: { shield.select($0) })
+                )
+                if !shield.isConfigured {
                     Button("Ohne eigene Ausnahmen fortfahren") { confirmsEmptySelection = true }
                         .accessibilityIdentifier("focus.shield.noExceptions")
                         .confirmationDialog("Ohne eigene Ausnahmen sperren?", isPresented: $confirmsEmptySelection, titleVisibility: .visible) {
@@ -62,96 +74,9 @@ struct FocusShieldSection: View {
             if shield.isConfigured {
                 WrappingTextLabel.footnote("Der Schalter pausiert die Sperre. Deine Auswahl bleibt nur auf diesem Gerät, bis du sie zurücksetzt. In Pausen und nach Fokusende gibt Tagwerk die Apps frei.")
             } else if shield.hasVerifiedAccess {
-                WrappingTextLabel.footnote("Tagwerk übernimmt „Immer erlaubt“ nicht. Andere Bildschirmzeit-Regeln gelten weiterhin.")
+                WrappingTextLabel.footnote("Tagwerk kann „Immer erlaubt“ nicht auslesen. Wähle deine Ausnahmen einmal hier aus. Andere Bildschirmzeit-Regeln gelten weiterhin.")
             } else {
                 WrappingTextLabel.footnote("Der Timer läuft ohne Sperre, bis du Bildschirmzeit freigibst und deine Auswahl bestätigst.")
-            }
-        }
-        .sheet(item: $editing) { mode in
-            FocusShieldPicker(mode: mode, draft: shield.selection(for: mode)) { selection in
-                shield.select(selection, for: mode)
-            }
-        }
-        .onChange(of: shield.hasVerifiedAccess) { if !shield.hasVerifiedAccess { editing = nil } }
-    }
-
-    private func choice(_ mode: FocusShieldMode) -> some View {
-        let current = shield.isConfigured && shield.mode == mode
-        let selection = shield.selection(for: mode)
-        return Button { editing = mode } label: {
-            HStack(alignment: .firstTextBaseline) {
-                Image(systemName: current ? "checkmark.circle.fill" : "circle")
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(mode.title)
-                    if mode == .selected {
-                        Text("Apps \(selection.applicationTokens.count) / 50 · Kategorien \(selection.categoryTokens.count) / 50")
-                            .font(.subheadline).foregroundStyle(.secondaryText)
-                    } else {
-                        Text("Erlaubte Apps \(selection.applicationTokens.count) / 50")
-                            .font(.subheadline).foregroundStyle(.secondaryText)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityAddTraits(current ? .isSelected : [])
-        .accessibilityIdentifier(mode == .selected ? "focus.shield.selected" : "focus.shield.exceptions")
-    }
-}
-
-private extension FocusShieldMode {
-    var title: LocalizedStringResource {
-        switch self {
-        case .selected: "Nur ausgewählte Apps und Kategorien sperren"
-        case .allExcept: "Alle außer erlaubten Apps sperren"
-        }
-    }
-}
-
-/// Keep edits local until Apply. Dismissing a picker cannot switch a running session.
-private struct FocusShieldPicker: View {
-    let mode: FocusShieldMode
-    @State var draft: FamilyActivitySelection
-    let apply: (FamilyActivitySelection) -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    private var valid: Bool {
-        mode.accepts(apps: draft.applicationTokens.count, categories: draft.categoryTokens.count,
-                     websites: draft.webDomainTokens.count)
-    }
-
-    var body: some View {
-        NavigationStack {
-            FamilyActivityPicker(
-                headerText: mode == .selected
-                    ? String(localized: "Wähle bis zu 50 Apps und 50 Kategorien ohne Websites. Tagwerk lässt alle übrigen Apps frei.")
-                    : String(localized: "Wähle 1 bis 50 einzelne Apps, die Tagwerk während deiner Fokuszeit nicht sperren soll."),
-                footerText: mode == .selected
-                    ? String(localized: "Eine Kategorie sperrt alle zugehörigen Apps. Andere Bildschirmzeit-Regeln gelten weiterhin.")
-                    : String(localized: "Öffne eine Kategorie, um einzelne Apps auszuwählen. Websites und ganze Kategorien sind keine Ausnahmen."),
-                selection: $draft
-            )
-            .safeAreaInset(edge: .bottom) {
-                if !valid {
-                    let problem: FocusShieldController.Problem = mode == .selected ? .blockedSelection : .selection
-                    WrappingTextLabel.footnote(problem.descriptionText)
-                        .padding().background(.bar)
-                }
-            }
-            .navigationTitle(mode == .selected ? String(localized: "Gesperrte Apps") : String(localized: "Erlaubte Apps"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
-                        apply(draft)
-                        dismiss()
-                    }
-                    .disabled(!valid)
-                }
             }
         }
     }
@@ -191,8 +116,7 @@ private extension FocusShieldController.Problem {
         case .storage: "Die App-Sperre konnte auf diesem Gerät nicht gespeichert werden. Sie wurde ausgeschaltet."
         case .schedule: "iOS konnte das automatische Ende der Sperre nicht einrichten. Die Apps bleiben frei."
         case .selection: "Wähle 1 bis 50 einzelne Apps ohne Kategorien oder Websites. Deine bisherige Auswahl bleibt erhalten."
-        case .blockedSelection: "Wähle mindestens eine App oder Kategorie, höchstens je 50 und keine Websites. Deine bisherige Auswahl bleibt erhalten."
-        case .expired: "Die Auswahl ist abgelaufen. Schalte die App-Sperre erneut ein und wähle neu."
+        case .expired: "Die Ausnahmen sind abgelaufen. Schalte die App-Sperre erneut ein und wähle deine Apps neu aus."
         }
     }
 }

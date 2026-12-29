@@ -236,25 +236,6 @@ final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testSiri() throws { try inspect(.siri) }
     func testFocus() throws { try inspect(.focus) }
 
-    func testFocusShieldChoicesLargeText() throws {
-        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.focus", "-TagwerkUITestShieldChoices",
-                                   "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestNarrow"])
-        let authorize = app.buttons["focus.shield.authorize"].firstMatch
-        scrollTo(authorize, maxSwipes: 15)
-        _ = scrollClearOfTabBar(authorize)
-        authorize.tap()
-        let limited = app.buttons["focus.shield.selected"].firstMatch
-        scrollTo(limited)
-        XCTAssertTrue(limited.label.contains("Nur ausgewählte Apps und Kategorien sperren"))
-        XCTAssertFalse(limited.isSelected)
-        let allExcept = app.buttons["focus.shield.exceptions"].firstMatch
-        scrollTo(allExcept)
-        XCTAssertTrue(allExcept.label.contains("Alle außer erlaubten Apps sperren"))
-        XCTAssertFalse(allExcept.isSelected)
-        XCTAssertFalse(app.buttons["focus.shield.reset"].exists)
-        try AuditAllowlist.audit(app, screen: "Einstellungen › Fokus › Sperrmodus", for: [.textClipped])
-    }
-
     func testFocusAppLockDefaultsOnButWaitsForScreenTimeAndAChoice() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.focus"])
         let toggle = app.switches["focus.shield.toggle"].firstMatch
@@ -263,7 +244,6 @@ final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
         XCTAssertEqual(toggle.value as? String, "1")
         let authorize = app.buttons["focus.shield.authorize"].firstMatch
         scrollTo(authorize)
-        XCTAssertFalse(app.buttons["focus.shield.selected"].exists)
         XCTAssertFalse(app.buttons["focus.shield.exceptions"].exists)
         XCTAssertFalse(app.buttons["focus.shield.noExceptions"].exists)
         XCTAssertFalse(app.staticTexts["focus.shield.problem"].exists)
@@ -273,7 +253,6 @@ final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
         scrollTo(message)
         XCTAssertTrue(message.label.contains("nicht verfügbar"))
         XCTAssertEqual(toggle.value as? String, "0")
-        XCTAssertFalse(app.buttons["focus.shield.selected"].exists)
         XCTAssertFalse(app.buttons["focus.shield.exceptions"].exists)
         XCTAssertFalse(app.buttons["focus.shield.noExceptions"].exists)
     }
