@@ -34,6 +34,13 @@ struct ShoppingIntentTests {
         #expect(await add("kaffee, reis") == "Kaffee, Reis stehen schon auf der Liste.")
     }
 
+    @Test func addToShopping_reportsSavedQuantitySeparatelyFromUnchangedItems() async throws {
+        environment.settings.shoppingListID = "shop"
+        _ = await add("1 l Milch und Tee")
+        #expect(await add("2 l Milch und Tee") == "Menge für Milch auf 2 l geändert. Tee steht schon auf der Liste.")
+        #expect(await add("2 l Milch") == "Milch steht schon auf der Liste.")
+    }
+
     @Test func addToShopping_singleItem_usesSingular() async throws {
         environment.settings.shoppingListID = "shop"
         #expect(await add("Hefe") == "1 Artikel hinzugefügt: Hefe.")

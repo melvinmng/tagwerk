@@ -19,11 +19,27 @@ final class ShoppingModel {
         case ready
     }
 
-    /// Result of adding items; each list holds item names.
+    /// The last saved quantity per open item in one submission.
+    struct QuantityChange: Equatable {
+        let name: String
+        let quantity: String
+
+        var feedback: String {
+            String(localized: "Menge für \(name) auf \(quantity) geändert")
+        }
+    }
+
+    /// Result of adding items.
     struct AddReport: Equatable {
         var added: [String] = []
         var reopened: [String] = []
+        /// Includes quantity changes for callers that need all duplicate names in input order.
         var alreadyOnList: [String] = []
+        var quantityChanges: [QuantityChange] = []
+        var unchanged: [String] {
+            let changed = Set(quantityChanges.map(\.name))
+            return alreadyOnList.filter { !changed.contains($0) }
+        }
         /// Names of open items whose quantity a recipe raised (EK4b); a second entry counts as added.
         var raised: [String] = []
         /// Names that could not be written.
@@ -213,7 +229,13 @@ final class ShoppingModel {
                 if let existing = open[key] {
                     switch policy {
                     case .replaceQuantity:
-                        open[key] = try settingQuantity(item.quantity, on: existing, reopening: false)
+                        let saved = try settingQuantity(item.quantity, on: existing, reopening: false)
+                        open[key] = saved
+                        if let quantity = ShoppingItem.quantity(fromNotes: saved.notes).quantity,
+                           quantity != ShoppingItem.quantity(fromNotes: existing.notes).quantity {
+                            report.quantityChanges.removeAll { $0.name == existing.title }
+                            report.quantityChanges.append(QuantityChange(name: existing.title, quantity: quantity))
+                        }
                         report.alreadyOnList.append(existing.title)
                     case .raiseOrAppend(let locale):
                         let listed = ShoppingItem.quantity(fromNotes: existing.notes)

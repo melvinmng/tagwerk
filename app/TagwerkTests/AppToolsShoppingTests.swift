@@ -112,6 +112,7 @@ struct AppToolsShoppingTests {
                                #"{"add":[{"name":"Kaffee","quantity":null},{"name":"milch","quantity":"3"},{"name":"brot","quantity":null}],"check_off":["eggs"]}"#)
         #expect(result["ok"] as? Bool == true)
         #expect(result["added"] as? [String] == ["Kaffee"] && result["already_on_list"] as? [String] == ["Milch"])
+        #expect(result["quantity_changes"] as? [[String: String]] == [["name": "Milch", "quantity": "3"]])
         #expect(result["reopened"] as? [String] == ["Brot"])
         #expect(result["checked_off"] as? [String] == ["Eier"])
         #expect((result["not_found"] as? [String])?.isEmpty == true)

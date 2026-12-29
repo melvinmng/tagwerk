@@ -54,6 +54,9 @@ extension AppTools {
         let notFound = checkOffReport.notFound
         var result: [String: Any] = ["ok": true, "added": report.added, "reopened": report.reopened,
                                      "already_on_list": report.alreadyOnList, "checked_off": checkedOff, "not_found": notFound]
+        if !report.quantityChanges.isEmpty {
+            result["quantity_changes"] = report.quantityChanges.map { ["name": $0.name, "quantity": $0.quantity] }
+        }
         if !report.failed.isEmpty {
             result["failed"] = report.failed
             result["failure"] = report.errorMessage ?? ""
