@@ -496,4 +496,3 @@ struct DeadlineSuggestionDismissalBackup: BackupEntity {
         return record
     }
 }
-

@@ -45,6 +45,8 @@ CaptureUITests 755
 # All three consent dialogs, measured on xcode-27 in run 52265445441.
 ChatSharingUITests 195
 EventReminderUITests 800
+# Estimate for opening the system editor from a read-only event and cancelling the draft.
+EventTemplateUITests 90
 # Estimate for three event detail flows, including the large-text accessibility audit.
 EventWebLinkUITests 195
 # Estimate for the four report launches and two accessibility checks.

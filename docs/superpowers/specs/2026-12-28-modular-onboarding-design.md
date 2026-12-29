@@ -133,24 +133,24 @@ In `SetupModel` ergänzen:
 
 ### Erste Ansicht
 
-> **Welche Bereiche möchtest du nutzen?**  
+> **Welche Bereiche möchtest du nutzen?**\
 > Planen, Aufgaben und deine Tagesroutinen sind bereits dabei. Weitere Bereiche kannst du jederzeit in den Einstellungen aktivieren.
 >
-> **Organisation**  
-> ☐ GitHub und Jira  
-> ☐ Notizen  
-> ☐ Rezepte und Einkauf  
+> **Organisation**\
+> ☐ GitHub und Jira\
+> ☐ Notizen\
+> ☐ Rezepte und Einkauf\
 > ☐ Finanzen
 >
-> **Alltag und Gesundheit**  
-> ☐ Erfassen und Gesundheit  
-> ☐ Wecker  
-> ☐ Freunde  
+> **Alltag und Gesundheit**\
+> ☐ Erfassen und Gesundheit\
+> ☐ Wecker\
+> ☐ Freunde\
 > ☐ Persönliche Experimente
 >
-> **Reflexion und Glaube**  
-> ☐ Journal  
-> ☐ Bible Study  
+> **Reflexion und Glaube**\
+> ☐ Journal\
+> ☐ Bible Study\
 > ☐ Rat des Tages
 >
 > **Mit den Grundlagen starten**
@@ -288,7 +288,7 @@ Die Filterung muss bereits beim Aufbau der `SearchSources` in [AppEnvironment.sw
 
 Bei einem deaktivierten Ziel öffnet ein Navigationslink die Modulverwaltung mit fokussierter Modulzeile.
 
-> **Notizen ist deaktiviert.**  
+> **Notizen ist deaktiviert.**\
 > Du kannst den Bereich hier wieder aktivieren.
 
 Entsprechende englische Übersetzung im String-Katalog hinterlegen.

@@ -1406,4 +1406,3 @@ struct FoodBackup: BackupEntity {
         return record
     }
 }
-
