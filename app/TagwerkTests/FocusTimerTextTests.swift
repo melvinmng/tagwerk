@@ -86,6 +86,26 @@ struct FocusTimerTextTests {
         #expect(Localized.string("Freier Fokus", in: .english, bundle: .main) == "Free focus")
     }
 
+    @Test func search_findsFreeFocusAndShowsTheSessionDateAndExactDuration() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 16, hour: 14)))
+        let end = start.addingTimeInterval(300)
+        let weeks = FocusCollection.weeks(sessionDetails: [
+            (start, end, " \n ", .endedEarly(.one), 100),
+            (start, end, "Report", .completed(.one), 300),
+        ], calendar: calendar)
+        let results = try #require(FocusCollection.search(in: weeks, query: "freier", title: FocusTimerText.sessionTitle))
+        #expect(results.count == 1)
+        let session = try #require(results.first)
+        let locale = Locale(identifier: "de_DE")
+        let detail = FocusTimerText.sessionDetail(session, calendar: calendar, locale: locale, showDate: true)
+        #expect(detail.contains("2026"))
+        #expect(detail.hasSuffix("14:00–14:05 · 1 Minute und 40 Sekunden Fokus · Vorzeitig beendet"))
+        #expect(Localized.string("Aufgabentitel suchen", in: .english, bundle: .main) == "Search task titles")
+        #expect(Localized.string("Insgesamt \("3 min") Fokus", in: .english, bundle: .main) == "Total focus time: 3 min")
+    }
+
     @Test func sessionDetail_distinguishesTheTwoOccurrencesOfTheRepeatedHour() throws {
         var berlin = Calendar(identifier: .gregorian)
         berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))

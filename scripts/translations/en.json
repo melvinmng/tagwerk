@@ -5476,5 +5476,7 @@
   "%@, liegt in der Zukunft, Trinkziel %@ Milliliter": "%@, future day, water goal %@ milliliters",
   "Die Striche zeigen das tägliche Trinkziel. Gestrichelte Umrisse markieren Tage ohne Eintrag.": "The lines show each day’s water goal. Dashed outlines mark days without an entry.",
   "Täglich": "Daily",
-  "Lesetage": "Reading days"
+  "Lesetage": "Reading days",
+  "Aufgabentitel suchen": "Search task titles",
+  "Insgesamt %@ Fokus": "Total focus time: %@"
 }
