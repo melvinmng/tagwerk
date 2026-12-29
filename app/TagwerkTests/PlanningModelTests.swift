@@ -120,6 +120,22 @@ struct PlanningModelTests {
         #expect(model.days.last?.capacity.isDayOff == true)
     }
 
+    @Test func unassign_week_returnsAssignedTaskToUnplanned() async {
+        let taskID = id("Fahrrad")
+        planStore.assign(taskID, to: today)
+        let model = await model()
+        model.scope = .week
+        await model.reload()
+        #expect(model.days.first { $0.day == today }?.assigned.contains { $0.id == taskID } == true)
+        #expect(!model.unplanned.contains { $0.id == taskID })
+
+        await model.unassign(taskID)
+
+        #expect(planStore.assignment(for: taskID) == nil)
+        #expect(model.days.allSatisfy { !$0.assigned.contains { $0.id == taskID } })
+        #expect(model.unplanned.contains { $0.id == taskID })
+    }
+
     @Test func reload_month_coversFullWeeks() async {
         let model = await model()
         model.scope = .month
