@@ -49,10 +49,38 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
             dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: "Project status \(name)")
             XCTAssertEqual(row.value as? String, value, "Incorrect status value for \(name)")
         }
+        XCTAssertFalse(app.buttons["project.status.showTransitions"].exists)
+        XCTAssertFalse(app.buttons["project.status.showDurations"].exists)
         let note = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.statusNote].firstMatch
         dragUntilClearOfBars(note, towardsTopWhileAbsent: false, what: "The note about what the log covers")
         try Self.exportLayout(app, screen: "Projekte › Statusverlauf")
         XCTAssertTrue(note.label.contains("in Tagwerk auf diesem Gerät"), "The note does not say what the log covers: \(note.label)")
+    }
+
+    func testLongStatusListsExpandIndependentlyAndResetWhenPeriodChanges() {
+        app.terminate()
+        launchApp(extraArguments: ["-TagwerkUITestManyStatusGroups"])
+        openOverview()
+        openProject("Beispiel-Projekt")
+        let transitions = app.buttons["project.status.showTransitions"]
+        let durations = app.buttons["project.status.showDurations"]
+        scrollTo(transitions, what: "The action for additional transitions")
+        XCTAssertFalse(statusRow("transition.Extra 7>Phase 7").exists)
+        transitions.tap()
+        let extraTransition = statusRow("transition.Extra 7>Phase 7")
+        scrollTo(extraTransition, what: "A transition beyond the first five")
+        XCTAssertEqual(extraTransition.value as? String, "1×")
+        scrollTo(durations, what: "The separate action for additional durations")
+        durations.tap()
+        let extraDuration = statusRow("duration.Phase 6")
+        scrollTo(extraDuration, what: "A duration beyond the initial groups")
+        XCTAssertTrue(extraDuration.exists)
+        for _ in 0..<12 { dragPage(towardsTop: true) }
+        selectSegment("3 Monate")
+        scrollTo(transitions, what: "The transitions action after changing the period")
+        XCTAssertTrue(transitions.exists)
+        scrollTo(durations, what: "The durations action after changing the period")
+        XCTAssertTrue(durations.exists)
     }
 
     func testProjectWithoutLogEntriesSaysSoAndStillShowsTheNote() {
