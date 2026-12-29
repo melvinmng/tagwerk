@@ -93,14 +93,36 @@ extension GitHubTaskProviderReadTests {
         let note = try #require(relaunched.outsideProjects.first)
         #expect(note.personalPlan == plan)
         #expect(note.listedInProject)
+        let requestsBeforeRemoval = transport.requests.count
         let remaining = try relaunched.setPersonalPlan(nil, issue: note, session: relaunched.account)
         #expect(remaining == project.first)
         #expect(relaunched.outsideProjects.isEmpty)
+        #expect(transport.requests.count == requestsBeforeRemoval)
         enqueuePersonal([node(assignees: ["other"])])
         let handedOver = try await relaunched.openTasks()
         #expect(handedOver.isEmpty)
         #expect(relaunched.outsideProjects.isEmpty)
         #expect(transport.requests.allSatisfy { $0.url?.path == "/graphql" })
+    }
+
+    @Test func removingPersonalPlanWithoutAProjectLeavesTheIssueAndMakesNoRequest() async throws {
+        let store = PersonalStore()
+        let source = makeProvider(personalStore: store)
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let original = try #require(source.outsideProjects.first)
+        let plan = try #require(PersonalIssuePlan(start: PlanDay(year: 2026, month: 12, day: 30), due: nil))
+        _ = try source.setPersonalPlan(plan, issue: original, session: source.account)
+        let planned = try #require(source.outsideProjects.first)
+        let requestsBeforeRemoval = transport.requests.count
+
+        let remainingTask = try source.setPersonalPlan(nil, issue: planned, session: source.account)
+
+        #expect(remainingTask == nil)
+        #expect(try store.plans(viewerID: "U1").isEmpty)
+        #expect(source.outsideProjects.first?.item == original.item)
+        #expect(source.outsideProjects.first?.personalPlan == nil)
+        #expect(transport.requests.count == requestsBeforeRemoval)
     }
 
     @Test func issueEditsUseOriginalAndNeverPatchPersonalDates() async throws {

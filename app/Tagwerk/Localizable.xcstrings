@@ -1061,6 +1061,16 @@
         }
       }
     },
+    "%@ verschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move %@"
+          }
+        }
+      }
+    },
     "%@ von %@": {
       "localizations": {
         "de": {
@@ -1552,6 +1562,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · manual"
+          }
+        }
+      }
+    },
+    "%@ · nach Fälligkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · after due date"
           }
         }
       }
@@ -7927,6 +7947,16 @@
         }
       }
     },
+    "Als Vorlage verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as template"
+          }
+        }
+      }
+    },
     "Als erledigt markieren": {
       "localizations": {
         "en": {
@@ -13261,12 +13291,32 @@
         }
       }
     },
+    "Das Issue und seine Daten bleiben auf GitHub unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The issue and its data will remain unchanged on GitHub."
+          }
+        }
+      }
+    },
     "Das Issue verschwindet aus Aufgaben und Planung.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The issue will disappear from tasks and planning."
+          }
+        }
+      }
+    },
+    "Das Issue verschwindet aus deinen Aufgaben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The issue will be removed from your tasks."
           }
         }
       }
@@ -14161,6 +14211,16 @@
         }
       }
     },
+    "Deine persönliche Planung wird in Tagwerk entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your personal plan will be removed from Tagwerk."
+          }
+        }
+      }
+    },
     "Den Vorschlag gibt es nicht mehr.": {
       "localizations": {
         "en": {
@@ -14370,6 +14430,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Focus is already running."
+          }
+        }
+      }
+    },
+    "Der Hinweis liegt in der Vergangenheit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This alert time has already passed."
           }
         }
       }
@@ -15511,6 +15581,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The data comes from volunteers and can be missing or wrong."
+          }
+        }
+      }
+    },
+    "Die Einplanung am %@ wird ebenfalls entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task will also be removed from the plan for %@."
           }
         }
       }
@@ -16708,6 +16788,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The most recent %1$lld copies stay in the backup folder for up to %2$lld days."
+          }
+        }
+      }
+    },
+    "Die persönliche Planung hat sich geändert. Öffne sie erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The personal plan has changed. Open it again."
           }
         }
       }
@@ -19386,6 +19476,16 @@
         }
       }
     },
+    "Entwurf verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard draft"
+          }
+        }
+      }
+    },
     "Entwurf · %@": {
       "localizations": {
         "en": {
@@ -20537,6 +20637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Experiment · %@"
+          }
+        }
+      }
+    },
+    "Experimententwurf verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard experiment draft?"
           }
         }
       }
@@ -22222,6 +22332,16 @@
         }
       }
     },
+    "Fälligkeit: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due: %@"
+          }
+        }
+      }
+    },
     "Fälligkeit: %@ → %@": {
       "localizations": {
         "de": {
@@ -23694,6 +23814,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimated because you turned on AI rating. Tap a level to confirm or change it."
+          }
+        }
+      }
+    },
+    "Geschätzte Dauer: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated duration: %@"
           }
         }
       }
@@ -25561,6 +25691,16 @@
         }
       }
     },
+    "Heute überfällig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overdue today"
+          }
+        }
+      }
+    },
     "Heute, %@": {
       "localizations": {
         "en": {
@@ -26669,6 +26809,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The title stays visible in lists and search"
+          }
+        }
+      }
+    },
+    "In Notiz suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find in Note"
           }
         }
       }
@@ -33536,6 +33686,16 @@
         }
       }
     },
+    "Nachfassdatum entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove follow-up date"
+          }
+        }
+      }
+    },
     "Nachfassen": {
       "localizations": {
         "en": {
@@ -36422,6 +36582,16 @@
         }
       }
     },
+    "Ohne Fälligkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No due date"
+          }
+        }
+      }
+    },
     "Ohne Fälligkeit entfällt die Wiederholung.": {
       "localizations": {
         "en": {
@@ -37476,6 +37646,16 @@
         }
       }
     },
+    "Persönlich fällig am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal due date: %@"
+          }
+        }
+      }
+    },
     "Persönlich planen": {
       "localizations": {
         "en": {
@@ -37526,12 +37706,32 @@
         }
       }
     },
+    "Persönliche Planung entfernen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove personal plan?"
+          }
+        }
+      }
+    },
     "Persönliche Planung · nur in Tagwerk": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Personal plan · only in Tagwerk"
+          }
+        }
+      }
+    },
+    "Persönlicher Start ab %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal start date: %@"
           }
         }
       }
@@ -41909,7 +42109,6 @@
       }
     },
     "Standarddauer: %@": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -44442,6 +44641,16 @@
         }
       }
     },
+    "Titel kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy title"
+          }
+        }
+      }
+    },
     "Titel oder Kalender": {
       "localizations": {
         "en": {
@@ -44468,6 +44677,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Title, section or source"
+          }
+        }
+      }
+    },
+    "Titel, Repository oder #Nummer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title, repository or #number"
           }
         }
       }
@@ -45816,6 +46035,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moves the column back"
+          }
+        }
+      }
+    },
+    "Verschiebung aufheben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel postponement"
           }
         }
       }
@@ -54937,6 +55166,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Accepted times do not change by themselves. Skipped on days with a completed session. Tagwerk plans the reminder for the next 3 days and fills it up as soon as you open the app."
+          }
+        }
+      }
+    },
+    "Überschneidet sich mit deinem Eintrag „%@“ (%@). Beide Trainings werden gezählt.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Überschneidet sich mit deinem Eintrag „%1$@“ (%2$@). Beide Trainings werden gezählt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overlaps with your entry “%1$@” (%2$@). Both workouts will be counted."
           }
         }
       }

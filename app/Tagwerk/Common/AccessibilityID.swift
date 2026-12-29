@@ -99,6 +99,7 @@ enum AccessibilityID {
         static let detailAdopt = "friendDetail.adopt"
         static let detailTaskOpen = "friendDetail.taskOpen"
         static let detailLater = "friendDetail.later"
+        static let detailCancelPostponement = "friendDetail.cancelPostponement"
         static let detailPause = "friendDetail.pause"
         static let detailBirthdayToggle = "friendDetail.birthdayToggle"
         static let detailBirthdayMonth = "friendDetail.birthdayMonth"
@@ -129,6 +130,7 @@ enum AccessibilityID {
     enum EventReminders {
         /// The row "Erinnerungen" in the detail sheet of an event or time block; its value is the short form of the alarms.
         static let row = "eventReminders.row"
+        static let fireDatePreview = "eventReminders.fireDatePreview"
     }
 
     enum EventEdit {

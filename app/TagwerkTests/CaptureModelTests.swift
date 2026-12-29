@@ -814,6 +814,68 @@ struct CaptureModelTests {
         #expect(model.overlapWarning(start: now.addingTimeInterval(-3600), minutes: 30) == nil)
     }
 
+    private func ownWorkout(at start: Date, minutes: Int = 30) -> WorkoutValue {
+        WorkoutValue(id: UUID().uuidString, activity: .running, start: start, minutes: minutes,
+                     kilocalories: nil, sourceName: nil, isOwn: true)
+    }
+
+    @Test func overlapWarning_withoutHealth_allowsSavingAndIgnoresOnlyTheEditedEntry() async {
+        let health = FakeHealthStore(access: .notDetermined)
+        let model = make(health)
+        let run = ownWorkout(at: now.addingTimeInterval(-3600))
+        store.addWorkout(run)
+        #expect(model.overlapWarning(start: run.start, minutes: 30, excluding: run.id) == nil)
+        #expect(model.overlapWarning(start: run.end, minutes: 15) == nil)
+        #expect(model.overlapWarning(start: run.start.addingTimeInterval(-900), minutes: 15) == nil)
+
+        let second = ownWorkout(at: run.start.addingTimeInterval(900))
+        let warning = model.overlapWarning(start: second.start, minutes: second.minutes)
+        #expect(warning == "Überschneidet sich mit deinem Eintrag „Laufen“ (11:40). Beide Trainings werden gezählt.")
+        await model.saveWorkout(second, isNew: true)
+        #expect(model.workouts.count == 2)
+        #expect(model.overlapWarning(start: run.start, minutes: 30, excluding: run.id)?.contains("11:55") == true)
+        #expect(health.foreignReads.isEmpty)
+    }
+
+    @Test func overlapWarning_usesDraftDatesAcrossWeekBoundaryInBothDirections() {
+        let model = make()
+        let monday = PlanDay(year: 2026, month: 11, day: 16).startDate(in: calendar)
+        let sundayRun = ownWorkout(at: monday.addingTimeInterval(-900))
+        let mondayRun = ownWorkout(at: monday.addingTimeInterval(300))
+        store.addWorkout(sundayRun)
+        store.addWorkout(mondayRun)
+
+        let earlier = model.overlapWarning(start: monday, minutes: 10, excluding: mondayRun.id)
+        #expect(earlier?.contains("15.11. 23:45") == true)
+        let later = model.overlapWarning(start: sundayRun.start, minutes: 30, excluding: sundayRun.id)
+        #expect(later?.contains("16.11. 00:05") == true)
+        #expect(model.overlapWarning(start: sundayRun.start, minutes: 20, excluding: sundayRun.id) == nil)
+    }
+
+    @Test func overlapWarning_includesLongRestoredWorkoutsUntilTheirEnd() {
+        let model = make()
+        let longRun = ownWorkout(at: now.addingTimeInterval(-11 * 3600), minutes: 660)
+        store.addWorkout(longRun)
+        #expect(model.overlapWarning(start: now.addingTimeInterval(-60), minutes: 15) != nil)
+        #expect(model.overlapWarning(start: now, minutes: 15) == nil)
+    }
+
+    @Test func overlapWarning_keepsHealthWarningWhenOwnEntryAlsoOverlaps() async throws {
+        let health = FakeHealthStore()
+        let run = ownWorkout(at: now.addingTimeInterval(-3600))
+        store.addWorkout(run)
+        health.foreign = [ForeignWorkout(id: UUID(), activityName: "Yoga", activity: .yoga, start: run.start,
+                                         end: run.end, kilocalories: nil, sourceName: "Apple Watch")]
+        let model = make(health)
+        await model.reload()
+        let both = try #require(model.overlapWarning(start: run.start, minutes: 15))
+        #expect(both.contains("deinem Eintrag „Laufen“"))
+        #expect(both.contains("„Yoga“ (11:40, Apple Watch)"))
+        let editing = try #require(model.overlapWarning(start: run.start, minutes: 15, excluding: run.id))
+        #expect(!editing.contains("Laufen"))
+        #expect(editing.contains("Apple Watch"))
+    }
+
     @Test func workoutDefaults_fromLatest() async {
         let model = make()
         #expect(model.workoutDefaults.activity == .strength)

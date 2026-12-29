@@ -57,6 +57,8 @@ JiraRemoteUITests 565
 GoalPlanningUITests 95
 HabitUITests 65
 KeyboardDismissalUITests 75
+# Initial estimate for two find flows based on the editor and lock tests.
+NoteEditorFindUITests 140
 NoteEditorUITests 395
 NoteInsertUITests 795
 NoteLockDeniedUITests 200
@@ -80,6 +82,8 @@ SettingsNavigationUITests 150
 ShoppingTranslateUITests 165
 ShoppingUITests 295
 TaskFlowUITests 345
+# Initial estimate for two remote task title copy and paste flows.
+TaskTitleCopyUITests 100
 TaskLoadUITests 375
 # Three consent, withdrawal and setup tests measured in run 52144652306.
 TelemetryUITests 250
@@ -123,6 +127,8 @@ FinanceCalculatorUITests 485
 FinanceCalculatorLargeTextUITests 120
 FinanceForecastUITests 400
 FinanceForecastLargeTextUITests 250
+# Initial estimate for opening, canceling, and saving one-off item templates.
+FinancePlannedTemplateUITests 130
 FinanceTasksUITests 295
 
 # Includes the tone picker, the schedule confirmation and the stop-intent handoff.

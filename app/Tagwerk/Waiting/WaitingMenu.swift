@@ -181,5 +181,10 @@ struct WaitingMoveButtons: View {
         Button("In 3 Tagen") { Task { await waiting.moveFollowUp(item, inDays: 3) } }
         Button("In 1 Woche") { Task { await waiting.moveFollowUp(item, inDays: 7) } }
         Button("Datum wählen …") { waiting.askMoveDate(item) }
+        if let mark = waiting.store.mark(for: item.id), mark.followUp != nil || (mark.leadDays ?? 0) > 0 {
+            Button("Nachfassdatum entfernen", role: .destructive) {
+                Task { await waiting.moveFollowUp(item, to: nil) }
+            }
+        }
     }
 }

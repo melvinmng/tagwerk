@@ -53,6 +53,7 @@ struct FriendDetailData: Equatable {
     var birthday: FriendBirthday?
     /// "Später (1 Woche)" has an effect (see `FriendRowData.canSnooze`).
     var canSnooze = false
+    var isSnoozed = false
     var isPaused = false
     /// An open task "Bei … melden" of this person exists.
     var hasOpenTask = false
@@ -262,7 +263,7 @@ final class FriendsModel {
             customDays: friend.customIntervalDays, note: friend.note,
             birthdayLine: friend.birthday.map { FriendText.birthdayLine($0, locale: locale) },
             isFromContacts: friend.contactIdentifier != nil, birthday: friend.birthday, canSnooze: Self.canSnooze(status),
-            isPaused: friend.isPaused, hasOpenTask: friendsWithOpenTask().contains(id))
+            isSnoozed: status.isSnoozed, isPaused: friend.isPaused, hasOpenTask: friendsWithOpenTask().contains(id))
     }
 
     /// The entries of the history, newest first.
@@ -374,6 +375,11 @@ final class FriendsModel {
     /// "Später": the person stays out of "Jetzt melden" for a week; the next red person moves up. Logging a contact ends it.
     func postpone(_ id: UUID) {
         store.snooze(id, until: store.today.adding(days: FriendLamp.snoozeDays, calendar: store.calendar))
+    }
+
+    func cancelPostponement(_ id: UUID) {
+        guard overview.entries[id]?.status.isSnoozed == true else { return }
+        store.clearSnooze(id)
     }
 
     func setPaused(_ id: UUID, _ paused: Bool) {

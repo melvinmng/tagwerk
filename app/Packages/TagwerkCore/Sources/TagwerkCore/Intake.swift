@@ -351,9 +351,10 @@ public enum IntakeRules {
         workouts.filter { $0.start >= interval.start && $0.start < interval.end }.reduce(0) { $0 + $1.minutes }
     }
 
-    /// The first Health workout that overlaps `interval`; touching end and start do not overlap.
-    public static func overlappingWorkout(_ interval: DateInterval, in workouts: [WorkoutValue]) -> WorkoutValue? {
-        workouts.first { $0.start < interval.end && interval.start < $0.end }
+    /// The first overlapping workout other than the one being edited. Touching endpoints do not overlap.
+    public static func overlappingWorkout(_ interval: DateInterval, in workouts: [WorkoutValue],
+                                          excluding editedID: String? = nil) -> WorkoutValue? {
+        workouts.first { $0.id != editedID && $0.start < interval.end && interval.start < $0.end }
     }
 
     /// Lower-cased title without surrounding white space; groups repeated meals.

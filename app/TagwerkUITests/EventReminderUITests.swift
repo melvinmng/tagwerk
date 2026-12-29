@@ -8,7 +8,10 @@ final class EventReminderUITests: UITestCase {
         let largeText = name.contains("LargestText") ? ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] : []
         // The demo calendar of the appointment "Sprechstunde" is writable; this argument makes the app treat it as read-only.
         let readOnly = name.contains("ReadOnly") ? ["-TagwerkUITestReadOnlyCalendar", "Demo Termine"] : []
-        return AuditAllowlist.fixedClockArguments + largeText + readOnly
+        let clock = name.contains("PreviewNamesTheStoredDistance")
+            ? ["-TagwerkUITestNow", "2027-01-01T09:30"]
+            : AuditAllowlist.fixedClockArguments
+        return clock + largeText + readOnly
     }
 
     /// The row of the detail sheet: the label is "Erinnerungen", the value the short form of the alarms.
@@ -98,17 +101,26 @@ final class EventReminderUITests: UITestCase {
         eventually("The row does not show the own distance") { self.rowValue == "1 Stunde vorher" }
     }
 
-    /// A reminder at a time of day is stored as a distance to the start (KE6b): "1 Tag vorher um 18:00" for the appointment at 15:00
-    /// is 21 hours, and the preview says so in text.
+    /// The two modes show the actual date and time. The previous evening is 21 hours before this appointment and already past.
     func testPreviewNamesTheStoredDistanceForATimeOfDay() {
         openSprechstunde()
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
         openOwnReminder()
         XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout))
+        let preview = app.staticTexts[AccessibilityID.EventReminders.fireDatePreview]
+        let pastWarning = app.staticTexts["Der Hinweis liegt in der Vergangenheit."]
+        eventually("The one-hour offset should show 1 January at 14:00") {
+            preview.exists && preview.label.contains("1. Jan. 2027") && preview.label.contains("14:00")
+        }
+        XCTAssertFalse(pastWarning.exists, "The same-day time is still in the future")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Der Kalender speichert")).firstMatch.exists,
                        "A distance before has no note")
         selectSegment("Zu einer Uhrzeit")
+        eventually("The time-of-day offset should show 31 December at 18:00") {
+            preview.exists && preview.label.contains("31. Dez. 2026") && preview.label.contains("18:00")
+        }
+        XCTAssertTrue(pastWarning.waitForExistence(timeout: Self.timeout), "The previous evening should be marked as past")
         let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Der Kalender speichert das als „21 Stunden vorher“")).firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "The preview does not name the stored distance")
         XCTAssertTrue(app.buttons["Hinzufügen"].firstMatch.isEnabled)

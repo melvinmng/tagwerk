@@ -1,6 +1,6 @@
 # Prüfkatalog für Remote
 
-Zum [Funktionsvergleich](2026-12-26-remote-jira.md) gehören die folgenden automatisierten Fälle. Ausgangspunkt für GitHub ist der Stand `9af7810570ae37c055b7ce66aedd5e13379569ce`. Der Vergleich umfasst die 19 Swift-Dateien in `GitHubKit/Sources` und die aufrufenden Funktionen der App. Die 160 Deklarationen umfassen private Hilfsfunktionen, Protokolle und Überladungen. Mehrere Deklarationen können dieselbe sichtbare Funktion betreffen.
+Zum [Funktionsvergleich](2026-12-26-remote-jira.md) gehören die folgenden automatisierten Fälle. Ausgangspunkt für GitHub ist der Stand `9af7810570ae37c055b7ce66aedd5e13379569ce`. Der Vergleich umfasst die 19 Swift-Dateien in `GitHubKit/Sources` und die aufrufenden Funktionen der App. Die 161 Deklarationen umfassen private Hilfsfunktionen, Protokolle und Überladungen. Mehrere Deklarationen können dieselbe sichtbare Funktion betreffen.
 
 ## So lässt sich das Ergebnis nachprüfen
 
@@ -63,6 +63,7 @@ Jede Zeile fasst einen Ablauf zusammen. Wo die Jira-Projekt-API keine Entsprechu
 | `PersonalIssuePlan` | `plans`, `set` | Persönliche Planung nach Konto und Issue getrennt speichern und laden. | `PersonalIssuePlanTests.metadataPersistsAcrossContextsAndDoesNotCrossAccounts` | `PersonalIssueTests.personalWindowIsLocalReversibleAndScopedToVerifiedIdentity` |
 | `GitHubTaskProvider` | `toggleLabel`, `readTarget` | Den Serverstand vor und nach einer Labeländerung lesen und unbestätigte Änderungen erkennen. | `PersonalIssueTests.ignoredLabelMutationReturnsActualMembershipAndNeverReportsSuccess` | `PersonalIssueTests.forbiddenLabelMutationDoesNotPublishOptimisticChangesOrRetry` |
 | `RepositoryLabel` | `repositoryLabels`, `repositoryLabels` | Den Labelkatalog bei Bedarf seitenweise abrufen und pro Konto und Repository trennen. | `RepositoryLabelTests.catalogPaginatesAndDecodesDescriptions` | `RepositoryLabelTests.labelCatalogsAreLazyAndNeverCrossRepositoriesOrAccounts` |
+| `RepositoryLabel` | `filtered` | Geladene Labels nach Name oder Beschreibung durchsuchen und bei leerer Suche die ursprüngliche Reihenfolge erhalten. | `RepositoryLabelTests.filtersLoadedLabels` | `RepositoryLabelTests.catalogPaginatesAndDecodesDescriptions` |
 | `RepositoryLabel` | `setIssueLabel` | Einzelne Labels am Issue ändern, auch beim Entfernen des letzten Labels. | `PersonalIssueTests.atomicChangesPreserveConcurrentLabelAndOnlyTargetTheOpenedIssue` | `PersonalIssueTests.lastLabelRemovalUsesNamedEndpointAndConfirmsEmptySelection` |
 | `RepositoryLabel` | `changeRepositoryLabel`, `changeRepositoryLabel` | Repositoryweite Änderungen von der Zuordnung am einzelnen Issue trennen. | `RepositoryLabelTests.issueCreationAndRepositoryManagementHaveDistinctRoutes` | `RepositoryLabelTests.editingALabelOnOneIssueDoesNotReplaceOtherLabelsOrDeleteTheRepositoryLabel` |
 | `RepositoryLabel` | `rgb`, `darkText`, `linear` | Repositoryfarben getrennt übernehmen, Farbwerte prüfen und eine kontrastreiche Textfarbe wählen. | `RepositoryLabelTests.readableForegroundAndInvalidInput` | `RepositoryLabelTests.labelCatalogsAreLazyAndNeverCrossRepositoriesOrAccounts` |

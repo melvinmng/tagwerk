@@ -4,14 +4,19 @@ import XCTest
 final class PersonalExperimentsUITests: UITestCase {
     override var extraLaunchArguments: [String] { ["-TagwerkUITestNow", "2027-01-11T09:30"] }
 
+    private var setupBar: XCUIElement { app.navigationBars["Experiment anlegen"] }
+
     private func openSetup() {
-        tab("Erfassen")
-        onScreen(label: "Wochenrückblick").tap()
-        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        let reviewBar = app.navigationBars["Wochenrückblick"]
+        if !reviewBar.exists {
+            tab("Erfassen")
+            onScreen(label: "Wochenrückblick").tap()
+            XCTAssertTrue(reviewBar.waitForExistence(timeout: Self.timeout))
+        }
         let create = app.buttons["experiment.create"].firstMatch
         dragUntilClearOfBars(create, towardsTopWhileAbsent: false, what: "Create experiment")
         create.tap()
-        XCTAssertTrue(app.navigationBars["Experiment anlegen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(setupBar.waitForExistence(timeout: Self.timeout))
     }
 
     private func tapRow(_ identifier: String) {
@@ -19,6 +24,18 @@ final class PersonalExperimentsUITests: UITestCase {
         scrollTo(row, maxSwipes: 15)
         waitUntilScreenIsStable()
         row.tap()
+    }
+
+    private func selectTemplate(_ kind: String) {
+        let item = app.buttons["experiment.template.\(kind)"].firstMatch
+        dragUntilClearOfBars(item, towardsTopWhileAbsent: true, what: "Experiment template \(kind)")
+        item.tap()
+        eventually("Template not selected: \(kind)") { item.isSelected }
+    }
+
+    private func swipeDownSetup() {
+        let start = setupBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 600)))
     }
 
     func testBufferFromSetupThroughPlanningEveningReviewAndDeletion() throws {
@@ -82,10 +99,7 @@ final class PersonalExperimentsUITests: UITestCase {
     func testTemplatesAreSelectableAndAnEmptyCustomQuestionCannotStart() {
         openSetup()
         for kind in ["studyTime", "focusLength", "custom"] {
-            let item = app.buttons["experiment.template.\(kind)"].firstMatch
-            scrollTo(item)
-            item.tap()
-            eventually("Template not selected: \(kind)") { item.isSelected }
+            selectTemplate(kind)
         }
         let start = app.buttons["experiment.start"].firstMatch
         scrollTo(start, maxSwipes: 15)
@@ -93,5 +107,66 @@ final class PersonalExperimentsUITests: UITestCase {
         tapButton("Abbrechen")
         waitUntilGone(app.navigationBars["Experiment anlegen"])
         XCTAssertTrue(app.buttons["experiment.create"].firstMatch.exists)
+    }
+
+    func testCancelProtectsEditsInAnInactiveTemplate() {
+        openSetup()
+        selectTemplate("custom")
+        let edits = [("experiment.question", "Testfrage"),
+                     ("experiment.variant.a", "Lesen"),
+                     ("experiment.variant.b", "Schreiben")]
+        for (identifier, value) in edits {
+            scrollTo(app.descendants(matching: .any)[identifier].firstMatch)
+            typeIn(identifier, text: value)
+        }
+
+        selectTemplate("buffer")
+        tapButton("Abbrechen")
+        tapButton("Weiterbearbeiten")
+        selectTemplate("custom")
+        for (identifier, value) in edits {
+            let field = app.descendants(matching: .any)[identifier].firstMatch
+            scrollTo(field)
+            XCTAssertEqual(field.value as? String, value)
+        }
+
+        tapButton("Abbrechen")
+        tapButton("Entwurf verwerfen")
+        waitUntilGone(setupBar)
+        openSetup()
+        selectTemplate("custom")
+        let question = app.descendants(matching: .any)["experiment.question"].firstMatch
+        scrollTo(question)
+        XCTAssertNotEqual(question.value as? String, "Testfrage")
+    }
+
+    func testSwipeProtectsAnEditedScheduleUntilDiscarded() {
+        openSetup()
+        let fourWeeks = app.buttons["4 Wochen"].firstMatch
+        scrollTo(fourWeeks)
+        selectSegment("4 Wochen")
+
+        swipeDownSetup()
+        tapButton("Weiterbearbeiten")
+        XCTAssertTrue(setupBar.exists)
+        scrollTo(fourWeeks)
+        XCTAssertTrue(fourWeeks.isSelected)
+
+        swipeDownSetup()
+        tapButton("Entwurf verwerfen")
+        waitUntilGone(setupBar)
+    }
+
+    func testSwipeClosesAfterRestoringTheScheduleAcrossTemplates() {
+        openSetup()
+        scrollTo(app.buttons["4 Wochen"].firstMatch)
+        selectSegment("4 Wochen")
+        selectTemplate("custom")
+        scrollTo(app.buttons["6 Wochen"].firstMatch)
+        XCTAssertTrue(app.buttons["4 Wochen"].firstMatch.isSelected)
+        selectSegment("6 Wochen")
+
+        swipeDownSetup()
+        waitUntilGone(setupBar)
     }
 }
