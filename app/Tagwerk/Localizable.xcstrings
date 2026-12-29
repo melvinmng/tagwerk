@@ -43816,6 +43816,16 @@
         }
       }
     },
+    "Tabellenänderungen verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes to the table?"
+          }
+        }
+      }
+    },
     "Tabletten": {
       "localizations": {
         "en": {

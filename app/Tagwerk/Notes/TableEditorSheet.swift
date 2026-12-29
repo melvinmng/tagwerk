@@ -18,12 +18,16 @@ struct WideTableHint: Identifiable {
 /// The state of the table editor: the table, the cell with the cursor and what can be done to it there.
 @MainActor @Observable
 final class TableEditorModel {
+    private let originalTable: MarkdownTable
     var table: MarkdownTable
+    var hasChanges: Bool { table != originalTable }
+
     /// The cell with the cursor; row 0 is the header, the body rows follow.
     var focus: (row: Int, column: Int)
     @ObservationIgnored private var dismissRemoval: (@MainActor () -> Void)?
 
     init(table: MarkdownTable) {
+        originalTable = table
         self.table = table
         focus = (0, 0)
     }
@@ -194,6 +198,7 @@ struct TableEditorSheet: View {
     let onDone: (MarkdownTable) -> Void
 
     @State private var model: TableEditorModel
+    @State private var confirmingDiscard = false
     @FocusState private var focusedCell: Cell?
     @ScaledMetric(relativeTo: .body) private var scaledColumnWidth: CGFloat = 96
 
@@ -231,10 +236,23 @@ struct TableEditorSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
+            .interactiveDismissDisabled(model.hasChanges)
+            .alert("Tabellenänderungen verwerfen?", isPresented: $confirmingDiscard) {
+                Button("Verwerfen", role: .destructive, action: onCancel)
+                Button("Weiter bearbeiten", role: .cancel) {}
+            }
             .navigationTitle("Tabelle")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) {
+                        if model.hasChanges {
+                            confirmingDiscard = true
+                        } else {
+                            onCancel()
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.done) { onDone(model.table) }.accessibilityIdentifier(AccessibilityID.NoteEditor.tableDone)
                 }
