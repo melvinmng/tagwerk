@@ -63,6 +63,50 @@ final class ShoppingUITests: UITestCase {
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
     }
 
+    func testItemEditorProtectsDraftFromSwipeAndAsksBeforeDiscarding() {
+        let row = openItemEditorForMilk()
+        let editor = app.navigationBars["Artikel"]
+        let nameField = app.textFields["Name"]
+        replaceText(of: nameField, with: "Hafermilch")
+
+        let dragStart = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let dragEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        dragStart.press(forDuration: 0.05, thenDragTo: dragEnd)
+        XCTAssertTrue(editor.exists)
+        tapButton("Abbrechen")
+        waitFor("Artikeländerungen verwerfen?")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(nameField.value as? String, "Hafermilch")
+
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
+        waitUntilGone(editor)
+        XCTAssertTrue(row.exists)
+    }
+
+    func testItemEditorClosesWithoutPromptAfterRevertingDraft() {
+        let row = openItemEditorForMilk()
+        let editor = app.navigationBars["Artikel"]
+        let nameField = app.textFields["Name"]
+        replaceText(of: nameField, with: "Hafermilch")
+        replaceText(of: nameField, with: "Milch")
+
+        tapButton("Abbrechen")
+        waitUntilGone(editor)
+        XCTAssertTrue(row.exists)
+    }
+
+    private func openItemEditorForMilk() -> XCUIElement {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        field.tap()
+        field.typeText("Milch\n")
+        let row = waitFor("Milch, nicht erledigt")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        XCTAssertTrue(app.navigationBars["Artikel"].waitForExistence(timeout: Self.timeout))
+        return row
+    }
+
     func testFullSwipeRemovesAndUndoRestoresTheShoppingItem() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]

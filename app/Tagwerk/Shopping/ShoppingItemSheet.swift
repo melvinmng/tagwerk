@@ -6,6 +6,7 @@ struct ShoppingItemSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @State private var editor: ShoppingItemEditor
+    @State private var showingDiscardAlert = false
 
     init(model: ShoppingModel, item: ShoppingItem) {
         _editor = State(initialValue: ShoppingItemEditor(model: model, item: item))
@@ -71,8 +72,14 @@ struct ShoppingItemSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    SheetToolbarButton(.cancel) { dismiss() }
-                        .disabled(!editor.canEdit)
+                    SheetToolbarButton(.cancel) {
+                        if editor.hasChanges {
+                            showingDiscardAlert = true
+                        } else {
+                            dismiss()
+                        }
+                    }
+                    .disabled(!editor.canEdit)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
@@ -84,7 +91,11 @@ struct ShoppingItemSheet: View {
                 }
             }
         }
-        .interactiveDismissDisabled(!editor.canEdit)
+        .interactiveDismissDisabled(!editor.canEdit || editor.hasChanges)
+        .alert("Artikeländerungen verwerfen?", isPresented: $showingDiscardAlert) {
+            Button("Verwerfen", role: .destructive) { dismiss() }
+            Button("Weiter bearbeiten", role: .cancel) {}
+        }
         .formSheetPresentation()
     }
 }

@@ -5474,5 +5474,6 @@
   "Nur Posten in der Prognose": "Only items counted in the forecast",
   "Keine Einmalposten in der Prognose.": "No one-off items are counted in the forecast.",
   "Verlauf durchsuchen": "Search history",
-  "Keine Kontakteinträge gefunden": "No matching contact entries"
+  "Keine Kontakteinträge gefunden": "No matching contact entries",
+  "Artikeländerungen verwerfen?": "Discard changes to this item?"
 }
