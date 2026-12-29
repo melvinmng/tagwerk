@@ -62,6 +62,18 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         try AuditAllowlist.audit(app, screen: screen, for: .all)
     }
 
+    func testCustomDefaultShowsARelativePreviewWithoutAnEvent() {
+        openReminderDefaults()
+        timeBlocksRow().tap()
+        let custom = app.buttons["Eigene …"].firstMatch
+        scrollTo(custom)
+        custom.tap()
+        XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["1 Stunde vorher"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts[AccessibilityID.EventReminders.fireDatePreview].exists)
+        XCTAssertFalse(app.staticTexts["Der Hinweis liegt in der Vergangenheit."].exists)
+    }
+
     func testTimeBlocksRowOpensTheSelectionDirectly() {
         openReminderDefaults()
         let row = timeBlocksRow()
@@ -78,18 +90,6 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Standard-Erinnerungen"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(timeBlocksRow().label.contains("Zum Beginn"), "The overview does not show the choice")
-    }
-
-    func testCustomDefaultShowsARelativePreviewWithoutAnEvent() {
-        openReminderDefaults()
-        timeBlocksRow().tap()
-        let custom = app.buttons["Eigene …"].firstMatch
-        scrollTo(custom)
-        custom.tap()
-        XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.staticTexts["1 Stunde vorher"].firstMatch.waitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(app.staticTexts[AccessibilityID.EventReminders.fireDatePreview].exists)
-        XCTAssertFalse(app.staticTexts["Der Hinweis liegt in der Vergangenheit."].exists)
     }
 
     /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen" › "Sichern", then "Planen" (see `PlanUITests`, from which this

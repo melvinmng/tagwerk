@@ -1,6 +1,6 @@
+import UIKit
 import SwiftUI
 import TagwerkCore
-import UIKit
 
 /// Actions of the long-press menu (mockup d-A); the AI entries come from the environment (plan 2b-2, Task 8c).
 struct TaskMenuActions {
@@ -52,14 +52,14 @@ struct TaskContextMenu: View {
         if Self.showsFocusStart(for: item) {
             Section { FocusStartButton(task: item) }
         }
-        // Bring the waiting actions into the first screen of the long menu at accessibility sizes.
-        if typeSize.isAccessibilitySize {
-            WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
-        }
         Section {
             Button("Titel kopieren", systemImage: "doc.on.doc") {
                 UIPasteboard.general.string = item.title
             }
+        }
+        // Bring the waiting actions into the first screen of the long menu at accessibility sizes.
+        if typeSize.isAccessibilitySize {
+            WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
         }
         // Mockup F1: the planned day lives in Tagwerk only; the due date changes the source.
         // A resting task is planned only after "Zurück in den Ablauf", so the section is missing while it rests.
