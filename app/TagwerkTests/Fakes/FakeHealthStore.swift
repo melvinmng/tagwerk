@@ -52,6 +52,8 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
     var failNutritionReads = false
     /// Runs inside a step read before it returns, e.g. to navigate while the query is still running.
     var onStepsRead: (@MainActor @Sendable (DateInterval) async -> Void)?
+    /// Runs after the status was captured, so another reload can finish before this answer arrives.
+    var onStepsAccessRead: (@MainActor @Sendable () async -> Void)?
 
     init(access: HealthAccess = .authorized, stepsAccess: StepsAccess = .asked) {
         _access = access
@@ -197,7 +199,11 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
         }
     }
 
-    func stepsAccess() async -> StepsAccess { currentStepsAccess }
+    func stepsAccess() async -> StepsAccess {
+        let result = currentStepsAccess
+        await onStepsAccessRead?()
+        return result
+    }
 
     var bodyProfileValue: HealthBodyProfile {
         get { lock.withLock { _bodyProfile } }
