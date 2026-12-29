@@ -621,6 +621,149 @@ struct CaptureModelTests {
         #expect(model.steps == 6412)
     }
 
+    @Test(arguments: [false, true])
+    func steps_olderSuccessOrFailureCannotUndoNewerCount(failOlderRead: Bool) async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        health.steps = [steps(100)]
+        await model.reload()
+        health.steps = [steps(200)]
+        let latest = steps(300)
+        let once = Once()
+        // The fake captures the old count before this hook, and checks for a read error afterwards.
+        health.onStepsRead = { _ in
+            guard once.fire() else { return }
+            health.steps = [latest]
+            await model.reload()
+            health.failStepReads = failOlderRead
+        }
+        defer { health.onStepsRead = nil }
+        await model.reload()
+        #expect(model.current.steps == 300)
+        #expect(model.todaySteps == 300)
+    }
+
+    @Test func steps_returningToPastDayKeepsNewCountsForBothDays() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        await model.addWater(500)
+        let today = model.today
+        let yesterday = today.adding(days: -1, calendar: calendar)
+        model.show(yesterday)
+        health.steps = [steps(100), steps(200, daysAgo: 1)]
+        let latest = [steps(6412), steps(8240, daysAgo: 1)]
+        let once = Once()
+        health.onStepsRead = { interval in
+            guard interval.start == latest[0].start, once.fire() else { return }
+            await model.go(to: today)
+            health.steps = latest
+            await model.go(to: yesterday)
+        }
+        defer { health.onStepsRead = nil }
+        await model.reload()
+        #expect(model.day == yesterday)
+        #expect(model.steps == 8240)
+        #expect(model.todaySteps == 6412)
+        #expect(model.page(for: today).steps == 6412)
+        #expect(model.planHeaderLine?.contains(IntakeFormat.steps(6412)) == true)
+    }
+
+    @Test func steps_swipingAwayAndBackInvalidatesReadBeforeNextReloadStarts() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        health.steps = [steps(300)]
+        await model.reload()
+        let today = model.today
+        let yesterday = today.adding(days: -1, calendar: calendar)
+        health.steps = []
+        health.onStepsRead = { _ in
+            model.show(yesterday)
+            model.show(today)
+        }
+        defer { health.onStepsRead = nil }
+        await model.reload()
+        #expect(model.steps == 300)
+        #expect(model.todaySteps == 300)
+    }
+
+    @Test func steps_newerEmptyReadStaysEmptyAfterLateSuccessAndFailedRetry() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        health.steps = [steps(100)]
+        await model.reload()
+        let once = Once()
+        health.onStepsRead = { _ in
+            guard once.fire() else { return }
+            health.steps = []
+            await model.reload()
+        }
+        defer { health.onStepsRead = nil }
+        await model.reload()
+        health.failStepReads = true
+        await model.reload()
+        #expect(model.steps == nil)
+        #expect(model.todaySteps == nil)
+    }
+
+    @Test func steps_failedNavigationNeverBorrowsAnotherDaysCount() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        health.steps = [steps(100), steps(200, daysAgo: 1)]
+        await model.reload()
+        health.failStepReads = true
+        await model.goBack()
+        #expect(model.steps == 200)
+        #expect(model.todaySteps == 100)
+        await model.goBack(days: 30)
+        #expect(model.steps == nil)
+        #expect(model.todaySteps == 100)
+    }
+
+    @Test func steps_beforeMidnightCannotOverwriteNewDay() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        let tomorrow = model.today.adding(days: 1, calendar: calendar)
+        let clock = self.clock
+        let next = steps(20, daysAgo: -1)
+        health.steps = [steps(9000)]
+        let once = Once()
+        health.onStepsRead = { _ in
+            guard once.fire() else { return }
+            clock.now = next.start.addingTimeInterval(60)
+            health.steps = [next]
+            await model.reload()
+        }
+        defer { health.onStepsRead = nil }
+        await model.reload()
+        #expect(model.day == tomorrow)
+        #expect(model.steps == 20)
+        #expect(model.todaySteps == 20)
+    }
+
+    @Test(arguments: [StepsAccess.notAsked, .unavailable])
+    func steps_lateAccessCannotRestoreCountsOrPreviews(status: StepsAccess) async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        health.steps = [steps(100), steps(200, daysAgo: 1)]
+        await model.reload()
+        let yesterday = model.day.adding(days: -1, calendar: calendar)
+        #expect(model.page(for: yesterday).steps == 200)
+        let reads = health.stepsReads.count
+        let once = Once()
+        health.onStepsAccessRead = {
+            guard once.fire() else { return }
+            health.currentStepsAccess = status
+            await model.reload()
+        }
+        defer { health.onStepsAccessRead = nil }
+        await model.reload()
+        #expect(health.stepsReads.count == reads)
+        #expect(model.stepsAccess == status)
+        #expect(model.todaySteps == nil)
+        #expect(model.steps == nil)
+        #expect(model.page(for: yesterday).steps == nil)
+    }
+
     final class Once: @unchecked Sendable {
         private var fired = false
         func fire() -> Bool {
