@@ -9,6 +9,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case proposalTask, proposalEvent, proposalHours, proposalLunch, proposalShopping, proposalGoals, proposalComment, proposalAssignment
     case planningHistory, gitHubLogin, restoreComparison, leftovers, waterEdit, bibleTime, ingredient
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence, taskConflict, orphanedMark
+    case linkDeadlineWithoutTargets
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule, wakeConfirmation
     case dueDate, planDate, bulkDate, monthTasks, morningRecord, morningGratitude
     case journalReview, bookReview, importSummary, shareText, shareFiles, shareFailure, pendingAttachments
@@ -82,7 +83,8 @@ struct UITestLayoutSheet: View {
     }
 
     private var event: CalendarEvent {
-        let start = planning.today.startDate(in: planning.calendar).addingTimeInterval(10 * 3600)
+        let day = page == .linkDeadlineWithoutTargets ? planning.today.adding(days: 121, calendar: planning.calendar) : planning.today
+        let start = day.startDate(in: planning.calendar).addingTimeInterval(10 * 3600)
         return CalendarEvent(id: "report-review", externalID: nil, calendarID: "demo", title: "Review project milestones",
                              start: start, end: start.addingTimeInterval(3600), isAllDay: false, url: nil, isBusy: true, version: "1")
     }
@@ -184,7 +186,7 @@ struct UITestLayoutSheet: View {
             PreparationSheet(deadline: deadline, model: planning)
         case .linkEvent:
             NavigationStack { EventLinkPicker(deadline: deadline, model: planning) }
-        case .linkDeadline:
+        case .linkDeadline, .linkDeadlineWithoutTargets:
             DeadlinePickerSheet(event: event, model: planning)
         case .linkTask:
             NavigationStack { TaskLinkPicker(model: planning, eventID: event.id) {} }

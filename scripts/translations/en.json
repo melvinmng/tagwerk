@@ -429,6 +429,8 @@
   "Dauer: %@": "Duration: %@",
   "Dauer: %lld min": "Duration: %lld min",
   "Deadline, %@": "Deadline, %@",
+  "Deadline suchen": "Search deadlines",
+  "Keine Deadline nach diesem Termin": "No deadline after this event",
   "Deadline-Kalender": "Deadline calendar",
   "Deadline-Termine": "Deadline events",
   "Deadlines": "Deadlines",

@@ -13706,6 +13706,16 @@
         }
       }
     },
+    "Deadline suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search deadlines"
+          }
+        }
+      }
+    },
     "Deadline wählen": {
       "localizations": {
         "en": {
