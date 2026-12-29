@@ -28776,6 +28776,16 @@
         }
       }
     },
+    "Keine passenden Regeln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching rules"
+          }
+        }
+      }
+    },
     "Keine passenden Termine": {
       "localizations": {
         "en": {
@@ -43229,6 +43239,16 @@
         }
       }
     },
+    "Titel oder Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title or calendar"
+          }
+        }
+      }
+    },
     "Titel → %@": {
       "localizations": {
         "en": {
@@ -52836,6 +52856,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oldest first"
+          }
+        }
+      }
+    },
+    "Ändere den Suchbegriff oder leere das Suchfeld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a different search term or clear the search field."
           }
         }
       }

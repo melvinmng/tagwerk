@@ -6,12 +6,17 @@ struct MergeRulesView: View {
     @Environment(AppEnvironment.self) private var environment
     let model: PlanningModel
     @State private var rules: [(key: String, title: String, calendar: String, merges: Bool)] = []
+    @State private var searchText = ""
 
     var body: some View {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let visibleRules = query.isEmpty ? rules : rules.filter { rule in
+            rule.title.localizedStandardContains(query) || rule.calendar.localizedStandardContains(query)
+        }
         List {
-            if !rules.isEmpty {
+            if !visibleRules.isEmpty {
                 Section {
-                    ForEach(rules, id: \.key) { rule in
+                    ForEach(visibleRules, id: \.key) { rule in
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             Image(systemName: rule.merges ? "square.stack.3d.up" : "rectangle.split.2x1")
                                 .foregroundStyle(Color.accentColor)
@@ -36,7 +41,16 @@ struct MergeRulesView: View {
             }
         }
         .overlay {
-            if rules.isEmpty {
+            if visibleRules.isEmpty && !query.isEmpty {
+                ContentUnavailableView {
+                    Label("Keine passenden Regeln", systemImage: "magnifyingglass")
+                        .foregroundStyle(.primary)
+                } description: {
+                    WrappingTextLabel(text: String(localized: "Ändere den Suchbegriff oder leere das Suchfeld."),
+                                      color: UIColor(Color.secondaryText), alignment: .center)
+                        .frame(maxWidth: 420)
+                }
+            } else if rules.isEmpty {
                 ContentUnavailableView {
                     Label("Keine Regeln", systemImage: "square.stack.3d.up")
                         .foregroundStyle(.primary)
@@ -47,6 +61,8 @@ struct MergeRulesView: View {
                 }
             }
         }
+        .adaptiveListSearch(text: $searchText, prompt: Text("Titel oder Kalender"))
+        .autocorrectionDisabled()
         .undoCapsuleHost(.sheet)
         .navigationTitle("Zusammenfassen-Regeln")
         .navigationBarTitleDisplayMode(.inline)
