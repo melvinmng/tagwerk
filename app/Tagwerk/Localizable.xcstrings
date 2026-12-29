@@ -26427,6 +26427,16 @@
         }
       }
     },
+    "In Notiz suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find in Note"
+          }
+        }
+      }
+    },
     "In Planen anzeigen": {
       "localizations": {
         "en": {

@@ -9,6 +9,7 @@ extension NoteEditorView {
             if mode == .view, Self.usesTapToEdit {
                 Button { beginEditing(atLine: nil) } label: { Label("Bearbeiten", systemImage: "pencil") }
             }
+            Button { findInNote() } label: { Label("In Notiz suchen", systemImage: "magnifyingglass") }
             if let note {
                 Button {
                     store.setPinned(noteID, !note.isPinned)
