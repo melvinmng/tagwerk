@@ -1,6 +1,30 @@
 import XCTest
 
 final class NotesUITests: UITestCase {
+    override var extraLaunchArguments: [String] {
+        name.contains("RecordingBar") ? ["-TagwerkDemoVoice"] : []
+    }
+
+    func testRecordingBarShowsSendForNotes() {
+        openNotes()
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Brain Dump")).firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
+        folder.tap()
+        let microphone = app.buttons["Sprechen"].firstMatch
+        XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
+        microphone.tap()
+        let next = app.buttons["Weiter"].firstMatch
+        if next.waitForExistence(timeout: 2) { next.tap() }
+        let discard = app.buttons["Aufnahme verwerfen"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Aufnahme beenden"].exists)
+        let send = app.buttons["Senden"].firstMatch
+        XCTAssertTrue(send.exists)
+        XCTAssertTrue(send.isEnabled)
+        discard.tap()
+        XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
+    }
+
     func testCreateAndFindNote() {
         openNotes()
         let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Brain Dump")).firstMatch

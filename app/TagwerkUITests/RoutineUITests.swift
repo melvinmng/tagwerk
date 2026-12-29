@@ -7,7 +7,28 @@ final class RoutineUITests: UITestCase {
         // The planner and demo entries use the calendar date. A weekday override only affects which cards are offered.
         if name.contains("WeeklyPlanningOnSunday") { return ["-TagwerkUITestNow", "2026-12-27T09:30"] }
         if name.contains("WeeklyPlanningHasOneForwardAction") { return ["-TagwerkUITestNow", "2026-12-24T09:30"] }
-        return Self.morningClockArguments
+        return Self.morningClockArguments + (name.contains("RecordingBar") ? ["-TagwerkDemoVoice"] : [])
+    }
+
+    func testRecordingBarHidesSendForBrainDump() {
+        tab("Erfassen")
+        captureButton("Tagesstart").tap()
+        let field = app.textFields["Brain Dump"]
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        scrollTo(field)
+        let microphones = app.buttons.matching(identifier: "Sprechen").allElementsBoundByIndex.filter { $0.isHittable }
+        guard let microphone = microphones.min(by: { abs($0.frame.midY - field.frame.midY) < abs($1.frame.midY - field.frame.midY) }) else {
+            return XCTFail("The brain dump microphone is missing")
+        }
+        microphone.tap()
+        let next = app.buttons["Weiter"].firstMatch
+        if next.waitForExistence(timeout: 2) { next.tap() }
+        let done = app.buttons["Aufnahme beenden"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Aufnahme verwerfen"].exists)
+        XCTAssertFalse(app.buttons["Senden"].exists)
+        done.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
     }
 
     // The deep links `tagwerk://routine/start` and `tagwerk://routine/evening` are covered by the AppRoute unit tests;
