@@ -1,30 +1,6 @@
 import XCTest
 
 final class NotesUITests: UITestCase {
-    override var extraLaunchArguments: [String] {
-        name.contains("RecordingBar") ? ["-TagwerkDemoVoice"] : []
-    }
-
-    func testRecordingBarShowsSendForNotes() {
-        openNotes()
-        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Brain Dump")).firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
-        folder.tap()
-        let microphone = app.buttons["Sprechen"].firstMatch
-        XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
-        microphone.tap()
-        let next = app.buttons["Weiter"].firstMatch
-        if next.waitForExistence(timeout: 2) { next.tap() }
-        let discard = app.buttons["Aufnahme verwerfen"].firstMatch
-        XCTAssertTrue(discard.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Aufnahme beenden"].exists)
-        let send = app.buttons["Senden"].firstMatch
-        XCTAssertTrue(send.exists)
-        XCTAssertTrue(send.isEnabled)
-        discard.tap()
-        XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
-    }
-
     func testCreateAndFindNote() {
         openNotes()
         let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Brain Dump")).firstMatch
@@ -105,6 +81,30 @@ final class NotesUITests: UITestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ordner-Sprung Notiz")).firstMatch
             .waitForExistence(timeout: Self.timeout), "The folder list with the note did not open")
         XCTAssertFalse(app.textFields["Suchen"].exists, "The search sheet is still open")
+    }
+
+    override var extraLaunchArguments: [String] {
+        name.contains("RecordingBar") ? ["-TagwerkDemoVoice"] : []
+    }
+
+    func testRecordingBarShowsSendForNotes() {
+        openNotes()
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Brain Dump")).firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
+        folder.tap()
+        let microphone = app.buttons["Sprechen"].firstMatch
+        XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
+        microphone.tap()
+        let next = app.buttons["Weiter"].firstMatch
+        if next.waitForExistence(timeout: 2) { next.tap() }
+        let discard = app.buttons["Aufnahme verwerfen"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Aufnahme beenden"].exists)
+        let send = app.buttons["Senden"].firstMatch
+        XCTAssertTrue(send.exists)
+        XCTAssertTrue(send.isEnabled)
+        discard.tap()
+        XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
     }
 
     /// The assistant button of the notes: without the consent it shows the sheet first, "Einverstanden" opens the chat with its

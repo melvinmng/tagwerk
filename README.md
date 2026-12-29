@@ -181,13 +181,19 @@ Die Standardkonfiguration für Personal Teams bleibt ohne iCloud. Das TestFlight
 2. In der Entwicklungsumgebung die beiden Typen aus [Tagwerk.ckdb](app/CloudKit/Tagwerk.ckdb) zum bestehenden Schema hinzufügen. Ein vorhandenes Schema zuerst exportieren und alle anderen Typen und Felder beibehalten. Tagwerk verwendet die Record Types `TagwerkSnapshot` und `TagwerkFile` mit jeweils einem Feld `payload` vom Typ `Asset`. Alternativ beide durch den Erstabgleich mit einer Testnotiz samt Anhang anlegen. Tagwerk liest anhand der Record-ID in der privaten Datenbank. Es braucht keine öffentlichen Inhalte oder Suchindizes.
 3. Vor TestFlight die [Schemaänderungen in die Produktionsumgebung übernehmen](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema). Das Schema enthält keine Nutzerdaten. Mit einem Testaccount auf einem zweiten Gerät Einstellungen, Aufgabe, gesperrte Notiz mit Anhang und Löschungen prüfen. Den Abgleich nach einer Offline-Änderung und nach Neuinstallation wiederholen.
 
+## Schlafzeit und Tagesstart
+
+Eine laufende Schlafzeitmessung behält ihre Startzeit über einen Neustart der App hinweg. Ton und Mikrofon bleiben danach ausgeschaltet. Beim Beenden der Messung erscheint die Nacht im Verlauf.
+
+Der Tagesstart speichert die drei Dankbarkeitsfelder nach einer halben Sekunde Schreibpause. Beim Verlassen oder beim Wechsel in den Hintergrund speichert er offene Änderungen sofort. Erst „Abschließen“ markiert den Tagesstart als erledigt.
+
 ## Projektfortschritt und Board
+
+Unter **Offene Aufgaben** öffnet ein Tipp auf eine geladene Aufgabe direkt den Aufgabeneditor. Nach dem Schließen aktualisiert Tagwerk den Projektfortschritt. Ist ein Eintrag nur über seine externe URL verfügbar, führt die Zeile dorthin.
 
 Für Jira enthält die Übersicht standardmäßig Projekte mit eigenen offenen Vorgängen, bei eingeschränkter Auswahl die gewählten Projekte, Boards und Filter. Weitere sichtbare Ziele findest du über die Suche. Der Fortschritt umfasst auch fremde und erledigte Vorgänge, soweit Jira sie liefert. Pro Sicht werden bis zu 1.000 Vorgänge geladen. Eine unvollständige Ansicht ist gekennzeichnet. Die Spalten eines Jira-Boards verwenden die Statuszuordnung von Jira. Ohne lesbare Boardkonfiguration zeigt Tagwerk einzelne Status. Eine Karte lässt sich direkt verschieben, wenn genau ein zulässiger Übergang in die Zielspalte führt und keine Eingabe fehlt.
 
 **Aufgaben → Projektfortschritt** zeigt je GitHub-Projekt, Repository, Erinnerungsliste und für die lokalen Aufgaben eine Seite mit Verlauf, Zeit und Änderungen; die Zeile **Board** darauf öffnet das Board. Die Spalten sind die der ersten Board-Ansicht des GitHub-Projekts samt den Feldern ihrer Karten (die Frist zeigt jede Karte, auch wenn die Ansicht sie ausblendet; Datumsfelder wie **Start date** stehen mit der Frist vorne, vor den übrigen Feldern), ohne Board-Ansicht das Feld **Status**, sonst **Offen | Erledigt**. Eine Karte verschiebst du über das Menü **Verschieben nach**, per VoiceOver-Aktion oder durch Ziehen auf die Spaltenleiste; das schreibt das Spaltenfeld nach GitHub, auch bei fremden Issues. Verschieben nach **Done** schließt das Issue und Verschieben aus **Done** heraus öffnet es wieder; das gilt nur auf dem Board und weicht vom Abhaken in der Aufgabenliste ab, das **Done** in allen zugehörigen Projects setzt. Der geladene Stand liegt auf dem Gerät und gehört nicht zur Datensicherung.
-
-Unter **Offene Aufgaben** öffnet ein Tipp auf eine geladene Aufgabe direkt den Aufgabeneditor. Nach dem Schließen aktualisiert Tagwerk den Projektfortschritt. Ist ein Eintrag nur über seine externe URL verfügbar, führt die Zeile dorthin.
 
 ## Planen
 
