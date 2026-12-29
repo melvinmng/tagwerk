@@ -25742,6 +25742,16 @@
         }
       }
     },
+    "Gleiche Weckzeit · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same alarm time · %@"
+          }
+        }
+      }
+    },
     "Gleiches Fach und ähnliche Aufgaben. Beide Zeiten sind möglich.": {
       "localizations": {
         "en": {

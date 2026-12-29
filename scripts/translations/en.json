@@ -5465,5 +5465,6 @@
   },
   "%@ wieder aktivieren": "Restore %@",
   "Alle wieder aktivieren": "Restore all",
-  "Titel oder Kalendername": "Title or calendar name"
+  "Titel oder Kalendername": "Title or calendar name",
+  "Gleiche Weckzeit · %@": "Same alarm time · %@"
 }

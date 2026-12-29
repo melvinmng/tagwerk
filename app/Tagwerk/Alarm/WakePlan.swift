@@ -280,6 +280,28 @@ struct WakePlan: Identifiable, Codable, Equatable {
     }
 }
 
+struct WakeSchedulePreview {
+    let fire: Date
+    let matchingAlarms: [WakePlan]
+
+    init?(plan: WakePlan, on day: Date? = nil, after now: Date, among plans: [WakePlan],
+          calendar: Calendar = .current) {
+        guard plan.enabled else { return nil }
+        let next = if let day {
+            plan.occurrence(on: day, calendar: calendar)
+        } else {
+            plan.next(after: now, calendar: calendar)
+        }
+        guard let next, next > now else { return nil }
+        fire = next
+        matchingAlarms = plans.filter { other in
+            guard other.id != plan.id, let occurrence = other.occurrence(on: next, calendar: calendar),
+                  occurrence > now else { return false }
+            return calendar.isDate(occurrence, equalTo: next, toGranularity: .minute)
+        }
+    }
+}
+
 struct WakeListEntry: Identifiable {
     let plan: WakePlan
     let fire: Date?
