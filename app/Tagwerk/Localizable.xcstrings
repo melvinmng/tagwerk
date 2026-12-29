@@ -29643,16 +29643,6 @@
         }
       }
     },
-    "Keine Einträge in diesem Zeitraum.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No entries in this period."
-          }
-        }
-      }
-    },
     "Keine Erinnerungslisten": {
       "localizations": {
         "en": {
@@ -29720,6 +29710,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No calendar source available"
+          }
+        }
+      }
+    },
+    "Keine Kalorieneinträge in diesem Zeitraum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No calorie entries in this period."
           }
         }
       }
