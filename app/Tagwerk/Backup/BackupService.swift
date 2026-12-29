@@ -443,12 +443,40 @@ final class BackupService {
     func chooseFolder(_ url: URL) throws {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        var isDirectory: ObjCBool = false
+        guard url.isFileURL, FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw BackupError.folderUnavailable
+        }
         let data = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+        let previousBookmark = settings.backupFolderBookmark
+        let previousDate = settings.lastAutoBackupAt
+        let previousError = settings.lastBackupError
+        if previousDate != nil, !isCurrentFolder(url) { settings.lastAutoBackupAt = nil }
         settings.backupFolderBookmark = data
+        settings.lastBackupError = nil
+        do {
+            try context.save()
+        } catch {
+            // Restore only the backup settings. The context may also hold unrelated edits.
+            settings.backupFolderBookmark = previousBookmark
+            settings.lastAutoBackupAt = previousDate
+            settings.lastBackupError = previousError
+            throw error
+        }
         cachedFolderBookmark = data
         cachedFolderName = url.lastPathComponent
-        settings.lastBackupError = nil
-        try? context.save()
+    }
+
+    /// A renewed bookmark can have different bytes, and distinct folders can share a display name.
+    private func isCurrentFolder(_ url: URL) -> Bool {
+        var stale = false
+        guard let bookmark = settings.backupFolderBookmark,
+              let current = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else {
+            return false
+        }
+        let scoped = current.startAccessingSecurityScopedResource()
+        defer { if scoped { current.stopAccessingSecurityScopedResource() } }
+        return current.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path
     }
 
     var folderName: String? {
@@ -490,6 +518,7 @@ final class BackupService {
 
     func clearFolder() {
         settings.backupFolderBookmark = nil
+        settings.lastAutoBackupAt = nil
         cachedFolderBookmark = nil
         cachedFolderName = nil
         settings.lastBackupError = nil
