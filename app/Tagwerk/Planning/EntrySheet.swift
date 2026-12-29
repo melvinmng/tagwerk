@@ -46,7 +46,7 @@ struct EntrySheet: View {
 
     var body: some View {
         NavigationStack {
-            entryPresentations(Form {
+            eventPresentations(Form {
                 switch current {
                 case .lunch(let day, _): lunchContent(day: day, range: model.lunch(on: day))
                 case .event(let event, let taskID): eventContent(event, taskID: taskID)
@@ -231,13 +231,12 @@ struct EntrySheet: View {
         }
     }
 
-    /// Sheets and dialogs of the entry. They hang on the form, not on a section: inside a form a section passes
+    /// Sheets and dialogs of an event. They hang on the form, not on a section: inside a form a section passes
     /// its modifiers on to every row, so several rows presented the same sheet at once and SwiftUI closed the
     /// whole stack, including this sheet ("Auf anderen Tag …").
     @ViewBuilder
-    private func entryPresentations(_ content: some View) -> some View {
-        switch current {
-        case .event(let event, _):
+    private func eventPresentations(_ content: some View) -> some View {
+        if case .event(let event, _) = current {
             content
                 .sheet(isPresented: $editing) {
                     EventEditSheet(model: model, existing: event, day: PlanDay(date: event.start, calendar: model.calendar))
@@ -268,7 +267,7 @@ struct EntrySheet: View {
                     Button("Nur diesen Termin") { apply(change, to: event, series: false) }
                     Button("Diesen und alle folgenden") { apply(change, to: event, series: true) }
                 }
-        case .lunch(let day, _):
+        } else {
             content
                 .alert("Mittagspause als Standard übernehmen?", isPresented: hasLunchDefault,
                        presenting: pendingLunchDefault) { proposal in
@@ -279,7 +278,7 @@ struct EntrySheet: View {
                     let time = DayPanelText.lunchDefaultTime(proposal.range, calendar: model.calendar)
                     Text(verbatim: "\(date)\n\(time)")
                 }
-                .onChange(of: model.lunchDefaultProposal(on: day)) { _, current in
+                .onChange(of: pendingLunchDefault.flatMap { model.lunchDefaultProposal(on: $0.day) }) { _, current in
                     if pendingLunchDefault != current { pendingLunchDefault = nil }
                 }
                 .onChange(of: model.anchor) { _, _ in pendingLunchDefault = nil }
