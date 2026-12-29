@@ -60,7 +60,7 @@
   "Mit ChatGPT zu diesem Artikel schreiben": "Write to ChatGPT about this item",
   "Mit ChatGPT zu diesem Posten schreiben": "Write to ChatGPT about this item",
   "Mit ChatGPT zu dieser Zutat schreiben": "Write to ChatGPT about this ingredient",
-  "Neuen Namen eingeben": "Enter a new name",
+  "Neuen Namen für „%@“ eingeben": "Enter a new name for “%@”",
   "Neuer Name": "New name",
   "Nur Aufgaben": "Tasks only",
   "Offene Vorschläge": "Open suggestions",
@@ -2352,7 +2352,8 @@
   "%@ wird %@, %@": "%1$@ becomes %2$@, %3$@",
   "ausgewählt": "selected",
   "%@ · abgewählt, bleibt „%@“": "%1$@ · deselected, stays “%2$@”",
-  "„%@“ steht dann schon auf der Liste": "“%@” is on the list then",
+  "„%@“ ist bereits für einen anderen Artikel vorgeschlagen.": "“%@” is already suggested for another item.",
+  "„%@“ steht bereits auf der Einkaufsliste.": "“%@” is already on the shopping list.",
   "%lld Artikel übersetzt": {
     "one": "%lld item translated",
     "other": "%lld items translated"

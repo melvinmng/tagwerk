@@ -33166,12 +33166,12 @@
         }
       }
     },
-    "Neuen Namen eingeben": {
+    "Neuen Namen für „%@“ eingeben": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a new name"
+            "value": "Enter a new name for “%@”"
           }
         }
       }
@@ -53894,6 +53894,16 @@
         }
       }
     },
+    "„%@“ ist bereits für einen anderen Artikel vorgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is already suggested for another item."
+          }
+        }
+      }
+    },
     "„%@“ löschen?": {
       "localizations": {
         "en": {
@@ -53904,12 +53914,12 @@
         }
       }
     },
-    "„%@“ steht dann schon auf der Liste": {
+    "„%@“ steht bereits auf der Einkaufsliste.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%@” is on the list then"
+            "value": "“%@” is already on the shopping list."
           }
         }
       }

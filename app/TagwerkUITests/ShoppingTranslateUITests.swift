@@ -13,6 +13,26 @@ final class ShoppingTranslateUITests: UITestCase {
         waitFor("\(name), nicht erledigt")
     }
 
+    private func openTranslationPreview() {
+        tapButton("Mit ChatGPT übersetzen")
+        XCTAssertTrue(app.navigationBars["Mit ChatGPT übersetzen"].waitForExistence(timeout: Self.timeout), "The consent sheet did not open")
+        tapButton("Einverstanden und übersetzen")
+        XCTAssertTrue(app.navigationBars["Übersetzung"].waitForExistence(timeout: Self.timeout), "The preview did not open")
+    }
+
+    private func editName(for item: String, to name: String) {
+        tapButton("Neuen Namen für „\(item)“ eingeben")
+        let alert = app.alerts["Neuer Name"]
+        replaceText(of: alert.textFields.firstMatch, with: name)
+        alert.buttons["Übernehmen"].tap()
+        waitUntilGone(alert)
+    }
+
+    private func waitForConflict(_ reason: String) {
+        let explained = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", reason)).firstMatch
+        XCTAssertTrue(explained.waitForExistence(timeout: Self.timeout), "Missing conflict explanation: \(reason)")
+    }
+
     func testTranslateOffer_previewApplyUndo() throws {
         openShoppingList()
         addItem("Milch")
@@ -22,12 +42,8 @@ final class ShoppingTranslateUITests: UITestCase {
         tapButton("Sprache der Einkaufsliste Deutsch, auf Englisch wechseln")
         waitFor("Einkaufsliste jetzt auf Englisch")
         try Self.exportLayout(app, screen: "Einkaufsliste › Sprachwechsel")
-        tapButton("Mit ChatGPT übersetzen")
         // The consent of sorting did not cover translating yet: its sheet names translating.
-        XCTAssertTrue(app.navigationBars["Mit ChatGPT übersetzen"].waitForExistence(timeout: Self.timeout), "The consent sheet did not open")
-        tapButton("Einverstanden und übersetzen")
-
-        XCTAssertTrue(app.navigationBars["Übersetzung"].waitForExistence(timeout: Self.timeout), "The preview did not open")
+        openTranslationPreview()
         waitFor("Milch wird Milk, ausgewählt")
         try Self.exportLayout(app, screen: "Einkaufsliste › Übersetzung")
         tapButton("Übernehmen")
@@ -39,6 +55,37 @@ final class ShoppingTranslateUITests: UITestCase {
         waitFor("Brot, nicht erledigt")
         // The old language is the settled one again: the card is back.
         waitFor("Einkaufsliste jetzt auf Englisch")
+    }
+
+    func testManualRename_canResolveBothConflictsAndApplyOnlySelectedChanges() {
+        openShoppingList()
+        addItem("Milch")
+        addItem("Brot")
+        addItem("Eier")
+        addItem("Eggs")
+
+        tapButton("Sprache der Einkaufsliste Deutsch, auf Englisch wechseln")
+        openTranslationPreview()
+
+        waitForConflict("„Eggs“ steht bereits auf der Einkaufsliste.")
+        XCTAssertFalse(app.buttons["Neuen Namen für „Eier“ eingeben"].exists)
+
+        editName(for: "Milch", to: "Brot")
+        waitForConflict("„Brot“ steht bereits auf der Einkaufsliste.")
+        editName(for: "Milch", to: "Bread")
+        waitForConflict("„Bread“ ist bereits für einen anderen Artikel vorgeschlagen.")
+        tapButton("Brot wird Bread, ausgewählt")
+        let apply = app.buttons["Übernehmen"].firstMatch
+        XCTAssertTrue(apply.exists)
+        XCTAssertFalse(apply.isEnabled)
+
+        editName(for: "Milch", to: "Oat milk")
+        waitFor("Milch wird Oat milk, ausgewählt")
+        apply.tap()
+
+        waitFor("Oat milk, nicht erledigt")
+        waitFor("Brot, nicht erledigt")
+        waitFor("Eier, nicht erledigt")
     }
 
     /// The section headers of the built-in categories follow the language of the list, not the app language.
