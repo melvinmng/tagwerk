@@ -17,7 +17,7 @@ struct NewEventSheet: View {
 
     var body: some View {
         if let request {
-            SystemEventEditor(store: request.store, event: request.event) { action in
+            SystemEventEditor(store: request.store, event: request.event) { action, _ in
                 if let outcome = action.telemetryOutcome { creation?.finish(outcome) }
                 creation = nil
                 if action != .canceled { Task { await model.reload() } }
@@ -46,6 +46,7 @@ struct NewEventSheet: View {
 struct EventEditSheet: View {
     let model: PlanningModel
     let existing: CalendarEvent?
+    private var onSaved: ((CalendarEvent) -> Void)?
     private var applyToProbe: ((EventDraft) -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
@@ -68,9 +69,11 @@ struct EventEditSheet: View {
     @State private var initialReminders: [ReminderOffset]
 
     /// `existing == nil` creates a new event on `day` at the suggested start.
-    init(model: PlanningModel, existing: CalendarEvent?, day: PlanDay, gridRange: Range<Int>? = nil) {
+    init(model: PlanningModel, existing: CalendarEvent?, day: PlanDay, gridRange: Range<Int>? = nil,
+         onSaved: ((CalendarEvent) -> Void)? = nil) {
         self.model = model
         self.existing = existing
+        self.onSaved = onSaved
         if let existing {
             _draft = State(initialValue: EventDraft(existing))
             let list = ReminderListModel(list: model.alarms(ofEvent: existing.id), isAllDay: existing.isAllDay)
@@ -195,11 +198,17 @@ struct EventEditSheet: View {
                 Button("Diesen und alle folgenden") { save(span: .futureEvents) }
             }
             .sheet(item: $systemEditor) { request in
-                SystemEventEditor(store: request.store, event: request.event) { action in
+                SystemEventEditor(store: request.store, event: request.event) { action, event in
                     if let outcome = action.telemetryOutcome { editing?.finish(outcome) }
                     editing = nil
                     systemEditor = nil
-                    if action != .canceled { Task { await model.reload() } }
+                    if action != .canceled {
+                        let saved = action == .saved ? event.map(EventKitGateway.calendarEvent) : nil
+                        Task {
+                            await model.reload()
+                            if let saved { onSaved?(saved) }
+                        }
+                    }
                     dismiss()
                 }
                 .ignoresSafeArea()
@@ -324,7 +333,8 @@ struct EventEditSheet: View {
             defer { isSaving = false }
             do {
                 if let existing {
-                    _ = try await model.updateEventReportingErrors(existing, with: draft, span: span)
+                    let updated = try await model.updateEventReportingErrors(existing, with: draft, span: span)
+                    onSaved?(updated)
                 } else {
                     _ = try await model.createEventReportingErrors(draft)
                 }
@@ -367,7 +377,7 @@ extension EKEventEditViewAction {
 struct SystemEventEditor: UIViewControllerRepresentable {
     let store: EKEventStore
     let event: EKEvent
-    let onFinish: (EKEventEditViewAction) -> Void
+    let onFinish: (EKEventEditViewAction, EKEvent?) -> Void
 
     func makeUIViewController(context: Context) -> EKEventEditViewController {
         let controller = EKEventEditViewController()
@@ -382,14 +392,14 @@ struct SystemEventEditor: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
 
     final class Coordinator: NSObject, EKEventEditViewDelegate {
-        let onFinish: (EKEventEditViewAction) -> Void
+        let onFinish: (EKEventEditViewAction, EKEvent?) -> Void
 
-        init(onFinish: @escaping (EKEventEditViewAction) -> Void) {
+        init(onFinish: @escaping (EKEventEditViewAction, EKEvent?) -> Void) {
             self.onFinish = onFinish
         }
 
         func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
-            onFinish(action)
+            onFinish(action, controller.event)
         }
     }
 }

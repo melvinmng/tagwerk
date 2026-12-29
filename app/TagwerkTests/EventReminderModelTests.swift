@@ -56,6 +56,66 @@ struct EventReminderModelTests {
         #expect(writes.calls.isEmpty)
     }
 
+    @Test func refreshDetectsAlarmTimeAllDayVersionAndDeadlineChanges() {
+        let original = event()
+        let model = EventReminderModel(event: original, alarms: [])
+        #expect(!model.needsReload(from: .init(event: original, isDeadline: false)))
+
+        var alarmEdit = original
+        alarmEdit.alarms = [fifteen]
+        var timeEdit = original
+        timeEdit.start = original.start.addingTimeInterval(3600)
+        var allDayEdit = original
+        allDayEdit.isAllDay = true
+        var versionEdit = original
+        versionEdit.version = "2"
+        for edited in [alarmEdit, timeEdit, allDayEdit, versionEdit] {
+            #expect(model.needsReload(from: .init(event: edited, isDeadline: false)))
+        }
+        #expect(model.needsReload(from: .init(event: original, isDeadline: true)))
+    }
+
+    @Test func cleanRefreshUsesSavedAlarmsForTheSummaryAndPage() async throws {
+        let original = event()
+        let model = EventReminderModel(event: original, alarms: [])
+        var edited = original
+        edited.start = original.start.addingTimeInterval(3600)
+        edited.alarms = [fifteen]
+
+        let source = EventReminderModel.Source(event: edited, isDeadline: false)
+        #expect(model.needsReload(from: source))
+        let refreshed = EventReminderModel(event: source.event, alarms: edited.alarms)
+        #expect(!refreshed.needsReload(from: source))
+        #expect(refreshed.event.start == edited.start)
+        #expect(refreshed.calendarAlarms.offsets == [fifteen])
+        #expect(refreshed.rowSummary(calendar: calendar, locale: Locale(identifier: "de")) == "15 Minuten vorher")
+        #expect(refreshed.rowSummary(calendar: calendar, locale: Locale(identifier: "en")) == "15 minutes before")
+
+        let writes = Writes()
+        try await refreshed.commit(span: .thisEvent, write: writes.write)
+        #expect(writes.calls.isEmpty)
+    }
+
+    @Test func refreshWaitsForUnsavedAlarmAndNotificationEdits() {
+        let original = event()
+        let model = makeModel(original, overrides: overrides)
+        var edited = original
+        edited.version = "2"
+        let source = EventReminderModel.Source(event: edited, isDeadline: false)
+
+        model.calendarAlarms.toggle(fifteen)
+        #expect(!model.needsReload(from: source))
+        #expect(model.calendarAlarms.offsets == [fifteen])
+        model.discard()
+        #expect(model.needsReload(from: source))
+
+        model.notifications?.list.toggle(hour)
+        #expect(!model.needsReload(from: source))
+        #expect(model.notifications?.list.offsets == [hour])
+        model.discard()
+        #expect(model.needsReload(from: source))
+    }
+
     @Test func toggle_marksAChange() {
         let model = EventReminderModel(event: event(), alarms: [])
         model.calendarAlarms.toggle(fifteen)
