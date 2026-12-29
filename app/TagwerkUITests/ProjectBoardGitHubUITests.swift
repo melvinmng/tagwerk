@@ -9,7 +9,44 @@ import XCTest
 final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     override var extraLaunchArguments: [String] {
         let display = name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
-        return ["-TagwerkUITestGitHubTasks"] + display
+        let permissions = name.contains("NoAssignment") ? ["-TagwerkUITestGitHubNoAssignment"] : []
+        return ["-TagwerkUITestGitHubTasks"] + display + permissions
+    }
+
+    func testInboxLargeTextNoAssignmentKeepsLinkActions() throws {
+        try copyInboxLink(canAssign: false)
+    }
+
+    func testInboxLinkMenuKeepsAssignmentSeparate() throws {
+        try copyInboxLink(canAssign: true)
+        app.buttons["github.inbox.issue.t10"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["github.inbox.claim"].waitForExistence(timeout: Self.timeout))
+    }
+
+    private func copyInboxLink(canAssign: Bool) throws {
+        tab("Aufgaben")
+        let inbox = app.buttons["github.inbox"].firstMatch
+        scrollTo(inbox)
+        inbox.tap()
+        let menu = app.buttons["github.inbox.link.t10"].firstMatch
+        scrollTo(menu)
+        XCTAssertEqual(menu.label, "Issue-Link für Widget-Größen prüfen")
+        XCTAssertGreaterThanOrEqual(menu.frame.width, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(menu.frame.height, Self.minimumTapTarget)
+        let assign = app.buttons["github.inbox.issue.t10"].firstMatch
+        XCTAssertEqual(assign.exists, canAssign)
+        if canAssign {
+            XCTAssertLessThanOrEqual(assign.frame.maxX, menu.frame.minX)
+        } else {
+            try AuditAllowlist.audit(app, screen: "AX3/dark GitHub › Issue-Link", for: [.textClipped])
+        }
+        menu.tap()
+        XCTAssertTrue(onScreen(label: "Auf GitHub öffnen").isEnabled)
+        let copy = onScreen(label: "Link kopieren")
+        copy.tap()
+        waitUntilGone(copy)
+        eventually("Copying the link must leave the inbox accessible") { menu.isHittable }
+        XCTAssertFalse(app.navigationBars["Zuweisen"].exists)
     }
 
     func testInboxLargeTextKeepsFiltersAndPeopleSeparate() throws {
