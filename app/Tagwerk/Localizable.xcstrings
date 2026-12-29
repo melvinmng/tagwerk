@@ -13318,16 +13318,6 @@
         }
       }
     },
-    "Das Issue erscheint nur auf GitHub.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The issue appears on GitHub only."
-          }
-        }
-      }
-    },
     "Das Issue ist dann niemandem zugewiesen.": {
       "localizations": {
         "en": {
@@ -17622,6 +17612,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You don’t have permission for this action in Jira."
+          }
+        }
+      }
+    },
+    "Dir zugewiesene Issues ohne Projekt findest du nach dem Aktualisieren unter „GitHub · Ohne Projekt“. Dort kannst du sie in deine Aufgaben übernehmen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After refreshing, find issues assigned to you without a project under “GitHub · Without a project”. You can add them to your tasks there."
           }
         }
       }
@@ -36929,26 +36929,6 @@
     },
     "Ohne Project erscheint das Issue nicht in deinen Aufgaben.": {
       "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Without a project, the issue does not appear in your tasks."
-          }
-        }
-      }
-    },
-    "Ohne Projekt erscheint das Issue nicht in deinen Aufgaben, nur auf GitHub.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Without a project, the issue does not appear in your tasks, only on GitHub."
-          }
-        }
-      }
-    },
-    "Ohne Projekt erscheint das Issue nicht in deinen Aufgaben.": {
       "localizations": {
         "en": {
           "stringUnit": {

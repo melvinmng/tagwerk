@@ -2289,7 +2289,6 @@
   "In %lld Projekten erledigt": "Done in %lld projects",
   "In %lld Projekten erledigt: %@. Auf GitHub öffnen verfügbar.": "Done in %1$lld projects: %2$@. Open on GitHub available.",
   "In „%@“ erledigt": "Done in “%@”",
-  "Ohne Projekt erscheint das Issue nicht in deinen Aufgaben, nur auf GitHub.": "Without a project, the issue does not appear in your tasks, only on GitHub.",
   "Ziel wählen": "Choose target",
   "Ziel: %@": "Target: %@",
   "Öffnet die Auswahl": "Opens the selection",
@@ -3237,7 +3236,6 @@
   "Damit kannst du verpackte Lebensmittel in Open Food Facts nach Namen oder Strichcode suchen, nur auf dein Tippen. Dabei gehen das Suchwort oder der Strichcode, deine IP-Adresse und, wenn du eine einträgst, die Kontaktadresse an den Betreiber, nie Mengen, Mahlzeiten, Ziele oder Daten aus Health. Die Kontaktadresse ist freiwillig; ohne sie nennt Tagwerk den Link zu seinem Projekt. Die Datenbank steht unter der Open Database License (ODbL), ihre Inhalte unter der Database Contents License (DbCL). Die Daten stammen von Freiwilligen und können falsch sein. Produktbilder (CC BY-SA 3.0) lädt Tagwerk nicht. Ein übernommenes Produkt steht in „Meine Lebensmittel“ mit dem Hinweis auf die Quelle.": "This lets you search packaged foods by name or barcode in Open Food Facts, only when you tap. The search word or the barcode, your IP address and, if you enter one, the contact address go to the operator, never amounts, meals, goals or data from Health. The contact address is optional; without it Tagwerk names the link to its project. The database is licensed under the Open Database License (ODbL), its contents under the Database Contents License (DbCL). The data comes from volunteers and can be wrong. Tagwerk does not load product images (CC BY-SA 3.0). A product you take over appears in “My foods” with a note about its source.",
   "Alle Projekte (%@)": "All projects (%@)",
   "Alle Repositories (%@)": "All repositories (%@)",
-  "Das Issue erscheint nur auf GitHub.": "The issue appears on GitHub only.",
   "Mit dem Repository verknüpft": "Linked to the repository",
   "Projekt suchen": "Search project",
   "Projekte (%lld)": "Projects (%lld)",
@@ -5424,5 +5422,6 @@
   "Als Entwurf verwenden": "Use as draft",
   "Ersetzen": "Replace",
   "Der Bezug zu den offenen Vorschlägen wird entfernt.": "This removes the link to the pending suggestions.",
-  "Entwurf ersetzen?": "Replace draft?"
+  "Entwurf ersetzen?": "Replace draft?",
+  "Dir zugewiesene Issues ohne Projekt findest du nach dem Aktualisieren unter „GitHub · Ohne Projekt“. Dort kannst du sie in deine Aufgaben übernehmen.": "After refreshing, find issues assigned to you without a project under “GitHub · Without a project”. You can add them to your tasks there."
 }

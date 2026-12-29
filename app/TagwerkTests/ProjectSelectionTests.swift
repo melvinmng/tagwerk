@@ -67,9 +67,9 @@ struct ProjectSelectionTests {
         #expect(!ProjectSelection.lacksCommonStatus([["Todo", "Ready", "Done"], ["Backlog", "ready", "Done"]]))
     }
 
-    @Test func footer_withoutProject_saysTheIssueIsOnlyOnGitHub() {
+    @Test func footer_withoutProject_explainsAssignmentAndPersonalPlanning() {
         let footer = ProjectSelection.footer(repositoryChosen: true, hasProject: false, optionLists: [], assignment: "Das Issue wird dir zugewiesen.")
-        #expect(footer == "Ohne Projekt erscheint das Issue nicht in deinen Aufgaben, nur auf GitHub. Das Issue wird dir zugewiesen.")
+        #expect(footer == "Dir zugewiesene Issues ohne Projekt findest du nach dem Aktualisieren unter „GitHub · Ohne Projekt“. Dort kannst du sie in deine Aufgaben übernehmen. Das Issue wird dir zugewiesen.")
     }
 
     @Test func footer_noCommonStage_saysSoFirst() {

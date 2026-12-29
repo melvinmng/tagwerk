@@ -223,12 +223,12 @@ struct ProjectPickerSheet: View {
                         FormSelectionButton(isSelected: draft.isEmpty, action: { draft = [] }) {
                             VStack(alignment: .leading, spacing: 2) {
                                 WrappingTextLabel(text: String(localized: "Kein Projekt"))
-                                WrappingTextLabel(text: String(localized: "Das Issue erscheint nur auf GitHub."),
+                                WrappingTextLabel(text: ProjectSelection.noProjectHint,
                                                   style: .caption1, color: UIColor(Color.secondaryText))
                             }
                         }
                         .accessibilityLabel("Kein Projekt")
-                        .accessibilityValue("Das Issue erscheint nur auf GitHub.")
+                        .accessibilityValue(Text(verbatim: ProjectSelection.noProjectHint))
                     }
                 }
                 if !sections.linked.isEmpty {

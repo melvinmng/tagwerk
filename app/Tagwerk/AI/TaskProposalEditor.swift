@@ -299,7 +299,7 @@ private struct TaskProposalTargetSection: View {
                                  selection: Binding(get: { model.assignees }, set: { model.choose($0) }),
                                  isEnabled: model.repository != nil, showsDefaultMe: !model.assigneesChosen)
         } footer: {
-            Text("Ohne Projekt erscheint das Issue nicht in deinen Aufgaben.").foregroundStyle(.secondaryText)
+            Text(verbatim: ProjectSelection.noProjectHint).foregroundStyle(.secondaryText)
         }
     }
 }
