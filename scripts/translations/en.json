@@ -5278,5 +5278,9 @@
   "„%@“ steht bereits auf der Einkaufsliste.": "“%@” is already on the shopping list.",
   "%lld von %lld Zeichen": "%lld of %lld characters",
   "%lld von %lld Zeichen. Bitte kürze den Namen.": "%lld of %lld characters. Please shorten the name.",
-  "Entferne die Zeilenumbrüche im Namen.": "Remove line breaks from the name."
+  "Entferne die Zeilenumbrüche im Namen.": "Remove line breaks from the name.",
+  "Werte vom Etikett übernehmen?": "Use values from the label?",
+  "Werte ersetzen": "Replace values",
+  "Eingaben behalten": "Keep my entries",
+  "Seit Scanbeginn hast du Eingaben geändert. Beim Übernehmen werden die Bezugsmenge und alle Nährwerte ersetzt. Ein eingegebener Name bleibt erhalten.": "You made changes during the scan. Using the label will replace the reference amount and all nutrient values. Any name you entered will be kept."
 }

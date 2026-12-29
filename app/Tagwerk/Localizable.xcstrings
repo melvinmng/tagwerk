@@ -17994,6 +17994,16 @@
         }
       }
     },
+    "Eingaben behalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep my entries"
+          }
+        }
+      }
+    },
     "Eingaben prüfen": {
       "localizations": {
         "en": {
@@ -39227,6 +39237,16 @@
         }
       }
     },
+    "Seit Scanbeginn hast du Eingaben geändert. Beim Übernehmen werden die Bezugsmenge und alle Nährwerte ersetzt. Ein eingegebener Name bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You made changes during the scan. Using the label will replace the reference amount and all nutrient values. Any name you entered will be kept."
+          }
+        }
+      }
+    },
     "Seit Start": {
       "localizations": {
         "en": {
@@ -47004,6 +47024,16 @@
         }
       }
     },
+    "Werte ersetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace values"
+          }
+        }
+      }
+    },
     "Werte je Menge ×1. Eigene Werte gelten als genau und stehen ohne „~“.": {
       "extractionState": "stale",
       "localizations": {
@@ -47021,6 +47051,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Values per quantity ×1. Your own values count as exact and appear without “~”. An empty field is unknown, not 0."
+          }
+        }
+      }
+    },
+    "Werte vom Etikett übernehmen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use values from the label?"
           }
         }
       }
