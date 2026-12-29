@@ -929,6 +929,36 @@ struct PlanningModelTests {
         #expect(calendarStore.storedEvents.map(\.id) == [block.id])
     }
 
+    @Test(arguments: [
+        PlanDay(year: 2026, month: 3, day: 29),
+        PlanDay(year: 2026, month: 10, day: 25),
+        PlanDay(year: 2026, month: 11, day: 1),
+    ])
+    func duplicatePreviewMatchesSavedStartInBerlin(day: PlanDay) async throws {
+        planStore.setOverride(.hours(WorkHours(startMinutes: 540, endMinutes: 1080)), on: day)
+        addTask("Reading", estimate: 90)
+        await taskList.reload()
+        let task = try #require(taskList.items.first { $0.title == "Reading" })
+        let alarms: [ReminderOffset] = [.before(amount: 15, unit: .minutes)]
+        let block = try blocks.createBlock(for: task, start: day.date(wallMinutes: 14 * 60, calendar: calendar),
+                                           minutes: 60, alarms: alarms)
+        let midnight = day.startDate(in: calendar)
+        let planner = await model(now: midnight)
+        let original = try #require(calendarStore.event(id: block.id))
+        let target = try #require(planner.duplicateTarget(for: original))
+        #expect(target.count == 30)
+
+        await planner.duplicateBlock(original)
+        let copy = try #require(copies(of: original).first)
+        #expect(copy.start == day.date(wallMinutes: 15 * 60, calendar: calendar))
+        #expect(copy.end.timeIntervalSince(copy.start) == 30 * 60)
+        #expect(calendarStore.alarms(ofEvent: copy.id) == alarms)
+        for locale in [Locale(identifier: "de_DE"), Locale(identifier: "en_US")] {
+            let preview = EntrySheet.duplicateStartText(blockStart: original.start, target: target, calendar: calendar, locale: locale)
+            #expect(preview == DateText.time(copy.start, calendar: calendar, locale: locale))
+        }
+    }
+
     // MARK: Alarms of a duplicate (KE5b)
 
     /// A task with room for a copy and its first block, written with `alarms`.
