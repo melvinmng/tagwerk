@@ -62,11 +62,25 @@ public enum WeightFormat {
         return String(localized: "Dein Trend liegt bei \(current) kg Abnahme pro Woche. Tagwerk weist ab dem kleineren Wert von \(share) % des Körpergewichts und \(kilograms) kg pro Woche darauf hin. Das ist eine Regel der App, keine Leitlinie; sprich bei Fragen mit einer Ärztin oder einem Arzt.", bundle: .module)
     }
 
-    /// The target of the weekly review with the distance to it: "78,0 kg · noch 3,4 kg"; without a mean only the target.
+    /// The displayed distance and direction, or a neutral status when the displayed distance is zero.
+    /// `remaining` is the target minus the mean and is absent when either is unknown.
+    public static func targetStatus(remaining: Double?, locale: Locale = .current) -> String? {
+        guard let remaining else { return nil }
+        let displayedDistance = distance(remaining, locale: locale)
+        if displayedDistance == kilograms(0, locale: locale) {
+            return String(localized: "Auf Zielniveau", bundle: .module)
+        }
+        if remaining < 0 {
+            return String(localized: "\(displayedDistance) über dem Ziel", bundle: .module)
+        }
+        return String(localized: "\(displayedDistance) unter dem Ziel", bundle: .module)
+    }
+
+    /// The weekly target with its status when the mean is known.
     public static func targetLine(targetKg: Double, remaining: Double?, locale: Locale = .current) -> String {
         let target = kilograms(targetKg, locale: locale)
-        guard let remaining else { return target }
-        return target + " · " + String(localized: "noch \(distance(remaining, locale: locale))", bundle: .module)
+        guard let status = targetStatus(remaining: remaining, locale: locale) else { return target }
+        return target + " · " + status
     }
 
     /// The newest measurement of a week that has too few values for a mean: "Letzte Messung 82,4 kg (Do)".

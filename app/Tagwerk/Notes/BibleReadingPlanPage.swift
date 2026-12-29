@@ -31,6 +31,9 @@ struct BibleReadingPlanPage: View {
                 ContentUnavailableView {
                     Label("Kein Leseplan", systemImage: "list.bullet.rectangle")
                 } actions: {
+                    if let resumable = store.resumableReadingPlan {
+                        resumeButton(resumable, displayedPlanID: nil)
+                    }
                     Button("Leseplan anlegen") { isCreating = true }
                         .accessibilityIdentifier("readingPlan.create")
                 }
@@ -78,6 +81,9 @@ struct BibleReadingPlanPage: View {
             .onAppear {
                 // Without animation, so a UI test and "Bewegung reduzieren" see the list at rest.
                 if record.isActive, plan.doneCount < plan.sections.count { proxy.scrollTo(plan.doneCount, anchor: .center) }
+            }
+            .onChange(of: record.isActive) { _, isActive in
+                if isActive, let next = plan.next { proxy.scrollTo(next.index, anchor: .center) }
             }
         }
         .confirmationDialog(sectionDialogTitle(plan), isPresented: sectionDialogBinding, titleVisibility: .visible, presenting: tappedSection) { index in
@@ -156,16 +162,40 @@ struct BibleReadingPlanPage: View {
             .padding(.horizontal).padding(.vertical, 8).background(Color(.systemGroupedBackground))
         } else if !record.isActive {
             VStack {
-                Button { isCreating = true } label: {
-                    Text("Neuen Leseplan anlegen").frame(maxWidth: .infinity, minHeight: 44)
+                let create = Button { isCreating = true } label: {
+                    Text("Neuen Leseplan anlegen")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .primaryFormAction()
-                .tint(Color.primary)
-                .foregroundStyle(Color(.systemBackground))
                 .accessibilityIdentifier("readingPlan.create")
+                if let resumable = store.resumableReadingPlan {
+                    resumeButton(resumable, displayedPlanID: record.id)
+                    create.secondaryFormAction().tint(.primary)
+                } else {
+                    create.primaryFormAction().tint(.primary)
+                }
             }
             .padding(.horizontal).padding(.vertical, 8).background(Color(.systemGroupedBackground))
         }
+    }
+
+    private func resumeButton(_ record: BibleReadingPlanRecord, displayedPlanID: UUID?) -> some View {
+        let id = record.id
+        let title: String
+        if id != displayedPlanID, let plan = record.plan, let book = BibleBooks.book(key: record.book) {
+            let scope = BibleReadingPlanText.scopeTitle(book: book, plan: plan, locale: locale)
+            title = String(localized: "Leseplan fortsetzen · \(scope)")
+        } else {
+            title = String(localized: "Leseplan fortsetzen")
+        }
+        return Button { store.resumeReadingPlan(id: id, today: today) } label: {
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .primaryFormAction()
+        .tint(.primary)
+        .accessibilityIdentifier("readingPlan.resume")
     }
 
     private func sectionsList(_ record: BibleReadingPlanRecord, _ plan: BibleReadingPlan) -> some View {

@@ -7877,6 +7877,16 @@
         }
       }
     },
+    "Als Standard übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set as default"
+          }
+        }
+      }
+    },
     "Als Stundenraster zeigen": {
       "localizations": {
         "en": {
@@ -8131,6 +8141,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing is logged on this day."
+          }
+        }
+      }
+    },
+    "An diesem Tag keine Pause": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No break on this day"
           }
         }
       }
@@ -14889,6 +14909,16 @@
         }
       }
     },
+    "Der erste Stand ist optional. Schulden trägst du als negativen Betrag ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first balance is optional. Enter debts as a negative amount."
+          }
+        }
+      }
+    },
     "Der geteilte Inhalt bleibt im Eingang.": {
       "localizations": {
         "en": {
@@ -14915,6 +14945,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The chosen folder is no longer available. Choose it again."
+          }
+        }
+      }
+    },
+    "Der gewählte Plantag liegt nach der Fälligkeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected day is after the due date."
           }
         }
       }
@@ -21340,6 +21380,16 @@
         }
       }
     },
+    "Fokuszeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus time"
+          }
+        }
+      }
+    },
     "Fokuszeit vorbei": {
       "localizations": {
         "en": {
@@ -22761,6 +22811,16 @@
         }
       }
     },
+    "Für später sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save for later"
+          }
+        }
+      }
+    },
     "Ganze Mail anzeigen": {
       "localizations": {
         "en": {
@@ -23438,6 +23498,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Total"
+          }
+        }
+      }
+    },
+    "Gesamtdauer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total duration"
           }
         }
       }
@@ -30427,6 +30497,16 @@
         }
       }
     },
+    "Labels nach Name oder Beschreibung suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search labels by name or description"
+          }
+        }
+      }
+    },
     "Labels sind nur lesbar.": {
       "localizations": {
         "en": {
@@ -30737,6 +30817,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading plan starts on %@"
+          }
+        }
+      }
+    },
+    "Leseplan fortsetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume reading plan"
+          }
+        }
+      }
+    },
+    "Leseplan fortsetzen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume reading plan · %@"
           }
         }
       }
@@ -32811,6 +32911,16 @@
         }
       }
     },
+    "Mittagspause als Standard übernehmen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set this lunch break as the default?"
+          }
+        }
+      }
+    },
     "Mitte (≈ geschätzt)": {
       "localizations": {
         "en": {
@@ -34004,6 +34114,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New balance on %@ · %@"
+          }
+        }
+      }
+    },
+    "Neuer Standard von %@ bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New default from %@ to %@"
           }
         }
       }
@@ -36786,16 +36906,6 @@
         }
       }
     },
-    "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Optional. The balance is for today; enter debts as a negative amount."
-          }
-        }
-      }
-    },
     "Ordner": {
       "localizations": {
         "en": {
@@ -37191,6 +37301,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Break: %lld min"
+          }
+        }
+      }
+    },
+    "Pausen gesamt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total break time"
           }
         }
       }
@@ -39197,6 +39317,7 @@
       }
     },
     "Richte zuerst unter Einstellungen › Einkaufsliste eine Liste ein.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -40511,6 +40632,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Streak 1 week"
+          }
+        }
+      }
+    },
+    "Serienaufwand %@ · Zählt erst mit Zeitblock als belegt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring effort %@ · Counts as busy only when scheduled in a time block."
           }
         }
       }
@@ -45033,6 +45164,7 @@
       }
     },
     "Unter dem Ziel": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -50446,6 +50578,16 @@
         }
       }
     },
+    "Zum Hinzufügen von Artikeln richte unter Einstellungen › Einkaufsliste eine Liste ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To add items, set up a list under Settings › Shopping list."
+          }
+        }
+      }
+    },
     "Zum Issue hinzufügen": {
       "localizations": {
         "en": {
@@ -54659,6 +54801,7 @@
       }
     },
     "Über dem Ziel": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

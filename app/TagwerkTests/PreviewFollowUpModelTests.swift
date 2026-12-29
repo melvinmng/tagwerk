@@ -66,6 +66,17 @@ struct PreviewFollowUpModelTests {
         #expect(model.overwritten.isEmpty && model.reply.isEmpty && !model.canUndo)
     }
 
+    @Test func sectionWithoutCustomUndo_restoresTheRows() async throws {
+        let model = model()
+        let before = model.items
+        let section = PreviewFollowUpSection(model: model, availability: .available, place: .shopping,
+                                             quickReplies: [], placeholder: "", footer: "", focusLabel: { $0.value }, onSend: { _ in })
+        await send(model) { _ in answer([("a", "Dinkelmehl")]) }
+        let undo = try #require(section.undoAction)
+        undo()
+        #expect(model.items == before && model.reply.isEmpty && section.undoAction == nil)
+    }
+
     @Test func aChangeByHand_dropsTheUndoStepAndTheSentence() async {
         let model = model()
         await send(model) { _ in answer([("a", "Dinkelmehl"), ("b", "Zucker"), ("c", "Eier")]) }

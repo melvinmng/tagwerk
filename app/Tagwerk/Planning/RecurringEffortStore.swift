@@ -121,25 +121,24 @@ final class RecurringEffortStore {
 
     /// Effort on `day`: a day override wins, otherwise the latest value valid from a day ≤ `day`.
     func minutes(for task: TaskID, on day: PlanDay) -> Int? {
-        let key = RecurringEffortOverride.key(task.key, day)
-        var overrideDescriptor = FetchDescriptor<RecurringEffortOverride>(predicate: #Predicate { $0.key == key })
-        overrideDescriptor.fetchLimit = 1
-        if let override = try? context.fetch(overrideDescriptor).first { return override.minutes }
-        return values(task).filter { $0.from <= day }.max { $0.from < $1.from }?.minutes
+        if let override = try? dayOverride(for: task, on: day) { return override.minutes }
+        return (try? values(task))?.lazy.filter { $0.from <= day }.max { $0.from < $1.from }?.minutes
     }
 
-    /// New base value from `day` on; earlier days keep theirs. `nil` stores 0 (no effort from then on).
+    /// Replaces the base value and any override on the effective day. `nil` stores a base value of 0.
     func setForAll(_ minutes: Int?, task: TaskID, from day: PlanDay) {
-        for value in values(task) where value.from == day { context.delete(value) }
-        context.insert(RecurringEffortValue(reminderID: task.key, from: day, minutes: minutes ?? 0))
-        try? context.save()
+        do {
+            let existingValues = try values(task)
+            let override = try dayOverride(for: task, on: day)
+            for value in existingValues where value.from == day { context.delete(value) }
+            if let override { context.delete(override) }
+            context.insert(RecurringEffortValue(reminderID: task.key, from: day, minutes: minutes ?? 0))
+            try context.save()
+        } catch { return }
     }
 
     func setForDay(_ minutes: Int, task: TaskID, day: PlanDay) {
-        let key = RecurringEffortOverride.key(task.key, day)
-        var descriptor = FetchDescriptor<RecurringEffortOverride>(predicate: #Predicate { $0.key == key })
-        descriptor.fetchLimit = 1
-        if let existing = try? context.fetch(descriptor).first {
+        if let existing = try? dayOverride(for: task, on: day) {
             existing.minutes = minutes
         } else {
             context.insert(RecurringEffortOverride(reminderID: task.key, day: day, minutes: minutes))
@@ -177,9 +176,16 @@ final class RecurringEffortStore {
         }
     }
 
-    private func values(_ task: TaskID) -> [RecurringEffortValue] {
+    private func dayOverride(for task: TaskID, on day: PlanDay) throws -> RecurringEffortOverride? {
+        let key = RecurringEffortOverride.key(task.key, day)
+        var descriptor = FetchDescriptor<RecurringEffortOverride>(predicate: #Predicate { $0.key == key })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    private func values(_ task: TaskID) throws -> [RecurringEffortValue] {
         let key = task.key
-        return (try? context.fetch(FetchDescriptor<RecurringEffortValue>(predicate: #Predicate { $0.reminderID == key }))) ?? []
+        return try context.fetch(FetchDescriptor<RecurringEffortValue>(predicate: #Predicate { $0.reminderID == key }))
     }
 
     /// Rewrites entries keyed by a bare reminder ID (no source prefix) to the reminder's task key. Idempotent:

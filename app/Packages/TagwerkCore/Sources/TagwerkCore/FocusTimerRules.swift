@@ -102,6 +102,15 @@ public enum FocusTimerRules {
         var end: Double
     }
 
+    /// Minutes of focused work, breaks, and total time for an uninterrupted session.
+    public static func plannedMinutes(for settings: FocusTimerSettings) -> (focus: Int, breaks: Int, total: Int) {
+        let state = FocusTimerState(start: Date(timeIntervalSinceReferenceDate: 0), settings: settings)
+        let segments = timeline(for: state, pauses: [])
+        let totalSeconds = segments.last?.end ?? 0
+        let focusSeconds = focusedActive(in: segments, until: totalSeconds)
+        return (Int(focusSeconds / 60), Int((totalSeconds - focusSeconds) / 60), Int(totalSeconds / 60))
+    }
+
     /// The state of `state` at `date`.
     public static func snapshot(of state: FocusTimerState, at date: Date) -> FocusTimerSnapshot {
         let moment = state.endedAt.map { min($0, date) } ?? date

@@ -203,6 +203,84 @@ struct BibleReadingPlanStoreTests {
         #expect(store.sessions().count == 1 && store.bibleNote(bookKey: "45") != nil)
     }
 
+    @Test func resume_keepsExactProgressAndReschedulesOnlyTheUnreadSections() throws {
+        let record = try createRomansPlan()
+        let session = readSession(BiblePassage(start: ref(1, 1), end: ref(2, 14)))
+        let note = try #require(store.bibleNote(bookKey: romans.key))
+        let noteText = note.text
+        let noteUpdatedAt = note.updatedAt
+        let completedAt = session.completedAt
+        let sectionsData = record.sectionsData
+        store.closeReadingPlan(record)
+        let resumedDay = today.adding(days: 10, calendar: calendar)
+        #expect(store.resumableReadingPlan?.id == record.id)
+        #expect(store.readingPlanOffer(today: resumedDay, calendar: calendar) == nil)
+        var changes = 0
+        store.onBibleStudyChanged = { changes += 1 }
+
+        store.resumeReadingPlan(id: record.id, today: resumedDay)
+
+        let reloaded = NoteStore(context: ModelContext(container))
+        let offer = try #require(reloaded.readingPlanOffer(today: resumedDay, calendar: calendar))
+        #expect(reloaded.readingPlans().map(\.id) == [record.id])
+        #expect(record.closedAt == nil && record.startDayKey == today.dayKey)
+        #expect(record.sectionsData == sectionsData && record.unit == .chapters && record.amount == 1)
+        #expect(offer.status == .dueToday && offer.plan.anchorDay == resumedDay && offer.plan.anchorSection == 1)
+        #expect(offer.plan.dueDay(ofSection: 0, calendar: calendar) == nil)
+        #expect(offer.plan.dueDay(ofSection: 1, calendar: calendar) == resumedDay)
+        #expect(offer.plan.readThrough == ref(2, 14) && offer.plan.doneCount == 1)
+        #expect(offer.next.passage == BiblePassage(start: ref(2, 15), end: ref(2, 29)))
+        #expect(store.reminderPlanPassage()?.passage == offer.next.passage && changes == 1)
+        let savedNote = try #require(reloaded.bibleNote(bookKey: romans.key))
+        #expect(savedNote.id == note.id && savedNote.text == noteText && savedNote.updatedAt == noteUpdatedAt)
+        let savedSession = try #require(reloaded.sessions().first)
+        #expect(reloaded.sessions().count == 1 && savedSession.id == session.id)
+        #expect(savedSession.completedAt == completedAt && savedSession.resolvedEnd == ref(2, 14))
+    }
+
+    @Test func resume_withoutProgress_startsAtTheFirstVerseOnTheNextReadingDay() throws {
+        let record = try createRomansPlan(weekdays: [2, 6])
+        store.closeReadingPlan(record)
+        let saturday = PlanDay(year: 2026, month: 12, day: 12)
+
+        store.resumeReadingPlan(id: record.id, today: saturday)
+
+        let offer = try #require(store.readingPlanOffer(today: saturday, calendar: calendar))
+        #expect(offer.plan.readThrough == nil && offer.plan.doneCount == 0)
+        #expect(offer.plan.anchorDay == saturday && offer.plan.anchorSection == 0)
+        #expect(offer.plan.weekdays == [2, 6] && offer.status == .restDay)
+        #expect(offer.plan.dueDay(ofSection: 0, calendar: calendar) == PlanDay(year: 2026, month: 12, day: 14))
+        #expect(offer.next.passage == BiblePassage(start: ref(1, 1), end: ref(1, 32)))
+    }
+
+    @Test func resume_choosesMostRecentlyEndedUnfinishedPlan_andRefusesWhileOneRuns() throws {
+        let older = try createRomansPlan()
+        store.closeReadingPlan(older)
+        clock.now += 60
+        let newer = try createRomansPlan(amount: 2)
+        store.closeReadingPlan(newer)
+        clock.now += 60
+        let finished = try #require(store.createReadingPlan(book: john, fromChapter: 1, toChapter: 1, unit: .chapters, amount: 1,
+                                                            weekdays: [], startDay: today))
+        #expect(store.resumableReadingPlan == nil)
+        store.resumeReadingPlan(id: newer.id, today: today)
+        #expect(store.activeReadingPlan?.id == finished.id && newer.closedAt != nil)
+
+        store.markReadingPlanRead(finished, throughSection: 0)
+        #expect(store.latestClosedReadingPlan?.id == finished.id)
+        #expect(store.resumableReadingPlan?.id == newer.id)
+        store.resumeReadingPlan(id: finished.id, today: today)
+        store.resumeReadingPlan(id: older.id, today: today)
+        #expect(store.activeReadingPlan == nil)
+
+        store.resumeReadingPlan(id: newer.id, today: today)
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        store.resumeReadingPlan(id: newer.id, today: tomorrow)
+        #expect(store.readingPlans().filter(\.isActive).map(\.id) == [newer.id])
+        #expect(newer.anchorDayKey == today.dayKey)
+        #expect(older.closedAt != nil && finished.closedAt != nil && finished.plan?.isFinished == true)
+    }
+
     @Test func deletePlan_removesOnlyThePlan() throws {
         let record = try createRomansPlan()
         _ = readSession(BiblePassage(start: ref(1, 1), end: ref(1, 32)))

@@ -64,7 +64,9 @@ final class RecipeDraftModel {
     private(set) var deselected: Set<UUID>
     /// `nil` for a recipe read on the device and for a recipe that has no source any more: no follow-up then.
     @ObservationIgnored private let reviser: RecipeReviser?
-    @ObservationIgnored private var metaBeforeAnswer: RecipeImporter.Result?
+    @ObservationIgnored private var resultBeforeAnswer: RecipeImporter.Result?
+    private var titleOverride: String?
+    private var servingsOverride: Int?
 
     init(result: RecipeImporter.Result, reviser: RecipeReviser?) {
         self.result = result
@@ -78,11 +80,28 @@ final class RecipeDraftModel {
     var rows: [RecipeRow] { followUp.items }
     var candidates: [RecipeImporter.Candidate] { rows.map(\.candidate) }
 
-    /// The recipe as it is now: the title, servings and steps of the last answer with the candidates of the rows.
+    /// Keep manual entries separate so that neither an answer nor undo replaces them.
+    var title: String {
+        get { titleOverride ?? result.title }
+        set { titleOverride = newValue }
+    }
+
+    var servings: Int? {
+        get { servingsOverride ?? result.servings }
+        set { servingsOverride = newValue }
+    }
+
+    /// The recipe as shown and saved, before scaling shopping quantities.
     var current: RecipeImporter.Result {
         var copy = result
+        copy.title = title
+        copy.servings = servings
         copy.candidates = candidates
         return copy
+    }
+
+    var note: RecipeNote {
+        RecipeNoteWriter.recipeNote(from: current, title: title, servings: servings)
     }
 
     // MARK: Choosing
@@ -101,8 +120,10 @@ final class RecipeDraftModel {
     // MARK: Changing by hand
 
     func edit(_ row: RecipeRow) {
+        guard rows.contains(where: { $0.id == row.id && $0 != row }) else { return }
+        if followUp.isSending { followUp.discard() }
         followUp.edit(row)
-        metaBeforeAnswer = nil
+        resultBeforeAnswer = nil
     }
 
     // MARK: Follow-up
@@ -110,46 +131,48 @@ final class RecipeDraftModel {
     func send(_ comment: String) async {
         guard let reviser else { return }
         let before = Set(rows.map(\.id))
-        let metaBefore = result
-        var answered: RecipeImporter.Result?
-        var wasAll = true
-        await followUp.send(comment, using: { [weak self] request in
+        var revised = result
+        let changed = await followUp.send(comment, using: { [weak self] request in
             guard let self else { throw CancellationError() }
             var focusID: UUID?
             var focusName: String?
             if case .one(let id) = request.scope {
                 focusID = id
                 focusName = request.items.first { $0.id == id }?.candidate.listName
-                wasAll = false
             }
             var current = self.result
             current.candidates = request.items.map(\.candidate)
             let names = request.items.filter { request.pinned.contains($0.id) }.map(\.candidate.listName)
             let answer = try await reviser(current, names, focusName, request.comment)
-            answered = answer
             let aligned = Self.align(answer.candidates, with: request.items, focus: focusID)
-            return .init(items: aligned, message: aligned == request.items ? String(localized: "Keine Änderung.")
-                                                                           : String(localized: "Rezept überarbeitet."))
+            let rowsChanged: Bool
+            if let focusID {
+                let replacement = aligned.first { $0.id == focusID }
+                rowsChanged = replacement != nil && replacement != request.items.first { $0.id == focusID }
+            } else {
+                rowsChanged = aligned != request.items
+                if self.titleOverride == nil { revised.title = answer.title }
+                revised.steps = answer.steps
+                if self.servings == nil { revised.servings = answer.servings }
+            }
+            let metadataChanged = revised != self.result
+            let message = rowsChanged || metadataChanged ? String(localized: "Rezept überarbeitet.") : String(localized: "Keine Änderung.")
+            return .init(items: aligned, message: message, metadataChanged: metadataChanged)
         }, failure: { ($0 as? RecipeImporter.Failure ?? .failed).message })
-        guard followUp.canUndo, let answered else { return }
+        guard changed else { return }
+        resultBeforeAnswer = result
+        result = revised
         // New rows follow the rule of the first reading: an ingredient that is on the list already starts unchecked.
         for row in rows where !before.contains(row.id) && row.candidate.alreadyOnList { deselected.insert(row.id) }
-        if wasAll {
-            metaBeforeAnswer = metaBefore
-            result.title = answered.title
-            result.steps = answered.steps
-            if result.servings == nil { result.servings = answered.servings }
-        }
     }
 
     func undo() {
+        guard followUp.canUndo else { return }
+        if followUp.isSending { followUp.discard() }
         followUp.undo()
-        if let metaBeforeAnswer {
-            result.title = metaBeforeAnswer.title
-            result.steps = metaBeforeAnswer.steps
-            result.servings = metaBeforeAnswer.servings
-        }
-        metaBeforeAnswer = nil
+        deselected.formIntersection(rows.map(\.id))
+        if let resultBeforeAnswer { result = resultBeforeAnswer }
+        resultBeforeAnswer = nil
     }
 
     // MARK: Putting an answer onto the rows

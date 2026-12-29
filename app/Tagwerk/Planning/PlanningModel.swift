@@ -1397,47 +1397,6 @@ final class PlanningModel {
         await reload()
     }
 
-    // MARK: Lunch per day (design §13.15 L1)
-
-    /// The lunch break of a day: a day's own value, else the setting; `nil` without a break.
-    func lunch(on day: PlanDay) -> Range<Int>? {
-        let value = marks.lunch(on: day) ?? (settings.lunchStartMinutes, settings.lunchDurationMinutes)
-        return value.minutes > 0 ? value.startMinutes..<(value.startMinutes + value.minutes) : nil
-    }
-
-    /// Moves or resizes the break on this day only (snapped to 15 min, kept inside the day).
-    func setLunch(startMinutes: Int, minutes: Int, on day: PlanDay) async {
-        let range = clampedBlock(startMinutes: snapped(minutes: startMinutes), duration: snapped(minutes: minutes),
-                                 dayLength: dayLength(day))
-        marks.setLunch(startMinutes: range.lowerBound, minutes: range.count, on: day)
-        await reload()
-    }
-
-    /// No break on this day.
-    func removeLunch(on day: PlanDay) async {
-        marks.setLunch(startMinutes: settings.lunchStartMinutes, minutes: 0, on: day)
-        await reload()
-    }
-
-    /// "Widerrufen": back to the setting for this day.
-    func resetLunch(on day: PlanDay) async {
-        marks.clearLunch(on: day)
-        await reload()
-    }
-
-    /// "Für alle Tage": the day's break becomes the setting.
-    func applyLunchToAllDays(from day: PlanDay) async {
-        if let value = marks.lunch(on: day) {
-            settings.lunchStartMinutes = value.startMinutes
-            settings.lunchDurationMinutes = value.minutes
-            marks.clearLunch(on: day)
-        }
-        await reload()
-    }
-
-    /// The day has its own break that differs from the setting.
-    func hasOwnLunch(on day: PlanDay) -> Bool { marks.lunch(on: day) != nil }
-
     // MARK: Free marks and merge suggestions (design §13.15 F1, M1)
 
     /// Marks events as "Frei" (`free`) or "Belegt" in Tagwerk only; `series` applies to all later occurrences.

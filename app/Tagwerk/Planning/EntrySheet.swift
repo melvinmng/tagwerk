@@ -28,6 +28,7 @@ struct EntrySheet: View {
     /// Deadline marking (DL2): series question and removal with preparation links.
     @State private var askingMarkSeries = false
     @State private var confirmingUnmark: CalendarEvent?
+    @State private var pendingLunchDefault: LunchDefaultProposal?
 
     /// A change of a series occurrence waiting for "Nur diesen / alle folgenden".
     private enum SeriesChange: Identifiable {
@@ -45,7 +46,7 @@ struct EntrySheet: View {
         NavigationStack {
             eventPresentations(Form {
                 switch current {
-                case .lunch(let day, let range): lunchContent(day: day, range: range)
+                case .lunch(let day, _): lunchContent(day: day, range: model.lunch(on: day))
                 case .event(let event, let taskID): eventContent(event, taskID: taskID)
                 }
             })
@@ -69,11 +70,11 @@ struct EntrySheet: View {
         .formSheetPresentation()
     }
 
-    /// The entry as the model shows it now (times change while the sheet is open).
+    /// Refresh the event while the sheet is open. The lunch form reads its day directly.
     private var current: DayEntry {
         switch entry {
-        case .lunch(let day, let range):
-            return .lunch(day: day, range: model.lunch(on: day) ?? range)
+        case .lunch:
+            return entry
         case .event(let event, let taskID):
             let known = updatedEvent ?? event
             let fresh = model.days.lazy.flatMap { $0.events + $0.blocks }.first { $0.id == known.id }
@@ -279,6 +280,19 @@ struct EntrySheet: View {
                 }
         } else {
             content
+                .alert("Mittagspause als Standard übernehmen?", isPresented: hasLunchDefault,
+                       presenting: pendingLunchDefault) { proposal in
+                    Button("Als Standard übernehmen") { Task { await model.applyLunchDefault(proposal) } }
+                    Button("Abbrechen", role: .cancel) {}
+                } message: { proposal in
+                    let date = DateText.numericDate(proposal.day, calendar: model.calendar)
+                    let time = DayPanelText.lunchDefaultTime(proposal.range, calendar: model.calendar)
+                    Text(verbatim: "\(date)\n\(time)")
+                }
+                .onChange(of: pendingLunchDefault.flatMap { model.lunchDefaultProposal(on: $0.day) }) { _, current in
+                    if pendingLunchDefault != current { pendingLunchDefault = nil }
+                }
+                .onChange(of: model.anchor) { _, _ in pendingLunchDefault = nil }
         }
     }
 
@@ -510,29 +524,43 @@ struct EntrySheet: View {
     // MARK: Lunch
 
     @ViewBuilder
-    private func lunchContent(day: PlanDay, range: Range<Int>) -> some View {
+    private func lunchContent(day: PlanDay, range: Range<Int>?) -> some View {
+        let hasOwnLunch = model.hasOwnLunch(on: day)
         Section {
             Text("Mittagspause").font(.headline)
-            Text(model.hasOwnLunch(on: day) ? "Nur an diesem Tag geändert" : "Standard aus den Einstellungen")
+            Text(DateText.numericDate(day, calendar: model.calendar))
+            Text(hasOwnLunch ? "Nur an diesem Tag geändert" : "Standard aus den Einstellungen")
                 .foregroundStyle(.secondaryText)
         }
-        Section {
-            DatePicker("Beginn", selection: lunchStart(range, on: day), displayedComponents: .hourAndMinute)
-            ValueStepper("Dauer", value: lunchDuration(range, on: day), in: 15...max(15, 24 * 60 - range.lowerBound), step: 15,
-                         kind: .durationMinutes, unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
-        } footer: {
-            Text("Änderungen gelten nur für diesen Tag.").foregroundStyle(.secondaryText)
+        if let range {
+            Section {
+                DatePicker("Beginn", selection: lunchStart(range, on: day), displayedComponents: .hourAndMinute)
+                ValueStepper("Dauer", value: lunchDuration(range, on: day), in: 15...max(15, 24 * 60 - range.lowerBound), step: 15,
+                             kind: .durationMinutes, unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
+            } footer: {
+                Text("Änderungen gelten nur für diesen Tag.").foregroundStyle(.secondaryText)
+            }
+        } else {
+            Text(DayPanelText.removeLunchTitle(day: day, today: model.today))
         }
         Section {
-            if model.hasOwnLunch(on: day) {
-                Button("Für alle Tage übernehmen") { Task { await model.applyLunchToAllDays(from: day) } }
+            if hasOwnLunch {
+                if range != nil {
+                    Button("Für alle Tage übernehmen") { pendingLunchDefault = model.lunchDefaultProposal(on: day) }
+                }
                 Button("Standard wiederherstellen") { Task { await model.resetLunch(on: day) } }
             }
-            Button("Heute keine Pause", role: .destructive) {
-                Task { await model.removeLunch(on: day) }
-                dismiss()
+            if range != nil {
+                Button(DayPanelText.removeLunchTitle(day: day, today: model.today), role: .destructive) {
+                    Task { await model.removeLunch(on: day) }
+                    dismiss()
+                }
             }
         }
+    }
+
+    private var hasLunchDefault: Binding<Bool> {
+        Binding(get: { pendingLunchDefault != nil }, set: { if !$0 { pendingLunchDefault = nil } })
     }
 
     // MARK: Helpers
@@ -543,9 +571,11 @@ struct EntrySheet: View {
         return Binding(
             get: { day.date(wallMinutes: range.lowerBound, calendar: calendar) },
             set: { date in
+                guard let current = model.lunch(on: day) else { return }
                 let parts = calendar.dateComponents([.hour, .minute], from: date)
                 let start = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-                Task { await model.setLunch(startMinutes: start, minutes: range.count, on: day) }
+                model.storeLunch(startMinutes: start, minutes: current.count, on: day)
+                Task { await model.reload() }
             }
         )
     }
@@ -554,7 +584,11 @@ struct EntrySheet: View {
     private func lunchDuration(_ range: Range<Int>, on day: PlanDay) -> Binding<Int> {
         Binding(
             get: { range.count },
-            set: { minutes in Task { await model.setLunch(startMinutes: range.lowerBound, minutes: minutes, on: day) } }
+            set: { minutes in
+                guard let current = model.lunch(on: day) else { return }
+                model.storeLunch(startMinutes: current.lowerBound, minutes: minutes, on: day)
+                Task { await model.reload() }
+            }
         )
     }
 
