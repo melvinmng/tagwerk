@@ -123,6 +123,28 @@ struct FinanceTextTests {
         #expect(MoneyField.cents(from: "\u{2212}3.200", allowsNegative: true, locale: german) == -320_000)
     }
 
+    @Test func moneyField_validatesAndSavesTheSamePastedText() {
+        let pasted = "\t12,34 €\n"
+        #expect(!MoneyField.isInvalid(pasted, allowsNegative: true, locale: german))
+        #expect(MoneyField.cents(from: pasted, allowsNegative: true, locale: german) == 1_234)
+        for invalid in ["12 € 34 €", "12 34", "12\n34", "--12"] {
+            #expect(MoneyField.isInvalid(invalid, allowsNegative: true, locale: german))
+            #expect(MoneyField.cents(from: invalid, allowsNegative: true, locale: german) == nil)
+            #expect(MoneyField.togglingSign(of: invalid, locale: german) == invalid)
+        }
+    }
+
+    @Test func moneyField_togglesEveryAcceptedMinusPosition() {
+        #expect(MoneyField.togglingSign(of: "") == "−")
+        #expect(MoneyField.togglingSign(of: "−") == "")
+        for amount in ["€ -12,34", "–12,34 €", "− € 12,34", "€−12,34", "\t−12,34\n"] {
+            let positive = MoneyField.togglingSign(of: amount, locale: german)
+            #expect(MoneyField.cents(from: positive, allowsNegative: true, locale: german) == 1_234)
+            let negative = MoneyField.togglingSign(of: positive, locale: german)
+            #expect(MoneyField.cents(from: negative, allowsNegative: true, locale: german) == -1_234)
+        }
+    }
+
     @Test func percentField_readsAPercentage() {
         #expect(PercentField.fraction(from: "3,6", locale: german) == Decimal(string: "0.036"))
         #expect(PercentField.isInvalid("x", locale: german))

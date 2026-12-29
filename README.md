@@ -199,6 +199,10 @@ Für Jira enthält die Übersicht standardmäßig Projekte mit eigenen offenen V
 
 **Aufgaben → Projektfortschritt** zeigt je GitHub-Projekt, Repository, Erinnerungsliste und für die lokalen Aufgaben eine Seite mit Verlauf, Zeit und Änderungen; die Zeile **Board** darauf öffnet das Board. Die Spalten sind die der ersten Board-Ansicht des GitHub-Projekts samt den Feldern ihrer Karten (die Frist zeigt jede Karte, auch wenn die Ansicht sie ausblendet; Datumsfelder wie **Start date** stehen mit der Frist vorne, vor den übrigen Feldern), ohne Board-Ansicht das Feld **Status**, sonst **Offen | Erledigt**. Eine Karte verschiebst du über das Menü **Verschieben nach**, per VoiceOver-Aktion oder durch Ziehen auf die Spaltenleiste; das schreibt das Spaltenfeld nach GitHub, auch bei fremden Issues. Verschieben nach **Done** schließt das Issue und Verschieben aus **Done** heraus öffnet es wieder; das gilt nur auf dem Board und weicht vom Abhaken in der Aufgabenliste ab, das **Done** in allen zugehörigen Projects setzt. Der geladene Stand liegt auf dem Gerät und gehört nicht zur Datensicherung.
 
+## Aufwand schätzen
+
+Im Feld **Geschätzt** kannst du 45 Minuten (**0,75 h**), 90 Minuten (**1,5 h**) oder einen der weiteren Schnellwerte auswählen. Gib andere Werte in Stunden mit Komma oder Punkt ein. Tagwerk rundet auf Viertelstunden. Mit **Kein** entfernst du die Schätzung.
+
 ## Planen
 
 Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe liegt nur in Tagwerk; die Fälligkeit in Erinnerungen oder GitHub ändert sich dabei nicht. Fälligkeiten verschiebst du gesondert über **Fälligkeit verschieben**.
@@ -210,6 +214,7 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - In der **Terminprobe** kannst du für jeden Weg bis zu 180 Minuten Fahrzeit ansetzen. Tagwerk rundet auf fünf Minuten. Mit 0 kehrst du zur Automatik zurück. **Ohne Fahrzeit rechnen** lässt beide Wege frei.
 - **Termine auf einen anderen Tag verschieben** – Halte den Termin fest und ziehe ihn an den linken oder rechten Bildschirmrand. Im Raster siehst du die Termine des vorigen oder nächsten Tages. Bleib am Rand, um weiterzublättern, oder ziehe den Termin auf ein Datum in der Wochenleiste. Ziehe ihn anschließend im Raster auf die gewünschte Uhrzeit und lass ihn dort los.
 - **Freie Zeit:** Arbeitszeit des Wochentags (oder abweichend für einen Tag) minus Termine mit Puffer, Mittagspause und wiederkehrendem Aufwand. Heute zählt nur die Zeit ab jetzt.
+- **Unerledigtes verschieben:** Beim Verschieben aller offenen Tagesaufgaben auf den nächsten Arbeitstag siehst du vorab, wie viele Aufgaben dort nach ihrem Fälligkeitstag lägen. Der Tagesabschluss zählt, wie viele davon tatsächlich nach ihrer Fälligkeit eingeplant wurden.
 - **Zeitblöcke** sind Termine im Plan-Kalender „Tagwerk“ mit `tagwerk://task/…` im URL-Feld. Termine mit `#<Nummer>` eines Issues oder mit dem genauen Titel einer Erinnerung werden automatisch verknüpft.
 - **Termine** aller beschreibbaren Kalender lassen sich in Tagwerk anlegen, ändern und löschen. **Frei** markiert Termine nur in Tagwerk, sie belegen dann keine Zeit.
 - **Termin als Vorlage** – Öffne einen Termin und wähle **Als Vorlage verwenden**. Passe Datum und Uhrzeit an. Titel, Ort und Dauer sind vorbelegt. Erst beim Sichern entsteht ein neuer Einzeltermin. Die Teilnehmer und die Wiederholung des ursprünglichen Termins werden nicht übernommen.
@@ -222,6 +227,14 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - **Plugins → Einkaufsliste** – Wähle **Mehr → Offene Artikel teilen …**. Prüfe in der Vorschau die offenen Artikel mit Kategorien und Mengen in Listenreihenfolge. Erledigte Artikel, mehrzeilige Notizen und unklare Mengenangaben lässt Tagwerk aus. Über **Teilen** wählst du anschließend in iOS den Empfänger aus.
 - **Plugins → Notizen** – Halte eine normale Notiz oder ein Rezept gedrückt und wähle **Duplizieren**. Die Kopie öffnet sich im selben Ordner und hat eigene Anhänge. Gesperrte Notizen und Inhalte privater Ordner sind ausgeschlossen. Fehlt ein Anhang, legt Tagwerk keine unvollständige Kopie an.
 - **Plugins → Freunde** – Gib einen Namen in die Suche ein. Die Treffer bleiben nach Ampelfarbe gruppiert. Du findest auch pausierte Personen und alle unter **Jetzt melden** eingeklappten Einträge.
+
+## Finanzen
+
+Gib pro Feld einen Betrag ein. Die [Hinweise zur Betragserfassung](docs/finance-amounts.md) zeigen, wie du Tausendergruppen, Dezimalstellen, Eurozeichen und die Taste **±** verwendest.
+
+## Chatnachrichten wiederverwenden
+
+Halte eine eigene Textnachricht gedrückt und wähle **Als Entwurf verwenden**. Die Aktion ist auch über VoiceOver verfügbar. Du kannst den Text vor dem Senden bearbeiten. Eine vorhandene Eingabe oder einen Bezug zu offenen Vorschlägen ersetzt Tagwerk erst nach deiner Bestätigung. Der Verlauf bleibt unverändert, bis du auf **Senden** tippst.
 
 ## Persönliche Experimente
 
@@ -243,6 +256,7 @@ Unter **Finanzen → Prognose → Geplante Einmalposten** zeigt Tagwerk in der L
 
 - **Teilen → Tagwerk** legt Links, Text, Bilder und Dateien aus Safari, Mail, Dateien, Fotos und anderen Apps als Aufgabe, Notiz, Einkauf oder Rezept an. Die Erweiterung sichert den Eintrag nur auf dem iPhone, ohne Netzaufruf und ohne Zugriff auf deine Anmeldungen oder Daten in Tagwerk. Die App öffnet das passende Blatt beim nächsten Öffnen; gespeichert wird erst, wenn du dort bestätigst.
 - Für **ein Rezept** kannst du bis zu zehn Fotos in der App auswählen oder über das Teilen-Menü übergeben. Wähle die Seiten in Lesereihenfolge. Nach dem Verkleinern dürfen die Bilder zusammen höchstens 6 MiB belegen. Die Rezeptnotiz speichert den erkannten Inhalt ohne die Fotos.
+- **Als Notiz:** Vor dem Sichern kannst du unter „Ordner“ nach einem Ordner oder Unterordner suchen. „Notizen“ ist vorausgewählt. Private Ordner und Ordner für Routineeinträge stehen nicht zur Auswahl. Fehlende Anhänge ergänzt Tagwerk beim nächsten Versuch in derselben Notiz.
 - **Eingang:** höchstens 20 offene Einträge, Dateien bis 25 MB, Einträge nach 14 Tagen verworfen. Ein weggewischtes Blatt kommt höchstens dreimal wieder, danach steht der Eintrag unter „Geteilt (n)“ in „Aufgaben“.
 - **Datensicherung:** Der Eingang ist ein Zwischenspeicher, von der Sicherung ausgenommen und nicht durchsuchbar.
 - **Mail zu Aufgabe:** Aus einer geteilten Mail (oder Text aus der Zwischenablage über das Menü am „+“ in „Aufgaben“) wird eine Aufgabe mit dem Betreff als Titel und, wenn die Mail eine Nachrichten-ID hat, einem Link zurück zur Mail. Auf Wunsch schlägt ChatGPT Titel, Zusammenfassung und Fälligkeit vor, nur nach Zustimmung unter Einstellungen › KI und nur auf dein Tippen auf „Mit ChatGPT zusammenfassen“. Gesendet werden Betreff, Absendername und Text (höchstens 12 000 Zeichen), nie Anhänge, Adressen, Empfänger oder die Nachrichten-ID.

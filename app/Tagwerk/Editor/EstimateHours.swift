@@ -1,9 +1,11 @@
 import Foundation
 
-/// Effort shown and entered in hours (quarter-hour steps from 0,25 h, no upper limit), stored as minutes.
+/// Effort shown and entered in hours, stored in minutes and adjusted in quarter-hour steps.
 enum EstimateHours {
     static let stepMinutes = 15
-    static let quickValues: [Double] = [0.25, 0.5, 1, 2, 4]
+    static let quickMinutes = [15, 30, 45, 60, 90, 120, 240]
+    // Keep integer seconds exactly representable as a TimeInterval, even when planning doubles the estimate.
+    static let maximumMinutes = (1 << Double.significandBitCount) / 60
 
     /// "0,75 h", "1 h", "1,5 h"; "–" without effort.
     static func text(minutes: Int?, locale: Locale = .current) -> String {
@@ -12,52 +14,63 @@ enum EstimateHours {
     }
 
     /// Hours as a number without unit, with the decimal separator of the locale (comma in German).
-    static func number(_ minutes: Int, locale: Locale = .current) -> String {
-        (Double(minutes) / 60).formatted(.number.precision(.fractionLength(0...2)).locale(locale))
+    static func number(_ minutes: Int, locale: Locale = .current, grouped: Bool = true) -> String {
+        (Decimal(minutes) / 60).formatted(.number.grouping(grouped ? .automatic : .never)
+            .precision(.fractionLength(0...2)).locale(locale))
     }
 
-    /// Rounds typed hours to the nearest quarter hour, at least 0,25 h; 0 or nothing means no effort.
-    static func minutes(fromHours hours: Double?) -> Int? {
-        guard let hours, hours > 0, hours.isFinite else { return nil }
-        return max(1, Int((hours * 4).rounded())) * stepMinutes
+    /// Round positive hours to at least one quarter hour. Zero clears the effort, nil rejects the edit.
+    static func roundedMinutes(fromHours hours: Double) -> Int? {
+        guard hours.isFinite, hours >= 0 else { return nil }
+        if hours == 0 { return 0 }
+        let quarters = max(1, (hours * 4).rounded())
+        guard quarters <= Double(maximumMinutes / stepMinutes) else { return nil }
+        return Int(quarters) * stepMinutes
     }
 
-    /// One quarter hour up (`direction` 1) or down (-1); below 0,25 h means no effort.
+    /// Adjust by quarter hours. Zero clears the effort, nil rejects the step.
     static func stepped(minutes: Int?, by direction: Int) -> Int? {
-        let next = (minutes ?? 0) + direction * stepMinutes
-        return next > 0 ? next : nil
+        let current = minutes ?? 0
+        let (delta, deltaOverflow) = direction.multipliedReportingOverflow(by: stepMinutes)
+        let (next, overflow) = current.addingReportingOverflow(delta)
+        // A stored value above the limit can still be reduced.
+        guard !deltaOverflow, !overflow, next <= max(current, maximumMinutes) else { return nil }
+        return max(0, next)
     }
 }
 
 /// Text and value of the effort field. Every keystroke updates the value at once, so saving
 /// while the keyboard is open never loses input; steps and quick values rewrite the text.
 struct EstimateInput: Equatable {
-    private(set) var text: String
+    private(set) var text = ""
     private(set) var minutes: Int?
+    private(set) var hasInvalidEntry = false
 
     init(minutes: Int?) {
         self.minutes = minutes
-        self.text = minutes.map { EstimateHours.number($0) } ?? ""
+        syncText()
     }
 
     /// Typed text: empty or 0 means no effort, an unreadable entry keeps the last value.
     mutating func typed(_ newText: String) {
         text = newText
         let normalized = newText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
-        if normalized.isEmpty {
-            minutes = nil
-        } else if let hours = Double(normalized) {
-            minutes = EstimateHours.minutes(fromHours: hours)
-        }
+        let parsed = normalized.isEmpty ? 0 : Double(normalized).flatMap(EstimateHours.roundedMinutes(fromHours:))
+        hasInvalidEntry = parsed == nil && normalized != "."
+        if let parsed { minutes = parsed > 0 ? parsed : nil }
     }
 
     mutating func step(_ direction: Int) {
-        minutes = EstimateHours.stepped(minutes: minutes, by: direction)
-        syncText()
+        guard let next = EstimateHours.stepped(minutes: minutes, by: direction) else {
+            hasInvalidEntry = true
+            return
+        }
+        choose(next > 0 ? next : nil)
     }
 
     mutating func choose(_ value: Int?) {
         minutes = value
+        hasInvalidEntry = false
         syncText()
     }
 
@@ -67,6 +80,6 @@ struct EstimateInput: Equatable {
     }
 
     private mutating func syncText() {
-        text = minutes.map { EstimateHours.number($0) } ?? ""
+        text = minutes.map { EstimateHours.number($0, grouped: false) } ?? ""
     }
 }

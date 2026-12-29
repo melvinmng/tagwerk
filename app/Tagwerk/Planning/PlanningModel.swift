@@ -220,7 +220,7 @@ final class PlanningModel {
     var appliedMerges: [String: [MergeSuggestion]] = [:]
 
     /// The last move between days, for "Widerrufen".
-    struct DayMove: Equatable {
+    struct DayMove: Equatable, Sendable {
         let taskID: TaskID
         let previousDay: PlanDay?
         /// Moved blocks with their former start.

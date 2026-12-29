@@ -227,9 +227,11 @@ struct FinanceModelTests {
     @Test func recordBalances_rejectsAnUnreadableAmount_andWritesNothing() {
         let ids = addDemoAccounts()
         let before = model.netWorthCents
-        #expect(!model.recordBalances(day: today, texts: [ids["Girokonto"]!: "2198,40", ids["Depot"]!: "12,345"]))
-        #expect(model.netWorthCents == before)
-        #expect(store.balances(of: ids["Girokonto"]!).count == 1)
+        for invalid in ["12,345", "12 € 34 €", "12 34"] {
+            #expect(!model.recordBalances(day: today, texts: [ids["Girokonto"]!: "2198,40", ids["Depot"]!: invalid]))
+            #expect(model.netWorthCents == before)
+            #expect(store.balances(of: ids["Girokonto"]!).count == 1)
+        }
     }
 
     @Test func recordBalances_rejectsADayAfterToday() {

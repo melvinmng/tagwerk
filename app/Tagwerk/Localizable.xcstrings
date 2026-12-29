@@ -2397,6 +2397,16 @@
         }
       }
     },
+    "%lld Aufgaben würden nach ihrem Fälligkeitstag eingeplant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tasks would be scheduled after their due dates."
+          }
+        }
+      }
+    },
     "%lld Aufgaben, %lld Notizen, %lld Gewohnheiten, %lld Mahlzeiten": {
       "extractionState": "stale",
       "localizations": {
@@ -5526,6 +5536,16 @@
         }
       }
     },
+    "1 Aufgabe würde nach ihrem Fälligkeitstag eingeplant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 task would be scheduled after its due date."
+          }
+        }
+      }
+    },
     "1 Block": {
       "localizations": {
         "en": {
@@ -7774,6 +7794,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mark as deadline"
+          }
+        }
+      }
+    },
+    "Als Entwurf verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as draft"
           }
         }
       }
@@ -14198,6 +14228,16 @@
         }
       }
     },
+    "Dein Entwurf bleibt erhalten. Wähle einen anderen Ordner.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your draft is still here. Choose another folder."
+          }
+        }
+      }
+    },
     "Dein Entwurf wird erst gesendet, wenn du auf Senden tippst.": {
       "localizations": {
         "en": {
@@ -14415,6 +14455,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The start is missing."
+          }
+        }
+      }
+    },
+    "Der Bezug zu den offenen Vorschlägen wird entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes the link to the pending suggestions."
           }
         }
       }
@@ -19523,6 +19573,16 @@
         }
       }
     },
+    "Entwurf ersetzen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace draft?"
+          }
+        }
+      }
+    },
     "Entwurf prüfen": {
       "localizations": {
         "en": {
@@ -20277,6 +20337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fallback voice"
+          }
+        }
+      }
+    },
+    "Ersetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
           }
         }
       }
@@ -45313,6 +45383,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search unplanned"
+          }
+        }
+      }
+    },
+    "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid or excessively large effort estimate. The previous value is kept."
           }
         }
       }

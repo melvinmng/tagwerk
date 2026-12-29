@@ -135,7 +135,7 @@ extension PlanningModel {
     func moveTask(_ id: TaskID, to day: PlanDay) async {
         var taken: [Range<Int>] = []
         var inputs: [PlanDay: PlanInputDay?] = [:]
-        await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
+        lastMove = await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
         await reload()
     }
 
@@ -156,7 +156,7 @@ extension PlanningModel {
     /// `taken` holds the stretches of the target day that blocks moved before this one already occupy; a batch passes the same
     /// array to every call, because the plan of the target day is only read again after the last move.
     func moveTaskWithoutReload(_ id: TaskID, to day: PlanDay, taken: inout [Range<Int>],
-                                       inputs: inout [PlanDay: PlanInputDay?]) async {
+                                       inputs: inout [PlanDay: PlanInputDay?]) async -> DayMove {
         let previous = planStore.assignment(for: id)
         var moved: [(id: String, start: Date)] = []
         if let previous, previous != day {
@@ -197,7 +197,7 @@ extension PlanningModel {
             }
         }
         planStore.assign(id, to: day)
-        lastMove = DayMove(taskID: id, previousDay: previous, blocks: moved)
+        return DayMove(taskID: id, previousDay: previous, blocks: moved)
     }
 
     // MARK: Planning tomorrow (plan-tomorrow, MP2)
@@ -229,17 +229,19 @@ extension PlanningModel {
     }
 
     /// "Alle auf morgen": moves every task like `moveTask` (blocks go along) with one undo for all.
-    func moveTasks(_ ids: [TaskID], to day: PlanDay) async {
+    @discardableResult
+    func moveTasks(_ ids: [TaskID], to day: PlanDay) async -> [DayMove] {
         var moves: [DayMove] = []
         var taken: [Range<Int>] = []
         var inputs: [PlanDay: PlanInputDay?] = [:]
         for id in ids {
-            await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
-            if let move = lastMove { moves.append(move) }
+            let move = await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
+            moves.append(move)
         }
         lastMove = nil
         lastMoveGroup = moves.isEmpty ? nil : moves
         await reload()
+        return moves
     }
 
     /// What "In den nächsten freien Block" did.
