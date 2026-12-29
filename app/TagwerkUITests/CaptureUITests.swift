@@ -151,6 +151,34 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
+    func testMealSheet_itemDeletionCanBeUndoneAndClearsOnDismissal() {
+        tab("Erfassen")
+        let log = app.buttons["Tagesprotokoll"].firstMatch
+        scrollClearOfTabBar(log, maxSwipes: 16).tap()
+        let meal = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2 Brötchen mit Käse")).firstMatch
+        eventually("The breakfast is missing from the daily log") { meal.exists && meal.isHittable }
+        meal.tap()
+
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Brötchen")).firstMatch
+        scrollTo(item)
+        item.swipeLeft()
+        tapButton("Entfernen")
+
+        let undo = undoButtons.firstMatch
+        eventually("Undo is missing from the meal sheet") { undo.exists && undo.isHittable }
+        XCTAssertFalse(item.exists, "The removed item is still in the meal")
+        undo.tap()
+        eventually("Undo did not restore the meal item") { item.exists && item.isHittable }
+
+        item.swipeLeft()
+        tapButton("Entfernen")
+        eventually("Undo is missing after the second removal") { undo.exists && undo.isHittable }
+        tapButton("Abbrechen")
+        let sheet = app.navigationBars["Essen"]
+        eventually("The meal sheet did not close") { !sheet.exists }
+        XCTAssertFalse(undo.exists, "The discarded meal draft left an Undo action on the capture tab")
+    }
+
     func testMealSheet_furtherNutrients_expandAndSave() {
         tab("Erfassen")
         XCTAssertTrue(budgetLine.waitForExistence(timeout: Self.timeout), "The budget line is missing")
