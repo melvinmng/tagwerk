@@ -117,8 +117,8 @@ struct WeightDetailView: View {
             if let target = model.plan.targetWeightKg { figure("Ziel", WeightFormat.kilograms(target)) }
             if let change = summary.sinceStart { figure("Seit Start", WeightFormat.change(change)) }
             if let trend = summary.trendPerWeek { figure("Trend · 4 Wochen", WeightFormat.changePerWeek(trend)) }
-            if let remaining = summary.remainingToTarget {
-                figure(remaining <= 0 ? "Über dem Ziel" : "Unter dem Ziel", WeightFormat.distance(remaining))
+            if let status = WeightFormat.targetStatus(remaining: summary.remainingToTarget) {
+                WrappingTextLabel(text: status)
             }
             if let projection = summary.projection {
                 Text(WeightFormat.projection(projection, calendar: model.calendar)).font(.subheadline)
