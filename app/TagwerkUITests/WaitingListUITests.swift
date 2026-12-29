@@ -246,20 +246,6 @@ final class WaitingListUITests: WaitingUITestCase {
         }
     }
 
-    func testMoveFollowUpMovesTaskFromFollowUpToWaiting() {
-        openTasks()
-        openMenu(of: "Rückruf Steuerberater")
-        menuButton("Nachfassen verschieben").tap()
-        onScreen(label: "In 1 Woche").tap()
-        // The follow-up is a week away now, so the task rests in the closed section.
-        eventually("The task still stands in the open list") { !self.row("Rückruf Steuerberater").exists }
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No undo capsule after moving the follow-up")
-        expandWaiting()
-        scrollTo(row("Rückruf Steuerberater"), maxSwipes: 8)
-        XCTAssertTrue(label(of: "Rückruf Steuerberater").contains("wartet auf Hr. Brandt, nachfassen"),
-                      "Unexpected badge: \(label(of: "Rückruf Steuerberater"))")
-    }
-
     func testRemoveFollowUpDateFromMenuAndUndo() {
         let title = "Rückruf Steuerberater"
         openTasks()
@@ -276,6 +262,20 @@ final class WaitingListUITests: WaitingUITestCase {
             let task = self.row(title)
             return task.exists && task.label.contains("wartet auf Hr. Brandt, nachfassen seit")
         }
+    }
+
+    func testMoveFollowUpMovesTaskFromFollowUpToWaiting() {
+        openTasks()
+        openMenu(of: "Rückruf Steuerberater")
+        menuButton("Nachfassen verschieben").tap()
+        onScreen(label: "In 1 Woche").tap()
+        // The follow-up is a week away now, so the task rests in the closed section.
+        eventually("The task still stands in the open list") { !self.row("Rückruf Steuerberater").exists }
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No undo capsule after moving the follow-up")
+        expandWaiting()
+        scrollTo(row("Rückruf Steuerberater"), maxSwipes: 8)
+        XCTAssertTrue(label(of: "Rückruf Steuerberater").contains("wartet auf Hr. Brandt, nachfassen"),
+                      "Unexpected badge: \(label(of: "Rückruf Steuerberater"))")
     }
 
     func testSwipeBackAndSwipeFollowUp() {
