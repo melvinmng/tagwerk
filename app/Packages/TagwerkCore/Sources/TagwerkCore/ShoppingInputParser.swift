@@ -53,19 +53,51 @@ public enum ShoppingInputParser {
 
     /// Retain the source words so a batch can be edited and retried without reinterpreting a normalized name.
     public static func entries(_ text: String) -> [(source: String, item: ParsedItem)] {
-        text.split(whereSeparator: { $0 == "," || $0 == ";" || $0.isNewline })
-            .flatMap { splitAtConjunctions(String($0)) }
-            .compactMap { words in
-                guard let parsed = item(words) else { return nil }
-                return (words.joined(separator: " "), parsed)
+        var result: [(source: String, item: ParsedItem)] = []
+        var words: [Substring] = []
+        var remaining = text[...]
+
+        func finishItem() {
+            if let parsed = item(words) {
+                result.append((words.joined(separator: " "), parsed))
             }
+            words.removeAll(keepingCapacity: true)
+        }
+
+        while let character = remaining.first {
+            if isItemSeparator(character) {
+                finishItem()
+                remaining.removeFirst()
+            } else if character.isWhitespace {
+                remaining.removeFirst()
+            } else {
+                var word = remaining.prefix(while: { !isWordBoundary($0) })
+                remaining = remaining[word.endIndex...]
+                if conjunctions.contains(word.lowercased()) {
+                    finishItem()
+                    continue
+                }
+                if words.isEmpty, remaining.first == ",", word.allSatisfy(\.isASCIIDigit) {
+                    // A comma between digits belongs to a decimal only in the first word of an item.
+                    let fraction = remaining.dropFirst().prefix(while: { !isWordBoundary($0) })
+                    if !fraction.isEmpty, fraction.allSatisfy(\.isASCIIDigit) {
+                        word = text[word.startIndex..<fraction.endIndex]
+                        remaining = remaining[fraction.endIndex...]
+                    }
+                }
+                words.append(word)
+            }
+        }
+        finishItem()
+        return result
     }
 
-    /// Splits at "und" / "and" standing as a word of their own; a part that is only the conjunction is dropped.
-    private static func splitAtConjunctions(_ part: String) -> [[Substring]] {
-        part.split(whereSeparator: \.isWhitespace)
-            .split(whereSeparator: { conjunctions.contains($0.lowercased()) })
-            .map(Array.init)
+    private static func isItemSeparator(_ character: Character) -> Bool {
+        character == "," || character == ";" || character.isNewline
+    }
+
+    private static func isWordBoundary(_ character: Character) -> Bool {
+        character.isWhitespace || isItemSeparator(character)
     }
 
     private static func item(_ words: [Substring]) -> ParsedItem? {
@@ -89,9 +121,12 @@ public enum ShoppingInputParser {
         return name.isEmpty ? nil : ParsedItem(name: name, quantity: quantity)
     }
 
-    /// Digits stay as typed; number words from one to twelve become digits.
+    /// Numeric quantities stay as typed, including the decimal separator.
     private static func number(_ word: Substring) -> String? {
-        if word.allSatisfy(\.isASCIIDigit) { return String(word) }
+        let parts = word.split(maxSplits: 1, omittingEmptySubsequences: false, whereSeparator: { $0 == "," || $0 == "." })
+        if parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCIIDigit) }) {
+            return String(word)
+        }
         return numberWords[word.lowercased()].map(String.init)
     }
 }
