@@ -23,7 +23,8 @@ struct GitHubInbox {
     let repositories: [String]
     let groups: [Group]
 
-    init(issues: [TaskItem], project: TaskContainer? = nil, repository: String? = nil) {
+    init(issues: [TaskItem], project: TaskContainer? = nil, repository: String? = nil,
+         search: GitHubInboxSearch = GitHubInboxSearch("")) {
         let open = issues.filter { $0.isUnassignedGitHubIssue && !$0.isCompleted }
         // Preserve the selected context through the last assignment. The next
         // issue must never silently come from another board or repository.
@@ -38,8 +39,10 @@ struct GitHubInbox {
         repositories = names.sorted()
         let shown = open.filter { issue in
             guard repository == nil || repository == issue.container.id else { return false }
-            guard let project else { return true }
-            return issue.statuses.contains { $0.subContainerID == project.id && !GitHubMapping.isDone($0.current) }
+            if let project, !issue.statuses.contains(where: { $0.subContainerID == project.id && !GitHubMapping.isDone($0.current) }) {
+                return false
+            }
+            return search.matches(issue)
         }
         groups = Dictionary(grouping: shown, by: \.container.id).map { repository, issues in
             Group(id: repository, issues: issues.sorted { ($0.issueNumber ?? 0) < ($1.issueNumber ?? 0) })
@@ -53,10 +56,12 @@ struct GitHubInboxView: View {
     @State private var project: TaskContainer?
     @State private var repository: String?
     @State private var selected: TaskItem?
+    @State private var query = ""
     private var list: TaskListModel { environment.taskList }
 
     var body: some View {
-        let inbox = GitHubInbox(issues: list.unassignedIssues, project: project, repository: repository)
+        let search = GitHubInboxSearch(query)
+        let inbox = GitHubInbox(issues: list.unassignedIssues, project: project, repository: repository, search: search)
         let offline = list.sourceStates[.github]?.isOffline == true
         List {
             if offline {
@@ -95,9 +100,17 @@ struct GitHubInboxView: View {
                     Text(verbatim: reason)
                 } else {
                     ContentUnavailableView {
-                        Label("Keine unzugewiesenen Issues", systemImage: "tray")
-                            .accessibilityIdentifier("github.inbox.empty")
+                        Label {
+                            if search.isEmpty { Text("Keine unzugewiesenen Issues") }
+                            else { Text("Keine passenden Issues") }
+                        } icon: {
+                            Image(systemName: search.isEmpty ? "tray" : "magnifyingglass")
+                        }
+                        .accessibilityIdentifier("github.inbox.empty")
                     } actions: {
+                        if !search.isEmpty {
+                            Button("Suche leeren") { query = "" }
+                        }
                         if project != nil || repository != nil {
                             Button("Filter zurücksetzen") { project = nil; repository = nil }
                                 .accessibilityIdentifier("github.inbox.reset")
@@ -133,6 +146,7 @@ struct GitHubInboxView: View {
         }
         .navigationTitle("GitHub-Posteingang")
         .navigationBarTitleDisplayMode(.inline)
+        .adaptiveListSearch(text: $query, prompt: Text("Titel, Repository oder #Nummer"))
         .navigationDestination(item: $selected) { issue in
             GitHubInboxAssignmentView(issue: issue)
         }

@@ -5283,5 +5283,7 @@
   "Heute überfällig": "Overdue today",
   "Überschneidet sich mit deinem Eintrag „%@“ (%@). Beide Trainings werden gezählt.": "Overlaps with your entry “%1$@” (%2$@). Both workouts will be counted.",
   "In Notiz suchen": "Find in Note",
-  "Als Vorlage verwenden": "Use as template"
+  "Als Vorlage verwenden": "Use as template",
+  "Keine passenden Issues": "No matching issues",
+  "Titel, Repository oder #Nummer": "Title, repository or #number"
 }
