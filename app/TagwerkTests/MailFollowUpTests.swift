@@ -19,7 +19,7 @@ final class MailFollowUpTests {
 
     static var now: Date { makeTestCalendar().date(from: DateComponents(year: 2026, month: 11, day: 19, hour: 12))! }
 
-    private func summarizer(_ responder: any ResponseStreaming? = nil) -> MailSummarizer {
+    private func summarizer(_ responder: (any ResponseStreaming)? = nil) -> MailSummarizer {
         MailSummarizer(responder: responder ?? self.responder, model: { [unowned self] in modelCalls += 1; return "gpt-test" },
                        hasConsent: { [unowned self] in consent }, timeout: .seconds(30), language: { .german },
                        calendar: { makeTestCalendar() }, now: { Self.now })
@@ -53,7 +53,7 @@ final class MailFollowUpTests {
         consent = false
         let current = MailTaskSuggestion.Normalized(title: "A", summary: "B", due: nil)
         await #expect(throws: MailSummarizer.Failure.consentMissing) {
-            _ = try await summarizer().revise(subject: "Angebot", senderName: "Erika", body: "Text", current: current, fixed: [], comment: "Kürzer")
+            _ = try await self.summarizer().revise(subject: "Angebot", senderName: "Erika", body: "Text", current: current, fixed: [], comment: "Kürzer")
         }
         #expect(modelCalls == 0 && responder.calls.isEmpty)
     }
@@ -135,6 +135,21 @@ final class MailFollowUpTests {
 
         #expect(model.title == titleBefore && model.notes == "Erika bittet um das Angebot." && model.due == DueDate(year: 2026, month: 11, day: 27))
         #expect(model.suggestedFields == marksBefore && !model.canUndoRevision)
+    }
+
+    @Test func undo_restoresTheRememberedDueTime() async {
+        let model = await summarized()
+        model.editDue(DueDate(year: 2026, month: 11, day: 27, hour: 16, minute: 45))
+        model.setDueTimeEnabled(false)
+
+        responder.enqueue(answer(due: "2026-12-01T10:30"))
+        await model.revise("Auf Dienstag um halb elf verschieben")
+        #expect(model.prefill.due == DueDate(year: 2026, month: 12, day: 1, hour: 10, minute: 30))
+
+        model.undoRevision()
+        #expect(model.prefill.due == DueDate(year: 2026, month: 11, day: 27))
+        model.setDueTimeEnabled(true)
+        #expect(model.prefill.due == DueDate(year: 2026, month: 11, day: 27, hour: 16, minute: 45))
     }
 
     @Test func undo_isDroppedByAnEditByHand() async {

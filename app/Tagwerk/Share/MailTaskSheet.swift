@@ -194,13 +194,10 @@ struct MailTaskSheet: View {
                     }
                 }
             }
-            if let due = model.due {
+            if model.due != nil {
                 Toggle("Uhrzeit", isOn: Binding(
-                    get: { due.hasTime },
-                    set: { on in
-                        let moment = due.startDate(in: calendar)
-                        model.editDue(DueDate(date: on ? moment.addingTimeInterval(9 * 3600) : moment, includeTime: on, calendar: calendar))
-                    }))
+                    get: { model.due?.hasTime == true },
+                    set: { model.setDueTimeEnabled($0) }))
             }
         } footer: {
             if !model.suggestedFields.isEmpty {

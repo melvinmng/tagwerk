@@ -50,6 +50,7 @@ final class MailTaskModel {
     @ObservationIgnored private let hasConsent: @MainActor () -> Bool
     @ObservationIgnored private let grantConsent: @MainActor () -> Void
     @ObservationIgnored private var edited: Set<Field> = []
+    @ObservationIgnored private var lastDueTime: (hour: Int, minute: Int)?
     @ObservationIgnored private var request: Task<Void, Never>?
     /// The follow-up about the proposal (plan ki-vorschlaege-anpassen, task E1): the request that is running or failed, the
     /// sentence of the last answer, and the fields before it for one step of "Rückgängig".
@@ -65,6 +66,7 @@ final class MailTaskModel {
         var title: String
         var notes: String
         var due: DueDate?
+        var lastDueTime: (hour: Int, minute: Int)?
         var suggestedFields: Set<Field>
         var edited: Set<Field>
     }
@@ -148,9 +150,25 @@ final class MailTaskModel {
 
     func editDue(_ value: DueDate?) {
         dropUndo()
-        due = value
+        updateDue(value)
         edited.insert(.due)
         suggestedFields.remove(.due)
+    }
+
+    func setDueTimeEnabled(_ enabled: Bool) {
+        guard var due, due.hasTime != enabled else { return }
+        due.hour = enabled ? (lastDueTime?.hour ?? 9) : nil
+        due.minute = enabled ? (lastDueTime?.minute ?? 0) : nil
+        editDue(due)
+    }
+
+    private func updateDue(_ value: DueDate?) {
+        due = value
+        if let hour = value?.hour {
+            lastDueTime = (hour: hour, minute: value?.minute ?? 0)
+        } else if value == nil {
+            lastDueTime = nil
+        }
     }
 
     /// Keeps a proposed value as it is: the mark "Vorschlag" goes, a later proposal does not replace it.
@@ -230,7 +248,8 @@ final class MailTaskModel {
     }
 
     private func applyRevision(_ answer: MailTaskSuggestion.Normalized, current: MailTaskSuggestion.Normalized) {
-        let before = Snapshot(title: title, notes: notes, due: due, suggestedFields: suggestedFields, edited: edited)
+        let before = Snapshot(title: title, notes: notes, due: due, lastDueTime: lastDueTime,
+                              suggestedFields: suggestedFields, edited: edited)
         var changed = false
         if answer.title != current.title {
             title = answer.title
@@ -245,7 +264,7 @@ final class MailTaskModel {
             changed = true
         }
         if let newDue = answer.due, newDue != current.due {
-            due = newDue
+            updateDue(newDue)
             suggestedFields.insert(.due)
             edited.remove(.due)
             changed = true
@@ -265,6 +284,7 @@ final class MailTaskModel {
         title = before.title
         notes = before.notes
         due = before.due
+        lastDueTime = before.lastDueTime
         suggestedFields = before.suggestedFields
         edited = before.edited
         dropUndo()
@@ -300,7 +320,7 @@ final class MailTaskModel {
             if !notes.isEmpty { suggestedFields.insert(.notes) }
         }
         if !edited.contains(.due), let due = result.due {
-            self.due = due
+            updateDue(due)
             suggestedFields.insert(.due)
         }
     }
