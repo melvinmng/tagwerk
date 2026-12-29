@@ -5271,5 +5271,8 @@
   "Deadline suchen": "Search deadlines",
   "Keine Deadline nach diesem Termin": "No deadline after this event",
   "Die gewählte Einkaufsliste ist nicht mehr verfügbar.": "The selected shopping list is no longer available.",
-  "Du hast keine Schreibrechte für die gewählte Einkaufsliste.": "You don’t have permission to edit the selected shopping list."
+  "Du hast keine Schreibrechte für die gewählte Einkaufsliste.": "You don’t have permission to edit the selected shopping list.",
+  "Keine passenden Regeln": "No matching rules",
+  "Titel oder Kalender": "Title or calendar",
+  "Ändere den Suchbegriff oder leere das Suchfeld.": "Try a different search term or clear the search field."
 }
