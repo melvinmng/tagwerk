@@ -1,8 +1,7 @@
 import SwiftUI
 import TagwerkCore
 
-/// The selection sheet shows the habits of the former tracker that are still missing, each with a tick. Every automatic
-/// source serves one habit and at most `HabitRules.maximumActive` habits are active; what does not fit is said before.
+/// Shows missing suggestions and previews which ones will need a manual check.
 struct HabitSuggestionSheet: View {
     let model: HabitsModel
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -52,7 +51,7 @@ struct HabitSuggestionSheet: View {
                     Text("\(selected.count) von \(suggestions.count) ausgewählt")
                         .foregroundStyle(.secondaryText)
                 } footer: {
-                    WrappingTextLabel.footnote("Höchstens \(HabitRules.maximumActive) aktive Gewohnheiten. Jede automatische Quelle gilt für höchstens eine Gewohnheit; ist sie schon vergeben, hakst du die Gewohnheit von Hand ab.")
+                    WrappingTextLabel.footnote("Jede automatische Quelle gilt für eine Gewohnheit. Ist sie schon vergeben, hakst du die neue Gewohnheit von Hand ab.")
                 }
             }
             .navigationTitle("Gewohnheiten auswählen")
@@ -64,7 +63,7 @@ struct HabitSuggestionSheet: View {
                         model.adopt(chosen)
                         dismiss()
                     }
-                    .disabled(plan.adoptions.isEmpty)
+                    .disabled(chosen.isEmpty)
                 }
             }
             .onAppear {
@@ -77,11 +76,8 @@ struct HabitSuggestionSheet: View {
         }
     }
 
-    /// The line under a name: that it will be ticked by hand, or that it no longer fits.
+    /// Shows the automatic source or explains why the habit will be checked manually.
     private func note(for suggestion: HabitSuggestion, in plan: HabitSuggestions.Plan) -> String? {
-        if plan.leftOut.contains(where: { $0.key == suggestion.key }) {
-            return String(localized: "Passt nicht mehr dazu: Pausiere oder lösche eine Gewohnheit.")
-        }
         if let adoption = plan.adoptions.first(where: { $0.suggestion.key == suggestion.key }) {
             if adoption.fellBackToManual {
                 return String(localized: "Quelle schon vergeben: Du hakst sie von Hand ab.")

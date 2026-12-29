@@ -29,8 +29,7 @@ final class RecipeImporter {
         case linkUnreadable
         /// The answer holds no ingredient.
         case nothingFound
-        /// More photos than `RecipePhotos.maximumCount`, or together too large to send.
-        case photosTooLarge
+        case tooManyPhotos, photosTooLarge
 
         var message: String {
             switch self {
@@ -41,7 +40,8 @@ final class RecipeImporter {
             case .failed: String(localized: "Das Rezept ließ sich nicht lesen. Versuch es noch einmal.")
             case .linkUnreadable: String(localized: "Die Seite ließ sich nicht laden. Prüfe den Link oder füge den Rezepttext ein.")
             case .nothingFound: String(localized: "In dem Rezept wurden keine Zutaten gefunden.")
-            case .photosTooLarge: String(localized: "Die Fotos sind zu viele oder zu groß. Nimm höchstens \(RecipePhotos.maximumCount) Fotos.")
+            case .tooManyPhotos: String(localized: "Höchstens \(RecipePhotos.maximumCount) Fotos pro Rezept.")
+            case .photosTooLarge: String(localized: "Die Fotos sind nach dem Verkleinern zusammen größer als 6 MiB. Wähle weniger Fotos aus.")
             }
         }
     }
@@ -161,9 +161,7 @@ final class RecipeImporter {
             guard !recipe.isEmpty else { throw Failure.nothingFound }
             message = .user(Self.inputText(recipe: recipe, categories: names, language: language, shoppingLanguage: shoppingLanguage))
         case .photos(let jpegs):
-            guard !jpegs.isEmpty else { throw Failure.nothingFound }
-            guard RecipePhotos.isSendable(byteCounts: jpegs.map(\.count)) else { throw Failure.photosTooLarge }
-            message = Self.photoMessage(jpegs, categories: names, language: language, shoppingLanguage: shoppingLanguage)
+            message = try Self.photoMessage(jpegs, categories: names, language: language, shoppingLanguage: shoppingLanguage)
         case .link(let url):
             let page = try await pageText(of: url)
             message = .user(Self.inputText(recipe: page, categories: names, language: language, shoppingLanguage: shoppingLanguage))
@@ -217,11 +215,7 @@ final class RecipeImporter {
             guard !recipe.isEmpty else { throw Failure.nothingFound }
             message = .user(Self.inputText(recipe: recipe, categories: names, language: language, shoppingLanguage: shoppingLanguage) + tail)
         case .photos(let jpegs):
-            guard !jpegs.isEmpty else { throw Failure.nothingFound }
-            guard RecipePhotos.isSendable(byteCounts: jpegs.map(\.count)) else { throw Failure.photosTooLarge }
-            let text = Self.inputText(recipe: nil, categories: names, language: language, shoppingLanguage: shoppingLanguage,
-                                      photoCount: jpegs.count) + tail
-            message = jpegs.count == 1 ? .userImage(text: text, jpeg: jpegs[0]) : .userImages(text: text, jpegs: jpegs)
+            message = try Self.photoMessage(jpegs, categories: names, language: language, shoppingLanguage: shoppingLanguage, tail: tail)
         case .link:
             guard let page = current.sourceText, !page.isEmpty else { throw Failure.linkUnreadable }
             message = .user(Self.inputText(recipe: page, categories: names, language: language, shoppingLanguage: shoppingLanguage) + tail)
@@ -520,10 +514,16 @@ final class RecipeImporter {
     }
 
     /// The request message for photos: one message with the text and one image per photo, so ChatGPT reads one recipe.
-    static func photoMessage(_ jpegs: [Data], categories: [String], language: VoiceLanguage,
-                             shoppingLanguage: VoiceLanguage? = nil) -> InputItem {
+    private static func photoMessage(_ jpegs: [Data], categories: [String], language: VoiceLanguage,
+                                     shoppingLanguage: VoiceLanguage?, tail: String = "") throws -> InputItem {
+        switch RecipePhotos.validate(byteCounts: jpegs.map(\.count)) {
+        case .valid: break
+        case .empty: throw Failure.nothingFound
+        case .tooMany: throw Failure.tooManyPhotos
+        case .tooLarge: throw Failure.photosTooLarge
+        }
         let text = inputText(recipe: nil, categories: categories, language: language, shoppingLanguage: shoppingLanguage,
-                             photoCount: jpegs.count)
+                             photoCount: jpegs.count) + tail
         return jpegs.count == 1 ? .userImage(text: text, jpeg: jpegs[0]) : .userImages(text: text, jpegs: jpegs)
     }
 

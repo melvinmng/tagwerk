@@ -264,18 +264,24 @@ struct HabitsModelTests {
         #expect(try #require(model.rows.first).isFulfilled == false)
     }
 
-    @Test func limits_tenUnpausedHabitsAndOneHabitPerSource() {
+    @Test func addAfterAllSuggestions_pauseAndResumeKeepsTheSourceReserved() async throws {
         let model = makeModel()
-        let water = addHabit(.water)
-        model.refreshLocal()
-        #expect(model.takenSources(excluding: nil) == [.water])
-        #expect(model.takenSources(excluding: water.id).isEmpty)
-        for index in 0..<9 { addHabit(.manual, name: "Nr. \(index)") }
-        model.refreshLocal()
-        #expect(model.habits.count == 10 && !model.canAddHabit)
-        habitStore.setPaused(water.id, true, today: today, calendar: calendar)
-        model.refreshLocal()
-        #expect(model.canAddHabit)
+        model.adopt(model.missingSuggestions)
+        let water = try #require(model.habits.first { $0.source == .water })
+        let extra = Habit(name: "Dehnen", symbol: "figure.walk", order: model.habits.count, start: today)
+        model.save(extra)
+        await model.toggle(extra.id)
+        #expect(model.rows.last?.id == extra.id)
+        #expect(model.todayCounter == HabitCounter(done: 1, total: 11))
+
+        model.setPaused(water.id, true)
+        #expect(model.todayCounter == HabitCounter(done: 1, total: 10))
+        #expect(model.takenSources(excluding: nil).contains(.water))
+        #expect(!model.takenSources(excluding: water.id).contains(.water))
+
+        model.setPaused(water.id, false)
+        #expect(model.todayCounter == HabitCounter(done: 1, total: 11))
+        #expect(model.rows.filter { $0.habit.source == .water }.map(\.id) == [water.id])
     }
 
     @Test func onChanged_firesAfterChanges() async {

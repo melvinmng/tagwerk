@@ -557,15 +557,20 @@ struct EventProbePipelineTests {
         #expect(friday.capacityInput.travelIntervals.isEmpty)
     }
 
-    @Test func manualTravel_addsTheBlock() async throws {
+    @Test(arguments: [20, 150, 180], [false, true])
+    func manualTravel_addsTheBlocks(minutes: Int, includesReturn: Bool) async throws {
         let harness = try ProbeHarness(travel: true)
+        harness.settings.travelShowsReturn = includesReturn
         let model = await harness.makeModel()
-        let override = TravelOverride(eventKey: "tagwerk-probe:test", seriesFrom: nil, mode: .fixed(minutes: 20))
+        let override = TravelOverride(eventKey: "tagwerk-probe:test", seriesFrom: nil, mode: .fixed(minutes: minutes))
         let result = await probe(harness.draft("Zahnarzt", from: harness.at(20, 10), location: "Praxis, Berlin"), in: model,
                                  travelOverride: override)
-        #expect(result.travel == .manual(minutes: 20))
+        #expect(result.travel == .manual(minutes: minutes))
         let friday = try #require(result.after.first { $0.day == harness.planDay(11, 20) })
-        #expect(friday.capacityInput.travelIntervals == [580..<600])
+        var expected = [(600 - minutes)..<600]
+        if includesReturn { expected.append(660..<(660 + minutes)) }
+        #expect(friday.capacityInput.travelIntervals == expected)
+        #expect(friday.draft?.travel == expected)
         #expect(TravelOverrideStore(context: harness.container.mainContext).all().isEmpty)
     }
 
@@ -576,6 +581,8 @@ struct EventProbePipelineTests {
         let result = await probe(harness.draft("Zahnarzt", from: harness.at(20, 10), location: "Praxis, Berlin"), in: model,
                                  travelOverride: override)
         #expect(result.travel == .none)
+        let friday = try #require(result.after.first { $0.day == harness.planDay(11, 20) })
+        #expect(friday.draft?.travel == [])
     }
 
     @Test func travelOff_orOnlineLocation_hasNoTravelRow() async throws {

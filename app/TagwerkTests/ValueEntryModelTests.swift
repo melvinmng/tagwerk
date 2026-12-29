@@ -62,6 +62,18 @@ struct ValueEntryModelTests {
         #expect(model.hint != nil)
     }
 
+    @Test(arguments: ["de_DE", "en_GB"])
+    func drinkAmounts_keepMilliliterPrecisionAndRespectBounds(localeIdentifier: String) {
+        let bounds = DrinkPresets.range
+        let range = Double(bounds.lowerBound)...Double(bounds.upperBound)
+        var model = ValueEntryModel(kind: .integer, range: range, step: 1, locale: Locale(identifier: localeIdentifier))
+        for (text, expected) in [("330", 330.0), ("375", 375.0), ("49", 50.0), ("2001", 2000.0)] {
+            model.begin(value: 250)
+            #expect(model.typed(text) == expected)
+            #expect(model.commit(current: expected, display: { "\(Int($0)) ml" }) == expected)
+        }
+    }
+
     @Test func update_changedRange_appliesToTypedValue() {
         var model = ValueEntryModel(kind: .integer, range: 1...52, step: 1, locale: german)
         model.begin(value: 2)
@@ -74,12 +86,27 @@ struct ValueEntryModelTests {
         kilocalories.begin(value: 2300)
         #expect(kilocalories.text == "2300")
         #expect(kilocalories.isEditing)
-        var factor = ValueEntryModel(kind: .decimal(fractionDigits: 2), range: 0.5...3, step: 0.5, locale: german)
-        factor.begin(value: 1.5)
-        #expect(factor.text == "1,5")
         var duration = ValueEntryModel(kind: .durationMinutes, range: 15...240, step: 15, locale: german)
         duration.begin(value: 90)
         #expect(duration.text == "90")
+    }
+
+    @Test func mealFactor_acceptsLocalizedQuartersAndLimitsEntry() {
+        #expect(MealItem.factorRange == 0.25...5)
+        #expect(MealItem.factorStep == 0.25)
+        for locale in [german, Locale(identifier: "en_US")] {
+            var model = ValueEntryModel(kind: .decimal(fractionDigits: 2), range: MealItem.factorRange,
+                                        step: MealItem.factorStep, locale: locale)
+            let separator = locale.decimalSeparator ?? "."
+            model.begin(value: 1.25)
+            #expect(model.text == "1\(separator)25")
+            for (input, expected) in [
+                ("0", 0.25), ("0\(separator)25", 0.25), ("0\(separator)75", 0.75),
+                ("1\(separator)25", 1.25), ("1\(separator)2", 1.25), ("5", 5), ("6", 5),
+            ] {
+                #expect(model.typed(input) == expected)
+            }
+        }
     }
 
     @Test func commit_withoutBegin_returnsCurrentValue() {

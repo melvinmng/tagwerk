@@ -197,6 +197,14 @@ struct HabitRulesTests {
         #expect(counter == HabitCounter(done: 2, total: 3))
     }
 
+    @Test func counter_includesChecksBeyondTheFirstTenHabits() {
+        let habits = (0..<12).map { _ in habit(start: today) }
+        var data = HabitFacts.empty
+        for item in habits { data.manualChecks[item.id] = [today] }
+        let counter = HabitRules.counter(habits, today: today, facts: data, calendar: calendar)
+        #expect(counter == HabitCounter(done: 12, total: 12))
+    }
+
     @Test func counter_withoutActiveHabits_isNil() {
         let paused = habit(start: day(11, 1), pausedSince: day(11, 10))
         #expect(HabitRules.counter([paused], today: today, facts: .empty, calendar: calendar) == nil)

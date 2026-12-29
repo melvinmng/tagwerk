@@ -655,7 +655,6 @@ struct MealSheet: View {
         let date = model.entryDate
         draft = MealDraft(title: item.name, kind: MealKind.forTime(date, calendar: model.calendar), date: date, items: [item],
                           origin: .manual, estimatedAt: nil)
-        draft.usesItemList = true
         phase = .editing
     }
 
@@ -686,7 +685,7 @@ struct MealDraft {
     var items: [MealItem] = []
     var origin: MealOrigin = .manual
     var estimatedAt: Date?
-    /// The meal was built from own foods: its items show with their amounts instead of the four value fields of a typed meal.
+    /// The meal has editable portions: show its items instead of the four value fields of a typed meal.
     var usesItemList = false
 
     init() {}
@@ -698,6 +697,8 @@ struct MealDraft {
         self.items = items
         self.origin = origin
         self.estimatedAt = estimatedAt
+        // A saved food still has a portion to edit when its factor is back at one.
+        usesItemList = items.contains { !$0.amount.isEmpty || $0.factor != 1 }
     }
 
     init(meal: MealValue, estimatedAt: Date?) {

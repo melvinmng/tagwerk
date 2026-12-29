@@ -3507,6 +3507,16 @@
         }
       }
     },
+    "%lld aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld active"
+          }
+        }
+      }
+    },
     "%lld aktualisiert": {
       "localizations": {
         "en": {
@@ -4387,16 +4397,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld of %2$lld days rated"
-          }
-        }
-      }
-    },
-    "%lld von %lld aktiv": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld of %lld active"
           }
         }
       }
@@ -6853,16 +6853,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Active alarms found"
-          }
-        }
-      }
-    },
-    "Aktive verwalten": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manage active habits"
           }
         }
       }
@@ -15713,12 +15703,12 @@
         }
       }
     },
-    "Die Fotos sind zu viele oder zu groß. Nimm höchstens %lld Fotos.": {
+    "Die Fotos sind nach dem Verkleinern zusammen größer als 6 MiB. Wähle weniger Fotos aus.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There are too many photos or they are too large. Use at most %lld photos."
+            "value": "The photos total more than 6 MiB after resizing. Select fewer photos."
           }
         }
       }
@@ -17079,12 +17069,12 @@
         }
       }
     },
-    "Diese Tabelle hat mehr als 8 Spalten. Bearbeite sie im Text.": {
+    "Diese Tabelle hat mehr als %lld Spalten. Bearbeite sie im Text.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This table has more than 8 columns. Edit it in the text."
+            "value": "This table has more than %lld columns. Edit it in the text."
           }
         }
       }
@@ -17301,16 +17291,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "This month · %@"
-          }
-        }
-      }
-    },
-    "Dieser Ordner ist fest vergeben und lässt sich nicht löschen oder bewegen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This folder has a fixed purpose and can’t be deleted or moved."
           }
         }
       }
@@ -18201,12 +18181,12 @@
         }
       }
     },
-    "Ein Ordner lässt sich nicht in sich selbst bewegen.": {
+    "Ein Ordner lässt sich nicht in sich selbst oder einen eigenen Unterordner bewegen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A folder can’t be moved into itself."
+            "value": "A folder can’t be moved into itself or one of its subfolders."
           }
         }
       }
@@ -25999,22 +25979,12 @@
         }
       }
     },
-    "Höchstens %lld aktive Gewohnheiten. Jede automatische Quelle gilt für höchstens eine Gewohnheit; ist sie schon vergeben, hakst du die Gewohnheit von Hand ab.": {
+    "Höchstens %lld Ordnerebenen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "At most %lld active habits. Each automatic source serves one habit at most; if it is already used, you tick the habit by hand."
-          }
-        }
-      }
-    },
-    "Höchstens %lld aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At most %lld active habits. Pause or delete one to add a new one."
+            "value": "Up to %lld folder levels"
           }
         }
       }
@@ -27500,6 +27470,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Each line becomes an item."
+          }
+        }
+      }
+    },
+    "Jede automatische Quelle gilt für eine Gewohnheit. Ist sie schon vergeben, hakst du die neue Gewohnheit von Hand ab.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each automatic source can be used for one habit. If it’s already in use, check off the new habit manually."
           }
         }
       }
@@ -34473,6 +34453,16 @@
         }
       }
     },
+    "Nicht alle Fotos konnten geladen werden. Prüfe die Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some photos could not be loaded. Check your selection."
+          }
+        }
+      }
+    },
     "Nicht alle Werte sind bekannt. Unbekannte Werte zählen nicht als 0.": {
       "localizations": {
         "en": {
@@ -36407,6 +36397,16 @@
         }
       }
     },
+    "Oberste Ordnerebene": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top level"
+          }
+        }
+      }
+    },
     "Objekterkennung nicht verfügbar.": {
       "localizations": {
         "en": {
@@ -37131,12 +37131,12 @@
         }
       }
     },
-    "Ordner lassen sich höchstens drei Ebenen tief verschachteln.": {
+    "Ordner lassen sich höchstens %lld Ebenen tief verschachteln.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folders can be nested three levels deep at most."
+            "value": "Folders can be nested up to %lld levels deep."
           }
         }
       }
@@ -37257,16 +37257,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Location → %@"
-          }
-        }
-      }
-    },
-    "Passt nicht mehr dazu: Pausiere oder lösche eine Gewohnheit.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No longer fits: pause or delete a habit."
           }
         }
       }
@@ -42780,6 +42770,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "System folder"
+          }
+        }
+      }
+    },
+    "Systemordner lassen sich nicht löschen oder bewegen und können keine Unterordner aufnehmen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System folders can’t be deleted or moved and can’t contain subfolders."
           }
         }
       }
@@ -50217,16 +50217,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "At a time of day"
-          }
-        }
-      }
-    },
-    "Zu viele Ordnerebenen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Too many folder levels"
           }
         }
       }

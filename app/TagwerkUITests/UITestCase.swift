@@ -526,7 +526,7 @@ extension UITestCase {
         let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label != %@", title, "Routinen und Module")).firstMatch
         if fromTop { for _ in 0..<4 { app.swipeDown() } }
         let groups = ["Tagesplaner": "Planung und Zeiten", "Einkaufsliste": "Quellen und Zugriff",
-                      "Notizen": "Routinen und Module", "Routinen": "Routinen und Module",
+                      "Erfassen": "Routinen und Module", "Notizen": "Routinen und Module", "Routinen": "Routinen und Module",
                       "Freunde": "Routinen und Module", "Finanzen": "Routinen und Module"]
         if let group = groups[title] {
             let disclosure = app.buttons[group].firstMatch

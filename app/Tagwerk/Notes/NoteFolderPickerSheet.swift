@@ -1,9 +1,10 @@
 import SwiftUI
 import TagwerkCore
 
-/// A sheet with the folder tree to pick a destination for notes or for a folder. `nil` stands for "Notizen".
+/// A sheet to pick a destination in the folder tree. `nil` means the default notes folder or the top level for folders.
 struct NoteFolderPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     let store: NoteStore
     let title: LocalizedStringKey
@@ -32,11 +33,12 @@ struct NoteFolderPickerSheet: View {
         let folders = Dictionary(uniqueKeysWithValues: infos.map { ($0.id, $0) })
         let groups = Dictionary(grouping: nodes) { SearchText.fold($0.folder.name) }
         let matches = nodes.filter { search.isEmpty || Self.path($0.folder, in: folders).localizedStandardContains(search) }
-        let root = String(localized: "Notizen")
+        let root = movingFolderID == nil ? String(localized: "Notizen") : String(localized: "Oberste Ordnerebene")
+        let rootSymbol = movingFolderID == nil ? "note.text" : "folder"
         NavigationStack {
             List {
                 if search.isEmpty || root.localizedStandardContains(search) {
-                    row(name: root, id: nil, depth: 1, symbol: "note.text")
+                    row(name: root, id: nil, depth: 1, symbol: rootSymbol, reason: reason(nil, infos: infos))
                 }
                 ForEach(matches) { node in
                     let duplicate = (groups[SearchText.fold(node.folder.name)]?.count ?? 0) > 1
@@ -75,7 +77,7 @@ struct NoteFolderPickerSheet: View {
         return names.reversed().joined(separator: " › ")
     }
 
-    private func reason(_ id: UUID, infos: [NoteFolderInfo]) -> String? {
+    private func reason(_ id: UUID?, infos: [NoteFolderInfo]) -> String? {
         guard let movingFolderID else { return nil }
         do {
             try NoteFolderRules.validateMove(movingFolderID, to: id, in: infos)
@@ -85,7 +87,7 @@ struct NoteFolderPickerSheet: View {
         } catch NoteFolderRules.MoveError.cycle {
             return id == movingFolderID ? String(localized: "Dieser Ordner selbst") : String(localized: "Eigener Unterordner")
         } catch NoteFolderRules.MoveError.tooDeep {
-            return String(localized: "Zu viele Ordnerebenen")
+            return String(localized: "Höchstens \(NoteFolderRules.maximumDepth) Ordnerebenen")
         } catch {
             return String(localized: "Ordner nicht verfügbar")
         }
@@ -102,7 +104,9 @@ struct NoteFolderPickerSheet: View {
                     if let path { Text(path).font(.caption).foregroundStyle(.secondaryText) }
                     if let reason { Text(reason).font(.footnote) }
                 }
-                Spacer()
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if id == currentFolderID {
                     Image(systemName: "checkmark")
                         .foregroundStyle(.tint)
@@ -110,7 +114,7 @@ struct NoteFolderPickerSheet: View {
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.leading, CGFloat(depth - 1) * 18)
+            .padding(.leading, NotesFoldersView.folderIndent(depth: depth, typeSize: typeSize))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

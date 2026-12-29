@@ -129,6 +129,58 @@ final class CaptureUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "AX3/dark Erfassen › Trinken", for: [.textClipped, .contrast])
     }
 
+    func testDrinkSheet_keepsExactAmountsAfterAddingAndEditing() {
+        tab("Erfassen")
+        captureButton("Trinken").tap()
+        let drinks = app.navigationBars["Trinken"]
+        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        let newAmount = app.descendants(matching: .any)["Andere Menge"].firstMatch
+        scrollTo(newAmount)
+        replaceStepperValue(newAmount, text: "330")
+        let add = app.buttons["330 ml hinzufügen"].firstMatch
+        scrollTo(add)
+        add.tap()
+        waitUntilGone(drinks)
+
+        captureButton("Trinken").tap()
+        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        let added = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 330 ml")).firstMatch
+        scrollTo(added)
+        added.tap()
+        let editSheet = app.navigationBars["Wasser"]
+        XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
+        let editAmount = app.descendants(matching: .any)["Menge"].firstMatch
+        XCTAssertEqual(editAmount.value as? String, "330 ml")
+        replaceStepperValue(editAmount, text: "375")
+        tapButton("Sichern")
+        waitUntilGone(editSheet)
+
+        let saved = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 375 ml")).firstMatch
+        scrollTo(saved)
+        saved.tap()
+        XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(editAmount.value as? String, "375 ml")
+    }
+
+    func testDrinkPresets_keepExactAmountAfterReopeningSettings() {
+        tab("Einstellungen")
+        openSettingsRow("Erfassen", fromTop: false)
+        let settingsPage = app.navigationBars["Erfassen"]
+        XCTAssertTrue(settingsPage.waitForExistence(timeout: Self.timeout))
+        let portion = app.descendants(matching: .any)["drinkPreset2"].firstMatch
+        dragUntilClearOfBars(portion, towardsTopWhileAbsent: false, what: "Second drink portion")
+        XCTAssertEqual(portion.value as? String, "330 ml")
+        replaceStepperValue(portion, text: "375")
+        XCTAssertEqual(portion.value as? String, "375 ml")
+
+        settingsPage.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: Self.timeout))
+        openSettingsRow("Erfassen", fromTop: false)
+        XCTAssertTrue(settingsPage.waitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(portion, towardsTopWhileAbsent: false, what: "Second drink portion")
+        XCTAssertEqual(portion.value as? String, "375 ml")
+    }
+
     /// Deleting a drink in the sheet "Trinken" shows the capsule inside the sheet (it covers the capsule of the tab), and "Rückgängig"
     /// brings the entry back. The demo data holds two drinks of the day.
     func testDrinkSheet_deleteOffersUndoInsideTheSheet() throws {

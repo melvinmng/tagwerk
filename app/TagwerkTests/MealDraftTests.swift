@@ -77,11 +77,15 @@ struct MealDraftTests {
 
     // MARK: Own foods (plan nutrition, strand E)
 
+    @Test func typedMeal_keepsTheValueFieldsWhenReopened() {
+        let draft = MealDraft(meal: typedDraft().value, estimatedAt: nil)
+        #expect(draft.isManualSingle)
+        #expect(draft.manualKcal == 200)
+    }
+
     @Test func foodItem_showsAsItemList_notAsFourFields() {
         let item = FoodValue(name: "Skyr", reference: .per100g, kcal: 62, protein: 11).item(amount: 250)
-        var draft = MealDraft(title: "Skyr", kind: .snack, date: Date(timeIntervalSince1970: 0), items: [item], origin: .manual, estimatedAt: nil)
-        #expect(draft.isManualSingle, "without the flag a single typed item shows the value fields")
-        draft.usesItemList = true
+        let draft = MealDraft(title: "Skyr", kind: .snack, date: Date(timeIntervalSince1970: 0), items: [item], origin: .manual, estimatedAt: nil)
         #expect(!draft.isManualSingle, "an item of an own food keeps its amount visible")
         #expect(draft.value.items.first?.amount == "250 g")
         #expect(draft.value.kcal == 155 && draft.canSave)
@@ -91,9 +95,28 @@ struct MealDraftTests {
         let skyr = FoodValue(name: "Skyr", reference: .per100g, kcal: 62, protein: 11).item(amount: 250)
         let oats = FoodValue(name: "Haferflocken", reference: .per100g, kcal: 372, nutrients: NutrientValues(fiber: 10)).item(amount: 60)
         var draft = MealDraft(title: "Skyr", kind: .breakfast, date: Date(timeIntervalSince1970: 0), items: [skyr], origin: .manual, estimatedAt: nil)
-        draft.usesItemList = true
         draft.items.append(oats)
         #expect(abs(draft.value.kcal - (155 + 223.2)) < 0.001)
         #expect(!draft.value.hasEstimate, "items of own foods are exact")
+    }
+
+    @Test func scaledSingleFood_keepsItsQuantityControlWhenReopened() {
+        var item = FoodValue(name: "Skyr", reference: .per100g, kcal: 64, protein: 12).item(amount: 100)
+        item.factor = 0.75
+        let meal = MealValue(id: UUID(), date: Date(timeIntervalSince1970: 0), kind: .snack, title: "Skyr",
+                             items: [item], origin: .manual)
+        var draft = MealDraft(meal: meal, estimatedAt: nil)
+
+        #expect(!draft.isManualSingle)
+        #expect(draft.value.items == [item])
+        #expect(draft.value.kcal == 48)
+        draft.items[0].factor = 1
+        #expect(!draft.isManualSingle)
+        #expect(draft.value.kcal == 64)
+
+        var reopened = MealDraft(meal: draft.value, estimatedAt: nil)
+        #expect(!reopened.isManualSingle)
+        reopened.items[0].factor = 0.25
+        #expect(reopened.value.kcal == 16)
     }
 }

@@ -11,29 +11,10 @@ struct HabitListView: View {
     var body: some View {
         List {
             Section {
-                let active = model.habits.filter { $0.pausedSince == nil }.count
-                ProgressView(value: Double(active), total: Double(HabitRules.maximumActive)) {
-                    Text("\(active) von \(HabitRules.maximumActive) aktiv")
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(active) von \(HabitRules.maximumActive) aktiv")
-                if !model.canAddHabit {
-                    Menu("Aktive verwalten") {
-                        ForEach(model.habits.filter { $0.pausedSince == nil }) { habit in
-                            Button(habit.name) { sheet = habit }
-                        }
-                    }
-                }
+                Text("\(model.todayCounter?.total ?? 0) aktiv")
                 Button { creating = true } label: { FormActionLabel("Gewohnheit anlegen", systemImage: "plus.circle") }
-                    .disabled(!model.canAddHabit)
                 if !model.missingSuggestions.isEmpty {
                     Button { adoptingSuggestions = true } label: { FormActionLabel("Gewohnheiten auswählen", systemImage: "checklist") }
-                        .disabled(!model.canAddHabit)
-                }
-            } footer: {
-                if !model.canAddHabit {
-                    Text("Höchstens \(HabitRules.maximumActive) aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.")
-                        .foregroundStyle(.secondaryText)
                 }
             }
             Section {

@@ -88,7 +88,7 @@ public struct NoteFolderNode: Sendable, Hashable, Identifiable {
 /// Pure rules of the note folders: tree, depth, names, counts and the retention of deleted notes.
 public enum NoteFolderRules {
     /// Folders nest at most this deep (a top-level folder has depth 1).
-    public static let maximumDepth = 3
+    public static let maximumDepth = 5
     public static let nameLimit = HabitRules.nameLimit
     /// Deleted notes are removed for good after this many days.
     public static let retentionDays = 30
@@ -169,32 +169,38 @@ public enum NoteFolderRules {
         return true
     }
 
-    /// Levels of the folder's own subtree, counting the folder itself (a folder without children has height 1).
-    static func height(of id: UUID, in folders: [NoteFolderInfo]) -> Int {
-        guard let node = tree(folders).flatMap(\.flattened).first(where: { $0.id == id }) else { return 0 }
-        func levels(_ node: NoteFolderNode) -> Int { 1 + (node.children.map(levels).max() ?? 0) }
-        return levels(node)
-    }
-
     /// Whether a new folder may be created below `parentID` (`nil` is the top level).
     public static func canCreateFolder(under parentID: UUID?, in folders: [NoteFolderInfo]) -> Bool {
-        guard let parentID else { return true }
-        guard let parent = folders.first(where: { $0.id == parentID }), parent.role == nil,
-              let depth = depth(of: parentID, in: folders) else { return false }
-        return depth < maximumDepth
+        (try? validateCreation(under: parentID, in: folders)) != nil
+    }
+
+    /// Checks that the destination accepts a new folder and leaves room for one more level.
+    public static func validateCreation(under parentID: UUID?, in folders: [NoteFolderInfo]) throws {
+        guard let parentID else { return }
+        try validateParent(parentID, in: folders)
+        guard let parentDepth = depth(of: parentID, in: folders) else { throw MoveError.unknownFolder }
+        guard parentDepth < maximumDepth else { throw MoveError.tooDeep }
     }
 
     /// Checks a move of `id` below `parentID`: no system folder, no move into itself or its own subtree, and the
     /// moved subtree must still fit into `maximumDepth`.
     public static func validateMove(_ id: UUID, to parentID: UUID?, in folders: [NoteFolderInfo]) throws {
-        guard let folder = folders.first(where: { $0.id == id }) else { throw MoveError.unknownFolder }
-        guard folder.role == nil else { throw MoveError.systemFolder }
-        guard let parentID else { return }
-        guard let parent = folders.first(where: { $0.id == parentID }),
-              let parentDepth = depth(of: parentID, in: folders) else { throw MoveError.unknownFolder }
+        guard let index = folders.firstIndex(where: { $0.id == id }) else { throw MoveError.unknownFolder }
+        guard folders[index].role == nil else { throw MoveError.systemFolder }
+        if let parentID { try validateParent(parentID, in: folders) }
+
+        var proposed = folders
+        proposed[index].parentID = parentID
+        // A cycle has no top-level ancestor, so the moved folder cannot appear in the proposed tree.
+        guard let node = tree(proposed).flatMap(\.flattened).first(where: { $0.id == id }) else {
+            throw MoveError.cycle
+        }
+        guard node.flattened.allSatisfy({ $0.depth <= maximumDepth }) else { throw MoveError.tooDeep }
+    }
+
+    private static func validateParent(_ id: UUID, in folders: [NoteFolderInfo]) throws {
+        guard let parent = folders.first(where: { $0.id == id }) else { throw MoveError.unknownFolder }
         guard parent.role == nil else { throw MoveError.systemFolder }
-        if subtreeIDs(of: id, in: folders).contains(parentID) { throw MoveError.cycle }
-        if parentDepth + height(of: id, in: folders) > maximumDepth { throw MoveError.tooDeep }
     }
 
     // MARK: Names

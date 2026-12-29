@@ -26,7 +26,7 @@ struct DrinkSheet: View {
                     }
                     .padding(.vertical, 4)
                     .listRowBackground(Color.blue.opacity(0.09))
-                    ValueStepper("Andere Menge", value: $amount, in: 50...2000, step: 50, unit: "ml") { "\($0) ml" }
+                    ValueStepper("Andere Menge", value: $amount, in: DrinkPresets.range, unit: "ml", buttonStep: 50) { "\($0) ml" }
                     DatePicker("Zeit", selection: $time, displayedComponents: .hourAndMinute)
                     Button {
                         let amount = amount
@@ -162,7 +162,7 @@ struct DrinkEditSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                ValueStepper("Menge", value: $drink.milliliters, in: 50...2000, step: 50, unit: "ml") { "\($0) ml" }
+                ValueStepper("Menge", value: $drink.milliliters, in: DrinkPresets.range, unit: "ml", buttonStep: 50) { "\($0) ml" }
                 DatePicker("Zeit", selection: $drink.date, displayedComponents: .hourAndMinute)
             }
             .navigationTitle("Wasser")
