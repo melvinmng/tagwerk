@@ -38,6 +38,14 @@ extension NoteStore {
         readingPlans().filter { $0.closedAt != nil }.max { ($0.closedAt ?? .distantPast) < ($1.closedAt ?? .distantPast) }
     }
 
+    /// The most recently ended plan that still has something to read, offered only while no plan runs.
+    var resumableReadingPlan: BibleReadingPlanRecord? {
+        let plans = readingPlans()
+        guard !plans.contains(where: \.isActive) else { return nil }
+        return plans.sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
+            .first { $0.plan?.next != nil }
+    }
+
     /// The next section of the running plan with its status and expected end; `nil` without a running plan, for a plan that
     /// cannot be read and for a plan with nothing left to read.
     func readingPlanOffer(today: PlanDay, calendar: Calendar = .current) -> ReadingPlanOffer? {
@@ -125,6 +133,23 @@ extension NoteStore {
         saveReadingPlans()
     }
 
+    /// Reactivates the offered plan and reschedules unread sections from today, keeping the exact reading position.
+    func resumeReadingPlan(id: UUID, today: PlanDay) {
+        guard let record = resumableReadingPlan, record.id == id, var plan = record.plan else { return }
+        let closedAt = record.closedAt
+        let anchorDayKey = record.anchorDayKey
+        let anchorSection = record.anchorSection
+        plan.redistribute(from: today)
+        record.anchorDayKey = plan.anchorDay.dayKey
+        record.anchorSection = plan.anchorSection
+        record.closedAt = nil
+        if !saveReadingPlans() {
+            record.closedAt = closedAt
+            record.anchorDayKey = anchorDayKey
+            record.anchorSection = anchorSection
+        }
+    }
+
     /// Deletes the plan only; sessions and notes stay (LP12).
     func deleteReadingPlan(_ record: BibleReadingPlanRecord, undo: UndoCenter? = nil) {
         let snapshot = BibleReadingPlanBackup(record)
@@ -159,8 +184,12 @@ extension NoteStore {
         if plan.isFinished, record.closedAt == nil { record.closedAt = now() }
     }
 
-    private func saveReadingPlans() {
+    @discardableResult
+    private func saveReadingPlans() -> Bool {
+        let previous = revision
         save(affectsHabits: false)
+        guard revision != previous else { return false }
         onBibleStudyChanged?()
+        return true
     }
 }

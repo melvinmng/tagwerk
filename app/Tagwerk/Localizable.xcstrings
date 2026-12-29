@@ -30379,6 +30379,26 @@
         }
       }
     },
+    "Leseplan fortsetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume reading plan"
+          }
+        }
+      }
+    },
+    "Leseplan fortsetzen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume reading plan · %@"
+          }
+        }
+      }
+    },
     "Leseplan löschen? Sitzungen und Notizen bleiben erhalten.": {
       "localizations": {
         "en": {
