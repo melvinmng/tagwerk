@@ -4,8 +4,9 @@ final class PlanUITests: UITestCase {
     // A new time block starts at the next full hour of "now", and the hour grid scrolls to "now". A fixed morning time keeps the
     // test independent of the hour of the run; the late-evening rounding is covered by `BlockStartTests`.
     override var extraLaunchArguments: [String] {
-        // The month test selects the 15th. Pin today to the 14th so that the tap selects a different day.
-        let clock = name.contains("MonthPagesBySwiping") ? ["-TagwerkUITestNow", "2026-12-14T09:30"] : Self.morningClockArguments
+        // The month test selects the 15th. The travel test expects a day without a clock change or UTC offset label.
+        let fixedDate = name.contains("MonthPagesBySwiping") || name.contains("TravelMenu")
+        let clock = fixedDate ? ["-TagwerkUITestNow", "2026-12-14T09:30"] : Self.morningClockArguments
         return clock + (name.contains("TravelMenu") ? ["-TagwerkDemoTravel"] : [])
             // The route `plan/unplanned` of the widget "Ungeplant", handled once at launch (see `UITestMode.route`).
             + (name.contains("UnplannedRequest") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
