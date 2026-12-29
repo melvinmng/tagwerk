@@ -75,6 +75,8 @@ PersonalExperimentsUITests 259
 # Day controls: 146.5 s in 52346934118 and 219 s at the year boundary in 52353317033.
 PlanDayControlsUITests 366
 PlanUITests 355
+# Estimate for the two drawer scenarios based on the PlanUITests average, pending runner timings.
+UnplannedDayChoicesUITests 80
 ProjectBoardGitHubUITests 290
 ProjectBoardUITests 660
 ProjectProgressPageUITests 530
