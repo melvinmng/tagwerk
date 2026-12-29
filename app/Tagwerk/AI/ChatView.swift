@@ -167,13 +167,15 @@ struct ChatView: View {
     }
 
     private func startVoiceMode() {
-        guard let voice else { return }
         explainingVoiceMode = false
         environment.settings.voiceModeExplained = true
-        voice.cancel()
+        voice?.cancel()
         composing = false
         let mode = environment.voiceMode
-        mode.onMoveToDraft = { text in voice.fillDraft(draft.isEmpty ? text : draft + " " + text) }
+        mode.onMoveToDraft = { text in
+            let combined = draft.isEmpty ? text : draft + " " + text
+            if let voice { voice.fillDraft(combined) } else { draft = combined }
+        }
         mode.onEnded = { detent = .large }
         detent = .medium
         mode.start()
