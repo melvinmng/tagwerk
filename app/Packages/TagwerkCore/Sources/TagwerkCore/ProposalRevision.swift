@@ -148,10 +148,10 @@ public struct ProposalRevision<Item: Identifiable & Equatable & Sendable>: Senda
 
     /// Replaces the whole set of items by the answer: items of the answer that are new are added (mark `byAssistant`), items it
     /// changes get the mark `byAssistant`, items it no longer holds are removed, and items it repeats unchanged keep their
-    /// mark. The order is the order of the answer. A pinned item the answer changes or removes is reported as overwritten, so
-    /// the screen can say so; "Rückgängig" brings everything back. An answer that equals the items does nothing.
+    /// mark. The order is the order of the answer. A pinned item the answer changes or removes is reported as overwritten.
+    /// When only accompanying metadata changes, keep the current rows as the matching undo step.
     @discardableResult
-    public mutating func replaceAll(with answer: [Item]) -> Outcome {
+    public mutating func replaceAll(with answer: [Item], metadataChanged: Bool = false) -> Outcome {
         var outcome = Outcome()
         let before = State(items: items, marks: marks, proposals: proposals)
         var result: [Item] = []
@@ -182,6 +182,7 @@ public struct ProposalRevision<Item: Identifiable & Equatable & Sendable>: Senda
             newProposals[item.id] = nil
         }
         guard !outcome.changed.isEmpty || !outcome.added.isEmpty || !outcome.removed.isEmpty || result.map(\.id) != items.map(\.id) else {
+            if metadataChanged { undoState = before }
             return outcome
         }
         items = result
