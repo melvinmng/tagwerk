@@ -8,6 +8,7 @@ struct RescheduleDateSheet: View {
     let calendar: Calendar
     let onPick: (DueDate) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var date: Date
 
     init(item: TaskItem, planning: Bool = false, calendar: Calendar, now: Date, onPick: @escaping (DueDate) -> Void) {
@@ -23,17 +24,22 @@ struct RescheduleDateSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(item.title).font(.headline)
-                    if planning, let due = item.due?.startDate(in: calendar) {
+                    if planning, let due = item.due {
                         AdaptiveValueRow {
                             Text("Fälligkeit")
                         } value: {
-                            Text(verbatim: due.formatted(date: .abbreviated, time: .omitted))
+                            Text(verbatim: formatted(due.startDate(in: calendar), showTime: due.hasTime))
                                 .foregroundStyle(.secondaryText)
                         }
                         .accessibilityElement(children: .combine)
                     }
                     DatePicker("Datum", selection: $date, displayedComponents: .date)
                         .datePickerStyle(.compact)
+                    if planning, PlanDay(date: date, calendar: calendar).isAfterDueDate(item.due) {
+                        Label("Der gewählte Plantag liegt nach der Fälligkeit.", systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.orangeText)
+                    }
                     Text(planning ? String(localized: "Nur der Plantag ändert sich.") : String(localized: "Nur die Fälligkeit ändert sich."))
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }.padding()
@@ -43,7 +49,7 @@ struct RescheduleDateSheet: View {
                     onPick(DueDate(date: date, includeTime: false, calendar: calendar))
                     dismiss()
                 } label: {
-                    let day = date.formatted(date: .abbreviated, time: .omitted)
+                    let day = formatted(date, showTime: false)
                     Group {
                         if planning { Text("Für \(day) einplanen") }
                         else { Text("Fällig am \(day)") }
@@ -55,6 +61,7 @@ struct RescheduleDateSheet: View {
                 .background(.bar)
             }
             .environment(\.calendar, calendar)
+            .environment(\.timeZone, calendar.timeZone)
             .navigationTitle(planning ? String(localized: "Einplanen") : String(localized: "Fälligkeit ändern"))
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
@@ -62,5 +69,10 @@ struct RescheduleDateSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
             }
         }
+    }
+
+    private func formatted(_ date: Date, showTime: Bool) -> String {
+        date.formatted(Date.FormatStyle(date: .abbreviated, time: showTime ? .shortened : .omitted,
+                                        locale: locale, calendar: calendar, timeZone: calendar.timeZone))
     }
 }
