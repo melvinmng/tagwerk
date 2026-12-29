@@ -55560,6 +55560,16 @@
         }
       }
     },
+    "Änderungen am Kontakteintrag verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes to this contact entry?"
+          }
+        }
+      }
+    },
     "Änderungen ansagen": {
       "localizations": {
         "en": {

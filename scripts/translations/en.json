@@ -5469,5 +5469,6 @@
   "Belegt durch „%@“ (aktiv)": "Used by “%@” (active)",
   "Belegt durch „%@“ (pausiert)": "Used by “%@” (paused)",
   "Für diese Menge": "For this amount",
-  "Gib eine Menge über 0 und höchstens 10.000 ein.": "Enter an amount greater than 0 and no more than 10,000."
+  "Gib eine Menge über 0 und höchstens 10.000 ein.": "Enter an amount greater than 0 and no more than 10,000.",
+  "Änderungen am Kontakteintrag verwerfen?": "Discard changes to this contact entry?"
 }
