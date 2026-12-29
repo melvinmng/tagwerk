@@ -357,6 +357,9 @@ struct CapacityCard: View {
                         WrappingTextLabel(text: note, style: .caption1, color: UIColor(Color.secondaryText))
                     }
                 }
+                if !plan.isPast, let hint = CapacityText.recurringHint(plan.recurring) {
+                    WrappingTextLabel(text: hint, style: .caption1, color: UIColor(Color.secondaryText))
+                }
                 if suggestedMinutes > 0 {
                     let suggested = CapacityText.duration(suggestedMinutes)
                     let freeAfter = CapacityText.duration(PlanningModel.freeAfterAccepting(

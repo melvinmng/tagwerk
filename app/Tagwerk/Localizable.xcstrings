@@ -40033,6 +40033,16 @@
         }
       }
     },
+    "Serienaufwand %@ · Zählt erst mit Zeitblock als belegt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring effort %@ · Counts as busy only when scheduled in a time block."
+          }
+        }
+      }
+    },
     "Servervorlage und Anleitung teilen": {
       "localizations": {
         "en": {

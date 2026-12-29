@@ -2534,6 +2534,11 @@ struct PlanningModelTests {
         let tomorrowWithoutEffort = try #require(model.days.first { $0.day == tomorrow })
         #expect(todayWithOverride.recurring.map(\.minutes) == [60])
         #expect(tomorrowWithoutEffort.recurring.isEmpty)
+        #expect(CapacityText.recurringHint(todayWithOverride.recurring)?.contains(CapacityText.duration(60)) == true)
+        #expect(CapacityText.recurringHint(tomorrowWithoutEffort.recurring) == nil)
+        var completed = try #require(todayWithOverride.recurring.first)
+        completed.isDone = true
+        #expect(CapacityText.recurringHint([completed]) == nil)
 
         await model.setRecurringEffort(120, task: task.id, day: today, forAll: true)
 
@@ -2541,6 +2546,9 @@ struct PlanningModelTests {
             let plan = try #require(model.days.first { $0.day == day })
             #expect(plan.recurring.map(\.minutes) == [120])
             #expect(model.recurringItem(for: task, on: day)?.minutes == 120)
+            #expect(CapacityText.recurringHint(plan.recurring)?.contains(CapacityText.duration(120)) == true)
+            let previous = day == today ? todayWithOverride : tomorrowWithoutEffort
+            #expect(plan.capacity.freeMinutes == previous.capacity.freeMinutes)
         }
     }
 

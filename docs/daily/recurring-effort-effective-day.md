@@ -4,4 +4,4 @@
 
 Frühere Serienwerte und Tagesausnahmen an anderen Tagen behalten ihre Gültigkeit. Ein leerer Aufwand setzt den Serienwert auf null Minuten. Eine danach gesetzte Tagesausnahme gilt wieder für ihren eigenen Tag.
 
-Die Planungsansicht lädt den Aufwand nach dem Speichern neu. Die Anzeige des reservierten Aufwands verwendet denselben Wert wie die direkte Abfrage. Für die belegte Zeit zählen weiterhin die eingeplanten Zeitblöcke.
+Die Planungsansicht lädt den Aufwand nach dem Speichern neu. Die Kapazitätskarte zeigt die Summe der offenen Serienaufgaben für den jeweiligen Tag. Erledigte Aufgaben entfallen. Für die belegte Zeit zählen weiterhin die eingeplanten Zeitblöcke.
