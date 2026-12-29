@@ -7,6 +7,39 @@ import Testing
 
 @MainActor
 struct PersonalIssuePlanTests {
+    @Test func removalMessageUsesSavedDatesAndShowsTheDayRemovedWithAPersonalTask() throws {
+        let start = PlanDay(year: 2026, month: 12, day: 30)
+        let due = PlanDay(year: 2027, month: 1, day: 4)
+        let assigned = PlanDay(year: 2027, month: 1, day: 2)
+        let plan = try #require(PersonalIssuePlan(start: start, due: due))
+        let removal = PersonalDatesSheet.Removal(plan: plan, needsProject: true, assignedDay: assigned)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Pacific/Auckland"))
+        let locale = Locale(identifier: "en_US")
+        let message = removal.message(calendar: calendar, locale: locale)
+
+        #expect(removal.dayToRemove == assigned)
+        #expect(message.contains("12/30/2026"))
+        #expect(message.contains("01/04/2027"))
+        #expect(message.contains("01/02/2027"))
+        #expect(removal != PersonalDatesSheet.Removal(plan: plan, needsProject: true, assignedDay: nil))
+    }
+
+    @Test func removalMessageShowsOnlyThePersonalDueDateForAProjectTask() throws {
+        let assigned = PlanDay(year: 2027, month: 1, day: 2)
+        let due = PlanDay(year: 2027, month: 2, day: 3)
+        let plan = try #require(PersonalIssuePlan(start: nil, due: due))
+        let removal = PersonalDatesSheet.Removal(plan: plan, needsProject: false, assignedDay: assigned)
+        let calendar = Calendar(identifier: .gregorian)
+        let locale = Locale(identifier: "de_DE")
+        let message = removal.message(calendar: calendar, locale: locale)
+
+        #expect(removal.dayToRemove == nil)
+        #expect(message.split(separator: "\n").count == 3)
+        #expect(message.contains("03.02.2027"))
+        #expect(!message.contains(DateText.numericDate(assigned, calendar: calendar, locale: locale)))
+    }
+
     @Test func build18StoreKeepsTasksAndSettingsWhenAddingPersonalPlans() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "personal-plan-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

@@ -13111,12 +13111,32 @@
         }
       }
     },
+    "Das Issue und seine Daten bleiben auf GitHub unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The issue and its data will remain unchanged on GitHub."
+          }
+        }
+      }
+    },
     "Das Issue verschwindet aus Aufgaben und Planung.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The issue will disappear from tasks and planning."
+          }
+        }
+      }
+    },
+    "Das Issue verschwindet aus deinen Aufgaben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The issue will be removed from your tasks."
           }
         }
       }
@@ -13987,6 +14007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your values will replace the marked fields on %@."
+          }
+        }
+      }
+    },
+    "Deine persönliche Planung wird in Tagwerk entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your personal plan will be removed from Tagwerk."
           }
         }
       }
@@ -15315,6 +15345,16 @@
         }
       }
     },
+    "Die Einplanung am %@ wird ebenfalls entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task will also be removed from the plan for %@."
+          }
+        }
+      }
+    },
     "Die Einwilligung gilt auch für „Artikel übersetzen“; dabei gehen die Namen deiner Artikel und die Zielsprache an ChatGPT, ohne Kategorien.": {
       "localizations": {
         "en": {
@@ -16498,6 +16538,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The most recent %1$lld copies stay in the backup folder for up to %2$lld days."
+          }
+        }
+      }
+    },
+    "Die persönliche Planung hat sich geändert. Öffne sie erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The personal plan has changed. Open it again."
           }
         }
       }
@@ -36934,6 +36984,16 @@
         }
       }
     },
+    "Persönlich fällig am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal due date: %@"
+          }
+        }
+      }
+    },
     "Persönlich planen": {
       "localizations": {
         "en": {
@@ -36984,12 +37044,32 @@
         }
       }
     },
+    "Persönliche Planung entfernen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove personal plan?"
+          }
+        }
+      }
+    },
     "Persönliche Planung · nur in Tagwerk": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Personal plan · only in Tagwerk"
+          }
+        }
+      }
+    },
+    "Persönlicher Start ab %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal start date: %@"
           }
         }
       }
