@@ -199,6 +199,10 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - **Gleiche Termine** in mehreren Kalendern fasst Tagwerk nur nach deiner Zustimmung zusammen. **Einstellungen → Planen → Kalender-Diagnose** zeigt je Kalender, welche Termine gelesen und gezeigt werden.
 - **Wichtige Deadlines:** P1-Aufgaben, GitHub-Epics (Label `epic`) und Termine aus Deadline-Kalendern.
 
+## Einkaufsliste
+
+Tippe auf einen bestehenden Artikel, um Name, Menge oder Kategorie zu ändern. Scheitert das Speichern in Apple Erinnerungen, erscheint die Meldung direkt im Blatt. Deine Eingaben bleiben dort erhalten. Du kannst sie korrigieren oder erneut auf **Sichern** tippen. Längere Notizen bearbeitest du in Erinnerungen.
+
 ## Persönliche Experimente
 
 Unter **Erfassen → Wochenrückblick → Experiment anlegen** kannst du eine Frage zum Vorlesungspuffer, zur Lernzeit oder zur Länge eines Fokusblocks wählen oder eine eigene Frage formulieren. Lege zwei Varianten, die Abendfrage und eine Skala von 1 bis 5 fest. Ein höherer Wert sollte für dich besser sein. Es kann jeweils ein Experiment laufen.

@@ -30639,6 +30639,16 @@
         }
       }
     },
+    "Löschen fehlgeschlagen. Bitte erneut versuchen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not delete. Please try again."
+          }
+        }
+      }
+    },
     "Löschen …": {
       "localizations": {
         "en": {
