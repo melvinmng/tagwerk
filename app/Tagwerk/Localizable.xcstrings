@@ -35547,6 +35547,16 @@
         }
       }
     },
+    "Nicht zugeordnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlinked"
+          }
+        }
+      }
+    },
     "Nicht übernommene Dateien: %lld": {
       "localizations": {
         "en": {
@@ -38439,6 +38449,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete person"
+          }
+        }
+      }
+    },
+    "Person oder Konto filtern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter by person or account"
           }
         }
       }

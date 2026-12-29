@@ -7,7 +7,7 @@ class SecondaryLayoutTestCase: UITestCase {
     func inspect(_ page: String, title: String, largeText: Bool = false) throws {
         let appearance = largeText ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let demo = ["planResult", "planDiscussion"].contains(page) ? ["-TagwerkDemoAI"] : []
-        let contacts = page == "gitHubContacts" ? ["-TagwerkUITestGitHubWaiting", "-TagwerkUITestFriends"] : []
+        let contacts = page == "gitHubContacts" ? ["-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting", "-TagwerkUITestFriends"] : []
         let launch = Self.morningClockArguments + demo + contacts
         launchApp(extraArguments: launch + ["-TagwerkUITestFinance", "-TagwerkUITestScreen", "layout.\(page)"] + appearance)
         let marker: XCUIElement
@@ -464,11 +464,28 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         try AuditAllowlist.audit(app, screen: "AX3/dark GitHub › Projekte", for: [.textClipped])
     }
 
+    func testGitHubContactsFilterAndClear() {
+        launchApp(extraArguments: Self.morningClockArguments + [
+            "-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting", "-TagwerkUITestScreen", "layout.gitHubContacts"
+        ])
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@alex")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("987654")
+        XCTAssertTrue(row.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine Treffer für „987654“."].waitForExistence(timeout: Self.timeout))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6))
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+    }
+
     func testGitHubContacts() throws {
         try inspect("gitHubContacts", title: "GitHub-Kontakte", largeText: true)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@alex")).firstMatch
         guard row.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing contact mapping") }
         XCTAssertTrue(row.label.contains("Alex Weber"))
+        scrollTo(row)
         row.tap()
         XCTAssertTrue(app.navigationBars["@alex"].waitForExistence(timeout: Self.timeout))
         let choose = app.buttons["Aus Kontakten auswählen …"].firstMatch
