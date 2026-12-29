@@ -112,21 +112,21 @@ struct RemoteSelectionPage: View {
                 .disabled(!canEdit)
             } footer: {
                 if !canEdit {
-                    Text("Die Auswahl lässt sich ändern, sobald dein Konto geladen ist.")
+                    Text("Die Auswahl lässt sich ändern, sobald dein Konto geladen ist.").foregroundStyle(.secondaryText)
                 } else if draft.mode == .automatic {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Dir zugewiesene Aufgaben aus allen zugänglichen Projekten. Neue Projekte kommen beim Aktualisieren automatisch hinzu.")
+                        Text("Dir zugewiesene Aufgaben aus allen zugänglichen Projekten. Neue Projekte kommen beim Aktualisieren automatisch hinzu.").foregroundStyle(.secondaryText)
                         if source == .github {
-                            Text("Unzugewiesene Issues bleiben in den Aufgaben und im GitHub-Posteingang sichtbar.")
+                            Text("Unzugewiesene Issues bleiben in den Aufgaben und im GitHub-Posteingang sichtbar.").foregroundStyle(.secondaryText)
                         } else {
-                            Text("Für unzugewiesene Vorgänge wählst du im Jira-Posteingang eine Quelle.")
+                            Text("Für unzugewiesene Vorgänge wählst du im Jira-Posteingang eine Quelle.").foregroundStyle(.secondaryText)
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 } else if draft.manual.isEmpty {
-                    Text("Keine Auswahl. Aufgaben aus Projekten bleiben ausgeblendet.")
+                    Text("Keine Auswahl. Aufgaben aus Projekten bleiben ausgeblendet.").foregroundStyle(.secondaryText)
                 } else {
-                    Text("Nur ausgewählte Quellen zählen. Aufgaben erscheinen auch bei mehreren Treffern nur einmal.")
+                    Text("Nur ausgewählte Quellen zählen. Aufgaben erscheinen auch bei mehreren Treffern nur einmal.").foregroundStyle(.secondaryText)
                 }
             }
 
@@ -144,7 +144,7 @@ struct RemoteSelectionPage: View {
                                 if !draft.manual.insert(entry.id).inserted { draft.manual.remove(entry.id) }
                             }
                         }
-                    } header: { Text(verbatim: group.title) }
+                    } header: { Text(verbatim: group.title).foregroundStyle(.secondaryText) }
                     .disabled(!canEdit)
                 }
                 if !missing.isEmpty && !loading {
