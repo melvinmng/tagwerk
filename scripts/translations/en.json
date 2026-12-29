@@ -3598,6 +3598,8 @@
   "Kein Leseplan": "No reading plan",
   "Neuen Leseplan anlegen": "Create new reading plan",
   "Ab heute neu verteilen": "Reschedule from today",
+  "Neu verteilt": "Rescheduled",
+  "Stellt die vorherigen Lesetermine wieder her": "Restores the previous reading dates",
   "Sitzung fortsetzen": "Continue session",
   "Bis hier als gelesen markieren": "Mark as read up to here",
   "Ab hier wieder öffnen": "Reopen from here",

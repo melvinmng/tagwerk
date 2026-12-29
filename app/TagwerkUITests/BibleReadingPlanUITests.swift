@@ -217,11 +217,17 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
 
     func testRedistributeClearsBacklog() {
         openOverview()
-        _ = progressValue()
+        let before = progressValue()
+        let backlog = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 Lesetag im Rückstand")).firstMatch
         let redistribute = app.buttons["readingPlan.redistribute"].firstMatch
         XCTAssertTrue(redistribute.waitForExistence(timeout: Self.timeout), "\"Ab heute neu verteilen\" is missing")
         redistribute.tap()
-        waitUntilGone(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 Lesetag im Rückstand")).firstMatch)
+        waitUntilGone(backlog)
+        waitUntilGone(redistribute)
+        tapButton("Rückgängig")
+        XCTAssertTrue(backlog.waitForExistence(timeout: Self.timeout), "Undo did not restore the backlog")
+        XCTAssertTrue(redistribute.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(progressValue(), before)
     }
 
     /// A pace of two chapters a day cuts the unread rest into fewer sections; what was read stays read (at least the sections before).

@@ -34842,6 +34842,16 @@
         }
       }
     },
+    "Neu verteilt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rescheduled"
+          }
+        }
+      }
+    },
     "Neu · %lld": {
       "localizations": {
         "en": {
@@ -43412,6 +43422,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restores the deleted data"
+          }
+        }
+      }
+    },
+    "Stellt die vorherigen Lesetermine wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the previous reading dates"
           }
         }
       }
