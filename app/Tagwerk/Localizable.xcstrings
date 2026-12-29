@@ -9422,6 +9422,16 @@
         }
       }
     },
+    "Artikel suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search items"
+          }
+        }
+      }
+    },
     "Artikel übersetzen …": {
       "localizations": {
         "en": {
@@ -28507,6 +28517,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No answers"
+          }
+        }
+      }
+    },
+    "Keine Artikel gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No items found"
           }
         }
       }
