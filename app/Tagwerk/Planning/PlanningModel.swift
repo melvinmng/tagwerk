@@ -1670,11 +1670,28 @@ final class PlanningModel {
 
     /// The event a search hit stands for, read the way "Planen" reads its days: the day of the hit in the readable
     /// calendars, so the opened event carries the ID that links and deadline marks expect. `nil` when it changed.
-    func resolveEvent(matching hit: CalendarEvent) -> CalendarEvent? {
+    func resolveEvent(matching hit: CalendarEvent, requireSameOccurrence: Bool = false) -> CalendarEvent? {
         let day = PlanDay(date: hit.start, calendar: calendar)
         let interval = DateInterval(start: day.startDate(in: calendar),
                                     end: day.adding(days: 1, calendar: calendar).startDate(in: calendar))
-        return SearchEventResolver.resolve(hit, among: calendarStore.events(in: interval, calendarIDs: readableCalendarIDs()))
+        var candidates = calendarStore.events(in: interval, calendarIDs: readableCalendarIDs())
+        if requireSameOccurrence {
+            // A detached occurrence can move to another occurrence's start. Exclude it and other calendar copies
+            // before resolving, so the order of the day fetch cannot hide the original occurrence.
+            let occurrence = CalendarBlockRules.parseOccurrenceID(hit.id).1 ?? hit.start
+            candidates = candidates.filter { event in
+                event.calendarID == hit.calendarID && event.start == hit.start
+                    && (CalendarBlockRules.parseOccurrenceID(event.id).1 ?? event.start) == occurrence
+            }
+        }
+        return SearchEventResolver.resolve(hit, among: candidates)
+    }
+
+    /// A refresh can replace the displayed link while the sheet stays open. Check both the original and the fresh URL.
+    func confirmedEventLink(_ link: EventWebLink, for opened: CalendarEvent) -> URL? {
+        guard let current = resolveEvent(matching: opened, requireSameOccurrence: true),
+              !current.isCancelled, opened.url == link.url else { return nil }
+        return link.confirmedURL(matching: current.url)
     }
 
     /// Selected calendars plus plan and deadline calendars; `nil` (all) when nothing is selected.

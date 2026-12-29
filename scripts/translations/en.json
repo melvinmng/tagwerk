@@ -1566,6 +1566,7 @@
   "✓ Erledigte": "✓ Completed",
   "Durchsucht Termine und Aufgaben": "Searches events and tasks",
   "Der Termin wurde geändert.": "The event has changed.",
+  "Der Termin wurde geändert oder ist nicht mehr verfügbar. Prüfe den Link im Kalender.": "The event has changed or is no longer available. Check the link in your calendar.",
   "Im Plan zeigen": "Show in plan",
   "In Aufgaben zeigen": "Show in tasks",
   "Auf GitHub suchen": "Search on GitHub",
