@@ -22561,6 +22561,16 @@
         }
       }
     },
+    "Für später sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save for later"
+          }
+        }
+      }
+    },
     "Ganze Mail anzeigen": {
       "localizations": {
         "en": {
@@ -38815,6 +38825,7 @@
       }
     },
     "Richte zuerst unter Einstellungen › Einkaufsliste eine Liste ein.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -49901,6 +49912,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For example: Asks about the move"
+          }
+        }
+      }
+    },
+    "Zum Hinzufügen von Artikeln richte unter Einstellungen › Einkaufsliste eine Liste ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To add items, set up a list under Settings › Shopping list."
           }
         }
       }
