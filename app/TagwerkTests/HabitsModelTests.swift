@@ -264,6 +264,32 @@ struct HabitsModelTests {
         #expect(try #require(model.rows.first).isFulfilled == false)
     }
 
+    @Test func pauseAndResumePreserveManualChecksAndCustomOrder() async {
+        let water = addHabit(.water)
+        let reading = addHabit(.manual, name: "Reading")
+        let model = makeModel()
+        let yesterday = day(11, 17)
+        model.show(yesterday)
+        await model.toggle(reading.id)
+        model.show(today)
+        await model.toggle(reading.id)
+        let order = [reading.id, water.id]
+        model.reorder(order)
+        #expect(model.todayCounter == HabitCounter(done: 1, total: 2))
+
+        model.setPaused(reading.id, true)
+        #expect(model.habits.map(\.id) == order)
+        #expect(model.habits.first?.pausedSince == today)
+        #expect(model.rows.map(\.id) == [water.id])
+        #expect(model.todayCounter == HabitCounter(done: 0, total: 1))
+        #expect(habitStore.checks(in: yesterday...today)[reading.id] == Set([yesterday, today]))
+
+        model.setPaused(reading.id, false)
+        #expect(model.rows.map(\.id) == order)
+        #expect(model.todayCounter == HabitCounter(done: 1, total: 2))
+        #expect(habitStore.checks(in: yesterday...today)[reading.id] == Set([yesterday, today]))
+    }
+
     @Test func addAfterAllSuggestions_pauseAndResumeKeepsTheSourceReserved() async throws {
         let model = makeModel()
         model.adopt(model.missingSuggestions)
