@@ -384,18 +384,6 @@ struct CaptureModelTests {
                   origin: .estimated)
     }
 
-    @Test func addWater_updatesTotal_andUndoRemovesIt() async {
-        let model = make()
-        await model.reload()
-        await model.addWater(250)
-        await model.addWater(500)
-        #expect(model.intake.waterMilliliters == 750)
-        #expect(model.undo?.text == "500 ml Wasser erfasst")
-        await model.undoLast()
-        #expect(model.intake.waterMilliliters == 250)
-        #expect(model.undo == nil)
-    }
-
     @Test(arguments: [-1, 0])
     func movingDrinkUpdatesBothDaysAndKeepsItsID(sourceOffset: Int) async throws {
         let model = make()
@@ -425,6 +413,18 @@ struct CaptureModelTests {
         model.show(destination)
         #expect(model.figures.totals.waterMilliliters == 975)
         #expect(model.drinks.filter { $0.id == id } == [moved])
+    }
+
+    @Test func addWater_updatesTotal_andUndoRemovesIt() async {
+        let model = make()
+        await model.reload()
+        await model.addWater(250)
+        await model.addWater(500)
+        #expect(model.intake.waterMilliliters == 750)
+        #expect(model.undo?.text == "500 ml Wasser erfasst")
+        await model.undoLast()
+        #expect(model.intake.waterMilliliters == 250)
+        #expect(model.undo == nil)
     }
 
     @Test func offeringANotice_tellsTheCapsule_andUndoWithdrawsIt() async throws {
