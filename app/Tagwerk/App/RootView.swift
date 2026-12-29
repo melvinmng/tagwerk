@@ -91,7 +91,7 @@ struct RootView: View {
         }
     }
 
-    private var tabsWithNavigation: some View {
+    private var mainTabs: some View {
         TabView(selection: tabSelection) {
             Tab("Planen", systemImage: "calendar", value: 0) {
                 PlanView(model: environment.planning, isActive: selectedTab == 0,
@@ -124,8 +124,11 @@ struct RootView: View {
             Tab("Einstellungen", systemImage: "gearshape", value: 2) {
                 SettingsView()
             }
-
         }
+    }
+
+    private var tabsWithAccessories: some View {
+        mainTabs
         // FO5b: the running focus session sits in the accessory of the tab bar, in every tab. A running Bible Study session takes
         // the place when no focus session runs (the tab bar has one accessory; the focus timer counts down, so it wins).
         .tabViewBottomAccessory(isEnabled: UndoCapsuleMetrics.isAccessoryVisible(focusRunning: environment.focus.isRunning,
@@ -154,6 +157,10 @@ struct RootView: View {
             }
         }
         .uiTestSheets()
+    }
+
+    private var tabsWithTools: some View {
+        tabsWithAccessories
         .sheet(isPresented: assistantPresented) {
             ChatView(assistant: environment.assistant)
                 .modifier(UITestAppearance())
@@ -205,6 +212,10 @@ struct RootView: View {
                     .modifier(UITestAppearance())
             }
         }
+    }
+
+    private var tabsWithNavigation: some View {
+        tabsWithTools
         .background(KeyboardDismissalInstaller())
         // The Return key of every single-line field reads "Fertig" (#188 TA1a); fields with their own value keep it.
         .submitLabel(.done)
