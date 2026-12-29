@@ -138,14 +138,33 @@ struct NoteAttachmentStoreTests {
         #expect(attachments.url(for: record.id) != nil && note.deletedAt != nil)
     }
 
-    @Test func emptyTrash_deletesAttachments() throws {
+    @Test func deleteFromTrash_deletesOnlyConfirmedAttachments() throws {
         let trashed = try #require(notes.create(text: "Weg"))
         let live = try #require(notes.create(text: "Bleibt"))
-        let goneFile = try attachments.addFile(at: makeFile(named: "a.pdf", bytes: 10), to: trashed.id)
-        let keptFile = try attachments.addFile(at: makeFile(named: "b.pdf", bytes: 10), to: live.id)
+        let goneID = try attachments.addFile(at: makeFile(named: "a.pdf", bytes: 10), to: trashed.id).id
+        let keptID = try attachments.addFile(at: makeFile(named: "b.pdf", bytes: 10), to: live.id).id
         notes.trash(trashed.id)
-        notes.emptyTrash()
-        #expect(attachments.url(for: goneFile.id) == nil && attachments.url(for: keptFile.id) != nil)
+        let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+        let deletion = try #require(NoteTrashDeletion(notes: notes.notes(.trash), scope: .all, isSearching: false))
+        notes.trash(live.id)
+        let revision = attachments.revision
+        notes.deleteFromTrash(deletion, lock: lock)
+        #expect(attachments.url(for: goneID) == nil && attachments.url(for: keptID) != nil)
+        #expect(filesOnDisk() == ["\(keptID.uuidString).pdf"])
+        #expect(attachments.revision == revision + 1)
+    }
+
+    @Test func rollingBackStagedTrashDeletion_keepsAttachmentFileAndRecord() throws {
+        let note = try #require(notes.create(text: "Keep until saved"))
+        let id = try attachments.addFile(at: makeFile(named: "receipt.pdf", bytes: 10), to: note.id).id
+        notes.trash(note.id)
+        let url = try #require(attachments.url(for: id))
+        let files = try attachments.stageDelete(noteIDs: [note.id])
+        #expect(files == [url])
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        container.mainContext.rollback()
+        #expect(attachments.url(for: id) == url)
+        #expect(FileManager.default.fileExists(atPath: url.path))
     }
 
     @Test func purgeExpired_deletesAttachments() throws {
@@ -249,9 +268,12 @@ struct NoteAttachmentStoreTests {
         let image = try attachments.addImage(makeImage(width: 40, height: 30), to: original.id)
         notes.updateText(original.id, text: "# Curry\n" + MarkdownText.reference(for: image.id, name: "Foto", isImage: true))
         let copy = try #require(notes.duplicate(original.id, text: original.text))
+        let imageID = image.id
         notes.trash(original.id)
-        notes.emptyTrash()
-        #expect(attachments.url(for: image.id) == nil)
+        let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+        let deletion = try #require(NoteTrashDeletion(notes: notes.notes(.trash), scope: .all, isSearching: false))
+        notes.deleteFromTrash(deletion, lock: lock)
+        #expect(attachments.url(for: imageID) == nil)
         let copiedID = try #require(MarkdownText.attachmentReferences(in: copy.text).first)
         #expect(attachments.url(for: copiedID) != nil)
         // Closing the copy's editor must not remove its pictures either.
