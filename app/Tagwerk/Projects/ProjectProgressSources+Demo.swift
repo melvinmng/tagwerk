@@ -130,7 +130,7 @@ extension ProjectProgressSources {
             TaskActivityEntry(kind: kind, taskKey: githubKey(id), title: id, from: from, to: to, projectKeys: [tagwerk.key],
                               occurredAt: ago(days, hour: hour))
         }
-        let activity = [
+        var activity = [
             entry(.statusChanged, "t5", 9, from: "Ready", to: "In progress"),
             entry(.statusChanged, "t5", 6, from: "In progress", to: "Ready"),
             entry(.statusChanged, "t9", 5, from: "Ready", to: "In progress"),
@@ -140,6 +140,11 @@ extension ProjectProgressSources {
             entry(.replanned, "t5", 5, from: "2026-11-20", to: "2026-11-23"),
             entry(.replanned, "t8", 4, from: "2026-11-23", to: "2026-11-27"),
         ]
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestManyStatusGroups") {
+            for index in 1...7 {
+                activity.append(entry(.statusChanged, "t5", 22 - index, from: "Extra \(index)", to: "Phase \(index)"))
+            }
+        }
         return ProjectProgressSources(
             catalog: { ProjectCatalog(references: references, gitHubConnected: includeGitHub, remindersAccess: true) },
             facts: { reference in

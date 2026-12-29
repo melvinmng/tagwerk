@@ -5275,5 +5275,7 @@
   "Ohne ausgewählte Wochentage gibt es keine Bewegungsvorschläge.": "No exercise is suggested when no weekdays are selected.",
   "Wochentage": "Weekdays",
   "Mo–Fr": "Mon–Fri",
-  "Alle Tage": "Every day"
+  "Alle Tage": "Every day",
+  "Alle Statuswechsel zeigen (%lld)": "Show all status transitions (%lld)",
+  "Alle Statusdauern zeigen (%lld)": "Show all status durations (%lld)"
 }

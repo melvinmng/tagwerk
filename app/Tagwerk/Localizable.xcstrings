@@ -7395,6 +7395,26 @@
         }
       }
     },
+    "Alle Statusdauern zeigen (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all status durations (%lld)"
+          }
+        }
+      }
+    },
+    "Alle Statuswechsel zeigen (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all status transitions (%lld)"
+          }
+        }
+      }
+    },
     "Alle Sätze stehen dort bereit, auch für Aktionstaste und Home-Bildschirm.": {
       "localizations": {
         "en": {
