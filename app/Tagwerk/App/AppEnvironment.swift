@@ -233,6 +233,22 @@ final class AppEnvironment {
         return MapKitAddressSuggester()
     }
 
+    private static func makeFoodStore(container: ModelContainer) -> FoodStore {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFailFirstFoodSave") {
+            var shouldFail = true
+            return FoodStore(container: container, saveContext: { context in
+                if shouldFail {
+                    shouldFail = false
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                try context.save()
+            })
+        }
+        #endif
+        return FoodStore(container: container)
+    }
+
     init(modelContainer: ModelContainer, notificationCenter: (any NotificationCenterClient)? = nil,
          health: (any HealthStoring)? = nil, snapshotWriter: WidgetSnapshotWriter? = nil,
          reminderStore: (any ReminderStore)? = nil, eventSearcher: (any EventSearching)? = nil,
@@ -460,7 +476,7 @@ final class AppEnvironment {
         // Goals edited in the settings before the plans took over (one plan, never updated) carry over once; later it is a no-op.
         goals.reconcileWithSettings()
         self.goals = goals
-        self.foods = FoodStore(context: context)
+        self.foods = Self.makeFoodStore(container: modelContainer)
         self.healthMirror = mirror
         let dayHealth = DayHealthStore(context: context, now: { UITestMode.now() })
         self.dayHealth = dayHealth
