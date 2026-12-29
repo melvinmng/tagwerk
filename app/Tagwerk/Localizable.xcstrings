@@ -23631,6 +23631,16 @@
         }
       }
     },
+    "Gewicht löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete weight"
+          }
+        }
+      }
+    },
     "Gewicht schreiben": {
       "localizations": {
         "en": {
