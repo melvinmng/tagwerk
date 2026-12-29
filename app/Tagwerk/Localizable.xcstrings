@@ -33034,6 +33034,16 @@
         }
       }
     },
+    "Nachfassdatum entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove follow-up date"
+          }
+        }
+      }
+    },
     "Nachfassen": {
       "localizations": {
         "en": {

@@ -260,6 +260,24 @@ final class WaitingListUITests: WaitingUITestCase {
                       "Unexpected badge: \(label(of: "Rückruf Steuerberater"))")
     }
 
+    func testRemoveFollowUpDateFromMenuAndUndo() {
+        let title = "Rückruf Steuerberater"
+        openTasks()
+        openMenu(of: title)
+        menuButton("Nachfassen verschieben").tap()
+        onScreen(label: "Nachfassdatum entfernen").tap()
+
+        waitUntilGone(row(title))
+        let undo = undoButtons.firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        undo.tap()
+
+        eventually("Undo did not restore the follow-up") {
+            let task = self.row(title)
+            return task.exists && task.label.contains("wartet auf Hr. Brandt, nachfassen seit")
+        }
+    }
+
     func testSwipeBackAndSwipeFollowUp() {
         openTasks()
         _ = scrollClearOfTabBar(row("Angebot Druckerei prüfen"))
