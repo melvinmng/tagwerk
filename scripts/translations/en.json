@@ -5263,5 +5263,6 @@
   "%@ · %@ pro Tag mit Datum. Schätzwerte und fehlende Angaben sind gekennzeichnet.": "%@ · Daily values for %@ with dates. Estimates and missing data are marked.",
   "%@ · Bis zu %lld Mahlzeiten mit dem höchsten Wert für %@. Nur Datum, Mahlzeitentyp, Wert und Schätzhinweis.": "%@ · Up to %lld meals ranked by %@. Only the date, meal type, value and whether it is estimated.",
   "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate.",
-  "Verschiebung aufheben": "Cancel postponement"
+  "Verschiebung aufheben": "Cancel postponement",
+  "Der Hinweis liegt in der Vergangenheit.": "This alert time has already passed."
 }

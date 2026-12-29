@@ -26,6 +26,16 @@ struct ReminderOffsetTests {
                 == instant(2026, 11, 20, 9, 5, in: calendar))
     }
 
+    @Test func fireDate_customCalendarAlarms_crossMidnightAtTheYearBoundary() {
+        let anchor = instant(2027, 1, 1, 0, 15, in: calendar)
+        #expect(ReminderOffset.before(amount: 30, unit: .minutes).fireDate(anchor: anchor, isAllDay: false, calendar: calendar)
+                == instant(2026, 12, 31, 23, 45, in: calendar))
+        #expect(ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0).fireDate(anchor: anchor, isAllDay: false, calendar: calendar)
+                == instant(2026, 12, 31, 18, 0, in: calendar))
+        #expect(ReminderOffset.before(amount: 1, unit: .days).fireDate(anchor: anchor, isAllDay: true, calendar: calendar)
+                == instant(2026, 12, 31, 0, 0, in: calendar))
+    }
+
     @Test func fireDate_at_acrossDaylightSavingChange_keepsWallClock() {
         // Berlin changes to winter time on Sunday 25 Oct 2026; the day before the Monday event is 24 h + 1 h away.
         let anchor = instant(2026, 10, 26, 10, 0, in: calendar)
