@@ -760,12 +760,28 @@ final class CaptureModel {
         return (latest.activity, latest.minutes)
     }
 
-    /// Warning when a typed workout overlaps a Health workout of the day.
-    func overlapWarning(start: Date, minutes: Int) -> String? {
+    /// Show one match per source so a manual entry never hides a Health warning.
+    func overlapWarning(start: Date, minutes: Int, excluding editedID: String? = nil) -> String? {
+        // Refresh an open sheet when local data or the week's Health workouts arrive.
+        _ = pageRevision
         let interval = DateInterval(start: start, duration: TimeInterval(max(1, minutes) * 60))
-        guard let other = IntakeRules.overlappingWorkout(interval, in: weekForeign) else { return nil }
-        let time = DateText.time(other.start, calendar: calendar)
-        let source = other.sourceName ?? "Health"
-        return String(localized: "Überschneidet sich mit „\(other.displayName)“ (\(time), \(source)). Das Training würde doppelt gezählt.")
+        var warnings: [String] = []
+        if let own = store.overlappingWorkout(interval, excluding: editedID) {
+            let time = overlapTime(own.start, relativeTo: start)
+            warnings.append(String(localized: "Überschneidet sich mit deinem Eintrag „\(own.displayName)“ (\(time)). Beide Trainings werden gezählt."))
+        }
+        if let other = IntakeRules.overlappingWorkout(interval, in: weekForeign) {
+            let time = overlapTime(other.start, relativeTo: start)
+            let source = other.sourceName ?? "Health"
+            warnings.append(String(localized: "Überschneidet sich mit „\(other.displayName)“ (\(time), \(source)). Das Training würde doppelt gezählt."))
+        }
+        return warnings.isEmpty ? nil : warnings.joined(separator: "\n")
+    }
+
+    private func overlapTime(_ date: Date, relativeTo start: Date) -> String {
+        let time = DateText.time(date, calendar: calendar)
+        guard !calendar.isDate(date, inSameDayAs: start) else { return time }
+        let day = DateText.numericDay(PlanDay(date: date, calendar: calendar), calendar: calendar)
+        return "\(day) \(time)"
     }
 }
