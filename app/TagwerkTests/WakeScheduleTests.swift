@@ -367,6 +367,18 @@ struct WakeScheduleTests {
         return (store, follow)
     }
 
+    @Test func followUpRemainsCancellableAlongsideEarlierAlarmsAndWarnings() {
+        let follow = WakeStore.FollowUp(id: UUID(), title: "Snooze", date: start, snoozed: true)
+        for offset in [-60.0, 0, 60] {
+            let time = start.addingTimeInterval(offset)
+            let header = WakeList.header(regular: time, follow: follow, hasWarning: false)
+            #expect(header.regular == (offset <= 0 ? time : nil))
+            #expect(header.follow == follow)
+            let warning = WakeList.header(regular: time, follow: follow, hasWarning: true)
+            #expect(warning.regular == nil && warning.follow == follow)
+        }
+    }
+
     @Test func cancellingSnoozePreservesTheOneShotAndSurvivesRestore() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         let plan = WakePlan(time: 360, date: start, options: WakeOptions(limit: 1))
