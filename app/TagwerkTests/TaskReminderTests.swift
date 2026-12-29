@@ -159,9 +159,10 @@ struct TaskReminderTests {
 
     @Test func useDefault_onReminder_removesOnlyOwnAlarms() async throws {
         let foreign = ReminderOffset.before(amount: 10, unit: .minutes)
+        let dueTime = TaskReminderModel.atDueTime
         let own = ReminderOffset.before(amount: 1, unit: .days)
         let record = ReminderRecord(id: "r1", title: "Abgabe", notes: nil, due: due, ekPriority: 0, isCompleted: false, listID: "list",
-                                    lastModified: Date(timeIntervalSince1970: 1), alarms: [foreign, own])
+                                    lastModified: Date(timeIntervalSince1970: 1), alarms: [foreign, dueTime, own])
         let store = InMemoryReminderStore(lists: [ListInfo(id: "list", title: "Liste", colorHex: nil, kind: .local)], records: [record])
         let id = TaskID(source: .reminders, rawValue: "r1")
         try overrides.save(ReminderOverride(itemKey: ReminderOverride.key(task: id), scope: .always, storage: .eventKit, offsets: [own]))
@@ -172,7 +173,8 @@ struct TaskReminderTests {
         #expect(reminders.list.offsets == [own])
         reminders.list.useDefault()
         #expect(await model.save())
-        #expect(store.records["r1"]?.alarms == [foreign])
+        #expect(store.records["r1"]?.alarms == [foreign, dueTime])
+        #expect(store.dueTimeAlarmRemovals.isEmpty)
         #expect(overrides.overrides().isEmpty)
     }
 
@@ -434,6 +436,25 @@ struct TaskReminderTests {
         try reminders.save(for: created, overrides: overrides, reminderStore: store)
         #expect(store.dueTimeAlarmRemovals.isEmpty)
         #expect(store.records[created.id.rawValue]?.alarms.contains(.before(amount: 0, unit: .minutes)) == true)
+    }
+
+    @Test(arguments: [false, true])
+    func appleReminder_firstCustomListWithoutDueTime_preservesManualAlarms(empty: Bool) async throws {
+        let store = appleStore()
+        let created = try createdAppleReminder(in: store)
+        let manualAlarm = ReminderOffset.before(amount: 10, unit: .minutes)
+        try store.setAlarms([manualAlarm], forReminder: created.id.rawValue)
+        let key = ReminderOverride.key(task: created.id)
+        #expect(overrides.overrides(for: key).isEmpty)
+
+        let offsets: [ReminderOffset] = empty ? [] : [.before(amount: 1, unit: .days)]
+        let (model, reminders, _) = editor(created, store: store)
+        reminders.list.setList(offsets)
+        #expect(await model.save())
+
+        #expect(store.dueTimeAlarmRemovals == [created.id.rawValue])
+        #expect(Set(store.records[created.id.rawValue]?.alarms ?? []) == Set([manualAlarm] + offsets))
+        #expect(overrides.overrides(for: key).first?.offsets == offsets)
     }
 
     @Test func appleReminder_takingDueTimeOffTheList_removesTheAlarmAtTheDueTime() async throws {
