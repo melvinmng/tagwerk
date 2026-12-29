@@ -31725,6 +31725,16 @@
         }
       }
     },
+    "Lesetage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading days"
+          }
+        }
+      }
+    },
     "Lesetage: An den anderen Tagen steht kein Abschnitt an.": {
       "localizations": {
         "en": {

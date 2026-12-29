@@ -100,6 +100,36 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
         eventually("The result line does not name 29 sections: \(summary.label)") { summary.label.hasPrefix("29 Abschnitte") }
     }
 
+    func testWeekdayPresetsRefreshSummaryAndAllowIndividualDays() {
+        openCreateSheet()
+        let daily = app.buttons["readingPlan.setup.preset.daily"].firstMatch
+        let workweek = app.buttons["readingPlan.setup.preset.workweek"].firstMatch
+        let weekend = app.buttons["readingPlan.setup.preset.weekend"].firstMatch
+        let friday = app.switches["readingPlan.setup.weekday.6"].firstMatch
+        scrollTo(summary)
+        XCTAssertTrue(daily.isSelected)
+        XCTAssertEqual(workweek.label, "Montag bis Freitag")
+        let dailySummary = summary.label
+        workweek.tap()
+        eventually("The workweek should move the end date") {
+            workweek.isSelected && friday.value as? String == "1" && summary.label != dailySummary
+        }
+        let workweekSummary = summary.label
+        weekend.tap()
+        eventually("Weekend reading should exclude Friday and change the end date") {
+            weekend.isSelected && friday.value as? String == "0" && summary.label != workweekSummary
+        }
+        let weekendSummary = summary.label
+        friday.tap()
+        eventually("Adding Friday should clear the preset and change the end date") {
+            friday.value as? String == "1" && !weekend.isSelected && summary.label != weekendSummary
+        }
+        daily.tap()
+        eventually("Daily reading should restore the original end date") {
+            daily.isSelected && summary.label == dailySummary
+        }
+    }
+
     func testCreatePlanWithoutReadingDayCannotBeSaved() {
         openCreateSheet()
         for weekday in 1...7 {
