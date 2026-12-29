@@ -11723,6 +11723,26 @@
         }
       }
     },
+    "Belegt durch „%@“ (aktiv)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used by “%@” (active)"
+          }
+        }
+      }
+    },
+    "Belegt durch „%@“ (pausiert)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used by “%@” (paused)"
+          }
+        }
+      }
+    },
     "Benachrichtigungen": {
       "localizations": {
         "en": {

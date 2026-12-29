@@ -23,6 +23,12 @@ final class HabitUITests: UITestCase {
         let done = app.navigationBars["Neue Gewohnheit"].buttons["Fertig"]
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(done.isEnabled)
+        let manual = app.buttons["Von Hand abhaken"]
+        XCTAssertTrue(manual.waitForExistence(timeout: Self.timeout) && manual.isEnabled && manual.isSelected)
+        let movement = app.buttons["Bewegung"]
+        XCTAssertTrue(movement.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(movement.isEnabled)
+        XCTAssertTrue(stateValue(of: movement).contains("Belegt durch „Bewegung“ (aktiv)"))
         name.tap()
         name.typeText("Dehnen\n")
         eventually("A named habit must be savable") { done.isEnabled }

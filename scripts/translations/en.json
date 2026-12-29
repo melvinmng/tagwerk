@@ -395,6 +395,8 @@
   "Begründung": "Reason",
   "Bei Fristen und P1": "For deadlines and P1",
   "Belegt": "Busy",
+  "Belegt durch „%@“ (aktiv)": "Used by “%@” (active)",
+  "Belegt durch „%@“ (pausiert)": "Used by “%@” (paused)",
   "Benachrichtigungen": "Notifications",
   "Benachrichtigungen sind in iOS ausgeschaltet. Schalte sie unten unter „Zugriff“ wieder ein.": "Notifications are turned off in iOS. Turn them back on below under “Access”.",
   "Benachrichtigungen sind noch nicht erlaubt. Erlaube sie unten unter „Zugriff“.": "Notifications aren’t allowed yet. Allow them below under “Access”.",
