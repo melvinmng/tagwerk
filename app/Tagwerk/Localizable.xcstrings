@@ -48129,6 +48129,16 @@
         }
       }
     },
+    "Zeile duplizieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate row"
+          }
+        }
+      }
+    },
     "Zeile hinzufügen": {
       "localizations": {
         "en": {
