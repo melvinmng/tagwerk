@@ -114,12 +114,15 @@ struct RemoteSelectionPage: View {
                 if !canEdit {
                     Text("Die Auswahl lässt sich ändern, sobald dein Konto geladen ist.")
                 } else if draft.mode == .automatic {
-                    Text("Dir zugewiesene Aufgaben aus allen zugänglichen Projekten. Neue Projekte kommen beim Aktualisieren automatisch hinzu.")
-                    if source == .github {
-                        Text("Unzugewiesene Issues bleiben in den Aufgaben und im GitHub-Posteingang sichtbar.")
-                    } else {
-                        Text("Für unzugewiesene Vorgänge wählst du im Jira-Posteingang eine Quelle.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Dir zugewiesene Aufgaben aus allen zugänglichen Projekten. Neue Projekte kommen beim Aktualisieren automatisch hinzu.")
+                        if source == .github {
+                            Text("Unzugewiesene Issues bleiben in den Aufgaben und im GitHub-Posteingang sichtbar.")
+                        } else {
+                            Text("Für unzugewiesene Vorgänge wählst du im Jira-Posteingang eine Quelle.")
+                        }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 } else if draft.manual.isEmpty {
                     Text("Keine Auswahl. Aufgaben aus Projekten bleiben ausgeblendet.")
                 } else {

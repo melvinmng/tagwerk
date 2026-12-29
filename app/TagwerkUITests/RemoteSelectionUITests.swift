@@ -21,6 +21,12 @@ final class RemoteSelectionUITests: UITestCase {
         eventually("The stored selection mode is missing") { segment.exists && segment.isSelected }
     }
 
+    private func checkInboxHint(_ name: String) {
+        let hint = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(hint.isHittable)
+    }
+
     private func check(_ title: String, selected: Bool) {
         let row = app.buttons[title].firstMatch
         _ = scrollClearOfTabBar(row)
@@ -36,6 +42,7 @@ final class RemoteSelectionUITests: UITestCase {
         let automatic = app.buttons["Automatic"].firstMatch
         XCTAssertTrue(automatic.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(automatic.isSelected)
+        checkInboxHint("GitHub inbox")
         selectSegment("Manual")
         check("Beispiel-Projekt", selected: false)
         XCTAssertTrue(app.navigationBars.buttons["Done"].firstMatch.exists)
@@ -45,6 +52,8 @@ final class RemoteSelectionUITests: UITestCase {
     func testJiraBackSwipeAndDonePreserveIndependentScopes() throws {
         openSources()
         openSelection("jira", mode: "Automatisch")
+        checkInboxHint("Jira-Posteingang")
+        try Self.exportLayout(app, screen: "Jira · Automatische Auswahl")
         selectSegment("Manuell")
         check("APP · Entwicklung", selected: false)
         app.buttons["APP · Entwicklung"].firstMatch.tap()
@@ -73,6 +82,7 @@ final class RemoteSelectionUITests: UITestCase {
     func testGitHubEmptySelectionAndAutomaticRecoveryLeaveJiraAlone() throws {
         openSources()
         openSelection("github", mode: "Automatisch")
+        checkInboxHint("GitHub-Posteingang")
         try Self.exportLayout(app, screen: "GitHub · Automatische Auswahl")
         selectSegment("Manuell")
         check("Beispiel-Projekt", selected: false)
