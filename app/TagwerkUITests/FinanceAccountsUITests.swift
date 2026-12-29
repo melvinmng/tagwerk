@@ -49,6 +49,44 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertTrue(debt.hasPrefix("Studienkredit, Schulden, minus 3.200,00"), "The debt is not spoken as one: \(debt)")
     }
 
+    func testDuplicateAccountNameAllowsCreation() {
+        openFinance()
+        openAccountSheet()
+        let field = app.textFields[AccessibilityID.Finance.accountName]
+        let hint = app.staticTexts[AccessibilityID.Finance.accountNameHint]
+        XCTAssertFalse(hint.exists)
+        enter("DEPOT", into: field)
+        XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(hint.label, "Ein aktives Konto hat bereits diesen Namen. Du kannst trotzdem speichern.")
+        let save = app.buttons[AccessibilityID.Finance.accountSave]
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        waitUntilGone(field)
+    }
+
+    func testRenamingAccountShowsArchivedNameHint() {
+        openFinance()
+        visibleAccount("Depot").tap()
+        XCTAssertTrue(app.navigationBars["Depot"].waitForExistence(timeout: Self.timeout))
+        app.buttons["Mehr"].tap()
+        app.buttons[AccessibilityID.Finance.historyArchive].tap()
+        XCTAssertTrue(app.staticTexts[AccessibilityID.Finance.netWorth].waitForExistence(timeout: Self.timeout))
+        visibleAccount("Tagesgeld").tap()
+        XCTAssertTrue(app.navigationBars["Tagesgeld"].waitForExistence(timeout: Self.timeout))
+        app.buttons["Mehr"].tap()
+        app.buttons[AccessibilityID.Finance.historyEdit].tap()
+        let field = app.textFields[AccessibilityID.Finance.accountName]
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        let hint = app.staticTexts[AccessibilityID.Finance.accountNameHint]
+        XCTAssertFalse(hint.exists)
+        replaceText(of: field, with: "Depot")
+        XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(hint.label, "Ein archiviertes Konto hat bereits diesen Namen. Du kannst trotzdem speichern.")
+        app.buttons[AccessibilityID.Finance.accountSave].tap()
+        waitUntilGone(field)
+        XCTAssertTrue(app.navigationBars["Depot"].waitForExistence(timeout: Self.timeout))
+    }
+
     func testAddAccountWithFirstBalance() throws {
         openFinance()
         let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch

@@ -546,6 +546,7 @@ enum AccessibilityID {
         /// The row of an account on the overview, named by the account.
         static func accountRow(_ name: String) -> String { "finance.account.\(name)" }
         /// The sheet of an account.
+        static let accountNameHint = "financeAccount.nameHint"
         static let accountName = "financeAccount.name"
         static let accountKind = "financeAccount.kind"
         static let accountLiquid = "financeAccount.liquid"

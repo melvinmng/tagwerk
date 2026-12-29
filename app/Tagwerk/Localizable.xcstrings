@@ -7017,6 +7017,16 @@
         }
       }
     },
+    "Aktive und archivierte Konten haben bereits diesen Namen. Du kannst trotzdem speichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both active and archived accounts already have this name. You can still save."
+          }
+        }
+      }
+    },
     "Aktiviere Apple Intelligence in den iOS-Einstellungen, um das lokale Fallback zu nutzen.": {
       "localizations": {
         "en": {
@@ -18662,12 +18672,32 @@
         }
       }
     },
+    "Ein aktives Konto hat bereits diesen Namen. Du kannst trotzdem speichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An active account already has this name. You can still save."
+          }
+        }
+      }
+    },
     "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Another day turns the block into a move. It stays a suggestion until you accept it."
+          }
+        }
+      }
+    },
+    "Ein archiviertes Konto hat bereits diesen Namen. Du kannst trotzdem speichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An archived account already has this name. You can still save."
           }
         }
       }
