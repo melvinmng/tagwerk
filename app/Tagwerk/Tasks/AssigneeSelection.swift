@@ -124,6 +124,29 @@ enum AssigneeSelection {
         selectedCount < AssigneeRules.maximum
     }
 
+    struct Option {
+        let login: String
+        let label: String
+    }
+
+    static func matching(_ options: [Option], query: String) -> [Option] {
+        ChoiceFilter.matching(options, query: query) { ["@\($0.login)", $0.label] }
+    }
+
+    /// The stored login can differ in case from the spelling returned by the repository.
+    static func canonicalSelection(_ selection: Set<String>, candidates: [String]) -> Set<String> {
+        Set(selection.map { AssigneeRules.canonical($0, in: candidates) ?? $0 })
+    }
+
+    /// Count all selected people, including those hidden by the current query.
+    static func toggled(_ login: String, in selection: Set<String>) -> Set<String> {
+        var result = selection
+        if result.remove(login) == nil, canAdd(selectedCount: result.count) {
+            result.insert(login)
+        }
+        return result
+    }
+
     static func isMe(_ login: String, me: String?) -> Bool {
         me.map { $0.lowercased() == login.lowercased() } ?? false
     }
@@ -135,6 +158,11 @@ enum AssigneeLoad: Equatable {
     case loading(repository: String)
     case loaded(repository: String, logins: [String])
     case failed(repository: String)
+
+    func offersSearch(candidateCount: Int) -> Bool {
+        guard case .loaded = self else { return false }
+        return candidateCount > AssigneeRules.maximum
+    }
 
     /// Adopts a result only when it belongs to the repository that is still selected; a late answer
     /// for a repository the user left meanwhile is discarded.
@@ -158,9 +186,10 @@ extension TaskListModel {
     }
 }
 
-/// The "Zugewiesen" row: a menu with toggles that stays open while choosing, like the project row.
+/// Short lists keep the inline menu. Larger repositories get a searchable multiple selection.
 struct AssigneeSelectionRow: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var isPickerShown = false
     /// Logins offered, already ordered.
     let candidates: [String]
     let me: String?
@@ -171,7 +200,9 @@ struct AssigneeSelectionRow: View {
     /// Nothing was chosen yet: the draft goes to the signed-in user, even if the login is not known yet.
     var showsDefaultMe = false
 
-    private var selected: [String] { candidates.filter(selection.contains) }
+    private var currentSelection: Set<String> {
+        AssigneeSelection.canonicalSelection(selection, candidates: candidates)
+    }
 
     private func label(_ login: String) -> String {
         if AssigneeSelection.isMe(login, me: me) { return AssigneeSelection.label(login, me: me) }
@@ -179,15 +210,45 @@ struct AssigneeSelectionRow: View {
     }
 
     var body: some View {
+        let current = currentSelection
+        let selected = candidates.filter(current.contains)
+        let row = FormChoiceLabel(title: String(localized: "Zugewiesen"),
+                                  value: showsDefaultMe ? String(localized: "Ich") : AssigneeSelection.value(selected: selected, me: me))
+        Group {
+            if load.offersSearch(candidateCount: candidates.count) {
+                Button { isPickerShown = true } label: { row }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Öffnet die Mehrfachauswahl mit Suche")
+                    .sheet(isPresented: $isPickerShown) {
+                        let options = candidates.map { AssigneeSelection.Option(login: $0, label: label($0)) }
+                        AssigneePickerSheet(options: options, draft: current) { chosen in
+                            guard isEnabled, chosen != current else { return }
+                            selection = chosen
+                        }
+                    }
+            } else {
+                menu(row, current: current)
+                    .accessibilityHint("Mehrfachauswahl")
+            }
+        }
+        .disabled(!isEnabled)
+        .accessibilityLabel("Zugewiesen")
+        .accessibilityValue(showsDefaultMe ? String(localized: "Ich") : selected.isEmpty ? String(localized: "Niemand")
+            : selected.map { AssigneeSelection.isMe($0, me: me) ? String(localized: "Ich") : $0 }.formatted(.list(type: .and)))
+    }
+
+    private func menu(_ row: FormChoiceLabel, current: Set<String>) -> some View {
         Menu {
             Section("Mehrere möglich · höchstens 10") {
                 ForEach(candidates, id: \.self) { login in
                     Toggle(label(login), isOn: Binding(
-                        get: { selection.contains(login) },
+                        get: { currentSelection.contains(login) },
                         set: { isOn in
-                            if isOn { selection.insert(login) } else { selection.remove(login) }
+                            let latest = currentSelection
+                            guard isOn != latest.contains(login) else { return }
+                            selection = AssigneeSelection.toggled(login, in: latest)
                         }))
-                        .disabled(!selection.contains(login) && !AssigneeSelection.canAdd(selectedCount: selection.count))
+                        .disabled(!current.contains(login) && !AssigneeSelection.canAdd(selectedCount: current.count))
                 }
                 switch load {
                 case .loading:
@@ -198,15 +259,56 @@ struct AssigneeSelectionRow: View {
                     EmptyView()
                 }
             }
-        } label: {
-            FormChoiceLabel(title: String(localized: "Zugewiesen"),
-                            value: showsDefaultMe ? String(localized: "Ich") : AssigneeSelection.value(selected: selected, me: me))
-        }
+        } label: { row }
         .menuActionDismissBehavior(.disabled)
-        .disabled(!isEnabled)
-        .accessibilityLabel("Zugewiesen")
-        .accessibilityValue(showsDefaultMe ? String(localized: "Ich") : selected.isEmpty ? String(localized: "Niemand")
-            : selected.map { AssigneeSelection.isMe($0, me: me) ? String(localized: "Ich") : $0 }.formatted(.list(type: .and)))
-        .accessibilityHint("Mehrfachauswahl")
+    }
+}
+
+private struct AssigneePickerSheet: View {
+    let options: [AssigneeSelection.Option]
+    @State var draft: Set<String>
+    let onDone: (Set<String>) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        let matches = AssigneeSelection.matching(options, query: query)
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(matches, id: \.login) { option in
+                        let selected = draft.contains(option.login)
+                        FormSelectionButton(isSelected: selected, action: {
+                            draft = AssigneeSelection.toggled(option.login, in: draft)
+                        }) {
+                            WrappingTextLabel(text: option.label)
+                        }
+                        .accessibilityLabel(option.label)
+                        .disabled(!selected && !AssigneeSelection.canAdd(selectedCount: draft.count))
+                    }
+                } header: {
+                    Text("\(draft.count) von \(AssigneeRules.maximum) ausgewählt").foregroundStyle(.secondaryText)
+                }
+            }
+            .overlay {
+                if matches.isEmpty { ContentUnavailableView.search(text: query) }
+            }
+            .adaptiveListSearch(text: $query, prompt: Text("Login oder Kontaktname"))
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .navigationTitle("Zugewiesen")
+            .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    SheetToolbarButton(.done) {
+                        onDone(draft)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .formSheetPresentation(requiresFullHeight: true)
     }
 }
