@@ -674,6 +674,7 @@
   "Jira-Änderungen und weitere geschützte Vorschläge bestätigst du einzeln.": "Confirm Jira changes and other protected proposals individually.",
   "Jira: Stand von %@": "Jira: As of %@",
   "Kalender, Listen, Remote und Berechtigungen": "Calendars, lists, Remote and permissions",
+  "Keine Repositories gefunden.": "No repositories found.",
   "Keine Verbindung zu Jira.": "No connection to Jira.",
   "Keine offenen Vorgänge in deiner Auswahl": "No open issues in your selection",
   "Keine weiteren Treffer in Jira.": "No more results in Jira.",
@@ -1348,6 +1349,7 @@
   "Mehrere möglich · höchstens 10": "Multiple allowed · up to 10",
   "Personen werden geladen …": "Loading people …",
   "Personen konnten nicht geladen werden": "Could not load people",
+  "Zuweisbare Personen konnten nicht geladen werden.": "Couldn’t load assignable people.",
   "Das Issue wird %@ zugewiesen.": "The issue will be assigned to %@.",
   "Das Issue wird %@ zugewiesen und erscheint danach nicht in deinen Aufgaben.": "The issue will be assigned to %@ and will not appear in your tasks.",
   "%lld weiteren Personen": {
@@ -5002,6 +5004,7 @@
   "Jira-Profil und Vorgänge lesen, Sitzung erneuern": "Read your Jira profile and issues, and refresh your session",
   "Jira-Vorgänge bearbeiten": "Edit Jira issues",
   "Keine zugeordneten Konten oder zuständigen Personen gefunden.": "No linked accounts or assignees found.",
+  "Kontakt wählen": "Choose contact",
   "Mehrere GitHub- und Jira-Konten können zu derselben Person gehören. Die Zuordnung gilt nur auf diesem Gerät.": "You can link several GitHub and Jira accounts to the same person. Links apply only on this device.",
   "Remote, Anmelden, Abmelden, Konto, Issues, Login, Kontakte, Warte auf": "Remote, Sign in, Sign out, Account, Issues, Login, Contacts, Waiting for",
   "Remote, Anmelden, Abmelden, Konto, Projekte, Boards, Filter, Kontakte, Warte auf": "Remote, Sign in, Sign out, Account, Projects, Boards, Filters, Contacts, Waiting for",

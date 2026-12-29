@@ -9,6 +9,8 @@ final class FakeGitHubDirectory: GitHubDirectory {
     var storedCatalog: GitHubCatalog?
     /// Assignable logins per repository; a missing repository answers `nil` (not loadable).
     var assignable: [String: [String]] = [:]
+    /// Suspend a captured response even if its caller is cancelled.
+    var responseGate: Gate?
     private(set) var assignableRequests: [String] = []
 
     init(login: String? = "octo", catalog: GitHubCatalog? = nil, assignable: [String: [String]] = [:]) {
@@ -17,11 +19,17 @@ final class FakeGitHubDirectory: GitHubDirectory {
         self.assignable = assignable
     }
 
-    func catalog(maxAge: TimeInterval) async -> GitHubCatalog? { storedCatalog }
+    func catalog(maxAge: TimeInterval) async -> GitHubCatalog? {
+        let response = storedCatalog
+        await responseGate?.wait()
+        return response
+    }
 
     func assignableUsers(in repository: String, maxAge: TimeInterval) async -> [String]? {
         assignableRequests.append(repository)
-        return assignable[repository]
+        let response = assignable[repository]
+        await responseGate?.wait()
+        return response
     }
 
     /// One repository "beispiel/app" linked to project PVT_1 "App", with three assignable people.

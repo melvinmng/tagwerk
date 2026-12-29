@@ -28406,6 +28406,16 @@
         }
       }
     },
+    "Keine Repositories gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No repositories found."
+          }
+        }
+      }
+    },
     "Keine Rezepte gefunden.": {
       "localizations": {
         "en": {
@@ -49827,6 +49837,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Available assignees"
+          }
+        }
+      }
+    },
+    "Zuweisbare Personen konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load assignable people."
           }
         }
       }
