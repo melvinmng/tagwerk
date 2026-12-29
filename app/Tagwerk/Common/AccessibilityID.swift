@@ -369,6 +369,8 @@ enum AccessibilityID {
         static let quickWeight = "capture.quickWeight"
         static let weightField = "capture.weightField"
         static let weightSave = "capture.weightSave"
+        static let workoutStart = "capture.workoutStart"
+        static let workoutEnd = "capture.workoutEnd"
         /// The weight row of the morning start.
         static let morningWeight = "capture.morningWeight"
         static let earlierGoalPlan = "capture.earlierGoalPlan"

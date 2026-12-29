@@ -10610,6 +10610,16 @@
         }
       }
     },
+    "Aus Ende und Dauer berechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculated from the end time and duration"
+          }
+        }
+      }
+    },
     "Aus Finanzen": {
       "localizations": {
         "en": {
@@ -14686,6 +14696,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The brick stays and is marked as ended early."
+          }
+        }
+      }
+    },
+    "Der Beginn darf nicht in der Zukunft liegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The start time can’t be in the future."
           }
         }
       }
@@ -49354,12 +49374,22 @@
         }
       }
     },
-    "Wenn du die Dauer änderst, bleibt das Ende gleich, bis du den Beginn selbst änderst.": {
+    "Wenn du die Dauer änderst, bleibt das Ende gleich.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Until you set a start time, changing the duration keeps the suggested end time fixed."
+            "value": "Changing the duration keeps the end time fixed."
+          }
+        }
+      }
+    },
+    "Wenn du die Dauer änderst, bleibt der Beginn gleich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the duration keeps the start time fixed."
           }
         }
       }

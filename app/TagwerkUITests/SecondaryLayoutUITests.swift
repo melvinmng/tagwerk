@@ -328,19 +328,23 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
 
     func testWorkoutAtLargeText() throws {
         try inspect("workout", title: "Training", largeText: true)
-        // The fixed morning clock and the bound of the native picker must agree.
-        // The picker carries the label. Its compact button exposes the displayed time.
-        let start = app.datePickers["moment.time"].firstMatch.buttons.firstMatch
-        guard start.waitForExistence(timeout: Self.timeout) else { return XCTFail("No start time button") }
-        let displayedStart = [start.label, start.value as? String ?? ""].joined(separator: " ")
-        XCTAssertTrue(displayedStart.contains("8:45"), "Wrong start for the 45-minute workout: \(displayedStart)")
-        let end = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "9:30")).firstMatch
-        XCTAssertTrue(end.exists, "The default duration should end at the fixed morning time")
         let activity = app.buttons["Art"].firstMatch
         XCTAssertEqual(activity.value as? String, "Krafttraining")
         activity.tap()
         tapButton("Wandern")
         eventually("The workout type did not update") { activity.value as? String == "Wandern" }
+        // At accessibility sizes the compact buttons expose the date and time separately.
+        let times = [(AccessibilityID.Capture.workoutStart, "8:45"), (AccessibilityID.Capture.workoutEnd, "9:30")]
+        for (id, expectedTime) in times {
+            let date = app.datePickers["\(id).date"].firstMatch.buttons.firstMatch
+            scrollTo(date)
+            XCTAssertTrue(date.isEnabled, "\(id) date must be editable")
+            let time = app.datePickers["\(id).time"].firstMatch.buttons.firstMatch
+            scrollTo(time)
+            XCTAssertTrue(time.isEnabled, "\(id) time must be editable")
+            let displayed = [time.label, time.value as? String ?? ""].joined(separator: " ")
+            XCTAssertTrue(displayed.contains(expectedTime), "Wrong time for \(id): \(displayed)")
+        }
         let calories = app.textFields["Kalorien (optional)"].firstMatch
         scrollTo(calories)
         XCTAssertGreaterThanOrEqual(calories.frame.height, Self.minimumTapTarget)

@@ -5362,7 +5362,6 @@
   "Geteilte Inhalte werden höchstens %lld Tage aufbewahrt.": "Shared items are kept for up to %lld days.",
   "%@ fehlen noch": "%@ remaining",
   "Titel, Inhalt, Abschnitt oder Quelle": "Title, content, section or source",
-  "Wenn du die Dauer änderst, bleibt das Ende gleich, bis du den Beginn selbst änderst.": "Until you set a start time, changing the duration keeps the suggested end time fixed.",
   "Tagwerk schätzt keinen Verbrauch. Ein leeres Feld bleibt leer.": "Tagwerk doesn’t estimate calories burned. An empty field stays empty.",
   "Aus Beginn und Dauer berechnet": "Calculated from the start time and duration",
   "Bleibt bei Daueränderungen gleich": "Stays fixed when the duration changes",
@@ -5468,5 +5467,9 @@
   "Name oder Quelle": "Name or source",
   "%lld übernommen, %lld fehlgeschlagen.": "%1$lld added, %2$lld failed.",
   "Keine Zutat wurde übernommen.": "No ingredients were added.",
-  "Nicht übernommene Zutaten": "Ingredients that couldn’t be added"
+  "Nicht übernommene Zutaten": "Ingredients that couldn’t be added",
+  "Wenn du die Dauer änderst, bleibt das Ende gleich.": "Changing the duration keeps the end time fixed.",
+  "Wenn du die Dauer änderst, bleibt der Beginn gleich.": "Changing the duration keeps the start time fixed.",
+  "Aus Ende und Dauer berechnet": "Calculated from the end time and duration",
+  "Der Beginn darf nicht in der Zukunft liegen.": "The start time can’t be in the future."
 }
