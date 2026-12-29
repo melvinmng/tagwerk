@@ -49,6 +49,45 @@ final class FinanceTasksUITests: FinanceUITestCase {
         XCTAssertTrue(row.exists)
     }
 
+    func testRenamingRequiresSavingBeforeCreatingTheCancellationTask() {
+        openRecurringItem()
+        let title = app.textFields["financeRecurring.title"]
+        eventually("The saved title did not load") { title.exists && title.value as? String == "Fitnessstudio" }
+        replaceText(of: title, with: "Sportverein")
+        let prompt = element("financeRecurring.cancelTaskSaveFirst")
+        scrollTo(prompt, maxSwipes: 20)
+        let create = app.buttons["financeRecurring.cancelTask"]
+        XCTAssertFalse(create.exists)
+
+        let save = app.buttons["financeRecurring.save"]
+        save.tap()
+        waitUntilGone(save)
+        let renamed = app.buttons["financeRecurring.item.Sportverein"]
+        dragUntilClearOfBars(renamed, towardsTopWhileAbsent: false, what: "Renamed recurring item")
+        renamed.tap()
+        scrollTo(create, maxSwipes: 20)
+        XCTAssertFalse(prompt.exists)
+        create.tap()
+        XCTAssertTrue(app.staticTexts["Kündigungsaufgabe angelegt"].waitForExistence(timeout: Self.timeout))
+        app.buttons["financeRecurring.cancel"].tap()
+        waitUntilGone(save)
+        tab("Aufgaben")
+        scrollTo(element(AccessibilityID.Tasks.row("Sportverein kündigen")), maxSwipes: 24)
+        XCTAssertFalse(element(AccessibilityID.Tasks.row("Fitnessstudio kündigen")).exists)
+    }
+
+    func testRemovingTheCancellationDeadlineHidesCreationImmediately() {
+        openRecurringItem()
+        let deadline = app.switches["Kündigungsfrist"].firstMatch
+        scrollTo(deadline, maxSwipes: 20)
+        tapSettingsSwitch(deadline)
+        eventually("The deadline is still enabled") { deadline.value as? String == "0" }
+        scrollTo(app.switches["Pausieren"].firstMatch, maxSwipes: 20)
+        dragPage(towardsTop: false)
+        XCTAssertFalse(app.buttons["financeRecurring.cancelTask"].exists)
+        XCTAssertFalse(element("financeRecurring.cancelTaskSaveFirst").exists)
+    }
+
     func testDisablingTheCancellationOfferHidesTheButton() {
         let setting = app.switches["financeTasks.offerCancellation"]
         dragUntilClearOfBars(setting, towardsTopWhileAbsent: false, what: "Cancellation task switch")

@@ -4373,6 +4373,7 @@
   "Vertrag kündigen": "Cancel contract",
   "Kontostände eintragen": "Record account balances",
   "Kündigungsaufgabe angelegt": "Cancellation task created",
+  "Sichere den Posten und öffne ihn erneut, um die Kündigungsaufgabe anzulegen.": "Save and reopen this item to create the cancellation task.",
   "Die Aufgabe konnte nicht angelegt werden.": "The task could not be created.",
   "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.": "The task contains no amount. If AI planning is on, it is included like any other task.",
   "Monatliche Aufgabe angelegt": "Monthly task created",
