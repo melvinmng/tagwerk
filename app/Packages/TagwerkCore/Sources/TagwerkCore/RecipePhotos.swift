@@ -4,7 +4,7 @@ import Foundation
 /// all of them go to ChatGPT in one request. Pure rules, so they are tested in the package.
 public enum RecipePhotos {
     /// At most this many photos make one recipe.
-    public static let maximumCount = 6
+    public static let maximumCount = 10
     /// The size of all photos together after scaling (JPEG bytes); a single photo is about 100 to 300 KB at 1,024 px.
     public static let maximumTotalBytes = 6 * 1024 * 1024
 
@@ -18,9 +18,23 @@ public enum RecipePhotos {
         min(max(0, incoming), remainingSlots(current: current))
     }
 
-    /// Whether a set of scaled photos may be sent: between one and `maximumCount` photos, none empty, within the total size.
+    public enum Validation: Equatable, Sendable {
+        case valid, empty, tooMany, tooLarge
+    }
+
+    /// Check the entire selection before building a request. Count and size require different remedies.
+    public static func validate(byteCounts: [Int]) -> Validation {
+        guard byteCounts.count <= maximumCount else { return .tooMany }
+        guard !byteCounts.isEmpty, byteCounts.allSatisfy({ $0 > 0 }) else { return .empty }
+        var remaining = maximumTotalBytes
+        for count in byteCounts {
+            guard count <= remaining else { return .tooLarge }
+            remaining -= count
+        }
+        return .valid
+    }
+
     public static func isSendable(byteCounts: [Int]) -> Bool {
-        guard (1...maximumCount).contains(byteCounts.count), byteCounts.allSatisfy({ $0 > 0 }) else { return false }
-        return byteCounts.reduce(0, +) <= maximumTotalBytes
+        validate(byteCounts: byteCounts) == .valid
     }
 }

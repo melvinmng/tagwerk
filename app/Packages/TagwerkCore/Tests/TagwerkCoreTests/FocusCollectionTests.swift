@@ -71,6 +71,41 @@ struct FocusCollectionTests {
         #expect(FocusCollection.weeks(sessions: [], calendar: calendar).isEmpty)
     }
 
+    @Test func dayMinutes_sumSecondsBeforeDroppingTheRemainder() throws {
+        let week = try #require(FocusCollection.weeks(sessions: [
+            (date(16), .completed(.one), 100),
+            (date(16, 11), .endedEarly(.one), 100),
+            (date(17), .completed(.one), 100),
+        ], calendar: calendar).first)
+        #expect(week.days[0].map(\.focusedMinutes) == [1, 1])
+        #expect(FocusCollection.dayMinutes(week.days[0]) == 3)
+        #expect(FocusCollection.dayMinutes(week.days[1]) == 1)
+        #expect(FocusCollection.dayMinutes(week.days[2]) == 0)
+        // The weekly total keeps the remainders from both days.
+        #expect(week.focusedMinutes == 5)
+        #expect(week.summary == FocusCollectionSummary(completed: 2, endedEarly: 1))
+    }
+
+    @Test func sessionDetails_followEndTimeAcrossMidnightAndKeepInputOrderForTies() throws {
+        let start = date(15, 23)
+        let midnight = date(16, 0)
+        let weeks = FocusCollection.weeks(sessionDetails: [
+            (date(16, 9), date(16), "Draft", .completed(.three), 1500),
+            (start, midnight, "Notes", .endedEarly(.one), 100),
+            (date(16, 8), date(16), "", .completed(.two), 600),
+        ], calendar: calendar)
+        #expect(weeks.count == 1)
+        let week = try #require(weeks.first)
+        #expect(week.start == midnight)
+        let day = week.days[0]
+        #expect(day.map(\.title) == ["Notes", "Draft", ""])
+        #expect(day.map(\.piece) == [.endedEarly(.one), .completed(.three), .completed(.two)])
+        let first = try #require(day.first)
+        #expect(first.start == start)
+        #expect(first.endedAt == midnight)
+        #expect(first.focusedSeconds == 100)
+    }
+
     @Test func heights_followTheStage() {
         let bricks = FocusRewardStage.allCases.map { FocusBrick(piece: .completed($0), focusedMinutes: $0.minimumMinutes) }
         #expect(FocusCollection.heights(of: bricks, available: 1000) == [8, 14, 22, 32, 44])

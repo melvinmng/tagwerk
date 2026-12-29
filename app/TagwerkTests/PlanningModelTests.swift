@@ -313,9 +313,12 @@ struct PlanningModelTests {
 
     private let tomorrow = PlanDay(year: 2026, month: 11, day: 19)
 
-    /// A model whose clock reads `now` (default: Wednesday 10:00); `clock` lets a test move the time.
+    /// A model whose clock reads a time in the default test week.
     private func model(at hour: Int, _ minute: Int = 0, day: Int = 18) async -> PlanningModel {
-        let now = at(day, hour, minute)
+        await model(now: at(day, hour, minute))
+    }
+
+    private func model(now: Date) async -> PlanningModel {
         await taskList.reload()
         let model = PlanningModel(taskList: taskList, calendarStore: calendarStore, reminderStore: accessStore,
                                   planStore: planStore, efforts: RecurringEffortStore(context: container.mainContext),
@@ -510,6 +513,106 @@ struct PlanningModelTests {
         #expect(planStore.assignment(for: id("Fahrrad")) == today)
         #expect(planStore.assignment(for: id("Login", .github)) == today)
         #expect(model.lastMoveGroup == nil)
+    }
+
+    @Test func moveTask_beforePersonalStart_preservesDayAndBlockWithoutUndo() async throws {
+        github.tasks[0].earliestStartDay = tomorrow
+        let issue = github.tasks[0]
+        let model = await model()
+        await model.moveTask(issue.id, to: tomorrow)
+        #expect(model.lastMove?.taskID == issue.id)
+        let block = try blocks.createBlock(for: issue, start: at(19, 11), minutes: 60)
+
+        await model.moveTask(issue.id, to: today)
+
+        #expect(planStore.assignment(for: issue.id) == tomorrow)
+        #expect(calendarStore.event(id: block.id)?.start == at(19, 11))
+        #expect(model.lastMove == nil)
+        #expect(model.lastError != nil)
+        #expect(github.appliedEdits.isEmpty)
+    }
+
+    @Test func moveLeftovers_beforePersonalStart_onlyReportsAndUndoesAcceptedMoves() async {
+        github.tasks[0].earliestStartDay = tomorrow
+        let issue = github.tasks[0]
+        let task = local.tasks[0]
+        planStore.assign(issue.id, to: tomorrow)
+        planStore.assign(task.id, to: tomorrow)
+        let model = await model()
+
+        let report = await LeftoverSheet.moveTasks([issue, task], to: today, using: model)
+
+        #expect(report.moved == 1)
+        #expect(report.moves.map(\.taskID) == [task.id])
+        #expect(model.lastMoveGroup == report.moves)
+        #expect(planStore.assignment(for: issue.id) == tomorrow)
+        #expect(planStore.assignment(for: task.id) == today)
+        await model.undoMoveGroup()
+        #expect(planStore.assignment(for: task.id) == tomorrow)
+        #expect(planStore.assignment(for: issue.id) == tomorrow)
+
+        let rejected = await model.moveTasks([issue.id], to: today)
+        #expect(rejected.isEmpty)
+        #expect(model.lastMoveGroup == nil)
+        #expect(github.appliedEdits.isEmpty)
+    }
+
+    @Test func moveLeftovers_countsOnlyTasksMovedPastTheirDueDayAcrossNewYear() async throws {
+        let friday = PlanDay(year: 2027, month: 12, day: 31)
+        let monday = PlanDay(year: 2028, month: 1, day: 3)
+        let dueFriday = DueDate(year: 2027, month: 12, day: 31)
+        let dueSunday = DueDate(year: 2028, month: 1, day: 2, hour: 23, minute: 59)
+        let dueMonday = DueDate(year: 2028, month: 1, day: 3, hour: 1)
+        let dueTuesday = DueDate(year: 2028, month: 1, day: 4)
+        let tasks = [
+            makeTask("Friday deadline", source: .local, due: dueFriday),
+            makeTask("Sunday deadline", source: .local, due: dueSunday),
+            makeTask("Monday deadline", source: .local, due: dueMonday),
+            makeTask("Tuesday deadline", source: .local, due: dueTuesday),
+            makeTask("No deadline", source: .local),
+            makeTask("Already moved", source: .local, due: dueFriday),
+        ]
+        local.tasks = tasks
+        for task in tasks { planStore.assign(task.id, to: friday) }
+        let model = await model(now: friday.date(wallMinutes: 19 * 60, calendar: calendar))
+        let target = try #require(model.nextPlanDay)
+        #expect(target == monday)
+        let leftovers = model.openFromToday
+        #expect(Set(leftovers.map(\.id)) == Set(tasks.map(\.id)))
+        let alreadyMoved = id("Already moved")
+        #expect(LeftoverPreview.taskIDsAfterDueDay(leftovers, on: target)
+                == [id("Friday deadline"), id("Sunday deadline"), alreadyMoved])
+
+        // The plan can change after the list of leftovers was read.
+        planStore.assign(alreadyMoved, to: target)
+        let report = await LeftoverSheet.moveTasks(leftovers, to: target, using: model)
+        #expect(report.moved == 5)
+        #expect(report.late == 2)
+        #expect(report.unplaced == 0)
+        #expect(model.lastMoveGroup == report.moves)
+        #expect(tasks.allSatisfy { planStore.assignment(for: $0.id) == target })
+        #expect(local.appliedEdits.isEmpty)
+        #expect(local.tasks == tasks)
+
+        await model.undoMoveGroup()
+        #expect(planStore.assignment(for: alreadyMoved) == target)
+        #expect(tasks.filter { $0.id != alreadyMoved }.allSatisfy { planStore.assignment(for: $0.id) == friday })
+        #expect(calendarStore.storedEvents.isEmpty)
+    }
+
+    @Test func moveLeftovers_excludesAssignmentsPrunedDuringReload() async {
+        let removed = makeTask("Removed task", source: .local, due: DueDate(year: 2026, month: 11, day: 18))
+        local.tasks = [removed]
+        let model = await model(at: 18, 40)
+        let leftovers = model.openFromToday
+        #expect(leftovers.map(\.id) == [removed.id])
+        local.tasks = []
+        await taskList.reload()
+
+        let report = await LeftoverSheet.moveTasks(leftovers, to: tomorrow, using: model)
+        #expect(planStore.assignment(for: removed.id) == nil)
+        #expect(report.moved == 0)
+        #expect(report.late == 0)
     }
 
     @Test func placeInFreeBlocks_createsBlocksAndPlansTheDays() async throws {
@@ -1680,6 +1783,65 @@ struct PlanningModelTests {
         #expect(model.alarms(ofEvent: second.id) == [.at(daysBefore: 1, hour: 18, minute: 0)])
     }
 
+    @Test func blockDayShortcuts_previewFromTodayAndWriteOnlyTheConfirmedDay() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let block = try blocks.createBlock(for: task, start: at(27, 14, 8), minutes: 45)
+        model.showDay(of: block)
+
+        let first = model.movedBlockInterval(block, on: model.planDay(for: .tomorrow))
+        let selected = model.movedBlockInterval(block, on: model.planDay(for: .nextMonday))
+        #expect(first == DateInterval(start: at(19, 14, 15), end: at(19, 15)))
+        #expect(selected == DateInterval(start: at(23, 14, 15), end: at(23, 15)))
+        #expect(calendarStore.writes == [.createBlock])
+        #expect(planStore.assignment(for: task.id) == PlanDay(date: block.start, calendar: calendar))
+
+        try await model.moveBlockReportingErrors(block, to: selected)
+        #expect(calendarStore.writes == [.createBlock, .updateEvent])
+        #expect(calendarStore.updateSpans == [.thisEvent])
+        #expect(calendarStore.event(id: block.id)?.start == selected.start)
+        #expect(calendarStore.event(id: block.id)?.end == selected.end)
+        #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 23))
+    }
+
+    @Test func blockDayMove_failedWriteKeepsAssignmentAndAllowsRetryWithoutGlobalError() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let block = try blocks.createBlock(for: task, start: at(18, 14), minutes: 60)
+        let selected = model.movedBlockInterval(block, on: tomorrow)
+        calendarStore.storedEvents[0].isEditable = false
+
+        await #expect(throws: TaskWriteError.self) {
+            try await model.moveBlockReportingErrors(block, to: selected)
+        }
+        #expect(model.lastError == nil)
+        #expect(calendarStore.event(id: block.id)?.start == block.start)
+        #expect(planStore.assignment(for: task.id) == today)
+
+        calendarStore.storedEvents[0].isEditable = true
+        try await model.moveBlockReportingErrors(block, to: selected)
+        #expect(calendarStore.event(id: block.id)?.start == selected.start)
+        #expect(planStore.assignment(for: task.id) == tomorrow)
+        #expect(model.lastError == nil)
+    }
+
+    @Test(arguments: [PlanDay(year: 2027, month: 3, day: 28), PlanDay(year: 2027, month: 10, day: 31)])
+    func blockDayMove_savesPreviewAtTheSameClockTimeOnShortAndLongDays(day: PlanDay) async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let block = try blocks.createBlock(for: task, start: at(18, 9, 15), minutes: 90)
+        let preview = model.movedBlockInterval(block, on: day)
+        #expect(PlanDay(date: preview.start, calendar: calendar) == day)
+        #expect(calendar.component(.hour, from: preview.start) == 9)
+        #expect(calendar.component(.minute, from: preview.start) == 15)
+        #expect(preview.duration == 90 * 60)
+
+        try await model.moveBlockReportingErrors(block, to: preview)
+        let saved = try #require(calendarStore.event(id: block.id))
+        #expect(DateInterval(start: saved.start, end: saved.end) == preview)
+        #expect(planStore.assignment(for: task.id) == day)
+    }
+
     @Test func moveBlock_changesEventAndAssignment() async throws {
         let model = await model()
         let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
@@ -1721,9 +1883,10 @@ struct PlanningModelTests {
         let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
         var block = try blocks.createBlock(for: task, start: at(18, 14), minutes: 60)
         block.version = "stale"
-        await model.moveBlock(block, toStartMinutes: 15 * 60, on: today)
+        await model.moveBlock(block, toStartMinutes: 15 * 60, on: tomorrow)
         #expect(model.lastError != nil)
         #expect(calendarStore.event(id: block.id)?.start == at(18, 14))
+        #expect(planStore.assignment(for: task.id) == today)
     }
 
     @Test func gaps_today_startFromNowAndSkipBlocks() async throws {
@@ -1857,6 +2020,44 @@ struct PlanningModelTests {
         let sections = model.unplannedSections(search: "fahr")
         #expect(sections.dueInRange.isEmpty)
         #expect(sections.other.map(\.title) == ["Fahrrad"])
+    }
+
+    @Test(arguments: [PlanScope.week, .month])
+    func unplannedDrawer_canFindAndPlanThe201stOtherTask(scope: PlanScope) async throws {
+        let dueTask = makeTask("Ziel mit Frist", source: .local, due: DueDate(year: 2026, month: 11, day: 19))
+        let lastTask = makeTask("Ziel ohne Frist", source: .local)
+        local.tasks = (1...200).map { makeTask("Aufgabe \($0)", source: .local) } + [dueTask, lastTask]
+        github.tasks = []
+        let model = await model()
+        model.scope = scope
+        await model.reload()
+
+        let sections = model.unplannedSections(search: "")
+        #expect(sections.dueInRange.map(\.id) == [dueTask.id])
+        #expect(sections.other.count == 201)
+
+        var page = UnplannedDrawer.OtherTasksPage()
+        let firstPage = page.visibleTasks(in: sections.other)
+        #expect(firstPage.count == 200)
+        #expect(!firstPage.contains { $0.id == lastTask.id })
+        #expect(!page.hasMore(in: Array(firstPage)))
+        #expect(page.hasMore(in: sections.other))
+
+        let matches = model.unplannedSections(search: " ziel ")
+        #expect(matches.dueInRange.map(\.id) == [dueTask.id])
+        #expect(page.visibleTasks(in: matches.other).map(\.id) == [lastTask.id])
+        #expect(!page.hasMore(in: matches.other))
+
+        page.showMore()
+        let expanded = page.visibleTasks(in: sections.other)
+        #expect(expanded.map(\.id) == sections.other.map(\.id))
+        #expect(!page.hasMore(in: sections.other))
+        let task = try #require(expanded.last)
+        #expect(task.id == lastTask.id)
+
+        await model.assign(task.id, to: today)
+        #expect(planStore.assignment(for: lastTask.id) == today)
+        #expect(!model.unplanned.contains { $0.id == lastTask.id })
     }
 
     @Test func monthSelection_defaultsToTodayInMonth_elseFirst() async {

@@ -23,7 +23,9 @@ struct EntrySheet: View {
     @State private var timeDraft: EventDraft?
     @State private var savingTime = false
     @State private var timeError: String?
+    @State private var copiedEventLink: URL?
     @State private var editing = false
+    @State private var usingTemplate = false
     @State private var movingDay = false
     @State private var askingDelete = false
     @State private var pendingSeriesChange: SeriesChange?
@@ -121,6 +123,9 @@ struct EntrySheet: View {
             if let location = event.location, !location.isEmpty {
                 eventAttribute("Ort", value: location)
             }
+            if let link = EventWebLink(event.url) {
+                eventLinkRows(link)
+            }
             TravelInfoRow(event: event, model: model)
             if let notes = event.notes, !notes.isEmpty, !CalendarBlockRules.isBlockNote(notes) {
                 WrappingTextLabel(text: notes, style: .subheadline, color: UIColor(Color.secondaryText))
@@ -214,6 +219,9 @@ struct EntrySheet: View {
                 Label("Termin teilen", systemImage: "square.and.arrow.up")
             }
             .disabled(timeDraft.map { $0.end <= $0.start } ?? false)
+            if !isBlock {
+                Button("Als Vorlage verwenden", systemImage: "doc.on.doc") { usingTemplate = true }
+            }
             if let linked = model.linkedTask(eventID: event.id) {
                 // A linked calendar event starts the timer for its task; a time block also sizes the session to the block.
                 if isBlock { FocusStartButton(block: event) } else { FocusStartButton(task: linked) }
@@ -238,7 +246,11 @@ struct EntrySheet: View {
         if case .event(let event, _) = current {
             content
                 .sheet(isPresented: $editing) {
-                    EventEditSheet(model: model, existing: event, day: PlanDay(date: event.start, calendar: model.calendar))
+                    EventEditSheet(model: model, existing: event)
+                }
+                .sheet(isPresented: $usingTemplate) {
+                    let day = max(model.today, PlanDay(date: event.start, calendar: model.calendar))
+                    NewEventSheet(model: model, day: day, template: event)
                 }
                 .sheet(isPresented: $movingDay) { BlockDaySheet(block: event, model: model) { dismiss() } }
                 .navigationDestination(isPresented: $showingReminders) {
@@ -579,6 +591,40 @@ struct EntrySheet: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func eventLinkRows(_ link: EventWebLink) -> some View {
+        Button {
+            openURL(link.url)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Link öffnen")
+                    .fixedSize(horizontal: false, vertical: true)
+                WrappingTextLabel(text: link.host, style: .subheadline, color: UIColor(Color.secondaryText))
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Link öffnen")
+        .accessibilityValue(Text(verbatim: link.host))
+        .accessibilityIdentifier(AccessibilityID.EventLink.open)
+
+        Button {
+            UIPasteboard.general.url = link.url
+            copiedEventLink = link.url
+            AccessibilityNotification.Announcement(String(localized: "Link kopiert")).post()
+        } label: {
+            FormActionLabel("Link kopieren", systemImage: "doc.on.doc")
+        }
+        .accessibilityValue(Text(verbatim: link.host))
+        .accessibilityIdentifier(AccessibilityID.EventLink.copy)
+
+        if copiedEventLink == link.url {
+            Text("Link kopiert").font(.footnote).foregroundStyle(.secondaryText)
+        }
     }
 
     /// "Duplizieren" with its target (mockup DU1); disabled with a reason when the day has no free stretch.

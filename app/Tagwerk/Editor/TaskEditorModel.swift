@@ -55,9 +55,15 @@ final class TaskEditorModel {
     }
 
     var canComment: Bool {
-        guard addComment != nil else { return false }
+        guard addComment != nil, provider.offlineSince == nil else { return false }
         guard let jira = provider as? JiraTaskProvider else { return true }
-        return jira.record(for: original.id)?.permissions?.contains("ADD_COMMENTS") == true && jira.offlineSince == nil
+        return jira.record(for: original.id)?.permissions?.contains("ADD_COMMENTS") == true
+    }
+
+    /// Keep a draft protected even if the source goes offline or revokes permission after typing.
+    /// It is never a task edit and must never be included in a task write.
+    var hasUnsentComment: Bool {
+        addComment != nil && !comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// The search and offline snapshots may omit screen metadata. Only replace a pristine draft.
@@ -131,7 +137,7 @@ final class TaskEditorModel {
 
     func postComment() async {
         let text = comment.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let addComment, !text.isEmpty, !isPostingComment else { return }
+        guard let addComment, canComment, !text.isEmpty, !isPostingComment, !isSaving else { return }
         let submitted = comment
         commentError = nil
         isPostingComment = true
@@ -295,13 +301,14 @@ final class TaskEditorModel {
     }
 
     /// Saves the user's changes if the source is unchanged. Returns `true` when the sheet can close.
-    func save() async -> Bool {
-        await write(expectedVersion: original.version)
+    func save(discardingComment: Bool = false) async -> Bool {
+        await write(expectedVersion: original.version, discardingComment: discardingComment)
     }
 
     /// "Trotzdem sichern": writes only the user's own changes, ignoring the newer version.
-    func saveAnyway() async -> Bool {
-        await write(expectedVersion: original.id.source == .jira ? conflict?.version ?? original.version : nil)
+    func saveAnyway(discardingComment: Bool = false) async -> Bool {
+        await write(expectedVersion: original.id.source == .jira ? conflict?.version ?? original.version : nil,
+                    discardingComment: discardingComment)
     }
 
     /// "Neu laden": discards the user's changes and shows the current state of the source.
@@ -343,7 +350,15 @@ final class TaskEditorModel {
         }
     }
 
-    private func write(expectedVersion: String?) async -> Bool {
+    private func write(expectedVersion: String?, discardingComment: Bool) async -> Bool {
+        guard !isSaving, !isPostingComment, !hasUnsentComment || discardingComment else { return false }
+        // Consent lasts for one attempt. A conflict or failed write keeps the comment in the editor.
+        guard await writeTask(expectedVersion: expectedVersion) else { return false }
+        if discardingComment { comment = "" }
+        return true
+    }
+
+    private func writeTask(expectedVersion: String?) async -> Bool {
         var edit = TaskEdit.diff(from: original, to: draft)
         if let action = jiraAction, let row = original.statuses.first {
             edit.statusChanges[row.subContainerID] = action.label

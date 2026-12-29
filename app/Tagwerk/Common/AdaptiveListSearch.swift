@@ -2,8 +2,8 @@ import SwiftUI
 
 extension View {
     /// At accessibility sizes the navigation drawer reserves most of its width for the cancel and clear controls.
-    func adaptiveListSearch(text: Binding<String>, prompt: Text, shortPrompt: Bool = false) -> some View {
-        modifier(AdaptiveListSearch(query: text, prompt: prompt, shortPrompt: shortPrompt))
+    func adaptiveListSearch(text: Binding<String>, prompt: Text, shortPrompt: Bool = false, isPresented: Binding<Bool>? = nil) -> some View {
+        modifier(AdaptiveListSearch(query: text, prompt: prompt, shortPrompt: shortPrompt, isPresented: isPresented))
     }
 }
 
@@ -12,6 +12,7 @@ private struct AdaptiveListSearch: ViewModifier {
     @Binding var query: String
     let prompt: Text
     let shortPrompt: Bool
+    let isPresented: Binding<Bool>?
     @FocusState private var focused: Bool
 
     func body(content: Content) -> some View {
@@ -26,6 +27,7 @@ private struct AdaptiveListSearch: ViewModifier {
                     TextField("Suchen", text: $query, prompt: Text("Suchen").foregroundStyle(.secondaryText))
                         .textFieldStyle(.plain)
                         .focused($focused)
+                        .onChange(of: focused) { _, value in isPresented?.wrappedValue = value }
                         .submitLabel(.search)
                         .onSubmit { focused = false }
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -55,6 +57,9 @@ private struct AdaptiveListSearch: ViewModifier {
                 .padding(.vertical, 6)
                 .background(Color(.systemGroupedBackground))
             }
+        } else if let isPresented {
+            content.searchable(text: $query, isPresented: isPresented, placement: .navigationBarDrawer(displayMode: .always),
+                               prompt: shortPrompt ? Text("Suchen") : prompt)
         } else {
             content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                                prompt: shortPrompt ? Text("Suchen") : prompt)

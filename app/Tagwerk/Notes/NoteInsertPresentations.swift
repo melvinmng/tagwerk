@@ -138,7 +138,7 @@ struct NoteInsertPresentations: ViewModifier {
                 }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
-                Text("Diese Tabelle hat mehr als 8 Spalten. Bearbeite sie im Text.")
+                Text("Diese Tabelle hat mehr als \(MarkdownTable.maximumColumns) Spalten. Bearbeite sie im Text.")
             }
             .alert("Umbenennen", isPresented: renamingBinding) {
                 TextField("Name", text: renamingName)

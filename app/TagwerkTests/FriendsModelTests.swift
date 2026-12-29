@@ -228,6 +228,31 @@ struct FriendsModelTests {
         #expect(model.name(of: david.id) == "David" && model.name(of: UUID()) == "")
     }
 
+    @Test func editingReplacesOneContactInTheLampAndKeepsTheSnooze() throws {
+        let jonas = try add("Jonas", metDaysAgo: 11)
+        let entry = try #require(store.logContact(friendID: jonas.id, day: today, kind: .met))
+        let original = FriendContactDraft(kind: .met, day: today)
+        let duplicate = FriendContactDraft(kind: .met, day: ago(11))
+        let edit = FriendContactDraft(kind: .wrote, day: ago(2))
+
+        #expect(model.contactPreview(of: original, for: jonas.id, replacing: entry.id)?.isDuplicate == false)
+        #expect(model.contactPreview(of: duplicate, for: jonas.id, replacing: entry.id)?.isDuplicate == true)
+        #expect(model.contactPreview(of: edit, for: jonas.id, replacing: entry.id)?.dueDay == ago(-3))
+        #expect(model.detail(for: jonas.id)?.level == .green)
+        #expect(store.updateContact(entry.id, day: edit.day, kind: edit.kind, note: edit.note))
+        #expect(model.detail(for: jonas.id)?.level == .yellow)
+
+        store.snooze(jonas.id, until: ago(-7))
+        #expect(model.contactPreview(of: edit, for: jonas.id, replacing: entry.id)?.dueDay == ago(-7))
+        #expect(store.updateContact(entry.id, day: edit.day, kind: edit.kind, note: "Umzug"))
+        #expect(jonas.snoozedUntilKey == NoteDayKey.string(ago(-7)))
+        let removedID = entry.id
+        store.deleteContact(removedID)
+        #expect(model.contactPreview(of: edit, for: jonas.id, replacing: removedID) == nil)
+        #expect(!store.updateContact(removedID, day: edit.day, kind: edit.kind, note: "Umzug"))
+        #expect(box.notices.isEmpty)
+    }
+
     // MARK: Page of a person
 
     @Test func detail_namesCircleRhythmAndLamp() throws {
@@ -247,6 +272,7 @@ struct FriendsModelTests {
         store.logContact(friendID: jonas.id, day: ago(5), kind: .wrote, note: "Umzug")
         let rows = model.history(of: jonas.id)
         #expect(rows.map(\.kind) == [.wrote, .met] && rows.first?.note == "Umzug")
+        #expect(rows.map(\.day) == [ago(5), ago(21)])
         // The separators of the date style belong to the system; the parts are what matters.
         let dayText = try #require(rows.first?.dayText)
         #expect(dayText.hasPrefix("Fr") && dayText.contains("13") && dayText.contains("Nov"), "\(dayText)")

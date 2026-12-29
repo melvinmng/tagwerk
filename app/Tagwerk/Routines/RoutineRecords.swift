@@ -219,17 +219,19 @@ final class RoutineStore {
         return itemRecords().sorted { ($0.order, $0.createdAt) < ($1.order, $1.createdAt) }.map(\.value)
     }
 
-    /// Inserts or updates by id. `false` for a ninth point or a fifth reminder; the title is cut to 60 characters and
+    /// Inserts or updates by id. `false` for a fifth reminder; the title is cut to 60 characters and
     /// the offset is rounded to steps of five minutes within 0 to 240.
     @discardableResult
     func saveItem(_ item: ChecklistItem) -> Bool {
         var item = item
         item.title = String(item.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(RoutineSchedule.titleLimit))
         item.offsetMinutes = item.offsetMinutes.map(Self.normalizedOffset)
-        let others = checklist().filter { $0.id != item.id }
-        let existing = itemRecord(item.id)
-        if existing == nil, others.count >= RoutineSchedule.maximumItems { return false }
-        if item.offsetMinutes != nil, others.filter({ $0.offsetMinutes != nil }).count >= RoutineSchedule.maximumReminders { return false }
+        let records = itemRecords()
+        if item.offsetMinutes != nil {
+            let otherReminders = records.filter { $0.id != item.id && $0.offsetMinutes != nil }.count
+            guard otherReminders < RoutineSchedule.maximumReminders else { return false }
+        }
+        let existing = records.first { $0.id == item.id }
         if let existing { existing.apply(item) } else { context.insert(EveningChecklistItemRecord(item, createdAt: now())) }
         save()
         return true
@@ -241,7 +243,8 @@ final class RoutineStore {
     }
 
     func reorderItems(_ ids: [UUID]) {
-        for (index, id) in ids.enumerated() { itemRecord(id)?.order = index }
+        let recordsByID = Dictionary(itemRecords().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for (index, id) in ids.enumerated() { recordsByID[id]?.order = index }
         save()
     }
 

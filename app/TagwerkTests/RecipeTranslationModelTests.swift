@@ -251,6 +251,35 @@ struct RecipeTranslationModelTests {
         #expect(self.model(for: note).saveCopy() == nil)
     }
 
+    @Test func saveCopy_authenticatedTranslationKeepsLockWhileListDuplicationIsUnavailable() async throws {
+        let note = try recipeNote()
+        store.setLocked([note.id], true)
+        store.lockHoldsBack = { _ in false }
+        store.authenticateForTransfer = { true }
+        responder.enqueue(answer(for: english))
+        let model = model(for: note)
+        await model.translate()
+        #expect(!store.canDuplicate(note) && store.duplicate(note.id) == nil)
+        let copy = try #require(model.saveCopy())
+        #expect(copy.isLocked && copy.text.hasPrefix("# Rotes Linsencurry") && note.text == english)
+        store.lockHoldsBack = { $0 }
+        #expect(model.saveCopy() == nil && store.count == 2)
+    }
+
+    @Test func saveCopy_missingAttachmentReportsFailureAndKeepsPreview() async throws {
+        let note = try recipeNote()
+        let image = try attachments.addImage(makeImage(), to: note.id)
+        let text = english + "\n" + MarkdownText.reference(for: image.id, name: "Foto", isImage: true)
+        store.updateText(note.id, text: text)
+        responder.enqueue(answer(for: text))
+        let model = model(for: note)
+        await model.translate()
+        let preview = model.phase
+        try FileManager.default.removeItem(at: attachments.fileURL(for: image))
+        #expect(model.saveCopy() == nil && model.editProblem == NoteStore.duplicateFailure)
+        #expect(model.phase == preview && store.count == 1 && note.text == text)
+    }
+
     // MARK: Shopping list
 
     @Test func translatedNote_stillOffersIngredientsForShopping() async throws {

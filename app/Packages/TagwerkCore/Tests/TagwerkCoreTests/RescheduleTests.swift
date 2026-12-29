@@ -27,6 +27,17 @@ struct RescheduleTests {
         #expect(nextMonday == tomorrow)
     }
 
+    @Test func reschedule_nextMonday_usesLocalDayAndKeepsTimeAcrossClockChange() throws {
+        var calendar = self.calendar
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        // Still Sunday in UTC, already Monday in the selected calendar.
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-10-18T22:30:00Z"))
+        let due = DueDate(year: 2026, month: 10, day: 19, hour: 14, minute: 35)
+        let result = rescheduled(due, option: .nextMonday, now: now, calendar: calendar)
+        #expect(result == DueDate(year: 2026, month: 10, day: 26, hour: 14, minute: 35))
+        #expect(result.startDate(in: calendar) == ISO8601DateFormatter().date(from: "2026-10-26T13:35:00Z"))
+    }
+
     @Test func reschedule_nilDue_tomorrow_isDateOnly() {
         let now = instant(2026, 11, 18, 10, 0)
         let result = rescheduled(nil, option: .tomorrow, now: now, calendar: calendar)

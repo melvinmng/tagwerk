@@ -341,6 +341,80 @@ struct WaitingModelTests {
 
     // MARK: Moving the follow-up
 
+    @Test func manualDatePickerPreselectsFutureFollowUpAndCancellationDoesNotWrite() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        let mark = store.set(WaitingDraft(personName: "Anna", followUp: day(7)), for: item)
+        let revision = store.revision
+        planStore.assign(item.id, to: today)
+
+        waiting.askMoveDate(item)
+        let request = try #require(waiting.moveDateRequest)
+        #expect(request.initialDay == day(7))
+        waiting.moveDateRequest = nil
+        await waiting.confirmMoveDate(request, to: day(9))
+
+        #expect(store.revision == revision)
+        #expect(store.mark(for: item.id) == mark)
+        #expect(planStore.assignment(for: item.id) == today)
+        #expect(undo.notice == nil)
+    }
+
+    @Test(arguments: [-3, 0, nil] as [Int?])
+    func manualDatePickerSuggestsTomorrowForReachedOrMissingFollowUps(offset: Int?) async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(followUp: offset.map(day)), for: item)
+
+        waiting.askMoveDate(item)
+        let request = try #require(waiting.moveDateRequest)
+        #expect(request.initialDay == day(1))
+        await waiting.confirmMoveDate(request, to: request.initialDay)
+
+        #expect(store.mark(for: item.id)?.followUp == day(1))
+        #expect(undo.notice != nil)
+    }
+
+    @Test func manualDatePickerPreservesRelativeFollowUpUntilTheDayChanges() async throws {
+        let index = try #require(local.tasks.firstIndex { $0.id == id("Abgabe") })
+        local.tasks[index].due = DueDate(year: 2026, month: 11, day: 28)
+        let (waiting, planning) = await system()
+        let originalTask = try task("Abgabe")
+        store.set(WaitingDraft(followUp: day(7), leadDays: 3), for: originalTask)
+        local.tasks[index].due = DueDate(year: 2026, month: 11, day: 26)
+        await taskList.reload()
+        let mark = try #require(store.mark(for: originalTask.id))
+        let revision = store.revision
+        let plannedDay = day(1)
+        _ = try blocks.createBlock(for: originalTask, start: at(19, 9), minutes: 60)
+
+        waiting.askMoveDate(originalTask)
+        let request = try #require(waiting.moveDateRequest)
+        #expect(request.initialDay == day(5))
+        await waiting.confirmMoveDate(request, to: request.initialDay)
+
+        #expect(waiting.moveDateRequest == nil)
+        #expect(store.revision == revision)
+        #expect(store.mark(for: originalTask.id) == mark)
+        #expect(store.mark(for: originalTask.id)?.leadDays == 3)
+        #expect(planStore.assignment(for: originalTask.id) == plannedDay)
+        #expect(planning.futureBlockCount(for: originalTask.id) == 1)
+        #expect(undo.notice == nil)
+
+        waiting.askMoveDate(originalTask)
+        let changedRequest = try #require(waiting.moveDateRequest)
+        await waiting.confirmMoveDate(changedRequest, to: day(4))
+        #expect(store.mark(for: originalTask.id)?.followUp == day(4))
+        #expect(store.mark(for: originalTask.id)?.leadDays == nil)
+        #expect(planStore.assignment(for: originalTask.id) == nil)
+        #expect(planning.futureBlockCount(for: originalTask.id) == 1)
+        #expect(caption.hasPrefix("Nachfassen "))
+
+        await performUndo { store.mark(for: originalTask.id) == mark && planStore.assignment(for: originalTask.id) == plannedDay }
+        #expect(store.mark(for: originalTask.id) == mark)
+        #expect(planStore.assignment(for: originalTask.id) == plannedDay)
+    }
+
     @Test func moveFollowUp_toLaterDay_makesDormant_andRemovesTodaysPlan() async throws {
         let (waiting, _) = await system()
         let item = try task("Fahrrad")

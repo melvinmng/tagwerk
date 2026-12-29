@@ -1,3 +1,4 @@
+import AIKit
 import Foundation
 import RemindersKit
 import SwiftData
@@ -42,7 +43,7 @@ struct ShareRecipeChoiceTests {
 
     // MARK: Save only
 
-    @Test func saveOnly_ofASharedPhoto_readsOnce_savesTheNote_andLeavesTheListAlone() async throws {
+    @Test func saveOnly_ofTenSharedPhotos_readsOnce_savesTheNote_andLeavesTheListAlone() async throws {
         let settings = try AppSettings.current(in: container.mainContext)
         settings.shoppingListID = "shop"
         let now = testNow()
@@ -53,8 +54,10 @@ struct ShareRecipeChoiceTests {
 
         fixture.responder.enqueue(fixture.curry)
         // What `RecipeInputView.read` sends for "Nur als Rezept speichern": no category names, no open items.
-        let result = try await fixture.importer().read(.photos([Data([1, 2, 3])]), language: .german, categoryNames: [],
-                                                       openItemKeys: [])
+        let pages = (1...10).map { Data([UInt8($0)]) }
+        let result = try await fixture.importer().read(.photos(pages), language: .german, categoryNames: [], openItemKeys: [])
+        guard case .userImages(_, let jpegs) = fixture.responder.calls[0].input[0] else { Issue.record("expected ten photos"); return }
+        #expect(jpegs == pages)
         #expect(fixture.responder.calls.count == 1, "one request for the whole recipe")
         let sent = fixture.sentText()
         #expect(!sent.contains("Kühlregal"), "the names of the shopping categories are not sent when only a note is made")

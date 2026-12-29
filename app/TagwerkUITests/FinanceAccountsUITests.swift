@@ -176,6 +176,27 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertTrue(visibleAccount("Depot").label.hasPrefix("Depot, 14.455,00"), "The Depot was not updated")
     }
 
+    func testBalanceEntryShowsCarryForwardOnlyWhileTheFieldIsEmpty() {
+        openFinance()
+        let open = app.buttons[AccessibilityID.Finance.balances]
+        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout))
+        open.tap()
+
+        let field = app.textFields[AccessibilityID.Finance.balancesField("Girokonto")]
+        let inherited = text(beginningWith: "Übernimmt 2.340,18")
+        let save = app.buttons[AccessibilityID.Finance.balancesSave]
+        XCTAssertTrue(inherited.waitForExistence(timeout: Self.timeout), "The empty field has no carry-forward preview")
+        XCTAssertTrue(inherited.label.contains(" vom "), "The preview does not name its source date")
+        enter("12,345", into: field)
+        XCTAssertTrue(app.staticTexts["Kein gültiger Betrag"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(inherited.exists, "The invalid input is still shown as a carry-forward")
+        XCTAssertFalse(save.isEnabled, "An invalid balance can be saved")
+
+        field.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(text(beginningWith: "Neuer Stand am").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(save.isEnabled, "The valid manual balance cannot be saved")
+    }
+
     func testHistoryShowsBalancesAndUndoRestoresADeletedOne() throws {
         openFinance()
         recordBalances([("Girokonto", "2198,40")])
@@ -195,6 +216,43 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "The capsule offers no \"Rückgängig\"")
         undo.tap()
         eventually("The balance did not come back: \(historyRows().count)") { self.historyRows().count == 2 }
+    }
+
+    func testCorrectingAnOlderBalanceFromHistory() {
+        openFinance()
+        recordBalances([("Girokonto", "2198,40")])
+        visibleAccount("Girokonto").tap()
+        eventually("The account must show both balances") { self.historyRows().count == 2 }
+        let newest = historyRows().firstMatch
+        let older = historyRows().element(boundBy: 1)
+        let latestLabel = newest.label
+        let originalLabel = older.label
+
+        older.tap()
+        let field = app.textFields[AccessibilityID.Finance.balanceCorrectionAmount]
+        let save = app.buttons[AccessibilityID.Finance.balanceCorrectionSave]
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(field.value as? String, "2340,18")
+        replaceText(of: field, with: "12,345")
+        XCTAssertTrue(app.staticTexts["Kein gültiger Betrag"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(save.isEnabled)
+        replaceText(of: field, with: "")
+        XCTAssertFalse(save.isEnabled)
+        replaceText(of: field, with: "100")
+        app.buttons[AccessibilityID.Finance.balanceCorrectionCancel].tap()
+        waitUntilGone(field)
+        XCTAssertEqual(older.label, originalLabel)
+
+        older.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        replaceText(of: field, with: "0")
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        waitUntilGone(field)
+        eventually("The older balance must show zero on the same day") {
+            self.historyRows().count == 2 && older.label.contains(", 0,00")
+        }
+        XCTAssertEqual(newest.label, latestLabel)
     }
 
     func testArchivedAccountLeavesTheOverview() {

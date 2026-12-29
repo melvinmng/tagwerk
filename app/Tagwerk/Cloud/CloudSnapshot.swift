@@ -28,9 +28,37 @@ struct CloudSnapshot: Codable, Equatable {
 
 enum CloudChoice { case local, remote }
 
+/// Human-readable description of a single entry that changed differently on this device and in iCloud.
+struct CloudConflictItem: Identifiable, Equatable, Sendable {
+    enum ChangeKind: Equatable, Sendable {
+        case modified
+        case deleted
+    }
+
+    let key: String
+    let category: String
+    let title: String
+    let localState: ChangeKind
+    let remoteState: ChangeKind
+
+    var id: String { key }
+}
+
 /// Missing keys are deletions only relative to the last successful sync of this installation.
 /// A fresh device has no such history. Only its initial preferences have a known baseline.
 enum CloudMerge {
+    static func conflictKeys(local: CloudRows, remote: CloudRows, baseline: CloudRows?, defaults: CloudRows) -> [String] {
+        let base = baseline ?? defaults.mapValues(CloudSnapshot.digest)
+        var result: [String] = []
+        for key in Set(local.keys).union(remote.keys) where local[key] != remote[key] {
+            let here = local[key].map(CloudSnapshot.digest)
+            let there = remote[key].map(CloudSnapshot.digest)
+            if here == base[key] || there == base[key] { continue }
+            result.append(key)
+        }
+        return result.sorted()
+    }
+
     static func merge(local: CloudRows, remote: CloudRows, baseline: CloudRows?, defaults: CloudRows,
                       choice: CloudChoice? = nil) throws -> CloudRows {
         let base = baseline ?? defaults.mapValues(CloudSnapshot.digest)
@@ -46,5 +74,114 @@ enum CloudMerge {
             }
         }
         return merged
+    }
+}
+
+/// Extracts safe, user-facing labels for conflicting iCloud rows without exposing locked notes or financial figures.
+enum CloudConflictDescriber {
+    static func describe(keys: [String], local: CloudRows, remote: CloudRows) -> [CloudConflictItem] {
+        keys.map { key in
+            let localData = local[key]
+            let remoteData = remote[key]
+            let prefix = String(key.prefix { $0 != "/" })
+            let suffix = key.dropFirst(prefix.count + (key.contains("/") ? 1 : 0))
+            let category = categoryName(for: prefix)
+            let title = extractTitle(prefix: prefix, suffix: String(suffix), localData: localData, remoteData: remoteData)
+            return CloudConflictItem(
+                key: key,
+                category: category,
+                title: title,
+                localState: localData == nil ? .deleted : .modified,
+                remoteState: remoteData == nil ? .deleted : .modified
+            )
+        }
+    }
+
+    private static func categoryName(for prefix: String) -> String {
+        switch prefix {
+        case "LocalTask", "LocalOccurrenceCompletion": String(localized: "Aufgabe")
+        case "NoteRecord": String(localized: "Notiz")
+        case "NoteFolderRecord": String(localized: "Notizordner")
+        case "NoteAttachmentRecord": String(localized: "Anhang")
+        case "HabitRecord", "HabitCheckRecord": String(localized: "Gewohnheit")
+        case "RoutineDayRecord", "EveningChecklistItemRecord": String(localized: "Routine")
+        case "FriendRecord", "FriendContactRecord": String(localized: "Freunde")
+        case "WaitingMark": String(localized: "Warte-Vermerk")
+        case "FinanceAccountRecord", "FinanceBalanceRecord", "FinanceRecurringRecord",
+             "FinancePlannedItemRecord", "FinanceGoalRecord", "FinanceCalculationRecord":
+            String(localized: "Finanzen")
+        case "ShoppingCategory", "ShoppingAssignment": String(localized: "Einkaufsliste")
+        case "BibleStudySessionRecord", "BibleReadingPlanRecord": String(localized: "Bible Study")
+        case "FocusSessionRecord", "FocusMarkRecord", "EffortSampleRecord": String(localized: "Fokus")
+        case "WeekReflectionRecord": String(localized: "Wochenrückblick")
+        case "DayAssignment", "DayOverrideRecord", "DayLunchRecord", "EventTaskLink",
+             "EventAvailabilityMark", "EventMergeDecision", "EventTravelOverride",
+             "EventDeadlineMark", "DeadlineEventLink", "DeadlineSuggestionDismissal",
+             "ReminderEstimateRecord", "ReminderOverrideRecord", "RecurringEffortValue",
+             "RecurringEffortOverride", "RecurringOccurrenceDone", "TaskLoadRecord":
+            String(localized: "Planung")
+        case "TaskActivityRecord": String(localized: "Projektverlauf")
+        case "settings", "protection": String(localized: "Einstellung")
+        default: String(localized: "Eintrag")
+        }
+    }
+
+    private static func extractTitle(prefix: String, suffix: String, localData: Data?, remoteData: Data?) -> String {
+        if prefix == "settings" || prefix == "protection" {
+            return settingTitle(for: suffix)
+        }
+        // Keep financial balances and calculations free of amounts in conflict summaries.
+        if prefix == "FinanceBalanceRecord" || prefix == "FinanceCalculationRecord" {
+            if let date = firstString(in: [localData, remoteData], keys: ["dayKey", "date"]) {
+                return date
+            }
+            return String(localized: "Finanzeintrag")
+        }
+        if prefix == "NoteRecord" {
+            if isLocked(localData) || isLocked(remoteData) {
+                return String(localized: "Gesperrte Notiz")
+            }
+            if let text = firstString(in: [localData, remoteData], keys: ["text"]) {
+                let firstLine = text.split(whereSeparator: \.isNewline)
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first { !$0.isEmpty }
+                if let firstLine {
+                    return String(firstLine.trimmingCharacters(in: CharacterSet(charactersIn: "# ")).prefix(60))
+                }
+            }
+            return String(localized: "Ohne Titel")
+        }
+        if let label = firstString(in: [localData, remoteData], keys: ["title", "name", "filename", "book", "person", "dayKey", "weekKey"]) {
+            return String(label.prefix(60))
+        }
+        if !suffix.isEmpty, UUID(uuidString: suffix) == nil {
+            return String(suffix.prefix(60))
+        }
+        return categoryName(for: prefix)
+    }
+
+    private static func isLocked(_ data: Data?) -> Bool {
+        guard let data, let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return (dict["isLocked"] as? Bool) == true
+    }
+
+    private static func firstString(in blobs: [Data?], keys: [String]) -> String? {
+        for data in blobs {
+            guard let data, let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+            for key in keys {
+                if let value = dict[key] as? String {
+                    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty { return trimmed }
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func settingTitle(for key: String) -> String {
+        switch key {
+        case "privateFolders": String(localized: "Schutz privater Ordner")
+        default: key
+        }
     }
 }

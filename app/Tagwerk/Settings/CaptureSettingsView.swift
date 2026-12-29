@@ -165,7 +165,7 @@ private struct CaptureSettingsForm: View {
             Section {
                 ForEach(0..<DrinkPresets.defaults.count, id: \.self) { index in
                     ValueStepper("Portion \(index + 1)", value: presetBinding(index), in: DrinkPresets.range,
-                                 step: DrinkPresets.step, unit: "ml") { "\($0) ml" }
+                                 unit: "ml", buttonStep: DrinkPresets.step) { "\($0) ml" }
                         .accessibilityIdentifier("drinkPreset\(index + 1)")
                 }
                 Button("Zurücksetzen") { settings.drinkPresets = DrinkPresets.defaults }

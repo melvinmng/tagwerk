@@ -79,6 +79,7 @@ final class BackupService {
         case folderUnavailable
         case writeFailed
         case restoreFailed
+        case wakePlansRestoreFailed
         /// The restore failed and so did putting the previous state back from the safety copy.
         case recoveryFailed
         /// The file is encrypted and neither the key of this device nor a password is available.
@@ -113,6 +114,8 @@ final class BackupService {
     /// Whether the device can check its owner (a passcode is set). A restore that brings locked notes turns the protection on
     /// only when it can; the settings of the lock are not part of a backup.
     @ObservationIgnored private let canProtectNotes: @MainActor () -> Bool
+    @ObservationIgnored private let wakePlansProvider: @MainActor () -> [WakePlan]
+    @ObservationIgnored private let wakePlansRestorer: @MainActor ([WakePlan]) throws -> Void
     @ObservationIgnored private var cachedFolderBookmark: Data?
     @ObservationIgnored private var cachedFolderName: String?
 
@@ -122,10 +125,14 @@ final class BackupService {
     init(context: ModelContext, settings: AppSettings, calendar: Calendar = .tagwerk, appVersion: String? = nil,
          now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil, keyStore: BackupKeyStore = BackupKeyStore(),
          safetyCopyDirectory: URL = BackupService.safetyCopyDirectory, canProtectNotes: @escaping @MainActor () -> Bool = { false },
+         wakePlansProvider: @escaping @MainActor () -> [WakePlan] = { [] },
+         wakePlansRestorer: @escaping @MainActor ([WakePlan]) throws -> Void = { _ in },
          afterRestore: @escaping @MainActor () -> Void = {}) {
         self.keyStore = keyStore
         self.localSafetyCopyDirectory = safetyCopyDirectory
         self.canProtectNotes = canProtectNotes
+        self.wakePlansProvider = wakePlansProvider
+        self.wakePlansRestorer = wakePlansRestorer
         self.afterRestore = afterRestore
         self.attachments = attachments
         self.context = context
@@ -228,7 +235,8 @@ final class BackupService {
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
                                 includesFinance: includeFinance,
                                 entities: BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate,
-                                                         includeFinance: includeFinance, attachments: attachments))
+                                                         includeFinance: includeFinance, attachments: attachments,
+                                                         wakePlans: wakePlansProvider()))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(envelope)
@@ -311,6 +319,15 @@ final class BackupService {
                     logger.error("Saving the note lock switch after a restore failed: \(error.localizedDescription, privacy: .public)")
                 }
             }
+            // Commit alarms last. On failure their previous state is still live, so recovery
+            // must only roll back the database and attachments, never replace the tickets again.
+            if let plans = inspection.entities.wakePlans {
+                do {
+                    try wakePlansRestorer(plans)
+                } catch {
+                    throw BackupError.wakePlansRestoreFailed
+                }
+            }
             afterRestore()
         } catch {
             logger.error("Restore failed: \(error.localizedDescription, privacy: .public)")
@@ -328,7 +345,9 @@ final class BackupService {
                 }
             }
             afterRestore()
-            throw recoveryError == nil ? BackupError.restoreFailed : BackupError.recoveryFailed
+            if recoveryError != nil { throw BackupError.recoveryFailed }
+            if error as? BackupError == .wakePlansRestoreFailed { throw BackupError.wakePlansRestoreFailed }
+            throw BackupError.restoreFailed
         }
     }
 
@@ -399,13 +418,23 @@ final class BackupService {
         let store = SafetyCopyStore(localDirectory: localSafetyCopyDirectory,
                                     hiddenDirectory: folder?.appendingPathComponent(SafetyCopyStore.hiddenFolderName, isDirectory: true),
                                     now: now, calendar: calendar)
+        if localSafetyCopyDirectory.standardizedFileURL == Self.safetyCopyDirectory.standardizedFileURL {
+            store.adoptLegacyCopies(from: Self.legacySafetyCopyDirectory)
+        }
         store.adoptLegacyCopies(from: localSafetyCopyDirectory)
         return try body(store)
     }
 
-    /// The folder for safety copies: "Sicherungen" in the app documents.
+    /// The internal folder for safety copies in Application Support, outside the user-visible Documents folder.
     static var safetyCopyDirectory: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Sicherungen", isDirectory: true)
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Sicherheitskopien", isDirectory: true)
+    }
+
+    /// Previous location in the shared Documents folder; existing copies are migrated automatically.
+    static var legacySafetyCopyDirectory: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Sicherungen", isDirectory: true)
     }
 
     // MARK: Automatic backup
@@ -530,6 +559,7 @@ final class BackupService {
         case .noFolder: String(localized: "Wähle zuerst einen Ordner für die automatische Sicherung.")
         case .folderUnavailable: String(localized: "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.")
         case .writeFailed: String(localized: "Die Sicherung ließ sich nicht schreiben. Prüfe den Ordner und den freien Speicher.")
+        case .wakePlansRestoreFailed: String(localized: "Die Wiederherstellung ist fehlgeschlagen. Die bisherigen Wecker bleiben unverändert.")
         case .passwordRequired: String(localized: "Diese Sicherung ist mit einem Passwort verschlüsselt.")
         case .wrongPassword: String(localized: "Das Passwort stimmt nicht. Es wurde nichts geändert.")
         case .keyMissing: String(localized: "Passwort erneut eingeben: Der Schlüssel fehlt auf diesem iPhone. Öffne „Mit Passwort verschlüsseln“.")

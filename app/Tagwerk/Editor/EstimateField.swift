@@ -37,12 +37,14 @@ struct EstimateField: View {
                 }
             }
 
+            if let validationHint {
+                WrappingTextLabel(text: validationHint, style: .footnote, color: UIColor(Color.secondaryText))
+            }
+
             LazyVGrid(columns: [GridItem(.adaptive(minimum: min(quickWidth, 142)), spacing: 8)], spacing: 6) {
                 quickButton(title: String(localized: "Kein"), spoken: String(localized: "Kein Aufwand"), value: nil)
-                ForEach(EstimateHours.quickValues, id: \.self) { hours in
-                    quickButton(title: EstimateHours.text(minutes: Int(hours * 60)),
-                                spoken: spokenHours(hours),
-                                value: Int(hours * 60))
+                ForEach(EstimateHours.quickMinutes, id: \.self) { minutes in
+                    quickButton(title: EstimateHours.text(minutes: minutes), spoken: spokenEstimate(minutes), value: minutes)
                 }
             }
         }
@@ -54,6 +56,14 @@ struct EstimateField: View {
             if input.minutes != value { input = EstimateInput(minutes: value) }
         }
         .onChange(of: isTyping) { _, typing in if !typing { input.endEditing() } }
+        .onChange(of: validationHint) { _, hint in
+            if let hint { AccessibilityNotification.Announcement(hint).post() }
+        }
+    }
+
+    private var validationHint: String? {
+        guard input.hasInvalidEntry else { return nil }
+        return String(localized: "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.")
     }
 
     private func stepButton(_ symbol: String, direction: Int, label: String) -> some View {
@@ -71,9 +81,12 @@ struct EstimateField: View {
         .accessibilityLabel(label)
     }
 
-    /// "1 Stunde", "0,5 Stunden": the plural variants of the count are in the catalog.
-    private func spokenHours(_ hours: Double) -> String {
-        hours == 1 ? String(localized: "1 Stunde") : String(localized: "\(EstimateHours.number(Int(hours * 60))) Stunden")
+    private func spokenEstimate(_ minutes: Int) -> String {
+        switch minutes {
+        case 45, 90: String(localized: "\(minutes) Minuten")
+        case 60: String(localized: "1 Stunde")
+        default: String(localized: "\(EstimateHours.number(minutes)) Stunden")
+        }
     }
 
     private func quickButton(title: String, spoken: String, value: Int?) -> some View {

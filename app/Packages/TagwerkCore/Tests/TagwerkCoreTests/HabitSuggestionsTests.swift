@@ -15,7 +15,6 @@ struct HabitSuggestionsTests {
         let all = HabitSuggestions.all
         #expect(all.map(\.name) == ["Tag reflektieren", "Bett machen", "Bewegung", "Journal schreiben", "Duschen", "Sonnenlicht",
                                     "Wasser trinken", "Lernen", "Lesen", "Bible Study"])
-        #expect(all.count == HabitRules.maximumActive)
         #expect(all.map(\.source) == [.eveningClosed, .manual, .movement, .journal, .manual, .manual, .water, .manual, .manual, .bibleStudy])
         #expect(all.first { $0.key == "sunlight" }?.source == .manual)
         #expect(Set(all.map(\.key)).count == 10 && all.allSatisfy { !$0.symbol.isEmpty })
@@ -33,21 +32,19 @@ struct HabitSuggestionsTests {
         #expect(HabitSuggestions.missing(existing: HabitSuggestions.all.enumerated().map { habit($1.name, order: $0) }).isEmpty)
     }
 
-    @Test func plan_takesAllSelectedWhenThereIsRoom() {
+    @Test func plan_keepsAllSourcesForAnEmptyList() {
         let plan = HabitSuggestions.plan(selected: HabitSuggestions.all, existing: [])
-        #expect(plan.adoptions.count == 10 && plan.leftOut.isEmpty)
         #expect(plan.adoptions.allSatisfy { !$0.fellBackToManual })
         #expect(plan.adoptions.map(\.source) == HabitSuggestions.all.map(\.source))
     }
 
-    @Test func plan_respectsTheMaximumOfActiveHabits_pausedOnesDoNotCount() {
-        let existing = (0..<8).map { habit("Eigene \($0)", order: $0) } + [habit("Pausiert", order: 8, paused: true)]
-        let plan = HabitSuggestions.plan(selected: [suggestion("bed"), suggestion("shower"), suggestion("read")], existing: existing)
-        #expect(plan.adoptions.map(\.suggestion.key) == ["bed", "shower"])
-        #expect(plan.leftOut.map(\.key) == ["read"])
-        let full = (0..<10).map { habit("Eigene \($0)", order: $0) }
-        let none = HabitSuggestions.plan(selected: [suggestion("bed")], existing: full)
-        #expect(none.adoptions.isEmpty && none.leftOut.count == 1)
+    @Test func plan_appendsEverySelectionInOrderToAnAlreadyLongList() {
+        let existing = (0..<12).map { habit("Eigene \($0)", order: $0) }
+        let selected = HabitSuggestions.missing(existing: existing)
+        let plan = HabitSuggestions.plan(selected: selected, existing: existing)
+        let additions = HabitSuggestions.habits(for: plan, existing: existing, today: today)
+        #expect(additions.map(\.name) == HabitSuggestions.all.map(\.name))
+        #expect(additions.map(\.order) == Array(12..<22))
     }
 
     @Test func plan_aTakenAutomaticSourceBecomesManual() {

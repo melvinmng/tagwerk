@@ -3,7 +3,11 @@ import XCTest
 final class TaskFlowUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    override var extraLaunchArguments: [String] {
+        if name.contains("DueShortcutKeepsTime") { return ["-TagwerkUITestNow", "2026-12-28T09:30"] }
+        let largeText = name.contains("DueShortcutsAtLargestText") ? ["-TagwerkUITestTextSize", "accessibility5"] : []
+        return Self.morningClockArguments + largeText
+    }
 
     func testCompletionInSelectionModeKeepsOtherSelectionAndOffersUndo() throws {
         tab("Aufgaben")
@@ -131,9 +135,8 @@ final class TaskFlowUITests: UITestCase {
         tab("Aufgaben")
         tapButton("Neue Aufgabe")
         onScreen(label: "Lokal").tap()
-        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Erinnerungen'"))
-        // The tab behind a sheet stays in the tree, so only elements on screen count.
-        XCTAssertTrue(row.allElementsBoundByIndex.filter(\.isHittable).isEmpty, "The reminders row must not show before a due date is set")
+        let reminders = app.descendants(matching: .any)[AccessibilityID.Tasks.newReminders].firstMatch
+        XCTAssertFalse(reminders.exists, "The reminders row must not show before a due date is set")
 
         let due = app.switches["Fällig"].firstMatch
         XCTAssertTrue(due.waitForExistence(timeout: Self.timeout), "The due switch is missing")
@@ -149,10 +152,68 @@ final class TaskFlowUITests: UITestCase {
         }
         XCTAssertEqual(due.value as? String, "1", "The due switch did not turn on")
         // The row says "Standard" while the default applies.
-        let reminders = onScreen(.any, label: "Erinnerungen.*Standard.*", matching: true)
+        scrollTo(reminders)
+        XCTAssertTrue(reminders.label.contains("Standard"), reminders.label)
         reminders.tap()
         waitFor("Antippen setzt oder entfernt eine Erinnerung.")
         XCTAssertTrue(app.buttons["Eigene …"].firstMatch.exists, "The page does not offer an own reminder")
+    }
+
+    func testNewTaskDueShortcutKeepsTimeAndSkipsTheCurrentMonday() {
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+        let title = "Ein Termin am Montag"
+        typeIn("Titel", text: title)
+        let sheet = app.navigationBars["Neue Aufgabe"]
+        sheet.staticTexts["Neue Aufgabe"].firstMatch.tap()
+
+        let due = app.switches["Fällig"].firstMatch
+        XCTAssertEqual(due.value as? String, "0")
+        tapButton(AccessibilityID.Tasks.dueToday)
+        eventually("Today did not enable the due date") { due.value as? String == "1" }
+
+        let time = app.switches["Uhrzeit"].firstMatch
+        scrollTo(time)
+        tapSettingsSwitch(time)
+        eventually("The time did not turn on") { time.value as? String == "1" }
+        tapButton(AccessibilityID.Tasks.dueNextMonday)
+        tapButton("Hinzufügen")
+        waitUntilGone(sheet)
+
+        let row = app.buttons[AccessibilityID.Tasks.row(title)].firstMatch
+        scrollTo(row)
+        XCTAssertTrue(row.label.contains("fällig 04.01.2027, 09:30"), row.label)
+    }
+
+    func testNewTaskDueShortcutsAtLargestTextKeepTheDatePickerAndOffSwitch() {
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+
+        let due = app.switches["Fällig"].firstMatch
+        scrollTo(due)
+        XCTAssertEqual(due.value as? String, "0")
+        let labels = [(AccessibilityID.Tasks.dueToday, "Heute"), (AccessibilityID.Tasks.dueTomorrow, "Morgen"),
+                      (AccessibilityID.Tasks.dueNextMonday, "Nächster Montag")]
+        for (id, label) in labels {
+            let button = app.buttons[id].firstMatch
+            scrollTo(button)
+            XCTAssertEqual(button.label, label)
+            XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget)
+            XCTAssertGreaterThanOrEqual(button.frame.width, Self.minimumTapTarget)
+            XCTAssertGreaterThanOrEqual(button.frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX)
+        }
+        tapButton(AccessibilityID.Tasks.dueNextMonday)
+
+        let date = app.datePickers.firstMatch
+        scrollTo(date)
+        dragUntilClearOfBars(due, towardsTopWhileAbsent: true, what: "Due switch")
+        XCTAssertEqual(due.value as? String, "1")
+        tapSettingsSwitch(due)
+        waitUntilGone(date)
+        XCTAssertEqual(due.value as? String, "0")
     }
 
     /// The focus sheet of a task offers "Erledigt" while the timer runs (FO1b). Ending within the first minute needs no
@@ -170,6 +231,10 @@ final class TaskFlowUITests: UITestCase {
         // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
         let start = app.buttons[AccessibilityID.Focus.startSheetStart]
         XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        let preview = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Geplantes Ende")).firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        XCTAssertLessThanOrEqual(preview.frame.maxY, start.frame.minY)
+        let pomodoroEnd = preview.label
         let mode = app.switches[AccessibilityID.Focus.pomodoro].firstMatch
         let custom = app.buttons[AccessibilityID.Focus.customDuration].firstMatch
         XCTAssertTrue(mode.waitForExistence(timeout: Self.timeout))
@@ -185,6 +250,7 @@ final class TaskFlowUITests: UITestCase {
         XCTAssertLessThanOrEqual(last.frame.maxY, custom.frame.minY)
         last.tap()
         eventually("The last preset is not selected") { last.isSelected && !first.isSelected }
+        eventually("The end time should reflect the selected duration") { preview.exists && preview.label != pomodoroEnd }
         try Self.exportLayout(app, screen: "Fokus › Dauer")
         tapSettingsSwitch(mode)
         waitUntilGone(custom)

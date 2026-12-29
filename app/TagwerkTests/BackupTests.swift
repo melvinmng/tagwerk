@@ -2511,4 +2511,119 @@ struct BackupTests {
         #expect(remainingNotes.contains { $0.id == secretSubNote.id })
         #expect(sourceFiles.record(id: secretAttachment.id) != nil)
     }
+
+    @Test func failedAlarmWriteKeepsTheOriginalTicketAndRollsBackOtherDataBeforeRetry() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { unlockDirectory(directory); try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "wake-plans.json")
+        let system = WakeTestScheduler()
+        let now = try #require(Calendar.current.date(from: DateComponents(year: 2027, month: 4, day: 19, hour: 5)))
+        let store = WakeStore(file: file, system: system, clock: { now })
+        let original = WakePlan(time: 360, date: now)
+        let replacement = WakePlan(time: 420, date: now)
+        try #require(await store.save(original))
+        let ticket = try #require(system.writes.first)
+        let originalBytes = try Data(contentsOf: file)
+        let target = try makeTarget(directory: directory)
+        let context = target.container.mainContext
+        var attempts = 0
+        let service = BackupService(context: context, settings: target.settings, keyStore: .inMemory(),
+                                    safetyCopyDirectory: directory.appending(path: "safety"),
+                                    wakePlansProvider: { store.plans },
+                                    wakePlansRestorer: { plans in
+                                        attempts += 1
+                                        try store.restorePlans(plans)
+                                    })
+        var incoming = try service.inspect(try service.makeBackupData())
+        incoming.entities.wakePlans = [replacement]
+        context.insert(LocalTask(title: "Only on this device"))
+        try context.save()
+        let safetyCopy = try service.makeSafetyCopyData()
+
+        // The atomic replacement needs to create a file next to the still readable original.
+        try lockDirectory(directory)
+        #expect(throws: BackupService.BackupError.wakePlansRestoreFailed) {
+            try service.restore(incoming, recoveringFrom: safetyCopy)
+        }
+        #expect(attempts == 1)
+        #expect(store.error != nil)
+        #expect(store.plans == [original])
+        #expect(try Data(contentsOf: file) == originalBytes)
+        #expect(try context.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Only on this device"])
+        #expect(system.cancellations.isEmpty)
+        #expect(system.writes == [ticket])
+        #expect(Set(system.live.keys) == [ticket.id])
+
+        unlockDirectory(directory)
+        try service.restore(incoming, recoveringFrom: safetyCopy)
+        #expect(attempts == 2)
+        #expect(try context.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+        #expect(store.error == nil)
+        #expect(store.plans == [replacement])
+        #expect(system.cancellations == [ticket.id])
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while store.lastVerified == nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(store.lastVerified == now)
+        let newTicket = try #require(system.writes.last)
+        #expect(newTicket.owner == replacement.id)
+        #expect(Set(system.live.keys) == [newTicket.id])
+        let reopened = WakeStore(file: file, system: system, clock: { now })
+        #expect(reopened.plans == [replacement])
+        await reopened.restoreSeries()
+        #expect(system.writes == [ticket, newTicket])
+    }
+
+    @Test func wakePlansRoundTripThroughLocalBackupAndLegacyFilesPreserveAlarms() throws {
+        let context = source.mainContext
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let plan = WakePlan(title: "Arbeit", enabled: true, time: 6 * 60 + 45)
+        var restoredPlans: [WakePlan]?
+        let backup = BackupService(context: context, settings: sourceSettings, keyStore: .inMemory(),
+                                   safetyCopyDirectory: directory.appending(path: "safety"),
+                                   wakePlansProvider: { [plan] },
+                                   wakePlansRestorer: { restoredPlans = $0 })
+        let data = try backup.makeBackupData(includePrivate: false)
+        let inspection = try backup.inspectFile(data)
+        #expect(inspection.entities.wakePlans == [plan])
+
+        try backup.restore(inspection)
+        #expect(restoredPlans == [plan])
+
+        // Legacy backup JSON without `wakePlans` leaves existing alarms untouched.
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        entities["wakePlans"] = nil
+        object["entities"] = entities
+        let legacyInspection = try backup.inspectFile(JSONSerialization.data(withJSONObject: object))
+        #expect(legacyInspection.entities.wakePlans == nil)
+        restoredPlans = nil
+        try backup.restore(legacyInspection)
+        #expect(restoredPlans == nil)
+    }
+
+    @Test func safetyCopyStoreAdoptsLegacyDocumentsFolderIntoApplicationSupport() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let legacy = directory.appendingPathComponent("Documents/Sicherungen", isDirectory: true)
+        let appSupport = directory.appendingPathComponent("ApplicationSupport/Sicherheitskopien", isDirectory: true)
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let name = BackupRules.safetyCopyName(for: now, calendar: .tagwerk, encrypted: false)
+        let payload = Data("{\"test\":true}".utf8)
+        try payload.write(to: legacy.appendingPathComponent(name))
+
+        let store = SafetyCopyStore(localDirectory: appSupport, hiddenDirectory: nil, now: { now }, calendar: .tagwerk)
+        store.adoptLegacyCopies(from: legacy)
+
+        #expect(!FileManager.default.fileExists(atPath: legacy.path))
+        let copies = store.list()
+        #expect(copies.map(\.id) == [name])
+        #expect(try store.data(of: copies[0]) == payload)
+    }
 }

@@ -131,7 +131,6 @@ public struct HabitWeekSummary: Sendable, Hashable, Identifiable {
 /// Pure rules of the habits (phase 7 design §6, rules 1–8). All calculations read at most `windowDays` days back.
 public enum HabitRules {
     public static let windowDays = 90
-    public static let maximumActive = 10
     public static let nameLimit = 40
     /// Longest streak shown in weeks ("12+").
     public static let windowWeeks = 12

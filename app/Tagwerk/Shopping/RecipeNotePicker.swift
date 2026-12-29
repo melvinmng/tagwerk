@@ -26,6 +26,12 @@ enum RecipeNoteSource {
         return entries(store.notes(.all).filter { $0.folderID == nil || $0.folderID != recipesFolderID }, store: store)
     }
 
+    static func matching(_ entries: [Entry], titleQuery: String) -> [Entry] {
+        let query = SearchText.fold(titleQuery.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !query.isEmpty else { return entries }
+        return entries.filter { SearchText.fold($0.title).contains(query) }
+    }
+
     /// Whether a note may be offered: a free note with text that does not lie in a private folder.
     @MainActor
     static func isOffered(_ note: NoteRecord, store: NoteStore) -> Bool {
@@ -54,14 +60,15 @@ struct RecipeNoteSection: View {
         let recipes = RecipeNoteSource.recipeNotes(in: store)
         let selected = selectedID.flatMap { entry(for: $0) }
         Section {
-            if let selected { row(selected) }
+            if let selected {
+                RecipeNoteRow(entry: selected, isOn: true) { selectedID = selected.id }
+            }
             Button { showsOthers = true } label: {
                 FormActionLabel("Andere Notiz wählen …", systemImage: "note.text")
             }
-            if recipes.isEmpty, selected == nil {
-                Text("Im Ordner „Rezepte“ ist noch keine Notiz.").foregroundStyle(.secondaryText)
-            }
-            ForEach(recipes.filter { $0.id != selected?.id }) { row($0) }
+            RecipeNoteSearchResults(entries: recipes, selectedID: selected?.id, selectionIsPinned: true,
+                                    emptyMessage: "Im Ordner „Rezepte“ ist noch keine Notiz.",
+                                    searchID: AccessibilityID.Shopping.recipeFolderSearch) { selectedID = $0 }
         } header: {
             Text("Notiz")
                 .foregroundStyle(.secondaryText)
@@ -75,38 +82,36 @@ struct RecipeNoteSection: View {
         guard let note = store.note(id: id), RecipeNoteSource.isOffered(note, store: store) else { return nil }
         return RecipeNoteSource.Entry(id: id, title: NoteText.title(note.text), isStructured: RecipeNote.parse(note.text) != nil)
     }
-
-    private func row(_ entry: RecipeNoteSource.Entry) -> some View {
-        Button { selectedID = entry.id } label: { RecipeNoteRowLabel(entry: entry, isOn: selectedID == entry.id) }
-    }
 }
 
-private struct RecipeNoteRowLabel: View {
+private struct RecipeNoteRow: View {
     let entry: RecipeNoteSource.Entry
     let isOn: Bool
+    let onPick: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                WrappingTextLabel(text: entry.title)
-                HStack(spacing: 5) {
-                    Image(systemName: entry.isStructured ? "iphone" : "sparkles")
-                        .font(.caption)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .accessibilityHidden(true)
-                    WrappingTextLabel(text: entry.isStructured ? String(localized: "Auf dem iPhone") : String(localized: "Mit ChatGPT"),
-                                      style: .caption1, color: UIColor(Color.secondaryText))
+        Button(action: onPick) {
+            HStack(spacing: 12) {
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    WrappingTextLabel(text: entry.title)
+                    HStack(spacing: 5) {
+                        Image(systemName: entry.isStructured ? "iphone" : "sparkles")
+                            .font(.caption)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .accessibilityHidden(true)
+                        WrappingTextLabel(text: entry.isStructured ? String(localized: "Auf dem iPhone") : String(localized: "Mit ChatGPT"),
+                                          style: .caption1, color: UIColor(Color.secondaryText))
+                    }
+                    .foregroundStyle(.secondaryText)
                 }
-                .foregroundStyle(.secondaryText)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(entry.title))
         .accessibilityValue(entry.isStructured ? Text("Auf dem iPhone") : Text("wird mit ChatGPT gelesen"))
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -122,18 +127,75 @@ struct RecipeOtherNotesSheet: View {
     var body: some View {
         let entries = RecipeNoteSource.otherNotes(in: store)
         NavigationStack {
-            List(entries) { entry in
-                Button {
-                    selectedID = entry.id
+            List {
+                RecipeNoteSearchResults(entries: entries, selectedID: selectedID, emptyMessage: "Keine Notizen vorhanden.",
+                                        searchID: AccessibilityID.Shopping.recipeOtherNotesSearch) {
+                    selectedID = $0
                     dismiss()
-                } label: { RecipeNoteRowLabel(entry: entry, isOn: selectedID == entry.id) }
+                }
             }
-            .overlay {
-                if entries.isEmpty { Text("Keine Notizen vorhanden.").foregroundStyle(.secondaryText) }
-            }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Andere Notiz wählen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
+        }
+    }
+}
+
+private struct RecipeNoteSearchResults: View {
+    let entries: [RecipeNoteSource.Entry]
+    let selectedID: UUID?
+    var selectionIsPinned = false
+    let emptyMessage: LocalizedStringKey
+    let searchID: String
+    let onPick: (UUID) -> Void
+
+    @State private var query = ""
+    @FocusState private var isSearchFocused: Bool
+
+    var body: some View {
+        let matches = RecipeNoteSource.matching(entries, titleQuery: query)
+        searchField
+        if entries.isEmpty {
+            Text(emptyMessage).foregroundStyle(.secondaryText)
+        } else if matches.isEmpty {
+            Text("Keine Notizen gefunden.").foregroundStyle(.secondaryText)
+        }
+        ForEach(matches.filter { !selectionIsPinned || $0.id != selectedID }) { entry in
+            RecipeNoteRow(entry: entry, isOn: selectedID == entry.id) {
+                isSearchFocused = false
+                onPick(entry.id)
+            }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(.secondaryText)
+                .accessibilityHidden(true)
+            WrappingFieldPrompt("Notiztitel suchen", isEmpty: query.isEmpty) {
+                TextField("", text: $query)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($isSearchFocused)
+                    .submitLabel(.search)
+                    .onSubmit { isSearchFocused = false }
+                    .accessibilityAddTraits(.isSearchField)
+                    .accessibilityIdentifier(searchID)
+            }
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.secondaryText)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Suche leeren")
+            }
         }
     }
 }

@@ -3,9 +3,9 @@
 prints a compact result.
 
 The workflow .github/workflows/tests.yml has a manual trigger (workflow_dispatch) with inputs for a selection of UI tests and for
-repetitions of it. This script is the way for agents to use it: it checks that the branch is pushed, dispatches the workflow with a
-unique token (part of the run name, so the script finds its own run even when other agents dispatch at the same time), waits, and
-prints the result of every job, the report of a repetition series and the failed tests.
+repetitions of it. This script checks that the branch is pushed and dispatches the workflow once. It verifies the commit using the run
+URL returned by GitHub or a unique token in the run title. It then waits and prints the result of every job, the report of a repetition
+series and the failed tests.
 
 Usage:
   scripts/ci-remote-test.py [options] Class[/testMethod] ...     run a selection of UI tests (several entries are fine)
@@ -83,6 +83,7 @@ def load_sibling(module_name, file_name):
 
 local = load_sibling("ci_local_fallback", "ci_local_fallback.py")
 WORKFLOW_FILE = "tests.yml"
+RUN_LOOKUP_MINUTES = 10
 EXIT_PASSED, EXIT_FAILED, EXIT_USAGE, EXIT_REFUSED, EXIT_TIMEOUT, EXIT_NOT_FOUND, EXIT_CANCELLED = 0, 1, 2, 3, 4, 5, 6
 
 
@@ -113,6 +114,14 @@ def dispatch_arguments(selection, repeat, fast, collect, token):
     return {"selection": selection, "repeat": str(repeat), "fast": fast, "collect": collect, "token": token}
 
 
+def check_run_commit(run, head_sha):
+    """A branch can move between checking its remote commit and dispatching the workflow."""
+    if run.get("headSha") != head_sha:
+        raise Refused(f"The run {run.get('databaseId')} was started for commit {run.get('headSha')}, not for {head_sha}: "
+                      "the branch moved after the check. Start it again.")
+    return run
+
+
 def find_run(runs, token, head_sha):
     """The run among `gh run list --json databaseId,displayTitle,headSha,...` that carries the token in its title and was started for
     the commit that was checked. The token alone is unique; the commit is a second check that a branch that moved is noticed."""
@@ -120,12 +129,8 @@ def find_run(runs, token, head_sha):
     matches = [run for run in runs if marker in (run.get("displayTitle") or "")]
     if not matches:
         return None
-    for run in matches:
-        if run.get("headSha") == head_sha:
-            return run
-    # The token is unique, so a run with it exists, but for another commit: the branch moved between the check and the dispatch.
-    raise Refused(f"The run {matches[0].get('databaseId')} was started for commit {matches[0].get('headSha')}, not for {head_sha}: "
-                  "the branch moved after the check. Start it again.")
+    run = next((candidate for candidate in matches if candidate.get("headSha") == head_sha), matches[0])
+    return check_run_commit(run, head_sha)
 
 
 def remote_state_message(local_sha, remote_sha, remote_is_ancestor, local_is_ancestor):
@@ -310,26 +315,45 @@ def dispatch(branch, fields):
     command = ["gh", "workflow", "run", WORKFLOW_FILE, "--ref", branch]
     for name, value in fields.items():
         command += ["-f", f"{name}={value}"]
-    run_command(command)
+    result = run_command(command)
+    # Recent gh versions return the URL before GitHub fills in the run title or expands the jobs.
+    match = re.fullmatch(r"https://[^/\s]+/[^/\s]+/[^/\s]+/actions/runs/([1-9][0-9]*)/?", result.stdout.strip())
+    return int(match[1]) if match else None
 
 
 def poll_seconds():
     return float(os.environ.get("CI_REMOTE_TEST_POLL_SECONDS", "30"))
 
 
-def locate_run(branch, token, head_sha, deadline_seconds=180):
-    """Waits until the run with the token shows up (a dispatch becomes visible after a few seconds)."""
+def locate_run(branch, token, head_sha, deadline_seconds=RUN_LOOKUP_MINUTES * 60, *, dispatched_id=None):
+    """Check the dispatch receipt first. The token can take several minutes to appear on a queued run."""
+    if dispatched_id is not None:
+        result = run_gh(["run", "view", str(dispatched_id), "--json", "databaseId,headSha,url"], check=False)
+        if result.returncode == 0:
+            run = json.loads(result.stdout)
+            if run.get("databaseId") == dispatched_id and run.get("headSha"):
+                return check_run_commit(run, head_sha)
+        else:
+            message = (result.stderr or result.stdout).strip()
+            if not re.search(r"\bHTTP 404\b|\(404\)", message):
+                raise RuntimeError(f"Could not verify run {dispatched_id}: {message}. "
+                                   f"Continue with scripts/ci-remote-test.py --attach {dispatched_id}")
+        print(f"Run {dispatched_id} is not visible yet. Waiting for the run token and commit.", flush=True)
+
     deadline = time.monotonic() + deadline_seconds
-    interval = min(5.0, poll_seconds())
+    poll = poll_seconds()
+    interval = min(5.0, poll)
     while True:
         listing = run_gh(["run", "list", "--workflow", WORKFLOW_FILE, "--event", "workflow_dispatch", "--branch", branch,
                           "--limit", "50", "--json", "databaseId,displayTitle,headSha,status,conclusion,url,createdAt"]).stdout
         run = find_run(json.loads(listing or "[]"), token, head_sha)
         if run:
             return run
-        if time.monotonic() > deadline:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             return None
-        time.sleep(interval)
+        time.sleep(min(interval, remaining))
+        interval = min(interval * 2, poll)
 
 
 def view_run(run_id):
@@ -541,13 +565,13 @@ def run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir
     fields = dispatch_arguments(selection, arguments.repeat, arguments.fast, collect, token)
     if arguments.screenshots:
         fields["screenshots"] = "true"
-    print(f"Branch {branch} at {head_sha[:10]}: {plan.get('reason', '')}")
+    print(f"Branch {branch} at {head_sha[:10]}: {plan.get('reason', '')}", flush=True)
     if arguments.dry_run:
         print("Dry run, dispatching: gh workflow run", WORKFLOW_FILE, "--ref", branch, *[f"-f {name}={value!r}" for name, value in fields.items()])
         return EXIT_PASSED
     try:
-        dispatch(branch, fields)
-        run = locate_run(branch, token, head_sha)
+        dispatched_id = dispatch(branch, fields)
+        run = locate_run(branch, token, head_sha, dispatched_id=dispatched_id)
     except Refused as refusal:
         print(f"Refused: {refusal}", file=sys.stderr)
         return EXIT_REFUSED
@@ -555,8 +579,10 @@ def run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir
         print(f"Error: {failure}", file=sys.stderr)
         return EXIT_USAGE
     if run is None:
-        print(f"The workflow was dispatched, but no run with the token {token} showed up within 3 minutes "
+        print(f"The workflow was dispatched, but no run with the token {token} showed up within {RUN_LOOKUP_MINUTES} minutes "
               f"(gh run list --workflow {WORKFLOW_FILE} --event workflow_dispatch --branch {branch}).", file=sys.stderr)
+        if dispatched_id is not None:
+            print(f"Continue with scripts/ci-remote-test.py --attach {dispatched_id}", file=sys.stderr)
         return EXIT_NOT_FOUND
     run_id = run["databaseId"]
     print(f"Run {run_id} started: {run.get('url')}   (continue later with: scripts/ci-remote-test.py --attach {run_id})", flush=True)

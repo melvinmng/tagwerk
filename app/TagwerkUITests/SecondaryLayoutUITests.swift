@@ -99,7 +99,16 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertLessThanOrEqual(timestamp.frame.maxX, app.frame.maxX)
     }
 
-    func testLeftovers() throws { try inspect("leftovers", title: "Unerledigtes verschieben") }
+    func testLeftovers() throws {
+        try inspect("leftovers", title: "Unerledigtes verschieben", largeText: true)
+        let action = app.buttons["Alles auf morgen"].firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: Self.timeout))
+        scrollTo(action)
+        eventually("The move action must expose both the deadline warning and the capacity to VoiceOver") {
+            guard let preview = action.value as? String else { return false }
+            return preview.contains("1 Aufgabe würde nach ihrem Fälligkeitstag eingeplant.") && preview.contains("frei")
+        }
+    }
     func testMonthTasks() throws { try inspect("monthTasks", title: "Aufgabe im Monat einplanen") }
     func testMorningRecord() throws { try inspect("morningRecord", title: "Tagesstart im Archiv") }
     func testMorningGratitudeAtLargeText() throws {
@@ -215,6 +224,28 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         try Self.exportLayout(app, screen: "AX3/dark Arbeitszeit › Zurücksetzen")
     }
     func testMoveBlock() throws { try inspect("moveBlock", title: "Auf anderen Tag") }
+
+    func testMoveBlockKeepsTheSelectedDayWhenTheEventIsMissing() {
+        // The layout fixture presents a block with no corresponding event in the calendar.
+        launchApp(extraArguments: ["-TagwerkUITestNow", "2026-11-16T09:30", "-TagwerkUITestScreen", "layout.moveBlock"])
+        let preview = app.staticTexts["moveBlock.preview"].firstMatch
+        let error = app.staticTexts["Diesen Termin gibt es nicht mehr."].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        onScreen(label: "Nächster Montag").tap()
+        eventually("On Monday the shortcut must advance a full week") { preview.label.contains("23.") }
+        onScreen(label: "Morgen").tap()
+        eventually("Tomorrow must be relative to today, even after selecting Monday") { preview.label.contains("17.") }
+        let selected = preview.label
+        XCTAssertFalse(error.exists)
+
+        let move = onScreen(label: "Verschieben")
+        move.tap()
+        XCTAssertTrue(error.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(preview.label, selected)
+        XCTAssertTrue(move.isEnabled && move.isHittable)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
     func testPrepare() throws {
         try inspect("prepare", title: "Vorbereitung", largeText: true)
         let deadline = app.descendants(matching: .any).matching(NSPredicate(
@@ -274,6 +305,26 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
     func testFoodPortion() throws { try inspect("foodPortion", title: "Menge", largeText: true) }
     func testWaterEdit() throws { try inspect("waterEdit", title: "Wasser", largeText: true) }
     func testWorkout() throws { try inspect("workout", title: "Training") }
+
+    func testWorkoutEnergyErrorDisablesSavingUntilCorrected() {
+        launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestFinance", "-TagwerkUITestScreen", "layout.workout"])
+        let calories = app.textFields["Kalorien (optional)"].firstMatch
+        let save = app.navigationBars["Training"].buttons["Sichern"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        eventually("An empty calorie field should allow saving") { save.isEnabled }
+        scrollTo(calories)
+        calories.tap()
+        calories.typeText("0")
+        let warning = app.staticTexts["Gib eine Zahl größer als 0 ein oder lass das Feld leer."].firstMatch
+        eventually("Zero calories should show an error and disable saving") {
+            warning.exists && save.exists && !save.isEnabled
+        }
+        calories.typeText(XCUIKeyboardKey.delete.rawValue)
+        calories.typeText("250")
+        eventually("A positive value should clear the error and enable saving") {
+            !warning.exists && save.isEnabled
+        }
+    }
 
     func testWorkoutAtLargeText() throws {
         try inspect("workout", title: "Training", largeText: true)
@@ -361,6 +412,23 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertEqual(summary.label, first.label)
         XCTAssertTrue(summary.label.contains("35 Minuten Fokus"))
         try Self.exportLayout(app, screen: "AX3/dark Fokus › Tagesdetails")
+        let early = app.descendants(matching: .any)["focus.collection.session.1"].firstMatch
+        scrollTo(early)
+        XCTAssertTrue(early.label.contains("Freier Fokus"))
+        XCTAssertTrue(early.label.contains("10 Minuten Fokus"))
+        XCTAssertTrue(early.label.contains("Vorzeitig beendet"))
+    }
+
+    func testFocusWeekShowsASingleSessionAtLargeText() throws {
+        try inspect("focusWeek", title: "Sammlung", largeText: true)
+        app.buttons["focus.collection.day.1"].firstMatch.tap()
+        let session = app.descendants(matching: .any)["focus.collection.session.0"].firstMatch
+        scrollTo(session)
+        XCTAssertTrue(session.label.contains("Complete the quarterly progress report for the entire project"))
+        XCTAssertTrue(session.label.contains("9:00–10:00"))
+        XCTAssertTrue(session.label.contains("50 Minuten Fokus"))
+        XCTAssertFalse(session.label.contains("Vorzeitig beendet"))
+        try AuditAllowlist.audit(app, screen: "AX3/dark Fokus › Einzelne Sitzung", for: [.textClipped])
     }
     func testFilters() throws { try inspect("filters", title: "Fokus-Filter", largeText: true) }
     func testIssueTarget() throws { try inspect("issueTarget", title: "Ziel wählen") }
@@ -576,6 +644,17 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
     func testTranslateConsent() throws { try inspect("translateConsent", title: "Mit ChatGPT übersetzen") }
     func testMailConsent() throws { try inspect("mailConsent", title: "Mail zusammenfassen") }
     func testParked() throws { try inspect("parked", title: "Geteilt") }
+
+    func testParkedRetentionAtLargeText() throws {
+        try inspect("parkedRetention", title: "Geteilt", largeText: true)
+        let accept = app.buttons["parkedShare.accept"].firstMatch
+        let discard = app.buttons["parkedShare.discard"].firstMatch
+        scrollTo(accept)
+        XCTAssertTrue(accept.label.contains("Aufbewahrungsfrist endet bald:"))
+        scrollTo(discard)
+        XCTAssertGreaterThanOrEqual(discard.frame.height, Self.minimumTapTarget)
+        XCTAssertLessThanOrEqual(accept.frame.maxY, discard.frame.minY)
+    }
 }
 
 /// Each draft opens the actual adjustment form. No call is pending and no action is confirmed.

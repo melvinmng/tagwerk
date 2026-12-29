@@ -1,6 +1,10 @@
 import XCTest
 
 final class WakeUITests: UITestCase {
+    override var extraLaunchArguments: [String] {
+        name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility5"] : []
+    }
+
     private func openEditor() {
         tab("Plugins")
         let alarm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
@@ -10,7 +14,7 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(add.isHittable)
         add.tap()
-        XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
     }
 
     private func tapFormButton(_ title: String) {
@@ -94,6 +98,70 @@ final class WakeUITests: UITestCase {
         return row
     }
 
+    private func assertSelectedWeekdays(_ selected: Set<Int>) {
+        eventually("Selected weekdays should be \(selected.sorted())") {
+            (1...7).allSatisfy { day in
+                let toggle = app.switches["weekday.\(day)"].firstMatch
+                return toggle.exists && toggle.value as? String == (selected.contains(day) ? "1" : "0")
+            }
+        }
+    }
+
+    func testWeekdayPresetsReplaceDraftDaysAndOnlyPersistOnSave() {
+        let row = createDisabledDailyAlarm(named: "Vorlagen" + String(UUID().uuidString.prefix(6)))
+        let active = app.switches["Aktiv"].firstMatch
+        let workweek = "wake.preset.workweek"
+        let weekend = "wake.preset.weekend"
+
+        row.tap()
+        tapFormButton(workweek)
+        assertSelectedWeekdays(Set(2...6))
+        XCTAssertEqual(active.value as? String, "1")
+        tapFormButton(weekend)
+        assertSelectedWeekdays([7, 1])
+        app.switches["weekday.2"].firstMatch.tap()
+        assertSelectedWeekdays([7, 1, 2])
+        tapButton("Abbrechen")
+        waitUntilGone(active)
+
+        row.tap()
+        assertSelectedWeekdays(Set(1...7))
+        XCTAssertEqual(active.value as? String, "0")
+        tapFormButton(weekend)
+        tapButton("Sichern")
+        waitUntilGone(active)
+
+        row.tap()
+        assertSelectedWeekdays([7, 1])
+        XCTAssertEqual(active.value as? String, "1")
+    }
+
+    func testLargeTextWeekdayPresetsRemainReachable() {
+        openEditor()
+        let workweek = app.buttons["wake.preset.workweek"].firstMatch
+        let weekend = app.buttons["wake.preset.weekend"].firstMatch
+        // At AX5 the first standard drag would turn the minute wheel. Start below it in the form gutter.
+        waitUntilScreenIsStable()
+        if !workweek.exists || !workweek.isHittable {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.84))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+            waitUntilScreenIsStable()
+        }
+        for (button, label) in [(workweek, "Montag bis Freitag"), (weekend, "Samstag und Sonntag")] {
+            revealFormControl(button)
+            XCTAssertEqual(button.label, label)
+            XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget)
+            XCTAssertGreaterThanOrEqual(button.frame.width, Self.minimumTapTarget)
+            XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX)
+            button.tap()
+            eventually("\(label) should be selected") { button.isSelected }
+        }
+        XCTAssertLessThanOrEqual(workweek.frame.maxY, weekend.frame.minY)
+        XCTAssertFalse(workweek.isSelected)
+        tapButton("Abbrechen")
+    }
+
     func testEditingTheTimeActivatesOnlyWhenSaved() throws {
         let row = createDisabledDailyAlarm(named: "Zeit" + String(UUID().uuidString.prefix(6)))
         let active = app.switches["Aktiv"].firstMatch
@@ -149,6 +217,45 @@ final class WakeUITests: UITestCase {
         waitUntilGone(active)
         eventually("Switching off should preserve the challenge") {
             row.exists && row.label.contains("Rechnen") && row.label.contains("Aus")
+        }
+    }
+
+    func testRestoreOneSkippedAlarmOnlyAfterSaving() throws {
+        openEditor()
+        // Keep the first occurrence away from the test's start time, including runs around midnight.
+        let weekday = (Calendar.current.component(.weekday, from: Date()) + 2) % 7 + 1
+        let day = app.switches["weekday.\(weekday)"].firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: Self.timeout))
+        day.tap()
+        eventually("Missing weekly schedule") { day.value as? String == "1" }
+        let name = "Serie" + String(UUID().uuidString.prefix(6))
+        replaceText(of: app.textFields["Titel"].firstMatch, with: name)
+        tapButton("Sichern")
+        waitUntilGone(day)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        for count in 1...2 {
+            waitUntilScreenIsStable()
+            row.press(forDuration: 1.0)
+            tapButton("Nächsten Alarm überspringen")
+            eventually("The row should reflect the number of skipped alarms") {
+                row.exists && row.label.contains("\(count) Weckzeit")
+            }
+        }
+        let restore = app.buttons.matching(identifier: "wake.restoreSkipped")
+        for save in [false, true] {
+            row.tap()
+            XCTAssertTrue(day.waitForExistence(timeout: Self.timeout))
+            revealFormControl(restore.firstMatch)
+            eventually("Both skipped dates should be available") { restore.count == 2 }
+            if save { try Self.exportLayout(app, screen: "Wecker › Übersprungene Weckzeiten") }
+            restore.firstMatch.tap()
+            eventually("The other date should stay skipped") { restore.count == 1 }
+            tapButton(save ? "Sichern" : "Abbrechen")
+            waitUntilGone(day)
+            eventually("Only saving should change the alarm") {
+                row.exists && row.label.contains(save ? "1 Weckzeit" : "2 Weckzeiten")
+            }
         }
     }
 
@@ -340,6 +447,8 @@ final class WakeUITests: UITestCase {
         tapButton("Wecker für morgen")
         let editor = app.navigationBars["Nur morgen"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["wake.preset.workweek"].exists)
+        XCTAssertFalse(app.buttons["wake.preset.weekend"].exists)
         editor.buttons["Sichern"].firstMatch.tap()
         waitUntilGone(editor)
         let verified = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Weckzeiten mit iOS abgeglichen")).firstMatch
@@ -367,7 +476,7 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(add.isHittable)
         try AuditAllowlist.audit(app, screen: "Wecker › Hinweise zum Weckton", for: [.textClipped])
         add.tap()
-        XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
     }
 
     func testEscalatingSoundIsOfferedAlongsideTheSystemTone() throws {

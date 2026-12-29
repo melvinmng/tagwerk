@@ -86,6 +86,20 @@ final class AppSettings {
     var prefersTimelineList: Bool = false
     /// ChatGPT model for all AI features; `nil` means "Automatisch" (the first model of the list).
     var aiModelSlug: String? = nil
+    /// Whether Apple's on-device Foundation Models may act as a local fallback for text-only AI helpers.
+    var appleModelFallbackEnabled: Bool = true
+    /// Local-only module setup classification state: 0 = unclassified, 1 = fresh setup started, 2 = confirmed or migrated.
+    var moduleSetupVersion: Int = 0
+    /// Optional module switches (`nil` = legacy/unconfigured; explicit `Bool` = chosen by user or migration).
+    var remoteModuleEnabled: Bool? = nil
+    var notesModuleEnabled: Bool? = nil
+    var shoppingModuleEnabled: Bool? = nil
+    var captureModuleEnabled: Bool? = nil
+    var alarmModuleEnabled: Bool? = nil
+    var friendsModuleEnabled: Bool? = nil
+    var experimentsModuleEnabled: Bool? = nil
+    var journalModuleEnabled: Bool? = nil
+    var bibleStudyModuleEnabled: Bool? = nil
     /// Last model list from ChatGPT (JSON of `[AIModel]`), kept to avoid loading it on every call.
     var aiModelsData: Data? = nil
     var aiModelsFetchedAt: Date? = nil

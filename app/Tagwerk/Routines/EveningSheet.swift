@@ -7,6 +7,7 @@ struct EveningSheet: View {
     let model: RoutinesModel
     let day: PlanDay
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var review: RoutinesModel.DayReview?
     @State private var note: NoteFieldModel
     /// The sheets and clean-up of the field hang on the stack below, not on its rows.
@@ -58,7 +59,8 @@ struct EveningSheet: View {
                                       style: .footnote, color: UIColor(Color.secondaryText))
                 }
 
-                if let experiment = environment.planning.experiments.active,
+                if environment.modules.isEnabled(.experiments),
+                   let experiment = environment.planning.experiments.active,
                    let entry = experiment.entry(on: day),
                    experiment.canRecord(on: day, today: environment.planning.experiments.today) {
                     ExperimentEntrySection(planning: environment.planning, experiment: experiment, entry: entry)
@@ -103,14 +105,21 @@ struct EveningSheet: View {
                 }
 
                 leftoverSection
-                FriendEveningSection(model: environment.friendEvening, day: day, isRoutineDay: day == model.eveningDay,
-                                     calendar: model.calendar, onOther: { openFriends() })
+                if environment.modules.isEnabled(.friends) {
+                    FriendEveningSection(model: environment.friendEvening, day: day, isRoutineDay: day == model.eveningDay,
+                                         calendar: model.calendar, onOther: { openFriends() })
+                }
 
-                NoteField(model: note, session: noteSession)
+                if environment.modules.isEnabled(.notes) {
+                    NoteField(model: note, session: noteSession)
+                }
 
-                TimeWithGodSection(day: day, showsJournal: true,
-                                   showsBibleStudy: model.settings.bibleStudyOffer.isOffered(in: .routineEvening),
-                                   onJournal: { openJournal() }, onBibleStudy: { openBibleStudy(environment: environment) })
+                let showsJournal = environment.modules.isEnabled(.journal)
+                let showsBible = environment.modules.isEnabled(.bibleStudy) && model.settings.bibleStudyOffer.isOffered(in: .routineEvening)
+                if showsJournal || showsBible {
+                    TimeWithGodSection(day: day, showsJournal: showsJournal, showsBibleStudy: showsBible,
+                                       onJournal: { openJournal() }, onBibleStudy: { openBibleStudy(environment: environment) })
+                }
 
                 // Sundays: the weekly planning is one tap away (it contains the reflection).
                 if UITestMode.weekday(of: day, calendar: model.calendar) == 1 {
@@ -216,14 +225,18 @@ struct EveningSheet: View {
             }
         }
         if let report = leftoverReport {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout())
             Section {
-                HStack {
+                layout {
                     // The tasks without a place are listed below with their reason, so the count is not repeated here (RO11b).
                     Label(LeftoverSheetText.outcome(moved: report.moved, late: report.late,
                                                     unplaced: report.unplacedTasks.isEmpty ? report.unplaced : 0), systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.primary)
-                    Spacer()
+                        .fixedSize(horizontal: false, vertical: true)
                     if !report.moves.isEmpty {
+                        if !typeSize.isAccessibilitySize { Spacer() }
                         Button("Rückgängig") { undoLeftover(report) }.buttonStyle(.borderless)
                     }
                 }

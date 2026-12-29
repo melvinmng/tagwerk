@@ -84,6 +84,41 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertEqual(historyRows.count, 3, "Undo did not restore the meeting")
     }
 
+    func testDetailEditsAnExistingContactAndCanCancel() {
+        openFriends()
+        openFriend("Jonas")
+        let entry = historyRows.firstMatch
+        scrollTo(entry)
+        dragUntilClearOfBars(entry, towardsTopWhileAbsent: true, what: "The most recent meeting")
+        let originalLabel = entry.label
+        let save = app.buttons[AccessibilityID.Friends.contactSave]
+        let kind = app.segmentedControls[AccessibilityID.Friends.contactKind]
+        entry.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout), "The contact editor did not open")
+        XCTAssertTrue(kind.buttons["Getroffen"].isSelected)
+        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.Friends.contactDate].firstMatch.exists)
+        XCTAssertTrue(save.isEnabled, "The entry was treated as a duplicate of itself")
+        kind.buttons["Telefoniert"].tap()
+        tapButton(AccessibilityID.Friends.contactCancel)
+        waitUntilGone(save)
+        XCTAssertEqual(entry.label, originalLabel)
+
+        entry.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        kind.buttons["Telefoniert"].tap()
+        tapButton(AccessibilityID.Friends.contactWhen)
+        tapButton("Heute")
+        typeIn(AccessibilityID.Friends.contactNote, text: "Umzug besprochen")
+        save.tap()
+        waitUntilGone(save)
+        dragUntilClearOfBars(entry, towardsTopWhileAbsent: true, what: "The edited call")
+        XCTAssertTrue(entry.label.contains("Telefoniert") && entry.label.contains("Umzug besprochen"))
+        scrollTo(historyRows.element(boundBy: 2))
+        XCTAssertEqual(historyRows.count, 3, "Editing changed the number of entries")
+        dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Contact status")
+        XCTAssertTrue(statusText.label.contains("Heute telefoniert"))
+    }
+
     func testCustomRhythmChangesTheLamp() {
         openFriends()
         let lea = row("Lea")

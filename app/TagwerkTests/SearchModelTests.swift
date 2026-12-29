@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 import GitHubKit
 import TagwerkCore
@@ -329,20 +330,80 @@ struct SearchModelTests {
     @Test func settingsHitsComeFromTheSourceWithTheTypedText() async {
         probe.settingsHits = [SettingsSearchItem(id: "capture.kilocalories", title: "Kalorien (Grundziel)", pathText: "Erfassen")]
         let model = probe.model()
+        defer { model.close() }
         model.text = "kalorien"
+        await model.settle()
         #expect(model.results.sections.map(\.kind) == [.settings])
         #expect(probe.settingsTexts.last == "kalorien")
         #expect(titles(model.results) == ["Kalorien (Grundziel)"])
     }
 
+    private func rankedSettings(_ count: Int) -> [SettingsSearchItem] {
+        (1...count).reversed().map { SettingsSearchItem(id: "s\($0)", title: "Setting \($0)", pathText: "") }
+    }
+
+    @Test func allEightSettingsHitsAreVisibleInSourceOrder() async throws {
+        let hits = rankedSettings(8)
+        probe.settingsHits = hits
+        let model = probe.model()
+        defer { model.close() }
+        model.text = "kalorien"
+        await model.settle()
+        let section = try #require(model.results.sections.first { $0.kind == .settings })
+        #expect(model.visibleRows(in: section).map(\.id) == hits.map { "setting-\($0.id)" })
+        #expect(model.hiddenCount(in: section) == 0)
+    }
+
+    @Test func settingsUseTheSharedPagingAndNotifyTheView() async throws {
+        let hits = rankedSettings(53)
+        probe.settingsHits = hits
+        let model = probe.model()
+        defer { model.close() }
+        model.text = "kalorien"
+        await model.settle()
+        let section = try #require(model.results.sections.first { $0.kind == .settings })
+        let ids = hits.map { "setting-\($0.id)" }
+
+        #expect(model.visibleRows(in: section).map(\.id) == Array(ids.prefix(25)))
+        #expect(model.hiddenCount(in: section) == 28)
+        let flag = ChangeFlag()
+        withObservationTracking { _ = model.visibleRows(in: section) } onChange: { flag.fire() }
+
+        model.showMore(.settings)
+        #expect(flag.fired)
+        #expect(model.visibleRows(in: section).map(\.id) == Array(ids.prefix(50)))
+        #expect(model.hiddenCount(in: section) == 3)
+
+        model.showMore(.settings)
+        #expect(model.visibleRows(in: section).map(\.id) == ids)
+        #expect(model.hiddenCount(in: section) == 0)
+
+        model.text = "kalorien grundziel"
+        await model.settle()
+        let nextSection = try #require(model.results.sections.first { $0.kind == .settings })
+        #expect(model.visibleRows(in: nextSection).map(\.id) == Array(ids.prefix(25)))
+    }
+
     @Test func settingsAreNotAskedBelowTwoCharactersNorUnderAFilter() async {
         probe.settingsHits = [SettingsSearchItem(id: "x", title: "Fokus-Timer", pathText: "")]
+        probe.tasks = [makeTask("Fokus-Aufgabe", source: .local)]
+        probe.events = [searchEvent("Fokus-Termin", start: day(2026, 11, 30))]
         let model = probe.model()
+        defer { model.close() }
         model.text = "f"
         #expect(probe.settingsTexts.isEmpty)
         model.text = "fo"
+        await model.settle()
+        #expect(model.results.sections.map(\.kind) == [.upcomingEvents, .openTasks, .settings])
+        let settingsTexts = probe.settingsTexts
+        let eventsRead = probe.eventIntervals.count
+
         model.filter = .tasks
-        #expect(!model.results.sections.map(\.kind).contains(.settings))
+        #expect(model.results.sections.map(\.kind) == [.openTasks])
+        model.filter = .events
+        #expect(model.results.sections.map(\.kind) == [.upcomingEvents])
+        #expect(probe.settingsTexts == settingsTexts)
+        #expect(probe.eventIntervals.count == eventsRead)
     }
 
     private func repository(_ fullName: String) -> GitHubTargetSearchItem {

@@ -861,8 +861,9 @@ final class AssistantModel {
         guard gitHubDirectory() != nil else { return "" }
         let text = """
         Für ein GitHub-Issue rufst du zuerst list_github_targets auf und übergibst repository und project_ids \
-        ausdrücklich. Will der Nutzer das Issue ohne Projekt anlegen, übergibst du project_ids als leere Liste []; es \
-        erscheint dann nicht in seinen Aufgaben, und du sagst ihm das mit Nummer und Link. list_assignees rufst du nur \
+        ausdrücklich. Will der Nutzer das Issue ohne Projekt anlegen, übergibst du project_ids als leere Liste []. \
+        Nenne Nummer und Link. Ist das Issue ihm zugewiesen, findet er es nach dem Aktualisieren unter \
+        „GitHub · Ohne Projekt“ und kann es dort persönlich planen. list_assignees rufst du nur \
         auf, wenn der Nutzer das Issue jemandem zuweisen will. Passt ein genannter Name zu keinem oder zu mehreren \
         Logins, frag nach, statt zu raten. Um die Zuständigkeit eines bestehenden Issues zu ändern, nutze assign_task. \
         Lies vorher mit get_task, wer zugewiesen ist, und mit list_assignees, wer zuweisbar ist. Entfernst du den \

@@ -1,6 +1,6 @@
 # Tagwerk
 
-Tagwerk ist eine iPhone-App für lokale Aufgaben, Apple Erinnerungen und GitHub-Issues. Kalenderintegration und KI-Tagesplanung werden in Phase 2 ausgebaut. Ernährung und Training sind geplant. Den Entwicklungsstand findest du in [TODO.md](TODO.md).
+Tagwerk ist eine iPhone-App für Tagesplanung, Aufgaben und persönliche Routinen – lokal nutzbar ohne eigenes Tagwerk-Konto. Sie vereint lokale Aufgaben, Apple Erinnerungen, GitHub-Projects und Jira Cloud mit Kalender-Zeitblöcken (regelbasierter Tagesplaner, Terminprobe, Fahrzeiten und optionale KI-Planung mit ChatGPT oder lokalen Apple-Foundation-Modellen), Fokus-Timer mit App-Sperre, Erfassung von Ernährung, Wasser, Gewicht, Training und Gewohnheiten (mit Apple Health), Routinen, Notizen samt Anhängen und Rezepten, Einkaufsliste, Wecker mit Weckmissionen, Freunde-Ampel, Finanzen sowie iCloud-Synchronisation und optional verschlüsselten lokalen Sicherungen. Den Entwicklungsstand findest du in [TODO.md](TODO.md).
 
 ## Tagwerk auf deinem iPhone installieren
 
@@ -118,6 +118,16 @@ Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:
 
 Scheitert die Signierung mit `WATCH_ENABLED=1`, fällt der stündliche Lauf wie bei jedem Signierfehler auf den letzten funktionierenden Stand zurück (Exit-Code 4); mit `WATCH_ENABLED` entfernt oder auf `0` läuft er sofort wieder für das iPhone allein. Das Limit neuer App-IDs je 7 Tage des kostenlosen Kontos gilt zusätzlich.
 
+## Gewicht in der Tagesansicht erfassen
+
+Unter **Erfassen** kannst du über die Schnellerfassung ein Gewicht zum angezeigten Tag hinzufügen. Der Zeitpunkt ist mit der aktuellen Ortszeit vorbelegt und lässt sich ändern. In der Morgenroutine und im Gewichtsverlauf beginnt eine neue Messung mit dem aktuellen Zeitpunkt.
+
+## Fokus starten
+
+Aktiviere unter **Einstellungen → Fokus-Timer** die Option **Dauer beim Start fragen**. Bei der Auswahl der Dauer steht das geplante Ende direkt über **Starten**. Bei Pomodoro zählt Tagwerk alle Runden und Pausen mit, auch die lange Pause am Schluss. Endet der Timer an einem anderen Tag, siehst du zusätzlich das Datum.
+
+Für einen Zeitblock übernimmt der Timer die verbleibende Zeit, auf volle Minuten aufgerundet und auf 5 bis 120 Minuten begrenzt. **Bis Blockende** erscheint nur, wenn die angezeigte Endzeit mit dem Blockende übereinstimmt. Bei einem künftigen Block steht dort die Blockdauer. Greift eine Zeitgrenze, zeigt Tagwerk die tatsächliche Fokusdauer und erklärt die Abweichung.
+
 ## App-Sperre im Fokus-Timer
 
 Unter **Einstellungen → Fokus-Timer → App-Sperre** ist **Apps während des Fokus sperren** voreingestellt. Der Timer startet ohne Sperre und ohne Nachfrage, bis du Bildschirmzeit für dein Gerät freigibst und deine Auswahl bestätigst. Wähle unter **Erlaubte Apps** einmalig 1 bis 50 einzelne Apps aus. Der Schalter pausiert die Sperre und behält die Auswahl lokal. **App-Sperre zurücksetzen** schaltet die Funktion aus und löscht die Auswahl. Auch bei entzogenem Zugriff oder nicht erneuerbaren Kennungen entfällt die Auswahl. Die Einstellung und die Ausnahmen werden weder gesichert noch synchronisiert.
@@ -129,6 +139,10 @@ Bei einem Update werden vorhandene einzelne Ausnahmen übernommen. Ältere Versi
 Die Erweiterung prüft die Arbeitszeiten auch im Hintergrund. Bei weniger als 15 Minuten Arbeitszeit beginnt das Überwachungsfenster früher. Eine Vorwarnung zum Ende des Fensters markiert den tatsächlichen Arbeitsbeginn. Jede Rückmeldung prüft die aktuelle Uhrzeit und den gespeicherten Plan. Bei gesperrtem Gerät kann iOS die Rückmeldung bis zur nächsten Nutzung verschieben. Kann iOS das Ende nicht einplanen, bleiben die Apps verfügbar. [Zeitfenster in Device Activity](https://developer.apple.com/documentation/deviceactivity/deviceactivityschedule/nextinterval)
 
 Für die Geräteprüfung auf einem signierten iPhone zwei entbehrliche Apps ohne andere aktive Einschränkungen wählen, eine davon bereits unter **Immer erlaubt**. Eine fünfminütige Fokuszeit ohne eigene Ausnahmen starten. Beide Apps während der Arbeit, in der Pause, nach dem Fortsetzen und nach dem Ende öffnen. Sind beide gesperrt, die erste App in Tagwerk als Ausnahme wählen und den Test wiederholen. Das Ergebnis gilt für das getestete Gerät und seine iOS-Version. Zusätzlich eine Runde bei geschlossener App, eine zweite Pomodoro-Runde, Abbruch, Entzug der Berechtigung und Neustart ohne aktive Sitzung prüfen.
+
+## Aufgaben anlegen
+
+Unter **Aufgaben → Neue Aufgabe** setzt **Heute**, **Morgen** oder **Nächster Montag** die Fälligkeit mit einem Tipp. Am Montag meint **Nächster Montag** den Montag der folgenden Woche. Eine gewählte Uhrzeit bleibt bei lokalen Aufgaben und Apple Erinnerungen erhalten. Über **Datum** kannst du ein beliebiges Datum wählen. Schalte **Fällig** aus, um die Fälligkeit zu entfernen. Bei Jira erscheinen die Schaltflächen, wenn das gewählte Projekt und der Vorgangstyp eine Fälligkeit zulassen.
 
 ## GitHub-Aufgaben verbinden (optional)
 
@@ -146,13 +160,21 @@ Für Aufgaben aus GitHub verwendest du eine **eigene OAuth App**. Die lokale App
 
 Tagwerk fordert Zugriff auf Repositories und Projects an (`repo` und `project`). `offline_access` dient der Erneuerung zeitlich begrenzter Tokens. Die Zugangstokens liegen im Schlüsselbund des iPhones. Du kannst dich in Tagwerk abmelden und die Berechtigung in GitHub unter **Settings → Applications → Authorized OAuth Apps** widerrufen.
 
-Tagwerk zeigt offene Issues aus deinen ausgewählten GitHub-Projekten an, wenn sie dir oder noch niemandem zugewiesen sind und in mindestens einem ausgewählten Projekt außerhalb von **Done** stehen. Ein Issue aus mehreren Projekten erscheint einmal. Die Kennzeichnung **Unzugewiesen** bleibt auch neben einem persönlichen Warte-Vermerk sichtbar. Issues ohne Projekt oder mit ausschließlich anderen Zuständigen gehören weiterhin nicht zur persönlichen Aufgabenliste.
+Tagwerk zeigt offene Issues aus deinen ausgewählten GitHub-Projekten an, wenn sie dir oder noch niemandem zugewiesen sind und in mindestens einem ausgewählten Projekt außerhalb von **Done** stehen. Ein Issue aus mehreren Projekten erscheint einmal. Die Kennzeichnung **Unzugewiesen** bleibt auch neben einem persönlichen Warte-Vermerk sichtbar. Issues mit ausschließlich anderen Zuständigen gehören nicht zur persönlichen Aufgabenliste.
+
+Unter **Aufgaben → GitHub · Ohne Projekt** findest du nach dem Aktualisieren deine offenen Issues ohne sichtbares aktives Projekt, gruppiert nach Repository. Der Eintrag erscheint nur bei passenden Issues. Über **Persönlich planen → In Aufgaben übernehmen** kannst du ein Issue mit optionalem Startdatum und optionaler Fälligkeit übernehmen. Diese Daten bleiben auf diesem Gerät. Das Startdatum legt keinen Kalenderblock an. Über **Nur persönlich geplant** findest du übernommene Issues wieder. **Persönliche Planung entfernen** löscht die lokale Planung, das GitHub-Issue bleibt bestehen. Bei einem abgewählten Projekt kannst du stattdessen **Projekt hinzufügen** wählen.
 
 Unter **Aufgaben → GitHub-Posteingang** kannst du unzugewiesene Issues nach Projekt und Repository filtern. Wähle ein Issue und dann **Selbst übernehmen** oder eine Person aus dem Repository. Bei eigener Übernahme entfällt die Kennzeichnung, bei Übergabe an andere verschwindet das Issue aus deiner Liste. Vor dem Löschen geplanter Zeitblöcke fragt Tagwerk nach. Wenn die letzte Zuweisung entfernt wird, bleibt das Issue samt Planung erhalten. Offline kannst du die gespeicherten Issues lesen, Zuweisungen benötigen eine Verbindung.
 
 Unterstützte Project-Felder sind **Status**, **Priority** (P1–P5), **Due date**, **Estimate (h)** und **Estimate (MDs)** mit 8 Stunden je MD. Vor dem Schreiben lädt Tagwerk das Issue erneut und zeigt bei zwischenzeitlichen Änderungen einen Konflikt an. Offline zeigt die App den zuletzt geladenen Stand an. Kehrt die App in den Vordergrund zurück, lädt sie nur die GitHub-Issues neu, wenn der letzte erfolgreiche Abruf länger als fünf Minuten zurückliegt oder GitHub offline bzw. fehlerhaft war; Erinnerungen und lokale Aufgaben werden dafür nicht neu gelesen, und ein laufender Abruf wird nicht doppelt gestartet. Zusätzlich laden das Ziehen zum Aktualisieren, die Rückkehr des Netzes und der iOS-Hintergrundabruf (BGAppRefresh, frühestens zwei Stunden nach dem vorherigen Lauf; den Zeitpunkt bestimmt iOS) die Issues neu.
 
 Du kannst Titel, Beschreibung, Labels und Project-Felder bearbeiten, Kommentare schreiben und Issues schließen oder wieder öffnen. Neue Issues weist dir Tagwerk selbst zu und legt sie im gewählten Project mit Status **Ready** an. Beim Abhaken schließt Tagwerk zuerst das Issue und setzt anschließend den Status in den zugehörigen Projects.
+
+### Kommentare in GitHub und Jira
+
+Veröffentliche deinen Kommentar mit **Jetzt auf GitHub senden** oder **Jetzt in Jira senden**. **Sichern** fragt bei einem ungesendeten Kommentar, ob du ihn verwerfen und die Aufgabe sichern möchtest. Mit **Weiter bearbeiten** bleiben Kommentar und Aufgabenänderungen im Editor. Diese Wahl hast du auch, wenn du **Abbrechen** wählst oder zum Tagesplan wechselst.
+
+Solange der Kommentar offen ist, kannst du den Editor weder wegwischen noch von dort den Fokus starten. Nach einem Sendefehler bleibt der Text erhalten. Ist unklar, ob der Kommentar angekommen ist, prüfe vor dem erneuten Senden den Verlauf in GitHub oder Jira.
 
 ## Jira Cloud verbinden (optional)
 
@@ -165,6 +187,12 @@ Die Fälligkeit ist ein Datum. Aufwand bezeichnet die ursprüngliche Zeitschätz
 Unter **Einstellungen → Remote · Jira** meldest du dich mit deinem persönlichen Atlassian-Konto an. Ist kein Dienst vorgegeben, öffne **Jira-Anmeldung einrichten**. Gib die HTTPS-Adresse des [Anmeldedienstes](services/jira-oauth/README.md) deiner Organisation ein, prüfe die Rechte und bestätige den Betreiber. Dort kannst du auch eine ZIP-Vorlage mit Anleitung für den Betrieb des Dienstes teilen. Auf dem iPhone gehören weder ein Client-Secret noch ein persönlicher API-Token in dieses Formular. Der iOS-Schlüsselbund bewahrt den Anmeldedienst und die Sitzung auf diesem Gerät auf. Tagwerk erneuert sie automatisch, solange Atlassian den Zugriff erlaubt. Abmelden entfernt den lokalen Jira-Zugang und Cache. Den Zugriff kannst du zusätzlich in den [verbundenen Apps bei Atlassian](https://id.atlassian.com/manage-profile/apps) widerrufen.
 
 Unter **Remote-Kontakte** kannst du ein GitHub-Konto und ein oder mehrere Jira-Konten ausdrücklich derselben Person zuordnen. Bei nur einem verbundenen Dienst findest du die Funktion unter **GitHub-Kontakte** oder **Jira-Kontakte**. Ein gemeinsamer Anzeigename löst keine Zuordnung aus. Im Bereich **Warte auf** kannst du unabhängig von beiden Diensten eigene Vermerke und Nachfassdaten setzen. Bei einer offenen Abhängigkeit bleibt die Aufgabe manuell planbar. Tagwerk lässt sie beim automatischen Planen aus und zeigt sie am Nachfassdatum oben an.
+
+Halte unter **Aufgaben** ein GitHub-Issue oder einen Jira-Vorgang gedrückt. Über das Menü kannst du den Eintrag im jeweiligen Dienst öffnen oder mit **Link kopieren** seine Adresse übernehmen. Das geht auch bei schreibgeschützten Aufgaben. Zum Kopieren genügt der gespeicherte Link.
+
+## Wiedervorlagen
+
+Bei einer wartenden Aufgabe öffnest du **Nachfassen verschieben → Datum wählen …**. Ist bereits ein zukünftiges Nachfassdatum gesetzt, ist es vorausgewählt. Bei einem heute fälligen, überfälligen oder fehlenden Nachfassdatum schlägt Tagwerk morgen vor. Mit **Abbrechen** bleibt der Vermerk unverändert. Bestätigst du das bestehende Datum, bleiben auch ein Fristbezug wie **3 Tage vorher** und die Einplanung erhalten. Ein neu gewähltes Datum gilt als fester Termin und lässt sich mit **Rückgängig** zurücksetzen.
 
 ## iCloud-Synchronisation
 
@@ -185,9 +213,15 @@ Die Standardkonfiguration für Personal Teams bleibt ohne iCloud. Das TestFlight
 
 ## Projektfortschritt und Board
 
-Für Jira enthält die Übersicht standardmäßig Projekte mit eigenen offenen Vorgängen, bei eingeschränkter Auswahl die gewählten Projekte, Boards und Filter. Weitere sichtbare Ziele findest du über die Suche. Der Fortschritt umfasst auch fremde und erledigte Vorgänge, soweit Jira sie liefert. Pro Sicht werden bis zu 1.000 Vorgänge geladen. Eine unvollständige Ansicht ist gekennzeichnet. Die Spalten eines Jira-Boards verwenden die Statuszuordnung von Jira. Ohne lesbare Boardkonfiguration zeigt Tagwerk einzelne Status. Eine Karte lässt sich direkt verschieben, wenn genau ein zulässiger Übergang in die Zielspalte führt und keine Eingabe fehlt.
+Unter **Aufgaben → Projektfortschritt** kannst du nach Projektnamen, sichtbaren Jira-Schlüsseln und GitHub-Pfaden wie `owner/name` suchen. Mehrere Wörter dürfen in beliebiger Reihenfolge stehen. Die Suche filtert die bereits geladenen Projekte der gewählten Quelle und des gewählten Dienstes. Die Kennzahlen oben beziehen sich auf die Treffer.
+
+Für Jira enthält die Übersicht standardmäßig Projekte mit eigenen offenen Vorgängen, bei eingeschränkter Auswahl die gewählten Projekte, Boards und Filter. Weitere sichtbare Ziele findest du über die allgemeine Suche in Tagwerk mit **In Jira suchen**. Der Fortschritt umfasst auch fremde und erledigte Vorgänge, soweit Jira sie liefert. Pro Sicht werden bis zu 1.000 Vorgänge geladen. Eine unvollständige Ansicht ist gekennzeichnet. Die Spalten eines Jira-Boards verwenden die Statuszuordnung von Jira. Ohne lesbare Boardkonfiguration zeigt Tagwerk einzelne Status. Eine Karte lässt sich direkt verschieben, wenn genau ein zulässiger Übergang in die Zielspalte führt und keine Eingabe fehlt.
 
 **Aufgaben → Projektfortschritt** zeigt je GitHub-Projekt, Repository, Erinnerungsliste und für die lokalen Aufgaben eine Seite mit Verlauf, Zeit und Änderungen; die Zeile **Board** darauf öffnet das Board. Die Spalten sind die der ersten Board-Ansicht des GitHub-Projekts samt den Feldern ihrer Karten (die Frist zeigt jede Karte, auch wenn die Ansicht sie ausblendet; Datumsfelder wie **Start date** stehen mit der Frist vorne, vor den übrigen Feldern), ohne Board-Ansicht das Feld **Status**, sonst **Offen | Erledigt**. Eine Karte verschiebst du über das Menü **Verschieben nach**, per VoiceOver-Aktion oder durch Ziehen auf die Spaltenleiste; das schreibt das Spaltenfeld nach GitHub, auch bei fremden Issues. Verschieben nach **Done** schließt das Issue und Verschieben aus **Done** heraus öffnet es wieder; das gilt nur auf dem Board und weicht vom Abhaken in der Aufgabenliste ab, das **Done** in allen zugehörigen Projects setzt. Der geladene Stand liegt auf dem Gerät und gehört nicht zur Datensicherung.
+
+## Aufwand schätzen
+
+Im Feld **Geschätzt** kannst du 45 Minuten (**0,75 h**), 90 Minuten (**1,5 h**) oder einen der weiteren Schnellwerte auswählen. Gib andere Werte in Stunden mit Komma oder Punkt ein. Tagwerk rundet auf Viertelstunden. Mit **Kein** entfernst du die Schätzung.
 
 ## Planen
 
@@ -196,12 +230,41 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - **Tag** zeigt Termine, Zeitblöcke und Mittagspause im Stundenraster oder als Liste. Im Raster kannst du bei gleichbleibendem Maßstab von 00:00 bis 23:59 Uhr scrollen. Beim Öffnen von **Heute** steht die aktuelle Uhrzeit oben. Läuft bereits ein Termin oder Zeitblock, beginnt der Ausschnitt bei dessen Start. Bei mehreren laufenden Einträgen zählt der früheste Beginn.
 - **Verschieben im Stundenraster** funktioniert durch Halten und Ziehen. Halte den Termin knapp über dem Aufgabenpanel, bis die gewünschte Abendzeit erscheint. Unterhalb der Wochentage scrollt das Raster zurück zum Morgen. Kalendertermine behalten ihre Dauer auch über Mitternacht hinweg. Zeitblöcke für Aufgaben und die Mittagspause bleiben innerhalb des gewählten Tages. Mit den Griffen am ausgewählten Eintrag änderst du Beginn und Ende.
 - **Ohne Uhrzeit** enthält die für den Tag festgelegten Aufgaben sowie **Heute offen** und **Überfällig**. Am Griff ≡ ziehst du eine Aufgabe auf eine Uhrzeit.
+- In der Wochen- und Monatsansicht zeigt **Ungeplant** zuerst die Aufgaben mit Frist im gewählten Zeitraum. Mit **Weitere zeigen** blendest du jeweils bis zu 200 weitere Aufgaben ein. Die Suche erfasst sofort die gesamte Ablage.
+- In der **Terminprobe** kannst du für jeden Weg bis zu 180 Minuten Fahrzeit ansetzen. Tagwerk rundet auf fünf Minuten. Mit 0 kehrst du zur Automatik zurück. **Ohne Fahrzeit rechnen** lässt beide Wege frei.
 - **Termine auf einen anderen Tag verschieben** – Halte den Termin fest und ziehe ihn an den linken oder rechten Bildschirmrand. Im Raster siehst du die Termine des vorigen oder nächsten Tages. Bleib am Rand, um weiterzublättern, oder ziehe den Termin auf ein Datum in der Wochenleiste. Ziehe ihn anschließend im Raster auf die gewünschte Uhrzeit und lass ihn dort los.
 - **Freie Zeit:** Arbeitszeit des Wochentags (oder abweichend für einen Tag) minus Termine mit Puffer, Mittagspause und wiederkehrendem Aufwand. Heute zählt nur die Zeit ab jetzt.
+- **Unerledigtes verschieben:** Beim Verschieben aller offenen Tagesaufgaben auf den nächsten Arbeitstag siehst du vorab, wie viele Aufgaben dort nach ihrem Fälligkeitstag lägen. Der Tagesabschluss zählt, wie viele davon tatsächlich nach ihrer Fälligkeit eingeplant wurden.
 - **Zeitblöcke** sind Termine im Plan-Kalender „Tagwerk“ mit `tagwerk://task/…` im URL-Feld. Termine mit `#<Nummer>` eines Issues oder mit dem genauen Titel einer Erinnerung werden automatisch verknüpft.
+- **Einzelnen Zeitblock verschieben** – Öffne den Zeitblock und tippe auf **Auf anderen Tag …**. **Morgen** und **Nächster Montag** beziehen sich auf heute. Du kannst auch ein Datum im Kalender wählen. Prüfe die Vorschau und bestätige mit dem Häkchen **Verschieben**. Der Arbeitstag der Aufgabe wechselt erst, wenn der Kalender den Block gespeichert hat. Bei einem Fehler bleibt das Datum für einen neuen Versuch ausgewählt.
 - **Termine** aller beschreibbaren Kalender lassen sich in Tagwerk anlegen, ändern und löschen. **Frei** markiert Termine nur in Tagwerk, sie belegen dann keine Zeit.
+- **Termin als Vorlage** – Öffne einen Termin und wähle **Als Vorlage verwenden**. Passe Datum und Uhrzeit an. Titel, Ort und Dauer sind vorbelegt. Erst beim Sichern entsteht ein neuer Einzeltermin. Die Teilnehmer und die Wiederholung des ursprünglichen Termins werden nicht übernommen.
+- **Terminlinks:** Weblinks aus dem URL-Feld erscheinen in den Termindetails mit ihrer Zieldomain, auch bei Einladungen und schreibgeschützten Terminen. Mit **Link öffnen** rufst du die Seite auf. **Link kopieren** legt die vollständige Adresse in die Zwischenablage.
 - **Gleiche Termine** in mehreren Kalendern fasst Tagwerk nur nach deiner Zustimmung zusammen. **Einstellungen → Planen → Kalender-Diagnose** zeigt je Kalender, welche Termine gelesen und gezeigt werden.
 - **Wichtige Deadlines:** P1-Aufgaben, GitHub-Epics (Label `epic`) und Termine aus Deadline-Kalendern.
+
+## Einkaufsliste, Notizen und Freunde
+
+- **Plugins → Einkaufsliste** – Wähle **Mehr → Offene Artikel teilen …**. Prüfe in der Vorschau die offenen Artikel mit Kategorien und Mengen in Listenreihenfolge. Erledigte Artikel, mehrzeilige Notizen und unklare Mengenangaben lässt Tagwerk aus. Über **Teilen** wählst du anschließend in iOS den Empfänger aus.
+- **Plugins → Notizen** – Halte eine normale Notiz oder ein Rezept gedrückt und wähle **Duplizieren**. Die Kopie öffnet sich im selben Ordner und hat eigene Anhänge. Gesperrte Notizen und Inhalte privater Ordner sind ausgeschlossen. Fehlt ein Anhang, legt Tagwerk keine unvollständige Kopie an.
+- **Plugins → Freunde** – Gib einen Namen in die Suche ein. Die Treffer bleiben nach Ampelfarbe gruppiert. Du findest auch pausierte Personen und alle unter **Jetzt melden** eingeklappten Einträge.
+
+## Finanzen
+
+Gib pro Feld einen Betrag ein. Die [Hinweise zur Betragserfassung](docs/finance-amounts.md) zeigen, wie du Tausendergruppen, Dezimalstellen, Eurozeichen und die Taste **±** verwendest.
+
+## Chatnachrichten wiederverwenden
+
+Halte eine eigene Textnachricht gedrückt und wähle **Als Entwurf verwenden**. Die Aktion ist auch über VoiceOver verfügbar. Du kannst den Text vor dem Senden bearbeiten. Eine vorhandene Eingabe oder einen Bezug zu offenen Vorschlägen ersetzt Tagwerk erst nach deiner Bestätigung. Der Verlauf bleibt unverändert, bis du auf **Senden** tippst.
+
+## Einkaufsartikel bearbeiten
+
+Tippe auf einen bestehenden Artikel, um Name, Menge oder Kategorie zu ändern. Scheitert das Speichern in Apple Erinnerungen, erscheint die Meldung direkt im Blatt. Deine Eingaben bleiben dort erhalten. Du kannst sie korrigieren oder erneut auf **Sichern** tippen. Längere Notizen bearbeitest du in Erinnerungen.
+
+## Weitere Anleitungen
+
+- [Verschiebe eine geöffnete Notiz](docs/notes-move.md) mit Text und Anhängen direkt im Editor in einen anderen Ordner.
+- [Prüfe frühere Ernährungs- und Bewegungsziele](docs/goal-plan-history.md) und übernimm sie bei Bedarf ab heute.
 
 ## Persönliche Experimente
 
@@ -215,12 +278,30 @@ Im **Tagesabschluss** kannst du eine Bewertung, den tatsächlichen Ablauf und ei
 
 Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
 
+## Finanzen
+
+Unter **Finanzen → Prognose → Geplante Einmalposten** zeigt Tagwerk in der Liste und beim Bearbeiten, wenn das Datum eines aktivierten Postens außerhalb der Prognose liegt. Die Prognose nimmt an, dass Posten von heute oder früher bereits gebucht sind. Sie berücksichtigt aktivierte Posten ab morgen bis einschließlich zum letzten Tag des letzten Prognosemonats. Für die Prognose braucht Tagwerk einen erfassten Stand auf einem liquiden Konto.
+
+## Mahlzeiten erneut erfassen
+
+Öffne unter **Erfassen** den gewünschten Tag und tippe bei den Einträgen auf **Alle anzeigen**. Halte im **Tagesprotokoll** eine eigene Mahlzeit gedrückt und wähle **Für heute übernehmen**. So kannst du auch eine ältere Variante mit demselben Namen auswählen. Passe bei Bedarf Uhrzeit, Portionen oder Nährwerte an. Erst **Sichern** legt die Kopie an. Der ursprüngliche Eintrag und der gerade angezeigte Tag bleiben erhalten.
+
 ## Aus anderen Apps teilen
 
 - **Teilen → Tagwerk** legt Links, Text, Bilder und Dateien aus Safari, Mail, Dateien, Fotos und anderen Apps als Aufgabe, Notiz, Einkauf oder Rezept an. Die Erweiterung sichert den Eintrag nur auf dem iPhone, ohne Netzaufruf und ohne Zugriff auf deine Anmeldungen oder Daten in Tagwerk. Die App öffnet das passende Blatt beim nächsten Öffnen; gespeichert wird erst, wenn du dort bestätigst.
+- Für **ein Rezept** kannst du bis zu zehn Fotos in der App auswählen oder über das Teilen-Menü übergeben. Wähle die Seiten in Lesereihenfolge. Nach dem Verkleinern dürfen die Bilder zusammen höchstens 6 MiB belegen. Die Rezeptnotiz speichert den erkannten Inhalt ohne die Fotos.
+- **Als Notiz:** Vor dem Sichern kannst du unter „Ordner“ nach einem Ordner oder Unterordner suchen. „Notizen“ ist vorausgewählt. Private Ordner und Ordner für Routineeinträge stehen nicht zur Auswahl. Fehlende Anhänge ergänzt Tagwerk beim nächsten Versuch in derselben Notiz.
 - **Eingang:** höchstens 20 offene Einträge, Dateien bis 25 MB, Einträge nach 14 Tagen verworfen. Ein weggewischtes Blatt kommt höchstens dreimal wieder, danach steht der Eintrag unter „Geteilt (n)“ in „Aufgaben“.
 - **Datensicherung:** Der Eingang ist ein Zwischenspeicher, von der Sicherung ausgenommen und nicht durchsuchbar.
 - **Mail zu Aufgabe:** Aus einer geteilten Mail (oder Text aus der Zwischenablage über das Menü am „+“ in „Aufgaben“) wird eine Aufgabe mit dem Betreff als Titel und, wenn die Mail eine Nachrichten-ID hat, einem Link zurück zur Mail. Auf Wunsch schlägt ChatGPT Titel, Zusammenfassung und Fälligkeit vor, nur nach Zustimmung unter Einstellungen › KI und nur auf dein Tippen auf „Mit ChatGPT zusammenfassen“. Gesendet werden Betreff, Absendername und Text (höchstens 12 000 Zeichen), nie Anhänge, Adressen, Empfänger oder die Nachrichten-ID.
+
+## Anleitungen für den Alltag
+
+- [Notizen im Papierkorb](docs/notizen-papierkorb.md) erklärt, welche Notizen bei einer Suche oder Mehrfachauswahl endgültig gelöscht werden.
+- [Weckzeit in der Schlafansicht](docs/schlaf-weckzeit.md) zeigt, wie du den nächsten Alarm und die verbleibende Zeit abliest.
+- [Abfahrtszeit bei fester Fahrdauer](docs/fahrzeit-abfahrt.md) erklärt die Vorschau bei Fahrten über Mitternacht und bei Zeitumstellungen.
+- [Kontostände nachtragen](docs/kontostaende-nachtragen.md) zeigt an Beispielen, welche Beträge leere Felder am gewählten Datum übernehmen.
+- [Fokusverlauf](docs/fokusverlauf.md) erklärt, wie du die Sitzungen eines Tages aufrufst und wie sich die Fokuszeit berechnet.
 
 ## Tagwerk verbessern
 
@@ -335,7 +416,7 @@ scripts/ci-remote-test.py --attach 12345678                         # auf einen 
 - **Voraussetzung:** Der Branch ist gepusht und steht auf demselben Commit wie sein Remote-Branch (geprüft mit `git ls-remote`; ungepusht, hinterher oder auseinandergelaufen lehnt das Skript ab, Exit 3), `gh` ist angemeldet. Getestet wird der gepushte Commit, nicht der Arbeitsstand. Dieselbe Prüfung der Eingaben, die der Workflow macht (`scripts/ci-dispatch-plan.py`), läuft vorher lokal: Eine unbekannte Klasse oder Methode oder eine Serie, die nicht ins Zeitbudget eines Jobs passt, scheitert in Sekunden und nicht erst nach dem Build.
 - **Eingaben von `workflow_dispatch`** (alle optional, ohne Eingaben bleibt der Lauf wie bisher): `selection` (`Klasse` oder `Klasse/testMethode`, durch Leerzeichen oder Komma getrennt; leer = alle UI-Tests in Shards), `repeat` (Wiederholungen, Standard 1, auf bis zu 4 UI-Jobs verteilt, braucht eine Auswahl), `fast` (`auto` = Fast-Job bei vollem Lauf ja, bei Auswahl nein; `yes`; `no`), `collect` (`none`, `collect`, `collect-all`: Audit-Sammelmodus wie `scripts/stress-audits.sh`), `screenshots` (Standard `false`), `token` (setzt das Skript).
 - **Sichtprüfung mit Demodaten.** Bei einem manuellen Lauf mit `--screenshots` speichert der UI-Test bei einem Layout- oder Barrierefreiheitscheck die sichtbare App-Ansicht als PNG. Die Dateien stehen auf GitHub pro Job zwei Tage lang im Artefakt `layout-screens-<Nummer>`. Ein Test ohne Aufnahme liefert kein Bild. Die Option setzt den Ausführungsort auf GitHub und lässt sich mit `--full` kombinieren. Aufnahmen erfordern die Testumgebung `-TagwerkUITest` und die App im Vordergrund. Bei Pull Requests und automatischen Läufen bleibt der Export ausgeschaltet.
-- **Wie das Skript seinen Lauf findet:** Es erzeugt ein eindeutiges Token (`rt-<UTC-Zeit>-<Zufall>`), übergibt es als Eingabe `token` und sucht den Lauf anhand von `run-name` (`Tests [<Token>] …`) und des Commits; es nimmt nie „den letzten Lauf“, weil ein anderer Agent gleichzeitig dispatchen kann. Die Lauf-ID wird sofort ausgegeben, damit ein unterbrochenes Warten mit `--attach` fortgesetzt werden kann.
+- **Den eigenen Lauf wiederfinden.** Wenn `gh workflow run` die Adresse des Laufs zurückgibt, prüft das Skript die darin enthaltene Lauf-ID und den Commit direkt. Sonst sucht es bis zu zehn Minuten nach dem eindeutigen Token im Titel (`Tests [rt-…]`) und prüft auch hier den Commit. Unter Last kann der Titel erst nach mehreren Minuten erscheinen. Mit `scripts/ci-remote-test.py --attach RUN_ID` kannst du das Warten fortsetzen, ohne den Lauf ein zweites Mal zu starten.
 - **Wiederholungsserien:** `app/test-all.sh` führt die Auswahl `TAGWERK_UI_REPEAT`-mal aus (je Wiederholung ein eigener `xcodebuild`-Aufruf mit eigenem Log `iteration-<n>.log`, ohne Wiederholen bei Fehlschlag, ohne Abbruch beim ersten Fehler; ein wackelnder Test zeigt sich als fehlgeschlagen). Die Läufe sind über alle Jobs fortlaufend nummeriert (`TAGWERK_UI_REPEAT_OFFSET`). Auch eine Auswahl mit `--repeat 1` wiederholt nie: Das PR-Gate wiederholt einmal, ein Diagnoselauf zeigt die Wahrheit. Der Job `UI report` (Linux) fügt die Logs aller UI-Jobs zusammen und führt `scripts/stress-report.py` aus (derselbe Bericht wie bei `scripts/stress-audits.sh`: Läufe, Fehlschläge und Abbrüche je Test, Audit-Timeouts, gruppierte Fehlermeldungen, im Sammelmodus die Befunde nach Zahl der Wiederholungen). Fehlen Logs eines Jobs (Zeitlimit, Abbruch), stehen seine Wiederholungen als `MISSING` im Bericht und zählen als fehlgeschlagen. Der Bericht liegt als Job-Zusammenfassung und als Artefakt `ui-report`.
 - **Zeitbudget:** Ein Job eines manuellen Laufs hat 6600 s (`TAGWERK_RUN_BUDGET_SECONDS`). Der Plan schätzt eine Wiederholung als Summe der Gewichte aus `app/TagwerkUITests/ui-test-durations.txt` (eine einzelne Methode als Klassengewicht geteilt durch die Zahl ihrer Tests) mal 1,3 für einen belasteten Runner, dazu 900 s für Build und Simulator-Start, und lehnt eine Serie ab, die nicht passt (mit der größten passenden Zahl in der Meldung). Reicht das Budget zur Laufzeit trotzdem nicht (kalter Build), startet die Schleife keine Wiederholung, die nicht mehr passt, und der Job scheitert laut mit `INCOMPLETE REPETITION SERIES: k of m repetitions … ran`, statt abgeschnitten zu werden. Größere Serien teilt man auf mehrere Läufe auf.
 - **Ergebnis:** Das Skript wartet (mit `--full` standardmäßig bis zu 300 Minuten, sonst 150 Minuten, einstellbar über `--timeout`), gibt je Job Ergebnis und Dauer, den Bericht der Serie, die fehlgeschlagenen Tests aus den Job-Logs (`FAILED TESTS …`), die wiederholten Tests eines vollen Laufs (`RETRIED UI TESTS`) und die Namen der Artefakte aus und nennt `gh run download <ID> -D <Ordner>` für Logs und Ergebnisbündel (`test-failure-ui-shard-<n>`, 7 Tage). Zusammenfassungen von Jobs bietet GitHub nicht über die API an, deshalb liest das Skript den Bericht aus dem Artefakt und die Tests aus den Job-Logs. Exit-Codes: 0 alle Jobs grün, 1 ein Job fehlgeschlagen, 2 falsche Aufrufargumente, 3 abgelehnt vor dem Dispatch, 4 Zeitlimit des Wartens (der Lauf läuft weiter, `--attach`), 5 Lauf nicht gefunden, 6 abgebrochen.

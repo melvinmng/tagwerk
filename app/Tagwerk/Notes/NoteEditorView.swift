@@ -33,6 +33,7 @@ struct NoteEditorView: View {
     @State var isChoosingFile = false
     @State var previewURL: URL?
     @State var failureText: String?
+    @State var isMovingNote = false
     @State var isAddingToShopping = false
     @State var translation: RecipeTranslationModel?
     @State private var flushID = UUID()
@@ -42,7 +43,7 @@ struct NoteEditorView: View {
     @State var lockIntroIDs: [UUID] = []
     /// What the insert features put on top of the page (scanner, share sheet, rename prompt).
     @State var inserts = NoteInsertState()
-    /// The checkbox line of a Bible Study note that is about to become a task.
+    /// The checkbox line that is about to become a task.
     @State var checkboxTask: CheckboxTaskDraft?
     /// The attachment imports that are still waiting (photos, clipboard, scan); they end when the page goes away or locks.
     @State var imports = NoteImportTasks()
@@ -77,7 +78,9 @@ struct NoteEditorView: View {
         // A hidden note asks once when it appears; a failed or cancelled check leaves the lock screen standing (the system
         // sheet may move the scene to inactive, so the scene phase is not part of the task id).
         .task(id: isConcealed) {
-            guard isConcealed, scenePhase == .active else { return }
+            guard isConcealed else { return }
+            isMovingNote = false
+            guard scenePhase == .active else { return }
             _ = await lock.unlock(reason: NoteLock.reason)
         }
         .noteLockIntro(ids: $lockIntroIDs, store: store)
@@ -163,9 +166,16 @@ struct NoteEditorView: View {
             .noteInsertPresentations(inserts, attachments: store.attachments,
                                      actions: NoteInsertActions(onScanFinished: addScan, onDrawingFinished: finishDrawing, onRename: renameAttachment,
                                                                 onTableFinished: finishTable, onEditTableAsText: { beginEditing(atLine: $0) }))
-            .checkboxTask($checkboxTask, model: environment.taskList, onCreated: markCheckboxAsTask)
+            .checkboxTask($checkboxTask, model: environment.taskList, isCurrent: isCurrentCheckboxTask, onCreated: markCheckboxAsTask)
             .alert(failureText ?? "", isPresented: failureBinding) { Button("OK", role: .cancel) {} }
             .alert(notice ?? "", isPresented: noticeBinding) { Button("OK", role: .cancel) {} }
+            .sheet(isPresented: $isMovingNote) {
+                NoteFolderPickerSheet(store: store, title: "Bewegen nach", currentFolderID: note?.folderID,
+                                      destinationLock: environment.noteLock) { target in
+                    guard isMovingNote, isLoaded, !wasDeleted else { return }
+                    store.moveOpenNote(noteID, to: target, lock: environment.noteLock, beforeMoving: saveText)
+                }
+            }
             .sheet(isPresented: $isAddingToShopping) {
                 RecipeSheet(model: environment.shopping, onFinished: { notice = $0 }, start: .note(noteID))
             }
@@ -227,9 +237,8 @@ struct NoteEditorView: View {
                         resetPresentations()
                     }
                 }
-                // The camera and Quick Look cover this page; SwiftUI may report that as the page going away. The note is
-                // neither an empty one to remove nor an attachment list to trim while one of them is open.
-                guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting else { return }
+                // A cover or picker can make the editor disappear briefly. Keep the note and its pending imports intact.
+                guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting, !isMovingNote else { return }
                 // The page is really going away: an import that still waits would write attachment files for a note that
                 // `deleteIfEmpty` removes now.
                 imports.cancelAll()
@@ -248,6 +257,7 @@ struct NoteEditorView: View {
         isChoosingPhotos = false
         isChoosingFile = false
         photoItems = []
+        isMovingNote = false
         isAddingToShopping = false
         translation = nil
         checkboxTask = nil

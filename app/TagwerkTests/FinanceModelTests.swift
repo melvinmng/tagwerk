@@ -184,12 +184,17 @@ struct FinanceModelTests {
     }
 
     @Test func balanceComparisonUsesOnlyTheSelectedDay() throws {
+        settings.financeLockEnabled = false
         let account = try #require(store.addAccount(name: "Alltag", kind: .checking))
         let earlier = today.adding(days: -2, calendar: calendar)
         store.setBalance(accountID: account.id, day: today, cents: 124000)
-        #expect(model.balanceCents(for: account.id, on: earlier) == nil)
+        let before = try #require(model.balanceEntryLines(on: earlier).first)
+        #expect(before.carried == nil)
         store.setBalance(accountID: account.id, day: earlier, cents: 95000)
-        #expect(model.balanceCents(for: account.id, on: earlier) == 95000)
+        let after = try #require(model.balanceEntryLines(on: earlier).first)
+        #expect(after.carried?.day == earlier)
+        #expect(after.carried?.cents == 95000)
+        #expect(after.latest?.cents == 124000)
         #expect(model.accountLines.first?.balanceCents == 124000)
     }
 
@@ -251,7 +256,7 @@ struct FinanceModelTests {
         #expect(model.accountLines.first?.name == "Bausparer neu")
     }
 
-    // MARK: Recording and deleting balances
+    // MARK: Recording, correcting and deleting balances
 
     @Test func recordBalances_writesTypedAmounts_andKeepsEmptyFields() throws {
         let ids = addDemoAccounts()
@@ -265,18 +270,143 @@ struct FinanceModelTests {
         #expect(store.latestBalance(of: ids["Tagesgeld"]!)?.amountCents == 850_000)
     }
 
+    @Test func balanceEntryPreview_usesTheLatestBalanceThroughTheSelectedDay_andMatchesSavedBalances() throws {
+        settings.financeLockEnabled = false
+        let wednesday = today
+        let monday = wednesday.adding(days: -2, calendar: calendar)
+        let friday = wednesday.adding(days: 2, calendar: calendar)
+        clock.now = friday.startDate(in: calendar)
+        let checking = try #require(store.addAccount(name: "Checking", kind: .checking))
+        let laterOnly = try #require(store.addAccount(name: "Savings", kind: .savings))
+        let empty = try #require(store.addAccount(name: "Cash", kind: .cash))
+        let onWednesday = try #require(store.addAccount(name: "Credit", kind: .liability))
+        let archived = try #require(store.addAccount(name: "Archived", kind: .checking))
+        store.setBalance(accountID: checking.id, day: monday, cents: 10_000)
+        store.setBalance(accountID: checking.id, day: friday, cents: 15_000)
+        store.setBalance(accountID: laterOnly.id, day: friday, cents: 5_000)
+        let exact = try #require(store.setBalance(accountID: onWednesday.id, day: wednesday, cents: 0))
+        store.setBalance(accountID: archived.id, day: monday, cents: 1_000)
+        store.archive(archived.id)
+
+        #expect(model.balanceEntryLines(on: friday).first?.carried?.cents == 15_000)
+        let lines = model.balanceEntryLines(on: wednesday)
+        #expect(lines.map(\.id) == [checking.id, laterOnly.id, empty.id, onWednesday.id])
+        let checkingLine = try #require(lines.first)
+        #expect(checkingLine.carried?.cents == 10_000)
+        #expect(checkingLine.carried?.day == monday)
+        #expect(checkingLine.latest?.cents == 15_000)
+        #expect(checkingLine.latest?.day == friday)
+        #expect(lines.first { $0.id == laterOnly.id }?.carried == nil)
+        #expect(lines.first { $0.id == empty.id }?.carried == nil)
+        #expect(lines.first { $0.id == onWednesday.id }?.carried == FinanceModel.BalanceEntryValue(exact))
+        #expect(model.balanceEntryLines(on: monday).first?.carried?.day == monday)
+
+        #expect(model.recordBalances(day: wednesday, texts: [checking.id: " \n "]))
+        for line in lines {
+            let saved = store.balances(of: line.id).filter { $0.dayKey == NoteDayKey.string(wednesday) }
+            let expected = line.carried.map { [$0.cents] } ?? []
+            #expect(saved.map(\.amountCents) == expected)
+        }
+        #expect(store.balances(of: onWednesday.id).map(\.id) == [exact.id])
+        #expect(store.latestBalance(of: checking.id)?.amountCents == 15_000)
+        #expect(store.balances(of: archived.id).count == 1)
+    }
+
+    @Test func balanceEntryPreview_staysBehindTheFinanceLock() async throws {
+        let account = try #require(store.addAccount(name: "Checking", kind: .checking))
+        store.setBalance(accountID: account.id, day: today, cents: 10_000)
+        settings.financeLockEnabled = true
+
+        #expect(model.balanceEntryLines(on: today).isEmpty)
+        #expect(await lock.unlock())
+        #expect(model.balanceEntryLines(on: today).first?.carried?.cents == 10_000)
+        lock.lockNow()
+        #expect(model.balanceEntryLines(on: today).isEmpty)
+    }
+
     @Test func recordBalances_rejectsAnUnreadableAmount_andWritesNothing() {
         let ids = addDemoAccounts()
         let before = model.netWorthCents
-        #expect(!model.recordBalances(day: today, texts: [ids["Girokonto"]!: "2198,40", ids["Depot"]!: "12,345"]))
-        #expect(model.netWorthCents == before)
-        #expect(store.balances(of: ids["Girokonto"]!).count == 1)
+        for invalid in ["12,345", "12 € 34 €", "12 34"] {
+            #expect(!model.recordBalances(day: today, texts: [ids["Girokonto"]!: "2198,40", ids["Depot"]!: invalid]))
+            #expect(model.netWorthCents == before)
+            #expect(store.balances(of: ids["Girokonto"]!).count == 1)
+        }
     }
 
     @Test func recordBalances_rejectsADayAfterToday() {
         let ids = addDemoAccounts()
         #expect(!model.recordBalances(day: today.adding(days: 1, calendar: calendar), texts: [ids["Girokonto"]!: "1"]))
         #expect(store.balances(of: ids["Girokonto"]!).count == 1)
+    }
+
+    @Test func correctBalance_changesOnlyTheSelectedRecord_andAcceptsNegativeAndZero() async throws {
+        try #require(await lock.unlock())
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let otherAccount = try #require(store.addAccount(name: "Tagesgeld", kind: .savings))
+        let earlier = today.adding(days: -1, calendar: calendar)
+        let sameDay = try #require(store.setBalance(accountID: account.id, day: earlier, cents: 100))
+        let later = try #require(store.setBalance(accountID: account.id, day: today, cents: 200))
+        let otherDay = earlier.adding(days: -1, calendar: calendar)
+        let otherBalance = try #require(store.setBalance(accountID: otherAccount.id, day: otherDay, cents: 300))
+        // A restored history can contain two records on the same day.
+        let target = FinanceBalanceRecord(accountID: account.id, dayKey: NoteDayKey.string(earlier),
+                                          amountCents: 400, createdAt: sameDay.createdAt.addingTimeInterval(1))
+        container.mainContext.insert(target)
+        try container.mainContext.save()
+        let targetID = target.id
+        let dayKey = target.dayKey
+        let createdAt = target.createdAt
+        let locale = Locale(identifier: "de_DE")
+
+        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey, text: "−12,34", locale: locale))
+        #expect(store.balance(targetID, accountID: account.id, dayKey: dayKey)?.amountCents == -1234)
+        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey, text: "0", locale: locale))
+
+        let corrected = try #require(store.balance(targetID, accountID: account.id, dayKey: dayKey))
+        #expect(corrected.amountCents == 0)
+        #expect(corrected.createdAt == createdAt)
+        #expect(store.balances(of: account.id).map(\.amountCents) == [200, 0, 100])
+        #expect(store.latestBalance(of: account.id)?.id == later.id)
+        #expect(store.balances(of: otherAccount.id).map(\.id) == [otherBalance.id])
+        #expect(store.latestBalance(of: otherAccount.id)?.amountCents == 300)
+    }
+
+    @Test func correctBalance_rejectsMissingOrReplacedRecords() throws {
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let removed = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        let removedID = removed.id
+        let dayKey = removed.dayKey
+        store.deleteBalance(removedID)
+        let revision = store.revision
+
+        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey, text: "1"))
+        #expect(store.balances(of: account.id).isEmpty)
+        #expect(store.revision == revision)
+
+        let replacement = try #require(store.setBalance(accountID: account.id, day: today, cents: 200))
+        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey, text: "1"))
+        #expect(store.balances(of: account.id).map(\.id) == [replacement.id])
+        #expect(store.latestBalance(of: account.id)?.amountCents == 200)
+    }
+
+    @Test func correctBalance_rejectsEmptyOrInvalidInput_andRespectsTheLock() async throws {
+        try #require(await lock.unlock())
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let target = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        let locale = Locale(identifier: "de_DE")
+        let revision = store.revision
+
+        for text in ["", " ", "12,345", "-"] {
+            #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey, text: text, locale: locale))
+        }
+        lock.lockNow()
+        #expect(lock.isConcealed)
+        #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey, text: "2", locale: locale))
+
+        #expect(store.balances(of: account.id).map(\.amountCents) == [100])
+        #expect(store.revision == revision)
     }
 
     @Test func deleteBalance_canBeRestored() throws {

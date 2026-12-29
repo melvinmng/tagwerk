@@ -24,6 +24,14 @@ public enum LeftoverPreview {
         return neededMinutes <= free ? .fits(freeMinutes: free) : .tight(freeMinutes: free, neededMinutes: neededMinutes)
     }
 
+    /// Tasks whose new planned day would come after their due day, regardless of the due time.
+    public static func taskIDsAfterDueDay(_ tasks: [TaskItem], on day: PlanDay) -> Set<TaskID> {
+        Set(tasks.compactMap { task in
+            guard let due = task.due, PlanDay(due) < day else { return nil }
+            return task.id
+        })
+    }
+
     /// How long before the end of work the row of the capacity card appears without an overbooked day.
     public static let lateAfternoonLeadMinutes = 120
 

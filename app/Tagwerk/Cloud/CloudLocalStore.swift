@@ -5,16 +5,35 @@ import SwiftData
 /// Incoming changes are applied in one save, leaving unrelated models and their identities alone.
 @MainActor
 final class CloudLocalStore {
+    private struct TableAdapter {
+        let modelName: String
+        let read: () throws -> CloudRows
+        let apply: (_ previous: CloudRows, _ incoming: CloudRows) throws -> Void
+    }
+
     private let context: ModelContext
     private let settings: AppSettings
     private let attachments: NoteAttachmentStore
     private let preferences = CloudPreferences()
     private let canProtect: () -> Bool
     private let encoder = JSONEncoder()
-    private var tables: [String: (CloudRows) throws -> Void] = [:]
+    private var adapters: [String: TableAdapter] = [:]
+    private var cachedTableRows: [String: CloudRows] = [:]
+    private var cachedPreferenceRows: CloudRows = [:]
+    private var cachedFileRows: CloudRows = [:]
     private var rows: CloudRows = [:]
     private var fileRecords: [String: NoteAttachmentRecord] = [:]
     private var fileVersions: [URL: (date: Date, size: Int, digest: Data)] = [:]
+
+    /// When change tracking is enabled (via `CloudSync.observe`), only dirty tables are re-fetched on `read()`.
+    private var tracksChanges = false
+    private var dirtyAll = true
+    private var dirtyPreferences = true
+    private var dirtyFiles = true
+    private var dirtyTables: Set<String> = []
+
+    /// Diagnostic counters for tests verifying incremental reads.
+    private(set) var tableFetchCount = 0
 
     init(context: ModelContext, settings: AppSettings, attachments: NoteAttachmentStore, canProtect: @escaping () -> Bool) {
         self.context = context
@@ -22,9 +41,44 @@ final class CloudLocalStore {
         self.attachments = attachments
         self.canProtect = canProtect
         encoder.outputFormatting = .sortedKeys
+        registerTables()
     }
 
-    var modelNames: Set<String> { Set(tables.keys).union(["NoteAttachmentRecord", "AppSettings"]) }
+    var modelNames: Set<String> { Set(adapters.keys).union(["NoteAttachmentRecord", "AppSettings"]) }
+
+    var hasPendingLocalChanges: Bool {
+        !tracksChanges || dirtyAll || dirtyPreferences || dirtyFiles || !dirtyTables.isEmpty || context.hasChanges
+    }
+
+    func enableChangeTracking() {
+        tracksChanges = true
+    }
+
+    func markAllDirty() {
+        dirtyAll = true
+        dirtyPreferences = true
+        dirtyFiles = true
+        dirtyTables.removeAll()
+    }
+
+    /// Marks only the synced tables that match `entityNames`. Returns `true` when at least one synced entity was affected.
+    @discardableResult
+    func markDirty(entityNames: Set<String>) -> Bool {
+        var affected = false
+        for name in entityNames {
+            if name == "AppSettings" {
+                dirtyPreferences = true
+                affected = true
+            } else if name == "NoteAttachmentRecord" {
+                dirtyFiles = true
+                affected = true
+            } else if adapters[name] != nil {
+                dirtyTables.insert(name)
+                affected = true
+            }
+        }
+        return affected
+    }
 
     func defaults() throws -> CloudRows {
         let initial = AppSettings()
@@ -32,81 +86,143 @@ final class CloudLocalStore {
         return try preferences.read(initial)
     }
 
-    func read() throws -> CloudRows {
-        if context.hasChanges { try context.save() }
-        tables.removeAll()
-        rows = try preferences.read(settings)
-        if settings.noteLockEnabled && settings.noteLockPrivateFolders { rows["protection/privateFolders"] = Data([1]) }
-        try table(LocalTaskBackup.self) { $0.id.uuidString }
-        try table(LocalOccurrenceCompletionBackup.self) { "\($0.taskID)/\($0.revision)" }
-        try table(DayAssignmentBackup.self) { $0.taskKey }
-        try table(DayOverrideBackup.self) { $0.dayKey }
-        try table(ReminderEstimateBackup.self) { $0.reminderID }
-        try table(EventTaskLinkBackup.self) { $0.eventKey }
-        try table(RecurringEffortValueBackup.self) { "\($0.reminderID)/\($0.fromYear)-\($0.fromMonth)-\($0.fromDay)" }
-        try table(RecurringEffortOverrideBackup.self) { $0.key }
-        try table(RecurringOccurrenceDoneBackup.self) { $0.key }
-        try table(DayLunchBackup.self) { $0.dayKey }
-        try table(EventAvailabilityMarkBackup.self) { $0.key }
-        try table(EventMergeDecisionBackup.self) { $0.key }
-        try table(EventTravelOverrideBackup.self) { $0.key }
-        try table(ReminderOverrideBackup.self) { $0.key }
-        try table(EventDeadlineMarkBackup.self) { $0.eventKey }
-        try table(DeadlineEventLinkBackup.self) { $0.key }
-        try table(DeadlineSuggestionDismissalBackup.self) { $0.eventKey }
-        try table(ShoppingCategoryBackup.self) { $0.builtinKey.map { "builtin/" + $0 } ?? $0.id.uuidString }
-        try table(ShoppingAssignmentBackup.self) { $0.nameKey }
-        try table(NoteBackup.self) { $0.id.uuidString }
-        try table(NoteFolderBackup.self) { $0.roleRaw.map { "role/" + $0 } ?? $0.id.uuidString }
-        try table(BibleStudySessionBackup.self) { $0.id.uuidString }
-        try table(BibleReadingPlanBackup.self) { $0.id.uuidString }
-        try table(FriendBackup.self) { $0.id.uuidString }
-        try table(FriendContactBackup.self) { $0.id.uuidString }
-        try table(WaitingMarkBackup.self) { $0.taskKey }
-        try table(FinanceAccountBackup.self) { $0.id.uuidString }
-        try table(FinanceBalanceBackup.self) { $0.id.uuidString }
-        try table(FinanceRecurringBackup.self) { $0.id.uuidString }
-        try table(FinancePlannedItemBackup.self) { $0.id.uuidString }
-        try table(FinanceGoalBackup.self) { $0.id.uuidString }
-        try table(FinanceCalculationBackup.self) { $0.id.uuidString }
-        try table(HabitBackup.self) { $0.id.uuidString }
-        try table(HabitCheckBackup.self) { "\($0.habitID)/\($0.year)-\($0.month)-\($0.day)" }
-        try table(RoutineDayBackup.self) { $0.dayKey }
-        try table(EveningChecklistItemBackup.self) { $0.id.uuidString }
-        try table(FocusMarkBackup.self) { "\($0.taskKey)/\($0.year)-\($0.month)-\($0.day)" }
-        try table(FocusSessionBackup.self, include: { $0.outcomeRaw != nil }) { $0.id.uuidString }
-        try table(EffortSampleBackup.self) { $0.id.uuidString }
-        try table(WeekReflectionBackup.self) { $0.weekKey }
-        try table(TaskActivityBackup.self) { $0.id.uuidString }
-        try table(TaskLoadBackup.self) { $0.taskKey }
-        try readFiles()
-        return rows
+    var requiredPreferenceKeys: Set<String> {
+        preferences.requiredKeys
     }
 
-    private func table<Value: BackupEntity>(_ type: Value.Type, include: @escaping (Value) -> Bool = { _ in true },
-                                             key: @escaping (Value) -> String) throws {
+    func read(forceFullRefresh: Bool = false) throws -> CloudRows {
+        if context.hasChanges {
+            let pending = pendingEntityNames()
+            if pending.isEmpty {
+                markAllDirty()
+            } else {
+                markDirty(entityNames: pending)
+            }
+            try context.save()
+        }
+
+        let full = forceFullRefresh || !tracksChanges || dirtyAll || cachedTableRows.count < adapters.count
+        if full || dirtyPreferences {
+            var prefs = try preferences.read(settings)
+            if settings.noteLockEnabled && settings.noteLockPrivateFolders {
+                prefs["protection/privateFolders"] = Data([1])
+            }
+            cachedPreferenceRows = prefs
+            dirtyPreferences = false
+        }
+
+        let tablesToRead: [String] = full ? Array(adapters.keys) : Array(dirtyTables)
+        for name in tablesToRead {
+            guard let adapter = adapters[name] else { continue }
+            cachedTableRows[name] = try adapter.read()
+            tableFetchCount += 1
+        }
+        dirtyTables.removeAll()
+
+        if full || dirtyFiles {
+            cachedFileRows = try readFiles()
+            dirtyFiles = false
+        }
+        dirtyAll = false
+
+        var combined = cachedPreferenceRows
+        for tableRows in cachedTableRows.values {
+            combined.merge(tableRows) { _, value in value }
+        }
+        combined.merge(cachedFileRows) { _, value in value }
+        rows = combined
+        return combined
+    }
+
+    private func pendingEntityNames() -> Set<String> {
+        var names: Set<String> = []
+        for model in context.insertedModelsArray { names.insert(String(describing: type(of: model))) }
+        for model in context.changedModelsArray { names.insert(String(describing: type(of: model))) }
+        for model in context.deletedModelsArray { names.insert(String(describing: type(of: model))) }
+        return names
+    }
+
+    private func registerTables() {
+        register(LocalTaskBackup.self) { $0.id.uuidString }
+        register(LocalOccurrenceCompletionBackup.self) { "\($0.taskID)/\($0.revision)" }
+        register(DayAssignmentBackup.self) { $0.taskKey }
+        register(DayOverrideBackup.self) { $0.dayKey }
+        register(ReminderEstimateBackup.self) { $0.reminderID }
+        register(EventTaskLinkBackup.self) { $0.eventKey }
+        register(RecurringEffortValueBackup.self) { "\($0.reminderID)/\($0.fromYear)-\($0.fromMonth)-\($0.fromDay)" }
+        register(RecurringEffortOverrideBackup.self) { $0.key }
+        register(RecurringOccurrenceDoneBackup.self) { $0.key }
+        register(DayLunchBackup.self) { $0.dayKey }
+        register(EventAvailabilityMarkBackup.self) { $0.key }
+        register(EventMergeDecisionBackup.self) { $0.key }
+        register(EventTravelOverrideBackup.self) { $0.key }
+        register(ReminderOverrideBackup.self) { $0.key }
+        register(EventDeadlineMarkBackup.self) { $0.eventKey }
+        register(DeadlineEventLinkBackup.self) { $0.key }
+        register(DeadlineSuggestionDismissalBackup.self) { $0.eventKey }
+        register(ShoppingCategoryBackup.self) { $0.builtinKey.map { "builtin/" + $0 } ?? $0.id.uuidString }
+        register(ShoppingAssignmentBackup.self) { $0.nameKey }
+        register(NoteBackup.self) { $0.id.uuidString }
+        register(NoteFolderBackup.self) { $0.roleRaw.map { "role/" + $0 } ?? $0.id.uuidString }
+        register(BibleStudySessionBackup.self) { $0.id.uuidString }
+        register(BibleReadingPlanBackup.self) { $0.id.uuidString }
+        register(FriendBackup.self) { $0.id.uuidString }
+        register(FriendContactBackup.self) { $0.id.uuidString }
+        register(WaitingMarkBackup.self) { $0.taskKey }
+        register(FinanceAccountBackup.self) { $0.id.uuidString }
+        register(FinanceBalanceBackup.self) { $0.id.uuidString }
+        register(FinanceRecurringBackup.self) { $0.id.uuidString }
+        register(FinancePlannedItemBackup.self) { $0.id.uuidString }
+        register(FinanceGoalBackup.self) { $0.id.uuidString }
+        register(FinanceCalculationBackup.self) { $0.id.uuidString }
+        register(HabitBackup.self) { $0.id.uuidString }
+        register(HabitCheckBackup.self) { "\($0.habitID)/\($0.year)-\($0.month)-\($0.day)" }
+        register(RoutineDayBackup.self) { $0.dayKey }
+        register(EveningChecklistItemBackup.self) { $0.id.uuidString }
+        register(FocusMarkBackup.self) { "\($0.taskKey)/\($0.year)-\($0.month)-\($0.day)" }
+        register(FocusSessionBackup.self, include: { $0.outcomeRaw != nil }) { $0.id.uuidString }
+        register(EffortSampleBackup.self) { $0.id.uuidString }
+        register(WeekReflectionBackup.self) { $0.weekKey }
+        register(TaskActivityBackup.self) { $0.id.uuidString }
+        register(TaskLoadBackup.self) { $0.taskKey }
+    }
+
+    private func register<Value: BackupEntity>(_ type: Value.Type, include: @escaping (Value) -> Bool = { _ in true },
+                                               key: @escaping (Value) -> String) {
         let prefix = Value.modelName + "/"
-        var existing: [String: Value.Record] = [:]
-        var values: CloudRows = [:]
-        for record in try context.fetch(FetchDescriptor<Value.Record>()) {
-            let value = Value(record)
-            guard include(value) else { continue }
-            let name = prefix + key(value)
-            guard existing[name] == nil else { throw CloudFailure.invalidData }
-            existing[name] = record
-            values[name] = try encoder.encode(value)
-        }
-        rows.merge(values) { _, value in value }
-        tables[Value.modelName] = { [context, rows = values] incoming in
-            for (name, record) in existing where incoming[name] != rows[name] {
-                context.delete(record)
+        adapters[Value.modelName] = TableAdapter(
+            modelName: Value.modelName,
+            read: { [context, encoder] in
+                var seen: Set<String> = []
+                var values: CloudRows = [:]
+                for record in try context.fetch(FetchDescriptor<Value.Record>()) {
+                    let value = Value(record)
+                    guard include(value) else { continue }
+                    let name = prefix + key(value)
+                    guard seen.insert(name).inserted else { throw CloudFailure.invalidData }
+                    values[name] = try encoder.encode(value)
+                }
+                return values
+            },
+            apply: { [context] previous, incoming in
+                guard previous != incoming else { return }
+                var existing: [String: Value.Record] = [:]
+                for record in try context.fetch(FetchDescriptor<Value.Record>()) {
+                    let value = Value(record)
+                    guard include(value) else { continue }
+                    let name = prefix + key(value)
+                    existing[name] = record
+                }
+                for (name, record) in existing where incoming[name] != previous[name] {
+                    context.delete(record)
+                }
+                for (name, data) in incoming where data != previous[name] {
+                    let value = try JSONDecoder().decode(Value.self, from: data)
+                    guard include(value), prefix + key(value) == name else { throw CloudFailure.invalidData }
+                    context.insert(value.makeRecord())
+                }
             }
-            for (name, data) in incoming where data != rows[name] {
-                let value = try JSONDecoder().decode(Value.self, from: data)
-                guard include(value), prefix + key(value) == name else { throw CloudFailure.invalidData }
-                context.insert(value.makeRecord())
-            }
-        }
+        )
     }
 
     /// The app seeds system folders and built-in categories with new UUIDs. Adopt the existing
@@ -145,8 +261,9 @@ final class CloudLocalStore {
         return local
     }
 
-    private func readFiles() throws {
+    private func readFiles() throws -> CloudRows {
         fileRecords.removeAll()
+        var result: CloudRows = [:]
         for record in try context.fetch(FetchDescriptor<NoteAttachmentRecord>()) {
             let key = "NoteAttachmentRecord/" + record.id.uuidString
             guard fileRecords[key] == nil else { throw CloudFailure.invalidData }
@@ -161,8 +278,9 @@ final class CloudLocalStore {
                 hash = CloudSnapshot.digest(try Data(contentsOf: url, options: .mappedIfSafe))
                 fileVersions[url] = (date, record.byteCount, hash)
             }
-            rows[key] = try encoder.encode(NoteAttachmentBackup(record, data: hash))
+            result[key] = try encoder.encode(NoteAttachmentBackup(record, data: hash))
         }
+        return result
     }
 
     func file(for key: String) throws -> URL {
@@ -173,7 +291,7 @@ final class CloudLocalStore {
     func apply(_ merged: CloudRows, downloads: [String: URL]) throws {
         guard rows != merged else { return }
         let groups = Dictionary(grouping: merged.keys) { String($0.prefix { $0 != "/" }) }
-        guard Set(groups.keys).subtracting(["settings", "NoteAttachmentRecord", "protection"]).isSubset(of: tables.keys) else {
+        guard Set(groups.keys).subtracting(["settings", "NoteAttachmentRecord", "protection"]).isSubset(of: adapters.keys) else {
             throw CloudFailure.newerVersion
         }
         var undo: [URL: Data] = [:]
@@ -181,9 +299,10 @@ final class CloudLocalStore {
         var obsolete = Set<URL>()
         do {
             try preferences.apply(merged, to: settings)
-            for (name, apply) in tables {
+            for (name, adapter) in adapters {
                 let keys = groups[name] ?? []
-                try apply(Dictionary(uniqueKeysWithValues: keys.map { ($0, merged[$0]!) }))
+                let incoming = Dictionary(uniqueKeysWithValues: keys.map { ($0, merged[$0]!) })
+                try adapter.apply(cachedTableRows[name] ?? [:], incoming)
             }
             // Never disable local protection because of a change made on another device.
             let protectFolders = merged["protection/privateFolders"] != nil
@@ -226,5 +345,6 @@ final class CloudLocalStore {
         }
         attachments.removeFiles(at: Array(obsolete))
         attachments.cloudFilesDidChange()
+        markAllDirty()
     }
 }

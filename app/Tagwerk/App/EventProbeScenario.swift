@@ -12,6 +12,7 @@ enum EventProbeScenario {
         case "displaced": draft(planning, daysAhead: 1, hour: 14, minute: 0, minutes: 60)
         case "deadline": draft(planning, daysAhead: 3, hour: 10, minute: 30, minutes: 60)
         case "free": draft(planning, daysAhead: 1, hour: 15, minute: 30, minutes: 30)
+        case "travel": draft(planning, daysAhead: 1, hour: 15, minute: 30, minutes: 30, location: "Praxis Weber, Berlin")
         case "noAlternative":
             // Overlaps the demo block but exceeds every uninterrupted stretch of working time.
             draft(planning, daysAhead: 1, hour: 14, minute: 0, minutes: 540)
@@ -25,16 +26,10 @@ enum EventProbeScenario {
         }
     }
 
-    private static func draft(_ planning: PlanningModel, daysAhead: Int, hour: Int, minute: Int, minutes: Int,
+    private static func draft(_ planning: PlanningModel, daysAhead: Int, hour: Int, minute: Int, minutes: Int, location: String? = nil,
                               calendarAccess: (@MainActor () -> AccessState)? = nil,
                               write: (@MainActor (EventDraft) async throws -> CalendarEvent)? = nil) -> EventProbeLaunch {
         let day = planning.today.adding(days: daysAhead, calendar: planning.calendar)
-        return launch(planning, on: day, hour: hour, minute: minute, minutes: minutes, calendarAccess: calendarAccess, write: write)
-    }
-
-    private static func launch(_ planning: PlanningModel, on day: PlanDay, hour: Int, minute: Int, minutes: Int,
-                               calendarAccess: (@MainActor () -> AccessState)?,
-                               write: (@MainActor (EventDraft) async throws -> CalendarEvent)?) -> EventProbeLaunch {
         let calendar = planning.calendar
         let first = day.startDate(in: calendar)
         let start = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: first) ?? first
@@ -42,6 +37,7 @@ enum EventProbeScenario {
         draft.title = "Zahnarzt"
         draft.start = start
         draft.end = start.addingTimeInterval(TimeInterval(minutes * 60))
+        draft.location = location
         return EventProbeLaunch(draft: draft, calendarAccess: calendarAccess, write: write)
     }
 }

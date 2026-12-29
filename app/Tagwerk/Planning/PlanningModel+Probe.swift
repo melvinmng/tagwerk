@@ -81,8 +81,10 @@ extension PlanningModel {
             let byDay = Dictionary(part.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
             return beforePlans.map { byDay[$0.day] ?? $0 }
         }
-        var afterPlans = await plansAfter(travelOverride)
-        let estimate = probeTravelNote(for: event, override: travelOverride, in: afterPlans)
+        // Keep the user's choice for switching back to a timed draft, but never apply it to an all-day event.
+        let effectiveOverride = event.isAllDay ? nil : travelOverride
+        var afterPlans = await plansAfter(effectiveOverride)
+        let estimate = probeTravelNote(for: event, override: effectiveOverride, in: afterPlans)
         var travel = estimate.note
         if estimate.isEstimated {
             // An estimate made for lack of a network is no known way: count no travel time for the draft (TP-E7a).

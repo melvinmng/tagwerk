@@ -57,6 +57,28 @@ struct FinanceForecastSnapshot {
         forecast = CashflowForecast.forecast(input)
         freeUntilMonthEnd = CashflowForecast.freeUntilMonthEnd(input)
     }
+
+    var plannedDateWindow: FinancePlannedDateWindow? {
+        guard let lastMonth = forecast.months.last?.month else { return nil }
+        return FinancePlannedDateWindow(today: input.today, lastDay: lastMonth.lastDay)
+    }
+}
+
+struct FinancePlannedDateWindow {
+    enum Exclusion: Equatable {
+        case assumedBooked
+        case afterForecast(lastDay: FinanceDay)
+    }
+
+    let today: FinanceDay
+    let lastDay: FinanceDay
+
+    func exclusion(for day: FinanceDay, isIncluded: Bool) -> Exclusion? {
+        guard isIncluded else { return nil }
+        if day <= today { return .assumedBooked }
+        if day > lastDay { return .afterForecast(lastDay: lastDay) }
+        return nil
+    }
 }
 
 struct FinanceRecurringGroup: Identifiable {

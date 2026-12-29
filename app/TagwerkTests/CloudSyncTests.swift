@@ -322,4 +322,62 @@ struct CloudSyncTests {
         await source.sync.sync()
         #expect(source.sync.failure != nil && db.writes == 1)
     }
+
+    @Test func conflictPopulatesDescriptiveItemsAndRedactsLockedNoteAndFinanceAmounts() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+
+        let task = LocalTask(title: "Steuererklärung")
+        let lockedNote = NoteRecord(text: "Streng geheimer Inhalt")
+        lockedNote.isLocked = true
+        first.context.insert(task)
+        first.context.insert(lockedNote)
+        first.settings.noteLockEnabled = true
+        await first.sync.sync()
+        await second.sync.sync()
+        try #require(second.sync.failure == nil)
+
+        task.title = "Steuererklärung lokal"
+        lockedNote.text = "Anderer geheimer Text"
+        await first.sync.sync()
+
+        let secondTasks = try second.context.fetch(FetchDescriptor<LocalTask>())
+        let secondNotes = try second.context.fetch(FetchDescriptor<NoteRecord>())
+        try #require(secondTasks.first).title = "Steuererklärung zweites Gerät"
+        try #require(secondNotes.first).text = "Noch ein geheimer Text"
+        await second.sync.sync()
+
+        #expect(second.sync.failure == .conflict)
+        #expect(second.sync.conflicts.count == 2)
+        #expect(second.sync.conflicts.contains { $0.title.contains("Steuererklärung") })
+        let noteConflict = try #require(second.sync.conflicts.first { $0.key.hasPrefix("NoteRecord/") })
+        #expect(!noteConflict.title.contains("geheim"))
+
+        await second.sync.sync(choice: .local)
+        #expect(second.sync.failure == nil)
+        #expect(second.sync.conflicts.isEmpty)
+    }
+
+    @Test func observedStorePerformsIncrementalReadsOnlyForDirtyTables() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+
+        device.sync.observe(device.context)
+        device.context.insert(LocalTask(title: "Erste Aufgabe"))
+        await device.sync.sync()
+        let initialFetches = device.store.tableFetchCount
+        #expect(initialFetches > 10)
+
+        // Idle sync with no local or remote change skips all table fetches.
+        await device.sync.sync()
+        #expect(device.store.tableFetchCount == initialFetches)
+
+        // Modifying only LocalTask re-fetches only the LocalTask table.
+        device.context.insert(LocalTask(title: "Zweite Aufgabe"))
+        await device.sync.sync()
+        #expect(device.store.tableFetchCount == initialFetches + 1)
+    }
 }

@@ -26,6 +26,8 @@ final class InMemoryReminderStore: ReminderStore {
     var advanceDueOnCompletion: ((DueDate) -> DueDate)?
     /// How often `openReminders` was asked, i.e. how many full reloads a model started.
     private(set) var openReminderCalls = 0
+    /// Lets a test exercise another action while a model is waiting for its reload.
+    var beforeReadingOpenReminders: (@MainActor () async -> Void)?
     /// The periods `completedReminders` was asked for.
     private(set) var completedIntervals: [DateInterval] = []
 
@@ -44,6 +46,7 @@ final class InMemoryReminderStore: ReminderStore {
 
     func openReminders(in listIDs: Set<String>?) async -> [ReminderRecord] {
         openReminderCalls += 1
+        if let beforeReadingOpenReminders { await beforeReadingOpenReminders() }
         return records.values
             .filter { !$0.isCompleted && (listIDs?.contains($0.listID) ?? true) }
             .sorted { $0.id < $1.id }

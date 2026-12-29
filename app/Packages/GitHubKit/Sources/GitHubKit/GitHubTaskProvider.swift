@@ -348,13 +348,14 @@ public final class GitHubTaskProvider: TaskProvider {
 
     /// Posts a comment. A comment changes the issue's version, so the fresh item is returned when
     /// the issue was unchanged before posting; callers adopt its version to avoid a false conflict.
-    /// Returns `nil` when the issue had changed meanwhile (the comment is posted anyway).
+    /// Returns `nil` when the issue had changed meanwhile or could not be refreshed after posting.
     public func addComment(to id: TaskID, body: String, expectedVersion: String) async throws -> TaskItem? {
         do {
             guard let before = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
             let unchanged = GitHubMapping.taskItem(before).version == expectedVersion
             try await GitHubWriter(api: api).addComment(before, body: body)
-            guard let fresh = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
+            // The POST succeeded. A readback failure must not invite sending the same comment again.
+            guard let fresh = try? await api.issue(nodeID: id.rawValue) else { return nil }
             records[fresh.issueID] = fresh
             return unchanged ? GitHubMapping.taskItem(fresh) : nil
         } catch is CancellationError {

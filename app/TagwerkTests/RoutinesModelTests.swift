@@ -132,6 +132,21 @@ struct RoutinesModelTests {
         #expect(model.value(today).checkedItemIDs.isEmpty)
     }
 
+    @Test func longChecklist_checksLaterItemsAndCountsThemInTheEveningLine() throws {
+        let items = (0..<10).map { ChecklistItem(title: "Item \($0 + 1)", order: $0, offsetMinutes: nil) }
+        for item in items { try #require(routineStore.saveItem(item)) }
+        let model = makeModel()
+        let ninth = model.checklist()[8].id
+        let tenth = model.checklist()[9].id
+        model.toggleItem(ninth, on: today)
+        model.toggleItem(tenth, on: today)
+        model.toggleItem(ninth, on: today)
+
+        let reloaded = RoutineStore(context: ModelContext(container), now: { testNow() })
+        #expect(reloaded.day(today).checkedItemIDs == [tenth])
+        #expect(model.eveningLine == RoutinesModel.EveningLine(bedtimeMinutes: 1380, checked: 1, total: 10, isDone: false))
+    }
+
     @Test func toggleItem_callsHook() async {
         addChecklist()
         let model = makeModel()

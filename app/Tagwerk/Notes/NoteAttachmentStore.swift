@@ -33,7 +33,8 @@ final class NoteAttachmentStore {
         case strokes
     }
 
-    private let context: ModelContext
+    /// The note and its copied attachments must be committed through the same context.
+    let context: ModelContext
     private let directory: URL
     private let now: () -> Date
     private let fileManager = FileManager.default
@@ -161,35 +162,53 @@ final class NoteAttachmentStore {
         return (try? context.fetch(descriptor))?.first
     }
 
-    /// Copies attachments for another note: each one gets a new record (new ID, same name, type, role, page count, recognised
-    /// text and date) and a copy of its file with the same file protection as `write`, and so does each file that belongs to
-    /// it (the strokes of a drawing), tied to the new attachment. An attachment without a record or without a file is left
-    /// out. Returns old ID → new ID.
-    @discardableResult
-    func duplicate(ids: [UUID], to noteID: UUID) -> [UUID: UUID] {
+    /// Stage the files and their records for one save with the new note. A missing or foreign file, including the
+    /// strokes of a drawing, invalidates the whole copy. Only the new files and records are discarded on failure.
+    func duplicate(ids: [UUID], from sourceID: UUID, to noteID: UUID, commit: ([UUID: UUID]) -> Bool) -> Bool {
+        guard sourceID != noteID, let all = try? context.fetch(FetchDescriptor<NoteAttachmentRecord>()) else { return false }
+        let byID = Dictionary(grouping: all, by: \.id)
+        let companions = Dictionary(grouping: all.filter(\.isCompanion), by: \.companionOfID)
         var mapping: [UUID: UUID] = [:]
-        let all = records()
-        let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let companionsByParent = Dictionary(grouping: all.filter { $0.companionOfID != nil }, by: { $0.companionOfID! })
-        for id in ids where mapping[id] == nil {
-            guard let source = byID[id], let data = try? Data(contentsOf: fileURL(for: source)) else { continue }
+        var copies: [NoteAttachmentRecord] = []
+        func copyFile(_ source: NoteAttachmentRecord, parent: UUID? = nil) throws -> UUID {
+            guard source.noteID == sourceID, byID[source.id]?.count == 1 else { throw Failure.unreadable }
+            let data = try Data(contentsOf: fileURL(for: source))
+            guard data.count == source.byteCount else { throw Failure.unreadable }
             let copy = NoteAttachmentRecord(noteID: noteID, fileName: source.fileName, typeIdentifier: source.typeIdentifier,
                                             byteCount: data.count, createdAt: source.createdAt, roleRaw: source.roleRaw,
-                                            recognizedText: source.recognizedText, pageCount: source.pageCount)
-            guard (try? write(data, for: copy)) != nil else { continue }
-            context.insert(copy)
-            mapping[id] = copy.id
-            for companion in companionsByParent[id] ?? [] {
-                guard let companionData = try? Data(contentsOf: fileURL(for: companion)) else { continue }
-                let companionCopy = NoteAttachmentRecord(noteID: noteID, fileName: companion.fileName, typeIdentifier: companion.typeIdentifier,
-                                                         byteCount: companionData.count, createdAt: companion.createdAt, roleRaw: companion.roleRaw,
-                                                         companionOfID: copy.id, recognizedText: companion.recognizedText, pageCount: companion.pageCount)
-                guard (try? write(companionData, for: companionCopy)) != nil else { continue }
-                context.insert(companionCopy)
-            }
+                                            companionOfID: parent, recognizedText: source.recognizedText, pageCount: source.pageCount)
+            copies.append(copy)
+            try write(data, for: copy)
+            return copy.id
         }
-        if !mapping.isEmpty { save() }
-        return mapping
+
+        do {
+            for id in ids where mapping[id] == nil {
+                guard let source = byID[id]?.first, !source.isCompanion, source.roleRaw != Role.strokes.rawValue else {
+                    throw Failure.unreadable
+                }
+                let children = companions[id] ?? []
+                if source.roleRaw == Role.drawing.rawValue, !children.contains(where: { $0.roleRaw == Role.strokes.rawValue }) {
+                    throw Failure.unreadable
+                }
+                let newID = try copyFile(source)
+                mapping[id] = newID
+                for companion in children {
+                    _ = try copyFile(companion, parent: newID)
+                }
+            }
+        } catch {
+            removeFiles(at: copies.map { fileURL(for: $0) })
+            return false
+        }
+        for copy in copies { context.insert(copy) }
+        guard commit(mapping) else {
+            removeFiles(at: copies.map { fileURL(for: $0) })
+            for copy in copies { context.delete(copy) }
+            return false
+        }
+        revision += 1
+        return true
     }
 
     // MARK: Reading
@@ -403,13 +422,31 @@ final class NoteAttachmentStore {
     /// file is lost before the replacement of the records succeeded.
     func stageDelete(ids: some Collection<UUID>) -> [URL] {
         guard !ids.isEmpty else { return [] }
-        let wanted = Set(ids)
+        return stageDelete(ids: Set(ids), from: records())
+    }
+
+    /// Fetch once for the entire trash selection. Abort the deletion if the attachments cannot be read.
+    func stageDelete(noteIDs: Set<UUID>) throws -> [URL] {
+        let all = try context.fetch(FetchDescriptor<NoteAttachmentRecord>())
+        let selected = all.filter { $0.noteID.map(noteIDs.contains) == true }
+        return stageDelete(ids: Set(selected.map(\.id)), from: all)
+    }
+
+    private func stageDelete(ids wanted: Set<UUID>, from records: [NoteAttachmentRecord]) -> [URL] {
+        guard !wanted.isEmpty else { return [] }
         var urls: [URL] = []
-        for record in records() where wanted.contains(record.id) || record.companionOfID.map(wanted.contains) == true {
+        for record in records where wanted.contains(record.id) || record.companionOfID.map(wanted.contains) == true {
             urls.append(fileURL(for: record))
             context.delete(record)
         }
         return urls
+    }
+
+    /// Called only after the notes and their attachment records have been deleted in one save.
+    func finishTrashDeletion(at urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        removeFiles(at: urls)
+        revision += 1
     }
 
     /// Removes files from the store directory. A file that is already gone is not an error.

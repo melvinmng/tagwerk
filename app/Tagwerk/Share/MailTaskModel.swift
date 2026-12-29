@@ -173,6 +173,13 @@ final class MailTaskModel {
         request = Task { await fetch() }
     }
 
+    /// Local on-device summary without requesting or granting cloud consent.
+    func summarizeLocally() {
+        guard phase != .loading else { return }
+        phase = .loading
+        request = Task { await fetch() }
+    }
+
     /// The user agreed in the consent sheet.
     func consentGiven() {
         grantConsent()

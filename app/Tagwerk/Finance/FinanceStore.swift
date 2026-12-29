@@ -144,6 +144,14 @@ final class FinanceStore {
         return balanceRecords(of: accountID).sorted { ($0.dayKey, $0.createdAt) > ($1.dayKey, $1.createdAt) }
     }
 
+    func balance(_ id: UUID, accountID: UUID, dayKey: String) -> FinanceBalanceRecord? {
+        _ = revision
+        let descriptor = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate {
+            $0.id == id && $0.accountID == accountID && $0.dayKey == dayKey
+        })
+        return try? context.fetch(descriptor).first
+    }
+
     func latestBalance(of accountID: UUID) -> FinanceBalanceRecord? {
         balances(of: accountID).first
     }
@@ -162,11 +170,20 @@ final class FinanceStore {
     }
 
     /// Writes the balance of an account on a day; an existing balance of that day is replaced. `nil` when the account does not
-    /// exist or the day lies after today.
+    /// exist or the day lies after today. With a balance ID, only that existing record can be updated.
     @discardableResult
-    func setBalance(accountID: UUID, day: PlanDay, cents: Int) -> FinanceBalanceRecord? {
+    func setBalance(accountID: UUID, day: PlanDay, cents: Int, replacingID: UUID? = nil) -> FinanceBalanceRecord? {
         guard accountRecord(accountID) != nil, day <= today else { return nil }
-        let record = writeBalance(accountID: accountID, dayKey: NoteDayKey.string(day), cents: cents)
+        let dayKey = NoteDayKey.string(day)
+        if let replacingID {
+            guard let record = balance(replacingID, accountID: accountID, dayKey: dayKey) else { return nil }
+            if record.amountCents != cents {
+                record.amountCents = cents
+                save()
+            }
+            return record
+        }
+        let record = writeBalance(accountID: accountID, dayKey: dayKey, cents: cents)
         save()
         return record
     }
@@ -177,6 +194,27 @@ final class FinanceStore {
         save()
     }
 
+    /// Fetches the sources for both previews in one pass. The carried balance includes the selected day.
+    func balanceSources(on day: PlanDay) -> (latest: [UUID: FinanceBalanceRecord], carried: [UUID: FinanceBalanceRecord]) {
+        _ = revision
+        let dayKey = NoteDayKey.string(day)
+        let records = (try? context.fetch(FetchDescriptor<FinanceBalanceRecord>())) ?? []
+        var latest: [UUID: FinanceBalanceRecord] = [:]
+        var carried: [UUID: FinanceBalanceRecord] = [:]
+
+        func isNewer(_ record: FinanceBalanceRecord, than previous: FinanceBalanceRecord?) -> Bool {
+            guard let previous else { return true }
+            return (record.dayKey, record.createdAt) > (previous.dayKey, previous.createdAt)
+        }
+
+        for record in records {
+            let id = record.accountID
+            if isNewer(record, than: latest[id]) { latest[id] = record }
+            if record.dayKey <= dayKey, isNewer(record, than: carried[id]) { carried[id] = record }
+        }
+        return (latest, carried)
+    }
+
     /// Writes one balance for every account that is not archived (the sheet "Stände eintragen"). An empty value takes over the
     /// newest balance up to that day; an account that has none yet gets no balance. Nothing is written when the day lies after
     /// today.
@@ -184,12 +222,13 @@ final class FinanceStore {
     func recordBalances(day: PlanDay, values: [UUID: Int?]) -> [FinanceBalanceRecord] {
         guard day <= today else { return [] }
         let dayKey = NoteDayKey.string(day)
+        let activeAccounts = accounts()
+        let hasEmptyFields = activeAccounts.contains { (values[$0.id] ?? nil) == nil }
+        let carried = hasEmptyFields ? balanceSources(on: day).carried : [:]
         var written: [FinanceBalanceRecord] = []
-        for account in accounts() {
+        for account in activeAccounts {
             let typed = values[account.id] ?? nil
-            let cents = typed ?? balanceRecords(of: account.id).filter { $0.dayKey <= dayKey }
-                .max { ($0.dayKey, $0.createdAt) < ($1.dayKey, $1.createdAt) }?.amountCents
-            guard let cents else { continue }
+            guard let cents = typed ?? carried[account.id]?.amountCents else { continue }
             written.append(writeBalance(accountID: account.id, dayKey: dayKey, cents: cents))
         }
         if !written.isEmpty { save() }

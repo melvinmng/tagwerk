@@ -138,21 +138,18 @@ extension NotesListView {
     }
 
     /// The bottom bar of the selection mode.
-    @ViewBuilder var selectionActions: some View {
+    @ViewBuilder func selectionActions(_ visibleSelection: Set<UUID>) -> some View {
         if isTrash {
             Button("Wiederherstellen") {
-                for id in selection { store.restore(id) }
+                for id in visibleSelection { store.restore(id) }
                 selection = []
             }
-            .disabled(selection.isEmpty)
+            .disabled(visibleSelection.isEmpty)
             Spacer()
             Button("Löschen", role: .destructive) {
-                let ids = Array(selection)
-                let lock = environment.noteLock
-                let concealed = ids.compactMap { store.note(id: $0) }.contains { lock.isConcealed($0, in: store) }
-                lock.afterUnlock(whenConcealed: concealed) { deletingForGood = ids }
+                requestTrashDeletion(.selected(visibleSelection))
             }
-            .disabled(selection.isEmpty)
+            .disabled(visibleSelection.isEmpty)
         } else {
             let chosen = selection.compactMap { store.note(id: $0) }
             let lock = environment.noteLock
@@ -209,6 +206,36 @@ extension NotesListView {
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .disabled(lockable.isEmpty || !lock.canAuthenticate)
+        }
+    }
+}
+
+extension NoteTrashDeletion {
+    init?(notes: [NoteRecord], scope: Scope, isSearching: Bool) {
+        self.init(visible: notes.map { ($0.id, $0.deletedAt) }, scope: scope, isSearching: isSearching)
+    }
+
+    var title: String {
+        String(localized: "\(ids.count) Notizen endgültig löschen?")
+    }
+
+    func restricted(to notes: [NoteRecord]) -> Self? {
+        restricted(to: notes.map { ($0.id, $0.deletedAt) })
+    }
+
+    @MainActor
+    func requiresUnlock(in store: NoteStore, lock: NoteLock) -> Bool {
+        store.allNotes().contains { contains(id: $0.id, deletedAt: $0.deletedAt) && lock.isConcealed($0, in: store) }
+    }
+}
+
+extension View {
+    func noteTrashConfirmation(_ pending: Binding<NoteTrashDeletion?>, onConfirm: @escaping (NoteTrashDeletion) -> Void) -> some View {
+        let presented = Binding(get: { pending.wrappedValue != nil }, set: { if !$0 { pending.wrappedValue = nil } })
+        return confirmationDialog(pending.wrappedValue?.title ?? "", isPresented: presented, titleVisibility: .visible,
+                                  presenting: pending.wrappedValue) { deletion in
+            Button("Endgültig löschen", role: .destructive) { onConfirm(deletion) }
+            Button("Abbrechen", role: .cancel) {}
         }
     }
 }

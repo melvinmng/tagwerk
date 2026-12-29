@@ -15,11 +15,13 @@ final class AIEnvironment {
     let sharing = ChatSharing(defaults: .standard)
     let session: ChatGPTSessionStore
     let client: ChatGPTClient
+    let localModel: any AppleLanguageModelGenerating
     private let settings: AppSettings
     @ObservationIgnored private let now: @Sendable () -> Date
 
     private(set) var isSignedIn = false
     private(set) var accountEmail: String?
+    private(set) var appleModelAvailability: AppleModelAvailability = .unavailable
     /// Selectable models in server order, from the last successful fetch.
     private(set) var models: [AIModel] = []
     private(set) var modelsFetchedAt: Date?
@@ -27,19 +29,47 @@ final class AIEnvironment {
     var modelFallbackNotice = false
 
     init(session: ChatGPTSessionStore, client: ChatGPTClient, settings: AppSettings,
+         localModel: any AppleLanguageModelGenerating = SystemAppleLanguageModel(),
          now: @escaping @Sendable () -> Date = Date.init) {
         self.session = session
         self.client = client
+        self.localModel = localModel
         self.settings = settings
         self.now = now
+        self.appleModelAvailability = localModel.availability
         self.models = settings.aiModelsData.flatMap { try? JSONDecoder().decode([AIModel].self, from: $0) } ?? []
         self.modelsFetchedAt = settings.aiModelsFetchedAt
+    }
+
+    var appleModelFallbackEnabled: Bool {
+        get { settings.appleModelFallbackEnabled }
+        set { settings.appleModelFallbackEnabled = newValue }
+    }
+
+    var hasLocalFallback: Bool {
+        localModel.availability == .available && settings.appleModelFallbackEnabled
+    }
+
+    /// Creates a responder bound to a specific cloud consent gate. Without cloud consent, only the local Apple model
+    /// can ever run and `client` is physically unreachable even if a keychain session exists.
+    func makeHelperResponder(cloudConsent: @escaping @MainActor () -> Bool) -> FallbackResponder {
+        FallbackResponder(
+            primary: client,
+            local: localModel,
+            isFallbackEnabled: { [weak self] in
+                await MainActor.run { self?.settings.appleModelFallbackEnabled ?? false }
+            },
+            isCloudAuthorized: {
+                await MainActor.run { cloudConsent() }
+            }
+        )
     }
 
     /// Reads the sign-in state from the keychain; sends nothing.
     func refreshAccount() async {
         isSignedIn = await session.isSignedIn
         accountEmail = await session.accountEmail
+        appleModelAvailability = localModel.availability
     }
 
     /// The model list, from the cache while it is younger than a day unless `force` is set.
@@ -58,7 +88,7 @@ final class AIEnvironment {
         return fresh
     }
 
-    /// The slug to use for a call: the chosen model if it still exists, otherwise the first one ("Automatisch").
+    /// The slug to use for a ChatGPT cloud call: the chosen model if it still exists, otherwise the first one ("Automatisch").
     func selectedModel() async throws -> String {
         guard await session.isSignedIn else { throw ChatGPTError.notSignedIn }
         let list: [AIModel]
@@ -80,6 +110,32 @@ final class AIEnvironment {
         guard let model = chosen else { throw ChatGPTError.server(200, "no_models") }
         client.options.reasoningEffort = effectiveReasoning(for: model)
         return model.slug
+    }
+
+    /// Strictly separates local-only execution from cloud-authorized ChatGPT execution.
+    /// When `cloudConsent()` is false, this method NEVER checks the cloud session, NEVER fetches remote models
+    /// and NEVER returns a cloud slug — even if a keychain session exists.
+    func selectAuthorizedModel(cloudConsent: @escaping @MainActor () -> Bool, allowLocalFallback: Bool) async throws -> String {
+        if !cloudConsent() {
+            guard allowLocalFallback && hasLocalFallback else { throw CloudConsentDeniedError() }
+            return FallbackResponder.localModelSlug
+        }
+        guard await session.isSignedIn else {
+            guard allowLocalFallback && hasLocalFallback else { throw ChatGPTError.notSignedIn }
+            return FallbackResponder.localModelSlug
+        }
+        guard cloudConsent() else { throw CloudConsentDeniedError() }
+        let slug: String
+        do {
+            slug = try await selectedModel()
+        } catch {
+            if allowLocalFallback && hasLocalFallback && FallbackResponder.isRecoverableFallbackError(error) {
+                return FallbackResponder.localModelSlug
+            }
+            throw error
+        }
+        guard cloudConsent() else { throw CloudConsentDeniedError() }
+        return slug
     }
 
     /// The model the settings point to ("Automatisch": the first of the list), from the stored list.
@@ -145,17 +201,22 @@ final class AIEnvironment {
 extension AIEnvironment {
     /// Production wiring: keychain session and URLSession transport. With `-TagwerkDemoAI` in the
     /// simulator, a signed-in demo session with scripted answers instead.
-    static func make(settings: AppSettings) -> AIEnvironment {
+    static func make(settings: AppSettings, localModel: (any AppleLanguageModelGenerating)? = nil) -> AIEnvironment {
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
+        let resolvedLocal: any AppleLanguageModelGenerating = localModel
+            ?? (isTestHost ? UnavailableAppleLanguageModel() : SystemAppleLanguageModel())
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains(DemoAITransport.launchArgument) {
             let transport = DemoAITransport()
             let store = InMemoryChatGPTCredentialStore(tokens: DemoAITransport.tokens, clientID: "demo")
             let session = ChatGPTSessionStore(store: store, transport: transport)
-            return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport), settings: settings)
+            return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport),
+                                 settings: settings, localModel: resolvedLocal)
         }
         #endif
         let transport = URLSessionAITransport()
         let session = ChatGPTSessionStore(store: KeychainChatGPTCredentialStore(), transport: transport)
-        return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport), settings: settings)
+        return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport),
+                             settings: settings, localModel: resolvedLocal)
     }
 }

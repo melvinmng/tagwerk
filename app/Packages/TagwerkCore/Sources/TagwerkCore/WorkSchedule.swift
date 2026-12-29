@@ -17,6 +17,12 @@ public struct WorkHours: Sendable, Hashable, Codable {
 public struct WeekSchedule: Sendable, Hashable, Codable {
     public var hoursByWeekday: [Int: WorkHours]
 
+    public struct HoursCopy: Sendable, Equatable {
+        public let sourceWeekday: Int
+        public let hours: WorkHours
+        public let destinationWeekdays: [Int]
+    }
+
     public init(hoursByWeekday: [Int: WorkHours]) {
         self.hoursByWeekday = hoursByWeekday
     }
@@ -25,6 +31,26 @@ public struct WeekSchedule: Sendable, Hashable, Codable {
     public static let standard = WeekSchedule(hoursByWeekday: Dictionary(
         uniqueKeysWithValues: (2...6).map { ($0, WorkHours(startMinutes: 540, endMinutes: 1080)) }
     ))
+
+    /// The source and scope shown before replacing the hours of the other active weekdays.
+    public func hoursCopy(from sourceWeekday: Int) -> HoursCopy? {
+        let weekdays = 1...7
+        guard weekdays.contains(sourceWeekday), let hours = hoursByWeekday[sourceWeekday],
+              hours.startMinutes >= 0, hours.endMinutes < 24 * 60,
+              hours.startMinutes < hours.endMinutes else { return nil }
+        let destinations = weekdays.filter { $0 != sourceWeekday && hoursByWeekday[$0] != nil }
+        guard !destinations.isEmpty else { return nil }
+        return HoursCopy(sourceWeekday: sourceWeekday, hours: hours, destinationWeekdays: destinations)
+    }
+
+    /// Apply a confirmed copy only while its source hours and active weekdays still match.
+    public mutating func applyHoursCopy(_ copy: HoursCopy) -> Bool {
+        guard hoursCopy(from: copy.sourceWeekday) == copy else { return false }
+        for weekday in copy.destinationWeekdays {
+            hoursByWeekday[weekday] = copy.hours
+        }
+        return true
+    }
 }
 
 /// Deviation for a single date.

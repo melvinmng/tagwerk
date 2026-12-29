@@ -6,11 +6,11 @@ import TagwerkCore
 struct FocusCollectionView: View {
     @Environment(AppEnvironment.self) private var environment
     private var weeks: [FocusCollectionWeek] {
-        let sessions = environment.focusStore.finishedSessions().compactMap { record -> (endedAt: Date, piece: FocusRewardPiece, focusedSeconds: Int)? in
+        let sessions = environment.focusStore.finishedSessions().compactMap { record -> FocusCollection.Session? in
             guard let piece = record.piece else { return nil }
-            return (record.endedAt ?? record.start, piece, record.focusedSeconds)
+            return (record.start, record.endedAt ?? record.start, record.title, piece, record.focusedSeconds)
         }
-        return FocusCollection.weeks(sessions: sessions, calendar: .tagwerk)
+        return FocusCollection.weeks(sessionDetails: sessions, calendar: .tagwerk)
     }
 
     var body: some View {
@@ -61,26 +61,12 @@ struct FocusCollectionList: View {
                     if selectedWeek == week.start {
                         let bricks = week.days[selectedDay]
                         let name = FocusTimerText.weekdayNames(calendar: .tagwerk).long[selectedDay]
-                        VStack(alignment: .leading, spacing: 5) {
-                            WrappingTextLabel(text: FocusTimerText.dayAccessibility(weekday: name, bricks: bricks), style: .headline,
-                                              identifier: "focus.collection.summary")
-                                .accessibilityAddTraits(.isHeader)
-                            if bricks.count > 1 {
-                                ForEach(Array(bricks.enumerated()), id: \.offset) { _, brick in
-                                    HStack(spacing: 8) {
-                                        BrickShape(isEndedEarly: brick.piece.isEndedEarly)
-                                            .frame(width: 16, height: 16)
-                                            .accessibilityHidden(true)
-                                        WrappingTextLabel(text: IntakeFormat.spokenDuration(minutes: brick.focusedMinutes),
-                                                          style: .subheadline, compact: true)
-                                        if brick.piece.isEndedEarly {
-                                            WrappingTextLabel(text: String(localized: "Vorzeitig beendet"), style: .caption1,
-                                                              color: UIColor(Color.secondaryText))
-                                        }
-                                    }
-                                    .accessibilityElement(children: .combine)
-                                }
-                            }
+                        WrappingTextLabel(text: FocusTimerText.dayAccessibility(weekday: name, bricks: bricks), style: .headline,
+                                          identifier: "focus.collection.summary")
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(Array(bricks.enumerated()), id: \.offset) { index, brick in
+                            sessionRow(brick)
+                                .accessibilityIdentifier("focus.collection.session.\(index)")
                         }
                     }
                 } header: {
@@ -102,6 +88,22 @@ struct FocusCollectionList: View {
         .navigationTitle("Sammlung")
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
+    }
+
+    private func sessionRow(_ brick: FocusBrick) -> some View {
+        let title = FocusTimerText.sessionTitle(brick)
+        let detail = FocusTimerText.sessionDetail(brick, calendar: .tagwerk)
+        return HStack(alignment: .top, spacing: 8) {
+            BrickShape(isEndedEarly: brick.piece.isEndedEarly)
+                .frame(width: 16, height: 16)
+                .padding(.top, 3)
+            VStack(alignment: .leading, spacing: 5) {
+                WrappingTextLabel(text: title, bold: true)
+                WrappingTextLabel(text: detail, style: .subheadline, color: UIColor(Color.secondaryText))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(detail)")
     }
 
     private var firstSession: some View {

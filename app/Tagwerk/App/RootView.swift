@@ -9,7 +9,7 @@ struct RootView: View {
     @State private var editingTask: TaskItem?
     @State private var openEvent: CalendarEvent?
     @State private var recurringEdit: RecurringEdit?
-    @State private var shareOffer: Task<Void, Never>?
+    @State private var sheetCoordinator = RootSheetCoordinator()
     /// "Abschließen" of the session capsule asks "Bis wohin gelesen?" in a sheet.
     @State private var endingBibleSession: BibleSessionEndModel?
     /// The question "Kontakt festhalten?" that is open as a sheet.
@@ -68,7 +68,14 @@ struct RootView: View {
     var body: some View {
         tabsWithSheets
         .modifier(WakePresentation())
-        .task(id: activeFinanceBalanceRequest) { await openFinanceBalanceEntry(activeFinanceBalanceRequest) }
+        .onChange(of: activeFinanceBalanceRequest, initial: true) { _, request in
+            sheetCoordinator.enqueueFinanceBalance(request)
+            flushCoordinatedSheets(delay: .milliseconds(250))
+        }
+        .onChange(of: environment.friends.contactPrompt, initial: true) { _, prompt in
+            sheetCoordinator.enqueueFriendPrompt(prompt)
+            flushCoordinatedSheets(delay: .milliseconds(350))
+        }
         .onChange(of: environment.financeTasks.offersBalanceTask) { _, offers in
             if !offers { environment.financeTasks.discardBalanceEntry() }
         }
@@ -113,8 +120,10 @@ struct RootView: View {
             }
 
             // Value 3 keeps the existing tab values (0 Planen, 1 Aufgaben, 2 Einstellungen) stable.
-            Tab("Erfassen", systemImage: "plus.circle", value: 3) {
-                CaptureView(model: environment.capture)
+            if environment.modules.isEnabled(.capture) {
+                Tab("Erfassen", systemImage: "plus.circle", value: 3) {
+                    CaptureView(model: environment.capture)
+                }
             }
 
             Tab("Plugins", systemImage: "square.grid.2x2", value: 4) {
@@ -239,8 +248,16 @@ struct RootView: View {
         .onChange(of: environment.taskList.loadingSources) { _, _ in openNotificationTarget() }
         .onChange(of: environment.taskList.items) { _, _ in openNotificationTarget() }
         .onChange(of: environment.taskList.sourceStates.mapValues { String(describing: $0) }) { _, _ in openNotificationTarget() }
+        .onChange(of: environment.modules.isEnabled(.capture)) { _, enabled in
+            if !enabled && selectedTab == 3 { selectedTab = 0 }
+        }
         .onChange(of: environment.requestedTab) { _, tab in
             guard let tab else { return }
+            if tab == 3 && !environment.modules.isEnabled(.capture) {
+                environment.requestedTab = nil
+                environment.openDisabledModule(.capture)
+                return
+            }
             selectedTab = tab
             environment.requestedTab = nil
         }
@@ -278,7 +295,10 @@ struct RootView: View {
                 AdviceSheet(model: environment.advice).modifier(UITestAppearance())
             }
         }
-        .modifier(FriendContactPromptSheet(target: $promptTarget, offer: offerContactPrompt))
+        .modifier(FriendContactPromptSheet(target: $promptTarget, offer: { prompt in
+            sheetCoordinator.enqueueFriendPrompt(prompt)
+            flushCoordinatedSheets(delay: .milliseconds(350))
+        }))
         .sheet(item: $recurringEdit) { edit in
             RecurringEffortSheet(item: edit.item, day: edit.day, model: environment.planning)
         }
@@ -287,7 +307,8 @@ struct RootView: View {
         }
         .onChange(of: environment.shareInbox.refreshRequests) { _, _ in offerSharedItems() }
         .onChange(of: environment.settings.setupCompleted) { _, _ in offerSharedItems() }
-        .onChange(of: hasOpenSheet) { _, open in if !open { offerSharedItems() } }
+        .onChange(of: hasOpenSheet) { _, open in if !open { flushCoordinatedSheets(delay: .milliseconds(350)) } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { flushCoordinatedSheets(delay: .milliseconds(250)) } }
         // The chat and the focus timer are sheets over the tabs; an open shared item closes first and stays in the inbox.
         .onChange(of: environment.assistant.isPresented) { _, presented in if presented { environment.shareInbox.dismissCurrent() } }
         .onChange(of: environment.focus.isPresented) { _, presented in if presented { environment.shareInbox.dismissCurrent() } }
@@ -347,7 +368,8 @@ struct RootView: View {
 
     /// Opens the target of a `tagwerk://` link or shortcut once setup is done; links only navigate.
     private func openRouterTarget() {
-        guard let request = environment.router.takeRequest(setupCompleted: environment.settings.setupCompleted) else { return }
+        guard let request = environment.router.takeRequest(setupCompleted: environment.settings.setupCompleted,
+                                                           isModuleEnabled: { environment.modules.isEnabled($0) }) else { return }
         let hadOpenSheet = hasOpenSheet
         environment.shareInbox.dismissCurrent()
         promptTarget = nil
@@ -362,6 +384,10 @@ struct RootView: View {
         environment.focus.pendingStart = nil
         endingBibleSession = nil
         environment.goalPlanning.dismissed()
+        if let required = AppRouter.requiredModule(for: request.route), !environment.modules.isEnabled(required) {
+            environment.openDisabledModule(required)
+            return
+        }
         switch request.route {
         case .planToday: showDay(environment.planning.today)
         case .planUnplanned:
@@ -393,21 +419,10 @@ struct RootView: View {
         }
     }
 
-    /// Opens the next shared item once no other sheet is open. It waits for a closing sheet (like `presentRoutine`), and
-    /// nothing is offered before the setup is done (checked by the model).
+    /// Queues a share-inbox presentation through the shared root sheet coordinator.
     private func offerSharedItems() {
-        shareOffer?.cancel()
-        shareOffer = Task { @MainActor in
-            var delay = 350
-            for _ in 0..<40 {
-                try? await Task.sleep(for: .milliseconds(delay))
-                if Task.isCancelled { return }
-                // Sheets owned by a tab (new task, meal, recipe, camera) close without telling this view; look again shortly.
-                let isBlocked = environment.shareInbox.refresh(canPresent: !hasOpenSheet && !PresentedSheet.isShown)
-                if !isBlocked { return }
-                delay = 1500
-            }
-        }
+        sheetCoordinator.enqueueShareInbox()
+        flushCoordinatedSheets(delay: .milliseconds(350))
     }
 
     /// The morning start. Like the wrap-up, a sheet is a hierarchy of its own: the text size of the UI tests has to reach it.
@@ -417,54 +432,44 @@ struct RootView: View {
             .modifier(UITestAppearance())
     }
 
-    /// Tabs can dismiss their own sheets without notifying the root view. The view's task waits for the window to be clear
-    /// and is cancelled when the prompt changes or the view disappears.
-    @MainActor
-    private func offerContactPrompt(_ prompt: FriendContactPrompt) async {
-        var delay = Duration.milliseconds(350)
-        while !Task.isCancelled {
-            try? await Task.sleep(for: delay)
-            guard !Task.isCancelled, environment.friends.contactPrompt == prompt, promptTarget != prompt else { return }
-            if scenePhase == .active, !hasOtherOpenSheet, !PresentedSheet.isShown {
-                promptTarget = prompt
-                return
-            }
-            delay = .seconds(1)
-        }
-    }
-
     /// SwiftUI drops a sheet that is presented in the same update in which another one is dismissed, so the routine
-    /// sheet waits for the closing animation (like `showTask`) when a sheet was open.
+    /// sheet goes through the coordinator when a sheet was open.
     private func presentRoutine(afterSheetClosed: Bool, _ present: @escaping @MainActor () -> Void) {
         guard afterSheetClosed else {
             present()
             return
         }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-            present()
-        }
+        sheetCoordinator.enqueueRoutine(present)
+        flushCoordinatedSheets(delay: .milliseconds(350))
+    }
+
+    private func flushCoordinatedSheets(delay: Duration) {
+        sheetCoordinator.scheduleFlush(
+            after: delay,
+            isReady: { scenePhase == .active && environment.settings.setupCompleted },
+            isBlocked: { hasOpenSheet || PresentedSheet.isShown },
+            isBlockedForFriendPrompt: { hasOtherOpenSheet || promptTarget != nil || PresentedSheet.isShown },
+            onFinanceBalance: { request in
+                let finance = environment.financeTasks
+                guard finance.queuedBalanceEntry == request, finance.beginBalanceEntry(request) else { return false }
+                selectedTab = 4
+                environment.pluginPath = [.finance(.overview)]
+                return true
+            },
+            onFriendPrompt: { prompt in
+                guard environment.friends.contactPrompt == prompt, promptTarget != prompt else { return false }
+                promptTarget = prompt
+                return true
+            },
+            onShareInbox: {
+                environment.shareInbox.refresh(canPresent: !hasOpenSheet && !PresentedSheet.isShown)
+            }
+        )
     }
 
     private var activeFinanceBalanceRequest: UUID? {
         guard scenePhase == .active, environment.settings.setupCompleted else { return nil }
         return environment.financeTasks.queuedBalanceEntry
-    }
-
-    /// Waits for sheets owned by the root and by individual tabs before changing the navigation path.
-    private func openFinanceBalanceEntry(_ request: UUID?) async {
-        guard let request else { return }
-        let finance = environment.financeTasks
-        while !Task.isCancelled, finance.queuedBalanceEntry == request {
-            if !hasOpenSheet && !PresentedSheet.isShown {
-                guard finance.beginBalanceEntry(request) else { return }
-                selectedTab = 4
-                environment.pluginPath = [.finance(.overview)]
-                return
-            }
-            do { try await Task.sleep(for: .milliseconds(250)) }
-            catch { return }
-        }
     }
 
     /// The plan tab is selected and the app is in the foreground.

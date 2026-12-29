@@ -62,12 +62,12 @@ struct MorningSheet: View {
                     FolderSectionHeader(title: "Dankbar für", symbol: NotesFoldersView.symbol(for: .morningRoutine), role: .morningRoutine)
                 }
                 // One person to get in touch with, today only (the days before and after have no suggestion).
-                if day == model.today { FriendMorningSection() }
-                NoteField(model: note, session: noteSession)
-                if model.settings.bibleStudyOffer.isOffered(in: .routineStart) {
+                if day == model.today, environment.modules.isEnabled(.friends) { FriendMorningSection() }
+                if environment.modules.isEnabled(.notes) { NoteField(model: note, session: noteSession) }
+                if environment.modules.isEnabled(.bibleStudy), model.settings.bibleStudyOffer.isOffered(in: .routineStart) {
                     TimeWithGodSection(day: day, showsJournal: false, showsBibleStudy: true, onJournal: {}, onBibleStudy: { openBibleStudy() })
                 }
-                if Self.showsWeightRow(enabled: model.settings.morningWeightEnabled, day: day, today: model.today) { weightSection }
+                if environment.modules.isEnabled(.capture), Self.showsWeightRow(enabled: model.settings.morningWeightEnabled, day: day, today: model.today) { weightSection }
                 if day == model.today, environment.advice.showsMorningSection, let card = environment.advice.todayCard { adviceSection(card) }
             }
             .scrollDismissesKeyboard(.interactively)
