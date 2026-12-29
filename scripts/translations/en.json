@@ -752,6 +752,7 @@
     "one": "In %lld day",
     "other": "In %lld days"
   },
+  "In Apple Karten suchen": "Search in Apple Maps",
   "In Health gespeichert.": "Saved to Health.",
   "In Kalender": "Add to calendar",
   "In Kalender-App antworten": "Reply in Calendar app",
@@ -925,6 +926,7 @@
   "Ohne Schätzung eintragen": "Add without estimate",
   "Ohne Uhrzeit": "No time set",
   "Ort": "Location",
+  "Ort kopieren": "Copy location",
   "Ort → %@": "Location → %@",
   "Pause": "Pause",
   "Pause heute %@–%@": "Break today %1$@–%2$@",
