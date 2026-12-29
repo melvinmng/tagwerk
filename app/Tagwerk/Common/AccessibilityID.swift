@@ -554,8 +554,9 @@ enum AccessibilityID {
         static let accountFirstBalance = "financeAccount.firstBalance"
         static let accountSave = "financeAccount.save"
         static let accountCancel = "financeAccount.cancel"
-        /// The sheet "Stände eintragen": the date, one field per account (named by the account) and "Sichern".
+        /// Balance entry sheet with the selected date, preview total and a field per account.
         static let balancesDate = "financeBalances.date"
+        static let balancesTotal = "financeBalances.total"
         static func balancesField(_ name: String) -> String { "financeBalances.field.\(name)" }
         static let balancesSave = "financeBalances.save"
         static let balancesCancel = "financeBalances.cancel"

@@ -5483,5 +5483,10 @@
   "Künftige Zeitblöcke mitverschieben": "Move future time blocks to the new workday",
   "Künftige Zeitblöcke löschen": "Delete future time blocks",
   "Beim Sichern werden die künftigen Zeitblöcke dieser Aufgabe aus dem Kalender gelöscht. Neu hinzugefügte Blöcke bleiben erhalten.": "When you save, this task’s future time blocks will be deleted from the calendar. Blocks you just added will be kept.",
-  "Tageswechsel abbrechen": "Cancel workday change"
+  "Tageswechsel abbrechen": "Cancel workday change",
+  "Summe am %@": "Total on %@",
+  "Teilsumme am %@": "Subtotal on %@",
+  "Konten ohne Stand: %lld": "Accounts without a balance: %lld",
+  "Keine Kontostände für diesen Tag": "No balances for this date",
+  "Summe außerhalb des gültigen Bereichs": "Total out of range"
 }
