@@ -56732,6 +56732,16 @@
         }
       }
     },
+    "„Rückgängig“ stellt gelöschte Zeitblöcke nicht wieder her.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Undo” won’t restore deleted time blocks."
+          }
+        }
+      }
+    },
     "„Seit Start“ vergleicht das heutige Mittel mit dem ersten Mittel, das es gibt. Tagwerk gibt keine medizinische Beratung.": {
       "localizations": {
         "en": {
