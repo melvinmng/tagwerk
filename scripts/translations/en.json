@@ -5279,5 +5279,6 @@
   "%@ · nach Fälligkeit": "%@ · after due date",
   "Fälligkeit: %@": "Due: %@",
   "Geschätzte Dauer: %@": "Estimated duration: %@",
-  "Ohne Fälligkeit": "No due date"
+  "Ohne Fälligkeit": "No due date",
+  "Heute überfällig": "Overdue today"
 }

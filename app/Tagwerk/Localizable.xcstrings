@@ -25315,6 +25315,16 @@
         }
       }
     },
+    "Heute überfällig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overdue today"
+          }
+        }
+      }
+    },
     "Heute, %@": {
       "localizations": {
         "en": {
