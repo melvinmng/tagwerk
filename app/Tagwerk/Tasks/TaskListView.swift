@@ -510,7 +510,7 @@ struct TaskListView: View {
                 HStack(spacing: 12) {
                     Spacer(minLength: 0)
                     Menu {
-                        bulkMenu(selected)
+                        bulkMenu
                     } label: {
                         Label("Aktionen", systemImage: "ellipsis.circle").labelStyle(.iconOnly).font(.title2).minimumTapTarget()
                     }
@@ -542,8 +542,8 @@ struct TaskListView: View {
     }
 
     /// Mockup F1 for a selection: planned day, due date, done, delete.
-    @ViewBuilder private func bulkMenu(_ selected: Set<TaskID>) -> some View {
-        let dueCount = model.dueRescheduleIDs(in: selected).count
+    @ViewBuilder private var bulkMenu: some View {
+        let dueCount = model.dueRescheduleIDs(in: selection).count
         Section("Einplanen · nur in Tagwerk") {
             ControlGroup {
                 Button("Heute", systemImage: "sun.max") { runBulk { ids in await environment.planning.planToday(ids) } }
@@ -572,7 +572,7 @@ struct TaskListView: View {
         }
         Section {
             Button("Erledigt", systemImage: "checkmark.circle") { runBulk(.completeOrDelete) { ids in await model.complete(ids) } }
-            if selected.contains(where: { $0.source != .jira }) {
+            if selection.contains(where: { $0.source != .jira }) {
                 Button("Löschen …", systemImage: "trash", role: .destructive) { confirmsBulkDelete = true }
             }
         }
