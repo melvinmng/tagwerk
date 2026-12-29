@@ -52591,6 +52591,16 @@
         }
       }
     },
+    "Zählt für den Trend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used for the trend"
+          }
+        }
+      }
+    },
     "ab %@ bis %@ · ganzer Tag %@": {
       "extractionState": "stale",
       "localizations": {

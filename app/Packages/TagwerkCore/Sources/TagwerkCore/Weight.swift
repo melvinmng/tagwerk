@@ -98,15 +98,28 @@ public enum WeightRules {
     /// The weight of each day: the earliest measurement of the day in `calendar`. A later measurement of the same day is kept in
     /// the list of measurements but does not count here, so a second weighing in the evening does not move the day.
     public static func dayValues(_ measurements: [WeightMeasurement], calendar: Calendar) -> [PlanDay: DayWeight] {
+        daySelection(measurements, calendar: calendar).values
+    }
+
+    /// Only days with several measurements need a marker. At the same instant the first measurement in the input wins,
+    /// so the list can reverse its display order without changing which entry supplied the day value.
+    public static func daySelection(_ measurements: [WeightMeasurement], calendar: Calendar)
+        -> (values: [PlanDay: DayWeight], markedIDs: Set<UUID>) {
         var earliest: [PlanDay: WeightMeasurement] = [:]
+        var daysWithMultipleMeasurements = Set<PlanDay>()
         for measurement in measurements {
             let day = PlanDay(date: measurement.date, calendar: calendar)
-            if let current = earliest[day], current.date <= measurement.date { continue }
+            if let current = earliest[day] {
+                daysWithMultipleMeasurements.insert(day)
+                if current.date <= measurement.date { continue }
+            }
             earliest[day] = measurement
         }
-        return earliest.mapValues { measurement in
+        let values = earliest.mapValues { measurement in
             DayWeight(day: PlanDay(date: measurement.date, calendar: calendar), kilograms: measurement.kilograms,
                       bodyFatPercent: measurement.bodyFatPercent)
         }
+        let markedIDs = Set(daysWithMultipleMeasurements.compactMap { earliest[$0]?.id })
+        return (values, markedIDs)
     }
 }
