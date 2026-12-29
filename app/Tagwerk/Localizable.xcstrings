@@ -19216,6 +19216,16 @@
         }
       }
     },
+    "Entwurf verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard draft"
+          }
+        }
+      }
+    },
     "Entwurf · %@": {
       "localizations": {
         "en": {
@@ -20367,6 +20377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Experiment · %@"
+          }
+        }
+      }
+    },
+    "Experimententwurf verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard experiment draft?"
           }
         }
       }
@@ -47204,6 +47224,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep drawing"
+          }
+        }
+      }
+    },
+    "Weiterbearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep editing"
           }
         }
       }

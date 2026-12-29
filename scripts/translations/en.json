@@ -5285,5 +5285,8 @@
   "In Notiz suchen": "Find in Note",
   "Als Vorlage verwenden": "Use as template",
   "Keine passenden Issues": "No matching issues",
-  "Titel, Repository oder #Nummer": "Title, repository or #number"
+  "Titel, Repository oder #Nummer": "Title, repository or #number",
+  "Experimententwurf verwerfen?": "Discard experiment draft?",
+  "Entwurf verwerfen": "Discard draft",
+  "Weiterbearbeiten": "Keep editing"
 }
