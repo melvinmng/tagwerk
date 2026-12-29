@@ -159,7 +159,7 @@ extension ProjectProgressSources {
                 return ProjectFactsLoad(facts: facts, fetchedAt: now(), layout: layout)
             },
             time: { _, _ in timeInputs },
-            activity: { activity },
+            activity: { [activity] in activity },
             move: { reference, move, layout in
                 // Two fixed cases for the UI tests: the card "Widget-Größen prüfen" (t10) cannot be moved to "Blocked" without a
                 // connection; "App-Sperre im Fokus-Modus" (t6) has no right to close its issue, which the rules report before this runs.

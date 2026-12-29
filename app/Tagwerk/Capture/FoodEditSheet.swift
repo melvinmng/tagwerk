@@ -190,6 +190,11 @@ struct FoodEditSheet: View {
                 if UIImagePickerController.isSourceTypeAvailable(.camera), environment.ai.isSignedIn { showsCamera = true }
             }
             .onDisappear { stopReading() }
+            .alert("Lebensmittel konnte nicht gesichert werden.", isPresented: $showsSaveError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.")
+            }
             .alert("Werte vom Etikett übernehmen?", isPresented: $showsReplacementAlert) {
                 Button("Werte ersetzen", role: .destructive) { draft.confirmReplacement() }
                 Button("Eingaben behalten", role: .cancel) { draft.cancelScan() }

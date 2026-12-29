@@ -118,7 +118,7 @@ final class PlanUITests: UITestCase {
         openSettingsRow("Fahrzeit", fromTop: false)
         let travel = app.switches["Fahrzeit berücksichtigen"].firstMatch
         XCTAssertTrue(travel.waitForExistence(timeout: Self.timeout))
-        if travel.value as? String == "1" { travel.tap() }
+        if travel.value as? String == "1" { tapSettingsSwitch(travel) }
         eventually("Travel time should be disabled") { travel.value as? String == "0" }
 
         tab("Planen")

@@ -6,7 +6,8 @@ import XCTest
 @MainActor
 final class ProjectProgressPageUITests: ProjectProgressUITestCase {
     override var extraLaunchArguments: [String] {
-        name.contains("testCompletingAnOpenIssueFromProjectProgress") ? ["-TagwerkUITestGitHubTasks"] : []
+        if name.contains("testLongStatusLists") { return ["-TagwerkUITestManyStatusGroups"] }
+        return name.contains("testCompletingAnOpenIssueFromProjectProgress") ? ["-TagwerkUITestGitHubTasks"] : []
     }
 
     func testCompletingAnOpenIssueFromProjectProgress() {
@@ -88,8 +89,6 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
     }
 
     func testLongStatusListsExpandIndependentlyAndResetWhenPeriodChanges() {
-        app.terminate()
-        launchApp(extraArguments: ["-TagwerkUITestManyStatusGroups"])
         openOverview()
         openProject("Beispiel-Projekt")
         let transitions = app.buttons["project.status.showTransitions"]
@@ -105,7 +104,7 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
         let extraDuration = statusRow("duration.Phase 6")
         scrollTo(extraDuration, what: "A duration beyond the initial groups")
         XCTAssertTrue(extraDuration.exists)
-        for _ in 0..<12 { dragPage(towardsTop: true) }
+        dragUntilClearOfBars(app.buttons["3 Monate"].firstMatch, towardsTopWhileAbsent: true, what: "Period picker")
         selectSegment("3 Monate")
         scrollTo(transitions, what: "The transitions action after changing the period")
         XCTAssertTrue(transitions.exists)

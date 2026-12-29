@@ -232,6 +232,21 @@ struct TableEditorModelTests {
         #expect(model.focus == (row, 1))
     }
 
+    @Test func duplicateRowAfterColumnMoveKeepsTheNewOrderAndClearsUndo() {
+        let model = model()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.focus = (1, 0)
+        model.moveColumnRight(undo: undo)
+        #expect(undo.notice != nil)
+
+        model.duplicateRow()
+        #expect(undo.notice == nil)
+        undo.perform()
+        #expect(model.table.header == ["H2", "H1"])
+        #expect(model.table.rows == [["r1c2", "r1c1"], ["r1c2", "r1c1"], ["r2c2", "r2c1"]])
+        #expect(model.focus == (2, 1))
+    }
+
     @Test func duplicateRowDismissesPendingTableDeletionUndo() {
         let model = model()
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })

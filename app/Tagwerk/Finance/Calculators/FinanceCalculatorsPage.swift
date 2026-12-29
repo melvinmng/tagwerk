@@ -23,10 +23,13 @@ struct FinanceCalculatorsPage: View {
             Section {
                 HStack {
                     TextField("Gespeicherte Rechnungen suchen", text: $searchText)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .submitLabel(.search)
                         .accessibilityIdentifier("financeCalculator.search")
                     if !searchText.isEmpty {
                         Button { searchText = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
+                            Image(systemName: "xmark.circle.fill").minimumTapTarget()
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Suche leeren")

@@ -564,8 +564,7 @@ final class EventProbeLargeTextUITests: EventProbeUITestCase {
         last.tap()
         XCTAssertTrue(last.isSelected)
 
-        dragPage(towardsTop: true)
-        scrollTo(endDay)
+        dragUntilClearOfBars(endDay, towardsTopWhileAbsent: true, what: "End date after choosing a duration")
         let nextDay = try XCTUnwrap(endDay.value as? String)
         XCTAssertNotEqual(nextDay, sameDay)
         XCTAssertEqual(endTime.value as? String, "00:50")
