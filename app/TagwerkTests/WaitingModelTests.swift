@@ -625,6 +625,27 @@ struct WaitingModelTests {
         #expect(store.mark(for: id("Bericht")) == nil)
     }
 
+    @Test(arguments: [false, true])
+    func bulk_expandingBlockDeletionRequiresNewConsent(confirmAgain: Bool) async throws {
+        let (waiting, planning) = await system()
+        let undated = try task("Fahrrad")
+        let dueTomorrow = try task("Abgabe")
+        _ = try blocks.createBlock(for: undated, start: at(19, 9), minutes: 60)
+        _ = try blocks.createBlock(for: dueTomorrow, start: at(19, 11), minutes: 60)
+        let sheet = waiting.makeSheetModel(for: WaitingModel.SheetRequest(
+            tasks: [undated, dueTomorrow], skippedRecurring: 0, existing: nil))
+        sheet.deleteFutureBlocks = true
+        #expect(sheet.deletesBlocks && !sheet.rests(withDue: dueTomorrow.due))
+
+        sheet.choice = .days(3)
+        if confirmAgain { sheet.deleteFutureBlocks = true }
+        await waiting.save(sheet.draft, for: sheet.tasks, deleteFutureBlocks: sheet.deletesBlocks)
+        for item in sheet.tasks {
+            #expect(store.mark(for: item.id)?.followUp == day(3))
+            #expect(planning.futureBlockCount(for: item.id) == (confirmAgain ? 0 : 1))
+        }
+    }
+
     @Test func bulk_oneUndoRestoresAll() async throws {
         let (waiting, _) = await system()
         let sheet = waiting.makeSheetModel(for: WaitingModel.SheetRequest(
