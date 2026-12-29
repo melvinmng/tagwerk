@@ -5386,7 +5386,6 @@
     "other": "Move due date · %lld tasks"
   },
   "%lld im Entwurf": "%lld left in draft",
-  "Notiztitel suchen": "Search note titles",
   "Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.": "Only the text of this line will be used as the task title. You can edit it before saving.",
   "Entferne mögliche Zugangsdaten aus dem Aufgabentitel.": "Remove any possible credentials from the task title.",
   "→ Aufgabe": "→ Task",
@@ -5475,5 +5474,6 @@
   "Kein früherer Stand": "No earlier balance",
   "%@ gegenüber dem vorigen Stand": "%@ since the previous balance",
   "%@ mehr als zuvor": "Up by %@ since the previous balance",
-  "%@ weniger als zuvor": "Down by %@ since the previous balance"
+  "%@ weniger als zuvor": "Down by %@ since the previous balance",
+  "Titel oder Zutat suchen": "Search by title or ingredient"
 }
