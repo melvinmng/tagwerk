@@ -47304,6 +47304,16 @@
         }
       }
     },
+    "Verwerfen und Apple-Editor öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard and open Apple’s editor"
+          }
+        }
+      }
+    },
     "Verwerfen und Tag öffnen": {
       "localizations": {
         "en": {
@@ -55635,6 +55645,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Changes"
+          }
+        }
+      }
+    },
+    "Änderungen am Termin verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes to this event?"
           }
         }
       }

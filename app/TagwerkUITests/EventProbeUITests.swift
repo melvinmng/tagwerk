@@ -305,12 +305,27 @@ final class EventProbeUITests: EventProbeUITestCase {
         openProbeFromTheMenu()
         type("Zahnarzt", into: titleField)
         tapButton("Details")
-        type("Praxis Weber", into: app.textFields[AccessibilityID.EventEdit.location])
+        let location = app.textFields[AccessibilityID.EventEdit.location]
+        type("Praxis Weber", into: location)
+        let details = app.navigationBars["Details"]
+        details.swipeDown()
+        XCTAssertTrue(details.exists)
         tapButton("Abbrechen")
-        waitUntilGone(app.navigationBars["Details"])
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(location.value as? String, "Praxis Weber")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen und schließen")
+        waitUntilGone(details)
         waitForProbe()
         XCTAssertEqual(titleField.value as? String, "Zahnarzt")
         XCTAssertNotEqual(app.textFields[AccessibilityID.EventProbe.location].value as? String, "Praxis Weber")
+    }
+
+    func testUnchangedEventDetailsCloseWithoutConfirmation() {
+        openNewEventForm()
+        tapButton("Abbrechen")
+        waitUntilGone(app.navigationBars["Details"])
+        waitForProbe()
     }
 
     func testWriteFailureKeepsTheInput() {
