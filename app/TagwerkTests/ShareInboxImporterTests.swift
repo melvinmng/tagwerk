@@ -96,6 +96,29 @@ final class ShareInboxImporterTests {
         #expect(model.current?.title == "neu")
     }
 
+    @Test func savedShoppingDraftReopensWithOnlyCorrectedAndWaitingLines() throws {
+        let model = makeModel()
+        let lines = (1...ShoppingInputParser.maxItems).map { "Artikel \($0)" } + ["Brot", "Tee"]
+        let item = try inbox.write(ShareInboxItem(createdAt: .now, target: .shopping, title: "Einkauf",
+                                                  text: lines.joined(separator: "\n")))
+        model.refresh()
+        var draft = ShareShoppingDraft(text: try #require(model.current?.text))
+        func persist(_ lines: [String]) throws { try model.retainShoppingLines(lines, for: item.id) }
+        _ = draft.beginAdding(hasList: true)
+        _ = draft.completeAddition(failedIndices: [1], errorMessage: "Failed", using: persist)
+        draft.text = "1,5 l Milch"
+        let saved = draft.save(.forLater, using: persist)
+        #expect(saved)
+        model.dismissCurrent()
+        model.refresh()
+        #expect(model.current == nil)
+        model.appBecameActive()
+        model.refresh()
+        let reopened = try #require(model.current)
+        #expect(reopened.id == item.id && reopened.offeredCount == 1)
+        #expect(reopened.text == "1,5 l Milch\nBrot\nTee")
+    }
+
     @Test func nothingBeforeSetup() throws {
         setupCompleted = false
         let model = makeModel()
