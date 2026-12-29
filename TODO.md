@@ -221,6 +221,8 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#492](https://github.com/melvinmng/tagwerk/issues/492) TestFlight-Build für alle Testpersonen abschließen und die Verfügbarkeit in Tagwerk intern, Tagwerk Friends & Family und Tagwerk Beta prüfen. {status: Done; prio: P3 (Medium); aufwand: 1h}
 - [ ] [#493](https://github.com/melvinmng/tagwerk/issues/493) Rückmeldungen aus der Testrunde auswerten, letzte Änderungen umsetzen und den finalen Build erneut prüfen. {status: Ready; prio: P3 (Medium); aufwand: 4h}
 - [ ] [#494](https://github.com/melvinmng/tagwerk/issues/494) Nach Abschluss der letzten Änderungen die App-Store-Veröffentlichung unter Distribution in App Store Connect vorbereiten. {status: Ready; prio: P3 (Medium); aufwand: 2h}
+- [ ] [#489](https://github.com/melvinmng/tagwerk/issues/489) Kalender: Termine durch langes Drücken und Ziehen anlegen {status: Backlog}
+- [ ] [#490](https://github.com/melvinmng/tagwerk/issues/490) Wecker-Plugin mit Alarmy-Funktionsumfang, Abendabschluss und Plugin-Navigation {status: Backlog}
 
 ## Notizen
 
@@ -228,6 +230,10 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 ## GitHub-Project
 
 _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeugt. Nicht von Hand bearbeiten; Aufgaben oben unter den Personen pflegen._
+
+### Backlog (2)
+- [#489](https://github.com/melvinmng/tagwerk/issues/489) Kalender: Termine durch langes Drücken und Ziehen anlegen · @melvinmng
+- [#490](https://github.com/melvinmng/tagwerk/issues/490) Wecker-Plugin mit Alarmy-Funktionsumfang, Abendabschluss und Plugin-Navigation · @melvinmng
 
 ### Bereit (2)
 - [#493](https://github.com/melvinmng/tagwerk/issues/493) Rückmeldungen aus der Testrunde auswerten, letzte Änderungen umsetzen und den finalen Build erneut prüfen. · @melvinmng · Prio P3 (Medium) · 4h

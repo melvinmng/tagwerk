@@ -57,6 +57,10 @@ final class PlanStore {
         record(for: id)?.planDay
     }
 
+    func assignedTaskIDs() -> Set<TaskID> {
+        Set(allAssignments().compactMap { TaskID(key: $0.taskKey) })
+    }
+
     func assignments(in range: ClosedRange<PlanDay>) -> [TaskID: PlanDay] {
         var result: [TaskID: PlanDay] = [:]
         for record in allAssignments() where range.contains(record.planDay) {
@@ -148,6 +152,19 @@ final class SwiftDataEstimateStore: EstimateStore {
 
     func minutes(for reminderID: String) -> Int? {
         record(reminderID)?.minutes
+    }
+
+    func minutes(for reminderIDs: Set<String>) -> [String: Int] {
+        guard let first = reminderIDs.first else { return [:] }
+        if reminderIDs.count == 1 { return minutes(for: first).map { [first: $0] } ?? [:] }
+        let keys = Array(reminderIDs)
+        let selected = FetchDescriptor<ReminderEstimateRecord>(predicate: #Predicate { keys.contains($0.reminderID) })
+        let records = (try? context.fetch(selected)) ?? (try? context.fetch(FetchDescriptor<ReminderEstimateRecord>())) ?? []
+        var result: [String: Int] = [:]
+        for record in records where reminderIDs.contains(record.reminderID) && result[record.reminderID] == nil {
+            result[record.reminderID] = record.minutes
+        }
+        return result
     }
 
     func setMinutes(_ minutes: Int?, for reminderID: String) {

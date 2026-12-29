@@ -5,10 +5,26 @@ final class SearchUITests: UITestCase {
         name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
     }
 
-    func testLargeTextKeepsTheFirstHitVisibleBelowFilters() throws {
+    private func openLargeTextTaskResult(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         openSearch(typing: "Karteikarten\n")
-        let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
-        eventually("No result fits below the large filters") { hit.exists && hit.isHittable }
+        let hit = app.buttons[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        let filter = app.buttons["Alle"].firstMatch
+        // Return dismisses the keyboard while the list lays out the matching rows. XCTest can
+        // fail outright if asked for an activation point before the row has settled.
+        waitUntilGone(app.keyboards.firstMatch, file: file, line: line)
+        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "Missing task result", file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
+        eventually("No result fits below the large filters", file: file, line: line) {
+            guard hit.exists, filter.exists else { return false }
+            let frame = hit.frame
+            return !frame.isEmpty && frame.midY > filter.frame.maxY
+                && self.app.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) && hit.isHittable
+        }
+        return hit
+    }
+
+    func testLargeTextKeepsTheFirstHitVisibleBelowFilters() throws {
+        let hit = openLargeTextTaskResult()
         let query = app.textFields["Suchen"].firstMatch
         XCTAssertEqual(query.value as? String, "Karteikarten")
         XCTAssertGreaterThan(query.frame.width, app.frame.width / 2, "The cancel button squeezed out the query")
@@ -35,10 +51,7 @@ final class SearchUITests: UITestCase {
     }
 
     func testLargeTextCircleCompletesOnlyTheTaskAndUndoRestoresIt() throws {
-        openSearch(typing: "Karteikarten\n")
-        let row = app.buttons[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
-        eventually("The task did not appear") { row.exists && row.isHittable }
-        waitUntilScreenIsStable()
+        let row = openLargeTextTaskResult()
         let circle = app.buttons[AccessibilityID.Tasks.completion("Karteikarten")].firstMatch
         guard circle.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing completion control") }
         XCTAssertFalse(row.frame.intersects(circle.frame), "Opening and completing share an activation point")

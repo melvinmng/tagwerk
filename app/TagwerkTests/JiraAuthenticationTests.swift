@@ -66,19 +66,26 @@ struct JiraAuthenticationTests {
         }
     }
 
+    private static func signInCallback(for url: URL) throws -> URL {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        let state = try #require(items?.first { $0.name == "state" }?.value)
+        let ticket = String(repeating: "T", count: 43)
+        return try #require(URL(string: "tagwerk://jira/callback?state=\(state)&ticket=\(ticket)"))
+    }
+
+    private var resource: JiraJSON {
+        .object(["id": .string(DemoJira.site.id), "name": .string("Team"),
+                 "url": .string(DemoJira.site.url.absoluteString),
+                 "scopes": .array(DemoJira.scopes.map(JiraJSON.string))])
+    }
+
     @Test func individualSignInsOnTheSameSiteKeepIdentitySelectionAndCredentialsSeparate() async throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let settings = try AppSettings.current(in: container.mainContext)
         let tasks = TaskListModel(providers: [], now: testNow, calendar: testCalendar())
         let source = JiraConnection(settings: settings, store: store, transport: network, origin: origin, cacheDirectory: nil) { url in
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-            let state = try #require(items?.first { $0.name == "state" }?.value)
-            let ticket = String(repeating: "T", count: 43)
-            return try #require(URL(string: "tagwerk://jira/callback?state=\(state)&ticket=\(ticket)"))
+            try Self.signInCallback(for: url)
         }
-        let resource = JiraJSON.object(["id": .string(DemoJira.site.id), "name": .string("Team"),
-                                        "url": .string(DemoJira.site.url.absoluteString),
-                                        "scopes": .array(DemoJira.scopes.map(JiraJSON.string))])
         for id in ["test-user", "another-user", "test-user"] {
             try await network.respond("/exchange", rotated, method: "POST")
             try await network.respond("/accessible-resources", .array([resource]))
@@ -144,6 +151,21 @@ struct JiraAuthenticationTests {
         #expect(requests.isEmpty)
     }
 
+    // The bundled service builds this redirect with URLSearchParams, not URLComponents.
+    private var serviceRedirect: String {
+        let state = String(repeating: "A", count: 43)
+        return "https://auth.atlassian.com/authorize?audience=api.atlassian.com&client_id=test-client" +
+            "&scope=read%3Ajira-user+read%3Ajira-work+offline_access+write%3Ajira-work" +
+            "&redirect_uri=https%3A%2F%2Fbroker.example.invalid%2Fcallback&state=\(state)&response_type=code&prompt=consent"
+    }
+
+    private func prepareServiceCheck() async throws {
+        let location = try #require(URL(string: serviceRedirect))
+        try await network.respond("/authorize", status: 302, location: location)
+        try await network.respond("/exchange", method: "POST", status: 400)
+        try await network.respond("/refresh", method: "POST", status: 400)
+    }
+
     @Test func customServiceChecksTheRedirectScopesAndBothRoutesBeforeSelection() async throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let settings = try AppSettings.current(in: container.mainContext)
@@ -174,17 +196,10 @@ struct JiraAuthenticationTests {
             await #expect(throws: JiraFailure.configuration) { try await connection.checkService(origin) }
             #expect(!connection.isConfigured)
         }
-        // The bundled service builds this redirect with URLSearchParams, not URLComponents.
-        let encoded = "https://auth.atlassian.com/authorize?audience=api.atlassian.com&client_id=test-client" +
-            "&scope=read%3Ajira-user+read%3Ajira-work+offline_access+write%3Ajira-work" +
-            "&redirect_uri=https%3A%2F%2Fbroker.example.invalid%2Fcallback&state=\(state)&response_type=code&prompt=consent"
-        let good = try #require(URL(string: encoded))
-        let wrong = try #require(URL(string: encoded.replacingOccurrences(of: "+", with: "%2B")))
+        let wrong = try #require(URL(string: serviceRedirect.replacingOccurrences(of: "+", with: "%2B")))
         try await network.respond("/authorize", status: 302, location: wrong)
         await #expect(throws: JiraFailure.configuration) { try await connection.checkService(origin) }
-        try await network.respond("/authorize", status: 302, location: good)
-        try await network.respond("/exchange", method: "POST", status: 400)
-        try await network.respond("/refresh", method: "POST", status: 400)
+        try await prepareServiceCheck()
         let checked = try await connection.checkService("  HTTPS://BROKER.EXAMPLE.INVALID/  ")
         #expect(checked.grant.write && !checked.grant.boards && !checked.grant.boardConfiguration)
         #expect(!connection.isConfigured && store.saves == 0)
@@ -195,6 +210,52 @@ struct JiraAuthenticationTests {
         let requests = await network.recorded()
         #expect(requests.suffix(2).map(\.path) == ["/exchange", "/refresh"])
         #expect(!requests.contains { $0.isWrite })
+    }
+
+    @Test func sharedBuildRestoresManualSignInWithoutABundledService() async throws {
+        let service = "test.tagwerk.jira." + UUID().uuidString
+        let keychain = JiraKeychain(store: SecureStore(service: service))
+        defer { try? keychain.delete() }
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let settings = try AppSettings.current(in: container.mainContext)
+        let tasks = TaskListModel(providers: [], now: testNow, calendar: testCalendar())
+        let first = JiraConnection(settings: settings, store: keychain, transport: network, origin: "", cacheDirectory: nil) { url in
+            #expect(url.host() == "broker.example.invalid")
+            return try Self.signInCallback(for: url)
+        }
+        #expect(first.restore() == nil)
+        #expect(!first.isConfigured)
+        try await prepareServiceCheck()
+        let checked = try await first.checkService(origin)
+        let probeCount = await network.recorded().count
+        #expect(!first.isConfigured)
+        first.useService(checked)
+        #expect(first.hasCustomService)
+        #expect(try keychain.load() == nil)
+        let scopes = ["read:jira-user", "read:jira-work", "offline_access", "write:jira-work"]
+        let token = rotated.replacing("requested_scopes", with: .array(scopes.map(JiraJSON.string)))
+        try await network.respond("/exchange", token, method: "POST")
+        try await network.respond("/accessible-resources", .array([resource]))
+        await first.start(in: tasks)
+        let account = try #require(first.provider?.account)
+        #expect(account.namespace == DemoJira.account.namespace)
+        #expect(account.site.grant == checked.grant)
+        #expect(try keychain.load()?.token.issuer == checked.origin)
+
+        // A regular update retains the device keychain. No service is supplied by either build.
+        let reopened = JiraKeychain(store: SecureStore(service: service))
+        let next = JiraConnection(settings: settings, store: reopened, transport: network, origin: "", cacheDirectory: nil) { _ in
+            Issue.record("An update must not prompt for a new sign-in.")
+            throw JiraFailure.denied
+        }
+        let provider = try #require(next.restore())
+        #expect(next.serviceOrigin == checked.origin && next.hasCustomService)
+        let issues = try await provider.openTasks()
+        #expect(issues.map(\.jiraKey) == ["APP-42"])
+        #expect(provider.account == account)
+        let requests = await network.recorded().dropFirst(probeCount)
+        #expect(requests.filter { $0.path == "/exchange" }.count == 1)
+        #expect(!requests.contains { $0.path == "/refresh" || $0.isWrite })
     }
 
     @Test func keychainRestoresCustomIssuerAndRotatesOnlyOnceAcrossColdStarts() async throws {
@@ -234,9 +295,6 @@ struct JiraAuthenticationTests {
         let callback = try #require(URL(string: "tagwerk://jira/callback?state=\(attempt.state)&ticket=\(ticket)"))
         try await network.respond("/exchange", rotated, method: "POST")
         let token = try await oauth.exchange(attempt, callback: callback)
-        let resource = JiraJSON.object(["id": .string(DemoJira.site.id), "name": .string("Team"),
-                                        "url": .string(DemoJira.site.url.absoluteString),
-                                        "scopes": .array(DemoJira.scopes.map(JiraJSON.string))])
         try await network.respond("/accessible-resources", .array([
             resource.replacing("scopes", with: .array([.string("read:jira-work")])),
             resource.replacing("scopes", with: .array([.string("read:jira-user")])),
@@ -255,13 +313,10 @@ struct JiraAuthenticationTests {
 
     @Test func grantsAreBoundToOneCloudAndSurviveTheKeychainRoundTrip() async throws {
         let token = credentials(expires: .distantFuture).token
-        let first = JiraJSON.object(["id": .string(DemoJira.site.id), "name": .string("Team"),
-                                     "url": .string(DemoJira.site.url.absoluteString),
-                                     "scopes": .array(DemoJira.scopes.map(JiraJSON.string))])
         let other = JiraJSON.object(["id": .string("88888888-2222-3333-4444-555555555555"), "name": .string("Other"),
                                      "url": .string("https://other.example.invalid"),
                                      "scopes": .array([.string("read:jira-work"), .string("read:jira-user")])])
-        try await network.respond("/accessible-resources", .array([first, other]))
+        try await network.respond("/accessible-resources", .array([resource, other]))
         let sites = try await oauth.sites(using: token)
         #expect(sites.count == 2)
         #expect(sites.first?.canWrite == true)

@@ -52,12 +52,17 @@ struct GitHubWriter: Sendable {
     }
 
     /// Creates an issue assigned to `assignees` (may be empty) and returns its node ID.
-    func createIssue(repository: String, title: String, body: String?, assignees: [String]) async throws -> String {
-        struct NewIssue: Encodable, Sendable { let title: String; let body: String?; let assignees: [String] }
+    func createIssue(repository: String, title: String, body: String?, assignees: [String], labels: [String] = []) async throws -> String {
+        struct NewIssue: Encodable, Sendable {
+            let title: String
+            let body: String?
+            let assignees: [String]
+            let labels: [String]?
+        }
         struct Created: Decodable { let node_id: String }
         let checkedRepository = try GitHubAPI.checked(repository)
         let data = try await api.rest("POST", "repos/\(checkedRepository)/issues",
-                                      body: NewIssue(title: title, body: body, assignees: assignees))
+                                      body: NewIssue(title: title, body: body, assignees: assignees, labels: labels.isEmpty ? nil : labels))
         do {
             return try JSONDecoder().decode(Created.self, from: data).node_id
         } catch {

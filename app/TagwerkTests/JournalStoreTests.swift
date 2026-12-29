@@ -35,6 +35,33 @@ struct JournalStoreTests {
         #expect(store.journalDayKeys == ["2026-11-19"])
     }
 
+    @Test func dayLookupUsesOnlyLiveJournalContentWithoutFetchingFolders() throws {
+        let first = try #require(PlanDay(dayKey: "2026-11-18"))
+        let last = try #require(PlanDay(dayKey: "2026-11-21"))
+        let range = first...last
+        let archived = try #require(store.create(text: "Archived", kind: .journal, dayKey: first.dayKey))
+        archived.importSourceID = NoteStore.marker(adding: "page two", to: "one")
+        store.trash(archived.id)
+        store.openJournalEntry(dayKey: "2026-11-19", locale: german)
+        store.openJournalEntry(dayKey: "2026-11-20", locale: Locale(identifier: "en_US"))
+        _ = store.create(text: "Morning", kind: .morning, dayKey: "2026-11-20")
+        _ = store.create(text: "Live", kind: .journal, dayKey: last.dayKey)
+        _ = store.create(text: "Outside", kind: .journal, dayKey: "2026-11-22")
+        let free = try #require(store.create(text: "Imported"))
+        free.importSourceID = "three"
+        store.save()
+        let folders = store.foldersCache.fetchCount
+        let notes = store.notesCache.fetchCount
+        #expect(store.journalDays(in: range) == [last])
+        #expect(store.journalDayKeys == ["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22"])
+        #expect(store.importedSourceIDs == ["one", "page two", "three"])
+        #expect(store.foldersCache.fetchCount == folders)
+        #expect(store.notesCache.fetchCount == notes + 1)
+        store.restore(archived.id)
+        #expect(store.journalDays(in: range) == [first, last])
+        #expect(store.importedSourceIDs == ["one", "page two", "three"])
+    }
+
     @Test func untouchedEntry_isRemovedWhenTheEditorCloses_editedOneStays() {
         let untouched = store.openJournalEntry(dayKey: "2026-11-18", locale: german)
         let written = store.openJournalEntry(dayKey: "2026-11-19", locale: german)

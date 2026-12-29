@@ -108,7 +108,13 @@ struct TaskEditorView: View {
                         }
                         assigneeRow
                     }
-                    if model.isVisible(.labels) {
+                    if let gitHub, model.original.id.source == .github {
+                        GitHubLabelPicker(source: gitHub, repository: model.original.container.id,
+                                          selection: model.draft.labels ?? [], creating: false,
+                                          readOnly: isReadOnly || !model.isVisible(.labels),
+                                          toggle: { try await model.toggleLabel($0, selected: $1, session: $2) },
+                                          deleted: { try await model.reloadDeletedLabel($0) })
+                    } else if model.isVisible(.labels) {
                         Group {
                             if jira != nil { JiraLabelsRow(text: $labelText) }
                             else { TextField(form: "Labels (kommagetrennt)", text: $labelText).textInputAutocapitalization(.never) }

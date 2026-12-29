@@ -288,7 +288,7 @@ struct ChatView: View {
                     }
                     if let text = conversation?.streamingText, !text.isEmpty {
                         // The same blocks as the finished message, so the answer does not change its look when it ends.
-                        ChatMarkdownView(text: text).id("streaming")
+                        ChatMarkdownView(text: text, isStreaming: true).equatable().id("streaming")
                     } else if conversation?.state == .streaming {
                         ProgressView().frame(maxWidth: .infinity, alignment: .leading).id("streaming")
                     }
@@ -323,7 +323,10 @@ struct ChatView: View {
             }
             .onChange(of: assistant.composesRevision) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
             .onChange(of: conversation?.messages.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
-            .onChange(of: conversation?.streamingText) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
+            .onChange(of: conversation?.streamingText) { _, text in
+                // The new message already scrolls the completed answer into view.
+                if text?.isEmpty == false { proxy.scrollTo("end", anchor: .bottom) }
+            }
             .scrollDismissesKeyboard(.interactively)
         }
     }

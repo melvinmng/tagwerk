@@ -11,6 +11,8 @@ final class FakeAccessStore: ReminderStore {
     var calendarAnswer: AccessState = .fullAccess
     var calendarInfos: [ListInfo] = []
     var openRecords: [ReminderRecord] = []
+    var reminderGate: Gate?
+    private(set) var reminderReads = 0
     private(set) var reminderRequests = 0
     private(set) var calendarRequests = 0
 
@@ -28,7 +30,12 @@ final class FakeAccessStore: ReminderStore {
 
     func lists() -> [ListInfo] { [] }
     func calendars() -> [ListInfo] { calendarInfos }
-    func openReminders(in listIDs: Set<String>?) async -> [ReminderRecord] { openRecords }
+    func openReminders(in listIDs: Set<String>?) async -> [ReminderRecord] {
+        reminderReads += 1
+        let snapshot = openRecords
+        await reminderGate?.wait()
+        return snapshot
+    }
     func reminder(id: String) -> ReminderRecord? { nil }
     func save(_ record: ReminderRecord, recurrence: FieldChange<Recurrence?>) throws -> ReminderRecord { record }
     func delete(id: String) throws {}

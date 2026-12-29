@@ -51,6 +51,23 @@ struct RemindersTaskProviderTests {
         #expect(await selected.completedTasks(in: interval).map(\.item.title) == ["Abgabe"])
     }
 
+    @Test func estimatesAreLoadedOncePerListWithoutIndividualMisses() async throws {
+        let estimates = MemoryEstimateStore()
+        estimates.setMinutes(45, for: "a")
+        estimates.setMinutes(30, for: "c")
+        let sut = RemindersTaskProvider(store: store, estimates: estimates, selectedListIDs: { nil })
+        let items = try await sut.openTasks()
+        #expect(items.first { $0.id.rawValue == "a" }?.estimateMinutes == 45)
+        #expect(items.first { $0.id.rawValue == "b" }?.estimateMinutes == nil)
+        #expect(items.allSatisfy { $0.editableFields.contains(.estimate) })
+        let interval = DateInterval(start: Date(timeIntervalSince1970: 0), duration: 100_000)
+        store.records["c"]?.completedAt = interval.start.addingTimeInterval(100)
+        let completed = await sut.completedTasks(in: interval)
+        #expect(completed.first?.item.estimateMinutes == 30)
+        #expect(estimates.batches == [Set(["a", "b"]), Set(["c"])])
+        #expect(estimates.singleReads == 0)
+    }
+
     @Test func completedTasks_areEmptyWithoutFullAccess() async {
         store.records["c"]?.completedAt = Date(timeIntervalSince1970: 50_000)
         store.accessState = .denied
@@ -361,7 +378,16 @@ struct RemindersTaskProviderRecurrenceTests {
 @MainActor
 final class MemoryEstimateStore: EstimateStore {
     private var values: [String: Int] = [:]
-    func minutes(for reminderID: String) -> Int? { values[reminderID] }
+    private(set) var batches: [Set<String>] = []
+    private(set) var singleReads = 0
+    func minutes(for reminderID: String) -> Int? {
+        singleReads += 1
+        return values[reminderID]
+    }
+    func minutes(for reminderIDs: Set<String>) -> [String: Int] {
+        batches.append(reminderIDs)
+        return values.filter { reminderIDs.contains($0.key) }
+    }
     func setMinutes(_ minutes: Int?, for reminderID: String) { values[reminderID] = minutes }
 }
 

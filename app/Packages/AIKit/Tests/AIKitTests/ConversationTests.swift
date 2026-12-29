@@ -103,6 +103,64 @@ struct ConversationTests {
         #expect(responder.instructions == ["Kontext: Planen"])
     }
 
+    @Test func previewCoalescesBurstsAndStopCannotPublishATrailingPrefix() async {
+        let tick = Gate(), nextTick = Gate(), stopped = Gate(), timerEnded = Gate()
+        var previews: [String] = []
+        var waits: [Duration] = []
+        let answer = StreamingAnswer(sleep: { duration in
+            waits.append(duration)
+            if waits.count == 1 {
+                await tick.wait()
+            } else {
+                nextTick.open()
+                await stopped.wait()
+                timerEnded.open()
+            }
+        }, publish: { previews.append($0) })
+        answer.append("")
+        answer.append("## ")
+        for _ in 0..<400 { answer.append("ü") }
+        #expect(previews == ["## "])
+        tick.open()
+        await nextTick.wait()
+        let prefix = "## " + String(repeating: "ü", count: 400)
+        #expect(previews == ["## ", prefix])
+        answer.append("\n**End**")
+        answer.stop()
+        stopped.open()
+        await timerEnded.wait()
+        #expect(answer.text == prefix + "\n**End**")
+        #expect(previews.count == 2)
+        #expect(waits == [.milliseconds(60), .milliseconds(60)])
+    }
+
+    @Test func rapidMarkdownDeltasCommitTheCompleteAnswerAndNeverLeakIntoTheNextRound() async {
+        let parts = (0..<400).map { "- **Row \($0)** 👋🏽\n" } + ["\nEnd"]
+        responder.enqueue(.events(parts.map { .textDelta($0) } + [.completed(usage: nil)]))
+        responder.enqueue(.events([.textDelta("Next"), .completed(usage: nil)]))
+        let conversation = makeConversation()
+        await conversation.send("First")
+        #expect(conversation.streamingText.isEmpty)
+        #expect(conversation.history == [.user("First"), .assistant(parts.joined())])
+        await conversation.send("Second")
+        #expect(conversation.history == [.user("First"), .assistant(parts.joined()), .user("Second"), .assistant("Next")])
+        #expect(conversation.streamingText.isEmpty && conversation.state == .idle)
+    }
+
+    @Test func cancellationAfterVisibleTextDiscardsUnfinishedHistoryAndActions() async {
+        let pending = PendingResponse()
+        let conversation = Conversation(responder: pending, tools: handler, model: { "test" }, instructions: { "" })
+        let send = Task { await conversation.send("First") }
+        await pending.consumed.wait()
+        #expect(conversation.streamingText.hasPrefix("Visible"))
+        send.cancel()
+        pending.finish.open()
+        await send.value
+        #expect(conversation.state == .idle && conversation.streamingText.isEmpty)
+        #expect(conversation.history == [.user("First")])
+        #expect(conversation.pendingActions.isEmpty && handler.ran.isEmpty)
+    }
+
     @Test func readTool_runsWithoutConfirmation_andContinues() async {
         responder.enqueue(.events([call("c1", "list_tasks"), .completed(usage: nil)]))
         responder.enqueue(.events([.textDelta("Du hast 2 Aufgaben."), .completed(usage: nil)]))
@@ -376,6 +434,24 @@ struct ConversationTests {
         #expect(conversation.history.isEmpty)
         #expect(conversation.pendingActions.isEmpty)
         #expect(conversation.state == .idle)
+    }
+}
+
+/// Suspend on the next read after the conversation consumed the prefix and requested action.
+/// A cancelled stream can end with nil instead of throwing.
+private final class PendingResponse: ResponseStreaming {
+    let consumed = Gate()
+    let finish = Gate()
+    private let events = Mutex<[StreamEvent]>([.textDelta("Visible"), .textDelta(" draft"), call("1", "create_task")])
+
+    func respond(model: String, instructions: String, input: [InputItem], tools: [ToolDefinition],
+                 jsonSchema: (name: String, schema: Data)?) -> AsyncThrowingStream<StreamEvent, Error> {
+        AsyncThrowingStream(unfolding: { [self] in
+            if let next = events.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) { return next }
+            consumed.open()
+            await finish.wait()
+            return nil
+        })
     }
 }
 

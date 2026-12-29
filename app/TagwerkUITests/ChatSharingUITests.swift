@@ -2,7 +2,10 @@ import XCTest
 
 @MainActor
 final class ChatSharingUITests: AssistantCardUITestCase {
-    override var extraLaunchArguments: [String] { super.extraLaunchArguments + ["-TagwerkUITestNutrition"] }
+    // The sample breakfast supplies the protein total only from 07:40 onwards.
+    override var extraLaunchArguments: [String] {
+        super.extraLaunchArguments + Self.morningClockArguments + ["-TagwerkUITestNutrition"]
+    }
 
     func testLogDenies() { exercise(tabName: "Erfassen", choice: "Ablehnen", answer: "Ohne Daten.") }
     func testPlanAllowsOnce() { exercise(tabName: "Planen", choice: "Einmal erlauben", answer: "Tageswerte erhalten.") }

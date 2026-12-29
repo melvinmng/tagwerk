@@ -42,7 +42,7 @@ struct DayPlannerSettings: Codable, Equatable {
 extension AppSettings {
     /// All planner settings. Damaged or missing data reads as the standard settings.
     var dayPlannerSettings: DayPlannerSettings {
-        get { dayPlannerSettingsData.flatMap { try? JSONDecoder().decode(DayPlannerSettings.self, from: $0) } ?? DayPlannerSettings() }
+        get { decodedSettings.dayPlanner.decoded(dayPlannerSettingsData, default: DayPlannerSettings()) }
         set { dayPlannerSettingsData = newValue.encoded }
     }
 

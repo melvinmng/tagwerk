@@ -125,6 +125,47 @@ struct FinanceModelTests {
 
     // MARK: Accounts and net worth
 
+    @Test func overviewChangesWithAccessSettingsDayAndRestoredRecords() async throws {
+        model.completeIntro()
+        let account = try #require(store.addAccount(name: "Cash", kind: .checking))
+        let balance = try #require(store.setBalance(accountID: account.id, day: today, cents: 120_000))
+        let concealed = model.entrySubtitle
+        #expect(lock.isConcealed)
+        #expect(await lock.unlock())
+        #expect(model.entrySubtitle != concealed)
+        #expect(model.accountLines.first?.balanceCents == 120_000)
+        #expect(model.forecastSnapshot?.input.liquidStart.cents == 120_000)
+        settings.financeBufferCents = 45_000
+        settings.financeVariableSpendingCents = 33_000
+        settings.financeVariableMarginPercent = 25
+        try container.mainContext.save()
+        let input = try #require(model.forecastSnapshot?.input)
+        #expect(input.buffer.cents == 45_000)
+        #expect(input.variablePerMonth.cents == 33_000)
+        #expect(input.marginPercent == 25)
+        clock.now = today.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        #expect(model.forecastSnapshot?.input.today.key == NoteDayKey.string(today))
+        #expect(model.balancesAgeInDays == 1)
+        balance.amountCents = 85_000
+        try container.mainContext.save()
+        #expect(model.netWorthCents == 85_000)
+        #expect(model.forecastSnapshot?.input.liquidStart.cents == 85_000)
+        lock.appDidEnterBackground()
+        #expect(model.entrySubtitle == concealed)
+        store.noteExternalChange()
+        store.setBalance(accountID: account.id, day: today, cents: 88_000)
+        #expect(model.entrySubtitle == concealed)
+        #expect(await lock.unlock())
+        #expect(model.netWorthCents == 88_000)
+        #expect(model.forecastSnapshot?.input.liquidStart.cents == 88_000)
+        store.archive(account.id)
+        #expect(model.accountLines.isEmpty && model.forecastSnapshot == nil)
+        store.archive(account.id, false)
+        #expect(model.accountLines.first?.balanceCents == 88_000)
+        store.deleteAll()
+        #expect(model.accountLines.isEmpty && model.forecastSnapshot == nil)
+    }
+
     /// The four accounts of the demo data on the day of `testNow()`: Girokonto 2.340,18 €, Tagesgeld 8.500,00 €, Depot 14.210,00 €
     /// (11 days old) and Studienkredit −3.200,00 €.
     @discardableResult

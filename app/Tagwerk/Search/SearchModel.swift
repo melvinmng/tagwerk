@@ -5,13 +5,15 @@ import TagwerkCore
 
 /// Where the search reads from. Everything is a closure so the model needs no EventKit, network or phase 5 types.
 struct SearchSources {
-    /// Open tasks in app order; already loaded, so reading them is instant.
+    /// Loaded tasks. The matcher sorts only those that matched.
     var openTasks: @MainActor () -> [TaskItem]
     /// Events of a period; `nil` means no calendar access. The result is already prepared (time blocks dropped,
     /// duplicates merged). The real source fetches off the main thread.
     var events: @MainActor (DateInterval) async -> [CalendarEvent]?
     var calendarNames: @MainActor () -> [String: String]
     var completedTasks: @MainActor () async -> [CompletedTask]
+    var deadlineEventIDs: @MainActor ([CalendarEvent]) -> Set<String> = { _ in [] }
+    var plannedTaskIDs: @MainActor () -> Set<TaskID> = { [] }
     var notes: @MainActor () -> [NoteSearchItem] = { [] }
     var shopping: @MainActor () -> [ShoppingSearchItem] = { [] }
     /// The friends of this device, matched by name only; read for the filter "Alle" only. Never given to the assistant.
@@ -27,6 +29,41 @@ struct SearchSources {
     var checkOffShopping: (@MainActor (String) async -> Void)?
     /// GitHub issue search for one text; `nil` while GitHub is not connected.
     var searchOnline: (@MainActor (String) async throws -> [OnlineIssue])?
+    /// Capture the source revisions when starting a background match, then verify them before publishing.
+    var snapshotValidator: @MainActor () -> (@MainActor () -> Bool) = { { true } }
+    var forgetNotes: @MainActor () -> Void = {}
+    var calendarAccess: @MainActor () -> Bool = { true }
+    var selectedCalendars: @MainActor () -> Set<String>? = { nil }
+    var remindersAccess: @MainActor () -> Bool = { true }
+}
+
+/// Value types only. No database or authorization object leaves the main actor.
+private struct SearchEvaluation: Sendable {
+    let query: SearchQuery
+    let filter: SearchFilter
+    let includeCompleted: Bool
+    let input: SearchInput
+    let now: Date
+    let calendar: Calendar
+
+    var usesBackground: Bool {
+        let taskCount = input.openTasks.count + input.completed.count
+        let otherCount = input.notes.count + input.friends.count + input.shopping.count + input.githubTargets.count
+        if taskCount + otherCount + (input.events?.count ?? 0) >= 100 { return true }
+        // A few long documents or scans can still be expensive to normalize.
+        return input.notes.reduce(0) { $0 + $1.text.utf8.count + $1.scanText.utf8.count } >= 32_768
+    }
+
+    func run(index: inout SearchIndex) -> SearchResults {
+        SearchResults.make(query: query, filter: filter, includeCompleted: includeCompleted, input: input,
+                           now: now, calendar: calendar, index: &index)
+    }
+
+    @concurrent func match(using previous: SearchIndex) async -> (SearchResults, SearchIndex) {
+        var index = previous
+        let results = run(index: &index)
+        return (results, index)
+    }
 }
 
 /// State of the search sheet: text, filter, loading, paging. Lives as long as the sheet is open and keeps no
@@ -54,9 +91,11 @@ final class SearchModel {
     var includeCompleted = false { didSet { if includeCompleted != oldValue { includeCompletedChanged() } } }
 
     private(set) var results: SearchResults = .empty
+    private(set) var isMatching = false
     private(set) var query: SearchQuery?
     private(set) var eventState: EventState = .idle
     private(set) var onlineState: OnlineState = .idle
+    private var githubDisconnected = false
     /// Start of the searched period.
     private(set) var windowStart: Date
     private(set) var canExtendWindow = true
@@ -70,10 +109,16 @@ final class SearchModel {
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let sleep: @MainActor (Duration) async -> Void
 
+    // The result rows, their menus and VoiceOver actions share the same metadata as the search.
+    private var calendarNames: [String: String] = [:]
+    private(set) var deadlineEventIDs: Set<String> = []
+    private var assignmentSnapshot: Set<TaskID>?
+    var plannedTaskIDs: Set<TaskID> { assignmentSnapshot ?? [] }
     @ObservationIgnored private var loadedEvents: [CalendarEvent] = []
-    /// Periods fetched so far: the initial window, then one per extension. A refetch repeats each one,
+    @ObservationIgnored private var loadedSelection: Set<String>?
+    /// Periods requested so far: the initial window, then one per extension. A refetch repeats each one,
     /// because EventKit answers at most four years per request.
-    @ObservationIgnored private var fetchedIntervals: [DateInterval] = []
+    @ObservationIgnored private var requestedIntervals: [DateInterval] = []
     @ObservationIgnored private var completed: [CompletedTask] = []
     @ObservationIgnored private var completedLoaded = false
     @ObservationIgnored private var online: [OnlineIssue]?
@@ -82,10 +127,10 @@ final class SearchModel {
     @ObservationIgnored private var githubTargetsTask: Task<Void, Never>?
     @ObservationIgnored private var visibleCounts: [SearchSectionKind: Int] = [:]
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
+    @ObservationIgnored private var matchingTask: Task<Void, Never>?
+    @ObservationIgnored private var searchIndex = SearchIndex()
     @ObservationIgnored private var loadTask: Task<Void, Never>?
-    @ObservationIgnored private var refetchTask: Task<Void, Never>?
     @ObservationIgnored private var completedTask: Task<Void, Never>?
-    @ObservationIgnored private var refetchGeneration = 0
     @ObservationIgnored private var refetchRequested = false
     @ObservationIgnored private var onlineGeneration = 0
 
@@ -111,7 +156,7 @@ final class SearchModel {
             onlineGeneration += 1
             resetPaging()
         }
-        evaluate()
+        evaluate(typing: true)
         guard query != nil else {
             debounceTask?.cancel()
             return
@@ -146,89 +191,144 @@ final class SearchModel {
         startInitialLoad()
     }
 
+    /// Permissions may have changed in Settings while the sheet was in the background.
+    func refreshAccess() {
+        guard !isClosed, query != nil else { return }
+        evaluate()
+        if sources.calendarAccess() { retryCalendarAccess() }
+    }
+
+    /// An extension or multi-window refetch can span a change to the user's selection.
+    /// Filter the whole result before deriving names, deadline markers and searchable text.
+    private func replaceEvents(_ events: [CalendarEvent]) {
+        loadedSelection = sources.selectedCalendars()
+        if !sources.calendarAccess() {
+            loadedEvents = []
+        } else if let loadedSelection {
+            loadedEvents = events.filter { loadedSelection.contains($0.calendarID) }
+        } else {
+            loadedEvents = events
+        }
+        calendarNames = loadedEvents.isEmpty ? [:] : sources.calendarNames()
+        deadlineEventIDs = loadedEvents.isEmpty ? [] : sources.deadlineEventIDs(loadedEvents)
+    }
+
     private func startInitialLoad() {
         eventState = .loading
         let interval = SearchWindow.initial(now: now(), calendar: calendar)
         windowStart = interval.start
-        loadTask = Task { [weak self] in
-            guard let self else { return }
-            let result = await sources.events(interval)
-            guard !isClosed else { return }
-            if let result {
-                loadedEvents = result
-                fetchedIntervals = [interval]
-                eventState = .loaded
-                canExtendWindow = SearchWindow.canExtend(lastYearWasEmpty: false, start: windowStart, now: now(), calendar: calendar)
-            } else {
-                loadedEvents = []
-                eventState = .noAccess
-            }
-            evaluate()
-            if refetchRequested {
-                refetchRequested = false
-                await refetchEvents()
-            }
-        }
+        requestedIntervals = [interval]
+        startEventRead()
     }
 
     /// "Ältere Termine durchsuchen": one more year before the searched period; stays until the sheet closes.
     func extendWindow() async {
-        guard !isClosed, eventState == .loaded, canExtendWindow, !isExtendingWindow else { return }
+        guard !isClosed, eventState == .loaded, canExtendWindow, !isExtendingWindow,
+              requestedIntervals.last?.start == windowStart else { return }
         isExtendingWindow = true
         defer { isExtendingWindow = false }
-        let interval = SearchWindow.extended(before: windowStart, calendar: calendar)
-        guard let result = await sources.events(interval), !isClosed else { return }
-        let known = Set(loadedEvents.map(\.id))
-        loadedEvents += result.filter { !known.contains($0.id) }
-        fetchedIntervals.append(interval)
-        windowStart = interval.start
-        canExtendWindow = SearchWindow.canExtend(lastYearWasEmpty: result.isEmpty, start: windowStart, now: now(), calendar: calendar)
-        evaluate()
+        requestedIntervals.append(SearchWindow.extended(before: windowStart, calendar: calendar))
+        await startEventRead(extending: true).value
     }
 
     /// EventKit reported a change: fetch the searched period again.
     func eventStoreChanged() {
         guard !isClosed else { return }
         switch eventState {
-        case .loaded:
-            refetchTask?.cancel()
-            refetchTask = Task { await refetchEvents() }
+        case .loaded: startEventRead()
         case .loading: refetchRequested = true
         case .idle, .noAccess: break
         }
     }
 
+    /// One owner for initial loads, extensions and refreshes. A newer request always covers
+    /// the complete requested time span, including any extension still in flight.
+    @discardableResult
+    private func startEventRead(extending: Bool = false) -> Task<Void, Never> {
+        let selectionChanged = eventState == .loaded && sources.selectedCalendars() != loadedSelection
+        let appendOnly = extending && loadTask == nil && !selectionChanged
+        loadTask?.cancel()
+        if selectionChanged {
+            invalidateEventSelection()
+            evaluate()
+        }
+        let task = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            await readEventIntervals(appendOnly: appendOnly)
+            if !Task.isCancelled { loadTask = nil }
+        }
+        loadTask = task
+        return task
+    }
+
+    private func readEventIntervals(appendOnly: Bool) async {
+        var mayAppend = appendOnly
+        read: while !isClosed, !Task.isCancelled {
+            let selection = sources.selectedCalendars()
+            let reuse = mayAppend && eventState == .loaded && selection == loadedSelection
+            mayAppend = false
+            let intervals = requestedIntervals
+            var events = reuse ? loadedEvents : []
+            var seen = Set(events.map(\.id))
+            var lastEmpty = false
+            for interval in intervals.suffix(reuse ? 1 : intervals.count) {
+                guard sources.calendarAccess() else { return endEventReadWithoutAccess() }
+                let part = await sources.events(interval)
+                guard !isClosed, !Task.isCancelled else { return }
+                guard sources.calendarAccess() else { return endEventReadWithoutAccess() }
+                let selectionChanged = selection != sources.selectedCalendars()
+                if refetchRequested || selectionChanged {
+                    refetchRequested = false
+                    if selectionChanged {
+                        invalidateEventSelection()
+                        evaluate()
+                    }
+                    continue read
+                }
+                guard let part else { return endEventReadWithoutAccess() }
+                lastEmpty = part.isEmpty
+                for event in part where seen.insert(event.id).inserted { events.append(event) }
+            }
+            guard let oldest = intervals.last else { return }
+            replaceEvents(events)
+            windowStart = oldest.start
+            canExtendWindow = SearchWindow.canExtend(lastYearWasEmpty: intervals.count > 1 && lastEmpty,
+                                                     start: windowStart, now: now(), calendar: calendar)
+            eventState = .loaded
+            evaluate()
+            return
+        }
+    }
+
+    private func invalidateEventSelection() {
+        eventState = .loading
+        replaceEvents([])
+        searchIndex = SearchIndex()
+    }
+
+    private func loseCalendarAccess() {
+        eventState = .noAccess
+        refetchRequested = false
+        replaceEvents([])
+        searchIndex = SearchIndex()
+    }
+
+    private func endEventReadWithoutAccess() {
+        loseCalendarAccess()
+        evaluate()
+    }
+
     /// After a sheet over the search closed: events, completed tasks and rows are read again.
     func refresh() async {
         guard !isClosed else { return }
-        if eventState == .loaded { await refetchEvents() }
+        if assignmentSnapshot != nil { assignmentSnapshot = sources.plannedTaskIDs() }
+        if eventState == .loaded { await startEventRead().value }
         if includeCompleted, completedLoaded { await reloadCompleted() }
         if jiraState == .loaded {
             if let provider = jiraOwner, provider === sources.jira() {
                 jiraResults = jiraResults.map { item in provider.record(for: item.id).map { provider.item($0) } ?? item }
             } else { clearJiraSearch() }
         }
-        evaluate()
-    }
-
-    private func refetchEvents() async {
-        refetchGeneration += 1
-        let generation = refetchGeneration
-        let intervals = fetchedIntervals
-        var fresh: [CalendarEvent] = []
-        var seen = Set<String>()
-        for interval in intervals {
-            guard let part = await sources.events(interval) else {
-                guard !isClosed, generation == refetchGeneration, !Task.isCancelled else { return }
-                loadedEvents = []
-                eventState = .noAccess
-                evaluate()
-                return
-            }
-            for event in part where seen.insert(event.id).inserted { fresh.append(event) }
-        }
-        guard !isClosed, generation == refetchGeneration, !Task.isCancelled, intervals == fetchedIntervals else { return }
-        loadedEvents = fresh
         evaluate()
     }
 
@@ -254,9 +354,21 @@ final class SearchModel {
 
     // MARK: Online
 
+    /// An open sheet belongs to the account that supplied its targets. A new search gets fresh sources.
+    func gitHubSignedOut() {
+        guard !isClosed else { return }
+        githubDisconnected = true
+        githubTargetsTask?.cancel()
+        githubTargets = []
+        online = nil
+        onlineState = .idle
+        searchIndex = SearchIndex()
+        evaluate()
+    }
+
     /// "Auf GitHub suchen" is offered while GitHub is connected, a text is there and events are not the only filter.
     var showsOnlineSearchRow: Bool {
-        guard sources.searchOnline != nil, query != nil, filter != .events else { return false }
+        guard !githubDisconnected, sources.searchOnline != nil, query != nil, filter != .events else { return false }
         switch onlineState {
         case .idle, .failed: return true
         case .loading, .loaded: return false
@@ -265,13 +377,13 @@ final class SearchModel {
 
     /// The tap on "Auf GitHub suchen": the only moment a search text leaves the device.
     func searchOnline() async {
-        guard !isClosed, let source = sources.searchOnline, let query, onlineState != .loading else { return }
+        guard !isClosed, !githubDisconnected, let source = sources.searchOnline, let query, onlineState != .loading else { return }
         let generation = onlineGeneration
         onlineState = .loading
         let outcome: Result<[OnlineIssue], Error>
         do { outcome = .success(try await source(query.text)) } catch { outcome = .failure(error) }
         // A newer text or a closed sheet makes this answer obsolete.
-        guard !isClosed, generation == onlineGeneration else { return }
+        guard !isClosed, !githubDisconnected, generation == onlineGeneration else { return }
         switch outcome {
         case .success(let issues):
             online = issues
@@ -339,7 +451,7 @@ final class SearchModel {
     /// Reads the repositories and projects at the first search text; no later keystroke asks again. A failed read leaves the list empty
     /// without a message: the section is simply not there (offline, not signed in).
     private func loadGitHubTargetsOnce() {
-        guard let source = sources.githubTargets, githubTargetsTask == nil else { return }
+        guard !githubDisconnected, let source = sources.githubTargets, githubTargetsTask == nil else { return }
         githubTargetsTask = Task { [weak self] in
             let items = await source()
             guard let self, !isClosed, !Task.isCancelled else { return }
@@ -359,25 +471,91 @@ final class SearchModel {
 
     // MARK: Results
 
-    /// Filters everything that is loaded for the current text; tasks, notes and shopping are always current.
+    /// A newly locked note must disappear from the rows and the index before returning.
+    func protectionChanged() {
+        sources.forgetNotes()
+        searchIndex = SearchIndex()
+        results = .empty
+        evaluate()
+    }
+
     func evaluate() {
+        evaluate(typing: false)
+    }
+
+    private func evaluate(typing: Bool) {
+        matchingTask?.cancel()
+        matchingTask = nil
+        isMatching = false
         guard !isClosed, let query else {
             results = .empty
+            assignmentSnapshot = nil
+            searchIndex = SearchIndex()
+            sources.forgetNotes()
             return
         }
-        let input = SearchInput(events: eventState == .loaded ? loadedEvents : nil, calendarNames: sources.calendarNames(),
-                                openTasks: sources.openTasks(), completed: completedLoaded ? completed : [], online: online,
-                                notes: sources.notes(), shopping: sources.shopping(),
+        if eventState == .loaded, !sources.calendarAccess() {
+            loadTask?.cancel()
+            loadTask = nil
+            loseCalendarAccess()
+        }
+        if eventState == .loaded, sources.selectedCalendars() != loadedSelection {
+            invalidateEventSelection()
+            if loadTask == nil { startEventRead() }
+        }
+        var open = filter == .events ? [] : sources.openTasks()
+        var finished = filter != .events && includeCompleted && completedLoaded ? completed : []
+        if githubDisconnected {
+            open.removeAll { $0.id.source == .github }
+            finished.removeAll { $0.item.id.source == .github }
+        }
+        let canReadReminders = sources.remindersAccess()
+        if !canReadReminders {
+            open.removeAll { $0.id.source == .reminders }
+            finished.removeAll { $0.item.id.source == .reminders }
+        }
+        let input = SearchInput(events: filter != .tasks && eventState == .loaded ? loadedEvents : nil, calendarNames: calendarNames,
+                                openTasks: open, completed: finished, online: online,
+                                notes: filter == .all ? sources.notes() : [], shopping: filter == .all && canReadReminders ? sources.shopping() : [],
                                 settings: filter == .all ? sources.settings(query.text) : [],
                                 githubTargets: filter == .all ? githubTargets : [],
                                 friends: filter == .all ? sources.friends() : [])
-        results = SearchResults.make(query: query, filter: filter, includeCompleted: includeCompleted, input: input,
-                                     now: now(), calendar: calendar)
+        let request = SearchEvaluation(query: query, filter: filter, includeCompleted: includeCompleted,
+                                       input: input, now: now(), calendar: calendar)
+        guard request.usesBackground else {
+            let rows = request.run(index: &searchIndex)
+            publish(rows)
+            return
+        }
+        let stillCurrent = sources.snapshotValidator()
+        results = .empty
+        isMatching = true
+        matchingTask = Task { [weak self, searchIndex, sleep] in
+            if typing { await sleep(.milliseconds(45)) }
+            guard !Task.isCancelled else { return }
+            let (rows, updated) = await request.match(using: searchIndex)
+            guard let self, !Task.isCancelled, !isClosed else { return }
+            matchingTask = nil
+            isMatching = false
+            guard stillCurrent() else {
+                evaluate()
+                return
+            }
+            self.searchIndex = updated
+            publish(rows)
+        }
+    }
+
+    private func publish(_ rows: SearchResults) {
+        results = rows
+        if assignmentSnapshot == nil, results.sections.contains(where: { $0.kind == .openTasks }) {
+            assignmentSnapshot = sources.plannedTaskIDs()
+        }
     }
 
     /// Name of the calendar an event comes from, for the row.
     func calendarName(of event: CalendarEvent) -> String? {
-        sources.calendarNames()[event.calendarID]
+        calendarNames[event.calendarID]
     }
 
     func visibleRows(in section: SearchSection) -> [SearchRow] {
@@ -399,14 +577,20 @@ final class SearchModel {
     /// Stops running work; answers that arrive later change nothing.
     func close() {
         isClosed = true
+        matchingTask?.cancel()
+        matchingTask = nil
+        isMatching = false
+        searchIndex = SearchIndex()
+        sources.forgetNotes()
         debounceTask?.cancel()
         loadTask?.cancel()
-        refetchTask?.cancel()
+        loadTask = nil
         completedTask?.cancel()
         githubTargetsTask?.cancel()
         // Nothing of the search outlives the sheet.
-        loadedEvents = []
+        replaceEvents([])
         githubTargets = []
+        assignmentSnapshot = nil
         completed = []
         online = nil
         clearJiraSearch()
@@ -417,10 +601,10 @@ final class SearchModel {
     /// Lets tests wait for the debounce and the running fetch.
     func settle() async {
         await debounceTask?.value
-        await loadTask?.value
-        await refetchTask?.value
+        while let loadTask { await loadTask.value }
         await completedTask?.value
         await githubTargetsTask?.value
+        while let matchingTask { await matchingTask.value }
     }
     #endif
 }

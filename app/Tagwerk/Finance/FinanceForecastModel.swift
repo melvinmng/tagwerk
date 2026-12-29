@@ -82,18 +82,22 @@ extension FinanceModel {
     }
 
     var forecastSnapshot: FinanceForecastSnapshot? {
-        let balances = liquidAccounts.compactMap { store.latestBalance(of: $0.id)?.amountCents }
-        guard !balances.isEmpty else { return nil }
-        let start = balances.reduce(Decimal.zero) { $0 + Decimal($1) / 100 }
-        return FinanceForecastSnapshot(input: ForecastInput(
-            today: forecastDay,
-            liquidStart: Money(rounding: start),
-            recurring: store.recurring().compactMap(\.forecastItem),
-            planned: store.plannedItems().compactMap(\.forecastItem),
-            variablePerMonth: Money(cents: Int64(max(0, settings.financeVariableSpendingCents))),
-            marginPercent: min(max(settings.financeVariableMarginPercent, 5), 50),
-            buffer: Money(cents: Int64(max(0, settings.financeBufferCents)))
-        ))
+        let key = ForecastKey(overview: overviewKey, variable: settings.financeVariableSpendingCents,
+                              margin: settings.financeVariableMarginPercent, buffer: settings.financeBufferCents)
+        return forecastCache.value(for: key, cacheable: !lock.isConcealed) {
+            let balances = accountLines.filter(\.countsAsLiquid).compactMap(\.balanceCents)
+            guard !balances.isEmpty else { return nil }
+            let start = balances.reduce(Decimal.zero) { $0 + Decimal($1) / 100 }
+            return FinanceForecastSnapshot(input: ForecastInput(
+                today: forecastDay,
+                liquidStart: Money(rounding: start),
+                recurring: store.recurring().compactMap(\.forecastItem),
+                planned: store.plannedItems().compactMap(\.forecastItem),
+                variablePerMonth: Money(cents: Int64(max(0, key.variable))),
+                marginPercent: min(max(key.margin, 5), 50),
+                buffer: Money(cents: Int64(max(0, key.buffer)))
+            ))
+        }
     }
 
     var recurringGroups: [FinanceRecurringGroup] {

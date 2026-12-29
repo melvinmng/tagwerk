@@ -9,6 +9,7 @@ enum BackupCoverage {
         "CachedGitHubCatalog": "Cache of the GitHub projects and repositories; loaded again after the next sync.",
         "CachedProjectProgress": "Cache of the project progress of GitHub projects and repositories; loaded again after the next sync.",
         "GitHubSyncState": "Time of the last GitHub sync; belongs to the cache.",
+        "PersonalIssuePlanRecord": "Personal start and due dates are tied to the verified GitHub account on this device and must not transfer to another installation.",
         "PlanSuggestionRecord": "Open suggestions of the AI planning; short-lived and re-created on request.",
         "PendingHealthDeletion": "Open deletions in Health; tied to this device's Health store.",
         "ChatThreadRecord": "The chat history with the assistant; not part of the backup by design (open question in the plan).",

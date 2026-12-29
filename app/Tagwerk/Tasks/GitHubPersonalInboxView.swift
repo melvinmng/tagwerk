@@ -1,0 +1,169 @@
+import GitHubKit
+import SwiftUI
+import TagwerkCore
+
+struct GitHubPersonalInboxView: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var planning: GitHubInboxIssue?
+    @State private var editing: TaskItem?
+    @State private var justClosed: TaskItem?
+    @State private var plannedOnly = false
+
+    private var source: GitHubTaskProvider { environment.gitHub }
+    private var list: TaskListModel { environment.taskList }
+    private var offline: Bool { source.offlineSince != nil || list.sourceStates[.github]?.isOffline == true }
+
+    var body: some View {
+        let issues = source.outsideProjects.filter { !plannedOnly || $0.personalPlan != nil }
+        let groups = Dictionary(grouping: issues, by: { $0.item.container.id })
+        List {
+            if offline { Label("Nur lesbar, GitHub offline", systemImage: "icloud.slash") }
+            if list.loadingSources.contains(.github) { ProgressView() }
+            Toggle("Nur persönlich geplant", isOn: $plannedOnly)
+            if let justClosed {
+                Button("Geschlossenes Issue öffnen") { editing = justClosed }
+            }
+            if issues.isEmpty {
+                ContentUnavailableView("Keine passenden Issues", systemImage: "tray")
+            }
+            ForEach(groups.keys.sorted(), id: \.self) { repository in
+                Section {
+                    ForEach(groups[repository] ?? []) { issue in
+                        row(issue)
+                    }
+                } header: {
+                    Text(verbatim: repository).textCase(nil)
+                }
+            }
+        }
+        .navigationTitle("GitHub · Ohne Projekt")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await list.reload(only: [.github]) }
+        .sheet(item: $planning) { issue in
+            PersonalDatesSheet(issue: issue, session: source.account)
+        }
+        .sheet(item: $editing) { item in
+            TaskEditorView(item: item, provider: source, calendar: list.calendar, containers: [],
+                           addComment: AppTaskEditorSheet.commentAction(for: source), isReadOnly: offline) { saved, requested in
+                if list.items.contains(where: { $0.id == saved.id }) || (item.isCompleted && source.cachedTasks.contains(where: { $0.id == saved.id })) {
+                    list.didSave(saved, requestedAssignees: requested, wasCompleted: item.isCompleted)
+                }
+                justClosed = saved.isCompleted ? saved : nil
+            }
+        }
+    }
+
+    private func row(_ issue: GitHubInboxIssue) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button { editing = issue.item } label: {
+                Text(verbatim: issue.item.title).font(.headline).multilineTextAlignment(.leading)
+            }
+            .accessibilityIdentifier("github.personalInbox.edit")
+            if issue.needsProject {
+                Text("Kein aktives Projekt sichtbar").font(.subheadline).foregroundStyle(.secondaryText)
+            } else {
+                Text(verbatim: issue.projects.map(\.name).joined(separator: " · ")).font(.subheadline)
+                if !issue.listedInProject {
+                    NavigationLink {
+                        GitHubProjectsPage(preferredIDs: Set(issue.projects.map(\.id)))
+                    } label: {
+                        Label("Projekt hinzufügen", systemImage: "folder.badge.plus")
+                    }
+                }
+            }
+            if let plan = issue.personalPlan {
+                Text("Persönliche Planung · nur in Tagwerk").font(.caption.weight(.medium))
+                if let start = plan.start { Text("Start ab \(start.startDate(in: list.calendar), format: .dateTime.day().month().year())") }
+                if let due = plan.due { Text("Fällig am \(due.startDate(in: list.calendar), format: .dateTime.day().month().year())") }
+                if !issue.needsProject {
+                    Text("Für die Aufgabenliste gelten jetzt die Projektdaten. Deine persönlichen Daten bleiben als Notiz erhalten.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                }
+            }
+            if issue.needsProject || issue.personalPlan != nil {
+                Button { planning = issue } label: {
+                    if issue.personalPlan == nil { Label("Persönlich planen", systemImage: "calendar.badge.plus") }
+                    else { Label("Persönliche Planung", systemImage: "calendar") }
+                }
+                .disabled(offline || list.loadingSources.contains(.github))
+            }
+            if let url = issue.item.url { Link("Auf GitHub öffnen", destination: url) }
+        }
+        .buttonStyle(.borderless)
+        .padding(.vertical, 4)
+    }
+}
+
+private struct PersonalDatesSheet: View {
+    let issue: GitHubInboxIssue
+    let session: UUID
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @State private var start: PlanDay?
+    @State private var due: PlanDay?
+    @State private var failure: String?
+
+    init(issue: GitHubInboxIssue, session: UUID) {
+        self.issue = issue
+        self.session = session
+        _start = State(initialValue: issue.personalPlan?.start)
+        _due = State(initialValue: issue.personalPlan?.due)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Text(verbatim: issue.item.title).font(.headline)
+                if issue.needsProject {
+                    Section {
+                        day("Startdatum", value: $start)
+                        day("Fälligkeit", value: $due)
+                        if let start, let due, start > due {
+                            Text("Das Startdatum muss vor oder auf der Fälligkeit liegen.")
+                        }
+                    } footer: {
+                        Text("Die Daten bleiben auf diesem Gerät. Das Startdatum begrenzt die Planung und erstellt keinen Kalendertermin.")
+                    }
+                    Button("In Aufgaben übernehmen") {
+                        if let plan = PersonalIssuePlan(start: start, due: due) { save(plan) }
+                    }.disabled(PersonalIssuePlan(start: start, due: due) == nil)
+                }
+                if issue.personalPlan != nil {
+                    Button("Persönliche Planung entfernen", role: .destructive) { save(nil) }
+                }
+                if let failure { Text(verbatim: failure) }
+            }
+            .navigationTitle("Persönliche Planung")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+        }
+    }
+
+    private func day(_ title: LocalizedStringKey, value: Binding<PlanDay?>) -> some View {
+        let calendar = environment.taskList.calendar
+        let today = PlanDay(date: Date(), calendar: calendar)
+        return Group {
+            Toggle(title, isOn: Binding(get: { value.wrappedValue != nil },
+                                       set: { value.wrappedValue = $0 ? today : nil }))
+            if value.wrappedValue != nil {
+                DatePicker(title, selection: Binding(get: { (value.wrappedValue ?? today).startDate(in: calendar) },
+                                                    set: { value.wrappedValue = PlanDay(date: $0, calendar: calendar) }),
+                           displayedComponents: .date)
+                .environment(\.calendar, calendar)
+                .environment(\.timeZone, calendar.timeZone)
+            }
+        }
+    }
+
+    private func save(_ plan: PersonalIssuePlan?) {
+        do {
+            try environment.taskList.setPersonalPlan(plan, issue: issue, session: session)
+            let planning = environment.planning
+            if issue.needsProject, plan == nil { planning.planStore.unassign(issue.item.id) }
+            Task { await planning.reload() }
+            dismiss()
+        } catch {
+            failure = TaskListModel.message(for: error)
+        }
+    }
+}

@@ -6,17 +6,28 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
 export HOME="$tmp" PATH="$tmp/bin:$PATH"
+unset JIRA_CLIENT_ID JIRA_CLIENT_SECRET JIRA_TESTED_MAIN JIRA_ISSUE_ACCESS JIRA_BOARD_ACCESS EXPECT_INTERNAL HEAD_FIXTURE
 mkdir bin
-cp "$root/scripts/testflight-release.zsh" bin/
-cat >bin/install-config.zsh <<'CONFIG'
+cp "$root/scripts/"{testflight-release,install-config}.zsh bin/
+mkdir -p "$HOME/Library/Application Support/Tagwerk"
+cat >"$HOME/Library/Application Support/Tagwerk/config" <<'CONFIG'
+DEVICE_ID=test-device
 TAGWERK_BUNDLE_ID=com.melvinmng.tagwerk
 DEVELOPMENT_TEAM=ABCDEFGHIJ
 GITHUB_CLIENT_ID=test
-BUILD_SETTINGS=(DEVELOPMENT_TEAM=ABCDEFGHIJ JIRA_OAUTH_ORIGIN=)
-can_update_provisioning() { [[ ! -e $HOME/locked ]]; }
+JIRA_OAUTH_ORIGIN=https://device.example.invalid
 CONFIG
+export JIRA_OAUTH_ORIGIN=https://inherited.example.invalid JIRA_ORIGIN=https://other.example.invalid
+cat >>bin/install-config.zsh <<'STUB'
+can_update_provisioning() { [[ ! -e $HOME/locked ]]; }
+STUB
 cat >bin/git <<'STUB'
 #!/bin/zsh
+# This also runs in --check and --dry-run, which never call the archiver.
+if [[ ${EXPECT_INTERNAL:-false} == false && ( -n ${JIRA_OAUTH_ORIGIN:-} || -n ${JIRA_ORIGIN:-} ) ]]; then
+  print -u2 "Unexpected Jira origin in the release environment."
+  exit 1
+fi
 case "$1" in
 remote) echo https://github.com/melvinmng/tagwerk.git ;;
 fetch) exit 0 ;;
@@ -64,13 +75,13 @@ if [[ $1 == -exportArchive ]]; then
   [[ ! -e $HOME/upload-error ]]
   exit
 fi
-if [[ ${EXPECT_INTERNAL:-false} == true ]]; then
-  arguments=()
-  for arg in "$@"; do
-    if [[ $arg == JIRA_OAUTH_ORIGIN=* ]]; then arguments+=("$arg"); fi
-  done
-  [[ ${#arguments} == 1 && $arguments[1] == JIRA_OAUTH_ORIGIN=https://login.example.org ]]
-fi
+arguments=()
+for arg in "$@"; do
+  if [[ $arg == JIRA_OAUTH_ORIGIN=* ]]; then arguments+=("$arg"); fi
+done
+expected=""
+if [[ ${EXPECT_INTERNAL:-false} == true ]]; then expected=https://login.example.org; fi
+[[ ${#arguments} == 1 && $arguments[1] == "JIRA_OAUTH_ORIGIN=$expected" ]]
 [[ " $* " == *" TAGWERK_CLOUD=YES "* ]]
 while [[ $1 != -archivePath ]]; do shift; done
 app="$2/Products/Applications/Tagwerk.app"
@@ -81,10 +92,8 @@ plutil -replace TagwerkCloudContainer -string iCloud.com.melvinmng.tagwerk "$app
 if [[ -f $HOME/wrong-cloud-container ]]; then
   plutil -replace TagwerkCloudContainer -string iCloud.com.example.other "$app/Info.plist"
 fi
-if [[ ${EXPECT_INTERNAL:-false} == true && ! -e $HOME/wrong-origin ]]; then
-  plutil -remove JiraOAuthOrigin "$app/Info.plist" 2>/dev/null || true
-  plutil -insert JiraOAuthOrigin -string "$JIRA_ORIGIN" "$app/Info.plist"
-fi
+if [[ -e $HOME/wrong-origin ]]; then expected=https://unexpected.example.invalid; fi
+plutil -replace JiraOAuthOrigin -string "$expected" "$app/Info.plist"
 cp -R TagwerkWidget "$app/PlugIns/TagwerkWidget.appex"
 cp -R TagwerkShare "$app/PlugIns/TagwerkShare.appex"
 cp -R TagwerkFocusMonitor "$app/PlugIns/TagwerkFocusMonitor.appex"
@@ -122,6 +131,19 @@ rm docs
 touch lock-after
 "$release" --auto && exit 1 || [[ $? == 75 ]]
 rm locked lock-after
+# Simulate a paused archive from an older release script. A fresh build setting
+# must never be treated as evidence about the contents of an existing archive.
+paused="$state/Build-5/Tagwerk.xcarchive/Products/Applications/Tagwerk.app/Info.plist"
+before=$(<calls)
+plutil -replace JiraOAuthOrigin -string https://unexpected.example.invalid "$paused"
+if "$release" --auto >resume.log 2>&1; then exit 1; fi
+grep -q 'Unexpected Jira origin' resume.log
+if grep -q 'example.invalid' resume.log; then exit 1; fi
+[[ $(<calls) == "$before" && ! -e $state/upload-pending && -f $state/Build-5/ready ]]
+plutil -replace JiraOAuthOrigin -bool false "$paused"
+if "$release" --auto; then exit 1; fi
+[[ $(<calls) == "$before" && ! -e $state/upload-pending ]]
+plutil -remove JiraOAuthOrigin "$paused"
 "$release" --auto
 "$release" --auto
 [[ $(<"$state/last-uploaded") == next && $(<"$state/last-build") == 5 ]]
@@ -142,8 +164,23 @@ for defect in missing-entitlement missing-cloud missing-signed-container wrong-c
   rm "$defect"
 done
 
+# A build can ignore an override. Check the signed result before either regular export path.
+touch wrong-origin
+for mode in --upload --auto; do
+  : > calls
+  if HEAD_FIXTURE="bad-$mode" "$release" "$mode" <<< UPLOAD >rejected.log 2>&1; then exit 1; fi
+  grep -q 'Unexpected Jira origin in shared TestFlight archive' rejected.log
+  if grep -q 'example.invalid' rejected.log; then exit 1; fi
+  [[ $(<calls) == -project && ! -e $state/upload-pending && $(<"$state/last-uploaded") == next ]]
+  [[ ! -e "$state/Build-$(<"$state/last-build")/ready" ]]
+done
+rm wrong-origin
+
 # Keep private uploads isolated from the regular release history.
 export HOME="$tmp/internal" HEAD_FIXTURE=verified EXPECT_INTERNAL=true JIRA_BOARD_ACCESS=read
+unset JIRA_ORIGIN
+mkdir -p "$HOME/Library/Application Support/Tagwerk"
+cp "$tmp/Library/Application Support/Tagwerk/config" "$HOME/Library/Application Support/Tagwerk/config"
 state="$HOME/Library/Developer/Tagwerk/TestFlight"
 if "$release" --upload-jira-internal <<< UPLOAD; then exit 1; fi
 export JIRA_TESTED_MAIN=verified

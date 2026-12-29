@@ -330,6 +330,17 @@ struct TaskListModelTests {
         #expect(Set(model.items.map(\.title)) == ["Fahrrad", "#1"])
     }
 
+    @Test func registeringGitHubAfterLaunchDoesNotReloadTheOtherSources() async {
+        let model = makeModel()
+        await model.reload()
+        let github = FakeTaskProvider(source: .github, tasks: [makeTask("#1", source: .github)])
+        await model.register(github, reloadOnlySource: true)
+        #expect(local.openTasksCalls == 1)
+        #expect(reminders.openTasksCalls == 1)
+        #expect(github.openTasksCalls == 1)
+        #expect(Set(model.items.map(\.title)) == ["Einkaufen", "Fahrrad", "#1"])
+    }
+
     @Test func reload_onlyReminders_leavesOtherSourcesUntouched() async {
         let model = makeModel()
         await model.reload()
@@ -783,6 +794,16 @@ struct TaskListAssigneeTests {
         #expect(listedTitles == ["Export"])
         #expect(model.unassignedIssues == model.items)
         #expect(model.lastHandedOver == nil)
+    }
+
+    @Test func create_droppedLabelWarnsWithoutCreatingADuplicate() async {
+        var request = draft(["octo"])
+        request.labels = ["A"]
+        let result = await model.create(request, in: .github)
+        #expect(result != nil)
+        #expect(github.createdDrafts.count == 1)
+        #expect(listedTitles == ["Export"])
+        #expect(model.lastError == "Issue angelegt. GitHub hat nicht alle ausgewählten Labels bestätigt. Prüfe deine Rechte im Repository.")
     }
 
     @Test func create_droppedAssignee_warnsByName() async {

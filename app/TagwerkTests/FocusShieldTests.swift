@@ -38,17 +38,145 @@ struct FocusShieldTests {
     private let clock = FocusTestClock()
     private var running: FocusTimerState { FocusTimerState(start: clock.now, settings: .init(rounds: 2)) }
 
-    @Test func offByDefaultNoPromptAndNoAccessLeavesAppsAvailable() async throws {
+    private func configure(_ shield: FocusShieldController) async {
+        shield.requestAccess()
+        await shield.settle()
+        shield.confirmWithoutExceptions()
+    }
+
+    @Test func defaultPreferenceRequiresAccessAndASeparateConfirmation() async throws {
         let shield = probe.controller(clock)
         shield.sync(running)
+        shield.confirmWithoutExceptions()
         await shield.settle()
-        #expect(!shield.isEnabled && !probe.blocked && probe.requests == 0)
+        #expect(shield.isEnabled && !shield.isConfigured && !shield.hasVerifiedAccess)
+        #expect(!probe.blocked && probe.requests == 0 && probe.registered == nil)
+        #expect(try probe.store.read() == nil)
+        shield.requestAccess()
+        await shield.settle()
+        #expect(shield.hasVerifiedAccess && !shield.isConfigured && !probe.blocked)
+        shield.select(shield.selection)
+        #expect(shield.problem == .selection && !shield.isConfigured && !probe.blocked)
+        shield.sync(running)
+        await shield.settle()
+        #expect(probe.requests == 1 && probe.registered == nil)
+        shield.confirmWithoutExceptions()
+        await shield.settle()
+        #expect(shield.isConfigured && probe.blocked && probe.registered != nil)
+        #expect(try probe.store.read()?.confirmedWithoutExceptions == true)
+    }
+
+    @Test func denialLeavesTheTimerFreeAndNeverPromptsOnRelaunch() async throws {
         probe.granted = false
-        shield.setEnabled(true)
+        let shield = probe.controller(clock)
+        shield.sync(running)
+        shield.requestAccess()
         await shield.settle()
         #expect(shield.problem == .access)
         #expect(!shield.isEnabled && !probe.blocked && probe.registered == nil)
-        #expect(try probe.store.read() == nil)
+        #expect(try probe.store.read() == FocusShieldState(isEnabled: false))
+        let restored = probe.controller(clock)
+        restored.sync(running)
+        await restored.settle()
+        #expect(!restored.isEnabled && !probe.blocked && probe.requests == 1)
+    }
+
+    @Test func explicitOffBeforeAnySetupSurvivesRelaunch() async throws {
+        let first = probe.controller(clock)
+        first.setEnabled(false)
+        await first.settle()
+        let next = probe.controller(clock)
+        next.sync(running)
+        await next.settle()
+        #expect(!next.isEnabled && !next.isConfigured && !probe.blocked)
+        next.setEnabled(true)
+        await next.settle()
+        #expect(next.isEnabled && !next.isConfigured && !probe.blocked && probe.requests == 0)
+    }
+
+    @Test func switchingOffKeepsTheChoiceButResetAndRevocationForgetIt() async throws {
+        let shield = probe.controller(clock)
+        shield.sync(running)
+        await configure(shield)
+        await shield.settle()
+        let plan = try #require(shield.plan)
+        shield.setEnabled(false)
+        await shield.settle()
+        try probe.store.reconcile(plan.name(at: 0), now: { clock.now })
+        #expect(!probe.blocked && shield.isConfigured && probe.registered == nil)
+        shield.setEnabled(true)
+        await shield.settle()
+        #expect(probe.blocked && probe.requests == 1 && shield.plan != plan)
+        shield.setEnabled(false)
+        await shield.settle()
+
+        let restored = probe.controller(clock)
+        restored.sync(running)
+        await restored.settle()
+        #expect(!restored.isEnabled && restored.isConfigured && probe.requests == 1 && !probe.blocked)
+        restored.setEnabled(true)
+        await restored.settle()
+        #expect(probe.blocked && probe.requests == 2)
+        restored.setEnabled(false)
+        probe.granted = false
+        restored.checkRevocation()
+        await restored.settle()
+        #expect(!restored.isConfigured && restored.problem == .access && !probe.blocked)
+        #expect(try probe.store.read() == FocusShieldState(isEnabled: false))
+
+        probe.granted = true
+        restored.setEnabled(true)
+        await configure(restored)
+        await restored.settle()
+        #expect(probe.blocked)
+        restored.clearSelection()
+        await restored.settle()
+        #expect(try probe.store.read() == FocusShieldState(isEnabled: false))
+        #expect(!restored.hasVerifiedAccess && !restored.isConfigured && !probe.blocked)
+    }
+
+    private struct LegacyPreferences: Codable {
+        let exceptions: Set<String>
+        let plan: FocusShieldPlan?
+    }
+
+    @Test func oldCustomSelectionSurvivesUpdatesPausingAndTokenRefresh() throws {
+        let plan = FocusShieldPlan(work: [DateInterval(start: clock.now, duration: 300)])
+        let legacy = LegacyPreferences(exceptions: ["one", "two"], plan: plan)
+        let encoder = PropertyListEncoder()
+        let decoder = PropertyListDecoder()
+        typealias Settings = FocusShieldSettings<String>
+        var settings = try decoder.decode(Settings.self, from: encoder.encode(legacy))
+        #expect(settings.isEnabled && settings.activeExceptions(at: clock.now) == legacy.exceptions)
+        settings.setEnabled(false)
+        settings = try decoder.decode(Settings.self, from: encoder.encode(settings))
+        #expect(!settings.isEnabled && settings.isConfigured && settings.plan == nil)
+        #expect(settings.exceptions == legacy.exceptions && settings.activeExceptions(at: clock.now) == nil)
+        settings.setEnabled(true)
+        try settings.refresh { Set($0.map { $0 + "-fresh" }) }
+        settings.plan = plan
+        #expect(settings.activeExceptions(at: clock.now) == ["one-fresh", "two-fresh"])
+        #expect(throws: CocoaError.self) { try settings.refresh { _ in ["one-fresh"] } }
+    }
+
+    @Test func legacyEmptySelectionAndDisabledPlansNeverArmTheExtension() throws {
+        let plan = FocusShieldPlan(work: [DateInterval(start: clock.now, duration: 300)])
+        let legacy = LegacyPreferences(exceptions: [], plan: plan)
+        let encoded = try PropertyListEncoder().encode(legacy)
+        var settings = try PropertyListDecoder().decode(FocusShieldState.self, from: encoded)
+        #expect(settings.isEnabled && !settings.isConfigured)
+        for disabled in [false, true] {
+            if disabled {
+                settings.confirmWithoutExceptions()
+                settings.setEnabled(false)
+                settings.plan = plan
+            }
+            try probe.store.replace(with: settings, now: { clock.now })
+            #expect(!probe.blocked)
+            try probe.store.reconcile(plan.name(at: 0), now: { clock.now })
+            #expect(!probe.blocked)
+            #expect(try probe.store.read()?.plan == nil)
+        }
     }
 
     @Test func timerPauseResumeBreakSkipAndControlStop() async throws {
@@ -57,7 +185,7 @@ struct FocusShieldTests {
         let model = FocusTimerModel(store: FocusStore(context: container.mainContext), settings: { .init(rounds: 2) },
                                     activity: FakeFocusActivity(), notifications: FakeFocusNotifications(),
                                     now: { clock.now }, wakesAtPhaseEnd: false, shield: shield)
-        shield.setEnabled(true)
+        await configure(shield)
         await shield.settle()
         #expect(!probe.blocked && probe.requests == 1)
         await model.start(task: nil, block: nil)
@@ -87,7 +215,7 @@ struct FocusShieldTests {
     @Test func extensionUsesCurrentTimeAndIgnoresOldRevisions() async throws {
         let shield = probe.controller(clock)
         shield.sync(running)
-        shield.setEnabled(true)
+        await configure(shield)
         await shield.settle()
         let plan = try #require(probe.registered)
         let name = plan.name(at: 0)
@@ -110,7 +238,7 @@ struct FocusShieldTests {
         let first = probe.controller(clock)
         let state = running
         first.sync(state)
-        first.setEnabled(true)
+        await configure(first)
         await first.settle()
         #expect(probe.blocked)
         let second = probe.controller(clock)
@@ -125,7 +253,7 @@ struct FocusShieldTests {
         second.checkRevocation()
         #expect(!probe.blocked && !second.isEnabled && second.problem == .access)
         await second.settle()
-        #expect(try probe.store.read() == nil)
+        #expect(try probe.store.read() == FocusShieldState(isEnabled: false))
         #expect(probe.registered == nil)
     }
 
@@ -133,7 +261,7 @@ struct FocusShieldTests {
         let shield = probe.controller(clock)
         probe.fails = true
         shield.sync(running)
-        shield.setEnabled(true)
+        await configure(shield)
         await shield.settle()
         #expect(!probe.blocked && shield.problem == .schedule)
         #expect(try probe.store.read()?.plan == nil)
@@ -144,7 +272,8 @@ struct FocusShieldTests {
         shield.setEnabled(false)
         #expect(!probe.blocked)
         await shield.settle()
-        #expect(try probe.store.read() == nil)
+        let paused = try #require(try probe.store.read())
+        #expect(!paused.isEnabled && paused.isConfigured && paused.plan == nil)
     }
 
     @Test func foregroundVerifiesTheScheduleAndReleasesOnFailure() async throws {
@@ -153,7 +282,7 @@ struct FocusShieldTests {
         let model = FocusTimerModel(store: FocusStore(context: container.mainContext), settings: { .init(rounds: 2) },
                                     activity: FakeFocusActivity(), notifications: FakeFocusNotifications(),
                                     now: { clock.now }, wakesAtPhaseEnd: false, shield: shield)
-        shield.setEnabled(true)
+        await configure(shield)
         await shield.settle()
         await model.start(task: nil, block: nil)
         #expect(probe.blocked)
@@ -173,21 +302,21 @@ struct FocusShieldTests {
         let gate = Gate()
         let shield = probe.controller(clock, authorizationGate: gate)
         shield.sync(running)
-        shield.setEnabled(true)
+        shield.requestAccess()
         await gate.waitUntilEntered()
         shield.setEnabled(false)
         gate.open()
         await shield.settle()
         #expect(!shield.isEnabled && !shield.isRequesting && !probe.blocked)
         #expect(probe.registered == nil)
-        #expect(try probe.store.read() == nil)
+        #expect(try probe.store.read() == FocusShieldState(isEnabled: false))
     }
 
     @Test func registrationThatFinishesAfterTheLastPhaseLeavesAppsAvailable() async throws {
         let gate = Gate()
         let shield = probe.controller(clock, registrationGate: gate)
         shield.sync(running)
-        shield.setEnabled(true)
+        await configure(shield)
         await gate.waitUntilEntered()
         clock.advance(minutes: 55)
         gate.open()
@@ -200,7 +329,7 @@ struct FocusShieldTests {
         let gate = Gate()
         let shield = probe.controller(clock, registrationGate: gate)
         shield.sync(running)
-        shield.setEnabled(true)
+        await configure(shield)
         await gate.waitUntilEntered()
         shield.sync(nil)
         gate.open()
@@ -226,7 +355,8 @@ struct FocusShieldTests {
     }
 
     @Test func rejectsCategoriesDomainsAndExcessiveAppSelections() {
-        #expect(FocusShieldController.accepts(apps: 0, categories: 0, websites: 0))
+        #expect(!FocusShieldController.accepts(apps: 0, categories: 0, websites: 0))
+        #expect(FocusShieldController.accepts(apps: 1, categories: 0, websites: 0))
         #expect(FocusShieldController.accepts(apps: 50, categories: 0, websites: 0))
         #expect(!FocusShieldController.accepts(apps: 51, categories: 0, websites: 0))
         #expect(!FocusShieldController.accepts(apps: 1, categories: 1, websites: 0))
