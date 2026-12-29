@@ -4,7 +4,13 @@ import TagwerkCore
 @testable import Tagwerk
 
 struct FocusUpNextTests {
-    private let dayStart = Date(timeIntervalSince1970: 1_800_000_000)
+    private let sessionID = UUID()
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
+    private var dayStart: Date { PlanDay(year: 2027, month: 1, day: 15).startDate(in: calendar) }
 
     private func date(_ minutes: Int) -> Date { dayStart.addingTimeInterval(TimeInterval(minutes * 60)) }
 
@@ -53,5 +59,84 @@ struct FocusUpNextTests {
         let rows = FocusUpNext.rows(timeline: timeline, blockEventID: "b", nowMinutes: 14 * 60 + 32, dayStart: dayStart, limit: 2)
         #expect(rows.count == 2)
         #expect(FocusUpNext.rows(timeline: timeline, blockEventID: "b", nowMinutes: 23 * 60, dayStart: dayStart).isEmpty)
+    }
+
+    private func request(at date: Date, revision: Int = 0, active: Bool = true) -> FocusSchedule.Request? {
+        FocusSchedule.Request(sessionID: sessionID, date: date, calendar: calendar, planRevision: revision, isActive: active)
+    }
+
+    @Test func refreshKey_ignoresTicksButTracksActivitySessionAndPlan() {
+        let now = date(14 * 60)
+        let current = request(at: now)
+        #expect(current != nil)
+        #expect(request(at: now.addingTimeInterval(1)) == current)
+        #expect(request(at: date(23 * 60 + 59)) == current)
+        #expect(request(at: now, active: false) == nil)
+        #expect(request(at: now, revision: 1) != current)
+        #expect(FocusSchedule.Request(sessionID: UUID(), date: now, calendar: calendar, planRevision: 0, isActive: true) != current)
+    }
+
+    @Test @MainActor func midnight_hidesOldRowsAndReadsTheNewDay() async {
+        let schedule = FocusSchedule()
+        let midnight = date(24 * 60)
+        let before = request(at: midnight.addingTimeInterval(-1))
+        let after = request(at: midnight)
+        await schedule.refresh(before) { _ in [block("b", from: 23 * 60, to: 24 * 60 + 10)] }
+        #expect(before != after)
+        #expect(schedule.rows(for: before, blockEventID: "b", at: midnight.addingTimeInterval(-1)).count == 1)
+        #expect(schedule.rows(for: after, blockEventID: "b", at: midnight).isEmpty)
+        await schedule.refresh(after) { day in
+            #expect(day == PlanDay(year: 2027, month: 1, day: 16))
+            return [departure("a", at: 5, minutes: 10),
+                    .event(event("a", "Zug", from: 24 * 60 + 15, to: 24 * 60 + 45))]
+        }
+        #expect(schedule.rows(for: after, blockEventID: nil, at: midnight).map(\.startMinutes) == [5, 15])
+    }
+
+    @Test @MainActor func returnToForeground_replacesDepartureAndEventEvenWhenPreviousReadFinishesLast() async {
+        let schedule = FocusSchedule()
+        let now = date(14 * 60 + 32)
+        let current = request(at: now)
+        await schedule.refresh(current) { _ in
+            await schedule.refresh(request(at: now, active: false)) { _ in
+                Issue.record("An inactive timer must not read the plan.")
+                return []
+            }
+            await schedule.refresh(current) { _ in
+                [departure("c", at: 16 * 60, minutes: 15),
+                 .event(event("c", "Zahnarzt", from: 16 * 60 + 15, to: 17 * 60))]
+            }
+            return timeline
+        }
+        let rows = schedule.rows(for: current, blockEventID: nil, at: now)
+        #expect(rows.map(\.startMinutes) == [16 * 60, 16 * 60 + 15])
+        #expect(rows.first?.kind == .departure(minutes: 15))
+        #expect(schedule.rows(for: current, blockEventID: nil, at: date(16 * 60 + 1)).count == 1)
+    }
+
+    @Test @MainActor func planChange_hidesPreviousRowsAndClearsDeletedAppointments() async {
+        let schedule = FocusSchedule()
+        let now = date(14 * 60 + 32)
+        let initial = request(at: now)
+        let changed = request(at: now, revision: 1)
+        await schedule.refresh(initial) { _ in timeline }
+        #expect(schedule.rows(for: initial, blockEventID: nil, at: now).count == 2)
+        #expect(schedule.rows(for: changed, blockEventID: nil, at: now).isEmpty)
+        await schedule.refresh(changed) { _ in [] }
+        #expect(schedule.rows(for: changed, blockEventID: nil, at: now).isEmpty)
+    }
+
+    @Test @MainActor func cancelledRead_doesNotPublishRows() async {
+        let schedule = FocusSchedule()
+        let now = date(14 * 60 + 32)
+        let current = request(at: now)
+        let read = Task { @MainActor in
+            await schedule.refresh(current) { _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                return timeline
+            }
+        }
+        await read.value
+        #expect(schedule.rows(for: current, blockEventID: nil, at: now).isEmpty)
     }
 }
