@@ -19,7 +19,7 @@ final class MailFollowUpTests {
 
     static var now: Date { makeTestCalendar().date(from: DateComponents(year: 2026, month: 11, day: 19, hour: 12))! }
 
-    private func summarizer(_ responder: any ResponseStreaming? = nil) -> MailSummarizer {
+    private func summarizer(_ responder: (any ResponseStreaming)? = nil) -> MailSummarizer {
         MailSummarizer(responder: responder ?? self.responder, model: { [unowned self] in modelCalls += 1; return "gpt-test" },
                        hasConsent: { [unowned self] in consent }, timeout: .seconds(30), language: { .german },
                        calendar: { makeTestCalendar() }, now: { Self.now })
@@ -38,6 +38,24 @@ final class MailFollowUpTests {
         return model
     }
 
+    private func delayedRevision(_ answer: String, beforeSend: (MailTaskModel) -> Void = { _ in },
+                                 whileWaiting: (MailTaskModel) -> Void) async throws -> MailTaskModel {
+        let gate = Gate()
+        let model = makeModel(responder: GatedMailResponder(inner: responder, gate: gate))
+        responder.enqueue(Self.first)
+        await model.revise("Aufgabe vorschlagen")
+        try #require(model.suggestedFields == [.title, .notes, .due])
+        try #require(model.canUndoRevision)
+        beforeSend(model)
+        responder.enqueue(answer)
+        let revising = Task { await model.revise("Überarbeiten") }
+        await gate.waitUntilEntered()
+        whileWaiting(model)
+        gate.open()
+        await revising.value
+        return model
+    }
+
     private func sentText(_ index: Int) -> String {
         responder.calls[index].input.compactMap { item -> String? in if case .user(let text) = item { text } else { nil } }.joined()
     }
@@ -53,7 +71,7 @@ final class MailFollowUpTests {
         consent = false
         let current = MailTaskSuggestion.Normalized(title: "A", summary: "B", due: nil)
         await #expect(throws: MailSummarizer.Failure.consentMissing) {
-            _ = try await summarizer().revise(subject: "Angebot", senderName: "Erika", body: "Text", current: current, fixed: [], comment: "Kürzer")
+            _ = try await self.summarizer().revise(subject: "Angebot", senderName: "Erika", body: "Text", current: current, fixed: [], comment: "Kürzer")
         }
         #expect(modelCalls == 0 && responder.calls.isEmpty)
     }
@@ -81,6 +99,69 @@ final class MailFollowUpTests {
     }
 
     // MARK: Model
+
+    @Test func revise_keepsEditsDuringRequestAndUndoesOnlyAppliedChanges() async throws {
+        let time = DueDate(year: 2026, month: 11, day: 27, hour: 16, minute: 45)
+        let model = try await delayedRevision(answer(title: "Neu", summary: "Kurz.", due: "2026-12-01T10:30")) {
+            $0.editTitle("Mein Titel")
+            $0.editDue(time)
+        }
+
+        #expect(model.title == "Mein Titel" && model.prefill.due == time)
+        #expect(model.notes == "Kurz." && model.suggestedFields == [.notes])
+        #expect(model.canUndoRevision && model.followUpReply == String(localized: "Vorschlag überarbeitet."))
+        model.undoRevision()
+        #expect(model.title == "Mein Titel" && model.prefill.due == time)
+        #expect(model.notes == "Erika bittet um das Angebot." && model.suggestedFields == [.notes])
+        #expect(!model.canUndoRevision)
+
+        responder.enqueue(answer(title: "Nächster Titel", due: "2026-12-02T09:30"))
+        await model.revise("Titel und Frist ändern")
+        try #require(responder.calls.count == 3)
+        #expect(sentText(2).contains("Fields the user set by hand: title, due"))
+        #expect(model.title == "Nächster Titel" && model.suggestedFields == [.title, .notes, .due])
+        #expect(model.due == DueDate(year: 2026, month: 12, day: 2, hour: 9, minute: 30))
+    }
+
+    @Test func revise_keepsClearedNotesAndRemovedDeadline() async throws {
+        let model = try await delayedRevision(answer(title: "Neu", summary: "Kurz.", due: "2026-12-01")) {
+            $0.editNotes("")
+            $0.editDue(nil)
+        }
+        #expect(model.title == "Neu" && model.suggestedFields == [.title])
+        #expect(model.notes.isEmpty && model.due == nil)
+        model.undoRevision()
+        #expect(model.title == "Angebot bis Freitag senden" && model.suggestedFields == [.title])
+        #expect(model.notes.isEmpty && model.due == nil)
+    }
+
+    @Test func revise_keepsConfirmationsEvenWithoutValueChanges() async throws {
+        let model = try await delayedRevision(answer(title: "Neu", summary: "Kurz.", due: "2026-12-01")) {
+            $0.confirm(.title)
+            $0.confirm(.notes)
+            $0.confirm(.due)
+        }
+        #expect(model.title == "Angebot bis Freitag senden" && model.notes == "Erika bittet um das Angebot.")
+        #expect(model.due == DueDate(year: 2026, month: 11, day: 27) && model.suggestedFields.isEmpty)
+        #expect(model.followUpState == .ready && model.followUpReply == String(localized: "Keine Änderung."))
+        #expect(!model.canUndoRevision)
+    }
+
+    @Test func revise_respectsEditsBackToSentValueAndUpdatesUntouchedDeadline() async throws {
+        let model = try await delayedRevision(answer(title: "Neu", summary: "Kurz.", due: "2026-12-01T10:30"), beforeSend: {
+            $0.editNotes("Eigene Notiz")
+        }) {
+            $0.confirm(.title)
+            $0.editNotes("Zwischenstand")
+            $0.editNotes("Eigene Notiz")
+        }
+        #expect(model.title == "Angebot bis Freitag senden" && model.notes == "Eigene Notiz")
+        #expect(model.suggestedFields == [.due])
+        #expect(model.due == DueDate(year: 2026, month: 12, day: 1, hour: 10, minute: 30))
+        model.undoRevision()
+        #expect(model.suggestedFields == [.due] && model.notes == "Eigene Notiz")
+        #expect(model.due == DueDate(year: 2026, month: 11, day: 27))
+    }
 
     @Test func revise_answerMarksChangedFieldsAsSuggested() async {
         let model = await summarized()
@@ -154,21 +235,11 @@ final class MailFollowUpTests {
         #expect(model.followUpState == .failed(MailSummarizer.Failure.network.message) && model.title == title)
     }
 
-    @Test func cancel_dropsRunningFollowUp() async {
-        let model = await summarized()
-        let gate = Gate()
-        let slow = GatedMailResponder(answer: answer(title: "Zu spät"), gate: gate)
-        let other = MailTaskModel(mail: mail, summarizer: summarizer(slow), hasConsent: { true }, grantConsent: {})
-        other.editTitle("Mein Titel")
-        let revising = Task { await other.revise("Anders") }
-        while other.followUpState != .sending { await Task.yield() }
-
-        other.cancel()
-        gate.open()
-        await revising.value
-
-        #expect(other.title == "Mein Titel" && other.followUpState == .ready && !other.canUndoRevision)
-        _ = model
+    @Test func cancel_dropsRunningFollowUp() async throws {
+        let model = try await delayedRevision(answer(title: "Zu spät"), beforeSend: { $0.editTitle("Mein Titel") }) {
+            $0.cancel()
+        }
+        #expect(model.title == "Mein Titel" && model.followUpState == .ready && !model.canUndoRevision)
     }
 
     @Test func withoutConsent_orWithoutText_noFollowUp() async {
@@ -180,18 +251,23 @@ final class MailFollowUpTests {
     }
 }
 
-private final class GatedMailResponder: ResponseStreaming, @unchecked Sendable {
-    let answer: String
+/// Deliver the first proposal immediately, then hold the follow-up until the test finishes editing.
+private struct GatedMailResponder: ResponseStreaming {
+    let inner: FakePlanResponder
     let gate: Gate
-    init(answer: String, gate: Gate) { self.answer = answer; self.gate = gate }
     func respond(model: String, instructions: String, input: [InputItem], tools: [ToolDefinition],
                  jsonSchema: (name: String, schema: Data)?) -> AsyncThrowingStream<StreamEvent, Error> {
-        AsyncThrowingStream { continuation in
+        let stream = inner.respond(model: model, instructions: instructions, input: input, tools: tools, jsonSchema: jsonSchema)
+        guard inner.calls.count > 1 else { return stream }
+        return AsyncThrowingStream { continuation in
             Task {
                 await gate.wait()
-                continuation.yield(.textDelta(answer))
-                continuation.yield(.completed(usage: nil))
-                continuation.finish()
+                do {
+                    for try await event in stream { continuation.yield(event) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
             }
         }
     }
