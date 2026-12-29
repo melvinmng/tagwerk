@@ -461,16 +461,36 @@ final class NoteStore {
         return all().filter { $0.deletedAt == nil && $0.folderID.map(removed.contains) == true }.count
     }
 
+    private static func isMovable(_ note: NoteRecord) -> Bool {
+        note.deletedAt == nil && note.kind == .free
+    }
+
+    private func acceptsMovedNotes(folderID: UUID?) -> Bool {
+        guard let folderID else { return true }
+        guard let target = folder(id: folderID) else { return false }
+        return target.role?.acceptsOwnNotes ?? true
+    }
+
+    func canMoveOpenNote(_ note: NoteRecord, lock: NoteLock) -> Bool {
+        Self.isMovable(note) && !lock.isConcealed(note, in: self)
+    }
+
+    /// Rechecks the note and its destination when the picker commits the move, before writing the editor's draft.
+    func moveOpenNote(_ id: UUID, to folderID: UUID?, lock: NoteLock, beforeMoving: () -> Void) {
+        guard case .present(let note) = noteState(id: id), canMoveOpenNote(note, lock: lock), note.folderID != folderID,
+              acceptsMovedNotes(folderID: folderID) else { return }
+        if let folderID, lock.isConcealed(folderID: folderID, privateFolderIDs: privateFolderIDs()) { return }
+        beforeMoving()
+        move(noteIDs: [id], to: folderID)
+    }
+
     /// Moves the user's own notes into a folder (`nil` is "Notizen"). Thought notes stay where they are. A folder that
     /// is filled by the routines only (Tagesstart, Tagesabschluss, Dream Log) refuses the move.
     func move(noteIDs: [UUID], to folderID: UUID?) {
-        if let folderID {
-            guard let target = folder(id: folderID), target.role?.acceptsOwnNotes ?? true else { return }
-        }
+        guard acceptsMovedNotes(folderID: folderID) else { return }
         let wanted = Set(noteIDs)
         var changed = false
-        for record in all() where wanted.contains(record.id) && record.deletedAt == nil && record.kind == .free
-            && record.folderID != folderID {
+        for record in all() where wanted.contains(record.id) && Self.isMovable(record) && record.folderID != folderID {
             record.folderID = folderID
             changed = true
         }

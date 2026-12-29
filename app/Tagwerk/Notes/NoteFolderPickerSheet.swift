@@ -10,19 +10,22 @@ struct NoteFolderPickerSheet: View {
     /// A folder that is being moved: invalid destinations stay visible with a reason.
     let movingFolderID: UUID?
     let currentFolderID: UUID?
+    let destinationLock: NoteLock?
     let onPick: (UUID?) -> Void
 
     init(store: NoteStore, title: LocalizedStringKey, movingFolderID: UUID? = nil, currentFolderID: UUID? = nil,
-         onPick: @escaping (UUID?) -> Void) {
+         destinationLock: NoteLock? = nil, onPick: @escaping (UUID?) -> Void) {
         self.store = store
         self.title = title
         self.movingFolderID = movingFolderID
         self.currentFolderID = currentFolderID
+        self.destinationLock = destinationLock
         self.onPick = onPick
     }
 
     var body: some View {
         let infos = store.folders().map(\.info)
+        let privateFolderIDs = destinationLock == nil ? [] : store.privateFolderIDs()
         // Folders that only the routines fill (Tagesstart, Tagesabschluss, Dream Log) are no destination for notes.
         // Moving a folder has its own rules (`validateMove`), so they stay visible there, disabled.
         let nodes = NoteFolderRules.tree(infos).flatMap(\.flattened)
@@ -43,7 +46,7 @@ struct NoteFolderPickerSheet: View {
                     row(name: node.folder.name, id: node.id, depth: search.isEmpty ? node.depth : 1,
                         symbol: NotesFoldersView.symbol(for: node.folder.role),
                         path: duplicate || !search.isEmpty ? Self.path(node.folder, in: folders) : nil,
-                        reason: reason(node.id, infos: infos))
+                        reason: reason(node.id, infos: infos, privateFolderIDs: privateFolderIDs))
                 }
             }
             .overlay {
@@ -75,7 +78,10 @@ struct NoteFolderPickerSheet: View {
         return names.reversed().joined(separator: " › ")
     }
 
-    private func reason(_ id: UUID, infos: [NoteFolderInfo]) -> String? {
+    private func reason(_ id: UUID, infos: [NoteFolderInfo], privateFolderIDs: Set<UUID>) -> String? {
+        if destinationLock?.isConcealed(folderID: id, privateFolderIDs: privateFolderIDs) == true {
+            return String(localized: "Gesperrt")
+        }
         guard let movingFolderID else { return nil }
         do {
             try NoteFolderRules.validateMove(movingFolderID, to: id, in: infos)
