@@ -42,6 +42,8 @@ struct NotesFoldersView: View {
                 scopeRow(.trash, symbol: "trash", title: "Zuletzt gelöscht", count: store.trashedCount)
             }
         }
+        // A deletion notice can survive navigation back to the folders. Keep the trash row above it.
+        .undoCapsuleHost(.sheet)
         .navigationTitle("Notizen")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

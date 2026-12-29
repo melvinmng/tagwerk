@@ -112,8 +112,9 @@ final class PlanUITests: UITestCase {
         tapButton("Nächster Tag")
         let tomorrow = dayTitle(startingWith: "Morgen")
         eventually("The calendar did not show tomorrow") { tomorrow.exists && tomorrow.isHittable }
-        let moved = onScreen(label: "Literatur sichten, .*", matching: true)
-        XCTAssertTrue(moved.label.contains("10:00"), "The move changed the block's start time")
+        // Tomorrow may open with 10:00 above the viewport. Reveal the block on the new day before checking its time.
+        guard revealInDayView(block) else { return }
+        XCTAssertTrue(block.label.contains("10:00–10:30"), "The move changed the block's time range")
     }
 
     /// The week lists the events of its days (#259) in the rows of the day list; a tap opens the sheet of the event as in the

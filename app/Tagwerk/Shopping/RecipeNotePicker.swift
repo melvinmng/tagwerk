@@ -175,16 +175,16 @@ private struct RecipeNoteSearchResults: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(.secondaryText)
                 .accessibilityHidden(true)
-            TextField("Notiztitel suchen", text: $query,
-                      prompt: Text("Notiztitel suchen").foregroundStyle(.secondaryText))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused($isSearchFocused)
-                .submitLabel(.search)
-                .onSubmit { isSearchFocused = false }
-                .frame(minHeight: 44)
-                .accessibilityAddTraits(.isSearchField)
-                .accessibilityIdentifier(searchID)
+            WrappingFieldPrompt("Notiztitel suchen", isEmpty: query.isEmpty) {
+                TextField("", text: $query)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($isSearchFocused)
+                    .submitLabel(.search)
+                    .onSubmit { isSearchFocused = false }
+                    .accessibilityAddTraits(.isSearchField)
+                    .accessibilityIdentifier(searchID)
+            }
             if !query.isEmpty {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill")

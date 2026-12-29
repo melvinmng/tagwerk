@@ -1,6 +1,11 @@
 import XCTest
 
 final class ShoppingUITests: UITestCase {
+    override var extraLaunchArguments: [String] {
+        // The recipe source picker requires a signed-in session. Use the offline fixture for this flow only.
+        name.contains("testRecipeNoteSearchFiltersBothPickersAndKeepsTheSelection") ? ["-TagwerkDemoAI"] : []
+    }
+
     func testSharePreviewShowsOnlyOpenItemsAndCancelsWithoutChanges() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
