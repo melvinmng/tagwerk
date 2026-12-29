@@ -34,22 +34,29 @@ enum DayPanelText {
 
     /// The bar after moving the lunch break: "Pause morgen 12:00–13:00" or "Morgen keine Pause".
     static func lunchLine(_ range: Range<Int>?, day: PlanDay, today: PlanDay, calendar: Calendar) -> String {
-        let relation = relation(of: day, today: today, calendar: calendar)
+        let isTomorrow = day == today.adding(days: 1, calendar: calendar)
         let weekday = DateText.shortWeekday(day, calendar: calendar)
         guard let range else {
-            switch relation {
-            case .today: return String(localized: "Heute keine Pause")
-            case .tomorrow: return String(localized: "Morgen keine Pause")
-            case .later: return String(localized: "\(weekday) keine Pause")
-            }
+            if day == today { return String(localized: "Heute keine Pause") }
+            if isTomorrow { return String(localized: "Morgen keine Pause") }
+            return String(localized: "\(weekday) keine Pause")
         }
         let from = DateText.time(minutes: range.lowerBound, calendar: calendar)
-        let to = DateText.time(minutes: range.upperBound, calendar: calendar)
-        switch relation {
-        case .today: return String(localized: "Pause heute \(from)–\(to)")
-        case .tomorrow: return String(localized: "Pause morgen \(from)–\(to)")
-        case .later: return String(localized: "Pause \(weekday) \(from)–\(to)")
-        }
+        let to = DateText.time(minutes: range.upperBound % (24 * 60), calendar: calendar)
+        if day == today { return String(localized: "Pause heute \(from)–\(to)") }
+        if isTomorrow { return String(localized: "Pause morgen \(from)–\(to)") }
+        return String(localized: "Pause \(weekday) \(from)–\(to)")
+    }
+
+    static func removeLunchTitle(day: PlanDay, today: PlanDay) -> String {
+        if day == today { return String(localized: "Heute keine Pause") }
+        return String(localized: "An diesem Tag keine Pause")
+    }
+
+    static func lunchDefaultTime(_ range: Range<Int>, calendar: Calendar) -> String {
+        let from = DateText.time(minutes: range.lowerBound, calendar: calendar)
+        let to = DateText.time(minutes: range.upperBound % (24 * 60), calendar: calendar)
+        return String(localized: "Neuer Standard von \(from) bis \(to)")
     }
 
     /// The date is already in the toolbar. Always identify the planning method and keep the carryover count.

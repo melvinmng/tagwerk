@@ -103,6 +103,28 @@ struct DayPanelTextTests {
         #expect(DayPanelText.lunchLine(nil, day: friday, today: today, calendar: calendar) == "Fr. keine Pause")
     }
 
+    @Test func lunchActionsUseTheEntryDayAndShowTheProposedEndTime() {
+        let yesterday = today.adding(days: -1, calendar: calendar)
+        #expect(DayPanelText.removeLunchTitle(day: today, today: today) == "Heute keine Pause")
+        #expect(DayPanelText.removeLunchTitle(day: tomorrow, today: today) == "An diesem Tag keine Pause")
+        #expect(DayPanelText.removeLunchTitle(day: yesterday, today: today) == "An diesem Tag keine Pause")
+        #expect(DayPanelText.lunchLine(nil, day: yesterday, today: today, calendar: calendar) == "Di. keine Pause")
+        #expect(DayPanelText.lunchDefaultTime(1425..<1440, calendar: calendar) == "Neuer Standard von 23:45 bis 00:00")
+    }
+
+    @Test func lunchBarPausesTheTimeoutForConfirmationAndRenewsItForANewOffer() {
+        let proposal = LunchDefaultProposal(day: tomorrow, range: 780..<825)
+        var offer = LunchBarOffer(proposal: proposal)
+        let firstTimeout = offer.timeoutID
+        #expect(firstTimeout != nil)
+        offer.isConfirming = true
+        #expect(offer.timeoutID == nil)
+        #expect(offer.proposal == proposal)
+        let renewed = LunchBarOffer(proposal: offer.proposal)
+        #expect(renewed.timeoutID != nil)
+        #expect(renewed.timeoutID != firstTimeout)
+    }
+
     @Test func planTitle_identifiesThePlannerAndRetainsTheCarryoverCount() {
         #expect(DayPanelText.planTitle(scope: .day, day: today, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")
         #expect(DayPanelText.planTitle(scope: .day, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")

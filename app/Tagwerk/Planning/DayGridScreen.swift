@@ -83,9 +83,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var askingSeriesFree: Bool?
     @State private var pendingSeriesCommit: CanvasCommit?
     @State private var localClearToken = 0
-    @State private var lunchChanged = false
-    /// The break as just set by dragging (shown before the model has reloaded).
-    @State private var changedLunch: Range<Int>?
+    @State private var lunchOffer: LunchBarOffer?
     @State private var alwaysMerge: Set<String> = []
     /// Panel "Ohne Uhrzeit" (design §13.15 D1, reworked after device feedback 2026-11-18).
     @SceneStorage("tagwerk.dayPanelExpanded") private var panelExpanded = false
@@ -158,6 +156,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     }
 
     var body: some View {
+        let shownLunchOffer = visibleLunchOffer
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 summary()
@@ -232,13 +231,16 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
-                if lunchChanged { lunchBar }
+                if let offer = shownLunchOffer { lunchBar(offer) }
                 if selection != nil { selectionBar } else { dayPanel.allowsHitTesting(eventDrag == nil) }
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
         }
+        .onChange(of: model.anchor) { _, _ in lunchOffer = nil }
+        .onChange(of: shownLunchOffer == nil) { _, hidden in if hidden { lunchOffer = nil } }
+        .onDisappear { lunchOffer = nil }
         .onAppear {
             // A tab can reappear with a different safe area and more content above the grid.
             // Reapply only the automatic position. A drag belongs to the reader.
@@ -417,10 +419,14 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private func commit(_ change: CanvasCommit) {
         switch change.entry {
-        case .lunch(let day, _):
-            Task { await model.setLunch(startMinutes: change.range.lowerBound, minutes: change.range.count, on: day) }
-            changedLunch = snapped(minutes: change.range.lowerBound)..<snapped(minutes: change.range.upperBound)
-            withAnimation { lunchChanged = true }
+        case .lunch(let day, let originalRange):
+            guard !isPreview, day == plan.day, day == model.anchor, model.lunch(on: day) == originalRange else {
+                localClearToken += 1
+                return
+            }
+            let proposal = model.storeLunch(startMinutes: change.range.lowerBound, minutes: change.range.count, on: day)
+            withAnimation { lunchOffer = LunchBarOffer(proposal: proposal) }
+            Task { await model.reload() }
         case .event(let event, _):
             if event.isRecurring { pendingSeriesCommit = change } else { write(change, span: .thisEvent) }
         }
@@ -847,30 +853,63 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     // MARK: Lunch bar (L1) and merge suggestions (M1)
 
-    private var lunchBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            let range = changedLunch ?? model.lunch(on: plan.day)
-            Text(DayPanelText.lunchLine(range, day: plan.day, today: model.today, calendar: model.calendar))
-                .font(.subheadline)
+    private var visibleLunchOffer: LunchBarOffer? {
+        guard let lunchOffer, !isPreview, plan.day == model.anchor,
+              lunchOffer.proposal == model.lunchDefaultProposal(on: plan.day) else { return nil }
+        return lunchOffer
+    }
+
+    private func lunchBar(_ offer: LunchBarOffer) -> some View {
+        let proposal = offer.proposal
+        return VStack(alignment: .leading, spacing: 6) {
+            if offer.isConfirming {
+                Text(DayPanelText.lunchDefaultTime(proposal.range, calendar: model.calendar))
+                    .font(.subheadline)
+            } else {
+                Text(DayPanelText.lunchLine(proposal.range, day: proposal.day, today: model.today, calendar: model.calendar))
+                    .font(.subheadline)
+            }
             WrappingRowLayout(spacing: 8) {
-                Button("Für alle Tage") {
-                    Task { await model.applyLunchToAllDays(from: plan.day) }
-                    withAnimation { lunchChanged = false }
+                if offer.isConfirming {
+                    Button("Als Standard übernehmen") {
+                        guard visibleLunchOffer == offer else { return }
+                        withAnimation { lunchOffer = nil }
+                        Task {
+                            guard model.anchor == proposal.day else { return }
+                            await model.applyLunchDefault(proposal)
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button("Abbrechen") {
+                        guard visibleLunchOffer == offer else { return }
+                        withAnimation { lunchOffer = LunchBarOffer(proposal: proposal) }
+                    }
+                    .buttonStyle(.bordered)
+                } else {
+                    Button("Für alle Tage") {
+                        guard visibleLunchOffer == offer else { return }
+                        withAnimation { lunchOffer?.isConfirming = true }
+                    }
+                    .buttonStyle(.bordered)
+                    Button("Widerrufen") {
+                        guard visibleLunchOffer == offer else { return }
+                        withAnimation { lunchOffer = nil }
+                        Task {
+                            guard model.anchor == proposal.day, model.lunchDefaultProposal(on: proposal.day) == proposal else { return }
+                            await model.resetLunch(on: proposal.day)
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-                .buttonStyle(.bordered)
-                Button("Widerrufen") {
-                    Task { await model.resetLunch(on: plan.day) }
-                    withAnimation { lunchChanged = false }
-                }
-                .buttonStyle(.borderedProminent)
             }
         }
         .padding(10)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-        .task(id: lunchChanged) {
-            guard lunchChanged else { return }
-            try? await Task.sleep(for: .seconds(8))
-            withAnimation { lunchChanged = false }
+        .task(id: offer.timeoutID) {
+            guard let timeoutID = offer.timeoutID else { return }
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            guard !Task.isCancelled, lunchOffer?.timeoutID == timeoutID else { return }
+            withAnimation { lunchOffer = nil }
         }
     }
 
