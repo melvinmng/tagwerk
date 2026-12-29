@@ -30906,6 +30906,16 @@
         }
       }
     },
+    "Markierte Bereiche enthalten in der Sicherung weniger Einträge.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup contains fewer entries in the marked areas."
+          }
+        }
+      }
+    },
     "Markierung entfernen": {
       "localizations": {
         "en": {
@@ -46717,6 +46727,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Less"
+          }
+        }
+      }
+    },
+    "Weniger Einträge in der Sicherung. Auf dem iPhone %lld, in der Sicherung %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fewer entries in the backup. %lld on this iPhone, %lld in the backup"
           }
         }
       }

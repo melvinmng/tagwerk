@@ -106,7 +106,7 @@ struct UITestLayoutSheet: View {
         let header = BackupService.Header(format: "tagwerk", schemaVersion: 1, appVersion: "1.0",
                                           createdAt: "2026-10-12T07:10:00Z", includesPrivateNotes: false, includesFinance: true)
         let inspection = BackupService.Inspection(header: header, entities: BackupEntities())
-        let device = BackupService.Counts(tasks: 42, notes: 128, habits: 6, meals: 401, friends: 12, privateNotes: 75, finance: 3)
+        let device = BackupService.Counts(tasks: 42, notes: 128, habits: 8, meals: 401, friends: 12, privateNotes: 75, finance: 3)
         return RestoreComparisonSheet(inspection: inspection, device: device, encryptionEnabled: false,
                                       onReplace: {}, onCancel: {}, onProtect: {})
     }
