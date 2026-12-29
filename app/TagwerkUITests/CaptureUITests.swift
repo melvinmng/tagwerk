@@ -18,7 +18,8 @@ final class CaptureUITests: UITestCase {
         }
         let large = name.contains("NutrientCard") || name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let history = name.contains("WeightAndBodyFat") ? ["-TagwerkUITestWeightHistory"] : []
-        return Self.morningClockArguments + large + history
+        let sparse = name.contains("WeightOnPreviousDay") ? ["-TagwerkUITestSparseLog"] : []
+        return Self.morningClockArguments + large + history + sparse
     }
 
     /// The budget line of the day head, one element: "Noch etwa 1.480 Kilokalorien: Ziel 2.300, plus 260 aktiv, minus etwa 1.340 gegessen".
@@ -287,6 +288,22 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(confirmation.waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
         tapButton("Rückgängig")
         eventually("The confirmation did not disappear after undoing") { !confirmation.exists }
+    }
+
+    func testQuickEntryWeightOnPreviousDay_savesOnDisplayedDay() {
+        tab("Erfassen")
+        onScreen(label: "Vorheriger Tag").tap()
+        _ = onScreen(label: "Gestern")
+        onScreen(label: "Gewicht").tap()
+        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
+        app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
+        waitUntilGone(app.navigationBars["Gewicht"])
+        _ = onScreen(label: "Gestern")
+        let recent = captureButton("Letzten Eintrag bearbeiten")
+        XCTAssertTrue((recent.value as? String)?.contains("kg") == true)
+        XCTAssertFalse(app.buttons["Tagesprotokoll"].firstMatch.exists)
+        tapButton("Rückgängig")
+        waitUntilGone(recent)
     }
 
     func testNutrientCardKeepsAmountsAndDisclosureAccessible() throws {
