@@ -85,7 +85,7 @@ struct WeekView: View {
                             .contentShape(Rectangle())
                             .draggable(task.id.key)  // mockup WT1: drag to another day
                             .onTapGesture { onOpenTask(task.id) }
-                            .contextMenu { TaskContextMenu(item: task, actions: menuActions(task)) }
+                            .contextMenu { TaskContextMenu(item: task, actions: plannedActions(task)) }
                         }
                     }
                     ForEach(content.deadlines) { deadline in
@@ -118,6 +118,14 @@ struct WeekView: View {
     }
 
     // MARK: Rows
+
+    private func plannedActions(_ task: TaskItem) -> TaskMenuActions {
+        var actions = menuActions(task)
+        if model.planStore.assignment(for: task.id) != nil {
+            actions.unassign = { Task { await model.unassign(task.id) } }
+        }
+        return actions
+    }
 
     /// An all-day event: the row of the day list without a time, "Ganztägig" as its detail.
     private func allDayRow(_ event: CalendarEvent, plan: DayPlan) -> some View {
