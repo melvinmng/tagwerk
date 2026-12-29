@@ -81,6 +81,30 @@ struct CaptureModelTests {
         #expect(model.todayFigures.budget.base == 2000, "today's figures do not follow the shown day")
     }
 
+    @Test func reusingGoals_refreshesTodayAndItsPreviewWhileViewingYesterday() async throws {
+        let clock = self.clock
+        let today = PlanDay(date: clock.now, calendar: calendar)
+        let earlier = plan(from: today.adding(days: -30, calendar: calendar), kcal: 2150)
+        let yesterday = plan(from: today.adding(days: -1, calendar: calendar), kcal: 2300)
+        let model = makeWithBudget(FakeHealthStore(), plans: [earlier, yesterday, plan(from: today, kcal: 2000)])
+        await model.goBack()
+        #expect(model.page(for: today).figures.budget.base == 2000)
+        let goals = GoalStore(context: container.mainContext, settings: settings, calendar: calendar, now: { clock.now })
+        let editor = GoalPlanEditor(goals: goals, calendar: calendar, now: { clock.now })
+        let selection = try #require(editor.earlierPlanRanges.first { $0.plan.id == earlier.id })
+        let notified = ChangeFlag()
+        model.onTodayChanged = { notified.fire() }
+
+        editor.reuse(selection)
+        model.refreshGoalFigures()
+
+        #expect(model.day == yesterday.validFrom)
+        #expect(model.figures.plan == yesterday)
+        #expect(model.todayFigures.plan == editor.plan)
+        #expect(model.page(for: today).figures.budget.base == 2150)
+        #expect(notified.fired)
+    }
+
     @Test func budget_healthSumArrivesWithTheReload_andPagesShareIt() async {
         let health = FakeHealthStore()
         health.setGroupAccess(.asked, for: .activeEnergy)

@@ -71,6 +71,35 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         waitUntilGone(editor)
     }
 
+    func testJiraOnlyOpeningTheDayPlanRequiresDiscardingTheComment() {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        jiraRow.tap()
+        let editor = app.navigationBars["Aufgabe"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        let workday = app.switches["Arbeitstag"].firstMatch
+        scrollTo(workday, maxSwipes: 12)
+        if workday.value as? String != "1" { tapSettingsSwitch(workday) }
+        let showDay = app.buttons["Zum Tag in „Planen“"].firstMatch
+        scrollTo(showDay)
+        enterComment()
+
+        // The comment field follows the planning section. Scroll back if the keyboard moved the link off screen.
+        for _ in 0..<8 {
+            if showDay.exists && showDay.isHittable { break }
+            dragPage(towardsTop: true)
+        }
+        XCTAssertTrue(showDay.exists && showDay.isHittable)
+        showDay.tap()
+        tapButton("Weiter bearbeiten")
+        XCTAssertTrue(editor.exists)
+        // A second navigation attempt must still ask. The draft must not be discarded by the first prompt.
+        showDay.tap()
+        tapButton("Verwerfen und Tag öffnen")
+        waitUntilGone(editor)
+        eventually("The day plan did not open") { self.app.tabBars.buttons["Planen"].isSelected }
+    }
+
     func testGitHubOnlyFailedCommentStaysProtectedUntilDiscard() {
         openRemote()
         XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))

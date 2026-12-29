@@ -210,6 +210,11 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 
 Tippe auf einen bestehenden Artikel, um Name, Menge oder Kategorie zu ändern. Scheitert das Speichern in Apple Erinnerungen, erscheint die Meldung direkt im Blatt. Deine Eingaben bleiben dort erhalten. Du kannst sie korrigieren oder erneut auf **Sichern** tippen. Längere Notizen bearbeitest du in Erinnerungen.
 
+## Weitere Anleitungen
+
+- [Verschiebe eine geöffnete Notiz](docs/notes-move.md) mit Text und Anhängen direkt im Editor in einen anderen Ordner.
+- [Prüfe frühere Ernährungs- und Bewegungsziele](docs/goal-plan-history.md) und übernimm sie bei Bedarf ab heute.
+
 ## Persönliche Experimente
 
 Unter **Erfassen → Wochenrückblick → Experiment anlegen** kannst du eine Frage zum Vorlesungspuffer, zur Lernzeit oder zur Länge eines Fokusblocks wählen oder eine eigene Frage formulieren. Lege zwei Varianten, die Abendfrage und eine Skala von 1 bis 5 fest. Ein höherer Wert sollte für dich besser sein. Es kann jeweils ein Experiment laufen.

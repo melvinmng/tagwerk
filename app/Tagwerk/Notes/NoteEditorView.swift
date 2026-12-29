@@ -257,6 +257,7 @@ struct NoteEditorView: View {
         isChoosingPhotos = false
         isChoosingFile = false
         photoItems = []
+        isMovingNote = false
         isAddingToShopping = false
         translation = nil
         checkboxTask = nil
