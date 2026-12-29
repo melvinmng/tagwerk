@@ -4,7 +4,8 @@ import XCTest
 final class AgendaLayoutUITests: DayPlannerUITestCase {
     override var extraLaunchArguments: [String] {
         let appearance = name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
-        return ["-TagwerkUITestNow", "2026-12-14T09:30", "-TagwerkDemoAI", "-TagwerkUITestBusyAgenda"] + appearance
+        let now = name.contains("RunningWeek") ? "2026-12-14T10:30" : "2026-12-14T09:30"
+        return ["-TagwerkUITestNow", now, "-TagwerkDemoAI", "-TagwerkUITestBusyAgenda"] + appearance
     }
 
     private func checkGroup(_ identifier: String, screen: String) throws {
@@ -51,6 +52,24 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         XCTAssertTrue(app.buttons["planning.assistant.month"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
+    func testRunningWeekEventAndTaskBlockKeepBothTimes() throws {
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        XCTAssertTrue(app.buttons["planning.assistant.week"].firstMatch.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        for (title, start, end) in [("Seminar", "10:00", "12:30"),
+                                    ("Übergabe für die nächste Schicht", "16:00", "16:15"),
+                                    ("Pretest vorbereiten", "14:00", "15:00")] {
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", title, start)).firstMatch
+            scrollTo(row)
+            let label = row.label
+            XCTAssertEqual(label.components(separatedBy: end).count, 2)
+            if title == "Seminar" { XCTAssertTrue(label.contains("noch 120 min")) }
+            if title == "Pretest vorbereiten" { XCTAssertTrue(label.contains("Zeitblock")) }
+            try Self.exportLayout(app, screen: "Planen › Woche › \(title)")
+        }
+    }
+
     func testWeekAndMonth() throws {
         try checkPeriods(prefix: "")
         let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Aktionstag des Teams")).firstMatch
@@ -61,6 +80,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
             (scopes.frame.maxY, drawer.exists ? drawer.frame.minY : tabs.frame.minY)
         }) else { return }
         XCTAssertTrue(event.label.contains("Ganztägig"))
+        XCTAssertFalse(event.label.contains("00:00"))
         XCTAssertGreaterThanOrEqual(event.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Monatsdetails")
         event.tap()
@@ -96,6 +116,9 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
             }
             XCTAssertEqual(control.label, "\(label) mit KI planen")
             XCTAssertGreaterThanOrEqual(control.frame.height, Self.minimumTapTarget)
+            if scope == "week" {
+                try Self.exportLayout(app, screen: "\(prefix)Planen › Wochentrenner")
+            }
             try AuditAllowlist.audit(app, screen: "\(prefix)Planen › \(label)", for: [.textClipped])
         }
     }

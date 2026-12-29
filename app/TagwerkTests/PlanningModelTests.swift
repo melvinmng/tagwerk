@@ -3530,8 +3530,24 @@ struct PlanningModelTests {
         let model = await weekModel()
         let content = model.weekContent(for: try weekPlan(model, day: 18))
         #expect(content.allDay.map(\.title) == ["Dienstreise"])
+        #expect(content.allDay.first?.timelineEnd(calendar: calendar) == nil)
         #expect(content.timed.map(\.event.title) == ["morning", "afternoon"])
         #expect(content.hasEntries)
+    }
+
+    @Test func weekContent_runningEventKeepsItsUpdatedEndAlongsideRemainingMinutes() async throws {
+        let event = timedEvent("review", at(18, 9), at(18, 11))
+        calendarStore.storedEvents = [event]
+        let model = await weekModel()
+        let original = try weekPlan(model, day: 18)
+        let before = try #require(model.weekContent(for: original).timed.first)
+        #expect(before.event.timelineEnd(calendar: calendar) == DateText.time(at(18, 11), calendar: calendar))
+        await model.updateEvent(event, with: draft(event, end: at(18, 11, 45)), span: .thisEvent)
+        let updated = try weekPlan(model, day: 18)
+        let after = try #require(model.weekContent(for: updated).timed.first)
+        #expect(after.event.timelineEnd(calendar: calendar) == DateText.time(at(18, 11, 45), calendar: calendar))
+        #expect(model.runningRemaining(of: after.event, on: today) == 105)
+        #expect(timedEvent("instant", at(18, 9), at(18, 9)).timelineEnd(calendar: calendar) == nil)
     }
 
     @Test func weekContent_overlappingEventsStayAndAreOrderedByStart() async throws {
@@ -3577,6 +3593,7 @@ struct PlanningModelTests {
         let entry = try #require(content.timed.first)
         #expect(content.timed.count == 1)
         #expect(entry.taskID == withBlock.id)
+        #expect(entry.event.timelineEnd(calendar: calendar) == DateText.time(at(18, 12), calendar: calendar))
         #expect(entry.isBlock)
         // The task without a block is not part of the entries; the week lists it as "planned without time".
         #expect(plan.assigned.map(\.title) == ["Abgabe"])
