@@ -65,6 +65,24 @@ class TaskLoadUITestCase: UITestCase {
 final class TaskLoadUITests: TaskLoadUITestCase {
     // MARK: Editor
 
+    func testEffortPresetsSaveTheSelectedDuration() {
+        openEditorOfNewLocalTask()
+        let short = app.buttons[AccessibilityID.TaskLoad.estimate(45)].firstMatch
+        let long = app.buttons[AccessibilityID.TaskLoad.estimate(90)].firstMatch
+        dragUntilClearOfBars(short, towardsTopWhileAbsent: true, what: "45-minute preset")
+        XCTAssertEqual(short.label, "45 Minuten")
+        short.tap()
+        eventually("The 45-minute preset was not applied") { short.isSelected }
+        dragUntilClearOfBars(long, towardsTopWhileAbsent: false, what: "90-minute preset")
+        XCTAssertEqual(long.label, "90 Minuten")
+        long.tap()
+        eventually("The new estimate did not replace the first one") { long.isSelected && !short.isSelected }
+        save()
+        openEditor()
+        dragUntilClearOfBars(long, towardsTopWhileAbsent: true, what: "Saved estimate")
+        XCTAssertTrue(long.isSelected, "The editor did not restore the 90-minute estimate")
+    }
+
     func testEditorOffersFourChoicesAndNamesTheSource() throws {
         openEditorOfNewLocalTask()
         for name in ["none", "low", "medium", "high"] { XCTAssertTrue(option(name).exists, "The choice \(name) is missing") }
