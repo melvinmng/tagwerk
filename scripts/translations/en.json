@@ -5274,5 +5274,10 @@
   "Die Einplanung am %@ wird ebenfalls entfernt.": "The task will also be removed from the plan for %@.",
   "Das Issue verschwindet aus deinen Aufgaben.": "The issue will be removed from your tasks.",
   "Das Issue und seine Daten bleiben auf GitHub unverändert.": "The issue and its data will remain unchanged on GitHub.",
-  "Titel kopieren": "Copy title"
+  "Titel kopieren": "Copy title",
+  "%@ verschieben": "Move %@",
+  "%@ · nach Fälligkeit": "%@ · after due date",
+  "Fälligkeit: %@": "Due: %@",
+  "Geschätzte Dauer: %@": "Estimated duration: %@",
+  "Ohne Fälligkeit": "No due date"
 }
