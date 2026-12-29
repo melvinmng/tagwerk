@@ -279,6 +279,14 @@ Unter **Finanzen → Prognose → Geplante Einmalposten** zeigt Tagwerk in der L
 - **Datensicherung:** Der Eingang ist ein Zwischenspeicher, von der Sicherung ausgenommen und nicht durchsuchbar.
 - **Mail zu Aufgabe:** Aus einer geteilten Mail (oder Text aus der Zwischenablage über das Menü am „+“ in „Aufgaben“) wird eine Aufgabe mit dem Betreff als Titel und, wenn die Mail eine Nachrichten-ID hat, einem Link zurück zur Mail. Auf Wunsch schlägt ChatGPT Titel, Zusammenfassung und Fälligkeit vor, nur nach Zustimmung unter Einstellungen › KI und nur auf dein Tippen auf „Mit ChatGPT zusammenfassen“. Gesendet werden Betreff, Absendername und Text (höchstens 12 000 Zeichen), nie Anhänge, Adressen, Empfänger oder die Nachrichten-ID.
 
+## Anleitungen für den Alltag
+
+- [Notizen im Papierkorb](docs/notizen-papierkorb.md) erklärt, welche Notizen bei einer Suche oder Mehrfachauswahl endgültig gelöscht werden.
+- [Weckzeit in der Schlafansicht](docs/schlaf-weckzeit.md) zeigt, wie du den nächsten Alarm und die verbleibende Zeit abliest.
+- [Abfahrtszeit bei fester Fahrdauer](docs/fahrzeit-abfahrt.md) erklärt die Vorschau bei Fahrten über Mitternacht und bei Zeitumstellungen.
+- [Kontostände nachtragen](docs/kontostaende-nachtragen.md) zeigt an Beispielen, welche Beträge leere Felder am gewählten Datum übernehmen.
+- [Fokusverlauf](docs/fokusverlauf.md) erklärt, wie du die Sitzungen eines Tages aufrufst und wie sich die Fokuszeit berechnet.
+
 ## Tagwerk verbessern
 
 Das reguläre Projekt hat kein Telemetrieziel. Unter **Einstellungen → Datenschutz → Tagwerk verbessern** stehen die beiden freiwilligen Freigaben, die Datenvorschau und der Widerruf. Die Einrichtung lässt sich jederzeit ohne Freigabe fortsetzen. Die gesonderte Testkonfiguration akzeptiert nur eine lokale HTTPS-Verbindung im Debug-Simulator.

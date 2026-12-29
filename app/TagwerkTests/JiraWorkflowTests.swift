@@ -262,6 +262,28 @@ struct JiraWorkflowTests {
         #expect(model.items.filter { $0.jiraKey == "APP-43" }.count == 1)
     }
 
+    @Test func confirmedCommentClearsTheDraftEvenWhenJiraReadbackFails() async throws {
+        let source = DemoJira.provider(transport: network)
+        let tasks = try await source.openTasks()
+        let task = try #require(tasks.first)
+        let model = TaskEditorModel(item: task, provider: source, addComment: AppTaskEditorSheet.commentAction(for: source))
+        await model.prepareJira()
+        try #require(model.canComment)
+        model.comment = "Test"
+        // Only the refresh after the POST requests transitions. Reject its payload.
+        try await network.respond("/comment", method: "POST", status: 201)
+        try await network.respond("/transitions", .object([:]))
+        await model.postComment()
+        #expect(model.commentSent && model.commentError == nil)
+        #expect(model.comment.isEmpty && !model.hasUnsentComment)
+        await model.postComment()
+        let writes = await network.writes()
+        #expect(writes.count == 1)
+        let calls = await network.recorded()
+        let post = try #require(calls.lastIndex { $0.method == "POST" && $0.path.hasSuffix("/comment") })
+        #expect(calls.dropFirst(post + 1).contains { $0.path.hasSuffix("/transitions") })
+    }
+
     @Test func editorKeepsFailedCommentWhenJiraRevokesPermission() async throws {
         let source = DemoJira.provider(transport: network)
         let tasks = try await source.openTasks()

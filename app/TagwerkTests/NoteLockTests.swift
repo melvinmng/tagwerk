@@ -166,6 +166,50 @@ struct NoteLockTests {
         #expect(!lock.isConcealed(locked, in: notes) && !lock.isConcealed(journal, in: notes))
     }
 
+    @Test func trashDeletion_requiresUnlockForTheEntireBatchAndRechecksBeforeDeleting() async throws {
+        let store = NoteStore(context: container.mainContext)
+        let lockedID = try #require(store.create(text: "Locked")).id
+        let openID = try #require(store.create(text: "Open")).id
+        store.setLocked([lockedID], true)
+        store.trash([lockedID, openID], undo: nil)
+        let trash = store.notes(.trash)
+        let all = try #require(NoteTrashDeletion(notes: trash, scope: .all, isSearching: false))
+        let openOnly = try #require(NoteTrashDeletion(notes: trash, scope: .selected([openID]), isSearching: true))
+        #expect(!all.requiresUnlock(in: store, lock: lock))
+        #expect(await lock.setEnabled(true))
+        lock.lockNow()
+        #expect(all.requiresUnlock(in: store, lock: lock))
+        #expect(!openOnly.requiresUnlock(in: store, lock: lock))
+
+        authenticator.result = false
+        #expect(!(await lock.unlock(reason: NoteLock.reason)))
+        #expect(store.deleteFromTrash(all, lock: lock).isEmpty)
+        #expect(store.trashedCount == 2)
+
+        authenticator.result = true
+        #expect(await lock.unlock(reason: NoteLock.reason))
+        #expect(!all.requiresUnlock(in: store, lock: lock))
+        lock.appDidEnterBackground()
+        #expect(store.deleteFromTrash(all, lock: lock).isEmpty)
+        #expect(store.trashedCount == 2)
+        #expect(await lock.unlock(reason: NoteLock.reason))
+        #expect(store.deleteFromTrash(all, lock: lock) == [lockedID, openID])
+        #expect(store.trashedCount == 0)
+    }
+
+    @Test func trashDeletion_honorsPrivateFolderProtection() async throws {
+        let store = NoteStore(context: container.mainContext)
+        let journal = store.openJournalEntry(dayKey: "2026-11-18")
+        store.trash(journal.id)
+        let deletion = try #require(NoteTrashDeletion(notes: store.notes(.trash), scope: .all, isSearching: false))
+        #expect(await lock.setEnabled(true))
+        #expect(await lock.setLocksPrivateFolders(true))
+        lock.lockNow()
+        #expect(deletion.requiresUnlock(in: store, lock: lock))
+        #expect(store.deleteFromTrash(deletion, lock: lock).isEmpty)
+        #expect(store.trashedCount == 1)
+    }
+
     // MARK: Rule 4: the assistant and the session
 
     /// A locked note is private while the lock is closed, open to the assistant while it is unlocked, and private again when the

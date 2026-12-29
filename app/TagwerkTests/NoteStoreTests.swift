@@ -552,12 +552,43 @@ struct NoteStoreTests {
         #expect(store.purgeExpired(calendar: calendar) == 0)
     }
 
-    @Test func emptyTrash_removesOnlyTrashedNotes() throws {
-        let kept = try #require(store.create(text: "bleibt"))
-        let gone = try #require(store.create(text: "weg"))
-        store.trash(gone.id)
-        store.emptyTrash()
-        #expect(store.trashedCount == 0 && store.notes().map(\.id) == [kept.id])
+    @Test func filteredTrashSelection_countsAndDeletesOnlyVisibleSelectedNotes() throws {
+        let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+        let visible = try #require(store.create(text: "Visible"))
+        let visibleID = visible.id
+        let hidden = try #require(store.create(text: "Hidden"))
+        let unselected = try #require(store.create(text: "Unselected"))
+        store.trash([visibleID, hidden.id, unselected.id], undo: nil)
+        let selection: Set<UUID> = [visibleID, hidden.id]
+        let deletion = try #require(NoteTrashDeletion(notes: [visible, unselected], scope: .selected(selection), isSearching: true))
+        #expect(deletion.title == "1 Notiz endgültig löschen?")
+        #expect(store.deleteFromTrash(deletion, lock: lock) == [visibleID])
+        #expect(Set(store.notes(.trash).map(\.id)) == [hidden.id, unselected.id])
+    }
+
+    @Test func deleteFromTrash_removesOnlyConfirmedEntriesStillInTheTrash() throws {
+        let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+        let kept = try #require(store.create(text: "Live"))
+        let restored = try #require(store.create(text: "Restored"))
+        let retrash = try #require(store.create(text: "Trashed again"))
+        let goneID = try #require(store.create(text: "Remove")).id
+        store.trash([restored.id, retrash.id, goneID], undo: nil)
+        let deletion = try #require(NoteTrashDeletion(notes: store.notes(.trash), scope: .all, isSearching: false))
+
+        let added = try #require(store.create(text: "Added later"))
+        store.trash(added.id)
+        store.restore(restored.id)
+        store.restore(retrash.id)
+        advance()
+        store.trash(retrash.id)
+
+        #expect(store.deleteFromTrash(deletion, lock: lock) == [goneID])
+        #expect(store.note(id: goneID) == nil)
+        #expect(Set(store.notes().map(\.id)) == [kept.id, restored.id])
+        #expect(Set(store.notes(.trash).map(\.id)) == [added.id, retrash.id])
+        let revision = store.revision
+        #expect(store.deleteFromTrash(deletion, lock: lock).isEmpty)
+        #expect(store.revision == revision)
     }
 
     @Test func trashedThought_doesNotBlockANewOneForTheSameDay() throws {

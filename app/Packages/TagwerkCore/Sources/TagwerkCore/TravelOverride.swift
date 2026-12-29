@@ -34,6 +34,31 @@ public enum TravelOverrideMode: Hashable, Sendable {
     }
 }
 
+/// Departure from the duration currently selected in the travel form.
+public struct FixedTravelDeparturePreview {
+    public let departure: Date
+    public let text: String
+    public let beginsBeforeEventDay: Bool
+
+    public init?(eventStart: Date, mode: TravelOverrideMode, calendar: Calendar, locale: Locale = .current) {
+        guard case .fixed(let minutes) = mode else { return nil }
+        departure = eventStart.addingTimeInterval(-TimeInterval(TravelOverrideRules.clampedFixedMinutes(minutes)) * 60)
+        let departureDay = calendar.startOfDay(for: departure)
+        beginsBeforeEventDay = departureDay < calendar.startOfDay(for: eventStart)
+
+        let timeZone = calendar.timeZone
+        let time = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: timeZone).hour().minute()
+        var style = beginsBeforeEventDay ? time.day().month(.abbreviated).year() : time
+        // Include the offset on a clock-change day so a repeated local time identifies the correct occurrence.
+        let changesOnDepartureDay = timeZone.nextDaylightSavingTimeTransition(after: departureDay.addingTimeInterval(-1))
+            .map { calendar.isDate($0, inSameDayAs: departureDay) } ?? false
+        if changesOnDepartureDay || timeZone.secondsFromGMT(for: departure) != timeZone.secondsFromGMT(for: eventStart) {
+            style = style.timeZone(.localizedGMT(.short))
+        }
+        text = departure.formatted(style)
+    }
+}
+
 /// Where the trip to an event starts, when the user decided it by hand (PL14c).
 public enum TravelStart: String, Sendable, Codable, CaseIterable {
     /// Always from home, also right after another event.

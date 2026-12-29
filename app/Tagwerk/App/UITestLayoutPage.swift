@@ -313,13 +313,14 @@ struct UITestLayoutSheet: View {
         case .focusWeek:
             let calendar = Calendar.tagwerk
             let monday = calendar.dateInterval(of: .weekOfYear, for: planning.now())?.start ?? planning.now()
-            let sessions: [(Date, FocusRewardPiece, Int)] = [
-                (monday.addingTimeInterval(10 * 3600), .completed(.three), 25 * 60),
-                (monday.addingTimeInterval(11 * 3600), .endedEarly(.two), 10 * 60),
-                (monday.addingTimeInterval(34 * 3600), .completed(.four), 50 * 60),
-                (monday.addingTimeInterval(83 * 3600), .completed(.five), 90 * 60)
+            let sessions: [FocusCollection.Session] = [
+                (monday.addingTimeInterval(10 * 3600 - 1500), monday.addingTimeInterval(10 * 3600), "Notes", .completed(.three), 1500),
+                (monday.addingTimeInterval(11 * 3600 - 600), monday.addingTimeInterval(11 * 3600), "", .endedEarly(.two), 600),
+                (monday.addingTimeInterval(33 * 3600), monday.addingTimeInterval(34 * 3600),
+                 "Complete the quarterly progress report for the entire project", .completed(.four), 50 * 60),
+                (monday.addingTimeInterval(83 * 3600 - 5400), monday.addingTimeInterval(83 * 3600), "Reading", .completed(.five), 5400)
             ]
-            NavigationStack { FocusCollectionList(weeks: FocusCollection.weeks(sessions: sessions, calendar: calendar)) }
+            NavigationStack { FocusCollectionList(weeks: FocusCollection.weeks(sessionDetails: sessions, calendar: calendar)) }
         case .filters:
             NavigationStack { FocusFilterGuideView() }
         case .calculator:

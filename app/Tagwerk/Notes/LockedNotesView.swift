@@ -7,7 +7,7 @@ import TagwerkCore
 struct LockedNotesView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
-    @State private var deletingForGood: [UUID] = []
+    @State private var deletingForGood: NoteTrashDeletion?
 
     var body: some View {
         let lock = environment.noteLock
@@ -54,11 +54,8 @@ struct LockedNotesView: View {
                 }
             }
         }
-        .confirmationDialog("Notiz endgültig löschen?", isPresented: deletingForGoodBinding, titleVisibility: .visible) {
-            Button("Endgültig löschen", role: .destructive) {
-                for id in deletingForGood { store.delete(id) }
-            }
-            Button("Abbrechen", role: .cancel) {}
+        .noteTrashConfirmation($deletingForGood) { deletion in
+            store.deleteFromTrash(deletion, lock: lock)
         }
         .navigationTitle("Gesperrte Notizen")
         .navigationBarTitleDisplayMode(.inline)
@@ -82,18 +79,18 @@ struct LockedNotesView: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
             .swipeActions(edge: .trailing) {
-                Button { deletingForGood = [note.id] } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
+                Button { requestDeletion(of: note) } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
             }
             .swipeActions(edge: .leading) {
                 Button { store.restore(note.id) } label: { Label("Wiederherstellen", systemImage: "arrow.uturn.backward") }.tint(.green)
             }
             .contextMenu {
                 Button { store.restore(note.id) } label: { Label("Wiederherstellen", systemImage: "arrow.uturn.backward") }
-                Button(role: .destructive) { deletingForGood = [note.id] } label: { Label("Endgültig löschen", systemImage: "trash") }
+                Button(role: .destructive) { requestDeletion(of: note) } label: { Label("Endgültig löschen", systemImage: "trash") }
             }
     }
 
-    private var deletingForGoodBinding: Binding<Bool> {
-        Binding(get: { !deletingForGood.isEmpty }, set: { if !$0 { deletingForGood = [] } })
+    private func requestDeletion(of note: NoteRecord) {
+        deletingForGood = NoteTrashDeletion(notes: [note], scope: .selected([note.id]), isSearching: false)
     }
 }

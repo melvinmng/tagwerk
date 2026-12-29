@@ -100,7 +100,11 @@ struct FreeNoteCheckboxTaskTests {
         store.trash(note.id)
         #expect(draft(note) == nil)
         #expect(!source.isCurrent(in: store, editorText: text))
-        store.emptyTrash()
+        let id = note.id
+        let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+        let deletion = try #require(NoteTrashDeletion(notes: [note], scope: .selected([id]), isSearching: false))
+        #expect(store.deleteFromTrash(deletion, lock: lock) == [id])
+        #expect(store.note(id: id) == nil)
         #expect(!source.isCurrent(in: store, editorText: text))
     }
 

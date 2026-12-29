@@ -2851,6 +2851,46 @@
         }
       }
     },
+    "%lld Notizen endgültig löschen?": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Notiz endgültig löschen?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Notizen endgültig löschen?"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Permanently delete %lld note?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Permanently delete %lld notes?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Notizen kommen nach „Zuletzt gelöscht“.": {
       "localizations": {
         "en": {
@@ -6410,6 +6450,16 @@
         }
       }
     },
+    "Abfahrtszeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Departure time"
+          }
+        }
+      }
+    },
     "Abgeben": {
       "localizations": {
         "en": {
@@ -7376,6 +7426,7 @@
       }
     },
     "Alle Notizen in „Zuletzt gelöscht“ endgültig löschen?": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11642,6 +11693,16 @@
         }
       }
     },
+    "Bereits erfasst · %@ am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already recorded · %@ on %@"
+          }
+        }
+      }
+    },
     "Bereits erfasste Mahlzeiten ändern sich nicht.": {
       "localizations": {
         "en": {
@@ -13924,6 +13985,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Date"
+          }
+        }
+      }
+    },
+    "Datum unbekannt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown date"
           }
         }
       }
@@ -22046,6 +22117,16 @@
         }
       }
     },
+    "Freier Fokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free focus"
+          }
+        }
+      }
+    },
     "Freier Fokus-Timer, im Hintergrund": {
       "localizations": {
         "en": {
@@ -26501,6 +26582,16 @@
         }
       }
     },
+    "Im Tagesraster des Termins siehst du die Fahrt ab Mitternacht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event’s day grid shows the trip from midnight onwards."
+          }
+        }
+      }
+    },
     "Im Tagesstart": {
       "localizations": {
         "en": {
@@ -28882,6 +28973,16 @@
         }
       }
     },
+    "Kein Stand bis zu diesem Datum. Kein Eintrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No balance by this date. No entry."
+          }
+        }
+      }
+    },
     "Kein Wasser erfasst": {
       "localizations": {
         "en": {
@@ -30903,22 +31004,22 @@
         }
       }
     },
-    "Leere Felder bleiben beim letzten Stand. Schulden werden als negativer Betrag geführt.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empty fields stay at the last balance. Debts are entered as a negative amount."
-          }
-        }
-      }
-    },
     "Leere Felder übernehmen den Jahresüberschuss und im letzten Jahr den Restwert.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Blank fields use the annual surplus and add the residual value in the final year."
+          }
+        }
+      }
+    },
+    "Leere Felder übernehmen den letzten Stand bis zum gewählten Datum. Schulden werden als negativer Betrag geführt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty fields use the latest balance on or before the selected date. Enter debts as negative amounts."
           }
         }
       }
@@ -35600,6 +35701,7 @@
       }
     },
     "Notiz endgültig löschen?": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -36423,6 +36525,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next occurrences"
+          }
+        }
+      }
+    },
+    "Nächste Weckzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next wake time"
           }
         }
       }
@@ -53627,16 +53739,6 @@
         }
       }
     },
-    "noch kein Stand": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "no balance yet"
-          }
-        }
-      }
-    },
     "noch leer": {
       "localizations": {
         "en": {
@@ -54108,16 +54210,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "unverändert": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "unchanged"
           }
         }
       }
@@ -55260,6 +55352,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Accept the longer working time first."
+          }
+        }
+      }
+    },
+    "Übernimmt %@ vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carries forward %@ from %@"
           }
         }
       }

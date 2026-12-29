@@ -3,11 +3,27 @@ import Foundation
 /// One brick of the collection: a session of a minute or more (FO8c).
 public struct FocusBrick: Sendable, Equatable {
     public let piece: FocusRewardPiece
-    public let focusedMinutes: Int
+    public let focusedSeconds: Int
+    public let title: String
+    public let start: Date?
+    public let endedAt: Date?
+
+    public var focusedMinutes: Int { focusedSeconds / 60 }
 
     public init(piece: FocusRewardPiece, focusedMinutes: Int) {
         self.piece = piece
-        self.focusedMinutes = focusedMinutes
+        self.focusedSeconds = focusedMinutes * 60
+        self.title = ""
+        self.start = nil
+        self.endedAt = nil
+    }
+
+    public init(session: FocusCollection.Session) {
+        self.piece = session.piece
+        self.focusedSeconds = session.focusedSeconds
+        self.title = session.title
+        self.start = session.start
+        self.endedAt = session.endedAt
     }
 }
 
@@ -35,11 +51,18 @@ public enum FocusCollection {
     /// Height of a brick per stage 1...5 in points when the column has room.
     public static let stageHeights = [8.0, 14.0, 22.0, 32.0, 44.0]
 
-    /// The collection by calendar week, newest week first. A week without a session does not appear.
+    /// The saved title and times belong to the session, even if its task changes later.
+    public typealias Session = (start: Date?, endedAt: Date, title: String, piece: FocusRewardPiece, focusedSeconds: Int)
+
     public static func weeks(sessions: [(endedAt: Date, piece: FocusRewardPiece, focusedSeconds: Int)],
                              calendar: Calendar) -> [FocusCollectionWeek] {
-        var grouped: [Date: [(endedAt: Date, piece: FocusRewardPiece, focusedSeconds: Int)]] = [:]
-        for session in sessions {
+        weeks(sessionDetails: sessions.map { (nil, $0.endedAt, "", $0.piece, $0.focusedSeconds) }, calendar: calendar)
+    }
+
+    /// The collection by calendar week, newest week first. A week without a session does not appear.
+    public static func weeks(sessionDetails: [Session], calendar: Calendar) -> [FocusCollectionWeek] {
+        var grouped: [Date: [Session]] = [:]
+        for session in sessionDetails {
             let start = calendar.dateInterval(of: .weekOfYear, for: session.endedAt)?.start ?? calendar.startOfDay(for: session.endedAt)
             grouped[start, default: []].append(session)
         }
@@ -50,12 +73,17 @@ public enum FocusCollection {
             var seconds = 0
             for session in ordered {
                 let offset = calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: session.endedAt)).day ?? 0
-                days[min(max(offset, 0), 6)].append(FocusBrick(piece: session.piece, focusedMinutes: session.focusedSeconds / 60))
+                days[min(max(offset, 0), 6)].append(FocusBrick(session: session))
                 seconds += session.focusedSeconds
             }
             return FocusCollectionWeek(start: start, days: days, focusedMinutes: seconds / 60,
                                        summary: FocusReward.summary(of: ordered.map(\.piece)))
         }
+    }
+
+    /// Count partial minutes across sessions before dropping the day's remaining seconds.
+    public static func dayMinutes(_ bricks: [FocusBrick]) -> Int {
+        bricks.reduce(0) { $0 + $1.focusedSeconds } / 60
     }
 
     /// Height of a brick in points for a column of `available` points that holds `bricks`; stages 1...5 map to

@@ -50,6 +50,25 @@ class NoteLockUITestCase: UITestCase {
         choose("Jetzt sperren", onCard: title, file: file, line: line)
     }
 
+    /// The trash already contains an unprotected demo note. Add a locked note, then close the session.
+    func openMixedTrash(file: StaticString = #filePath, line: UInt = #line) {
+        openOwnNotes(file: file, line: line)
+        lockWithIntro(Self.giftTitle, file: file, line: line)
+        choose("Löschen", onCard: Self.giftTitle, file: file, line: line)
+        XCTAssertTrue(card(Self.giftTitle).waitForNonExistence(timeout: Self.timeout), file: file, line: line)
+        app.navigationBars.buttons.firstMatch.tap()
+        let trash = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zuletzt gelöscht")).firstMatch
+        scrollClearOfNotice(trash, file: file, line: line)
+        trash.tap()
+        XCTAssertTrue(card(Self.giftTitle).waitForExistence(timeout: Self.timeout), file: file, line: line)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(card(Self.giftTitle).waitForExistence(timeout: Self.timeout), file: file, line: line)
+        eventually("The trashed note was not locked", file: file, line: line) {
+            self.card(Self.giftTitle).label.contains("Gesperrt")
+        }
+    }
+
     /// An element of the rendered page of an open note.
     func pageText(_ text: String) -> XCUIElement {
         app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -167,6 +186,25 @@ final class NoteLockUITests: NoteLockUITestCase {
         XCTAssertTrue(app.navigationBars["Notiz"].waitForExistence(timeout: Self.timeout), "The restored note did not open")
     }
 
+    func testTrashConfirmationCountsBothNotesAndCancelKeepsThem() {
+        openMixedTrash()
+        tapButton("Alle löschen")
+        let question = app.staticTexts["2 Notizen endgültig löschen?"].firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: Self.timeout))
+        tapButton("Abbrechen")
+        XCTAssertTrue(question.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(card(Self.giftPreview).waitForExistence(timeout: Self.timeout), "The protected note did not unlock")
+        XCTAssertTrue(card("Alte Einkaufsidee").exists)
+
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("Einkaufsidee")
+        XCTAssertTrue(card(Self.giftTitle).waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("Alte Einkaufsidee").exists)
+        XCTAssertFalse(app.buttons["Alle löschen"].exists, "A filtered trash must not offer global deletion")
+    }
+
     func testUnlockRemovesMark() {
         openOwnNotes()
         lockWithIntro(Self.giftTitle)
@@ -223,6 +261,15 @@ final class NoteLockDeniedUITests: NoteLockUITestCase {
         // The check fails: the note stays.
         XCTAssertTrue(card(Self.giftTitle).waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(card(Self.giftTitle).exists, "A hidden note was deleted without the check")
+    }
+
+    func testFailedUnlockCancelsGlobalTrashDeletion() {
+        openMixedTrash()
+        tapButton("Alle löschen")
+        XCTAssertFalse(app.buttons["Endgültig löschen"].firstMatch.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["Abbrechen"].exists, "A failed unlock must not open a confirmation")
+        XCTAssertTrue(card(Self.giftTitle).label.contains("Gesperrt"))
+        XCTAssertTrue(card("Alte Einkaufsidee").exists)
     }
 
     func testPrivateFolderShowsLockScreen() {

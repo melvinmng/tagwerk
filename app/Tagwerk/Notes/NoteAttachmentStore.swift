@@ -422,13 +422,31 @@ final class NoteAttachmentStore {
     /// file is lost before the replacement of the records succeeded.
     func stageDelete(ids: some Collection<UUID>) -> [URL] {
         guard !ids.isEmpty else { return [] }
-        let wanted = Set(ids)
+        return stageDelete(ids: Set(ids), from: records())
+    }
+
+    /// Fetch once for the entire trash selection. Abort the deletion if the attachments cannot be read.
+    func stageDelete(noteIDs: Set<UUID>) throws -> [URL] {
+        let all = try context.fetch(FetchDescriptor<NoteAttachmentRecord>())
+        let selected = all.filter { $0.noteID.map(noteIDs.contains) == true }
+        return stageDelete(ids: Set(selected.map(\.id)), from: all)
+    }
+
+    private func stageDelete(ids wanted: Set<UUID>, from records: [NoteAttachmentRecord]) -> [URL] {
+        guard !wanted.isEmpty else { return [] }
         var urls: [URL] = []
-        for record in records() where wanted.contains(record.id) || record.companionOfID.map(wanted.contains) == true {
+        for record in records where wanted.contains(record.id) || record.companionOfID.map(wanted.contains) == true {
             urls.append(fileURL(for: record))
             context.delete(record)
         }
         return urls
+    }
+
+    /// Called only after the notes and their attachment records have been deleted in one save.
+    func finishTrashDeletion(at urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        removeFiles(at: urls)
+        revision += 1
     }
 
     /// Removes files from the store directory. A file that is already gone is not an error.

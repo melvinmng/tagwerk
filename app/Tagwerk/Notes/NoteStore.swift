@@ -379,13 +379,23 @@ final class NoteStore {
         save()
     }
 
-    /// Empties "Zuletzt gelöscht".
-    func emptyTrash() {
-        for record in all() where record.deletedAt != nil {
-            attachments?.deleteAll(of: record.id)
-            context.delete(record)
+    /// Recheck the whole batch before touching any attachments. The lock may have closed while the dialog was open.
+    @discardableResult
+    func deleteFromTrash(_ deletion: NoteTrashDeletion, lock: NoteLock) -> Set<UUID> {
+        let records = all().filter { deletion.contains(id: $0.id, deletedAt: $0.deletedAt) }
+        guard !records.isEmpty, !records.contains(where: { lock.isConcealed($0, in: self) }) else { return [] }
+        let ids = Set(records.map(\.id))
+        let files: [URL]
+        do {
+            files = try attachments?.stageDelete(noteIDs: ids) ?? []
+        } catch {
+            logger.error("Reading attachments before trash deletion failed: \(error.localizedDescription, privacy: .public)")
+            return []
         }
-        save()
+        for record in records { context.delete(record) }
+        guard save() else { return [] }
+        attachments?.finishTrashDeletion(at: files)
+        return ids
     }
 
     /// Removes the notes that are past the retention time of the trash; returns how many went.
