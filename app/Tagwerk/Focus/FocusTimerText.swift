@@ -11,8 +11,8 @@ enum FocusTimerText {
     }
 
     /// For VoiceOver: "24 Minuten, 10 Sekunden".
-    static func spoken(_ seconds: Int) -> String {
-        Duration.seconds(max(0, seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+    static func spoken(_ seconds: Int, locale: Locale = .current) -> String {
+        Duration.seconds(max(0, seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
     }
 
     static func phaseName(_ phase: FocusPhase) -> String {
@@ -100,11 +100,34 @@ enum FocusTimerText {
     static func dayAccessibility(weekday: String, bricks: [FocusBrick]) -> String {
         guard !bricks.isEmpty else { return String(localized: "\(weekday): keine Bausteine") }
         let count = String(localized: "\(bricks.count) Bausteine")
-        let minutes = IntakeFormat.spokenDuration(minutes: bricks.reduce(0) { $0 + $1.focusedMinutes })
+        let minutes = IntakeFormat.spokenDuration(minutes: FocusCollection.dayMinutes(bricks))
         let endedEarly = bricks.filter(\.piece.isEndedEarly).count
         var text = "\(weekday): \(count), \(minutes) \(String(localized: "Fokus"))"
         if endedEarly > 0 { text += ", \(String(localized: "\(endedEarly) vorzeitig beendet"))" }
         return text
+    }
+
+    static func sessionTitle(_ brick: FocusBrick) -> String {
+        let title = brick.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? String(localized: "Freier Fokus") : title
+    }
+
+    /// The elapsed interval can include breaks, so always show the recorded focus duration separately.
+    static func sessionDetail(_ brick: FocusBrick, calendar: Calendar, locale: Locale = .current) -> String {
+        var parts: [String] = []
+        if let end = brick.endedAt {
+            let overnight = brick.start.map { !calendar.isDate($0, inSameDayAs: end) } ?? false
+            let format = Date.FormatStyle(date: overnight ? .abbreviated : .omitted, time: .shortened, locale: locale,
+                                          calendar: calendar, timeZone: calendar.timeZone)
+            if let start = brick.start {
+                parts.append("\(start.formatted(format))–\(end.formatted(format))")
+            } else {
+                parts.append(String(localized: "bis \(end.formatted(format))"))
+            }
+        }
+        parts.append(String(localized: "\(spoken(brick.focusedSeconds, locale: locale)) Fokus"))
+        if brick.piece.isEndedEarly { parts.append(String(localized: "Vorzeitig beendet")) }
+        return parts.joined(separator: " · ")
     }
 
     /// "Fokus starten · 25 min" with the planned minutes, "Fokus starten" without, "Fokus öffnen" while a session runs.
