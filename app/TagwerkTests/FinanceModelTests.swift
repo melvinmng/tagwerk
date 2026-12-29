@@ -143,12 +143,17 @@ struct FinanceModelTests {
     }
 
     @Test func balanceComparisonUsesOnlyTheSelectedDay() throws {
+        settings.financeLockEnabled = false
         let account = try #require(store.addAccount(name: "Alltag", kind: .checking))
         let earlier = today.adding(days: -2, calendar: calendar)
         store.setBalance(accountID: account.id, day: today, cents: 124000)
-        #expect(model.balanceCents(for: account.id, on: earlier) == nil)
+        let before = try #require(model.balanceEntryLines(on: earlier).first)
+        #expect(before.carried == nil)
         store.setBalance(accountID: account.id, day: earlier, cents: 95000)
-        #expect(model.balanceCents(for: account.id, on: earlier) == 95000)
+        let after = try #require(model.balanceEntryLines(on: earlier).first)
+        #expect(after.carried?.day == earlier)
+        #expect(after.carried?.cents == 95000)
+        #expect(after.latest?.cents == 124000)
         #expect(model.accountLines.first?.balanceCents == 124000)
     }
 
