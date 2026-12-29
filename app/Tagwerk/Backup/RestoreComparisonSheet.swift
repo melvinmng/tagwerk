@@ -8,6 +8,11 @@ enum RestoreComparison {
         let device: Int
         /// `nil`: the file does not touch this row, it stays as it is ("bleibt erhalten").
         let file: Int?
+
+        var hasFewerEntriesInBackup: Bool {
+            guard let file else { return false }
+            return file < device
+        }
     }
 
     static func rows(device: BackupService.Counts, inspection: BackupService.Inspection) -> [Row] {
@@ -66,13 +71,15 @@ struct RestoreComparisonSheet: View {
                     Text("Wird aus der Sicherung ersetzt").font(.headline).accessibilityAddTraits(.isHeader)
                     Text("Links steht die Anzahl auf dem iPhone, rechts die Anzahl in der Sicherung.")
                         .font(.footnote).foregroundStyle(.secondaryText)
+                    if rows.contains(where: \.hasFewerEntriesInBackup) {
+                        Label("Markierte Bereiche enthalten in der Sicherung weniger Einträge.",
+                              systemImage: "exclamationmark.triangle")
+                            .font(.footnote).foregroundStyle(.orangeText)
+                    }
                     ForEach(rows.filter { $0.file != nil }, id: \.title) { row in
                         if let count = row.file {
                             LabeledContent(row.title) {
-                                Text("\(row.device) → \(count)").monospacedDigit()
-                                    .foregroundStyle(row.device == count ? Color.secondaryText : Color.primary)
-                                    .fontWeight(row.device == count ? .regular : .semibold)
-                                    .accessibilityLabel("Auf dem iPhone \(row.device), in der Sicherung \(count)")
+                                comparisonCount(row, fileCount: count)
                             }
                         }
                     }
@@ -123,6 +130,24 @@ struct RestoreComparisonSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
             }
         }
+    }
+
+    private func comparisonCount(_ row: RestoreComparison.Row, fileCount: Int) -> some View {
+        let isLower = row.hasFewerEntriesInBackup
+        let isEqual = row.device == fileCount
+        let countColor: Color = isEqual ? .secondaryText : .primary
+        return HStack(spacing: 4) {
+            if isLower {
+                Image(systemName: "exclamationmark.triangle")
+            }
+            Text("\(row.device) → \(fileCount)").monospacedDigit()
+                .fontWeight(isEqual ? .regular : .semibold)
+        }
+        .foregroundStyle(isLower ? Color.orangeText : countColor)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isLower
+            ? Text("Weniger Einträge in der Sicherung. Auf dem iPhone \(row.device), in der Sicherung \(fileCount)")
+            : Text("Auf dem iPhone \(row.device), in der Sicherung \(fileCount)"))
     }
 
     private var headline: String {

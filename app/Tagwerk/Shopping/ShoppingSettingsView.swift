@@ -6,18 +6,23 @@ import TagwerkCore
 /// the consent for sorting with ChatGPT. It has no navigation stack of its own.
 struct ShoppingSettingsView: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var settings = environment.settings
-        let hasAccess = environment.reminderStore.accessState == .fullAccess
-        // Only writable lists can be the shopping list.
-        let lists = hasAccess ? environment.reminderStore.lists().filter(\.isWritable) : []
+        // EventKit is not observable. Read again after store changes and when returning from Settings.
+        let _ = (environment.storeChangesHandled, scenePhase)
+        let selection = ListSelection(store: environment.reminderStore)
         List {
             Section {
-                ForEach(lists) { list in
+                ForEach(selection.writableLists) { list in
                     FormSelectionRow(title: Text(list.title), color: Color(hex: list.colorHex) ?? .accentColor,
                                      isSelected: settings.shoppingListID == list.id) {
-                        Task { await environment.setShoppingList(list.id) }
+                        Task {
+                            let current = ListSelection(store: environment.reminderStore)
+                            guard current.warning(for: list.id) == nil else { return }
+                            await environment.setShoppingList(list.id)
+                        }
                     }
                 }
                 FormSelectionRow(title: Text("Keine"), isSelected: settings.shoppingListID == nil) {
@@ -28,7 +33,9 @@ struct ShoppingSettingsView: View {
                     .foregroundStyle(.secondaryText)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    if !hasAccess { Text("Tagwerk hat keinen Zugriff auf Erinnerungen.").foregroundStyle(.secondaryText) }
+                    if let warning = selection.warning(for: settings.shoppingListID) {
+                        Text(warning.message).foregroundStyle(.secondaryText)
+                    }
                     Text("Die gewählte Liste erscheint als Einkaufsliste. Ihre Einträge stehen nicht mehr unter „Aufgaben“, werden nicht eingeplant, zählen nicht im Wochenrückblick und lösen keine Tagwerk-Mitteilungen aus. In der App „Erinnerungen“ ändert sich nichts.").foregroundStyle(.secondaryText)
                 }
             }
@@ -61,5 +68,39 @@ struct ShoppingSettingsView: View {
         .navigationTitle("Einkaufsliste")
         .navigationBarTitleDisplayMode(.inline)
         .task { environment.shoppingCategories.seedIfNeeded() }
+    }
+
+    struct ListSelection {
+        enum Warning: Equatable {
+            case noAppAccess
+            case unavailable
+            case readOnly
+
+            var message: LocalizedStringKey {
+                switch self {
+                case .noAppAccess: "Tagwerk hat keinen Zugriff auf Erinnerungen."
+                case .unavailable: "Die gewählte Einkaufsliste ist nicht mehr verfügbar."
+                case .readOnly: "Du hast keine Schreibrechte für die gewählte Einkaufsliste."
+                }
+            }
+        }
+
+        private let hasAccess: Bool
+        private let lists: [ListInfo]
+
+        @MainActor
+        init(store: any ReminderStore) {
+            hasAccess = store.accessState == .fullAccess
+            lists = hasAccess ? store.lists() : []
+        }
+
+        var writableLists: [ListInfo] { lists.filter(\.isWritable) }
+
+        func warning(for selectedID: String?) -> Warning? {
+            guard hasAccess else { return .noAppAccess }
+            guard let selectedID else { return nil }
+            guard let list = lists.first(where: { $0.id == selectedID }) else { return .unavailable }
+            return list.isWritable ? nil : .readOnly
+        }
     }
 }

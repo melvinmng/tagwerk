@@ -115,7 +115,44 @@ struct RecipeFollowUpTests {
         #expect(revised.candidates.map(\.name) == ["Eier"] && revised.candidates[0].category == "Sonstiges")
     }
 
+    @Test func revise_preservesLongEditedNamesButStillLimitsNewSuggestions() async throws {
+        let name = String(repeating: "a", count: 250)
+        let translated = String(repeating: "b", count: 250)
+        let suggestion = String(repeating: "c", count: 250)
+        var eggs = candidate("Eggs")
+        eggs.shoppingName = translated
+        let current = result([candidate(name), eggs])
+        responder.enqueue("""
+        {"items":[{"name":"\(name)","category":"Sonstiges"},
+                  {"name":"Eggs","shopping_name":"\(translated)","category":"Sonstiges"},
+                  {"name":"\(suggestion)","category":"Sonstiges"}]}
+        """)
+        let revised = try await importer().revise(.text("Eggs"), current: current, pinned: [name, translated], focus: nil,
+                                                  comment: "Mehl ergänzen", language: .english, shoppingLanguage: .german,
+                                                  categoryNames: categories, openItemKeys: [])
+        #expect(revised.candidates.map(\.listName) == [name, translated, String(suggestion.prefix(ShoppingInputParser.maxNameLength))])
+    }
+
     // MARK: Rows
+
+    @Test func row_edit_keepsTheEntireDraftUntilTheNameFits() {
+        let row = RecipeRow(candidate: candidate("Eier", "2"))
+        let name = String(repeating: "ä", count: 249) + "👩🏽‍🍳"
+        var draft = RecipeIngredientNameDraft(text: name + "x")
+        #expect(draft.isTooLong && !draft.canApply)
+        #expect(draft.hint == "251 von 250 Zeichen. Bitte kürze den Namen.")
+        #expect(row.edited(name: draft.text, category: "Kühlregal") == row)
+        #expect(draft.text == name + "x")
+
+        draft.text.removeLast()
+        #expect(draft.canApply && !draft.isTooLong)
+        #expect(draft.hint == "250 von 250 Zeichen")
+        let edited = row.edited(name: draft.text, category: "Kühlregal")
+        #expect(edited.candidate.name == name && edited.candidate.category == "Kühlregal")
+        #expect(edited.id == row.id && edited.candidate.quantity == "2")
+        #expect(!RecipeIngredientNameDraft(text: "  ").canApply)
+        #expect(!RecipeIngredientNameDraft(text: "Bio\nEier").canApply)
+    }
 
     @Test func row_edit_nameAndCategory_leavesTheAmountAlone() {
         let row = RecipeRow(candidate: RecipeImporter.Candidate(name: "Eier", quantity: "2 Stück",

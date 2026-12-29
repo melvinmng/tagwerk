@@ -106,6 +106,49 @@ struct FocusTimerTextTests {
         #expect(Localized.string("noch \("18 minutes")", in: .english, bundle: .main) == "18 minutes left")
     }
 
+    @Test func captureRow_distinguishesWorkBreaksAndCompletion() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let state = FocusTimerState(start: start, settings: FocusTimerSettings(rounds: 2))
+        let phases: [(minutes: Double, status: String, clock: String?, spoken: String)] = [
+            (10, "Fokus", "15:00", "Fokus, noch 15 Minuten"),
+            (26, "Kurze Pause", "04:00", "Kurze Pause, noch 4 Minuten"),
+            (56, "Lange Pause", "14:00", "Lange Pause, noch 14 Minuten"),
+            (70, "Geschafft", nil, "Geschafft")
+        ]
+        var symbols: Set<String> = []
+        for phase in phases {
+            let snapshot = FocusTimerRules.snapshot(of: state, at: start.addingTimeInterval(phase.minutes * 60))
+            let row = FocusCaptureTimerRow(title: "Bericht schreiben", snapshot: snapshot)
+            #expect(row.title == "Bericht schreiben")
+            #expect(row.status == phase.status)
+            #expect(row.clock == phase.clock)
+            #expect(row.accessibilityValue == phase.spoken)
+            symbols.insert(row.symbol)
+        }
+        #expect(symbols.count == phases.count)
+    }
+
+    @Test func captureRow_pausedTimerKeepsTheCurrentPhaseAndFrozenTime() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let settings = FocusTimerSettings(rounds: 2)
+        let pausedAt = start.addingTimeInterval(27 * 60)
+        let paused = FocusTimerState(start: start, settings: settings, pausedSince: pausedAt)
+        let running = FocusTimerState(start: start, settings: settings)
+        let runningSnapshot = FocusTimerRules.snapshot(of: running, at: pausedAt)
+        let runningRow = FocusCaptureTimerRow(title: "", snapshot: runningSnapshot)
+
+        for date in [pausedAt, pausedAt.addingTimeInterval(60 * 60)] {
+            let snapshot = FocusTimerRules.snapshot(of: paused, at: date)
+            let row = FocusCaptureTimerRow(title: "", snapshot: snapshot)
+            #expect(row.title == "Freier Fokus")
+            #expect(row.status == "Kurze Pause · Pausiert")
+            #expect(row.clock == "03:00")
+            #expect(row.accessibilityValue == "Kurze Pause, Pausiert, noch 3 Minuten")
+            #expect(row.symbol != runningRow.symbol)
+        }
+        #expect(Localized.string("Freier Fokus", in: .english, bundle: .main) == "Free focus")
+    }
+
     // MARK: Block ended early (FO15b)
 
     @Test func trimDetail_longAndShort() {

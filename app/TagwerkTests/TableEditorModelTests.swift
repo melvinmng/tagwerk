@@ -134,6 +134,54 @@ struct TableEditorModelTests {
         #expect(model.table.rows == [["r1c1"], ["r2c1"], [""], ["r3c1"]])
     }
 
+    @Test(arguments: [1, 2]) func duplicateRowInsertsAnIndependentCopyAndKeepsTheColumn(_ row: Int) {
+        let model = model()
+        model.focus = (row, 1)
+        model.setAlignment(.right)
+        model.setText("", row: row, column: 0)
+        model.setText("A | B", row: row, column: 1)
+        let original = model.table
+        var expectedRows = original.rows
+        expectedRows.insert(["", "A | B"], at: row)
+
+        #expect(model.canDuplicateRow)
+        model.duplicateRow()
+
+        #expect(model.table.rows == expectedRows)
+        #expect(model.table.header == original.header)
+        #expect(model.table.alignments == original.alignments)
+        #expect(model.focus == (row + 1, 1))
+        model.setText("Edited copy", row: model.focus.row, column: model.focus.column)
+        #expect(model.table.rows[row - 1] == original.rows[row - 1])
+    }
+
+    @Test(arguments: [0, 3]) func duplicateRowRequiresAnExistingBodyRow(_ row: Int) {
+        let model = model()
+        let original = model.table
+        model.focus = (row, 1)
+
+        #expect(!model.canDuplicateRow)
+        model.duplicateRow()
+
+        #expect(model.table == original)
+        #expect(model.focus == (row, 1))
+    }
+
+    @Test func duplicateRowDismissesPendingTableDeletionUndo() {
+        let model = model()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.focus = (1, 1)
+        model.deleteColumn(undo: undo)
+        #expect(undo.notice != nil)
+
+        model.duplicateRow()
+
+        #expect(undo.notice == nil)
+        undo.perform()
+        #expect(model.table.rows == [["r1c1"], ["r1c1"], ["r2c1"]])
+        #expect(model.focus == (2, 0))
+    }
+
     @Test func cellText_readsAndWritesHeaderAndBody() {
         let model = model()
         #expect(model.text(row: 0, column: 1) == "H2" && model.text(row: 2, column: 0) == "r2c1")

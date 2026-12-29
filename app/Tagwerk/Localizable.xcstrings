@@ -4350,6 +4350,26 @@
         }
       }
     },
+    "%lld von %lld Zeichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld characters"
+          }
+        }
+      }
+    },
+    "%lld von %lld Zeichen. Bitte kürze den Namen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld characters. Please shorten the name."
+          }
+        }
+      }
+    },
     "%lld von %lld aktiv": {
       "localizations": {
         "en": {
@@ -13706,6 +13726,16 @@
         }
       }
     },
+    "Deadline suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search deadlines"
+          }
+        }
+      }
+    },
     "Deadline wählen": {
       "localizations": {
         "en": {
@@ -16342,6 +16372,16 @@
         }
       }
     },
+    "Die gewählte Einkaufsliste ist nicht mehr verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected shopping list is no longer available."
+          }
+        }
+      }
+    },
     "Die gewählte Liste erscheint als Einkaufsliste. Ihre Einträge stehen nicht mehr unter „Aufgaben“, werden nicht eingeplant, zählen nicht im Wochenrückblick und lösen keine Tagwerk-Mitteilungen aus. In der App „Erinnerungen“ ändert sich nichts.": {
       "localizations": {
         "en": {
@@ -17222,6 +17262,16 @@
         }
       }
     },
+    "Du hast keine Schreibrechte für die gewählte Einkaufsliste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You don’t have permission to edit the selected shopping list."
+          }
+        }
+      }
+    },
     "Du kannst auch Änderungen vorschlagen lassen. Jede Änderung bestätigst du einzeln.": {
       "localizations": {
         "en": {
@@ -17940,6 +17990,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear text"
+          }
+        }
+      }
+    },
+    "Eingaben behalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep my entries"
           }
         }
       }
@@ -18802,6 +18862,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove the extra characters at the end."
+          }
+        }
+      }
+    },
+    "Entferne die Zeilenumbrüche im Namen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove line breaks from the name."
           }
         }
       }
@@ -21325,6 +21395,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Free time"
+          }
+        }
+      }
+    },
+    "Freier Fokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free focus"
           }
         }
       }
@@ -28296,6 +28376,16 @@
         }
       }
     },
+    "Keine Kontakte ausgewählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No contacts selected"
+          }
+        }
+      }
+    },
     "Keine Kontakte gefunden": {
       "localizations": {
         "en": {
@@ -28412,6 +28502,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No rules"
+          }
+        }
+      }
+    },
+    "Keine Repositories gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No repositories found."
           }
         }
       }
@@ -28782,6 +28882,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No suitable alternative in this proposal."
+          }
+        }
+      }
+    },
+    "Keine passenden Regeln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching rules"
           }
         }
       }
@@ -30912,6 +31022,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Marks the task as open again"
+          }
+        }
+      }
+    },
+    "Markierte Bereiche enthalten in der Sicherung weniger Einträge.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup contains fewer entries in the marked areas."
           }
         }
       }
@@ -33176,12 +33296,12 @@
         }
       }
     },
-    "Neuen Namen eingeben": {
+    "Neuen Namen für „%@“ eingeben": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a new name"
+            "value": "Enter a new name for “%@”"
           }
         }
       }
@@ -34760,6 +34880,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can only be moved to a later day."
+          }
+        }
+      }
+    },
+    "Nur ausgewählte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected only"
           }
         }
       }
@@ -39127,6 +39257,16 @@
         }
       }
     },
+    "Seit Scanbeginn hast du Eingaben geändert. Beim Übernehmen werden die Bezugsmenge und alle Nährwerte ersetzt. Ein eingegebener Name bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You made changes during the scan. Using the label will replace the reference amount and all nutrient values. Any name you entered will be kept."
+          }
+        }
+      }
+    },
     "Seit Start": {
       "localizations": {
         "en": {
@@ -43239,6 +43379,16 @@
         }
       }
     },
+    "Titel oder Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title or calendar"
+          }
+        }
+      }
+    },
     "Titel → %@": {
       "localizations": {
         "en": {
@@ -46731,6 +46881,16 @@
         }
       }
     },
+    "Weniger Einträge in der Sicherung. Auf dem iPhone %lld, in der Sicherung %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fewer entries in the backup. %lld on this iPhone, %lld in the backup"
+          }
+        }
+      }
+    },
     "Weniger Vorschläge": {
       "localizations": {
         "en": {
@@ -46884,6 +47044,16 @@
         }
       }
     },
+    "Werte ersetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace values"
+          }
+        }
+      }
+    },
     "Werte je Menge ×1. Eigene Werte gelten als genau und stehen ohne „~“.": {
       "extractionState": "stale",
       "localizations": {
@@ -46901,6 +47071,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Values per quantity ×1. Your own values count as exact and appear without “~”. An empty field is unknown, not 0."
+          }
+        }
+      }
+    },
+    "Werte vom Etikett übernehmen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use values from the label?"
           }
         }
       }
@@ -48135,6 +48315,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Insert row above"
+          }
+        }
+      }
+    },
+    "Zeile duplizieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate row"
           }
         }
       }
@@ -49837,6 +50027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Available assignees"
+          }
+        }
+      }
+    },
+    "Zuweisbare Personen konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load assignable people."
           }
         }
       }
@@ -52860,6 +53060,16 @@
         }
       }
     },
+    "Ändere den Suchbegriff oder leere das Suchfeld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a different search term or clear the search field."
+          }
+        }
+      }
+    },
     "Ändern": {
       "localizations": {
         "en": {
@@ -53914,6 +54124,16 @@
         }
       }
     },
+    "„%@“ ist bereits für einen anderen Artikel vorgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is already suggested for another item."
+          }
+        }
+      }
+    },
     "„%@“ löschen?": {
       "localizations": {
         "en": {
@@ -53924,12 +54144,12 @@
         }
       }
     },
-    "„%@“ steht dann schon auf der Liste": {
+    "„%@“ steht bereits auf der Einkaufsliste.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%@” is on the list then"
+            "value": "“%@” is already on the shopping list."
           }
         }
       }
