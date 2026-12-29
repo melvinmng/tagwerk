@@ -11,9 +11,11 @@ private final class FakeLookup: ProductLookingUp {
     private(set) var cleared = 0
     var pages: [ProductPage] = []
     var error: ProductLookupError?
+    var onSearch: ((Int) async -> Void)?
 
     func search(_ query: String, page: Int) async throws -> ProductPage {
         searches.append((query, page))
+        await onSearch?(page)
         if let error { throw error }
         return pages.isEmpty ? ProductPage(candidates: [], page: page, total: 0, hasMore: false) : pages.removeFirst()
     }
@@ -85,6 +87,28 @@ struct ProductSearchModelTests {
         #expect(model.candidates.map(\.id) == ["1", "2"] && !model.hasMore)
         await model.loadMore()
         #expect(lookup.searches.count == 2, "nothing more to load")
+    }
+
+    @Test func loadMore_preservesHitsDuringLoadingAndFailure_retriesSamePage() async {
+        let lookup = FakeLookup()
+        lookup.pages = [ProductPage(candidates: [candidate("A", code: "1")], page: 1, total: 2, hasMore: true),
+                        ProductPage(candidates: [candidate("B", code: "2")], page: 2, total: 2, hasMore: false)]
+        let model = make(lookup, query: "skyr")
+        await model.submit()
+        lookup.error = .rateLimited(wait: 42)
+        lookup.onSearch = { page in
+            if page == 2 {
+                #expect(model.phase == .loading)
+                #expect(model.candidates.map(\.id) == ["1"] && model.hasMore)
+            }
+        }
+        await model.loadMore()
+        #expect(model.phase == .failed(ProductLookupError.rateLimited(wait: 42).message))
+        #expect(model.candidates.map(\.id) == ["1"] && model.hasMore)
+        lookup.error = nil
+        await model.loadMore()
+        #expect(lookup.searches.map(\.page) == [1, 2, 2])
+        #expect(model.phase == .results && model.candidates.map(\.id) == ["1", "2"] && !model.hasMore)
     }
 
     @Test func failure_isShownWithItsMessage() async {
