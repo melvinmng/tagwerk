@@ -1,3 +1,4 @@
+import FamilyControls
 import Foundation
 import ManagedSettings
 
@@ -6,16 +7,23 @@ import ManagedSettings
 /// not restore an old shield after the app has paused or stopped a session.
 struct FocusShieldStore {
     let directory: URL?
-    let apply: (Set<ApplicationToken>?) -> Void
+    let apply: (FocusShieldState.Rule?) -> Void
 
     static func live() -> Self {
         let group = Bundle.main.object(forInfoDictionaryKey: "TagwerkAppGroup") as? String
         let root = group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
-        return Self(directory: root?.appending(path: "FocusShield", directoryHint: .isDirectory)) { exceptions in
+        return Self(directory: root?.appending(path: "FocusShield", directoryHint: .isDirectory)) { rule in
             let settings = ManagedSettingsStore(named: .init("tagwerk.focus"))
-            if let exceptions {
+            // Replace both dimensions of our named store. Never touch web rules
+            // or loosen restrictions belonging to another Screen Time store.
+            switch rule {
+            case .allExcept(let exceptions):
+                settings.shield.applications = nil
                 settings.shield.applicationCategories = .all(except: exceptions)
-            } else {
+            case .selected(let apps, let categories):
+                settings.shield.applicationCategories = categories.isEmpty ? nil : .specific(categories)
+                settings.shield.applications = apps.isEmpty ? nil : apps
+            case nil:
                 settings.clearAllSettings()
             }
         }
@@ -25,7 +33,9 @@ struct FocusShieldStore {
         guard name.hasPrefix(FocusShieldPlan.prefix) else { return }
         let store = live()
         do {
-            try store.reconcile(name, now: Date.init)
+            // Only the app requests permission and publishes verified plans.
+            // A monitor may not have determined its own status yet.
+            try store.reconcile(name, now: Date.init, revoked: AuthorizationCenter.shared.authorizationStatus == .denied)
         } catch {
             store.apply(nil)
         }
@@ -40,7 +50,7 @@ struct FocusShieldStore {
         do {
             try coordinate { url in
                 try persist(state, at: url)
-                apply(state?.activeExceptions(at: now()))
+                apply(state?.activeRule(at: now()))
             }
         } catch {
             apply(nil)
@@ -48,9 +58,14 @@ struct FocusShieldStore {
         }
     }
 
-    func reconcile(_ name: String, now: () -> Date) throws {
+    func reconcile(_ name: String, now: () -> Date, revoked: Bool = false) throws {
         try coordinate { url in
             guard var state = try load(url), let plan = state.plan, plan.owns(name) else { return }
+            if revoked {
+                apply(nil)
+                try persist(FocusShieldState(isEnabled: false), at: url)
+                return
+            }
             let date = now()
             guard state.isEnabled, state.isConfigured else {
                 apply(nil)
@@ -66,21 +81,27 @@ struct FocusShieldStore {
                 }
                 return
             }
-            let original = state.exceptions
+            let original = state
             do {
-                try state.refresh(using: Self.refresh)
+                try state.refresh(apps: Self.refresh, categories: Self.refresh)
             } catch {
                 apply(nil)
                 try persist(FocusShieldState(isEnabled: false), at: url)
                 return
             }
-            if state.exceptions != original { try persist(state, at: url) }
-            apply(state.activeExceptions(at: now()))
+            if state != original { try persist(state, at: url) }
+            apply(state.activeRule(at: now()))
         }
     }
 
-    static func refresh(_ exceptions: Set<ApplicationToken>) throws -> Set<ApplicationToken> {
-        var tokens = Array(exceptions)
+    static func refresh(_ apps: Set<ApplicationToken>) throws -> Set<ApplicationToken> {
+        var tokens = Array(apps)
+        try ManagedSettingsStore.refresh(&tokens)
+        return Set(tokens)
+    }
+
+    static func refresh(_ categories: Set<ActivityCategoryToken>) throws -> Set<ActivityCategoryToken> {
+        var tokens = Array(categories)
         try ManagedSettingsStore.refresh(&tokens)
         return Set(tokens)
     }

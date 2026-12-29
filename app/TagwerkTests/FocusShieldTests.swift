@@ -55,7 +55,7 @@ struct FocusShieldTests {
         shield.requestAccess()
         await shield.settle()
         #expect(shield.hasVerifiedAccess && !shield.isConfigured && !probe.blocked)
-        shield.select(shield.selection)
+        shield.select(shield.selection(for: .allExcept), for: .allExcept)
         #expect(shield.problem == .selection && !shield.isConfigured && !probe.blocked)
         shield.sync(running)
         await shield.settle()
@@ -145,18 +145,18 @@ struct FocusShieldTests {
         let legacy = LegacyPreferences(exceptions: ["one", "two"], plan: plan)
         let encoder = PropertyListEncoder()
         let decoder = PropertyListDecoder()
-        typealias Settings = FocusShieldSettings<String>
+        typealias Settings = FocusShieldSettings<String, String>
         var settings = try decoder.decode(Settings.self, from: encoder.encode(legacy))
-        #expect(settings.isEnabled && settings.activeExceptions(at: clock.now) == legacy.exceptions)
+        #expect(settings.isEnabled && settings.activeRule(at: clock.now) == .allExcept(legacy.exceptions))
         settings.setEnabled(false)
         settings = try decoder.decode(Settings.self, from: encoder.encode(settings))
         #expect(!settings.isEnabled && settings.isConfigured && settings.plan == nil)
-        #expect(settings.exceptions == legacy.exceptions && settings.activeExceptions(at: clock.now) == nil)
+        #expect(settings.exceptions == legacy.exceptions && settings.activeRule(at: clock.now) == nil)
         settings.setEnabled(true)
-        try settings.refresh { Set($0.map { $0 + "-fresh" }) }
+        try settings.refresh(apps: { Set($0.map { $0 + "-fresh" }) }, categories: { $0 })
         settings.plan = plan
-        #expect(settings.activeExceptions(at: clock.now) == ["one-fresh", "two-fresh"])
-        #expect(throws: CocoaError.self) { try settings.refresh { _ in ["one-fresh"] } }
+        #expect(settings.activeRule(at: clock.now) == .allExcept(["one-fresh", "two-fresh"]))
+        #expect(throws: CocoaError.self) { try settings.refresh(apps: { _ in ["one-fresh"] }, categories: { $0 }) }
     }
 
     @Test func legacyEmptySelectionAndDisabledPlansNeverArmTheExtension() throws {
@@ -354,12 +354,166 @@ struct FocusShieldTests {
         #expect(regular.start == start && regular.warningSeconds == nil)
     }
 
+    @Test func revokedMonitorClearsThePlanAndCannotReapplyIt() async throws {
+        let shield = probe.controller(clock)
+        shield.sync(running)
+        await configure(shield)
+        await shield.settle()
+        let plan = try #require(probe.registered)
+        #expect(probe.blocked)
+        try probe.store.reconcile(plan.name(at: 0), now: { clock.now }, revoked: true)
+        #expect(!probe.blocked)
+        #expect(try probe.store.read() == FocusShieldState(isEnabled: false))
+        clock.advance(minutes: 30)
+        try probe.store.reconcile(plan.name(at: 1), now: { clock.now })
+        #expect(!probe.blocked)
+    }
+
+    @Test func invalidSwitchWhileRunningPreservesTheConfirmedRuleAndMonitors() async throws {
+        let shield = probe.controller(clock)
+        shield.sync(running)
+        await configure(shield)
+        await shield.settle()
+        let previous = try #require(try probe.store.read())
+        let draft = shield.selection(for: .selected)
+        #expect(draft.applicationTokens.isEmpty && draft.categoryTokens.isEmpty && !draft.includeEntireCategory)
+        shield.select(draft, for: .selected)
+        #expect(shield.problem == .blockedSelection && shield.mode == .allExcept)
+        #expect(try probe.store.read() == previous)
+        #expect(probe.blocked && probe.registered == previous.plan)
+        probe.granted = false
+        shield.select(draft, for: .selected)
+        await shield.settle()
+        #expect(!probe.blocked && shield.problem == .access && probe.registered == nil)
+    }
+
+    @Test func taskBlockControlAndFollowUpUseTheSameShieldLifecycle() async throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let shield = probe.controller(clock)
+        let model = FocusTimerModel(store: FocusStore(context: container.mainContext), settings: { .init() },
+                                    activity: FakeFocusActivity(), notifications: FakeFocusNotifications(),
+                                    now: { clock.now }, wakesAtPhaseEnd: false, shield: shield, asksDurationAtStart: { false })
+        await configure(shield)
+        await model.requestStart(task: makeTask("Task", source: .local), block: nil)
+        #expect(probe.blocked)
+        await model.stop()
+        #expect(!probe.blocked)
+        let block = CalendarEvent(id: "block", externalID: nil, calendarID: "plan", title: "Work", start: clock.now,
+                                  end: clock.now.addingTimeInterval(600), isAllDay: false, url: nil, isBusy: true, version: "1")
+        await model.start(task: nil, block: block, choice: .untilBlockEnd)
+        let first = try #require(probe.registered)
+        #expect(probe.blocked && first.work.last?.end == block.end)
+        clock.advance(minutes: 10)
+        await model.finish(.keepGoing)
+        #expect(probe.blocked && probe.registered != first)
+        await model.stop()
+        #expect(!probe.blocked)
+        #expect(await model.setRunning(true))
+        #expect(probe.blocked)
+        #expect(await model.setRunning(false))
+        #expect(!probe.blocked)
+    }
+
     @Test func rejectsCategoriesDomainsAndExcessiveAppSelections() {
-        #expect(!FocusShieldController.accepts(apps: 0, categories: 0, websites: 0))
-        #expect(FocusShieldController.accepts(apps: 1, categories: 0, websites: 0))
-        #expect(FocusShieldController.accepts(apps: 50, categories: 0, websites: 0))
-        #expect(!FocusShieldController.accepts(apps: 51, categories: 0, websites: 0))
-        #expect(!FocusShieldController.accepts(apps: 1, categories: 1, websites: 0))
-        #expect(!FocusShieldController.accepts(apps: 1, categories: 0, websites: 1))
+        #expect(!FocusShieldMode.allExcept.accepts(apps: 0, categories: 0, websites: 0))
+        #expect(FocusShieldMode.allExcept.accepts(apps: 1, categories: 0, websites: 0))
+        #expect(FocusShieldMode.allExcept.accepts(apps: 50, categories: 0, websites: 0))
+        #expect(!FocusShieldMode.allExcept.accepts(apps: 51, categories: 0, websites: 0))
+        #expect(!FocusShieldMode.allExcept.accepts(apps: 1, categories: 1, websites: 0))
+        #expect(!FocusShieldMode.allExcept.accepts(apps: 1, categories: 0, websites: 1))
+    }
+}
+
+/// Opaque stand-ins keep the selection and migration tests independent of real device tokens.
+struct FocusShieldSelectionTests {
+    typealias Settings = FocusShieldSettings<String, String>
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    var plan: FocusShieldPlan {
+        FocusShieldPlan(work: [DateInterval(start: start, duration: 300),
+                               DateInterval(start: start.addingTimeInterval(600), duration: 300)])
+    }
+
+    @Test func migrationPreservesExplicitOffAndRunningConfirmedPlans() throws {
+        struct Previous: Codable {
+            let isEnabled: Bool
+            let exceptions: Set<String>
+            let confirmedWithoutExceptions: Bool
+            let plan: FocusShieldPlan
+        }
+        for enabled in [true, false] {
+            for allowed: Set<String> in [[], ["phone"]] {
+                let old = Previous(isEnabled: enabled, exceptions: allowed, confirmedWithoutExceptions: allowed.isEmpty, plan: plan)
+                let migrated = try PropertyListDecoder().decode(Settings.self, from: PropertyListEncoder().encode(old))
+                #expect(migrated.mode == .allExcept && migrated.isEnabled == enabled && migrated.plan == old.plan)
+                #expect(migrated.activeRule(at: start) == (enabled ? .allExcept(allowed) : nil))
+                #expect(migrated.blockedApps.isEmpty && migrated.blockedCategories.isEmpty)
+            }
+        }
+    }
+
+    @Test func explicitSwitchKeepsBothListsSeparateAcrossBreaksAndRelaunch() throws {
+        var state = Settings()
+        state.plan = plan
+        let revision = state.plan?.revision
+        #expect(state.select(.allExcept, apps: ["phone"], categories: [], websites: 0) == true)
+        #expect(state.activeRule(at: start) == .allExcept(["phone"]))
+        #expect(state.select(.selected, apps: ["game"], categories: ["social"], websites: 0) == true)
+        let limited = Settings.Rule.selected(apps: ["game"], categories: ["social"])
+        #expect(state.activeRule(at: start) == limited)
+        state = try PropertyListDecoder().decode(Settings.self, from: PropertyListEncoder().encode(state))
+        #expect(state.mode == .selected && state.exceptions == ["phone"] && state.plan?.revision == revision)
+        #expect(state.activeRule(at: start.addingTimeInterval(300)) == nil)
+        #expect(state.activeRule(at: start.addingTimeInterval(600)) == limited)
+        #expect(state.activeRule(at: start.addingTimeInterval(900)) == nil)
+        state.setEnabled(false)
+        #expect(state.plan == nil && state.activeRule(at: start) == nil)
+        state.setEnabled(true)
+        #expect(state.activeRule(at: start) == nil)
+        state.plan = plan
+        #expect(state.activeRule(at: start) == limited)
+        #expect(state.select(.allExcept, apps: state.exceptions, categories: [], websites: 0) == true)
+        #expect(state.activeRule(at: start) == .allExcept(["phone"]))
+        #expect(state.blockedApps == ["game"] && state.blockedCategories == ["social"])
+    }
+
+    @Test func aShortBlockListNeedsNoTokensForTheOther203Apps() throws {
+        var state = Settings()
+        state.plan = plan
+        let installed = Set((0..<205).map(String.init))
+        #expect(state.select(.selected, apps: ["3", "7"], categories: [], websites: 0) == true)
+        guard case let .selected(apps, categories) = state.activeRule(at: start) else {
+            Issue.record("Expected an explicit block list")
+            return
+        }
+        #expect(installed.subtracting(apps).count == 203 && categories.isEmpty && state.exceptions.isEmpty)
+        #expect(state.select(.selected, apps: [], categories: ["games"], websites: 0) == true)
+        #expect(state.activeRule(at: start) == .selected(apps: [], categories: ["games"]))
+    }
+
+    @Test func rejectInvalidOrPartialSelectionsWithoutTruncationOrFallback() throws {
+        var state = Settings()
+        state.confirmWithoutExceptions()
+        state.plan = plan
+        let limit = Set((0..<50).map(String.init))
+        let excess = limit.union(["extra"])
+        #expect(state.select(.selected, apps: limit, categories: limit, websites: 0) == true)
+        let before = state
+        #expect(state.select(.selected, apps: excess, categories: [], websites: 0) == false)
+        #expect(state.select(.selected, apps: [], categories: excess, websites: 0) == false)
+        #expect(state.select(.selected, apps: [], categories: [], websites: 0) == false)
+        #expect(state.select(.selected, apps: limit, categories: limit, websites: 1) == false)
+        #expect(state.select(.allExcept, apps: excess, categories: [], websites: 0) == false)
+        #expect(state == before)
+        #expect(throws: CocoaError.self) {
+            try state.refresh(apps: { Set($0.map { $0 + "-new" }) }, categories: { _ in [] })
+        }
+        #expect(state == before)
+        try state.refresh(apps: { $0 }, categories: { Set($0.map { $0 + "-new" }) })
+        #expect(state.blockedCategories == Set(limit.map { $0 + "-new" }))
+        let data = try PropertyListEncoder().encode(state)
+        var record = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        record.removeValue(forKey: "mode")
+        let partial = try PropertyListSerialization.data(fromPropertyList: record, format: .binary, options: 0)
+        #expect(throws: DecodingError.self) { try PropertyListDecoder().decode(Settings.self, from: partial) }
     }
 }

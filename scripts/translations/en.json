@@ -4944,7 +4944,6 @@
   "Das Issue bleibt unzugewiesen und erscheint in den Aufgaben der ausgewählten Projekte.": "The issue stays unassigned and appears in tasks for the selected projects.",
   "Die App-Sperre ist hier nicht verfügbar. Der Fokus-Timer funktioniert weiterhin.": "App blocking is unavailable here. The focus timer still works.",
   "Die App-Sperre konnte auf diesem Gerät nicht gespeichert werden. Sie wurde ausgeschaltet.": "App blocking settings couldn’t be saved on this device. App blocking has been turned off.",
-  "Die Ausnahmen sind abgelaufen. Schalte die App-Sperre erneut ein und wähle deine Apps neu aus.": "Your exceptions expired. Turn on app blocking again and select your apps.",
   "Erlaubte Apps": "Allowed apps",
   "Filter zurücksetzen": "Reset filters",
   "Fokus läuft ohne App-Sperre": "Focus is running without app blocking",
@@ -5287,5 +5286,15 @@
   "Weniger Einträge in der Sicherung. Auf dem iPhone %lld, in der Sicherung %lld": "Fewer entries in the backup. %lld on this iPhone, %lld in the backup",
   "Deadline suchen": "Search deadlines",
   "Keine Deadline nach diesem Termin": "No deadline after this event",
-  "Geplante Variante": "Planned option"
+  "Geplante Variante": "Planned option",
+  "Wähle mindestens eine App oder Kategorie, höchstens je 50 und keine Websites. Deine bisherige Auswahl bleibt erhalten.": "Select at least one app or category, up to 50 of each, and no websites. Your previous selection is unchanged.",
+  "Die Auswahl ist abgelaufen. Schalte die App-Sperre erneut ein und wähle neu.": "Your selection expired. Turn on app blocking again and make a new selection.",
+  "Tagwerk übernimmt „Immer erlaubt“ nicht. Andere Bildschirmzeit-Regeln gelten weiterhin.": "Tagwerk doesn’t use the Always Allowed list. Other Screen Time rules still apply.",
+  "Apps %lld / 50 · Kategorien %lld / 50": "Apps %1$lld / 50 · Categories %2$lld / 50",
+  "Erlaubte Apps %lld / 50": "Allowed apps %lld / 50",
+  "Nur ausgewählte Apps und Kategorien sperren": "Block only selected apps and categories",
+  "Alle außer erlaubten Apps sperren": "Block all except allowed apps",
+  "Wähle bis zu 50 Apps und 50 Kategorien ohne Websites. Tagwerk lässt alle übrigen Apps frei.": "Select up to 50 apps and 50 categories without websites. Tagwerk leaves all other apps available.",
+  "Eine Kategorie sperrt alle zugehörigen Apps. Andere Bildschirmzeit-Regeln gelten weiterhin.": "Selecting a category blocks all apps in it. Other Screen Time rules still apply.",
+  "Gesperrte Apps": "Blocked apps"
 }

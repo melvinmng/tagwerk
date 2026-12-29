@@ -11,13 +11,14 @@ import TagwerkCore
 @Observable
 final class FocusShieldController {
     enum Problem: Equatable {
-        case access, unavailable, storage, schedule, selection, expired
+        case access, unavailable, storage, schedule, selection, blockedSelection, expired
     }
 
     private var settings = FocusShieldState()
     var isEnabled: Bool { settings.isEnabled }
     var isConfigured: Bool { settings.isConfigured }
-    var exceptions: Set<ApplicationToken> { settings.exceptions }
+    var mode: FocusShieldMode { settings.mode }
+    var canConfirmAll: Bool { settings.exceptions.isEmpty && (mode != .allExcept || !isConfigured) }
     var plan: FocusShieldPlan? { settings.plan }
     private(set) var hasVerifiedAccess = false
     private(set) var isRequesting = false
@@ -35,6 +36,16 @@ final class FocusShieldController {
     @ObservationIgnored private var observations: Set<AnyCancellable> = []
     @ObservationIgnored private var tokenExpiryObservation: NotificationCenter.ObservationToken?
     @ObservationIgnored private var restored = false
+
+    static func testHost() -> FocusShieldController {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestShieldChoices") {
+            let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+            return FocusShieldController(store: FocusShieldStore(directory: directory) { _ in }, approved: { true })
+        }
+        #endif
+        return FocusShieldController()
+    }
 
     static func live() -> FocusShieldController {
         let schedules = FocusShieldSchedules()
@@ -55,7 +66,7 @@ final class FocusShieldController {
         controller.tokenExpiryObservation = NotificationCenter.default.addObserver(
             of: ManagedSettingsStore.self, for: .tokensDidExpire
         ) { [weak controller] _ in
-            await controller?.refreshExceptions()
+            await controller?.refreshSelections()
         }
         return controller
     }
@@ -93,32 +104,34 @@ final class FocusShieldController {
 
     func clearSelection() { reset(nil) }
 
-    var selection: FamilyActivitySelection {
+    func selection(for mode: FocusShieldMode) -> FamilyActivitySelection {
+        // Category tokens are sufficient. Expanding them would also select web domains.
         var selection = FamilyActivitySelection(includeEntireCategory: false)
-        selection.applicationTokens = exceptions
+        switch mode {
+        case .allExcept:
+            selection.applicationTokens = settings.exceptions
+        case .selected:
+            selection.applicationTokens = settings.blockedApps
+            selection.categoryTokens = settings.blockedCategories
+        }
         return selection
     }
 
-    static func accepts(apps: Int, categories: Int, websites: Int) -> Bool {
-        categories == 0 && websites == 0 && (1...FocusShieldState.maximumExceptions).contains(apps)
-    }
-
-    func select(_ selection: FamilyActivitySelection) {
+    func select(_ selection: FamilyActivitySelection, for mode: FocusShieldMode) {
         guard isEnabled, hasVerifiedAccess else { return }
         guard approved() else { reset(.access); return }
-        guard Self.accepts(apps: selection.applicationTokens.count, categories: selection.categoryTokens.count,
-                           websites: selection.webDomainTokens.count) else {
-            problem = .selection
+        guard settings.select(mode, apps: selection.applicationTokens, categories: selection.categoryTokens,
+                              websites: selection.webDomainTokens.count) else {
+            problem = mode == .selected ? .blockedSelection : .selection
             return
         }
-        settings.select(selection.applicationTokens)
         problem = nil
         sync(timer)
     }
 
     /// Only the separate confirmation dialog may opt into an empty exception set.
     func confirmWithoutExceptions() {
-        guard isEnabled, hasVerifiedAccess, !isConfigured else { return }
+        guard isEnabled, hasVerifiedAccess, canConfirmAll else { return }
         guard approved() else { reset(.access); return }
         settings.confirmWithoutExceptions()
         problem = nil
@@ -235,7 +248,7 @@ final class FocusShieldController {
 
     private func refreshTokens() -> Bool {
         do {
-            try settings.refresh(using: FocusShieldStore.refresh)
+            try settings.refresh(apps: FocusShieldStore.refresh, categories: FocusShieldStore.refresh)
             return true
         } catch {
             reset(.expired)
@@ -243,8 +256,8 @@ final class FocusShieldController {
         }
     }
 
-    private func refreshExceptions() {
-        guard !exceptions.isEmpty else { return }
+    private func refreshSelections() {
+        guard isConfigured else { return }
         if hasVerifiedAccess, !approved() { reset(.access); return }
         guard refreshTokens() else { return }
         _ = save(isEnabled && hasVerifiedAccess ? plan : nil)
