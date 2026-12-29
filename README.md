@@ -211,6 +211,10 @@ Im **Tagesabschluss** kannst du eine Bewertung, den tatsächlichen Ablauf und ei
 
 Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
 
+## Finanzen
+
+Unter **Finanzen → Rechner** aktualisiert **Änderungen sichern** eine geöffnete gespeicherte Rechnung direkt, während **Als Kopie sichern** eine neue gespeicherte Fassung anlegt.
+
 ## Aus anderen Apps teilen
 
 - **Teilen → Tagwerk** legt Links, Text, Bilder und Dateien aus Safari, Mail, Dateien, Fotos und anderen Apps als Aufgabe, Notiz, Einkauf oder Rezept an. Die Erweiterung sichert den Eintrag nur auf dem iPhone, ohne Netzaufruf und ohne Zugriff auf deine Anmeldungen oder Daten in Tagwerk. Die App öffnet das passende Blatt beim nächsten Öffnen; gespeichert wird erst, wenn du dort bestätigst.

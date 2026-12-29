@@ -406,6 +406,43 @@ struct FinanceStoreTests {
         #expect(store.calculations().map(\.id) == [versioned.id])
     }
 
+    @Test func updateCalculation_updatesInPlaceAndBumpsRevision() throws {
+        let initial = Data("{\"years\":10}".utf8)
+        let updated = Data("{\"years\":20}".utf8)
+        let record = store.saveCalculation(kind: .savingsPlan, title: "Sparplan", parameters: initial, version: 1)
+        let revisionBefore = store.revision
+
+        let ok = store.updateCalculation(record.id, title: " Sparplan neu ", parameters: updated, version: 2)
+
+        #expect(ok)
+        #expect(store.revision > revisionBefore)
+        #expect(store.calculations().count == 1)
+        let stored = try #require(store.calculations().first)
+        #expect(stored.id == record.id)
+        #expect(stored.kind == .savingsPlan)
+        #expect(stored.title == "Sparplan neu")
+        #expect(stored.parameters == updated)
+        #expect(stored.parametersVersion == 2)
+    }
+
+    @Test func updateCalculation_rejectsEmptyTitleAndUnknownID() throws {
+        let initial = Data("{\"years\":10}".utf8)
+        let replacement = Data("{\"years\":30}".utf8)
+        let record = store.saveCalculation(kind: .savingsPlan, title: "Sparplan", parameters: initial, version: 1)
+        let revisionBefore = store.revision
+
+        #expect(!store.updateCalculation(record.id, title: "", parameters: replacement, version: 2))
+        #expect(!store.updateCalculation(record.id, title: "   \n ", parameters: replacement, version: 2))
+        #expect(!store.updateCalculation(UUID(), title: "Andere", parameters: replacement, version: 2))
+
+        #expect(store.revision == revisionBefore)
+        #expect(store.calculations().count == 1)
+        let stored = try #require(store.calculations().first)
+        #expect(stored.title == "Sparplan")
+        #expect(stored.parameters == initial)
+        #expect(stored.parametersVersion == 1)
+    }
+
     // MARK: Task references
 
     @Test func cancelTaskKey_roundTripsAndFindsTheItem() {
