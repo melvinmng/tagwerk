@@ -104,7 +104,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#109](https://github.com/melvinmng/tagwerk/issues/109) Sprache: Einstellungen und Sprache der KI-Antworten {status: Done; prio: P2 (High); aufwand: 3h; epic: #103}
 - [x] [#110](https://github.com/melvinmng/tagwerk/issues/110) Sprache: Sprechmodus {status: Done; prio: P2 (High); aufwand: 8h; epic: #103}
 - [x] [#113](https://github.com/melvinmng/tagwerk/issues/113) Phase 5: Einkaufsliste und Notizen einbinden {status: Done; prio: P3 (Medium)}
-- [x] [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden {status: Done; prio: P4 (Low)}
+- [ ] [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden {status: In progress; prio: P4 (Low)}
 - [x] [#118](https://github.com/melvinmng/tagwerk/issues/118) KI: Termine anlegen, ändern und löschen {status: Done; prio: P2 (High); aufwand: 4h; epic: #2}
 - [x] [#120](https://github.com/melvinmng/tagwerk/issues/120) Sprechmodus: Vorschläge per Stimme annehmen, ablehnen und korrigieren {status: Done; prio: P2 (High); aufwand: 5h; epic: #103}
 - [x] [#124](https://github.com/melvinmng/tagwerk/issues/124) App auf Englisch (Sprache folgt dem iPhone) {status: Done; prio: P3 (Medium); aufwand: 8h}
@@ -137,7 +137,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#167](https://github.com/melvinmng/tagwerk/issues/167) Steuerelemente im Kontrollzentrum und auf der Aktionstaste {status: Done; prio: P3 (Medium)}
 - [x] [#168](https://github.com/melvinmng/tagwerk/issues/168) Fahrzeit zwischen Terminen berücksichtigen {status: Done; prio: P3 (Medium)}
 - [x] [#169](https://github.com/melvinmng/tagwerk/issues/169) Ruhezeiten für Benachrichtigungen {status: Done; prio: P3 (Medium)}
-- [x] [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken {status: nicht umgesetzt; prio: P4 (Low)}
+- [ ] [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken {status: Blocked; prio: P4 (Low)}
 - [x] [#173](https://github.com/melvinmng/tagwerk/issues/173) Designrunde zu PR #172: Befunde der Sichtprüfung und offene Entscheidungen {status: Done; prio: P3 (Medium)}
 - [x] [#175](https://github.com/melvinmng/tagwerk/issues/175) Gerätetests der Suche {status: Done; prio: P3 (Medium)}
 - [x] [#177](https://github.com/melvinmng/tagwerk/issues/177) Tagesabschluss: Tastatur der Gedanken-Notiz lässt sich nicht schließen {status: Done; prio: P3 (Medium)}
@@ -158,7 +158,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#226](https://github.com/melvinmng/tagwerk/issues/226) Bevorzugte Sprache für den Sprachchat mit ChatGPT {status: Done; prio: P3 (Medium)}
 - [x] [#232](https://github.com/melvinmng/tagwerk/issues/232) Rezept nachträglich übersetzen {status: Done; prio: P3 (Medium); epic: #113}
 - [x] [#233](https://github.com/melvinmng/tagwerk/issues/233) Notizen mit ChatGPT durchgehen, überarbeiten, anlegen und löschen {status: Done; prio: P3 (Medium); epic: #113}
-- [x] [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus {status: Done; prio: P4 (Low)}
+- [ ] [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus {status: In progress; prio: P4 (Low)}
 - [x] [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan {status: Done; prio: P4 (Low)}
 - [x] [#304](https://github.com/melvinmng/tagwerk/issues/304) Planen: Ziehen einer Aufgabe öffnet das Kontextmenü und friert die App ein {status: Done; prio: P1 (Very High)}
 - [x] [#305](https://github.com/melvinmng/tagwerk/issues/305) Bible Study: laufende Sitzung wirft beim Schreiben aus der Notiz {status: Done; prio: P1 (Very High)}
@@ -221,8 +221,8 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#492](https://github.com/melvinmng/tagwerk/issues/492) TestFlight-Build für alle Testpersonen abschließen und die Verfügbarkeit in Tagwerk intern, Tagwerk Friends & Family und Tagwerk Beta prüfen. {status: Done; prio: P3 (Medium); aufwand: 1h}
 - [ ] [#493](https://github.com/melvinmng/tagwerk/issues/493) Rückmeldungen aus der Testrunde auswerten, letzte Änderungen umsetzen und den finalen Build erneut prüfen. {status: Ready; prio: P3 (Medium); aufwand: 4h}
 - [ ] [#494](https://github.com/melvinmng/tagwerk/issues/494) Nach Abschluss der letzten Änderungen die App-Store-Veröffentlichung unter Distribution in App Store Connect vorbereiten. {status: Ready; prio: P3 (Medium); aufwand: 2h}
-- [x] [#489](https://github.com/melvinmng/tagwerk/issues/489) Kalender: Termine durch langes Drücken und Ziehen anlegen {status: Done}
-- [x] [#490](https://github.com/melvinmng/tagwerk/issues/490) Wecker-Plugin mit Alarmy-Funktionsumfang, Abendabschluss und Plugin-Navigation {status: Done}
+- [ ] [#489](https://github.com/melvinmng/tagwerk/issues/489) Kalender: Termine durch langes Drücken und Ziehen anlegen {status: Backlog}
+- [ ] [#490](https://github.com/melvinmng/tagwerk/issues/490) Wecker-Plugin mit Alarmy-Funktionsumfang, Abendabschluss und Plugin-Navigation {status: Backlog}
 
 ## Notizen
 
@@ -231,21 +231,32 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 
 _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeugt. Nicht von Hand bearbeiten; Aufgaben oben unter den Personen pflegen._
 
+### Backlog (2)
+- [#489](https://github.com/melvinmng/tagwerk/issues/489) Kalender: Termine durch langes Drücken und Ziehen anlegen · @melvinmng
+- [#490](https://github.com/melvinmng/tagwerk/issues/490) Wecker-Plugin mit Alarmy-Funktionsumfang, Abendabschluss und Plugin-Navigation · @melvinmng
+
 ### Bereit (2)
 - [#493](https://github.com/melvinmng/tagwerk/issues/493) Rückmeldungen aus der Testrunde auswerten, letzte Änderungen umsetzen und den finalen Build erneut prüfen. · @melvinmng · Prio P3 (Medium) · 4h
 - [#494](https://github.com/melvinmng/tagwerk/issues/494) Nach Abschluss der letzten Änderungen die App-Store-Veröffentlichung unter Distribution in App Store Connect vorbereiten. · @melvinmng · Prio P3 (Medium) · 2h
 
+### In Arbeit (2)
+- [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden · @melvinmng · Prio P4 (Low)
+- [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng · Prio P4 (Low)
+
+### Blockiert (1)
+- [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · Prio P4 (Low)
+
 ### Nicht zugeordnet (0)
 
 ### Zuletzt erledigt (10)
-- [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · nicht umgesetzt
-- [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden · @melvinmng
-- [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng
-- [#490](https://github.com/melvinmng/tagwerk/issues/490) Wecker-Plugin mit Alarmy-Funktionsumfang, Abendabschluss und Plugin-Navigation · @melvinmng
-- [#489](https://github.com/melvinmng/tagwerk/issues/489) Kalender: Termine durch langes Drücken und Ziehen anlegen · @melvinmng
 - [#492](https://github.com/melvinmng/tagwerk/issues/492) TestFlight-Build für alle Testpersonen abschließen und die Verfügbarkeit in Tagwerk intern, Tagwerk Friends & Family und Tagwerk Beta prüfen. · @melvinmng
 - [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) · @melvinmng
 - [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten · @melvinmng
 - [#444](https://github.com/melvinmng/tagwerk/issues/444) Tagesplaner ohne KI · @melvinmng
 - [#436](https://github.com/melvinmng/tagwerk/issues/436) Modul „Finanzen“ · @melvinmng
+- [#427](https://github.com/melvinmng/tagwerk/issues/427) Freunde und Melde-Ampel · @melvinmng
+- [#442](https://github.com/melvinmng/tagwerk/issues/442) Finanzen S5: Aufgaben aus Finanzen · @melvinmng
+- [#449](https://github.com/melvinmng/tagwerk/issues/449) Tagesplaner S5: Bewegungsblock · @melvinmng
+- [#440](https://github.com/melvinmng/tagwerk/issues/440) Finanzen S3: Rechner · @melvinmng
+- [#441](https://github.com/melvinmng/tagwerk/issues/441) Finanzen S4: Posten, Prognose und Sparziele · @melvinmng
 <!-- t3gh:end -->
