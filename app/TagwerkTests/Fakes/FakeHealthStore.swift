@@ -26,6 +26,7 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
     private var _weights: [HealthWeight] = []
     private var _heights: [HealthHeight] = []
     private var _foreignWeights: [ForeignWeight] = []
+    private var _nextWeightReadGate: Gate?
     private var _activeEnergy: [DailyActiveEnergy] = []
     private var _activeEnergyReads: [DateInterval] = []
     private var _groupAccess: [HealthAccessGroup: HealthGroupAccess] = [:]
@@ -224,11 +225,19 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
         }
     }
 
+    /// Delay just the next response after taking its snapshot, so a later read can finish first.
+    func holdNextWeightRead(at gate: Gate) {
+        lock.withLock { _nextWeightReadGate = gate }
+    }
+
     func foreignWeights(in interval: DateInterval) async throws -> [ForeignWeight] {
-        lock.withLock {
-            guard (_groupAccess[.body] ?? .notAsked) == .asked else { return [] }
-            return _foreignWeights.filter { $0.date >= interval.start && $0.date < interval.end }
+        let (weights, gate) = lock.withLock { () -> ([ForeignWeight], Gate?) in
+            guard _groupAccess[.body] == .asked else { return ([], nil) }
+            defer { _nextWeightReadGate = nil }
+            return (_foreignWeights.filter { $0.date >= interval.start && $0.date < interval.end }, _nextWeightReadGate)
         }
+        await gate?.wait()
+        return weights
     }
 
     var activeEnergy: [DailyActiveEnergy] {
