@@ -136,6 +136,32 @@ final class PlanUITests: UITestCase {
         waitUntilGone(app.buttons["Fertig"].firstMatch)
     }
 
+    func testLinkEventSearchesTaskTitleAndList() {
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
+        scrollTo(event)
+        event.tap()
+
+        let linkTask = app.buttons["Mit Aufgabe verknüpfen …"].firstMatch
+        scrollTo(linkTask)
+        linkTask.tap()
+        let picker = app.navigationBars["Aufgabe wählen"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("sichten Demo Aufgaben")
+
+        onScreen(label: "Literatur sichten").tap()
+        waitUntilGone(picker)
+        scrollTo(event)
+        event.tap()
+        let unlink = app.buttons["Verknüpfung lösen"].firstMatch
+        scrollTo(unlink)
+        XCTAssertTrue(unlink.isHittable)
+    }
+
     /// The route `plan/unplanned` (widget "Ungeplant", #363) opens the week of today with the drawer "Ungeplant" at medium height:
     /// in the collapsed drawer the search field lies below the screen, so it is only reachable when the drawer is open.
     func testUnplannedRequestOpensDrawerInWeek() throws {

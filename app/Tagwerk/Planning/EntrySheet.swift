@@ -663,7 +663,8 @@ struct TaskLinkPicker: View {
     @State private var search = ""
 
     var body: some View {
-        let items = filtered
+        let query = TaskLinkSearch(search)
+        let items = query.results(in: model.taskList.items, calendar: model.calendar)
         List(items) { task in
             Button {
                 Task {
@@ -675,21 +676,15 @@ struct TaskLinkPicker: View {
         }
         .overlay {
             if items.isEmpty {
-                if search.isEmpty { ContentUnavailableView("Keine offenen Aufgaben", systemImage: "checkmark.circle") }
+                if query.isEmpty { ContentUnavailableView("Keine offenen Aufgaben", systemImage: "checkmark.circle") }
                 else { ContentUnavailableView.search(text: search) }
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .adaptiveListSearch(text: $search, prompt: Text("Aufgabe suchen"))
+        .adaptiveListSearch(text: $search, prompt: Text("Titel, Liste, Unterprojekt"))
         .navigationTitle("Aufgabe wählen")
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
-    }
-
-    private var filtered: [TaskItem] {
-        let open = sortedTasks(model.taskList.items.filter { !$0.isCompleted }, calendar: model.calendar)
-        guard !search.isEmpty else { return open }
-        return open.filter { $0.title.localizedCaseInsensitiveContains(search) }
     }
 }
 
@@ -699,7 +694,7 @@ struct TaskChoiceLabel: View {
     let symbol: String
 
     var body: some View {
-        let path = ([task.container.name] + task.subContainers.map(\.name)).filter { !$0.isEmpty }.joined(separator: " · ")
+        let path = TaskLinkSearch.pathComponents(for: task).joined(separator: " · ")
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)
