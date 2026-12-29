@@ -15,6 +15,14 @@ extension NoteEditorView {
                 } label: {
                     Label(note.isPinned ? "Anheftung lösen" : "Anheften", systemImage: note.isPinned ? "pin.slash" : "pin")
                 }
+                if store.canMoveOpenNote(note, lock: environment.noteLock) {
+                    Button {
+                        guard let current = store.note(id: noteID), isLoaded, !wasDeleted,
+                              store.canMoveOpenNote(current, lock: environment.noteLock) else { return }
+                        isTextFocused = false
+                        isMovingNote = true
+                    } label: { Label("Bewegen", systemImage: "folder") }
+                }
             }
             if let note { lockItems(note) }
             if let note, isRecipeNote(note) {

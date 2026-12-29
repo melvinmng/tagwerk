@@ -197,6 +197,41 @@ struct NoteStoreTests {
         #expect(loose.folderID == nil)
     }
 
+    @Test func moveOpenNote_rejectsUnavailableDestinationsAndTrashedNotes() throws {
+        let settings = try AppSettings.current(in: container.mainContext)
+        let lock = NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+        let source = try store.createFolder(name: "Vorhanden")
+        let note = try #require(store.create(text: "Text", folderID: source.id))
+        let deletedTarget = try store.createFolder(name: "Archiv").id
+        try store.deleteFolder(deletedTarget)
+        let routineTarget = store.ensureSystemFolder(.morningRoutine, name: "Tagesstart").id
+
+        var savedDraft = false
+        for target in [deletedTarget, routineTarget, source.id] {
+            store.moveOpenNote(note.id, to: target, lock: lock) { savedDraft = true }
+            #expect(!savedDraft && note.folderID == source.id)
+        }
+
+        store.trash(note.id)
+        #expect(!store.canMoveOpenNote(note, lock: lock))
+        store.moveOpenNote(note.id, to: nil, lock: lock) { savedDraft = true }
+        #expect(!savedDraft && note.folderID == source.id && note.deletedAt != nil)
+    }
+
+    @Test(arguments: NoteKind.allCases.filter { $0 != .free })
+    func moveOpenNote_requiresFreeNote(kind: NoteKind) throws {
+        let settings = try AppSettings.current(in: container.mainContext)
+        let lock = NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+        let destination = try store.createFolder(name: "Archiv")
+        let note = try #require(store.create(text: "Text", kind: kind, dayKey: "2026-11-18"))
+        let originalFolder = note.folderID
+
+        #expect(!store.canMoveOpenNote(note, lock: lock))
+        var savedDraft = false
+        store.moveOpenNote(note.id, to: destination.id, lock: lock) { savedDraft = true }
+        #expect(!savedDraft && note.folderID == originalFolder)
+    }
+
     @Test func counts_includeSubfolders() throws {
         let work = try store.createFolder(name: "Arbeit")
         let plans = try store.createFolder(name: "Pläne", parentID: work.id)

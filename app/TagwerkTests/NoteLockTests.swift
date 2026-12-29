@@ -209,6 +209,46 @@ struct NoteLockTests {
         #expect(NoteToolAccess(store: notes).visibleNotes().isEmpty)
     }
 
+    @Test func moveOpenNote_checksTheCurrentLockAndKeepsTheLockMark() async throws {
+        let notes = NoteStore(context: container.mainContext)
+        let destination = try notes.createFolder(name: "Archiv")
+        let note = try #require(notes.create(text: "Text"))
+        #expect(await lock.setEnabled(true))
+        #expect(notes.canMoveOpenNote(note, lock: lock))
+
+        notes.setLocked([note.id], true)
+        lock.appDidEnterBackground()
+        var savedDraft = false
+        notes.moveOpenNote(note.id, to: destination.id, lock: lock) { savedDraft = true }
+        #expect(!savedDraft && note.folderID == nil)
+        #expect(!notes.canMoveOpenNote(note, lock: lock))
+
+        #expect(await lock.unlock(reason: "Test"))
+        notes.moveOpenNote(note.id, to: destination.id, lock: lock) { savedDraft = true }
+        #expect(savedDraft && note.folderID == destination.id && note.isLocked)
+    }
+
+    @Test func moveOpenNote_requiresAccessToBothPrivateSourceAndDestination() async throws {
+        let notes = NoteStore(context: container.mainContext)
+        let journal = notes.ensureJournalFolder()
+        let publicNote = try #require(notes.create(text: "Allgemein"))
+        let privateNote = try #require(notes.create(text: "Privat", folderID: journal.id))
+        #expect(await lock.setEnabled(true))
+        #expect(await lock.setLocksPrivateFolders(true))
+
+        lock.lockNow()
+        var savedDraft = false
+        notes.moveOpenNote(publicNote.id, to: journal.id, lock: lock) { savedDraft = true }
+        notes.moveOpenNote(privateNote.id, to: nil, lock: lock) { savedDraft = true }
+        #expect(!savedDraft && publicNote.folderID == nil && privateNote.folderID == journal.id)
+
+        #expect(await lock.unlock(reason: "Test"))
+        notes.moveOpenNote(publicNote.id, to: journal.id, lock: lock) { savedDraft = true }
+        #expect(savedDraft && publicNote.folderID == journal.id && notes.isPrivate(publicNote))
+        lock.lockNow()
+        #expect(lock.isConcealed(publicNote, in: notes))
+    }
+
     @Test func onSessionClosed_firesWhenAnOpenSessionEnds() async {
         var calls = 0
         lock.onSessionClosed = { calls += 1 }
