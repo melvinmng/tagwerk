@@ -5471,5 +5471,9 @@
   "Dieser Zeitblock endet nach der Aufgabenfrist (%@).": "This time block ends after the task’s deadline (%@).",
   "Menge für %@ auf %@ geändert": "Quantity for %@ changed to %@",
   "Aufgabentitel kopieren": "Copy task titles",
-  "Als Vorlage für heute verwenden": "Use as a template for today"
+  "Als Vorlage für heute verwenden": "Use as a template for today",
+  "Kein früherer Stand": "No earlier balance",
+  "%@ gegenüber dem vorigen Stand": "%@ since the previous balance",
+  "%@ mehr als zuvor": "Up by %@ since the previous balance",
+  "%@ weniger als zuvor": "Down by %@ since the previous balance"
 }

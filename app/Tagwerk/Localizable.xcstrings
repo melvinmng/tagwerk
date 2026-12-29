@@ -567,6 +567,16 @@
         }
       }
     },
+    "%@ gegenüber dem vorigen Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ since the previous balance"
+          }
+        }
+      }
+    },
     "%@ h": {
       "localizations": {
         "en": {
@@ -778,6 +788,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete %@?"
+          }
+        }
+      }
+    },
+    "%@ mehr als zuvor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up by %@ since the previous balance"
           }
         }
       }
@@ -1162,6 +1182,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ was already checked off today."
+          }
+        }
+      }
+    },
+    "%@ weniger als zuvor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Down by %@ since the previous balance"
           }
         }
       }
@@ -29489,6 +29519,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No free place before the due date (%@)"
+          }
+        }
+      }
+    },
+    "Kein früherer Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No earlier balance"
           }
         }
       }

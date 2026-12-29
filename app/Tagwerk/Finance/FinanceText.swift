@@ -39,6 +39,23 @@ enum FinanceText {
         return cents < 0 ? "\u{2212}" + text : text
     }
 
+    static func balanceChange(_ cents: Decimal?, locale: Locale = .current) -> (visible: String, spoken: String) {
+        guard let cents else {
+            let text = String(localized: "Kein früherer Stand")
+            return (text, text)
+        }
+        guard cents != 0 else {
+            let text = String(localized: "Unverändert")
+            return (text, text)
+        }
+        let euros = abs(cents) / 100
+        let currency = Decimal.FormatStyle.Currency(code: "EUR", locale: locale).precision(.fractionLength(2))
+        let signed = (cents > 0 ? "+" : "−") + euros.formatted(currency)
+        let spoken = euros.formatted(currency.presentation(.fullName))
+        return (String(localized: "\(signed) gegenüber dem vorigen Stand"),
+                cents > 0 ? String(localized: "\(spoken) mehr als zuvor") : String(localized: "\(spoken) weniger als zuvor"))
+    }
+
     /// Avoid rounding distinct small tick marks to the same zero-thousand label.
     static func axisAmount(_ cents: Int64, locale: Locale = .current) -> String {
         if cents.magnitude < 100_000 {
