@@ -5389,7 +5389,7 @@
   "Entferne mögliche Zugangsdaten aus dem Aufgabentitel.": "Remove any possible credentials from the task title.",
   "→ Aufgabe": "→ Task",
   "Keine Karten gefunden.": "No cards found.",
-  "Titel oder Issue-Nummer": "Title or issue number",
+  "Titel, #123, @login, owner/repo": "Title, #123, @login, owner/repo",
   "Kontakteintrag bearbeiten": "Edit contact entry",
   "Wähle heute oder ein früheres Datum.": "Choose today or an earlier date.",
   "Betrag korrigieren": "Correct amount",
