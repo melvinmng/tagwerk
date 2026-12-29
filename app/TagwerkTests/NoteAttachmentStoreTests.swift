@@ -138,7 +138,7 @@ struct NoteAttachmentStoreTests {
         #expect(attachments.url(for: record.id) != nil && note.deletedAt != nil)
     }
 
-    @Test func deleteFromTrash_deletesOnlyConfirmedAttachments() throws {
+    @Test func emptyTrash_deletesAttachments() throws {
         let trashed = try #require(notes.create(text: "Weg"))
         let live = try #require(notes.create(text: "Bleibt"))
         let goneID = try attachments.addFile(at: makeFile(named: "a.pdf", bytes: 10), to: trashed.id).id
@@ -268,8 +268,8 @@ struct NoteAttachmentStoreTests {
         let image = try attachments.addImage(makeImage(width: 40, height: 30), to: original.id)
         notes.updateText(original.id, text: "# Curry\n" + MarkdownText.reference(for: image.id, name: "Foto", isImage: true))
         let copy = try #require(notes.duplicate(original.id, text: original.text))
-        let imageID = image.id
         notes.trash(original.id)
+        let imageID = image.id
         let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
         let deletion = try #require(NoteTrashDeletion(notes: notes.notes(.trash), scope: .all, isSearching: false))
         notes.deleteFromTrash(deletion, lock: lock)

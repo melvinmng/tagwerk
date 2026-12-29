@@ -116,7 +116,7 @@ struct TravelOverrideView: View {
             .accessibilityValue(Text(verbatim: preview.text))
             .accessibilityIdentifier(AccessibilityID.Travel.departurePreview)
             if preview.beginsBeforeEventDay {
-                Text("Das Tagesraster zeigt nur den Teil der Fahrzeit am Termintag.")
+                Text("Im Tagesraster des Termins siehst du die Fahrt ab Mitternacht.")
                     .font(.footnote).foregroundStyle(.secondaryText)
             }
         }

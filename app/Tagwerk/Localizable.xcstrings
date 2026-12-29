@@ -13272,16 +13272,6 @@
         }
       }
     },
-    "Das Tagesraster zeigt nur den Teil der Fahrzeit am Termintag.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The day grid shows only the portion of the travel time on the day of the event."
-          }
-        }
-      }
-    },
     "Das Zeitfenster ist zu kurz für die gewählte Dauer.": {
       "localizations": {
         "en": {
@@ -25721,6 +25711,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In the evening wrap-up"
+          }
+        }
+      }
+    },
+    "Im Tagesraster des Termins siehst du die Fahrt ab Mitternacht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event’s day grid shows the trip from midnight onwards."
           }
         }
       }
