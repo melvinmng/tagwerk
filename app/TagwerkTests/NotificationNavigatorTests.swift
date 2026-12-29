@@ -93,6 +93,29 @@ struct NotificationNavigatorTests {
         #expect(!navigator.hasPendingTarget && navigator.receivedCount == 0)
     }
 
+    @Test func focusPayload_freeAndTaskLinked_goToTheRouter_notTheNavigator() async throws {
+        let center = FakeFocusNotificationCenter()
+        let scheduler = FocusNotificationScheduler(center: center)
+        let future = Date.now.addingTimeInterval(600)
+
+        await scheduler.schedule(FocusPhaseNotice(endingKind: .shortBreak, fireDate: future, taskTitle: nil, taskKey: nil))
+        let freePayload = try #require(center.requests[FocusNotificationScheduler.identifier]?.userInfo)
+        let freeNavigator = NotificationNavigator()
+        let freeRouter = AppRouter()
+        NotificationDelegate(navigator: freeNavigator, router: freeRouter).handle(freePayload)
+        #expect(freeRouter.takeRequest(setupCompleted: true)?.route == .focus)
+        #expect(!freeNavigator.hasPendingTarget && freeNavigator.receivedCount == 0)
+
+        await scheduler.schedule(FocusPhaseNotice(endingKind: .work, fireDate: future, taskTitle: "Bericht", taskKey: "local:Bericht"))
+        let taskPayload = try #require(center.requests[FocusNotificationScheduler.identifier]?.userInfo)
+        #expect(taskPayload[NotificationPayload.taskKey] == "local:Bericht")
+        let taskNavigator = NotificationNavigator()
+        let taskRouter = AppRouter()
+        NotificationDelegate(navigator: taskNavigator, router: taskRouter).handle(taskPayload)
+        #expect(taskRouter.takeRequest(setupCompleted: true)?.route == .focus)
+        #expect(!taskNavigator.hasPendingTarget && taskNavigator.receivedCount == 0)
+    }
+
     @Test func taskPayload_stillGoesToTheNavigator() {
         let navigator = NotificationNavigator()
         let router = AppRouter()

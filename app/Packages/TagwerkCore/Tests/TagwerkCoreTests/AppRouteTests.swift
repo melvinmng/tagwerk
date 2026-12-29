@@ -86,6 +86,13 @@ struct AppRouteTests {
         #expect(AppRoute(url: URL(string: "tagwerk://friends/list")!) == nil)
     }
 
+    @Test func parses_focus() {
+        #expect(AppRoute(url: URL(string: "tagwerk://focus")!) == .focus)
+        #expect(AppRoute.focus.url.absoluteString == "tagwerk://focus")
+        #expect(AppRoute(url: URL(string: "tagwerk://FOCUS?round=2")!) == .focus)
+        #expect(AppRoute(url: URL(string: "tagwerk://focus/start")!) == nil)
+    }
+
     @Test func allCases_roundTripURL() {
         for route in AppRoute.allCases {
             #expect(AppRoute(url: route.url) == route)
