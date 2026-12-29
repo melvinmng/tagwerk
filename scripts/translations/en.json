@@ -5463,5 +5463,7 @@
     "other": "%lld alarms skipped"
   },
   "%@ wieder aktivieren": "Restore %@",
-  "Alle wieder aktivieren": "Restore all"
+  "Alle wieder aktivieren": "Restore all",
+  "Das persönliche Startdatum liegt nach diesem Zeitraum.": "Your personal start date falls after this period.",
+  "Dieser Zeitraum liegt bereits in der Vergangenheit.": "This period has already passed."
 }

@@ -13929,6 +13929,16 @@
         }
       }
     },
+    "Das persönliche Startdatum liegt nach diesem Zeitraum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your personal start date falls after this period."
+          }
+        }
+      }
+    },
     "Das Übersetzen ist fehlgeschlagen. Versuch es noch einmal.": {
       "localizations": {
         "en": {
@@ -17752,6 +17762,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This event repeats"
+          }
+        }
+      }
+    },
+    "Dieser Zeitraum liegt bereits in der Vergangenheit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This period has already passed."
           }
         }
       }
