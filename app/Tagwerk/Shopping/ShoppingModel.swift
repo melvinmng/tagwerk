@@ -57,6 +57,7 @@ final class ShoppingModel {
     @ObservationIgnored var onNamesChanged: (() -> Void)?
     @ObservationIgnored private var nameSignature: Set<String>?
 
+    @ObservationIgnored private var reloadID = 0
     @ObservationIgnored private var openRecords: [ReminderRecord] = []
     @ObservationIgnored private var completedRecords: [ReminderRecord] = []
 
@@ -72,20 +73,35 @@ final class ShoppingModel {
     // MARK: Loading
 
     func reload() async {
-        guard store.accessState == .fullAccess else { return clear(.accessDenied) }
-        guard let listID = settings.shoppingListID else { return clear(.noList) }
-        guard let list = store.lists().first(where: { $0.id == listID }) else { return clear(.listMissing) }
-        let current = now()
-        // The end lies slightly ahead, so an item completed this very moment is not cut off by clock rounding.
-        let window = DateInterval(start: current.addingTimeInterval(-Self.completedWindow), end: current.addingTimeInterval(60))
-        openRecords = await store.openReminders(in: [listID])
-        completedRecords = await store.completedReminders(in: window, listIDs: [listID])
-            .sorted { ($0.completedAt ?? .distantPast, $0.id) > ($1.completedAt ?? .distantPast, $1.id) }
-        state = .ready
-        listTitle = list.title
-        completedItems = completedRecords.map(Self.item)
-        refreshSections()
-        notifyIfNamesChanged()
+        reloadID &+= 1
+        let currentReloadID = reloadID
+        func isCurrent(_ listID: String) -> Bool {
+            currentReloadID == reloadID && store.accessState == .fullAccess && settings.shoppingListID == listID
+        }
+
+        // Settings can change before their reload starts. Follow the selection only until a newer reload takes over.
+        while currentReloadID == reloadID {
+            guard store.accessState == .fullAccess else { return clear(.accessDenied) }
+            guard let listID = settings.shoppingListID else { return clear(.noList) }
+            guard store.lists().contains(where: { $0.id == listID }) else { return clear(.listMissing) }
+            let current = now()
+            // The end lies slightly ahead, so an item completed this very moment is not cut off by clock rounding.
+            let window = DateInterval(start: current.addingTimeInterval(-Self.completedWindow), end: current.addingTimeInterval(60))
+            let open = await store.openReminders(in: [listID])
+            guard isCurrent(listID) else { continue }
+            let completed = await store.completedReminders(in: window, listIDs: [listID])
+            guard isCurrent(listID) else { continue }
+            guard let list = store.lists().first(where: { $0.id == listID }) else { return clear(.listMissing) }
+
+            openRecords = open
+            completedRecords = completed.sorted { ($0.completedAt ?? .distantPast, $0.id) > ($1.completedAt ?? .distantPast, $1.id) }
+            state = .ready
+            listTitle = list.title
+            completedItems = completedRecords.map(Self.item)
+            refreshSections()
+            notifyIfNamesChanged()
+            return
+        }
     }
 
     /// Open and completed items of the shopping list with the date they were last touched; the source of the
