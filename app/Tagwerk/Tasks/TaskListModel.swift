@@ -706,6 +706,24 @@ final class TaskListModel {
 
     // MARK: Actions on a selection (same as for one task)
 
+    enum BulkTarget {
+        case planOrWait, completeOrDelete, due
+    }
+
+    /// A reload can hide a row while the date picker or delete confirmation is still open.
+    func bulkTaskIDs(in selection: Set<TaskID>, waitingExpanded: Bool, for target: BulkTarget) -> [TaskID] {
+        let selected = selection.intersection(visibleTaskIDs(waitingExpanded: waitingExpanded))
+        switch target {
+        case .planOrWait: return items.filter { selected.contains($0.id) }.map(\.id)
+        case .completeOrDelete: return items.filter { selected.contains($0.id) && isWritable($0) }.map(\.id)
+        case .due: return dueRescheduleIDs(in: selected)
+        }
+    }
+
+    func isWritable(_ item: TaskItem) -> Bool {
+        sourceStates[item.id.source]?.isOffline != true
+    }
+
     func complete(_ ids: [TaskID]) async {
         for id in ids { await complete(id) }
     }
@@ -715,7 +733,7 @@ final class TaskListModel {
     }
 
     private func canRescheduleDue(_ item: TaskItem) -> Bool {
-        sourceStates[item.id.source]?.isOffline != true && (item.id.source != .jira || item.editableFields.contains(.due))
+        isWritable(item) && (item.id.source != .jira || item.editableFields.contains(.due))
     }
 
     func reschedule(_ ids: [TaskID], option: RescheduleOption) async {
