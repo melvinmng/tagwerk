@@ -5465,5 +5465,8 @@
   },
   "%@ wieder aktivieren": "Restore %@",
   "Alle wieder aktivieren": "Restore all",
-  "Name oder Quelle": "Name or source"
+  "Name oder Quelle": "Name or source",
+  "%lld übernommen, %lld fehlgeschlagen.": "%1$lld added, %2$lld failed.",
+  "Keine Zutat wurde übernommen.": "No ingredients were added.",
+  "Nicht übernommene Zutaten": "Ingredients that couldn’t be added"
 }
