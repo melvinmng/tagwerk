@@ -5,6 +5,7 @@ import TagwerkCore
 /// collection and the use of measured effort in the planning.
 struct FocusSettingsView: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// "Eigene" stays selected while the user edits values that happen to match a template.
     @State private var isCustom: Bool?
 
@@ -20,6 +21,7 @@ struct FocusSettingsView: View {
 
     var body: some View {
         @Bindable var settings = environment.settings
+        let planned = FocusTimerRules.plannedMinutes(for: settings.focusTimerSettings)
         Form {
             Section {
                 AdaptiveSegments(title: "Vorlage", selection: presetSelection, options: FocusPreset.allCases) {
@@ -42,6 +44,12 @@ struct FocusSettingsView: View {
             } footer: {
                 Text("Mit Pomodoro wechseln sich Fokus und Pause ab, nach der letzten Runde folgt die lange Pause. Ohne Pomodoro läuft eine einzelne Fokuszeit. Ein Zeitblock ohne Pomodoro setzt die Fokuszeit auf seine Restlänge.")
                     .foregroundStyle(.secondaryText)
+            }
+
+            Section {
+                durationRow(Text("Fokuszeit"), minutes: planned.focus)
+                durationRow(Text("Pausen gesamt"), minutes: planned.breaks)
+                durationRow(Text("Gesamtdauer"), minutes: planned.total)
             }
 
             Section {
@@ -79,6 +87,22 @@ struct FocusSettingsView: View {
         }
         .navigationTitle("Fokus-Timer")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func durationRow(_ title: Text, minutes: Int) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout())
+        let duration = Measurement(value: Double(minutes), unit: UnitDuration.minutes)
+        return layout {
+            title
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            Text("\(minutes) min")
+                .foregroundStyle(.secondaryText)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(Text(duration, format: .measurement(width: .wide, usage: .asProvided)))
     }
 
     private var collectionSummary: FocusCollectionSummary {
