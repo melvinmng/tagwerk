@@ -5470,5 +5470,6 @@
   "Der Zeitblock überschneidet sich mit %lld Terminen.": "The time block overlaps with %lld events.",
   "Dieser Zeitblock endet nach der Aufgabenfrist (%@).": "This time block ends after the task’s deadline (%@).",
   "Menge für %@ auf %@ geändert": "Quantity for %@ changed to %@",
-  "Aufgabentitel kopieren": "Copy task titles"
+  "Aufgabentitel kopieren": "Copy task titles",
+  "Als Vorlage für heute verwenden": "Use as a template for today"
 }

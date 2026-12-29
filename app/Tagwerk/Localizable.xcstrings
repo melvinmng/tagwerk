@@ -8059,6 +8059,16 @@
         }
       }
     },
+    "Als Vorlage für heute verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as a template for today"
+          }
+        }
+      }
+    },
     "Als Vorlage verwenden": {
       "localizations": {
         "en": {
