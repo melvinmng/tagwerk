@@ -378,7 +378,6 @@ final class CaptureModel {
     }
 
     private func refreshLocal(week: DateInterval? = nil) {
-        invalidatePages()
         let dayStart = day.startDate(in: calendar)
         let dayEnd = day.adding(days: 1, calendar: calendar).startDate(in: calendar)
         let weekInterval = week ?? {
@@ -393,6 +392,12 @@ final class CaptureModel {
         dayMinutes = IntakeRules.workoutMinutes(weekWorkouts, in: DateInterval(start: dayStart, end: dayEnd))
         weekMinutes = IntakeRules.workoutMinutes(weekWorkouts, in: weekInterval)
         intake = IntakeRules.dayIntake(meals: meals, drinks: drinks)
+        refreshGoalFigures()
+    }
+
+    /// Applies goal changes to the displayed day, today and the neighbouring previews using the stored data.
+    func refreshGoalFigures() {
+        invalidatePages()
         figures = budgets.figures(on: day, own: intake)
         refreshToday()
     }

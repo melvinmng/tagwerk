@@ -39,6 +39,24 @@ final class GoalPlanEditor {
         plan = goals.current(on: today) ?? edited
     }
 
+    /// Copies the confirmed values into today's plan, retaining today's identity if a plan already exists for that day.
+    func reuse(_ earlier: EarlierPlan) {
+        let day = today
+        guard earlier.plan.validFrom < day else { return }
+        let current = goals.current(on: day)
+        var restored = earlier.plan
+        if let current, current.validFrom == day {
+            restored.id = current.id
+        } else {
+            restored.id = UUID()
+        }
+        restored.validFrom = day
+        restored.origin = .manual
+        restored.note = ""
+        if current != restored { goals.adopt(restored) }
+        plan = goals.current(on: day) ?? restored
+    }
+
     /// The plans that held before the current one, newest first.
     var earlierPlans: [GoalPlan] {
         goals.plans().filter { $0.validFrom < plan.validFrom }.reversed()

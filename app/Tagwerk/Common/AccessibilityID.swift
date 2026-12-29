@@ -357,6 +357,7 @@ enum AccessibilityID {
         static let weightSave = "capture.weightSave"
         /// The weight row of the morning start.
         static let morningWeight = "capture.morningWeight"
+        static let earlierGoalPlan = "capture.earlierGoalPlan"
     }
 
     enum Trend {
