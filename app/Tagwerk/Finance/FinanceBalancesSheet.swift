@@ -1,16 +1,19 @@
 import SwiftUI
 import TagwerkCore
 
-/// "Stände eintragen": one balance for every account on one day. An empty field keeps the account at its last balance. "Sichern" is
-/// blocked while a field holds text that is not an amount; the field names the reason.
+/// "Stände eintragen": records balances on the selected day. Empty fields use the latest balance on or before that day.
 struct FinanceBalancesSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
-    @State private var day = Date.now
+    @State private var date: Date?
     @State private var texts: [UUID: String] = [:]
-    @State private var didLoad = false
+    @State private var lines: [FinanceModel.BalanceEntryLine] = []
 
-    private var lines: [FinanceModel.AccountLine] { environment.finance.accountLines }
+    private struct PreviewKey: Equatable {
+        let day: PlanDay
+        let revision: Int
+        let isConcealed: Bool
+    }
 
     private var canSave: Bool {
         !texts.values.contains { MoneyField.isInvalid($0, allowsNegative: true) }
@@ -18,66 +21,74 @@ struct FinanceBalancesSheet: View {
 
     var body: some View {
         let model = environment.finance
+        let today = model.store.today
+        let todayDate = today.startDate(in: model.calendar)
+        let chosen = PlanDay(date: date ?? todayDate, calendar: model.calendar)
+        let selection = Binding(get: { date ?? todayDate }, set: { date = $0 })
+        let isConcealed = model.lock.isConcealed
+        let visibleLines = isConcealed ? [] : lines
         NavigationStack {
             Form {
                 Section {
-                    DatePicker("Datum", selection: $day, in: ...model.store.today.startDate(in: model.calendar), displayedComponents: .date)
+                    DatePicker("Datum", selection: selection, in: ...todayDate, displayedComponents: .date)
                         .environment(\.calendar, model.calendar)
                         .accessibilityIdentifier(AccessibilityID.Finance.balancesDate)
                 }
 
                 Section {
-                    let entered = texts.values.filter { MoneyField.cents(from: $0, allowsNegative: true) != nil }.count
-                    Label("\(entered) von \(lines.count) Konten eingetragen", systemImage: "banknote")
+                    let entered = visibleLines.count { MoneyField.cents(from: texts[$0.id] ?? "", allowsNegative: true) != nil }
+                    Label("\(entered) von \(visibleLines.count) Konten eingetragen", systemImage: "banknote")
                         .font(.headline).listRowBackground(Color.blue.opacity(0.12))
-                    ForEach(lines) { line in
+                    ForEach(visibleLines) { line in
+                        let text = texts[line.id] ?? ""
                         VStack(alignment: .leading, spacing: 4) {
                             MoneyField(title: Text(verbatim: line.name), text: binding(for: line.id), allowsNegative: true,
-                                       prompt: String(localized: "unverändert"), showsCurrencyWithPrompt: false,
+                                       prompt: String(localized: "Betrag"), showsCurrencyWithPrompt: false,
                                        identifier: AccessibilityID.Finance.balancesField(line.name))
-                            if let newValue = MoneyField.cents(from: texts[line.id] ?? "", allowsNegative: true) {
-                                preview(line, cents: newValue)
-                            } else {
-                                Text(lastBalance(line, calendar: model.calendar))
+                            if let newValue = MoneyField.cents(from: text, allowsNegative: true) {
+                                preview(line, cents: newValue, chosen: chosen)
+                            } else if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                carryForwardPreview(line.carried, chosen: chosen, calendar: model.calendar)
                                     .font(.caption).foregroundStyle(.secondaryText)
                             }
                         }
                     }
                 } footer: {
-                    Text("Leere Felder bleiben beim letzten Stand. Schulden werden als negativer Betrag geführt.")
+                    Text("Leere Felder übernehmen den letzten Stand bis zum gewählten Datum. Schulden werden als negativer Betrag geführt.")
                         .foregroundStyle(.secondaryText)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .modifier(FinanceSheetActions(title: Text("Stände eintragen"),
                                           cancelID: AccessibilityID.Finance.balancesCancel,
-                                          saveID: AccessibilityID.Finance.balancesSave, canSave: canSave, save: save))
-            .onAppear {
-                guard !didLoad else { return }
-                didLoad = true
-                day = model.store.today.startDate(in: model.calendar)
+                                          saveID: AccessibilityID.Finance.balancesSave, canSave: !isConcealed && canSave,
+                                          save: { save(chosen) }))
+            .onChange(of: PreviewKey(day: chosen, revision: model.store.revision, isConcealed: isConcealed), initial: true) { _, key in
+                lines = model.balanceEntryLines(on: key.day)
             }
         }
         .modifier(UITestAppearance())
     }
 
-    @ViewBuilder private func preview(_ line: FinanceModel.AccountLine, cents: Int) -> some View {
+    @ViewBuilder private func preview(_ line: FinanceModel.BalanceEntryLine, cents: Int, chosen: PlanDay) -> some View {
         let model = environment.finance
-        let chosen = PlanDay(date: day, calendar: model.calendar)
-        let date = day.formatted(date: .abbreviated, time: .omitted)
+        let date = chosen.startDate(in: model.calendar).formatted(date: .abbreviated, time: .omitted)
         VStack(alignment: .leading, spacing: 4) {
-            if let previous = model.balanceCents(for: line.id, on: chosen) {
-                Text("Ersetzt am \(date) · \(FinanceText.amount(previous)) → \(FinanceText.amount(cents))")
+            if let previous = line.carried, previous.day == chosen {
+                Text("Ersetzt am \(date) · \(FinanceText.amount(previous.cents)) → \(FinanceText.amount(cents))")
             } else if chosen < model.store.today {
                 Text("Nachtrag am \(date) · \(FinanceText.amount(cents))")
             } else {
                 Text("Neuer Stand am \(date) · \(FinanceText.amount(cents))")
             }
-            if let latest = line.balanceDay, let amount = line.balanceCents, latest > chosen {
-                let later = latest.startDate(in: model.calendar).formatted(date: .abbreviated, time: .omitted)
-                Text("Stand vom \(later) bleibt \(FinanceText.amount(amount)).").foregroundStyle(.secondaryText)
-            } else if let latest = line.balanceDay, latest < chosen {
-                Text(lastBalance(line, calendar: model.calendar)).foregroundStyle(.secondaryText)
+            if let latest = line.latest, let latestDay = latest.day {
+                if latestDay > chosen {
+                    let later = latestDay.startDate(in: model.calendar).formatted(date: .abbreviated, time: .omitted)
+                    Text("Stand vom \(later) bleibt \(FinanceText.amount(latest.cents)).").foregroundStyle(.secondaryText)
+                } else if latestDay < chosen {
+                    Text("zuletzt \(FinanceText.amount(latest.cents)) am \(FinanceText.shortDate(latestDay, calendar: model.calendar))")
+                        .foregroundStyle(.secondaryText)
+                }
             }
         }
         .font(.subheadline).monospacedDigit()
@@ -87,16 +98,27 @@ struct FinanceBalancesSheet: View {
         Binding(get: { texts[id] ?? "" }, set: { texts[id] = $0 })
     }
 
-    /// "zuletzt 2.340,18 € am 10. Dez." or "noch kein Stand".
-    private func lastBalance(_ line: FinanceModel.AccountLine, calendar: Calendar) -> String {
-        guard let cents = line.balanceCents, let balanceDay = line.balanceDay else { return String(localized: "noch kein Stand") }
-        return String(localized: "zuletzt \(FinanceText.amount(cents)) am \(FinanceText.shortDate(balanceDay, calendar: calendar))")
+    @ViewBuilder private func carryForwardPreview(_ source: FinanceModel.BalanceEntryValue?, chosen: PlanDay,
+                                                  calendar: Calendar) -> some View {
+        if let source {
+            let amount = FinanceText.amount(source.cents)
+            let date = source.day.map {
+                $0.startDate(in: calendar).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted,
+                                                                     calendar: calendar, timeZone: calendar.timeZone))
+            } ?? String(localized: "Datum unbekannt")
+            if source.day == chosen {
+                Text("Bereits erfasst · \(amount) am \(date)")
+            } else {
+                Text("Übernimmt \(amount) vom \(date)")
+            }
+        } else {
+            Text("Kein Stand bis zu diesem Datum. Kein Eintrag.")
+        }
     }
 
-    private func save() {
+    private func save(_ chosen: PlanDay) {
         let model = environment.finance
-        let chosen = PlanDay(date: day, calendar: model.calendar)
-        guard model.recordBalances(day: chosen, texts: texts) else { return }
+        guard !model.lock.isConcealed, model.recordBalances(day: chosen, texts: texts) else { return }
         dismiss()
     }
 }
