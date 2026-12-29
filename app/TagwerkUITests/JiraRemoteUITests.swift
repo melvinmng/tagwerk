@@ -7,7 +7,8 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         let github = name.contains("JiraOnly") ? [] : ["-TagwerkUITestGitHubTasks"]
         let clock = name.contains("TimeBlock") || name.contains("AvailableProjectAndType") ? Self.morningClockArguments : []
         let noDueField = name.contains("NoDueField") ? ["-TagwerkUITestJiraNoDueField"] : []
-        return jira + github + clock + noDueField
+        let failure = name.contains("FailedComment") ? ["-TagwerkUITestGitHubCommentFailure"] : []
+        return jira + github + clock + noDueField + failure
     }
 
     private var jiraRow: XCUIElement { app.buttons[AccessibilityID.Tasks.row("Beispielvorgang")].firstMatch }
@@ -39,6 +40,108 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         copy.tap()
         waitUntilGone(copy)
         XCTAssertTrue(row.exists)
+    }
+
+    private var comment: XCUIElement { app.descendants(matching: .any)[AccessibilityID.Tasks.editorComment].firstMatch }
+
+    private func enterComment() {
+        scrollTo(comment, maxSwipes: 12)
+        comment.tap()
+        comment.typeText("Noch offen")
+        tapButton("Tastatur ausblenden")
+        waitUntilGone(app.keyboards.firstMatch)
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+    }
+
+    func testJiraOnlyDiscardingCommentSavesTheEditedTask() {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        jiraRow.tap()
+        let title = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
+        eventually("The Jira title must be editable") { title.exists && title.isEnabled && title.isHittable }
+        replaceText(of: title, with: "Prüfung läuft")
+        tapButton("Tastatur ausblenden")
+        waitUntilGone(app.keyboards.firstMatch)
+        enterComment()
+
+        tapButton("Sichern")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+        tapButton("Sichern")
+        tapButton("Kommentar verwerfen und sichern")
+        waitUntilGone(app.navigationBars["Aufgabe"].firstMatch)
+        XCTAssertTrue(app.buttons[AccessibilityID.Tasks.row("Prüfung läuft")].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testJiraOnlyCommentSurvivesSwipeAndCancelUntilExplicitSend() {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        jiraRow.tap()
+        let editor = app.navigationBars["Aufgabe"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        enterComment()
+        editor.swipeDown()
+        XCTAssertTrue(editor.exists)
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+
+        let send = app.buttons["Jetzt in Jira senden"].firstMatch
+        scrollTo(send)
+        send.tap()
+        waitFor("Kommentar gesendet")
+        tapButton("Abbrechen")
+        waitUntilGone(editor)
+    }
+
+    func testJiraOnlyOpeningTheDayPlanRequiresDiscardingTheComment() {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        jiraRow.tap()
+        let editor = app.navigationBars["Aufgabe"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        let workday = app.switches["Arbeitstag"].firstMatch
+        scrollTo(workday, maxSwipes: 12)
+        if workday.value as? String != "1" { tapSettingsSwitch(workday) }
+        let showDay = app.buttons["Zum Tag in „Planen“"].firstMatch
+        scrollTo(showDay)
+        enterComment()
+
+        // The comment field follows the planning section. Scroll back if the keyboard moved the link off screen.
+        for _ in 0..<8 {
+            if showDay.exists && showDay.isHittable { break }
+            dragPage(towardsTop: true)
+        }
+        XCTAssertTrue(showDay.exists && showDay.isHittable)
+        showDay.tap()
+        tapButton("Weiter bearbeiten")
+        XCTAssertTrue(editor.exists)
+        // A second navigation attempt must still ask. The draft must not be discarded by the first prompt.
+        showDay.tap()
+        tapButton("Verwerfen und Tag öffnen")
+        waitUntilGone(editor)
+        eventually("The day plan did not open") { self.app.tabBars.buttons["Planen"].isSelected }
+    }
+
+    func testGitHubOnlyFailedCommentStaysProtectedUntilDiscard() {
+        openRemote()
+        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
+        githubRow.tap()
+        let editor = app.navigationBars["Aufgabe"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        enterComment()
+        let send = app.buttons["Jetzt auf GitHub senden"].firstMatch
+        scrollTo(send)
+        send.tap()
+        waitFor("Erneut auf GitHub senden")
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen und schließen")
+        waitUntilGone(editor)
+        XCTAssertTrue(githubRow.exists)
     }
 
     func testJiraOnlyOpensAnIssueAndSavesTheTitle() throws {

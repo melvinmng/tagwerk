@@ -182,6 +182,25 @@ final class NoteLockUITests: NoteLockUITestCase {
 final class NoteLockDeniedUITests: NoteLockUITestCase {
     override var authenticationAnswers: String { "succeed,fail" }
 
+    func testBackgroundClosesMovePickerForLockedNote() {
+        openOwnNotes()
+        lockWithIntro(Self.giftTitle)
+        card(Self.giftTitle).tap()
+        XCTAssertTrue(pageText(Self.giftPreview).waitForExistence(timeout: 3 * Self.timeout))
+        tapButton("Mehr")
+        tapButton("Bewegen")
+        let picker = app.navigationBars["Bewegen nach"]
+        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout), "The picker stayed open after the note relocked")
+        XCTAssertTrue(app.descendants(matching: .any)["lock.note"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(pageText(Self.giftPreview).exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(card(Self.giftTitle).waitForExistence(timeout: Self.timeout), "The locked note left its original folder")
+    }
+
     func testFailedAuthenticationKeepsLockScreen() {
         openOwnNotes()
         lockWithIntro(Self.giftTitle)

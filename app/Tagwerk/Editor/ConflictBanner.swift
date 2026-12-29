@@ -7,6 +7,8 @@ struct ConflictBanner: View {
     let changes: [ConflictChange]
     let onReload: () -> Void
     let onSaveAnyway: () -> Void
+    var hasUnsentComment = false
+    var canSave = true
     @AccessibilityFocusState private var headerFocused: Bool
 
     var body: some View {
@@ -58,15 +60,21 @@ struct ConflictBanner: View {
                     actionTitle("Meine Werte übernehmen")
                 }
                 .secondaryFormAction()
+                .disabled(!canSave)
             } else {
                 WrappingTextLabel.footnote("Nur deine Änderungen werden gesichert.")
                 Button(action: onSaveAnyway) {
                     actionTitle("Änderungen sichern", prominent: true)
                 }
                 .primaryFormAction()
+                .disabled(!canSave)
             }
             VStack(alignment: .leading, spacing: 6) {
-                WrappingTextLabel.footnote("Neu laden verwirft deinen Entwurf.")
+                if hasUnsentComment {
+                    WrappingTextLabel.footnote("Neu laden verwirft deine Aufgabenänderungen. Dein Kommentar bleibt erhalten.")
+                } else {
+                    WrappingTextLabel.footnote("Neu laden verwirft deinen Entwurf.")
+                }
                 Button(action: onReload) {
                     actionTitle("Neu laden")
                 }

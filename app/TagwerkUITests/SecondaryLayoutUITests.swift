@@ -224,6 +224,28 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         try Self.exportLayout(app, screen: "AX3/dark Arbeitszeit › Zurücksetzen")
     }
     func testMoveBlock() throws { try inspect("moveBlock", title: "Auf anderen Tag") }
+
+    func testMoveBlockKeepsTheSelectedDayWhenTheEventIsMissing() {
+        // The layout fixture presents a block with no corresponding event in the calendar.
+        launchApp(extraArguments: ["-TagwerkUITestNow", "2026-11-16T09:30", "-TagwerkUITestScreen", "layout.moveBlock"])
+        let preview = app.staticTexts["moveBlock.preview"].firstMatch
+        let error = app.staticTexts["Diesen Termin gibt es nicht mehr."].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        onScreen(label: "Nächster Montag").tap()
+        eventually("On Monday the shortcut must advance a full week") { preview.label.contains("23.") }
+        onScreen(label: "Morgen").tap()
+        eventually("Tomorrow must be relative to today, even after selecting Monday") { preview.label.contains("17.") }
+        let selected = preview.label
+        XCTAssertFalse(error.exists)
+
+        let move = onScreen(label: "Verschieben")
+        move.tap()
+        XCTAssertTrue(error.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(preview.label, selected)
+        XCTAssertTrue(move.isEnabled && move.isHittable)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
     func testPrepare() throws {
         try inspect("prepare", title: "Vorbereitung", largeText: true)
         let deadline = app.descendants(matching: .any).matching(NSPredicate(

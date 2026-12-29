@@ -160,6 +160,12 @@ Unterstützte Project-Felder sind **Status**, **Priority** (P1–P5), **Due date
 
 Du kannst Titel, Beschreibung, Labels und Project-Felder bearbeiten, Kommentare schreiben und Issues schließen oder wieder öffnen. Neue Issues weist dir Tagwerk selbst zu und legt sie im gewählten Project mit Status **Ready** an. Beim Abhaken schließt Tagwerk zuerst das Issue und setzt anschließend den Status in den zugehörigen Projects.
 
+### Kommentare in GitHub und Jira
+
+Veröffentliche deinen Kommentar mit **Jetzt auf GitHub senden** oder **Jetzt in Jira senden**. **Sichern** fragt bei einem ungesendeten Kommentar, ob du ihn verwerfen und die Aufgabe sichern möchtest. Mit **Weiter bearbeiten** bleiben Kommentar und Aufgabenänderungen im Editor. Diese Wahl hast du auch, wenn du **Abbrechen** wählst oder zum Tagesplan wechselst.
+
+Solange der Kommentar offen ist, kannst du den Editor weder wegwischen noch von dort den Fokus starten. Nach einem Sendefehler bleibt der Text erhalten. Ist unklar, ob der Kommentar angekommen ist, prüfe vor dem erneuten Senden den Verlauf in GitHub oder Jira.
+
 ## Jira Cloud verbinden (optional)
 
 In **Einstellungen → Quellen und Zugriff → Remote · Jira** öffnet **Mit Jira anmelden** die Atlassian-Anmeldung im Systembrowser. Bei mehreren freigegebenen Instanzen wählst du eine aus. GitHub bleibt unabhängig davon verbunden. In **Aufgaben → Remote** kannst du beide Dienste gemeinsam ansehen oder einzeln filtern. Die Herkunft erkennst du am Dienst und am Schlüssel, zum Beispiel **APP-42**.
@@ -218,6 +224,7 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - **Freie Zeit:** Arbeitszeit des Wochentags (oder abweichend für einen Tag) minus Termine mit Puffer, Mittagspause und wiederkehrendem Aufwand. Heute zählt nur die Zeit ab jetzt.
 - **Unerledigtes verschieben:** Beim Verschieben aller offenen Tagesaufgaben auf den nächsten Arbeitstag siehst du vorab, wie viele Aufgaben dort nach ihrem Fälligkeitstag lägen. Der Tagesabschluss zählt, wie viele davon tatsächlich nach ihrer Fälligkeit eingeplant wurden.
 - **Zeitblöcke** sind Termine im Plan-Kalender „Tagwerk“ mit `tagwerk://task/…` im URL-Feld. Termine mit `#<Nummer>` eines Issues oder mit dem genauen Titel einer Erinnerung werden automatisch verknüpft.
+- **Einzelnen Zeitblock verschieben** – Öffne den Zeitblock und tippe auf **Auf anderen Tag …**. **Morgen** und **Nächster Montag** beziehen sich auf heute. Du kannst auch ein Datum im Kalender wählen. Prüfe die Vorschau und bestätige mit dem Häkchen **Verschieben**. Der Arbeitstag der Aufgabe wechselt erst, wenn der Kalender den Block gespeichert hat. Bei einem Fehler bleibt das Datum für einen neuen Versuch ausgewählt.
 - **Termine** aller beschreibbaren Kalender lassen sich in Tagwerk anlegen, ändern und löschen. **Frei** markiert Termine nur in Tagwerk, sie belegen dann keine Zeit.
 - **Termin als Vorlage** – Öffne einen Termin und wähle **Als Vorlage verwenden**. Passe Datum und Uhrzeit an. Titel, Ort und Dauer sind vorbelegt. Erst beim Sichern entsteht ein neuer Einzeltermin. Die Teilnehmer und die Wiederholung des ursprünglichen Termins werden nicht übernommen.
 - **Terminlinks:** Weblinks aus dem URL-Feld erscheinen in den Termindetails mit ihrer Zieldomain, auch bei Einladungen und schreibgeschützten Terminen. Mit **Link öffnen** rufst du die Seite auf. **Link kopieren** legt die vollständige Adresse in die Zwischenablage.
@@ -237,6 +244,15 @@ Gib pro Feld einen Betrag ein. Die [Hinweise zur Betragserfassung](docs/finance-
 ## Chatnachrichten wiederverwenden
 
 Halte eine eigene Textnachricht gedrückt und wähle **Als Entwurf verwenden**. Die Aktion ist auch über VoiceOver verfügbar. Du kannst den Text vor dem Senden bearbeiten. Eine vorhandene Eingabe oder einen Bezug zu offenen Vorschlägen ersetzt Tagwerk erst nach deiner Bestätigung. Der Verlauf bleibt unverändert, bis du auf **Senden** tippst.
+
+## Einkaufsartikel bearbeiten
+
+Tippe auf einen bestehenden Artikel, um Name, Menge oder Kategorie zu ändern. Scheitert das Speichern in Apple Erinnerungen, erscheint die Meldung direkt im Blatt. Deine Eingaben bleiben dort erhalten. Du kannst sie korrigieren oder erneut auf **Sichern** tippen. Längere Notizen bearbeitest du in Erinnerungen.
+
+## Weitere Anleitungen
+
+- [Verschiebe eine geöffnete Notiz](docs/notes-move.md) mit Text und Anhängen direkt im Editor in einen anderen Ordner.
+- [Prüfe frühere Ernährungs- und Bewegungsziele](docs/goal-plan-history.md) und übernimm sie bei Bedarf ab heute.
 
 ## Persönliche Experimente
 

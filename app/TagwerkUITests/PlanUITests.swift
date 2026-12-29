@@ -90,6 +90,31 @@ final class PlanUITests: UITestCase {
         eventually("The swipe did not return to today") { backToToday.exists && backToToday.isHittable }
     }
 
+    func testMovingOneBlockToTomorrowClosesBothSheetsAfterSaving() {
+        waitFor("Sprechstunde")
+        addTimeBlockToTheLiteratureTask()
+        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout))
+        block.tap()
+        let entry = app.navigationBars["Zeitblock"]
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout))
+        let moveDay = app.buttons["Auf anderen Tag …"].firstMatch
+        scrollTo(moveDay)
+        moveDay.tap()
+        let sheet = app.navigationBars["Auf anderen Tag"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
+        onScreen(label: "Morgen").tap()
+        onScreen(label: "Verschieben").tap()
+        waitUntilGone(sheet)
+        waitUntilGone(entry)
+
+        tapButton("Nächster Tag")
+        let tomorrow = dayTitle(startingWith: "Morgen")
+        eventually("The calendar did not show tomorrow") { tomorrow.exists && tomorrow.isHittable }
+        let moved = onScreen(label: "Literatur sichten, .*", matching: true)
+        XCTAssertTrue(moved.label.contains("10:00"), "The move changed the block's start time")
+    }
+
     /// The week lists the events of its days (#259) in the rows of the day list; a tap opens the sheet of the event as in the
     /// day view.
     func testWeekListsEventsAndOpensThem() throws {

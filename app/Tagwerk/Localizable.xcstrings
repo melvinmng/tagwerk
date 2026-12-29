@@ -6329,6 +6329,16 @@
         }
       }
     },
+    "Ab heute übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use from today"
+          }
+        }
+      }
+    },
     "Ab hier wieder öffnen": {
       "localizations": {
         "en": {
@@ -6406,6 +6416,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hand over"
+          }
+        }
+      }
+    },
+    "Abgeben und Kommentar verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand over and discard comment"
           }
         }
       }
@@ -9599,6 +9619,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Future questions are also limited to figures for one named project. No task titles, people, notes or links."
+          }
+        }
+      }
+    },
+    "Auch ungesicherte Änderungen an der Aufgabe gehen verloren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any unsaved changes to the task will also be lost."
           }
         }
       }
@@ -14591,16 +14621,6 @@
         }
       }
     },
-    "Der Kommentar wird sofort veröffentlicht. Andere Änderungen bleiben im Entwurf.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The comment is posted immediately. Other changes remain in the draft."
-          }
-        }
-      }
-    },
     "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn für jede Person später ändern.": {
       "extractionState": "stale",
       "localizations": {
@@ -16725,6 +16745,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The clipboard contains no text."
+          }
+        }
+      }
+    },
+    "Die ausgewählten Ziele gelten ab heute. Frühere Tage behalten ihren Zielstand.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected goals apply from today. Earlier days keep the goal plan that was in effect then."
           }
         }
       }
@@ -20361,6 +20391,16 @@
         }
       }
     },
+    "Erst beim Senden wird dein Kommentar veröffentlicht. „Sichern“ gilt nur für die Aufgabe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your comment is only posted when you send it. “Save” applies to the task only."
+          }
+        }
+      }
+    },
     "Erst die Aufnahme beenden": {
       "localizations": {
         "en": {
@@ -22322,6 +22362,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Past experiments"
+          }
+        }
+      }
+    },
+    "Früherer Zielstand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier goal plan"
           }
         }
       }
@@ -24448,6 +24498,16 @@
         }
       }
     },
+    "Gewichtsänderung pro Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly weight change"
+          }
+        }
+      }
+    },
     "Gewohnheit": {
       "localizations": {
         "en": {
@@ -24752,6 +24812,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Also applies if only “Add Events” is allowed."
+          }
+        }
+      }
+    },
+    "Gilt bis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valid through"
           }
         }
       }
@@ -27444,6 +27514,16 @@
         }
       }
     },
+    "Issue schließen und Kommentar verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close issue and discard comment"
+          }
+        }
+      }
+    },
     "Issues und Projekte": {
       "localizations": {
         "en": {
@@ -29916,6 +29996,16 @@
         }
       }
     },
+    "Kommentar verwerfen und sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard comment and save"
+          }
+        }
+      }
+    },
     "Kommentar: „%@“": {
       "localizations": {
         "en": {
@@ -31632,6 +31722,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete"
+          }
+        }
+      }
+    },
+    "Löschen fehlgeschlagen. Bitte erneut versuchen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not delete. Please try again."
           }
         }
       }
@@ -34151,6 +34251,16 @@
         }
       }
     },
+    "Neu laden verwirft deine Aufgabenänderungen. Dein Kommentar bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reloading discards your task changes and keeps your comment."
+          }
+        }
+      }
+    },
     "Neu laden verwirft deinen Entwurf.": {
       "localizations": {
         "en": {
@@ -36057,6 +36167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only the first %lld characters will be read."
+          }
+        }
+      }
+    },
+    "Nur die Änderungen an der Aufgabe werden gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only changes to the task will be saved."
           }
         }
       }
@@ -40746,6 +40866,16 @@
         }
       }
     },
+    "Senden ist gerade nicht möglich. Du kannst deinen Kommentar kopieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can’t post right now. You can still copy your comment."
+          }
+        }
+      }
+    },
     "Senden nach Pause": {
       "extractionState": "stale",
       "localizations": {
@@ -45367,6 +45497,16 @@
         }
       }
     },
+    "Ungesendeten Kommentar verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard unsent comment?"
+          }
+        }
+      }
+    },
     "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": {
       "localizations": {
         "en": {
@@ -46249,6 +46389,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard"
+          }
+        }
+      }
+    },
+    "Verwerfen und Tag öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard and open day"
+          }
+        }
+      }
+    },
+    "Verwerfen und schließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard and close"
           }
         }
       }
@@ -47877,6 +48037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Continue at %1$@ (session of %2$@)"
+          }
+        }
+      }
+    },
+    "Weiter bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep editing"
           }
         }
       }
@@ -50157,6 +50327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Target bedtime · %@"
+          }
+        }
+      }
+    },
+    "Zielstand übernehmen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this goal plan?"
           }
         }
       }

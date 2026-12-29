@@ -356,6 +356,104 @@ struct ShoppingModelTests {
         #expect(store.records["bananas"]?.title == "Bio-Bananen" && store.records["bananas"]?.notes == "6\nreif")
     }
 
+    @Test func editor_keepsDraftAfterFailedSaveAndRetriesOnce() async throws {
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "milk" })
+        let editor = ShoppingItemEditor(model: model, item: item)
+        let produce = try category(.produce)
+        let originalAssignments = categories.assignments()
+        editor.name = "Hafermilch"
+        editor.quantity = "2 Packungen"
+        editor.categoryID = produce
+        store.failingSaveIDs.insert(item.id)
+
+        #expect(await !editor.save())
+        #expect(editor.errorMessage == String(localized: "Speichern fehlgeschlagen. Bitte erneut versuchen."))
+        #expect(editor.canSave)
+        #expect(editor.name == "Hafermilch" && editor.quantity == "2 Packungen" && editor.categoryID == produce)
+        #expect(store.records[item.id]?.title == item.name && store.records[item.id]?.notes == item.quantity)
+        #expect(store.saveCount == 0)
+        #expect(categories.assignments() == originalAssignments)
+
+        store.failingSaveIDs.remove(item.id)
+        #expect(await editor.save())
+        #expect(editor.errorMessage == nil)
+        #expect(store.records[item.id]?.title == "Hafermilch" && store.records[item.id]?.notes == "2 Packungen")
+        #expect(categories.assignments()[ShoppingName.key("Hafermilch")]?.categoryID == produce)
+        #expect(categories.assignments()[ShoppingName.key(item.name)] == originalAssignments[ShoppingName.key(item.name)])
+        #expect(await !editor.save())
+        #expect(store.saveCount == 1 && store.createCount == 0)
+    }
+
+    @Test func editor_rechecksAccessAndListBeforeSavingACorrectedDraft() async throws {
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "milk" })
+        let editor = ShoppingItemEditor(model: model, item: item)
+        editor.quantity = "2"
+        store.accessState = .denied
+        #expect(await !editor.save())
+        #expect(editor.errorMessage == String(localized: "Kein Zugriff auf Erinnerungen"))
+
+        editor.quantity = "3"
+        store.accessState = .fullAccess
+        store.records[item.id]?.listID = "uni"
+        #expect(await !editor.save())
+        #expect(editor.errorMessage == String(localized: "Der Artikel ist nicht mehr auf der Liste."))
+        #expect(editor.canSave && editor.quantity == "3")
+        #expect(store.saveCount == 0 && store.records[item.id]?.notes == item.quantity)
+
+        store.records[item.id]?.listID = "shop"
+        #expect(await editor.save())
+        #expect(store.saveCount == 1 && store.records[item.id]?.notes == "3")
+        #expect(editor.errorMessage == nil)
+    }
+
+    @Test func editor_blocksSaveAndDeleteWhileReloadingAfterWrite() async throws {
+        store.records["bananas"]?.notes = "6\nreif"
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "bananas" })
+        #expect(item.hasLongNotes)
+        let editor = ShoppingItemEditor(model: model, item: item)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        editor.name = "Bio-Bananen"
+        store.beforeReadingOpenReminders = { [store] in
+            store.beforeReadingOpenReminders = nil
+            #expect(!editor.canEdit)
+            #expect(!editor.canSave)
+            #expect(await !editor.save())
+            #expect(await !editor.delete(undo: undo))
+        }
+
+        #expect(await editor.save())
+        #expect(store.beforeReadingOpenReminders == nil)
+        #expect(store.records[item.id]?.title == "Bio-Bananen" && store.records[item.id]?.notes == "6\nreif")
+        #expect(store.saveCount == 1)
+        #expect(undo.notice == nil)
+    }
+
+    @Test func editor_keepsDeleteFailureLocalAndStillOffersUndoOnSuccess() async throws {
+        defer { withExtendedLifetime(container) {} }
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "milk" })
+        let editor = ShoppingItemEditor(model: model, item: item)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        store.failingDeleteIDs.insert(item.id)
+
+        #expect(await !editor.delete(undo: undo))
+        #expect(editor.canEdit)
+        #expect(editor.errorMessage == String(localized: "Löschen fehlgeschlagen. Bitte erneut versuchen."))
+        #expect(undo.notice == nil && store.records[item.id] != nil)
+
+        store.failingDeleteIDs.remove(item.id)
+        #expect(await editor.delete(undo: undo))
+        #expect(editor.errorMessage == nil)
+        #expect(undo.notice != nil && store.records[item.id] == nil)
+        undo.perform()
+        let refresh = try #require(model.reloadAfterDeletionUndo)
+        await refresh.value
+        #expect(model.openItems.contains { $0.name == item.name && $0.quantity == item.quantity })
+    }
+
     @Test(arguments: ["milk", "bananas", "eggs-new", "eggs-old"])
     func delete_removesTheReminderAndUndoReloadsItsSection(id: String) async throws {
         defer { withExtendedLifetime(container) {} }

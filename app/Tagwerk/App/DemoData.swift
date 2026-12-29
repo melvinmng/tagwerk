@@ -81,6 +81,15 @@ enum DemoData {
             }
             await environment.planning.reload()
             try seedIntake(environment)
+            if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGoalHistory") {
+                let calendar = environment.capture.calendar
+                let today = PlanDay(date: Date(), calendar: calendar)
+                let yesterday = today.adding(days: -1, calendar: calendar)
+                environment.goals.adopt(GoalPlan(validFrom: yesterday, kcal: 2150, waterMilliliters: 1750,
+                                                stepsPerDay: 0, workoutMinutesPerWeek: 0, targetWeightKg: 73))
+                environment.goals.adopt(GoalPlan(validFrom: today, kcal: 2300, waterMilliliters: 2000,
+                                                stepsPerDay: 8000, workoutMinutesPerWeek: 150))
+            }
             await environment.capture.reload()
             seedCompletedTasks(environment)
             seedNotes(environment)

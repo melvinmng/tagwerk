@@ -262,6 +262,27 @@ struct JiraWorkflowTests {
         #expect(model.items.filter { $0.jiraKey == "APP-43" }.count == 1)
     }
 
+    @Test func editorKeepsFailedCommentWhenJiraRevokesPermission() async throws {
+        let source = DemoJira.provider(transport: network)
+        let tasks = try await source.openTasks()
+        let task = try #require(tasks.first)
+        let model = TaskEditorModel(item: task, provider: source, addComment: AppTaskEditorSheet.commentAction(for: source))
+        await model.prepareJira()
+        try #require(model.canComment)
+        model.comment = "  Noch offen\n"
+        try await network.respond("/comment", method: "POST", status: 502)
+        await model.postComment()
+        #expect(model.commentError != nil && model.hasUnsentComment)
+
+        try await network.respond("/mypermissions", status: 403)
+        await model.reloadFromSource()
+        #expect(!model.canComment && model.hasUnsentComment)
+        await model.postComment()
+        #expect(await model.save() == false)
+        #expect(model.comment == "  Noch offen\n")
+        #expect(await network.writes().count == 1)
+    }
+
     @Test func timeoutDoesNotReplayCreatesOrComments() async throws {
         let source = DemoJira.provider(transport: network)
         let tasks = try await source.openTasks()

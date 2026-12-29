@@ -138,6 +138,28 @@ struct NoteAttachmentStoreTests {
         #expect(attachments.url(for: record.id) != nil && note.deletedAt != nil)
     }
 
+    @Test func moveOpenNote_savesPendingTextAndKeepsNoteAndAttachmentIDs() throws {
+        let settings = try AppSettings.current(in: container.mainContext)
+        let lock = NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+        let destination = try notes.createFolder(name: "Archiv")
+        let note = try #require(notes.create(text: "Text"))
+        let id = note.id
+        let file = try attachments.addFile(at: makeFile(named: "Datei.txt", bytes: 10), to: id)
+        let pendingText = "Neue Zeile\n" + MarkdownText.reference(for: file.id, name: file.fileName, isImage: false)
+
+        notes.moveOpenNote(id, to: destination.id, lock: lock) {
+            #expect(note.folderID == nil)
+            notes.updateText(id, text: pendingText)
+        }
+
+        let reader = NoteStore(context: ModelContext(container))
+        #expect(reader.notes(.folder(destination.id)).map(\.id) == [id])
+        #expect(reader.note(id: id)?.text == pendingText)
+        #expect(reader.notes(.own).isEmpty)
+        #expect(attachments.attachments(of: id).map(\.id) == [file.id])
+        #expect(attachments.data(for: file.id) == Data(repeating: 7, count: 10))
+    }
+
     @Test func emptyTrash_deletesAttachments() throws {
         let trashed = try #require(notes.create(text: "Weg"))
         let live = try #require(notes.create(text: "Bleibt"))

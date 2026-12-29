@@ -167,7 +167,7 @@ struct ShoppingListView: View {
                 ShoppingCategoriesView(store: environment.shoppingCategories, model: model)
             }
             .sheet(item: $editing) { item in
-                ShoppingItemSheet(model: model, item: item) { notice = $0 }
+                ShoppingItemSheet(model: model, item: item)
             }
             .sheet(isPresented: $showsSortConsent) {
                 ShoppingSortConsentSheet {

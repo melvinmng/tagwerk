@@ -151,6 +151,58 @@ final class NoteEditorUITests: UITestCase {
         XCTAssertEqual(editorText, Self.demoText, "The text field shows another text")
     }
 
+    func testMoveOpenNoteKeepsLatestEditAndCancelKeepsFolder() {
+        openDemoNote()
+        let picker = app.navigationBars["Bewegen nach"]
+        tapButton("Mehr")
+        tapButton("Bearbeiten")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        let newLine = "Letzte Eingabe"
+        app.typeText("\n" + newLine)
+        tapButton("Mehr")
+        tapButton("Bewegen")
+        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        let destination = app.buttons["Brain Dump"].firstMatch
+        scrollTo(destination)
+        destination.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertEqual(editorText, Self.demoText + "\n" + newLine, "Moving lost the latest edit")
+
+        tapButton("Fertig")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout))
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ideen Hausarbeit")).firstMatch
+        XCTAssertFalse(note.exists, "The moved note still appears in the source folder")
+        app.navigationBars.buttons.firstMatch.tap()
+        let folder = app.buttons["Brain Dump, 1"].firstMatch
+        scrollTo(folder)
+        folder.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "The note is missing from the destination")
+        note.tap()
+        XCTAssertTrue(pageText(newLine).waitForExistence(timeout: 3 * Self.timeout), "The latest edit was not saved")
+
+        tapButton("Mehr")
+        tapButton("Bewegen")
+        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        tapButton("Abbrechen")
+        XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "Cancel removed the note from its folder")
+    }
+
+    func testJournalEntryHasNoMoveAction() {
+        openNotes()
+        let journal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagebuch mit Gott")).firstMatch
+        scrollTo(journal)
+        journal.tap()
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ruhig und dankbar")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout))
+        entry.tap()
+        tapButton("Mehr")
+        XCTAssertTrue(app.buttons["Text teilen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["Bewegen"].exists)
+    }
+
     func testCheckboxButtonInsertsCheckbox() {
         openDemoNote()
         let second = pageText("Gliederung überarbeiten")
