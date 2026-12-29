@@ -196,7 +196,7 @@ struct NoteEditorView: View {
                 if isRunningSession { selection = TextSelection(insertionPoint: text.endIndex) }
                 resumeTextRecognition()
             }
-            .onChange(of: text) { _, value in inserts.finishDrawingUndo(environment.undo, unlessUnchanged: value) }
+            .onChange(of: text) { _, value in inserts.finishAttachmentUndo(environment.undo, unlessUnchanged: value) }
             // Debounced saving: every keystroke restarts the wait.
             .task(id: text) {
                 guard isLoaded, !wasDeleted else { return }
@@ -207,7 +207,7 @@ struct NoteEditorView: View {
             // otherwise the delayed save above would write the old text over it.
             .onChange(of: store.revision) { adoptStoredText() }
             .onDisappear {
-                inserts.finishDrawingUndo(environment.undo)
+                inserts.finishAttachmentUndo(environment.undo)
                 NotesNavigationLog.editorDisappeared(noteID: noteID, pathHoldsNote: environment.pluginPath.contains(.note(noteID)))
                 store.unregisterFlush(id: flushID)
                 guard isLoaded, !wasDeleted else { return }

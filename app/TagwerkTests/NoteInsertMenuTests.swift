@@ -1,3 +1,5 @@
+import Foundation
+import TagwerkCore
 import Testing
 @testable import Tagwerk
 
@@ -23,6 +25,56 @@ struct NoteInsertMenuTests {
         let text = "a\nXXX\nb"
         let range = text.index(text.startIndex, offsetBy: 2)..<text.index(text.startIndex, offsetBy: 5)
         #expect(NoteInsertMenu.inserting(reference, into: text, replacing: range).text == "a\n\(reference)\nb")
+    }
+
+    @Test func deleteAttachment_undoRestoresEveryReferenceAndKeepsOtherText() {
+        let id = UUID()
+        let file = MarkdownText.reference(for: id, name: "Plan [neu].pdf", isImage: false)
+        let original = "Text\n\(file)\n\(reference)\n\(file)"
+        var draft = original
+        let state = NoteInsertState()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let title = String(localized: "Datei")
+        state.deleteAttachment(id, title: title, from: draft, undo: undo, save: { draft = $0 }, canRestore: { draft == $0 })
+        #expect(draft == "Text\n\(reference)")
+        state.finishAttachmentUndo(undo, unlessUnchanged: draft)
+        #expect(undo.notice?.title == title)
+        undo.perform()
+        #expect(draft == original)
+        #expect(undo.notice == nil)
+    }
+
+    @Test func deleteAttachment_doesNotOverwriteLaterEdits() {
+        let id = UUID()
+        let original = MarkdownText.reference(for: id, name: "Scan", isImage: false)
+        let state = NoteInsertState()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let title = String(localized: "Scan")
+        var draft = original
+        state.deleteAttachment(id, title: title, from: draft, undo: undo, save: { draft = $0 }, canRestore: { draft == $0 })
+        #expect(draft.isEmpty)
+        #expect(undo.notice?.title == title)
+        draft = "Neuer Text"
+        // The user can tap Undo before the editor observes the change.
+        undo.perform()
+        #expect(draft == "Neuer Text")
+
+        state.deleteAttachment(id, title: title, from: original, undo: undo, save: { draft = $0 }, canRestore: { _ in true })
+        draft = "Weitere Änderung"
+        state.finishAttachmentUndo(undo, unlessUnchanged: draft)
+        #expect(undo.notice == nil)
+        undo.perform()
+        #expect(draft == "Weitere Änderung")
+    }
+
+    @Test func deleteAttachment_missingReferenceLeavesDraftAndNoticeAlone() {
+        let state = NoteInsertState()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        undo.showDeletion("Other") {}
+        let noticeID = undo.notice?.id
+        state.deleteAttachment(UUID(), title: String(localized: "Bild"), from: reference, undo: undo,
+                               save: { _ in Issue.record("Unexpected save") }, canRestore: { _ in true })
+        #expect(undo.notice?.id == noticeID)
     }
 
     // MARK: Menu entries

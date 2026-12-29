@@ -10,7 +10,7 @@ struct CheckboxTaskDraft: Identifiable, Equatable {
 }
 
 extension NoteEditorView {
-    /// The menu of a long press on the page: the scan and drawing menus, and in a Bible Study note the menu of a checkbox line
+    /// A long press opens the attachment menu or, in a Bible Study note, the menu of a checkbox line
     /// ("Als Aufgabe anlegen", "Abhaken"). The press lands on the box (`tagwerk-toggle:<index>`) or on the text of the line
     /// (`tagwerk-edit:<line>`).
     func pageMenu(for url: URL) -> UIMenu? {

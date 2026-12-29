@@ -133,7 +133,8 @@ final class NoteAttachmentStore {
         let ext = URL(fileURLWithPath: record.fileName).pathExtension.lowercased()
         var base = name.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         if !ext.isEmpty, (base as NSString).pathExtension.lowercased() == ext { base = (base as NSString).deletingPathExtension }
-        guard !base.isEmpty else { return }
+        // Adding an extension to an extensionless file would change its storage URL without moving its bytes.
+        guard !base.isEmpty, !ext.isEmpty || URL(fileURLWithPath: base).pathExtension.isEmpty else { return }
         record.fileName = ext.isEmpty ? base : "\(base).\(ext)"
         save()
     }

@@ -467,6 +467,58 @@ struct NoteAttachmentStoreTests {
         #expect(attachments.companion(of: drawing.picture.id, role: .strokes)?.id == drawing.strokes.id)
     }
 
+    @Test func attachmentMenu_offersActionsByRoleAndFileType() throws {
+        let note = try #require(notes.create(text: "Anhänge"))
+        let editor = NoteEditorView(noteID: note.id, store: notes)
+        let drawing = try attachments.addData(Data(), fileName: "Skizze.png", type: .png, role: .drawing, to: note.id)
+        let scan = try attachments.addData(Data(), fileName: "Scan.pdf", type: .pdf, role: .scan, to: note.id)
+        let image = try attachments.addData(Data(), fileName: "Foto.jpg", type: .jpeg, role: .plain, to: note.id)
+        let file = try attachments.addData(Data(), fileName: "Plan.pdf", type: .pdf, role: .plain, to: note.id)
+        let strokes = try attachments.addData(Data(), fileName: "Skizze.strokes", type: .data, role: .strokes, to: note.id)
+        let open = String(localized: "Öffnen")
+        let rename = String(localized: "Umbenennen")
+        let share = String(localized: "Teilen")
+        let delete = String(localized: "Löschen")
+
+        @MainActor func checkMenu(_ record: NoteAttachmentRecord, titles: [String]) throws {
+            let url = try #require(URL(string: "attachment:\(record.id.uuidString)"))
+            let menu = try #require(editor.attachmentMenu(for: url))
+            let actions = menu.children.compactMap { $0 as? UIAction }
+            let destructive = actions.filter { $0.attributes.contains(.destructive) }
+            #expect(actions.map { $0.title } == titles)
+            #expect(destructive.map { $0.title } == [delete])
+        }
+
+        try checkMenu(drawing, titles: [String(localized: "Bearbeiten"), share, delete])
+        try checkMenu(scan, titles: [open, rename, share, delete])
+        attachments.setRecognizedText("Text", for: scan.id)
+        try checkMenu(scan, titles: [open, String(localized: "Erkannten Text einfügen"), String(localized: "Erkannten Text kopieren"),
+                                     rename, share, delete])
+        try checkMenu(image, titles: [open, share, delete])
+        try checkMenu(file, titles: [open, rename, share, delete])
+        let strokesURL = try #require(URL(string: "attachment:\(strokes.id.uuidString)"))
+        #expect(editor.attachmentMenu(for: strokesURL) == nil)
+        let fileURL = try #require(URL(string: "attachment:\(file.id.uuidString)"))
+        let otherEditor = NoteEditorView(noteID: UUID(), store: notes)
+        #expect(otherEditor.attachmentMenu(for: fileURL) == nil)
+    }
+
+    @Test func rename_plainFileKeepsItsStorageURL() throws {
+        let note = try #require(notes.create(text: "Dateien"))
+        let file = try attachments.addData(Data([1]), fileName: "Entwurf.PDF", type: .pdf, role: .plain, to: note.id)
+        let url = try #require(attachments.url(for: file.id))
+        attachments.rename(file.id, to: "Plan [neu].pdf")
+        #expect(file.fileName == "Plan [neu].pdf")
+        #expect(attachments.url(for: file.id) == url)
+
+        let readme = try attachments.addData(Data([2]), fileName: "README", type: .data, role: .plain, to: note.id)
+        attachments.rename(readme.id, to: "Hinweise.txt")
+        #expect(readme.fileName == "README")
+        attachments.rename(readme.id, to: "Hinweise")
+        #expect(readme.fileName == "Hinweise")
+        #expect(attachments.data(for: readme.id) == Data([2]))
+    }
+
     @Test func rename_keepsExtensionAndFile() throws {
         let note = try #require(notes.create(text: "Scan"))
         let scan = try attachments.addData(makePDF(pageColors: [.red]), fileName: "Scan 20.11.2026.pdf", type: .pdf, role: .scan, to: note.id, pageCount: 1)
