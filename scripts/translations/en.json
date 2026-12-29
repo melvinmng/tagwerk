@@ -5273,5 +5273,6 @@
   "Persönlich fällig am %@": "Personal due date: %@",
   "Die Einplanung am %@ wird ebenfalls entfernt.": "The task will also be removed from the plan for %@.",
   "Das Issue verschwindet aus deinen Aufgaben.": "The issue will be removed from your tasks.",
-  "Das Issue und seine Daten bleiben auf GitHub unverändert.": "The issue and its data will remain unchanged on GitHub."
+  "Das Issue und seine Daten bleiben auf GitHub unverändert.": "The issue and its data will remain unchanged on GitHub.",
+  "Titel kopieren": "Copy title"
 }
