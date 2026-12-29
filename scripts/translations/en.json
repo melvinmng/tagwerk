@@ -4306,6 +4306,8 @@
   "Fälligkeit fehlt": "Missing due date",
   "monatlich am %lld.": "monthly on day %lld",
   "alle %lld Monate": "every %lld months",
+  "Beendet am %@": "Ended on %@",
+  "Endet heute": "Ends today",
   "nächste Fälligkeit: %@": "next due: %@",
   "%@ je Jahr": "%@ per year",
   "kündbar bis %@": "can cancel by %@",
