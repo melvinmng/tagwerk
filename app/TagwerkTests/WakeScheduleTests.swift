@@ -4,7 +4,7 @@ import Testing
 @testable import Tagwerk
 
 @MainActor
-private final class WakeTestScheduler: WakeScheduling {
+final class WakeTestScheduler: WakeScheduling {
     var authorized = true
     var accessRequests = 0
     var live: [UUID: WakeRegistration] = [:]

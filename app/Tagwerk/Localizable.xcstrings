@@ -16888,6 +16888,16 @@
         }
       }
     },
+    "Die Wiederherstellung ist fehlgeschlagen. Die bisherigen Wecker bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore failed. Your existing alarms are unchanged."
+          }
+        }
+      }
+    },
     "Die Zahl nennt die offenen Artikel. Tippe auf einen Namen, um ihn zu ändern.": {
       "localizations": {
         "en": {

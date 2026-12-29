@@ -325,7 +325,7 @@ final class AppEnvironment {
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() },
                                     wakePlansProvider: { WakeStore.shared.plans },
-                                    wakePlansRestorer: { WakeStore.shared.restorePlans($0) },
+                                    wakePlansRestorer: { try WakeStore.shared.restorePlans($0) },
                                     afterRestore: { [noteStore] in
             noteStore.ensureDefaultFolders()
             noteStore.save()
