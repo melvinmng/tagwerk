@@ -35040,6 +35040,16 @@
         }
       }
     },
+    "Nächste Weckzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next wake time"
+          }
+        }
+      }
+    },
     "Nächste Woche": {
       "localizations": {
         "en": {
