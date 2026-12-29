@@ -26,23 +26,26 @@ final class MealEstimator {
     private let responder: any ResponseStreaming
     private let model: @MainActor () async throws -> String
     private let hasConsent: @MainActor () -> Bool
+    private let allowsLocalOnly: @MainActor () -> Bool
     private let timeout: Duration
     /// The language of the meal title and amounts; both are shown and stored (plan english-app, decision 8).
     private let language: @MainActor () -> VoiceLanguage
 
     init(responder: any ResponseStreaming, model: @escaping @MainActor () async throws -> String,
-         hasConsent: @escaping @MainActor () -> Bool, timeout: Duration = .seconds(30),
+         hasConsent: @escaping @MainActor () -> Bool, allowsLocalOnly: @escaping @MainActor () -> Bool = { false },
+         timeout: Duration = .seconds(30),
          language: @escaping @MainActor () -> VoiceLanguage = { .app }) {
         self.responder = responder
         self.model = model
         self.hasConsent = hasConsent
+        self.allowsLocalOnly = allowsLocalOnly
         self.timeout = timeout
         self.language = language
     }
 
     func estimate(text: String, jpeg: Data?) async throws -> NormalizedMealEstimate {
-        // The consent check comes before anything that could reach OpenAI, including the model list.
-        guard hasConsent() else { throw Failure.consentMissing }
+        // Photos always require explicit cloud consent; only pure text may use the local-only model.
+        guard hasConsent() || (jpeg == nil && allowsLocalOnly()) else { throw Failure.consentMissing }
         let answer: String
         do {
             let slug = try await model()
@@ -54,6 +57,8 @@ final class MealEstimator {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {
@@ -73,7 +78,7 @@ final class MealEstimator {
     /// through the same checks. Never sent: Health values, goals, history and other meals; a meal that was saved earlier counts
     /// as the current meal, so its items go out and no description. Without consent nothing happens, not even the model list.
     func revise(text: String, jpeg: Data?, items: [MealItem], pinned: Set<UUID>, focus: UUID?, comment: String) async throws -> NormalizedMealEstimate {
-        guard hasConsent() else { throw Failure.consentMissing }
+        guard hasConsent() || (jpeg == nil && allowsLocalOnly()) else { throw Failure.consentMissing }
         let answer: String
         do {
             let slug = try await model()
@@ -86,6 +91,8 @@ final class MealEstimator {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {

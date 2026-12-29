@@ -59,6 +59,46 @@ struct FocusTimerTextTests {
         #expect(FocusTimerText.dayAccessibility(weekday: "Dienstag", bricks: []) == "Dienstag: keine Bausteine")
     }
 
+    @Test func dayAccessibility_keepsPartialMinutesUntilTheDayIsSummed() throws {
+        let end = Date(timeIntervalSinceReferenceDate: 0)
+        let week = try #require(FocusCollection.weeks(sessions: [
+            (end, .completed(.one), 100), (end, .endedEarly(.one), 100),
+        ], calendar: .tagwerk).first)
+        let bricks = try #require(week.days.first { !$0.isEmpty })
+        #expect(FocusTimerText.dayAccessibility(weekday: "Montag", bricks: bricks)
+                == "Montag: 2 Bausteine, 3 Minuten Fokus, 1 vorzeitig beendet")
+    }
+
+    @Test func sessionDetail_showsTheSavedTitleAndFocusTimeExcludingBreaks() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 11, day: 16, hour: 14))!
+        let end = start.addingTimeInterval(5 * 60)
+        let task = FocusBrick(session: (start, end, "Bericht schreiben", .endedEarly(.one), 100))
+        #expect(FocusTimerText.sessionTitle(task) == "Bericht schreiben")
+        #expect(FocusTimerText.sessionDetail(task, calendar: calendar, locale: Locale(identifier: "de_DE"))
+                == "14:00–14:05 · 1 Minute und 40 Sekunden Fokus · Vorzeitig beendet")
+
+        let free = FocusBrick(session: (start, end, " \n ", .completed(.one), 300))
+        #expect(FocusTimerText.sessionTitle(free) == "Freier Fokus")
+        #expect(FocusTimerText.sessionDetail(free, calendar: calendar, locale: Locale(identifier: "de_DE"))
+                == "14:00–14:05 · 5 Minuten Fokus")
+        #expect(Localized.string("Freier Fokus", in: .english, bundle: .main) == "Free focus")
+    }
+
+    @Test func sessionDetail_distinguishesTheTwoOccurrencesOfTheRepeatedHour() throws {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let start = try #require(utc.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 0, minute: 50)))
+        let end = start.addingTimeInterval(20 * 60)
+        let session = FocusBrick(session: (start, end, "", .completed(.two), 1200))
+        let details = FocusTimerText.sessionDetail(session, calendar: berlin, locale: Locale(identifier: "en_GB"))
+        #expect(details.contains("02:50") && details.contains("02:10"))
+        #expect(details.contains(#/\+0?2/#) && details.contains(#/\+0?1/#))
+    }
+
     @Test func endsAt_inBothLanguages() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

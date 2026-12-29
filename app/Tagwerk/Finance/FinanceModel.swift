@@ -214,6 +214,36 @@ final class FinanceModel {
 
     // MARK: Balances
 
+    struct BalanceEntryLine: Identifiable {
+        let id: UUID
+        let name: String
+        let carried: BalanceEntryValue?
+        let latest: BalanceEntryValue?
+    }
+
+    struct BalanceEntryValue: Equatable {
+        let cents: Int
+        let day: PlanDay?
+
+        init(_ record: FinanceBalanceRecord) {
+            cents = record.amountCents
+            day = NoteDayKey.day(record.dayKey)
+        }
+    }
+
+    /// Returns value snapshots so typing in the balance sheet does not require further database reads.
+    func balanceEntryLines(on day: PlanDay) -> [BalanceEntryLine] {
+        guard !lock.isConcealed else { return [] }
+        let accounts = store.accounts()
+        guard !accounts.isEmpty else { return [] }
+        let sources = store.balanceSources(on: day)
+        return accounts.map { account in
+            BalanceEntryLine(id: account.id, name: account.name,
+                             carried: sources.carried[account.id].map(BalanceEntryValue.init),
+                             latest: sources.latest[account.id].map(BalanceEntryValue.init))
+        }
+    }
+
     /// What "Rückgängig" needs to bring a deleted balance back.
     struct DeletedBalance: Equatable {
         let accountID: UUID
@@ -221,7 +251,7 @@ final class FinanceModel {
         let cents: Int
     }
 
-    /// Writes one balance per account for `day` from what the user typed: an empty text keeps the account at its last balance.
+    /// Writes one balance per account for `day` from what the user typed. An empty field uses the latest balance on or before that day.
     /// `false` when a text is not an amount or the day lies after today; nothing is written then.
     @discardableResult
     func recordBalances(day: PlanDay, texts: [UUID: String]) -> Bool {
@@ -235,6 +265,15 @@ final class FinanceModel {
         guard day <= store.today else { return false }
         store.recordBalances(day: day, values: values)
         return true
+    }
+
+    /// Corrects the amount of the selected balance while the finance area is open.
+    func correctBalance(id: UUID, accountID: UUID, dayKey: String, text: String, locale: Locale = .current) -> Bool {
+        guard !lock.isConcealed,
+              let day = NoteDayKey.day(dayKey),
+              let cents = MoneyField.cents(from: text, allowsNegative: true, locale: locale)
+        else { return false }
+        return store.setBalance(accountID: accountID, day: day, cents: cents, replacingID: id) != nil
     }
 
     /// Deletes one balance of the history and returns what brings it back; `nil` when its day cannot be read.

@@ -82,9 +82,22 @@ struct RecipeFollowUpTests {
 
     @Test func revise_photosGoWithTheTailAsOneRequest() async throws {
         responder.enqueue(answer([("Eier", nil, "Kühlregal")]))
-        _ = try await revise(importer(), .photos([Data([1]), Data([2])]), current: result([candidate("Eier")]), focus: "Eier")
-        guard case .userImages(let text, let jpegs) = responder.calls[0].input[0] else { Issue.record("expected both photos"); return }
-        #expect(jpegs.count == 2 && text.contains("The message is about: Eier"))
+        let pages = (1...10).map { Data([UInt8($0)]) }
+        _ = try await revise(importer(), .photos(pages), current: result([candidate("Eier")]), focus: "Eier")
+        #expect(responder.calls.count == 1 && responder.calls[0].input.count == 1)
+        guard case .userImages(let text, let jpegs) = responder.calls[0].input[0] else { Issue.record("expected ten photos"); return }
+        #expect(jpegs == pages && text.contains("10 photos") && text.contains("The message is about: Eier"))
+    }
+
+    @Test func revise_rejectsExcessCountAndSizeBeforeSending() async {
+        let current = result([candidate("Eier")])
+        await #expect(throws: RecipeImporter.Failure.tooManyPhotos) {
+            try await revise(importer(), .photos(Array(repeating: Data([1]), count: 11)), current: current)
+        }
+        await #expect(throws: RecipeImporter.Failure.photosTooLarge) {
+            try await revise(importer(), .photos([Data(count: RecipePhotos.maximumTotalBytes), Data([1])]), current: current)
+        }
+        #expect(counter.models == 0 && responder.calls.isEmpty)
     }
 
     @Test func revise_aLinkSendsTheTextReadEarlier_notTheAddress_andLoadsNothing() async throws {

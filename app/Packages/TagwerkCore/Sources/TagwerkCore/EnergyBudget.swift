@@ -33,6 +33,15 @@ public struct OwnWorkoutEnergy: Sendable, Hashable {
     }
 }
 
+public enum WorkoutEnergy {
+    /// A positive value must fit both the whole-kcal workout display and the ten-kcal budget credit at 100%.
+    public static func roundedKilocalories(_ value: Double) -> Int? {
+        guard value.isFinite, value > 0, let whole = Int(exactly: value.rounded()),
+              EnergyBudget.roundedToTens(value) != nil else { return nil }
+        return whole
+    }
+}
+
 extension ActiveEnergy {
     /// The active energy of a day from the Health sum and the own workouts of that day.
     ///
@@ -42,7 +51,8 @@ extension ActiveEnergy {
     /// count.
     public static func make(healthKcal: Double?, ownWorkouts: [OwnWorkoutEnergy]) -> ActiveEnergy {
         let missingInHealth = ownWorkouts.filter { healthKcal == nil || !$0.energyInHealth }
-        return ActiveEnergy(healthKcal: healthKcal, unsyncedOwnKcal: missingInHealth.compactMap(\.kilocalories).reduce(0, +))
+        let ownKilocalories = missingInHealth.compactMap(\.kilocalories).filter { WorkoutEnergy.roundedKilocalories($0) != nil }
+        return ActiveEnergy(healthKcal: healthKcal, unsyncedOwnKcal: ownKilocalories.reduce(0, +))
     }
 }
 
@@ -75,14 +85,23 @@ public struct EnergyBudget: Sendable, Hashable {
     public static func make(plan: GoalPlan, active: ActiveEnergy, creditPercent: Int, eatenKcal: Double,
                             eatenIsEstimated: Bool = false) -> EnergyBudget {
         let percent = min(max(creditPercent, 0), 100)
-        let credited = roundedToTens(Double(percent) / 100 * active.total)
+        // The total can exceed the range even when each workout fits. Leave room for the base
+        // goal and for converting the budget back to Double and rounding it for display.
+        let maximumBudget = Int(Double(Int.max).nextDown.rounded(.down)) - 10
+        let maximumCredit = max(0, maximumBudget - max(0, plan.kcal)) / 10 * 10
+        let share = percent == 0 ? 0 : Double(percent) / 100 * active.total
+        let credited = share.isNaN ? 0 : min(roundedToTens(share) ?? maximumCredit, maximumCredit)
         let macros = scaledMacros(carbs: plan.carbsGrams, fat: plan.fatGrams, credited: credited)
         return EnergyBudget(base: plan.kcal, active: active, creditPercent: percent, credited: credited,
                             budget: plan.kcal + credited, eatenKcal: eatenKcal, isEstimated: eatenIsEstimated,
                             scaledCarbs: macros.carbs, scaledFat: macros.fat)
     }
 
-    static func roundedToTens(_ value: Double) -> Int { Int((value / 10).rounded()) * 10 }
+    static func roundedToTens(_ value: Double) -> Int? {
+        guard let tens = Int(exactly: (value / 10).rounded()) else { return nil }
+        let (rounded, overflow) = tens.multipliedReportingOverflow(by: 10)
+        return overflow ? nil : rounded
+    }
 
     /// Carbohydrates and fat share the credited energy in the ratio of their energy in the base goal; protein and fibre stay.
     /// With only one of the two goals set the split is unknown, so that goal stays as it is; a missing goal stays `nil`.

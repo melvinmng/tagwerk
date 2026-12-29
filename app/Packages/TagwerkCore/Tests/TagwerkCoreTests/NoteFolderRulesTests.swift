@@ -41,17 +41,25 @@ struct NoteFolderRulesTests {
         let one = folder("1")
         let two = folder("2", parent: one)
         let three = folder("3", parent: two)
-        let all = [one, two, three]
-        #expect(NoteFolderRules.depth(of: three.id, in: all) == 3)
+        let four = folder("4", parent: three)
+        let five = folder("5", parent: four)
+        let all = [one, two, three, four, five]
+        #expect(NoteFolderRules.depth(of: five.id, in: all) == 5)
         #expect(NoteFolderRules.canCreateFolder(under: nil, in: all))
-        #expect(NoteFolderRules.canCreateFolder(under: two.id, in: all))
-        #expect(!NoteFolderRules.canCreateFolder(under: three.id, in: all))
+        #expect(NoteFolderRules.canCreateFolder(under: four.id, in: all))
+        #expect(!NoteFolderRules.canCreateFolder(under: five.id, in: all))
+        #expect(throws: NoteFolderRules.MoveError.tooDeep) {
+            try NoteFolderRules.validateCreation(under: five.id, in: all)
+        }
         #expect(!NoteFolderRules.canCreateFolder(under: UUID(), in: all))
     }
 
     @Test func systemFolders_haveNoSubfolders() {
         let journal = folder("Tagebuch", role: .journal)
         #expect(!NoteFolderRules.canCreateFolder(under: journal.id, in: [journal]))
+        #expect(throws: NoteFolderRules.MoveError.systemFolder) {
+            try NoteFolderRules.validateCreation(under: journal.id, in: [journal])
+        }
     }
 
     @Test func role_rawValues_areStable() {
@@ -189,28 +197,45 @@ struct NoteFolderRulesTests {
         #expect(throws: NoteFolderRules.MoveError.systemFolder) { try NoteFolderRules.validateMove(other.id, to: brainDump.id, in: [brainDump, other]) }
     }
 
-    @Test func validateMove_rejectsCyclesDepthAndSystemFolders() throws {
+    @Test func validateMove_rejectsCyclesAndSystemFolders() throws {
         let one = folder("1")
         let two = folder("2", parent: one)
         let other = folder("Anderer")
-        let deepParent = folder("X")
-        let deepChild = folder("Y", parent: deepParent)
-        let deepest = folder("Z", parent: deepChild)
         let system = folder("Tagebuch", role: .journal)
-        let all = [one, two, other, deepParent, deepChild, deepest, system]
+        let all = [one, two, other, system]
 
         try NoteFolderRules.validateMove(two.id, to: nil, in: all)
         try NoteFolderRules.validateMove(two.id, to: other.id, in: all)
         #expect(throws: NoteFolderRules.MoveError.cycle) { try NoteFolderRules.validateMove(one.id, to: two.id, in: all) }
         #expect(throws: NoteFolderRules.MoveError.cycle) { try NoteFolderRules.validateMove(one.id, to: one.id, in: all) }
-        // Moving "1" (two levels) below the third level of the X chain would reach depth 5.
-        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try NoteFolderRules.validateMove(one.id, to: deepChild.id, in: all) }
-        // A one-level folder below the second level reaches exactly depth 3.
-        try NoteFolderRules.validateMove(other.id, to: deepChild.id, in: all)
-        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try NoteFolderRules.validateMove(other.id, to: deepest.id, in: all) }
         #expect(throws: NoteFolderRules.MoveError.systemFolder) { try NoteFolderRules.validateMove(system.id, to: other.id, in: all) }
+        #expect(throws: NoteFolderRules.MoveError.systemFolder) { try NoteFolderRules.validateMove(system.id, to: nil, in: all) }
         #expect(throws: NoteFolderRules.MoveError.systemFolder) { try NoteFolderRules.validateMove(other.id, to: system.id, in: all) }
         #expect(throws: NoteFolderRules.MoveError.unknownFolder) { try NoteFolderRules.validateMove(UUID(), to: nil, in: all) }
+        #expect(throws: NoteFolderRules.MoveError.unknownFolder) { try NoteFolderRules.validateMove(other.id, to: UUID(), in: all) }
+    }
+
+    @Test func validateMove_checksLastLevelOfEntireSubtree() throws {
+        let one = folder("1")
+        let two = folder("2", parent: one)
+        let three = folder("3", parent: two)
+        let four = folder("4", parent: three)
+        let five = folder("5", parent: four)
+        let source = folder("Source")
+        let leaf = folder("Leaf", parent: source)
+        let all = [one, two, three, four, five, source, leaf]
+
+        try NoteFolderRules.validateMove(source.id, to: three.id, in: all)
+        try NoteFolderRules.validateMove(leaf.id, to: four.id, in: all)
+        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try NoteFolderRules.validateMove(source.id, to: four.id, in: all) }
+        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try NoteFolderRules.validateMove(leaf.id, to: five.id, in: all) }
+
+        // Existing data can include a tree taller than the current limit.
+        let six = folder("6", parent: five)
+        try NoteFolderRules.validateMove(two.id, to: nil, in: all + [six])
+        #expect(throws: NoteFolderRules.MoveError.tooDeep) {
+            try NoteFolderRules.validateMove(one.id, to: nil, in: all + [six])
+        }
     }
 
     @Test func validatedName_rules() throws {

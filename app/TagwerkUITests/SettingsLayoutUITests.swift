@@ -28,6 +28,29 @@ class SettingsLayoutTestCase: UITestCase {
 
 final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
     func testWorkSchedule() throws { try inspect(.workSchedule) }
+
+    func testWorkHoursCopyShowsSourceAndScopeAtLargestText() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.workSchedule", "-TagwerkUITestTextSize", "accessibility5"])
+        let copy = app.buttons["Arbeitszeit von Montag kopieren"].firstMatch
+        scrollClearOfTabBar(copy).tap()
+
+        let confirmation = app.alerts["Arbeitszeit kopieren?"].firstMatch
+        guard confirmation.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("The work hours copy confirmation did not open")
+        }
+        let message = confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Arbeitszeit von Montag")).firstMatch
+        guard message.exists else { return XCTFail("The confirmation did not name the source weekday") }
+        for expected in ["9:00", "18:00", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"] {
+            XCTAssertTrue(message.label.contains(expected), "The confirmation is missing \(expected)")
+        }
+        XCTAssertFalse(message.label.contains("Samstag"))
+        XCTAssertFalse(message.label.contains("Sonntag"))
+        XCTAssertTrue(confirmation.buttons["Kopieren"].isEnabled)
+        confirmation.buttons["Abbrechen"].tap()
+        waitUntilGone(confirmation)
+        XCTAssertTrue(copy.isEnabled)
+    }
+
     func testDeadlineCalendars() throws {
         try inspect(.deadlineCalendars)
         let calendar = app.buttons["Demo Uni"].firstMatch
@@ -39,6 +62,36 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         calendar.tap()
         eventually("The deadline calendar was not restored") { calendar.isSelected }
     }
+
+    func testDeadlineCalendarNameSearchCombinesWithActiveAndKeepsHiddenSelection() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.deadlineCalendars.rawValue)",
+                                   "-TagwerkUITestTextSize", "accessibility3"])
+        let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " aktiv")).firstMatch
+        guard summary.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar count") }
+        let initialCount = summary.label
+        scrollClearOfTabBar(app.buttons["Aktiv"].firstMatch).tap()
+
+        let field = adaptiveListSearchField
+        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
+        field.tap()
+        field.typeText("freigabe\n")
+        let empty = app.staticTexts["Keine Quellen gefunden."].firstMatch
+        scrollTo(empty)
+        XCTAssertEqual(summary.label, initialCount)
+
+        scrollClearOfTabBar(app.buttons["Alle"].firstMatch).tap()
+        let sharedCalendar = app.buttons["Demo Freigabe"].firstMatch
+        scrollClearOfTabBar(sharedCalendar).tap()
+        eventually("The filtered calendar was not selected") { sharedCalendar.isSelected }
+
+        tapButton("Suche leeren")
+        field.tap()
+        field.typeText("uni\n")
+        let university = app.buttons["Demo Uni"].firstMatch
+        XCTAssertTrue(university.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(university.isSelected, "Selecting a visible calendar removed a hidden selection")
+    }
+
     func testTravel() throws { try inspect(.travel) }
     func testMergeRules() throws {
         try inspect(.mergeRules)
@@ -132,6 +185,26 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
     }
 
     func testCalendars() throws { try inspect(.calendars) }
+
+    func testCalendarNameSearchKeepsDefaultSelectionAndCount() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.calendars.rawValue)"])
+        let university = app.buttons["Demo Uni"].firstMatch
+        guard university.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing default calendar") }
+        XCTAssertTrue(university.isSelected)
+        let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " aktiv")).firstMatch
+        let initialCount = summary.label
+
+        let field = adaptiveListSearchField
+        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
+        field.tap()
+        field.typeText("freigabe\n")
+        let sharedCalendar = app.buttons["Demo Freigabe"].firstMatch
+        eventually("The filter should preserve the shared calendar and hide the university calendar") {
+            sharedCalendar.exists && sharedCalendar.isSelected && !university.exists
+        }
+        XCTAssertEqual(summary.label, initialCount)
+    }
+
     func testReminderLists() throws {
         try inspect(.reminderLists)
         let list = app.buttons["Demo Aufgaben"].firstMatch
@@ -143,6 +216,21 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         eventually("The reminder source did not return to its original state") { list.isSelected == previous }
         XCTAssertFalse(app.buttons["Demo Einkauf"].exists, "The shopping source cannot be toggled as a task list")
     }
+
+    func testReminderListNameSearchKeepsShoppingListLocked() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.reminderLists.rawValue)"])
+        let field = adaptiveListSearchField
+        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list search") }
+        field.tap()
+        field.typeText("einkauf\n")
+        let shopping = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", "Demo Einkauf", "Einkaufsliste")).firstMatch
+        eventually("Only the locked shopping list should match") {
+            shopping.exists && !self.app.buttons["Demo Aufgaben"].exists
+        }
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Demo Einkauf")).firstMatch.exists)
+    }
+
     func testGithubProjects() throws {
         try inspect(.githubProjects)
         XCTAssertTrue(app.buttons["Mit GitHub anmelden"].firstMatch.isHittable)

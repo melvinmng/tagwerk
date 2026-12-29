@@ -39,6 +39,15 @@ public struct AdviceCard: Sendable, Hashable, Identifiable {
     public var isCarnegie: Bool { format == .carnegie }
     public var headline: String { isCarnegie ? (back.first?.text ?? title) : title }
     public var subtitle: String { isCarnegie ? title : source }
+
+    /// Matches the fields shown in the advice list and on both sides of the card.
+    public func matchesListSearch(_ query: String, partText: String) -> Bool {
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !search.isEmpty else { return true }
+        let sections = [front] + back
+        let fields = [title, source, partText] + sections.flatMap { [$0.heading, $0.text] }
+        return fields.contains { $0.localizedStandardContains(search) }
+    }
 }
 
 struct CarnegieCard: Decodable {

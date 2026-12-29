@@ -4,7 +4,7 @@ import Testing
 @testable import Tagwerk
 
 @MainActor
-private final class WakeTestScheduler: WakeScheduling {
+final class WakeTestScheduler: WakeScheduling {
     var authorized = true
     var accessRequests = 0
     var live: [UUID: WakeRegistration] = [:]
@@ -58,6 +58,73 @@ struct WakeScheduleTests {
     private func open(after seconds: TimeInterval = 0) -> WakeStore {
         let now = start.addingTimeInterval(seconds)
         return WakeStore(file: file, system: system, clock: { now })
+    }
+
+    @Test func sleepAlarmPreviewShowsTheWarningEvenWithAPlannedAlarm() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = open()
+        let alarm = WakePlan(time: 360, date: start)
+        #expect(await store.save(alarm))
+        let fire = try #require(alarm.next(after: start))
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .scheduled(date: fire, followUpTitle: nil))
+
+        system.authorized = false
+        await store.restoreSeries()
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .warning(.permission))
+
+        system.authorized = true
+        await store.restoreSeries()
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .scheduled(date: fire, followUpTitle: nil))
+    }
+
+    @Test func sleepAlarmPreviewOmitsDisabledAndSkippedOccurrences() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = open()
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .none)
+        #expect(await store.save(WakePlan(enabled: false, time: 330, date: start)))
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .none)
+
+        let weekday = Calendar.current.component(.weekday, from: start)
+        let series = WakePlan(time: 360, weekdays: [weekday])
+        let today = WakePlan.at(360, on: start)
+        let nextWeek = try #require(Calendar.current.date(byAdding: .day, value: 7, to: today))
+        #expect(await store.save(series))
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .scheduled(date: today, followUpTitle: nil))
+
+        let skipped = try #require(series.skipping(today, after: start))
+        #expect(await store.save(skipped))
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .scheduled(date: nextWeek, followUpTitle: nil))
+        #expect(await store.save(skipped.settingEnabled(false, now: start)))
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .none)
+    }
+
+    @Test(arguments: [true, false]) func sleepAlarmPreviewSwitchesBetweenRegularAlarmsAndFollowUps(snoozing: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = open()
+        let first = WakePlan(time: 360, date: start, options: WakeOptions(snooze: 2, limit: 1, verify: true, delay: 2))
+        #expect(await store.save(first))
+        let fired = try #require(system.writes.first)
+        #expect(await store.save(WakePlan(time: 361, date: start)))
+        #expect(await store.save(WakePlan(time: 363, date: start)))
+
+        let fire = WakePlan.at(360, on: start)
+        let earlier = WakePlan.at(361, on: start)
+        let followUp = WakePlan.at(362, on: start)
+        let later = WakePlan.at(363, on: start)
+        let atWake = open(after: fire.timeIntervalSince(start))
+        system.live.removeValue(forKey: fired.id)
+        await atWake.begin(fired.id)
+        let run = try #require(atWake.active)
+        #expect(await atWake.finish(run, snooze: snoozing))
+        let followUpTitle = snoozing ? String(localized: "Schlummern") : String(localized: "Wach-Prüfung")
+
+        #expect(SleepAlarmPreview.current(in: atWake, now: fire) == .scheduled(date: earlier, followUpTitle: nil))
+        #expect(SleepAlarmPreview.current(in: atWake, now: earlier) == .scheduled(date: followUp, followUpTitle: followUpTitle))
+        #expect(SleepAlarmPreview.current(in: atWake, now: followUp) == .scheduled(date: later, followUpTitle: nil))
+        #expect(SleepAlarmPreview.current(in: atWake, now: later) == .none)
+
+        #expect(await atWake.save(WakePlan(time: 362, date: start)))
+        #expect(SleepAlarmPreview.current(in: atWake, now: earlier) == .scheduled(date: followUp, followUpTitle: nil))
     }
 
     @Test func editedAlarmBecomesActiveOnlyAfterSuccessfulRegistration() async throws {
@@ -268,6 +335,29 @@ struct WakeScheduleTests {
         #expect(system.accessRequests == 1)
     }
 
+    @Test func restoringOneSkippedAlarmOnlyCommitsAfterSuccessfulRegistration() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = open()
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: start))
+        let special = WakePlan.Exception(date: WakePlan.at(500, on: tomorrow),
+                                         options: WakeOptions(steps: [WakeStep(kind: .typing)]))
+        let original = WakePlan(weekdays: Set(1...7), exception: special, skippedDays: [start, tomorrow])
+        #expect(await store.save(original))
+        let registrations = Set(system.live.keys)
+        let draft = try #require(original.restoring(special.date, after: start))
+        system.rejectWrites = true
+        #expect(await store.save(draft) == false)
+        #expect(open().plans == [original])
+        #expect(Set(system.live.keys) == registrations)
+        system.rejectWrites = false
+        #expect(await store.save(draft))
+        let reopened = open()
+        #expect(reopened.next(on: start) == nil)
+        #expect(reopened.next()?.1 == special.date)
+        let tickets = system.writes.filter { system.live[$0.id] != nil && $0.date == special.date }
+        #expect(tickets.count == 1 && tickets.first?.override == special.options)
+    }
+
     @Test func onlyMissingUpcomingOccurrencesAreRepaired() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         let store = open()
@@ -349,6 +439,7 @@ struct WakeScheduleTests {
         #expect(system.writes.suffix(2).allSatisfy { $0 == snooze })
         #expect(system.live.count == 2)
         #expect(await store.save(plan.settingEnabled(false, now: start)))
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .none)
         await open().restoreSeries()
         #expect(system.live.isEmpty)
     }
@@ -541,6 +632,7 @@ struct WakeScheduleTests {
         try damaged.write(to: file)
         let store = open()
         #expect(store.warning == .unconfirmed)
+        #expect(SleepAlarmPreview.current(in: store, now: start) == .warning(.unconfirmed))
         #expect(await store.save(WakePlan(date: start)) == false)
         #expect(try Data(contentsOf: file) == damaged)
         #expect(system.writes.count == 1)

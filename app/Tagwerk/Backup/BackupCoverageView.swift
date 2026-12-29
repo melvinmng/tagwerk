@@ -76,6 +76,7 @@ struct BackupCoverageView: View {
          String(localized: "Freunde mit Verlauf und Notizen"),
          String(localized: "Warte-Vermerke mit Person und Notiz"),
          String(localized: "Mahlzeiten, Rezepte und Einkaufsliste"),
+         String(localized: "Wecker und Weckmissionen"),
          String(localized: "Fokus-Sitzungen und Einstellungen")]
     }
 

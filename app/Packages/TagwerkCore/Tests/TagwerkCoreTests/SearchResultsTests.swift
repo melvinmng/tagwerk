@@ -296,13 +296,11 @@ import Testing
         #expect(make(input).sections.last?.kind == .settings)
     }
 
-    @Test func settingsAreCappedAtFiveInGivenOrder() {
-        var input = SearchInput()
-        input.settings = settings(8)
-        let section = make(input).sections.first { $0.kind == .settings }!
-        let ids = section.rows.compactMap { row -> String? in if case .setting(let item) = row { item.id } else { nil } }
-        #expect(ids == ["s1", "s2", "s3", "s4", "s5"])
-        #expect(SearchResults.settingsLimit == 5)
+    @Test func allSettingsHitsKeepTheSourceRanking() throws {
+        let hits = Array(settings(8).reversed())
+        let results = make(SearchInput(settings: hits))
+        let section = try #require(results.sections.first { $0.kind == .settings })
+        #expect(section.rows.map(\.id) == hits.map { "setting-\($0.id)" })
     }
 
     @Test func settingsAreNotFilteredAgain() {

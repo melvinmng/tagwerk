@@ -4,6 +4,10 @@ import TagwerkCore
 
 /// Texts and preselection of the GitHub project row in "Neue Aufgabe" (multi-select list in a searchable sheet, `ProjectChoiceRow`).
 enum ProjectSelection {
+    static var noProjectHint: String {
+        String(localized: "Dir zugewiesene Issues ohne Projekt findest du nach dem Aktualisieren unter „GitHub · Ohne Projekt“. Dort kannst du sie in deine Aufgaben übernehmen.")
+    }
+
     /// Collapsed value: "Kein Projekt", one or two names, from three on the count.
     static func value(titles: [String]) -> String {
         switch titles.count {
@@ -67,7 +71,7 @@ enum ProjectSelection {
             sentences.append(String(localized: "Die Projekte haben keine gemeinsame Stufe; jedes Issue startet in „Ready“, sonst in der ersten Stufe seines Projekts, die nicht „Done“ ist."))
         }
         if repositoryChosen, !hasProject {
-            sentences.append(String(localized: "Ohne Projekt erscheint das Issue nicht in deinen Aufgaben, nur auf GitHub."))
+            sentences.append(noProjectHint)
         }
         sentences.append(assignment)
         return sentences.joined(separator: " ")

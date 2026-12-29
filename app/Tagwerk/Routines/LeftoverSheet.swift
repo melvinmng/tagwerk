@@ -77,14 +77,18 @@ struct LeftoverSheet: View {
 
     private var optionsSection: some View {
         let next = planning.nextPlanDay
+        let moveAllTitle = next.map { LeftoverSheetText.moveAllTitle(day: $0, today: planning.today, calendar: planning.calendar) }
+            ?? String(localized: "Alles auf den nächsten Arbeitstag")
+        let moveAllSubtitle = next.flatMap { day in
+            LeftoverSheetText.moveAllSubtitle(fit: targetFit, day: day, today: planning.today, calendar: planning.calendar,
+                                             lateCount: LeftoverPreview.taskIDsAfterDueDay(tasks, on: day).count)
+        }
         return Section {
             Button { Task { await moveAll() } } label: {
-                optionLabel(title: next.map { LeftoverSheetText.moveAllTitle(day: $0, today: planning.today, calendar: planning.calendar) }
-                                ?? String(localized: "Alles auf den nächsten Arbeitstag"),
-                            subtitle: next.flatMap { day in
-                                targetFit.flatMap { LeftoverSheetText.moveAllSubtitle(fit: $0, day: day, today: planning.today, calendar: planning.calendar) }
-                            }, symbol: "arrow.right.circle")
+                optionLabel(title: moveAllTitle, subtitle: moveAllSubtitle, symbol: "arrow.right.circle")
             }
+            .accessibilityLabel(Text(verbatim: moveAllTitle))
+            .accessibilityValue(Text(verbatim: moveAllSubtitle ?? ""))
             .disabled(next == nil)
             Button { Task { await placeAll() } } label: {
                 optionLabel(title: String(localized: "In den nächsten freien Block"),
@@ -199,10 +203,19 @@ struct LeftoverSheet: View {
 
     private func moveAll() async {
         guard let next = planning.nextPlanDay else { return }
-        let ids = tasks.map(\.id)
         isWorking = true
-        await planning.moveTasks(ids, to: next)
-        finish(Report(moved: planning.lastMoveGroup?.count ?? 0, late: 0, unplaced: 0, moves: planning.lastMoveGroup ?? []))
+        let report = await Self.moveTasks(tasks, to: next, using: planning)
+        finish(report)
+    }
+
+    static func moveTasks(_ tasks: [TaskItem], to day: PlanDay, using planning: PlanningModel) async -> Report {
+        let lateTaskIDs = LeftoverPreview.taskIDsAfterDueDay(tasks, on: day)
+        let moves = await planning.moveTasks(tasks.map(\.id), to: day)
+        // A task can already be on the target day or be pruned during the reload of the plan.
+        let movedTaskIDs = Set(moves.lazy.filter {
+            $0.previousDay != day && planning.plannedDay(of: $0.taskID) == day
+        }.map(\.taskID))
+        return Report(moved: movedTaskIDs.count, late: movedTaskIDs.intersection(lateTaskIDs).count, unplaced: 0, moves: moves)
     }
 
     private func placeAll() async {
@@ -289,17 +302,21 @@ enum LeftoverSheetText {
         countLabel(count) + " · " + CapacityText.duration(minutes)
     }
 
-    /// "Samstag hat 4 h frei · passt", "Samstag: knapp, 1 h 30 frei, 2 h 30 nötig", "Samstag ist kein Arbeitstag"; `nil` while
-    /// the capacity of the day is not known.
-    static func moveAllSubtitle(fit: LeftoverPreview.Fit, day: PlanDay, today: PlanDay, calendar: Calendar) -> String? {
+    /// Show the capacity and put the due-day warning on its own line, including while capacity is loading.
+    static func moveAllSubtitle(fit: LeftoverPreview.Fit?, day: PlanDay, today: PlanDay, calendar: Calendar, lateCount: Int = 0) -> String? {
         let name = singleMoveTitle(day: day, today: today, calendar: calendar)
-        switch fit {
-        case .fits(let free): return String(localized: "\(name) hat \(CapacityText.duration(free)) frei · passt")
+        let capacity: String? = switch fit {
+        case .fits(let free): String(localized: "\(name) hat \(CapacityText.duration(free)) frei · passt")
         case .tight(let free, let needed):
-            return String(localized: "\(name): knapp, \(CapacityText.duration(free)) frei, \(CapacityText.duration(needed)) nötig")
-        case .dayOff: return String(localized: "\(name) ist kein Arbeitstag")
-        case .unknown: return nil
+            String(localized: "\(name): knapp, \(CapacityText.duration(free)) frei, \(CapacityText.duration(needed)) nötig")
+        case .dayOff: String(localized: "\(name) ist kein Arbeitstag")
+        case .unknown, nil: nil
         }
+        guard lateCount > 0 else { return capacity }
+        let warning = lateCount == 1
+            ? String(localized: "1 Aufgabe würde nach ihrem Fälligkeitstag eingeplant.")
+            : String(localized: "\(lateCount) Aufgaben würden nach ihrem Fälligkeitstag eingeplant.")
+        return [capacity, warning].compactMap { $0 }.joined(separator: "\n")
     }
 
     /// "Exposé Kapitel 2 · Mail an Vermieter · Wäsche"; after three titles "… und 2 weitere".

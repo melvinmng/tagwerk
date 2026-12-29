@@ -12,6 +12,8 @@ struct CaptureDay: Equatable {
     var drinks: [DrinkValue]
     /// Own and Health workouts of the day, by start.
     var workouts: [WorkoutValue]
+    /// Only own measurements can be reopened from the daily quick entry.
+    var latestWeight: WeightValue?
     /// The day's own entries only; what counts as eaten (with other apps' entries) is in `figures.totals`.
     var intake: DayIntake
     /// Plan, Health values and budget of the day.
@@ -21,7 +23,8 @@ struct CaptureDay: Equatable {
     /// `nil` without a value (shown as "–", never 0).
     var steps: Int?
 
-    var hasEntries: Bool { !meals.isEmpty || !drinks.isEmpty || !workouts.isEmpty }
+    var hasLogEntries: Bool { !meals.isEmpty || !drinks.isEmpty || !workouts.isEmpty }
+    var hasEntries: Bool { hasLogEntries || latestWeight != nil }
 }
 
 /// State of the "Erfassen" tab (mockup E1a, ST1): one day with totals against the goals, own entries, Health workouts
@@ -64,6 +67,7 @@ final class CaptureModel {
     private(set) var drinks: [DrinkValue] = []
     /// Own and Health workouts of the day, by start.
     private(set) var workouts: [WorkoutValue] = []
+    private var latestWeight: WeightValue?
     private(set) var intake: DayIntake = .empty
     /// Plan, Health values and budget of the displayed day.
     private(set) var figures: DayFigures
@@ -171,7 +175,7 @@ final class CaptureModel {
     var isToday: Bool { day == today }
     var canGoForward: Bool { day < today }
     var showsHealthCard: Bool { access == .notDetermined && !settings.healthCardDismissed }
-    var hasEntries: Bool { !meals.isEmpty || !drinks.isEmpty || !workouts.isEmpty }
+    var hasEntries: Bool { current.hasEntries }
 
     /// Today's steps for the plan header and the widget, whatever day the tab shows.
     var todaySteps: Int? {
@@ -378,7 +382,6 @@ final class CaptureModel {
     }
 
     private func refreshLocal(week: DateInterval? = nil) {
-        invalidatePages()
         let dayStart = day.startDate(in: calendar)
         let dayEnd = day.adding(days: 1, calendar: calendar).startDate(in: calendar)
         let weekInterval = week ?? {
@@ -388,18 +391,26 @@ final class CaptureModel {
         }()
         meals = store.meals(on: day, calendar: calendar)
         drinks = store.drinks(on: day, calendar: calendar)
+        latestWeight = store.weights(in: DateInterval(start: dayStart, end: dayEnd)).last
         let weekWorkouts = store.workouts(in: weekInterval) + weekForeign.filter { weekInterval.contains($0.start) }
         workouts = weekWorkouts.filter { $0.start >= dayStart && $0.start < dayEnd }.sorted { $0.start < $1.start }
         dayMinutes = IntakeRules.workoutMinutes(weekWorkouts, in: DateInterval(start: dayStart, end: dayEnd))
         weekMinutes = IntakeRules.workoutMinutes(weekWorkouts, in: weekInterval)
         intake = IntakeRules.dayIntake(meals: meals, drinks: drinks)
+        refreshGoalFigures()
+    }
+
+    /// Applies goal changes to the displayed day, today and the neighbouring previews using the stored data.
+    func refreshGoalFigures() {
+        invalidatePages()
         figures = budgets.figures(on: day, own: intake)
         refreshToday()
     }
 
     /// The shown day as the page displays it.
     var current: CaptureDay {
-        CaptureDay(day: day, meals: meals, drinks: drinks, workouts: workouts, intake: intake, figures: figures,
+        CaptureDay(day: day, meals: meals, drinks: drinks, workouts: workouts, latestWeight: latestWeight,
+                   intake: intake, figures: figures,
                    dayMinutes: dayMinutes, weekMinutes: weekMinutes, steps: steps)
     }
 
@@ -427,7 +438,8 @@ final class CaptureModel {
         let workouts = weekWorkouts.filter { $0.start >= dayStart && $0.start < dayEnd }.sorted { $0.start < $1.start }
         let steps = target == today ? todaySteps : healthCache?.steps[target]
         let intake = IntakeRules.dayIntake(meals: meals, drinks: drinks)
-        return CaptureDay(day: target, meals: meals, drinks: drinks, workouts: workouts, intake: intake,
+        return CaptureDay(day: target, meals: meals, drinks: drinks, workouts: workouts,
+                          latestWeight: store.weights(in: DateInterval(start: dayStart, end: dayEnd)).last, intake: intake,
                           figures: budgets.figures(on: target, own: intake),
                           dayMinutes: IntakeRules.workoutMinutes(weekWorkouts, in: DateInterval(start: dayStart, end: dayEnd)),
                           weekMinutes: IntakeRules.workoutMinutes(weekWorkouts, in: weekInterval), steps: steps)
@@ -497,7 +509,7 @@ final class CaptureModel {
         await reload()
     }
 
-    /// The upper bound for entry pickers and the start time for a new weighing,
+    /// The upper bound for entry pickers and the default for a new weighing outside the daily quick entry,
     /// even when the displayed meal diary belongs to an earlier day.
     var currentDate: Date { now() }
 
@@ -544,8 +556,8 @@ final class CaptureModel {
     }
 
     /// "＋" in "Zuletzt und häufig": the same values now, slot by time.
-    func repeatMeal(_ meal: MealValue) async {
-        let date = entryDate
+    func repeatMeal(_ meal: MealValue, at date: Date? = nil) async {
+        let date = date ?? entryDate
         let copy = MealValue(id: UUID(), date: date, kind: MealKind.forTime(date, calendar: calendar), title: meal.title,
                              items: meal.items, origin: meal.origin)
         await saveMeal(copy, estimatedAt: nil, isNew: true)

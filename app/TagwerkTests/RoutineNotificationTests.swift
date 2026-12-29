@@ -358,8 +358,11 @@ struct RoutineNotificationTests {
         #expect(center.addedDated.first { $0.id == bibleID(18) }?.body == "Zeit für Bible Study.")
     }
 
-    @Test func reschedule_neverExceedsSeventeen() async {
+    @Test func reschedule_longChecklistStillFitsTheRoutineBudget() async throws {
         store.adoptSuggestion()
+        for index in 5..<10 {
+            try #require(store.saveItem(ChecklistItem(title: "Item \(index + 1)", order: index, offsetMinutes: nil)))
+        }
         settings.morningReminderEnabled = true
         settings.weekPlanningReminderEnabled = true
         enableBibleStudy()
@@ -368,6 +371,7 @@ struct RoutineNotificationTests {
         // 12 evening points, the morning start and the weekly planning, and the three days of Bible Study.
         #expect(center.pendingIDs.count == RoutineSchedule.maximumRoutineNotifications)
         #expect(center.pendingIDs.count == 17)
+        #expect(center.pendingIDs.filter { $0.hasPrefix("tagwerk.routine.evening.") }.count == 12)
         #expect(center.pendingIDs.filter { $0.hasPrefix("tagwerk.routine.bible.") }.count == 3)
     }
 

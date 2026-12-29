@@ -17,7 +17,7 @@ public struct MarkdownTable: Sendable, Equatable {
     public var rows: [[String]]
 
     /// The editor opens tables up to this width; wider tables stay text.
-    public static let maximumColumns = 8
+    public static let maximumColumns = 16
     /// The scheme of the links of the rendered page: `tagwerk-table:<index>`. Only the renderer writes it; a link in the
     /// text cannot, because the scheme is not in `HTMLSanitizer.linkSchemes`.
     public static let scheme = "tagwerk-table"

@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Testing
+import TagwerkCore
 @testable import Tagwerk
 
 @MainActor
@@ -43,6 +44,23 @@ struct UndoCenterTests {
         log.lines[0] = "Edited"
         center.perform()
         #expect(log.lines == ["A", "Edited", "C", "D"])
+    }
+
+    @Test func recipePhotoUndo_restoresTheOrderWithoutExceedingTen() {
+        let center = makeCenter(timers: false)
+        let log = SpokenLog()
+        let pages = (1...10).map { "Page \($0)" }
+        log.lines = pages
+        let rows = Binding(get: { log.lines }, set: { log.lines = $0 })
+        center.removeRows(IndexSet([0, 6, 9]), from: rows, limit: RecipePhotos.maximumCount, title: "Pages")
+        #expect(log.lines.count == 7)
+        center.perform()
+        #expect(log.lines == pages)
+
+        center.removeRows(IndexSet(integer: 9), from: rows, limit: RecipePhotos.maximumCount, title: "Page 10")
+        log.lines.append("Replacement")
+        center.perform()
+        #expect(log.lines.count == 10 && log.lines.last == "Replacement")
     }
 
     @Test func show_replacesTheNoticeAndTheOlderTimerDoesNotCloseTheNewOne() async {

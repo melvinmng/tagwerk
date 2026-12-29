@@ -12,7 +12,9 @@ struct ShareNoteSheet: View {
 
     @State private var text: String
     @State private var remaining: [ShareInboxFile]
-    @State private var destination: UUID?
+    @State private var destination: ShareNoteDestination
+    @State private var pickingFolder = false
+    @State private var folderUnavailable = false
     @State private var checkpointFailed = false
     @State private var saveFailed = false
     @State private var unavailable = false
@@ -21,7 +23,7 @@ struct ShareNoteSheet: View {
         self.item = item
         self.onFinished = onFinished
         _remaining = State(initialValue: item.files)
-        _destination = State(initialValue: item.importedNoteID)
+        _destination = State(initialValue: ShareNoteDestination(importedNoteID: item.importedNoteID))
         _text = State(initialValue: Self.initialText(for: item))
     }
 
@@ -63,19 +65,20 @@ struct ShareNoteSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if destination == nil {
+                if case .draft(let folderID) = destination {
                     Section {
+                        folderChoice(folderID)
                         TextEditor(text: $text)
                             .accessibilityLabel("Notiz")
                             .frame(minHeight: 160)
                             .keyboardDoneButton()
                     }
-                } else if saveFailed || checkpointFailed {
-                    status("Speichern fehlgeschlagen. Bitte erneut versuchen.",
-                           symbol: "exclamationmark.triangle.fill", tint: .orangeText)
                 } else if unavailable {
                     status("Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch.",
                            symbol: "lock.fill", tint: .orangeText)
+                } else if saveFailed || checkpointFailed {
+                    status("Speichern fehlgeschlagen. Bitte erneut versuchen.",
+                           symbol: "exclamationmark.triangle.fill", tint: .orangeText)
                 } else {
                     status("Notiz gesichert", symbol: "checkmark.circle.fill", tint: .greenText)
                 }
@@ -98,22 +101,22 @@ struct ShareNoteSheet: View {
                             .accessibilityElement(children: .combine)
                         }
                     } header: {
-                        if destination == nil { Text("Anhänge").foregroundStyle(.secondaryText) }
+                        if destination.isDraft { Text("Anhänge").foregroundStyle(.secondaryText) }
                         else { Text("Fehlende Anhänge").foregroundStyle(.secondaryText) }
                     }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(destination == nil ? Text("Neue Notiz") : Text("Anhänge"))
+            .navigationTitle(destination.isDraft ? Text("Neue Notiz") : Text("Anhänge"))
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if destination == nil { SheetToolbarButton(.cancel) { dismiss() } }
+                    if destination.isDraft { SheetToolbarButton(.cancel) { dismiss() } }
                     else { Button("Später") { dismiss() }.disabled(checkpointFailed || saveFailed) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if destination == nil {
+                    if destination.isDraft {
                         SheetToolbarButton(.save) { save() }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     } else {
                         Button("Erneut versuchen", systemImage: "arrow.clockwise") { save() }
@@ -130,6 +133,34 @@ struct ShareNoteSheet: View {
             }
             .interactiveDismissDisabled(checkpointFailed || saveFailed)
         }
+        .sheet(isPresented: $pickingFolder) {
+            if case .draft(let folderID) = destination {
+                NoteFolderPickerSheet(store: environment.notes, title: "Ordner wählen", currentFolderID: folderID,
+                                      filterFolders: ShareNoteDestination.allowedFolders) { id in
+                    destination = .draft(folderID: id)
+                }
+            }
+        }
+        .alert("Ordner nicht verfügbar", isPresented: $folderUnavailable) {
+            Button("Ordner wählen") { pickingFolder = true }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Dein Entwurf bleibt erhalten. Wähle einen anderen Ordner.")
+        }
+    }
+
+    private func folderChoice(_ folderID: UUID?) -> some View {
+        let path = ShareNoteDestination.folderPath(for: folderID, in: environment.notes)
+            ?? String(localized: "Ordner nicht verfügbar")
+        return Button {
+            pickingFolder = true
+        } label: {
+            FormChoiceLabel(title: String(localized: "Ordner"), value: path)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ordner")
+        .accessibilityValue(path)
+        .accessibilityHint("Öffnet die Auswahl mit Suche")
     }
 
     private func status(_ text: LocalizedStringResource, symbol: String, tint: Color) -> some View {
@@ -144,20 +175,13 @@ struct ShareNoteSheet: View {
 
     private func save() {
         let store = environment.notes
-        let note: NoteRecord
-        if let destination {
-            guard let existing = store.note(id: destination), existing.deletedAt == nil,
-                  !environment.noteLock.isConcealed(existing, privateFolderIDs: store.privateFolderIDs()) else {
-                unavailable = true
-                return
-            }
-            note = existing
-        } else {
-            note = store.createBlank()
-            destination = note.id
+        guard let note = destination.prepareNote(text: text, in: store, lock: environment.noteLock) else {
+            if destination.isDraft { folderUnavailable = true }
+            else { unavailable = true }
+            return
         }
+        unavailable = false
         var body = note.text
-        if body.isEmpty && item.importedNoteID == nil { body = text.trimmingCharacters(in: .whitespacesAndNewlines) }
         var failed: [ShareInboxFile] = []
         for file in remaining {
             guard let url = environment.shareInbox.url(for: file, in: item), let attachments = store.attachments else {

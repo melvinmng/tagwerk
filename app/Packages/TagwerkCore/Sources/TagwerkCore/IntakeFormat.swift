@@ -24,14 +24,17 @@ public enum IntakeFormat {
 
     /// "~1.310" or "95", without the unit.
     public static func kcalNumber(_ value: Double, estimated: Bool, locale: Locale = .current) -> String {
-        let number = estimated ? roundedKcal(value) : Int(value.rounded())
-        return "\(estimated ? "~" : "")\(grouped(number, locale: locale))"
+        if estimated { return "~\(grouped(roundedKcal(value), locale: locale))" }
+        let rounded = value.rounded()
+        if let number = Int(exactly: rounded) { return grouped(number, locale: locale) }
+        guard rounded.isFinite else { return "–" }
+        return rounded.formatted(.number.precision(.fractionLength(0)).locale(locale))
     }
 
-    /// Quantity factor of an item: "×1,5", "×2".
+    /// Quantity factor of an item: "×0,25", "×1,5", "×2".
     public static func factor(_ value: Double, locale: Locale = .current) -> String {
         let number = FormatterCache.format(value, locale: locale, style: .none, usesGroupingSeparator: false,
-                                           minimumFractionDigits: 0, maximumFractionDigits: 1) ?? "1"
+                                           minimumFractionDigits: 0, maximumFractionDigits: 2) ?? "1"
         return String(localized: "×\(number)", bundle: .module)
     }
 

@@ -64,11 +64,6 @@ targets:
       properties:
         CFBundleDisplayName: Tagwerk
         UILaunchScreen: {}
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
         NSRemindersFullAccessUsageDescription: "Tagwerk liest und bearbeitet deine Erinnerungen, um sie mit deinen anderen Aufgaben zusammenzuführen."
         NSContactsUsageDescription: "Tagwerk durchsucht freigegebene Kontakte lokal nach Namen und Organisation. Nur ausgewählte Personen werden übernommen."
         NSCalendarsFullAccessUsageDescription: "Tagwerk liest deinen Kalender, um deinen Tag zu planen."
@@ -107,6 +102,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TAGWERK_BUNDLE_ID)
+        TARGETED_DEVICE_FAMILY: "1"
         # Personal Teams keep the existing capabilities. Distribution opts in at archive time.
         TAGWERK_CLOUD: "NO"
         TAGWERK_CONTAINER_YES: iCloud.$(TAGWERK_BUNDLE_ID)
@@ -140,6 +136,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TAGWERK_BUNDLE_ID).focusmonitor
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
   TagwerkWidget:
     type: app-extension
@@ -168,6 +165,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TAGWERK_BUNDLE_ID).widget
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
   TagwerkShare:
     type: app-extension
@@ -197,13 +195,14 @@ targets:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
               NSExtensionActivationSupportsWebPageWithMaxCount: 1
               NSExtensionActivationSupportsText: true
-              NSExtensionActivationSupportsImageWithMaxCount: 5
+              NSExtensionActivationSupportsImageWithMaxCount: 10
               NSExtensionActivationSupportsFileWithMaxCount: 5
-              NSExtensionActivationSupportsAttachmentsWithMaxCount: 5
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 10
         TagwerkAppGroup: group.$(TAGWERK_BUNDLE_ID)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TAGWERK_BUNDLE_ID).share
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
   TagwerkTests:

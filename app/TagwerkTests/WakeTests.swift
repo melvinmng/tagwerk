@@ -416,4 +416,41 @@ struct WakeTests {
         #expect(plan.next(after: now, calendar: cal) == expected)
         #expect(plan.bridge(after: now, calendar: cal).fixed.first == expected)
     }
+
+    @Test func restoringAnOverrideKeepsOtherSkippedDaysAcrossTheClockChange() throws {
+        let cal = calendar
+        let now = try #require(cal.date(from: DateComponents(year: 2027, month: 3, day: 27, hour: 21)))
+        let sunday = try #require(cal.date(byAdding: .day, value: 1, to: now))
+        let monday = try #require(cal.date(byAdding: .day, value: 2, to: now))
+        let special = WakePlan.Exception(date: WakePlan.at(515, on: sunday, calendar: cal),
+                                         options: WakeOptions(steps: [WakeStep(kind: .math)]))
+        let morning = WakePlan.at(420, on: monday, calendar: cal)
+        let plan = WakePlan(weekdays: [1, 2], exception: special, skippedDays: [monday, sunday])
+        #expect(plan.skippedOccurrences(after: now, calendar: cal) == [special.date, morning])
+
+        let draft = try #require(plan.restoring(special.date, after: now, calendar: cal))
+        #expect(draft.skippedDays == [monday])
+        #expect(draft.id == plan.id && draft.exception == special)
+        #expect(draft.next(after: now, calendar: cal) == special.date)
+        #expect(draft.occurrence(on: monday, calendar: cal) == nil)
+        #expect(draft.bridge(after: now, calendar: cal).fixed.first == special.date)
+        let allRestored = try #require(draft.restoring(morning, after: now, calendar: cal))
+        #expect(allRestored.skippedDays == nil)
+        #expect(plan.skippedDays == [monday, sunday])
+    }
+
+    @Test func restoringSkipsRejectsPastAndChangedTimesAndDeduplicatesLocalDays() throws {
+        let cal = calendar
+        let day = try #require(cal.date(from: DateComponents(year: 2027, month: 4, day: 19, hour: 6)))
+        let fire = WakePlan.at(420, on: day, calendar: cal)
+        let plan = WakePlan(weekdays: [2], skippedDays: [day, cal.startOfDay(for: day)])
+        #expect(plan.skippedOccurrences(after: day, calendar: cal) == [fire])
+        #expect(plan.skippedOccurrences(after: fire, calendar: cal).isEmpty)
+        #expect(plan.restoring(fire, after: fire, calendar: cal) == nil)
+        #expect(plan.restoring(fire.addingTimeInterval(60), after: day, calendar: cal) == nil)
+        let restored = try #require(plan.restoring(fire, after: day, calendar: cal))
+        #expect(restored.skippedDays == nil && restored.next(after: day, calendar: cal) == fire)
+        #expect(restored.restoring(fire, after: day, calendar: cal) == nil)
+        #expect(WakePlan(date: day, skippedDays: [day]).skippedOccurrences(after: day, calendar: cal).isEmpty)
+    }
 }

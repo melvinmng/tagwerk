@@ -131,6 +131,70 @@ struct TravelOverrideTests {
         #expect(TravelOverrideMode(storedName: "fixed", minutes: 9_999) == .fixed(minutes: 180))
     }
 
+    // MARK: Departure preview
+
+    @Test func departurePreview_requiresFixedDuration() {
+        #expect(FixedTravelDeparturePreview(eventStart: start, mode: .automatic, calendar: makeCalendar()) == nil)
+        #expect(FixedTravelDeparturePreview(eventStart: start, mode: .none, calendar: makeCalendar()) == nil)
+    }
+
+    @Test func departurePreview_usesEditedDuration() throws {
+        let calendar = makeCalendar()
+        let eventStart = instant(2026, 11, 19, 9)
+        let locale = Locale(identifier: "de_DE")
+        let initial = try #require(FixedTravelDeparturePreview(eventStart: eventStart, mode: .fixed(minutes: 30),
+                                                               calendar: calendar, locale: locale))
+        let edited = try #require(FixedTravelDeparturePreview(eventStart: eventStart, mode: .fixed(minutes: 35),
+                                                              calendar: calendar, locale: locale))
+        #expect(initial.text == "08:30")
+        #expect(edited.text == "08:25")
+        #expect(edited.departure == instant(2026, 11, 19, 8, 25))
+        #expect(!edited.beginsBeforeEventDay)
+    }
+
+    @Test func departurePreview_formatsDateInPlanningCalendarWhenTripStartsOnPreviousDay() throws {
+        let calendar = makeCalendar("America/New_York")
+        let eventStart = instant(2027, 1, 1, 0, 10, in: calendar)
+        let preview = try #require(FixedTravelDeparturePreview(eventStart: eventStart, mode: .fixed(minutes: 35),
+                                                               calendar: calendar, locale: Locale(identifier: "en_US")))
+        #expect(preview.departure == instant(2026, 12, 31, 23, 35, in: calendar))
+        #expect(preview.beginsBeforeEventDay)
+        #expect(preview.text.contains("Dec 31, 2026"))
+        #expect(preview.text.contains("11:35"))
+    }
+
+    @Test func departurePreview_exactlyAtMidnightStartsOnEventDay() throws {
+        let eventStart = instant(2027, 1, 1, 0, 35)
+        let preview = try #require(FixedTravelDeparturePreview(eventStart: eventStart, mode: .fixed(minutes: 35),
+                                                               calendar: makeCalendar(), locale: Locale(identifier: "de_DE")))
+        #expect(preview.departure == instant(2027, 1, 1))
+        #expect(!preview.beginsBeforeEventDay)
+        #expect(preview.text == "00:00")
+    }
+
+    @Test func departurePreview_usesElapsedMinutesDuringSpringClockChange() throws {
+        let eventStart = instant(2026, 3, 29, 3, 10)
+        let preview = try #require(FixedTravelDeparturePreview(eventStart: eventStart, mode: .fixed(minutes: 35),
+                                                               calendar: makeCalendar(), locale: Locale(identifier: "de_DE")))
+        #expect(preview.departure == instant(2026, 3, 29, 1, 35))
+        #expect(preview.text.contains("01:35"))
+        #expect(!preview.beginsBeforeEventDay)
+    }
+
+    @Test func departurePreview_disambiguatesTheRepeatedHourDuringAutumnClockChange() throws {
+        let calendar = makeCalendar()
+        let locale = Locale(identifier: "en_GB")
+        let eventStart = instant(2026, 10, 25, 3, 10)
+        let first = try #require(FixedTravelDeparturePreview(eventStart: eventStart, mode: .fixed(minutes: 95),
+                                                            calendar: calendar, locale: locale))
+        let second = try #require(FixedTravelDeparturePreview(eventStart: eventStart, mode: .fixed(minutes: 35),
+                                                             calendar: calendar, locale: locale))
+        #expect(first.departure == instant(2026, 10, 25, 0, 35, in: makeCalendar("UTC")))
+        #expect(second.departure == instant(2026, 10, 25, 1, 35, in: makeCalendar("UTC")))
+        #expect(first.text.contains("02:35") && second.text.contains("02:35"))
+        #expect(first.text.contains(#/\+0?2/#) && second.text.contains(#/\+0?1/#))
+    }
+
     // MARK: Storage names
 
     @Test func mode_roundTripsThroughStorage() {

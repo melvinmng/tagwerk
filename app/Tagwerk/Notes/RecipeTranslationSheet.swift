@@ -94,25 +94,31 @@ struct RecipeTranslationSheet: View {
                 Section { Text(message).foregroundStyle(.redText) }
             }
             Section {
+                let canUseLocal = !environment.ai.isSignedIn && environment.ai.hasLocalFallback
                 Button(action: tapTranslate) {
-                    Text("Übersetzen")
+                    Text(canUseLocal ? "Lokal übersetzen" : "Übersetzen")
                         .font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 36)
                 }
                 .primaryFormAction()
                 .tint(Color.primary)
-                .disabled(!environment.ai.isSignedIn)
+                .disabled(!environment.ai.isSignedIn && !canUseLocal)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             } footer: {
-                if !environment.ai.isSignedIn { Text("Anmeldung unter Einstellungen › KI").foregroundStyle(.secondaryText) }
+                if !environment.ai.isSignedIn && environment.ai.hasLocalFallback {
+                    Text("Übersetzt lokal auf diesem Gerät – ohne Übertragung an ChatGPT.").foregroundStyle(.secondaryText)
+                } else if !environment.ai.isSignedIn {
+                    Text("Anmeldung unter Einstellungen › KI").foregroundStyle(.secondaryText)
+                }
             }
         }
     }
 
     private func tapTranslate() {
-        if !environment.settings.shoppingRecipeConsent {
+        let canUseLocal = !environment.ai.isSignedIn && environment.ai.hasLocalFallback
+        if !canUseLocal && !environment.settings.shoppingRecipeConsent {
             showsConsent = true
             return
         }

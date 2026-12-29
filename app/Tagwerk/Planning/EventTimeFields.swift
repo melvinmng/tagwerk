@@ -30,6 +30,7 @@ struct EventTimeFields: View {
             .datePickerStyle(.compact)
         FormDateTimePicker(title: "Ende", selection: end, includesTime: !draft.isAllDay)
             .datePickerStyle(.compact)
+            .accessibilityIdentifier(AccessibilityID.EventEdit.endDate, isEnabled: draft.isAllDay)
         if draft.end <= draft.start {
             Text("Das Ende muss nach dem Beginn liegen.").foregroundStyle(Color.orangeText)
         }

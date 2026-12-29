@@ -1,6 +1,51 @@
 import UIKit
 import SwiftUI
 import TagwerkCore
+import UIKit
+
+/// A cached issue link needs neither a live account nor permission to edit the task.
+struct TaskIssueLink {
+    let url: URL
+    let openTitle: String
+
+    init?(_ item: TaskItem) {
+        guard let url = item.url, url.baseURL == nil,
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = url.host(percentEncoded: false), !host.isEmpty, !host.contains(where: \.isWhitespace),
+              url.user == nil, url.password == nil else { return nil }
+        if let port = url.port, !(1...65535).contains(port) { return nil }
+
+        // Check the source's issue path, but keep the original URL including query and fragment.
+        let path = url.path(percentEncoded: true).split(separator: "/")
+        switch item.id.source {
+        case .github:
+            guard host.lowercased() == "github.com", path.count == 4, path[2] == "issues",
+                  let number = Int(path[3]), number > 0 else { return nil }
+            openTitle = String(localized: "Auf GitHub öffnen")
+        case .jira:
+            guard path.count == 2, path[0] == "browse", JiraRecord.validKey(String(path[1])) else { return nil }
+            openTitle = String(localized: "In Jira öffnen")
+        case .local, .reminders:
+            return nil
+        }
+        self.url = url
+    }
+
+    @MainActor func copy(to pasteboard: UIPasteboard) {
+        pasteboard.url = url
+    }
+}
+
+/// Shared by the context menu and the task row's named VoiceOver actions.
+struct TaskIssueLinkButtons: View {
+    let link: TaskIssueLink
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button(link.openTitle, systemImage: "arrow.up.right.square") { openURL(link.url) }
+        Button("Link kopieren", systemImage: "link") { link.copy(to: .general) }
+    }
+}
 
 /// Actions of the long-press menu (mockup d-A); the AI entries come from the environment (plan 2b-2, Task 8c).
 struct TaskMenuActions {
@@ -60,6 +105,9 @@ struct TaskContextMenu: View {
         // Bring the waiting actions into the first screen of the long menu at accessibility sizes.
         if typeSize.isAccessibilitySize {
             WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
+        }
+        if let link = TaskIssueLink(item) {
+            Section { TaskIssueLinkButtons(link: link) }
         }
         // Mockup F1: the planned day lives in Tagwerk only; the due date changes the source.
         // A resting task is planned only after "Zurück in den Ablauf", so the section is missing while it rests.

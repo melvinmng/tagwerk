@@ -1,8 +1,8 @@
 import SwiftUI
 import TagwerkCore
 
-/// The history of one account: the balances, newest first. A swipe deletes a balance and offers "Rückgängig"; the bar menu changes,
-/// archives, reactivates or deletes the account.
+/// The history of one account: the balances, newest first. Tap a balance to correct its amount or swipe to delete it with undo.
+/// The account menu also supports archiving, reactivation and deletion.
 struct FinanceAccountPage: View {
     let accountID: UUID
 
@@ -11,6 +11,7 @@ struct FinanceAccountPage: View {
     @State private var showsAccountHeading = false
     @State private var showsEditSheet = false
     @State private var asksToDelete = false
+    @State private var balanceToCorrect: BalanceCorrection?
 
     var body: some View {
         let model = environment.finance
@@ -89,6 +90,9 @@ struct FinanceAccountPage: View {
             }
         }
         .sheet(isPresented: $showsEditSheet) { FinanceAccountSheet(accountID: accountID) }
+        .sheet(item: $balanceToCorrect) { balance in
+            FinanceBalanceCorrectionSheet(accountID: accountID, accountName: account.name, balance: balance)
+        }
         .confirmationDialog("Konto löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
             Button("Konto löschen", role: .destructive) {
                 model.store.deleteAccount(accountID, undo: environment.undo)
@@ -104,24 +108,36 @@ struct FinanceAccountPage: View {
     private func historyRow(_ balance: FinanceBalanceRecord, model: FinanceModel, isLatest: Bool) -> some View {
         let day = NoteDayKey.day(balance.dayKey)
         let date = day.map { Self.dayText($0, calendar: model.calendar, locale: .current) } ?? balance.dayKey
-        return Group {
-            if isLatest {
-                VStack(alignment: .leading, spacing: 5) {
-                    WrappingTextLabel(text: date, style: .subheadline, color: UIColor(Color.secondaryText))
-                    FinanceHeadlineAmount(cents: balance.amountCents)
+        return Button {
+            balanceToCorrect = BalanceCorrection(id: balance.id, dayKey: balance.dayKey, date: date, cents: balance.amountCents)
+        } label: {
+            HStack(spacing: 12) {
+                Group {
+                    if isLatest {
+                        VStack(alignment: .leading, spacing: 5) {
+                            WrappingTextLabel(text: date, style: .subheadline, color: UIColor(Color.secondaryText))
+                            FinanceHeadlineAmount(cents: balance.amountCents)
+                        }
+                        .padding(.vertical, 4)
+                    } else {
+                        AdaptiveValueRow {
+                            Text(verbatim: date)
+                        } value: {
+                            Text(FinanceText.amount(balance.amountCents)).font(.body.monospacedDigit())
+                        }
+                    }
                 }
-                .padding(.vertical, 4)
-            } else {
-                AdaptiveValueRow {
-                    Text(verbatim: date)
-                } value: {
-                    Text(FinanceText.amount(balance.amountCents)).font(.body.monospacedDigit())
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "pencil")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
+        .buttonStyle(.plain)
         .accessibilityLabel("\(date), \(FinanceText.spokenAmount(balance.amountCents))")
+        .accessibilityHint("Betrag korrigieren")
         .accessibilityIdentifier(AccessibilityID.Finance.historyRow(balance.dayKey))
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) { delete(balance, date: date) } label: { Label("Löschen", systemImage: "trash") }
@@ -143,5 +159,59 @@ struct FinanceAccountPage: View {
         notice.symbol = "trash.circle.fill"
         notice.actionHint = "Trägt den Stand wieder ein"
         environment.undo.show(notice)
+    }
+}
+
+private struct BalanceCorrection: Identifiable {
+    let id: UUID
+    let dayKey: String
+    let date: String
+    let cents: Int
+}
+
+private struct FinanceBalanceCorrectionSheet: View {
+    let accountID: UUID
+    let accountName: String
+    let balance: BalanceCorrection
+
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @State private var amount: String
+
+    init(accountID: UUID, accountName: String, balance: BalanceCorrection) {
+        self.accountID = accountID
+        self.accountName = accountName
+        self.balance = balance
+        _amount = State(initialValue: FinanceText.fieldText(balance.cents))
+    }
+
+    var body: some View {
+        let exists = environment.financeStore.balance(balance.id, accountID: accountID, dayKey: balance.dayKey) != nil
+        NavigationStack {
+            Form {
+                LabeledContent("Konto") { Text(verbatim: accountName) }
+                LabeledContent("Datum") { Text(verbatim: balance.date) }
+                if exists {
+                    MoneyField(title: Text("Betrag"), text: $amount, allowsNegative: true,
+                               identifier: AccessibilityID.Finance.balanceCorrectionAmount)
+                } else {
+                    Text("Diesen Stand gibt es nicht mehr.")
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .modifier(FinanceSheetActions(title: Text("Betrag korrigieren"),
+                                          cancelID: AccessibilityID.Finance.balanceCorrectionCancel,
+                                          saveID: AccessibilityID.Finance.balanceCorrectionSave,
+                                          canSave: exists && MoneyField.cents(from: amount, allowsNegative: true) != nil,
+                                          save: save))
+        }
+        .modifier(UITestAppearance())
+    }
+
+    private func save() {
+        guard environment.finance.correctBalance(id: balance.id, accountID: accountID, dayKey: balance.dayKey, text: amount)
+        else { return }
+        dismiss()
     }
 }

@@ -474,6 +474,15 @@ struct EventProbeModelTests {
         }
     }
 
+    @Test func manualTravel_onlyZeroMeansAutomatic() {
+        typealias Travel = EventProbeModel.TravelInput
+        #expect(Travel.entered(minutes: 0) == .known)
+        #expect(Travel.entered(minutes: 1) == .manual(minutes: 5))
+        #expect(Travel.entered(minutes: 152) == .manual(minutes: 150))
+        #expect(Travel.entered(minutes: 178) == .manual(minutes: 180))
+        #expect(Travel.entered(minutes: 181) == .manual(minutes: 180))
+    }
+
     @Test func manualTravel_isNotStoredOnAccept() async throws {
         let harness = try ProbeHarness(travel: true)
         let planning = await harness.makeModel()

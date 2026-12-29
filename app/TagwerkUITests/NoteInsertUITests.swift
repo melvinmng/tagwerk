@@ -284,17 +284,33 @@ final class NoteInsertUITests: UITestCase {
         XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableDone].waitForExistence(timeout: Self.timeout), "The table button did not open the sheet")
     }
 
-    func testWideTableShowsHint() {
+    private func openRenderedTable(columns: Int) {
         openDemoNoteForWriting()
-        app.typeText("\n\n|1|2|3|4|5|6|7|8|9|\n|-|-|-|-|-|-|-|-|-|\n|a|b|c|d|e|f|g|h|i|")
+        let header = (1...columns).map { String($0) }.joined(separator: "|")
+        let separator = String(repeating: "-|", count: columns)
+        let row = "a|" + String(repeating: "b|", count: columns - 1)
+        app.typeText("\n\n|\(header)|\n|\(separator)\n|\(row)")
         tapButton("Fertig")
         let cell = pageText("a")
         XCTAssertTrue(cell.waitForExistence(timeout: 3 * Self.timeout), "The page shows no table cell")
         cell.tap()
-        XCTAssertTrue(app.staticTexts["Diese Tabelle hat mehr als 8 Spalten. Bearbeite sie im Text."].waitForExistence(timeout: Self.timeout),
-                      "A table with nine columns showed no hint")
-        XCTAssertFalse(app.buttons[AccessibilityID.NoteEditor.tableDone].exists, "A table with nine columns opened the sheet")
+    }
+
+    func testSixteenColumnsOpenInGridWithoutAddingAnotherColumn() {
+        openRenderedTable(columns: 16)
+        XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableDone].waitForExistence(timeout: Self.timeout))
+        let addColumn = app.buttons["Spalte hinzufügen"]
+        XCTAssertTrue(addColumn.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(addColumn.isEnabled)
+    }
+
+    func testWideTableShowsHint() {
+        openRenderedTable(columns: 17)
+        XCTAssertTrue(app.staticTexts["Diese Tabelle hat mehr als 16 Spalten. Bearbeite sie im Text."].waitForExistence(timeout: Self.timeout),
+                      "A table with seventeen columns showed no hint")
+        XCTAssertFalse(app.buttons[AccessibilityID.NoteEditor.tableDone].exists, "A table with seventeen columns opened the sheet")
         tapButton("Im Text bearbeiten")
         XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: Self.timeout), "\"Im Text bearbeiten\" did not start writing")
+        eventually("The text editor lost the last columns") { editorText?.contains("|15|16|17|") == true }
     }
 }

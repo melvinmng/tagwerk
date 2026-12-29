@@ -710,8 +710,20 @@ final class TaskListModel {
         for id in ids { await complete(id) }
     }
 
+    func dueRescheduleIDs(in selection: Set<TaskID>) -> [TaskID] {
+        items.filter { selection.contains($0.id) && canRescheduleDue($0) }.map(\.id)
+    }
+
+    private func canRescheduleDue(_ item: TaskItem) -> Bool {
+        sourceStates[item.id.source]?.isOffline != true && (item.id.source != .jira || item.editableFields.contains(.due))
+    }
+
     func reschedule(_ ids: [TaskID], option: RescheduleOption) async {
-        for id in ids { await reschedule(id, option: option) }
+        for id in ids {
+            // Earlier writes can suspend while a reload changes this task or its source state.
+            guard let item = items.first(where: { $0.id == id }), canRescheduleDue(item) else { continue }
+            await reschedule(item, option: option)
+        }
     }
 
     func delete(_ ids: [TaskID]) async {
@@ -748,6 +760,11 @@ final class TaskListModel {
 
     func reschedule(_ id: TaskID, option: RescheduleOption) async {
         guard let item = items.first(where: { $0.id == id }) else { return }
+        await reschedule(item, option: option)
+    }
+
+    private func reschedule(_ item: TaskItem, option: RescheduleOption) async {
+        let id = item.id
         var edit = TaskEdit()
         edit.due = .set(rescheduled(item.due, option: option, now: now(), calendar: calendar))
         guard let updated = await write(edit, to: id) else { return }

@@ -113,32 +113,10 @@ struct RecipeConsentView: View {
 enum RecipeStart {
     case link(String)
     case text(String)
-    /// The pictures of a shared item, in order; at most `RecipePhotos.maximumCount` are taken.
-    case photos([UIImage])
+    /// Keep a missing page as nil so a partial import can be reported.
+    case photos([URL?])
     /// A recipe note: "Zutaten auf die Einkaufsliste" in the note.
     case note(UUID)
-}
-
-/// A photo of the recipe, scaled down once when it is added (long edge 1,024 px, re-encoded, no metadata).
-private struct PickedPhoto: Identifiable {
-    let id = UUID()
-    let jpeg: Data
-    let image: UIImage
-
-    init?(image: UIImage) {
-        guard let jpeg = ImageDownscaler.jpeg(from: image, maxEdge: 1024), let scaled = UIImage(data: jpeg) else { return nil }
-        self.jpeg = jpeg
-        self.image = scaled
-    }
-}
-
-/// An image from the clipboard; the data is kept as it is and decoded where it is added.
-private struct PastedImage: Transferable {
-    let data: Data
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(importedContentType: .image) { PastedImage(data: $0) }
-    }
 }
 
 /// What the recipe is read for.
@@ -183,9 +161,7 @@ struct RecipeInputView: View {
         switch start {
         case .link(let text): _source = State(initialValue: .link); _linkText = State(initialValue: text)
         case .text(let text): _recipeText = State(initialValue: text)
-        case .photos(let images):
-            _source = State(initialValue: .photo)
-            _photos = State(initialValue: images.prefix(RecipePhotos.maximumCount).compactMap(PickedPhoto.init(image:)))
+        case .photos: _source = State(initialValue: .photo)
         case .note(let id): _source = State(initialValue: .note); _noteID = State(initialValue: id)
         case nil: break
         }
@@ -199,12 +175,11 @@ struct RecipeInputView: View {
     @State private var source: Source = .text
     @State private var recipeText = ""
     @State private var linkText = ""
-    @State private var photos: [PickedPhoto] = []
+    @State private var photos: [RecipePhoto] = []
     @State private var photoUndoID: UUID?
     @State private var noteID: UUID?
     @State private var showsOtherNotes = false
     @State private var pickerItems: [PhotosPickerItem] = []
-    @State private var showsPhotoLimit = false
     @State private var showsCamera = false
     @State private var showsConsent = false
     @State private var reading: Task<Void, Never>?
@@ -223,10 +198,14 @@ struct RecipeInputView: View {
                                         hasInput: canRead, isReading: reading != nil)
     }
 
+    private var photosTooLarge: Bool {
+        source == .photo && RecipePhotos.validate(byteCounts: photos.map { $0.jpeg.count }) == .tooLarge
+    }
+
     private var canRead: Bool {
         switch source {
         case .text: !recipeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .photo: !photos.isEmpty
+        case .photo: !photos.isEmpty && pickerItems.isEmpty && !photosTooLarge
         case .link: !linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .note: selectedNoteText != nil
         }
@@ -268,7 +247,9 @@ struct RecipeInputView: View {
                 case .note: RecipeNoteSection(store: environment.notes, selectedID: $noteID, showsOthers: $showsOtherNotes)
                 }
             }
-            if let errorText {
+            if photosTooLarge {
+                Section { Text(RecipeImporter.Failure.photosTooLarge.message).foregroundStyle(.redText) }
+            } else if let errorText {
                 Section { Text(errorText).foregroundStyle(.redText) }
             }
             readSection
@@ -280,7 +261,7 @@ struct RecipeInputView: View {
         .fullScreenCover(isPresented: $showsCamera) {
             CameraPicker { image in
                 showsCamera = false
-                if let image { add([image]) }
+                if let image, let photo = RecipePhoto(image: image) { add([photo]) }
             }
             .ignoresSafeArea()
         }
@@ -296,17 +277,15 @@ struct RecipeInputView: View {
         .sheet(isPresented: $showsOtherNotes) {
             RecipeOtherNotesSheet(store: environment.notes, selectedID: $noteID)
         }
-        .onChange(of: pickerItems) { _, items in
-            guard !items.isEmpty else { return }
-            Task {
-                // In the order of the selection; a photo that cannot be read is skipped.
-                var images: [UIImage] = []
-                for item in items {
-                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { images.append(image) }
-                }
-                pickerItems = []
-                add(images)
-            }
+        .task {
+            guard case .photos(let urls)? = start, photos.isEmpty else { return }
+            await loadPhotos(urls.map(RecipePhoto.Source.file))
+        }
+        .task(id: pickerItems) {
+            guard !pickerItems.isEmpty else { return }
+            await loadPhotos(pickerItems.map(RecipePhoto.Source.picker))
+            guard !Task.isCancelled else { return }
+            pickerItems = []
         }
         .undoCapsuleHost(.sheet)
         .onDisappear {
@@ -388,6 +367,8 @@ struct RecipeInputView: View {
                     WrappingTextLabel(text: RecipeInputRules.sharedTextPreview(recipeText),
                                       identifier: AccessibilityID.Shopping.recipeExcerpt)
                         .privacySensitive()
+                } else if source == .photo, photos.isEmpty, errorText == nil {
+                    ProgressView("Wird geladen …")
                 } else if source == .photo, !photos.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), alignment: .leading)], alignment: .leading) {
                         ForEach(photos) { photo in
@@ -467,6 +448,7 @@ struct RecipeInputView: View {
 
     private func removePhotos(_ offsets: IndexSet) {
         guard let index = offsets.first else { return }
+        errorText = nil
         photoUndoID = environment.undo.removeRows(offsets, from: $photos, limit: RecipePhotos.maximumCount,
                                                   title: String(localized: "Foto \(index + 1)"))
     }
@@ -490,7 +472,9 @@ struct RecipeInputView: View {
                 }
             }
             .onDelete(perform: removePhotos)
-            if remainingSlots > 0 {
+            if !pickerItems.isEmpty {
+                ProgressView("Wird geladen …")
+            } else if remainingSlots > 0 {
                 PhotosPicker(selection: $pickerItems, maxSelectionCount: remainingSlots,
                              selectionBehavior: .ordered, matching: .images) {
                     Label(count == 0 ? "Fotos auswählen" : "Weitere Fotos auswählen", systemImage: "photo.on.rectangle")
@@ -498,28 +482,36 @@ struct RecipeInputView: View {
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button { showsCamera = true } label: { Label("Foto aufnehmen", systemImage: "camera") }
                 }
-                PasteButton(payloadType: PastedImage.self) { pasted in
-                    add(pasted.compactMap { UIImage(data: $0.data) })
-                }
+                PasteButton(payloadType: RecipePhoto.self) { add($0) }
             }
         } header: {
             Text("Fotos des Rezepts")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            if showsPhotoLimit || remainingSlots == 0 {
+            if remainingSlots == 0 && !photosTooLarge {
                 Text("Höchstens \(RecipePhotos.maximumCount) Fotos pro Rezept.").foregroundStyle(.secondaryText)
-            } else {
+            } else if !photosTooLarge {
                 Text("Zum Beispiel die Seiten aus einem Kochbuch oder mehrere Screenshots: bis zu \(RecipePhotos.maximumCount) Fotos, die zusammen als ein Rezept gelesen werden. Die Fotos werden verkleinert und nicht gespeichert.").foregroundStyle(.secondaryText)
             }
         }
     }
 
+    private func loadPhotos(_ sources: [RecipePhoto.Source]) async {
+        let pages = await RecipePhoto.load(sources)
+        guard !Task.isCancelled else { return }
+        add(pages)
+        if pages.count < sources.count {
+            errorText = String(localized: "Nicht alle Fotos konnten geladen werden. Prüfe die Auswahl.")
+        }
+    }
+
     /// Adds photos in order, up to the limit; the rest is dropped and the limit is named.
-    private func add(_ images: [UIImage]) {
-        let take = RecipePhotos.accepted(current: photos.count, incoming: images.count)
-        if take > 0, let photoUndoID { environment.undo.dismiss(photoUndoID) }
-        showsPhotoLimit = take < images.count
-        photos.append(contentsOf: images.prefix(take).compactMap(PickedPhoto.init(image:)))
+    private func add(_ pages: [RecipePhoto]) {
+        let take = RecipePhotos.accepted(current: photos.count, incoming: pages.count)
+        guard take > 0 else { return }
+        if let photoUndoID { environment.undo.dismiss(photoUndoID) }
+        errorText = nil
+        photos.append(contentsOf: pages.prefix(take))
     }
 
     private var linkSection: some View {

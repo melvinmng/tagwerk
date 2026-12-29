@@ -10,10 +10,15 @@ struct NewEventSheet: View {
     let model: PlanningModel
     let day: PlanDay
     var gridRange: Range<Int>?
+    var template: CalendarEvent?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
     @State private var request: SystemEditorRequest?
     @State private var creation: TelemetryMeasurement?
+
+    private var draft: EventDraft {
+        model.newEventDraft(on: day, gridRange: gridRange, template: template)
+    }
 
     var body: some View {
         if let request {
@@ -29,14 +34,12 @@ struct NewEventSheet: View {
             ProgressView().onAppear {
                 guard request == nil else { return }
                 creation = AppTelemetry.client.begin()
-                var draft = model.newEventDraft(on: day, gridRange: gridRange)
-                draft.alarms = model.defaultEventReminders(isAllDay: false)
                 let pair = environment.gateway.eventForSystemEditor(id: nil, draft: draft)
                 request = SystemEditorRequest(store: pair.store, event: pair.event)
             }
         } else {
             // Keep calendar creation available when there is no writable calendar yet.
-            EventEditSheet(model: model, existing: nil, day: day, gridRange: gridRange)
+            EventEditSheet(model: model, draft: draft)
         }
     }
 }
@@ -70,27 +73,18 @@ struct EventEditSheet: View {
     /// The list when the sheet opened; alarms are written only when it changed, so alarms Tagwerk cannot show stay as they are.
     @State private var initialReminders: [ReminderOffset]
 
-    /// `existing == nil` creates a new event on `day` at the suggested start.
-    init(model: PlanningModel, existing: CalendarEvent?, day: PlanDay, gridRange: Range<Int>? = nil,
-         onSaved: ((CalendarEvent) -> Void)? = nil) {
+    init(model: PlanningModel, existing: CalendarEvent, onSaved: ((CalendarEvent) -> Void)? = nil) {
         self.model = model
         self.existing = existing
         self.onSaved = onSaved
-        if let existing {
-            _draft = State(initialValue: EventDraft(existing))
-            let list = ReminderListModel(list: model.alarms(ofEvent: existing.id), isAllDay: existing.isAllDay)
-            _reminderList = State(initialValue: list)
-            _initialReminders = State(initialValue: list.offsets)
-        } else {
-            let list = ReminderListModel(list: model.defaultEventReminders(isAllDay: false), isAllDay: false)
-            _reminderList = State(initialValue: list)
-            _initialReminders = State(initialValue: [])
-            _draft = State(initialValue: model.newEventDraft(on: day, gridRange: gridRange))
-        }
+        _draft = State(initialValue: EventDraft(existing))
+        let list = ReminderListModel(list: model.alarms(ofEvent: existing.id), isAllDay: existing.isAllDay)
+        _reminderList = State(initialValue: list)
+        _initialReminders = State(initialValue: list.offsets)
     }
 
-    /// Edit a copy so cancellation leaves the live preview untouched.
-    init(model: PlanningModel, draft: EventDraft, apply: @escaping (EventDraft) -> Void) {
+    /// Create a new event, or edit a copy for a probe when it supplies an apply action.
+    init(model: PlanningModel, draft: EventDraft, apply: ((EventDraft) -> Void)? = nil) {
         self.model = model
         existing = nil
         applyToProbe = apply
@@ -109,14 +103,19 @@ struct EventEditSheet: View {
                     TextField(form: "Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     WrappingToggle("Ganztägig", isOn: $draft.isAllDay)
                         .accessibilityIdentifier(AccessibilityID.EventEdit.allDay)
-                    eventDate("Beginn", selection: start, isStart: true)
-                    eventDate("Ende", selection: $draft.end, isStart: false)
-                    if !draft.isAllDay { durationButtons }
+                    if draft.isAllDay {
+                        // Display the last included day and move the range in calendar days.
+                        EventTimeFields(draft: $draft, calendar: model.calendar)
+                    } else {
+                        eventDate("Beginn", selection: start, isStart: true)
+                        eventDate("Ende", selection: $draft.end, isStart: false)
+                        durationButtons
+                    }
                     if existing == nil && applyToProbe == nil {
                         WrappingActionButton(title: String(localized: "Folgen prüfen"), identifier: AccessibilityID.EventEdit.checkConsequences) {
                             checkConsequences()
                         }
-                        .disabled(!canCheckConsequences)
+                        .disabled(!canSave)
                     }
                 } footer: {
                     if !draft.isAllDay {
@@ -186,7 +185,7 @@ struct EventEditSheet: View {
                             applyToProbe(draft)
                             dismiss()
                         }
-                        .disabled(!draft.hasValidRange)
+                        .disabled(!hasValidRange)
                     } else {
                         SheetToolbarButton(.save) {
                             if existing?.isRecurring == true { askingSpan = true } else { save(span: .thisEvent) }
@@ -232,8 +231,12 @@ struct EventEditSheet: View {
         }
     }
 
-    private var canCheckConsequences: Bool {
-        !draft.title.trimmingCharacters(in: .whitespaces).isEmpty && !draft.calendarID.isEmpty && draft.hasValidRange
+    private var hasValidRange: Bool {
+        draft.isAllDay ? draft.end > draft.start : draft.hasValidRange
+    }
+
+    private var canSave: Bool {
+        !isSaving && !draft.title.trimmingCharacters(in: .whitespaces).isEmpty && !draft.calendarID.isEmpty && hasValidRange
     }
 
     /// "Folgen prüfen": the draft goes into the probe with its calendar, place and reminders; nothing is written.
@@ -306,22 +309,20 @@ struct EventEditSheet: View {
                             .onChange(of: selection.wrappedValue) { _, _ in expanded = nil }
                     }
                     .accessibilityIdentifier(isStart ? AccessibilityID.EventEdit.startDate : AccessibilityID.EventEdit.endDate)
-                    if !draft.isAllDay {
-                        let clock = selection.wrappedValue.formatted(date: .omitted, time: .shortened)
-                        Button {
-                            expanded = expanded == time ? nil : time
-                        } label: {
-                            Text(clock).frame(minHeight: 32)
-                        }
-                        .accessibilityLabel(isStart ? Text("Startzeit") : Text("Endzeit"))
-                        .accessibilityValue(clock)
-                        .accessibilityIdentifier(isStart ? AccessibilityID.EventEdit.startTime : AccessibilityID.EventEdit.endTime)
+                    let clock = selection.wrappedValue.formatted(date: .omitted, time: .shortened)
+                    Button {
+                        expanded = expanded == time ? nil : time
+                    } label: {
+                        Text(clock).frame(minHeight: 32)
                     }
+                    .accessibilityLabel(isStart ? Text("Startzeit") : Text("Endzeit"))
+                    .accessibilityValue(clock)
+                    .accessibilityIdentifier(isStart ? AccessibilityID.EventEdit.startTime : AccessibilityID.EventEdit.endTime)
                 }
                 .font(.subheadline.monospacedDigit())
                 .buttonStyle(.bordered)
             }
-            if expanded == time && !draft.isAllDay {
+            if expanded == time {
                 DatePicker(title, selection: selection, in: earliest..., displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden()
             }
@@ -331,10 +332,6 @@ struct EventEditSheet: View {
     /// Moving the start moves the end with it, so the duration stays and the range cannot invert.
     private var start: Binding<Date> {
         Binding(get: { draft.start }, set: { draft.moveStart(to: $0) })
-    }
-
-    private var canSave: Bool {
-        !isSaving && !draft.title.trimmingCharacters(in: .whitespaces).isEmpty && !draft.calendarID.isEmpty && draft.hasValidRange
     }
 
     private var showsSaveError: Binding<Bool> {
@@ -366,7 +363,7 @@ struct EventEditSheet: View {
     }
 
     private func save(span: EventSpan) {
-        guard draft.hasValidRange else { return }
+        guard hasValidRange else { return }
         draft.alarms = alarmsToWrite()
         isSaving = true
         editing = nil
@@ -390,7 +387,7 @@ struct EventEditSheet: View {
     }
 
     private func openSystemEditor() {
-        guard draft.hasValidRange else { return }
+        guard hasValidRange else { return }
         draft.alarms = alarmsToWrite()
         let pair = environment.gateway.eventForSystemEditor(id: existing?.id, draft: draft)
         systemEditor = SystemEditorRequest(store: pair.store, event: pair.event)

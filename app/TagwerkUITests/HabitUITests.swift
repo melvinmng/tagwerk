@@ -1,11 +1,60 @@
 import XCTest
 
-/// The habits of "Erfassen" (GW3): a habit that its source fulfilled keeps its check when it is tapped and explains itself.
 final class HabitUITests: UITestCase {
+    override var launchesInSetUp: Bool { false }
+
     private func stateValue(of row: XCUIElement) -> String { (row.value as? String) ?? "" }
+
+    func testAddPauseAndResumeAfterAdoptingAllSuggestions() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.habits"])
+        tapButton("Gewohnheiten auswählen")
+        let suggestions = app.navigationBars["Gewohnheiten auswählen"]
+        XCTAssertTrue(suggestions.waitForExistence(timeout: Self.timeout))
+        tapButton("Übernehmen")
+        waitUntilGone(suggestions)
+        XCTAssertTrue(app.staticTexts["10 aktiv"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["Gewohnheiten auswählen"].exists)
+
+        let add = onScreen(label: "Gewohnheit anlegen")
+        XCTAssertTrue(add.isEnabled)
+        add.tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
+        let done = app.navigationBars["Neue Gewohnheit"].buttons["Fertig"]
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(done.isEnabled)
+        name.tap()
+        name.typeText("Dehnen\n")
+        eventually("A named habit must be savable") { done.isEnabled }
+        done.tap()
+        waitUntilGone(app.navigationBars["Neue Gewohnheit"])
+        XCTAssertTrue(app.staticTexts["11 aktiv"].waitForExistence(timeout: Self.timeout))
+
+        for (shouldPause, expectedCount) in [(true, 10), (false, 11)] {
+            let firstHabit = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tag reflektieren")).firstMatch
+            eventually("The first suggestion is missing from the list") { firstHabit.exists && firstHabit.isHittable }
+            XCTAssertEqual(firstHabit.label.contains("pausiert"), !shouldPause)
+            firstHabit.tap()
+            let editor = app.navigationBars["Gewohnheit"]
+            XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+            let pause = app.switches["habit.pause"].firstMatch
+            dragUntilClearOfBars(pause, towardsTopWhileAbsent: false, what: "Pause switch")
+            XCTAssertEqual(pause.label, "Pausieren")
+            setSwitchByDragging(pause, to: shouldPause)
+            let save = editor.buttons["Fertig"]
+            XCTAssertTrue(save.waitForExistence(timeout: Self.timeout) && save.isEnabled)
+            save.tap()
+            waitUntilGone(editor)
+            XCTAssertTrue(app.staticTexts["\(expectedCount) aktiv"].waitForExistence(timeout: Self.timeout))
+            eventually("The saved pause state is missing from the habit row") {
+                firstHabit.exists && firstHabit.label.contains("pausiert") == shouldPause
+            }
+        }
+    }
 
     /// A habit fulfilled by the wrap-up of the day: it is created in the sheet, the wrap-up is closed, then the check is tapped.
     func testTapOnAutomaticHabitShowsHintAndKeepsCheck() throws {
+        launchApp()
         tab("Erfassen")
         captureButton("Gewohnheit anlegen").tap()
         let name = app.textFields["Name"]
@@ -54,11 +103,11 @@ final class HabitUITests: UITestCase {
     }
 
     func testInfoTapTargetAtNormalTextSize() {
+        launchApp()
         checkInfoTapTarget()
     }
 
     func testInfoTapTargetAtLargeTextSize() {
-        app.terminate()
         launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3"])
         checkInfoTapTarget()
     }

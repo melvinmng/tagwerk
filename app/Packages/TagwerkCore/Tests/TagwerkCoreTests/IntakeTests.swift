@@ -240,10 +240,16 @@ struct IntakeTests {
         #expect(IntakeFormat.kcal(95, estimated: false) == "95 kcal")
         #expect(IntakeFormat.kcalNumber(1312, estimated: true) == "~1.310")
         #expect(IntakeFormat.kcalNumber(95, estimated: false) == "95")
-        #expect(IntakeFormat.factor(1.5) == "×1,5")
-        #expect(IntakeFormat.factor(2) == "×2")
         #expect(IntakeFormat.grams(21.6, estimated: true) == "~22 g")
         #expect(IntakeFormat.grams(5, estimated: false) == "5 g")
+    }
+
+    @Test func format_factorShowsAtMostTwoLocalizedDecimalPlaces() {
+        let german = Locale(identifier: "de_DE")
+        let english = Locale(identifier: "en_US")
+        let factors = [0.25, 0.75, 1.25, 1.5, 2, 5]
+        #expect(factors.map { IntakeFormat.factor($0, locale: german) } == ["×0,25", "×0,75", "×1,25", "×1,5", "×2", "×5"])
+        #expect(factors.map { IntakeFormat.factor($0, locale: english) } == ["×0.25", "×0.75", "×1.25", "×1.5", "×2", "×5"])
     }
 
     @Test func format_remaining() {
@@ -312,7 +318,6 @@ struct IntakeTests {
         #expect(IntakeFormat.kcalNumber(1312, estimated: true, locale: english) == "~1,310")
         #expect(IntakeFormat.liters(1200, locale: english) == "1.2 l")
         #expect(IntakeFormat.liters(250, locale: english) == "0.25 l")
-        #expect(IntakeFormat.factor(1.5, locale: english) == "×1.5")
         #expect(IntakeFormat.shortRange(min: 1212, max: 1548, locale: english) == "1,210–1,550")
     }
 }

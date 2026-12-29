@@ -30,6 +30,7 @@ struct TaskEditorView: View {
     @State private var cachedSuggestedMinutes: Int
     @State private var isRecurringItem: Bool
     @State private var saveQuestion: TaskEditorModel.SaveQuestion?
+    @State private var pendingExit: EditorExit?
     @State private var labelText = ""
     @State private var confirmsDelete = false
     /// Source of the assignable people; `nil` for tasks that are no GitHub issues.
@@ -75,8 +76,11 @@ struct TaskEditorView: View {
                                 AccessibilityNotification.Announcement(String(localized: "Stand von \(sourceName) geladen")).post()
                             }
                         },
-                        onSaveAnyway: { Task { await finish(model.saveAnyway()) } }
+                        onSaveAnyway: { requestExit(.saveAnyway) },
+                        hasUnsentComment: model.hasUnsentComment,
+                        canSave: canSave
                     )
+                    .disabled(isWriting)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -204,10 +208,7 @@ struct TaskEditorView: View {
                     }
                 } else if let planning, plannedEdit != nil {
                     PlannedSection(edit: plannedBinding, removalID: $blockRemovalID, calendar: calendar, today: planning.today,
-                                   onShowDay: onShowDay.map { show in { day in
-                                       dismiss()
-                                       show(day)
-                                   } },
+                                   onShowDay: showDayAction,
                                    suggestedMinutes: cachedSuggestedMinutes,
                                    suggestedStart: { day in
                                        suggestedBlockStart(on: day, hours: planning.workHours(on: day),
@@ -216,7 +217,7 @@ struct TaskEditorView: View {
                                    })
                 }
 
-                if model.canComment {
+                if (model.canComment && !isReadOnly) || model.hasUnsentComment {
                     commentSection
                 }
 
@@ -230,6 +231,7 @@ struct TaskEditorView: View {
                 if onDelete != nil, !isReadOnly {
                     Section {
                         Button(TaskListView.deleteTitle(for: model.original), role: .destructive) { confirmsDelete = true }
+                            .disabled(isWriting)
                     }
                 }
             }
@@ -256,7 +258,8 @@ struct TaskEditorView: View {
             }
             .confirmationDialog(TaskListView.deleteQuestion(for: model.original), isPresented: $confirmsDelete,
                                 titleVisibility: .visible) {
-                Button(TaskListView.deleteTitle(for: model.original), role: .destructive) {
+                Button(model.hasUnsentComment ? String(localized: "Issue schließen und Kommentar verwerfen")
+                       : TaskListView.deleteTitle(for: model.original), role: .destructive) {
                     onDelete?(model.original.version)
                     dismiss()
                 }
@@ -277,29 +280,32 @@ struct TaskEditorView: View {
                     Button("Nur am \(todayText)") {
                         plannedEdit?.recurringForAll = false
                         reminders?.reach = .onlyThis
-                        Task { await finish(model.save()) }
+                        requestExit(.save)
                     }
                     Button("Für alle ab \(todayText)") {
                         plannedEdit?.recurringForAll = true
                         reminders?.reach = .allFollowing
-                        Task { await finish(model.save()) }
+                        requestExit(.save)
                     }
                 case .keepBlocks(let blocks):
                     if blocks.count == 1 {
-                        Button("Sichern, Block behalten") { Task { await finish(model.save()) } }
+                        Button("Sichern, Block behalten") { requestExit(.save) }
                     } else {
-                        Button("Sichern, Blöcke behalten") { Task { await finish(model.save()) } }
+                        Button("Sichern, Blöcke behalten") { requestExit(.save) }
                     }
                 case .handOver:
-                    Button("Abgeben", role: .destructive) { Task { await finish(model.save()) } }
+                    Button(model.hasUnsentComment ? String(localized: "Abgeben und Kommentar verwerfen")
+                           : String(localized: "Abgeben"), role: .destructive) {
+                        performExit(.save, discardingComment: model.hasUnsentComment)
+                    }
                 case .remindersReach:
                     Button(ReminderReachText.onlyThis(reachDay, calendar: calendar)) {
                         reminders?.reach = .onlyThis
-                        Task { await finish(model.save()) }
+                        requestExit(.save)
                     }
                     Button(ReminderReachText.fromThis(reachDay, calendar: calendar)) {
                         reminders?.reach = .allFollowing
-                        Task { await finish(model.save()) }
+                        requestExit(.save)
                     }
                 }
                 Button("Abbrechen", role: .cancel) {}
@@ -319,11 +325,14 @@ struct TaskEditorView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    SheetToolbarButton(.cancel) { dismiss() }
+                    SheetToolbarButton(.cancel) { requestExit(.close) }
+                        .disabled(isWriting)
                 }
                 // Starting the timer closes the editor, so it is offered only while nothing would be lost.
                 ToolbarItem(placement: .secondaryAction) {
-                    if !model.original.isCompleted && !model.hasChanges { FocusStartButton(task: model.original) }
+                    if !model.original.isCompleted && !model.hasChanges && !model.hasUnsentComment && !isWriting {
+                        FocusStartButton(task: model.original)
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
@@ -340,17 +349,82 @@ struct TaskEditorView: View {
                                                                        remindersReach: model.asksReminderReach) {
                             saveQuestion = question
                         } else {
-                            Task { await finish(model.save()) }
+                            requestExit(.save)
                         }
                     }
-                    .disabled((isReadOnly && (jira == nil || model.hasChanges)) || model.isSaving || model.isPostingComment || !model.jiraInputsComplete ||
-                              model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(!canSave)
                 }
+            }
+        }
+        .interactiveDismissDisabled(model.hasUnsentComment || isWriting)
+        .alert("Ungesendeten Kommentar verwerfen?", isPresented: askingAboutComment, presenting: pendingExit) { exit in
+            Button(exit.discardTitle, role: .destructive) { performExit(exit, discardingComment: true) }
+            Button("Weiter bearbeiten", role: .cancel) {}
+        } message: { exit in
+            switch exit {
+            case .save, .saveAnyway:
+                Text("Nur die Änderungen an der Aufgabe werden gesichert.")
+            case .close, .showDay:
+                Text("Auch ungesicherte Änderungen an der Aufgabe gehen verloren.")
             }
         }
         .undoCapsuleHost(.sheet)
         .onDisappear { endBlockRemoval() }
         .modifier(UITestAppearance())
+    }
+
+    private var isWriting: Bool { model.isSaving || model.isPostingComment }
+
+    private var showDayAction: ((PlanDay) -> Void)? {
+        guard onShowDay != nil, !isWriting else { return nil }
+        return { day in requestExit(.showDay(day)) }
+    }
+
+    private var canSave: Bool {
+        !(isReadOnly && (jira == nil || model.hasChanges)) && !isWriting && model.jiraInputsComplete &&
+            !model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private enum EditorExit {
+        case save, saveAnyway, close, showDay(PlanDay)
+
+        var discardTitle: String {
+            switch self {
+            case .save, .saveAnyway: String(localized: "Kommentar verwerfen und sichern")
+            case .close: String(localized: "Verwerfen und schließen")
+            case .showDay: String(localized: "Verwerfen und Tag öffnen")
+            }
+        }
+    }
+
+    private var askingAboutComment: Binding<Bool> {
+        Binding(get: { pendingExit != nil }, set: { if !$0 { pendingExit = nil } })
+    }
+
+    private func requestExit(_ exit: EditorExit) {
+        guard !isWriting else { return }
+        if model.hasUnsentComment {
+            pendingExit = exit
+        } else {
+            performExit(exit, discardingComment: false)
+        }
+    }
+
+    private func performExit(_ exit: EditorExit, discardingComment: Bool) {
+        guard !isWriting else { return }
+        switch exit {
+        case .save:
+            guard canSave else { return }
+            Task { await finish(model.save(discardingComment: discardingComment)) }
+        case .saveAnyway:
+            guard canSave else { return }
+            Task { await finish(model.saveAnyway(discardingComment: discardingComment)) }
+        case .close:
+            dismiss()
+        case .showDay(let day):
+            dismiss()
+            onShowDay?(day)
+        }
     }
 
     private func endBlockRemoval() {
@@ -435,9 +509,13 @@ struct TaskEditorView: View {
             Text(verbatim: [model.original.container.name, issueTitle].compactMap { $0 }.joined(separator: " · "))
                 .font(.headline)
             TextField(form: "Kommentar schreiben", text: $model.comment, axis: .vertical)
-                .lineLimit(2...6).keyboardDoneButton().disabled(model.isPostingComment)
-            Text("Der Kommentar wird sofort veröffentlicht. Andere Änderungen bleiben im Entwurf.")
-                .font(.footnote).foregroundStyle(.secondaryText)
+                .lineLimit(2...6).keyboardDoneButton().disabled(isWriting)
+                .accessibilityIdentifier(AccessibilityID.Tasks.editorComment)
+            if isReadOnly || !model.canComment {
+                WrappingTextLabel.footnote("Senden ist gerade nicht möglich. Du kannst deinen Kommentar kopieren.")
+            } else {
+                WrappingTextLabel.footnote("Erst beim Senden wird dein Kommentar veröffentlicht. „Sichern“ gilt nur für die Aufgabe.")
+            }
             if let error = model.commentError {
                 Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
             } else if model.commentSent {
@@ -449,7 +527,7 @@ struct TaskEditorView: View {
                 else if model.commentError != nil { Text("Erneut auf GitHub senden") }
                 else { Text("Jetzt auf GitHub senden") }
             }
-            .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(isReadOnly || isWriting || !model.canComment || !model.hasUnsentComment)
         } header: {
             Text("Kommentar").foregroundStyle(.secondaryText)
         }

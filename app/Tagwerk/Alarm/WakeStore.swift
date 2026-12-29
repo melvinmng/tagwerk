@@ -625,4 +625,24 @@ struct WakeRun: Identifiable, Codable, Equatable {
             return false
         }
     }
+
+    /// A failed restore must leave both the file and every live registration untouched.
+    func restorePlans(_ restored: [WakePlan]) throws {
+        let previousTickets = state.tickets
+        do {
+            guard !busy, active == nil else { throw WakeScheduleError.unconfirmed }
+            try persist(State(plans: restored))
+        } catch {
+            self.error = error.localizedDescription
+            throw error
+        }
+
+        ringer.stop()
+        audibleRun = nil
+        recoveryFailed = false
+        for ticket in previousTickets { try? system.cancel(ticket.id) }
+        error = nil
+        lastVerified = nil
+        Task { [weak self] in await self?.restoreSeries() }
+    }
 }

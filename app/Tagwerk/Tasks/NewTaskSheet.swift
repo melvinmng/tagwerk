@@ -10,8 +10,11 @@ struct NewTaskSheet: View {
     @State private var creation: TelemetryMeasurement?
     /// Called after the task was created (the thoughts note counts it as derived).
     let onCreated: (() -> Void)?
+    /// Recheck a prefilled task's source and edited title immediately before the write.
+    private let validateCreation: (@MainActor (String) -> String?)?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var target: TaskSource
 
@@ -27,15 +30,17 @@ struct NewTaskSheet: View {
     /// also fill the notes (the link goes on its own last line) and the due date; a date without a time sets no time.
     init(model: TaskListModel, fromTaskList: Bool = false, prefilledTitle: String? = nil, onCreated: (() -> Void)? = nil,
          prefilledNotes: String? = nil, prefilledURL: URL? = nil, prefilledDue: DueDate? = nil, onDiscard: (() -> Void)? = nil,
-         destination: NewTaskDestination? = nil, jiraReviewSource: JiraTaskProvider? = nil) {
+         destination: NewTaskDestination? = nil, jiraReviewSource: JiraTaskProvider? = nil,
+         validateCreation: (@MainActor (String) -> String?)? = nil) {
         self.model = model
         self.fromTaskList = fromTaskList
         self.onCreated = onCreated
+        self.validateCreation = validateCreation
         self.onDiscard = onDiscard
         self.destination = destination
         self.jiraReviewSource = jiraReviewSource
         _text = State(initialValue: NewTaskText(title: prefilledTitle, notes: prefilledNotes, url: prefilledURL))
-        let dueFields = NewTaskPrefill.dueFields(prefilledDue, calendar: model.calendar, fallback: Date())
+        let dueFields = NewTaskPrefill.dueFields(prefilledDue, calendar: model.calendar, fallback: model.now())
         _hasDue = State(initialValue: dueFields.hasDue)
         _dueDate = State(initialValue: dueFields.date)
         _hasTime = State(initialValue: dueFields.hasTime)
@@ -55,7 +60,7 @@ struct NewTaskSheet: View {
     @State private var pendingExit: ExitAction?
     @State private var hasDue = false
     @State private var hasTime = false
-    @State private var dueDate = Date()
+    @State private var dueDate: Date
     @State private var priority: Priority?
     @State private var jiraForm = JiraCreationModel()
     private var jira: JiraTaskProvider? { model.provider(for: .jira) as? JiraTaskProvider }
@@ -125,8 +130,15 @@ struct NewTaskSheet: View {
         text.dismissal(isSaving: isSaving, alreadyCreated: alreadyCreated)
     }
 
+    private var canUseDueShortcuts: Bool {
+        guard Self.availableTargets(in: model).contains(target) else { return false }
+        guard target == .jira else { return true }
+        return (jiraReviewSource == nil || jira === jiraReviewSource) && jiraForm.fields?.permits("duedate") == true
+    }
+
     private var canSave: Bool {
-        guard !isSaving, !alreadyCreated, !text.title.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        let whitespace: CharacterSet = validateCreation == nil ? .whitespaces : .whitespacesAndNewlines
+        guard !isSaving, !alreadyCreated, !text.title.trimmingCharacters(in: whitespace).isEmpty else { return false }
         if let jiraReviewSource, jira !== jiraReviewSource || model.sourceStates[.jira] != .loaded { return false }
         if target == .jira {
             guard !jiraUnconfirmed || jiraChecked else { return false }
@@ -299,6 +311,7 @@ struct NewTaskSheet: View {
                     if target != .jira || jiraForm.fields?.permits("duedate") == true || hasDue {
                         Toggle("Fällig", isOn: $hasDue.animation())
                     }
+                    if canUseDueShortcuts { dueShortcuts }
                     if hasDue {
                         if !target.isRemote { Toggle("Uhrzeit", isOn: $hasTime) }
                         FormDateTimePicker(title: "Datum", selection: $dueDate, includesTime: hasTime && !target.isRemote)
@@ -393,6 +406,39 @@ struct NewTaskSheet: View {
         }
     }
 
+    private var dueShortcuts: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(WrappingRowLayout())
+        return layout {
+            dueShortcut("Heute", option: .today)
+                .accessibilityIdentifier(AccessibilityID.Tasks.dueToday)
+            dueShortcut("Morgen", option: .tomorrow)
+                .accessibilityIdentifier(AccessibilityID.Tasks.dueTomorrow)
+            dueShortcut("Nächster Montag", option: .nextMonday)
+                .accessibilityIdentifier(AccessibilityID.Tasks.dueNextMonday)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Fälligkeit festlegen")
+    }
+
+    private func dueShortcut(_ title: LocalizedStringResource, option: RescheduleOption) -> some View {
+        Button {
+            guard canUseDueShortcuts else { return }
+            let calendar = model.calendar
+            // Keep the picker's time when changing the day, even while the time switch is off.
+            let current = DueDate(date: dueDate, includeTime: true, calendar: calendar)
+            dueDate = rescheduled(current, option: option, now: model.now(), calendar: calendar).startDate(in: calendar)
+            withAnimation { hasDue = true }
+        } label: {
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 44, maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .secondaryFormAction()
+    }
+
     private func requestExit(_ action: ExitAction) {
         switch dismissal {
         case .blocked: return
@@ -409,6 +455,10 @@ struct NewTaskSheet: View {
 
     private func save() async {
         guard canSave else { return }
+        if let problem = validateCreation?(text.title) {
+            saveError = problem
+            return
+        }
         isSaving = true
         saveError = nil
         var draft = TaskDraft(
@@ -489,6 +539,7 @@ struct NewTaskSheet: View {
                     .foregroundStyle(.secondaryText)
             }
         }
+        .accessibilityIdentifier(AccessibilityID.Tasks.newReminders)
     }
 }
 

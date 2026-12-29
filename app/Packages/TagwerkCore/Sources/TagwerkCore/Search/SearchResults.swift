@@ -164,7 +164,7 @@ public struct SearchInput: Sendable {
     public var friends: [FriendSearchItem]
     /// Already in the order of the shopping page.
     public var shopping: [ShoppingSearchItem]
-    /// Hits in the settings, best first; only the first `SearchResults.settingsLimit` are shown.
+    /// Hits in the settings, best first.
     public var settings: [SettingsSearchItem]
     /// Every repository and project of the signed-in GitHub account (unfiltered, in catalog order); empty while GitHub is not connected.
     public var githubTargets: [GitHubTargetSearchItem]
@@ -266,9 +266,6 @@ public struct SearchResults: Sendable {
         self.sectionOrder = sectionOrder
     }
 
-    /// Rows of the section "Einstellungen"; more hits are found in the tab "Einstellungen" itself.
-    public static let settingsLimit = 5
-
     public var isEmpty: Bool { sections.isEmpty }
 
     public static func make(query: SearchQuery, filter: SearchFilter, includeCompleted: Bool, input: SearchInput,
@@ -369,7 +366,7 @@ public struct SearchResults: Sendable {
             // Repositories before projects; within both, hits that start every word of the query come first (as in the pickers).
             let candidates = input.githubTargets.filter { $0.kind == .repository } + input.githubTargets.filter { $0.kind == .project }
             rowsByKind[.githubTargets] = ChoiceFilter.matching(candidates, query: query.text, text: \.searchTexts).map { .githubTarget($0) }
-            rowsByKind[.settings] = input.settings.prefix(settingsLimit).map { .setting($0) }
+            rowsByKind[.settings] = input.settings.map { .setting($0) }
         }
 
         var order = SearchSectionKind.allCases

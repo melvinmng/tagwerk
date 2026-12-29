@@ -7,7 +7,7 @@ import Testing
 
 @MainActor
 struct PersonalIssuePlanTests {
-    @Test func build18StoreKeepsTasksAndSettingsWhenAddingPersonalPlans() throws {
+    @Test func addingPersonalPlansKeepsExistingTasksAndSettings() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "personal-plan-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -18,7 +18,7 @@ struct PersonalIssuePlanTests {
             return try ModelContainer(for: schema, configurations: configuration)
         }
 
-        // Build 18 had the same persisted fields, but no personal issue plans.
+        // Isolate the added table. ModelStoreLocationTests covers both full legacy schemas.
         do {
             let schema = Schema(ModelContainerFactory.baseModelTypes + ModelContainerFactory.financeModelTypes
                                 + [TaskLoadRecord.self, AppliedDayPlanRecord.self, ExperimentRecord.self, ExperimentDayRecord.self])

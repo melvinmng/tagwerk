@@ -38,13 +38,16 @@ final class RecipeTranslator {
     private let responder: any ResponseStreaming
     private let model: @MainActor () async throws -> String
     private let hasConsent: @MainActor () -> Bool
+    private let allowsLocalOnly: @MainActor () -> Bool
     private let timeout: Duration
 
     init(responder: any ResponseStreaming, model: @escaping @MainActor () async throws -> String,
-         hasConsent: @escaping @MainActor () -> Bool, timeout: Duration = .seconds(45)) {
+         hasConsent: @escaping @MainActor () -> Bool, allowsLocalOnly: @escaping @MainActor () -> Bool = { false },
+         timeout: Duration = .seconds(45)) {
         self.responder = responder
         self.model = model
         self.hasConsent = hasConsent
+        self.allowsLocalOnly = allowsLocalOnly
         self.timeout = timeout
     }
 
@@ -52,7 +55,7 @@ final class RecipeTranslator {
     func translate(_ text: String, to language: VoiceLanguage) async throws -> String {
         // A note that is no recipe is refused before the consent check: nothing is sent either way.
         guard RecipeNote.parse(text) != nil else { throw Failure.notARecipe }
-        guard hasConsent() else { throw Failure.consentMissing }
+        guard hasConsent() || allowsLocalOnly() else { throw Failure.consentMissing }
         let plan = RecipeTranslationPlan(markdown: text)
         guard plan.isWithinLimits else { throw Failure.tooLong }
         let message = InputItem.user(Self.inputText(for: plan, language: language))
@@ -65,6 +68,8 @@ final class RecipeTranslator {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as ChatGPTError {
             throw Self.failure(for: error)
         } catch {
@@ -81,7 +86,7 @@ final class RecipeTranslator {
     /// translated. Without consent nothing is sent, not even the model list.
     func revise(_ text: String, to language: VoiceLanguage, current: String, comment: String) async throws -> String {
         guard RecipeNote.parse(text) != nil else { throw Failure.notARecipe }
-        guard hasConsent() else { throw Failure.consentMissing }
+        guard hasConsent() || allowsLocalOnly() else { throw Failure.consentMissing }
         let plan = RecipeTranslationPlan(markdown: text)
         guard plan.isWithinLimits else { throw Failure.tooLong }
         // An edited text that lost its structure cannot be sent as lines; the sheet shows why.
@@ -97,6 +102,8 @@ final class RecipeTranslator {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as ChatGPTError {
             throw Self.failure(for: error)
         } catch {

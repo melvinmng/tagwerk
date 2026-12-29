@@ -1,10 +1,8 @@
 import SwiftUI
 import TagwerkCore
 
-/// "Standard-Erinnerungen" (plan P4, ER7b): when Tagwerk reminds by default. The page is the overview with one row per kind
-/// (calendar events, time blocks, Apple reminders, GitHub issues, local tasks, deadlines) and the short form of its list with a time
-/// of day; a kind opens a page with its two lists, each opening the selection page. Time blocks have only one list and open the
-/// selection page directly. Opening the pages writes nothing; only a change is stored.
+/// Each kind shows its reminder lists. Time blocks have a single list and open it directly.
+/// Opening the overview leaves the saved defaults unchanged.
 struct ReminderDefaultsView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var model: ReminderDefaultsModel?
@@ -24,9 +22,13 @@ struct ReminderDefaultsView: View {
                                 ReminderDefaultsKindPage(model: model, kind: kind)
                             }
                         } label: {
-                            LabeledContent(ReminderDefaultsModel.kindTitle(kind)) {
-                                Text(verbatim: model.rowSummary(for: .init(kind: kind, isAllDay: false)))
-                                    .foregroundStyle(.secondaryText)
+                            if kind == .timeBlock {
+                                LabeledContent(ReminderDefaultsModel.kindTitle(kind)) {
+                                    Text(verbatim: model.rowSummary(for: .init(kind: kind, isAllDay: false)))
+                                        .foregroundStyle(.secondaryText)
+                                }
+                            } else {
+                                overviewRow(for: kind, model: model)
                             }
                         }
                     }
@@ -48,6 +50,29 @@ struct ReminderDefaultsView: View {
                 environment.reminderDefaultsDidChange()
             }
         }
+    }
+
+    private func overviewRow(for kind: ReminderKind, model: ReminderDefaultsModel) -> some View {
+        let title = ReminderDefaultsModel.kindTitle(kind)
+        let slots = ReminderDefaultsModel.slots.filter { $0.kind == kind }
+        let summaries = slots.map { slot in
+            (id: slot.id, label: ReminderDefaultsModel.slotTitle(slot), value: model.rowSummary(for: slot))
+        }
+        return VStack(alignment: .leading, spacing: 5) {
+            Text(verbatim: title)
+            ForEach(summaries, id: \.id) { summary in
+                AdaptiveValueRow {
+                    Text(verbatim: summary.label)
+                } value: {
+                    Text(verbatim: summary.value)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: ([title] + summaries.flatMap { [$0.label, $0.value] }).joined(separator: ", ")))
     }
 }
 

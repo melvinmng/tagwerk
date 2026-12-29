@@ -55,14 +55,31 @@ final class FriendsStore {
         let allContacts = Dictionary(grouping: (try? context.fetch(FetchDescriptor<FriendContactRecord>())) ?? [], by: \.friendID)
         return (people ?? friends()).map { friend in
             let contacts = (allContacts[friend.id] ?? []).compactMap { record -> FriendContact? in
-                guard let day = NoteDayKey.day(record.dayKey), let kind = FriendContactKind(rawValue: record.kindRaw) else { return nil }
-                return FriendContact(day: day, kind: kind)
+                Self.lampContact(record)
             }
-            return FriendLampInput(id: friend.id, sortName: friend.sortName,
-                                   rhythmDays: rhythm.days(circle: friend.circle, custom: friend.customIntervalDays),
-                                   contacts: contacts, snoozedUntil: friend.snoozedUntilKey.flatMap(NoteDayKey.day),
-                                   isPaused: friend.isPaused, birthday: friend.birthday)
+            return Self.lampInput(friend, contacts: contacts, rhythm: rhythm)
         }
+    }
+
+    /// The edit preview needs just this person and the other contacts in their history.
+    func contactEditInput(for friendID: UUID, replacing contactID: UUID, rhythm: FriendRhythm) -> FriendLampInput? {
+        guard let person = friend(friendID) else { return nil }
+        let history = contactRecords(of: friendID)
+        guard history.contains(where: { $0.id == contactID }) else { return nil }
+        let others = history.compactMap { $0.id == contactID ? nil : Self.lampContact($0) }
+        return Self.lampInput(person, contacts: others, rhythm: rhythm)
+    }
+
+    private static func lampContact(_ record: FriendContactRecord) -> FriendContact? {
+        guard let day = NoteDayKey.day(record.dayKey), let kind = FriendContactKind(rawValue: record.kindRaw) else { return nil }
+        return FriendContact(day: day, kind: kind)
+    }
+
+    private static func lampInput(_ friend: FriendRecord, contacts: [FriendContact], rhythm: FriendRhythm) -> FriendLampInput {
+        FriendLampInput(id: friend.id, sortName: friend.sortName,
+                        rhythmDays: rhythm.days(circle: friend.circle, custom: friend.customIntervalDays),
+                        contacts: contacts, snoozedUntil: friend.snoozedUntilKey.flatMap(NoteDayKey.day),
+                        isPaused: friend.isPaused, birthday: friend.birthday)
     }
 
     // MARK: Adding

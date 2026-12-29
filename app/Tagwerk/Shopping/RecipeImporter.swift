@@ -29,8 +29,7 @@ final class RecipeImporter {
         case linkUnreadable
         /// The answer holds no ingredient.
         case nothingFound
-        /// More photos than `RecipePhotos.maximumCount`, or together too large to send.
-        case photosTooLarge
+        case tooManyPhotos, photosTooLarge
 
         var message: String {
             switch self {
@@ -41,7 +40,8 @@ final class RecipeImporter {
             case .failed: String(localized: "Das Rezept ließ sich nicht lesen. Versuch es noch einmal.")
             case .linkUnreadable: String(localized: "Die Seite ließ sich nicht laden. Prüfe den Link oder füge den Rezepttext ein.")
             case .nothingFound: String(localized: "In dem Rezept wurden keine Zutaten gefunden.")
-            case .photosTooLarge: String(localized: "Die Fotos sind zu viele oder zu groß. Nimm höchstens \(RecipePhotos.maximumCount) Fotos.")
+            case .tooManyPhotos: String(localized: "Höchstens \(RecipePhotos.maximumCount) Fotos pro Rezept.")
+            case .photosTooLarge: String(localized: "Die Fotos sind nach dem Verkleinern zusammen größer als 6 MiB. Wähle weniger Fotos aus.")
             }
         }
     }
@@ -101,15 +101,18 @@ final class RecipeImporter {
     private let responder: any ResponseStreaming
     private let model: @MainActor () async throws -> String
     private let hasConsent: @MainActor () -> Bool
+    private let allowsLocalOnly: @MainActor () -> Bool
     private let fetcher: any PageFetching
     private let timeout: Duration
 
     init(responder: any ResponseStreaming, model: @escaping @MainActor () async throws -> String,
-         hasConsent: @escaping @MainActor () -> Bool, fetcher: any PageFetching = URLSessionPageFetcher(),
+         hasConsent: @escaping @MainActor () -> Bool, allowsLocalOnly: @escaping @MainActor () -> Bool = { false },
+         fetcher: any PageFetching = URLSessionPageFetcher(),
          timeout: Duration = .seconds(45)) {
         self.responder = responder
         self.model = model
         self.hasConsent = hasConsent
+        self.allowsLocalOnly = allowsLocalOnly
         self.fetcher = fetcher
         self.timeout = timeout
     }
@@ -143,8 +146,12 @@ final class RecipeImporter {
             }
             input = .text(text)
         }
-        // The consent check comes before anything that could reach the network, the page of a link included.
-        guard hasConsent() else { throw Failure.consentMissing }
+        // Photos and web links always require explicit cloud/network consent; only pasted plain text may use the local-only model.
+        let requiresNetworkConsent: Bool = switch input {
+        case .photos, .link: true
+        case .text, .note: false
+        }
+        guard hasConsent() || (!requiresNetworkConsent && allowsLocalOnly()) else { throw Failure.consentMissing }
         let message: InputItem
         var sourceURL: URL?
         var pageContent: String?
@@ -154,9 +161,7 @@ final class RecipeImporter {
             guard !recipe.isEmpty else { throw Failure.nothingFound }
             message = .user(Self.inputText(recipe: recipe, categories: names, language: language, shoppingLanguage: shoppingLanguage))
         case .photos(let jpegs):
-            guard !jpegs.isEmpty else { throw Failure.nothingFound }
-            guard RecipePhotos.isSendable(byteCounts: jpegs.map(\.count)) else { throw Failure.photosTooLarge }
-            message = Self.photoMessage(jpegs, categories: names, language: language, shoppingLanguage: shoppingLanguage)
+            message = try Self.photoMessage(jpegs, categories: names, language: language, shoppingLanguage: shoppingLanguage)
         case .link(let url):
             let page = try await pageText(of: url)
             message = .user(Self.inputText(recipe: page, categories: names, language: language, shoppingLanguage: shoppingLanguage))
@@ -172,6 +177,8 @@ final class RecipeImporter {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {
@@ -194,7 +201,11 @@ final class RecipeImporter {
     func revise(_ input: Input, current: Result, pinned: [String], focus: String?, comment: String, language: VoiceLanguage,
                 shoppingLanguage: VoiceLanguage? = nil, categoryNames: [String], otherName: String = ShoppingSorter.otherName,
                 openItemKeys: Set<String>) async throws -> Result {
-        guard hasConsent() else { throw Failure.consentMissing }
+        let requiresNetworkConsent: Bool = switch input {
+        case .photos, .link: true
+        case .text, .note: current.sourceURL != nil
+        }
+        guard hasConsent() || (!requiresNetworkConsent && allowsLocalOnly()) else { throw Failure.consentMissing }
         let names = categoryNames + [otherName]
         let tail = Self.followUpText(current: current, pinned: pinned, focus: focus, comment: comment)
         let message: InputItem
@@ -204,11 +215,7 @@ final class RecipeImporter {
             guard !recipe.isEmpty else { throw Failure.nothingFound }
             message = .user(Self.inputText(recipe: recipe, categories: names, language: language, shoppingLanguage: shoppingLanguage) + tail)
         case .photos(let jpegs):
-            guard !jpegs.isEmpty else { throw Failure.nothingFound }
-            guard RecipePhotos.isSendable(byteCounts: jpegs.map(\.count)) else { throw Failure.photosTooLarge }
-            let text = Self.inputText(recipe: nil, categories: names, language: language, shoppingLanguage: shoppingLanguage,
-                                      photoCount: jpegs.count) + tail
-            message = jpegs.count == 1 ? .userImage(text: text, jpeg: jpegs[0]) : .userImages(text: text, jpegs: jpegs)
+            message = try Self.photoMessage(jpegs, categories: names, language: language, shoppingLanguage: shoppingLanguage, tail: tail)
         case .link:
             guard let page = current.sourceText, !page.isEmpty else { throw Failure.linkUnreadable }
             message = .user(Self.inputText(recipe: page, categories: names, language: language, shoppingLanguage: shoppingLanguage) + tail)
@@ -223,6 +230,8 @@ final class RecipeImporter {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {
@@ -512,10 +521,16 @@ final class RecipeImporter {
     }
 
     /// The request message for photos: one message with the text and one image per photo, so ChatGPT reads one recipe.
-    static func photoMessage(_ jpegs: [Data], categories: [String], language: VoiceLanguage,
-                             shoppingLanguage: VoiceLanguage? = nil) -> InputItem {
+    private static func photoMessage(_ jpegs: [Data], categories: [String], language: VoiceLanguage,
+                                     shoppingLanguage: VoiceLanguage?, tail: String = "") throws -> InputItem {
+        switch RecipePhotos.validate(byteCounts: jpegs.map(\.count)) {
+        case .valid: break
+        case .empty: throw Failure.nothingFound
+        case .tooMany: throw Failure.tooManyPhotos
+        case .tooLarge: throw Failure.photosTooLarge
+        }
         let text = inputText(recipe: nil, categories: categories, language: language, shoppingLanguage: shoppingLanguage,
-                             photoCount: jpegs.count)
+                             photoCount: jpegs.count) + tail
         return jpegs.count == 1 ? .userImage(text: text, jpeg: jpegs[0]) : .userImages(text: text, jpegs: jpegs)
     }
 

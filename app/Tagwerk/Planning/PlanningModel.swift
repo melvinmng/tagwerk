@@ -130,7 +130,7 @@ final class PlanningModel {
     /// Bumped by "Heute" and by a return after `NowMarker.realignAfter`; the day views align to "now" when it changes.
     private(set) var nowAlignmentToken = 0
     /// Bumped whenever the model finishes a reload or rejects a write, clearing pending grid commits.
-    private(set) var pendingClearToken = 0
+    var pendingClearToken = 0
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
     @ObservationIgnored private var reloadPending = false
     @ObservationIgnored private var remindersInvalidated = false
@@ -179,13 +179,13 @@ final class PlanningModel {
     private(set) var upcomingDeadlines: [ImportantDeadline] = []
     /// Tasks with a repetition: reminders with a rule and local tasks (for "Aufwand ändern …" and ↻).
     private(set) var recurringTaskIDs: Set<TaskID> = []
-    private var resolvedLinks: [String: ResolvedLink] = [:]
-    private(set) var pendingBlockDecision: PendingBlockDecision?
-    private(set) var lastError: String?
+    var resolvedLinks: [String: ResolvedLink] = [:]
+    var pendingBlockDecision: PendingBlockDecision?
+    var lastError: String?
 
     let taskList: TaskListModel
-    private let calendarStore: CalendarStore
-    private let reminderStore: ReminderStore
+    let calendarStore: CalendarStore
+    let reminderStore: ReminderStore
     let planStore: PlanStore
     let efforts: RecurringEffortStore
     let blocks: BlockPlanner
@@ -203,28 +203,68 @@ final class PlanningModel {
     }
 
     /// Progress of every open task with an effort that already has blocks.
-    private(set) var sessionProgress: [TaskID: SessionProgress] = [:]
+    var sessionProgress: [TaskID: SessionProgress] = [:]
     /// Tasks whose blocks hold less time than their effort ("Noch einzuplanen", mockup RZ1).
-    private(set) var toSchedule: [TaskItem] = []
+    var toSchedule: [TaskItem] = []
     /// Minutes already in blocks per task (session window), for the AI's remaining effort.
-    private(set) var blockedMinutesByTask: [TaskID: Int] = [:]
+    var blockedMinutesByTask: [TaskID: Int] = [:]
     /// A different occurrence can have a different effort and session window on each page.
-    private var recurringBlocks: [TaskID: [DateInterval]] = [:]
-    private var loadedEfforts: RecurringEffortStore.Snapshot?
+    var recurringBlocks: [TaskID: [DateInterval]] = [:]
+    var loadedEfforts: RecurringEffortStore.Snapshot?
     /// Repetition rules of repeating tasks, for their session window.
-    private var recurrenceRules: [TaskID: RecurrenceRule] = [:]
+    var recurrenceRules: [TaskID: RecurrenceRule] = [:]
     /// Full recurrences of open repeating tasks, to compare a changed rule with the current one.
-    private var recurrences: [TaskID: Recurrence] = [:]
+    var recurrences: [TaskID: Recurrence] = [:]
     /// The block created by the last "Duplizieren", for "Widerrufen".
-    private(set) var lastDuplicate: CalendarEvent?
+    var lastDuplicate: CalendarEvent?
     /// Open AI suggestion batches that touch the shown range.
     private(set) var suggestionBatches: [SuggestionBatch] = []
     /// Duration counted for tasks without effort.
     var defaultTaskMinutes: Int { settings.defaultTaskMinutes }
     /// Placeholder events of the shown days that may belong to a real event (design §13.15 M1).
-    private(set) var mergeSuggestions: [MergeSuggestion] = []
+    var mergeSuggestions: [MergeSuggestion] = []
     /// Kept event ID → the accepted merges whose copies it hides.
-    private var appliedMerges: [String: [MergeSuggestion]] = [:]
+    var appliedMerges: [String: [MergeSuggestion]] = [:]
+
+    /// The last move between days, for "Widerrufen".
+    struct DayMove: Equatable, Sendable {
+        let taskID: TaskID
+        let previousDay: PlanDay?
+        /// Moved blocks with their former start.
+        let blocks: [(id: String, start: Date)]
+        /// Blocks this move created ("In den nächsten freien Block"); taking the move back deletes them.
+        var createdBlockIDs: [String] = []
+        var movedBlocks: Int { blocks.count }
+
+        static func == (lhs: DayMove, rhs: DayMove) -> Bool {
+            lhs.taskID == rhs.taskID && lhs.previousDay == rhs.previousDay && lhs.blocks.map(\.id) == rhs.blocks.map(\.id)
+                && lhs.createdBlockIDs == rhs.createdBlockIDs
+        }
+    }
+
+    var lastMove: DayMove?
+
+    /// The evening entry "☾ Morgen planen" on today's capacity card.
+    struct EveningEntry: Equatable {
+        let day: PlanDay
+        let freeMinutes: Int
+        let leftCount: Int
+    }
+
+    /// Today has no working time left: a day off, or the clock has reached the end of today's work.
+    var isTodayOver = false
+    /// Once today is over: open tasks planned for today or due today (without a later day) and without a
+    /// future time block ("Von heute übrig"). Recurring reminders are left out; their next occurrence follows.
+    var leftFromToday: [TaskItem] = []
+    /// The same selection before today is over: what the sheet "Unerledigtes verschieben" works on, when the capacity card
+    /// offers it in the late afternoon or on an overbooked day (RO10a). Equal to `leftFromToday` once today is over.
+    var openFromToday: [TaskItem] = []
+    /// The next working day within five days after today (decision 5).
+    var nextPlanDay: PlanDay?
+    /// Today's evening line, only while today is shown and over and a working day follows.
+    var eveningEntry: EveningEntry?
+    /// The last "Alle auf morgen", for one "Widerrufen".
+    var lastMoveGroup: [DayMove]?
 
     // MARK: Deadline marks state (plan deadline-marking)
 
@@ -244,7 +284,7 @@ final class PlanningModel {
     /// Upcoming events whose title looks like an exam or a submission (keyword card DL3).
     private(set) var deadlineSuggestions: [CalendarEvent] = []
     /// Event ID → the deadline it prepares for, for the shown range.
-    private var preparationTargets: [String: PreparationTarget] = [:]
+    var preparationTargets: [String: PreparationTarget] = [:]
     /// Time blocks of the shown range that were cut when their task was completed, by event ID (FO15b).
     private(set) var trimmedBlocks: [String: TrimmedBlock] = [:]
     /// Finds the cut blocks among events; set by the app environment (the effort tracker knows the samples).
@@ -340,7 +380,7 @@ final class PlanningModel {
 
     /// Open reminders of all lists, read past the list selection to recognize recurring ones; the shopping
     /// list is left out, because its entries are not tasks.
-    private func planningReminders() async -> [ReminderRecord] {
+    func planningReminders() async -> [ReminderRecord] {
         guard reminderStore.accessState == .fullAccess else { return [] }
         let records = await reminderStore.openReminders(in: nil)
         guard reminderStore.accessState == .fullAccess else { return [] }
@@ -671,7 +711,7 @@ final class PlanningModel {
 
     /// The events the plans are made of: the events of the read calendars in `interval` and, as if they were stored,
     /// `hypothetical` events that lie in `interval` and in a calendar that is read. Reads only.
-    private func readEvents(in interval: DateInterval, hypothetical: [CalendarEvent], window: CalendarEventWindow? = nil) -> [CalendarEvent] {
+    func readEvents(in interval: DateInterval, hypothetical: [CalendarEvent], window: CalendarEventWindow? = nil) -> [CalendarEvent] {
         let readable = readableCalendarIDs()
         var raw = events(in: interval, calendarIDs: readable, window: window)
         raw += hypothetical.filter { event in
@@ -919,7 +959,7 @@ final class PlanningModel {
     }
 
     /// Plans `id` for `day` (Tagwerk only). Future time blocks require a decision first.
-    private func canAssign(_ id: TaskID, to day: PlanDay) -> Bool {
+    func canAssign(_ id: TaskID, to day: PlanDay) -> Bool {
         if id.source == .github, let first = taskList.items.first(where: { $0.id == id })?.earliestStartDay, day < first {
             lastError = String(localized: "Dieser Tag liegt vor dem persönlichen Startdatum.")
             return false
@@ -1177,7 +1217,7 @@ final class PlanningModel {
 
     /// Puts the planned day back that `pruneAssignments` dropped with the completed task. Returns whether a day was restored.
     @discardableResult
-    private func restoreDroppedAssignment(of id: TaskID) -> Bool {
+    func restoreDroppedAssignment(of id: TaskID) -> Bool {
         guard let index = droppedAssignments.lastIndex(where: { $0.id == id }) else { return false }
         let dropped = droppedAssignments.remove(at: index)
         // A day chosen since the completion is newer than the one that was dropped.
@@ -1187,7 +1227,7 @@ final class PlanningModel {
     }
 
     /// Puts the rating back that `pruneAssignments` dropped with the completed task, unless the task got a rating in the meantime.
-    private func restoreDroppedLoad(of id: TaskID) {
+    func restoreDroppedLoad(of id: TaskID) {
         guard let dropped = droppedLoads.removeValue(forKey: id),
               now().timeIntervalSince(dropped.at) <= Self.droppedAssignmentLifetime else { return }
         taskLoads.restore(dropped.value, for: id)
@@ -1325,7 +1365,7 @@ final class PlanningModel {
     /// EventKit can refresh the modification date after a drop. Only adopt that version if
     /// the entire appointment still matches. Merged calendar IDs belong to the day view.
     /// A single occurrence cannot tell us whether the rest of a series has changed.
-    private func moveSource(_ displayed: CalendarEvent) -> CalendarEvent {
+    func moveSource(_ displayed: CalendarEvent) -> CalendarEvent {
         guard !displayed.isRecurring, let current = calendarStore.event(id: displayed.id),
               current.version != displayed.version else { return displayed }
         var comparison = displayed
@@ -1395,1085 +1435,6 @@ final class PlanningModel {
             pendingClearToken &+= 1
         }
         await reload()
-    }
-
-    // MARK: Free marks and merge suggestions (design §13.15 F1, M1)
-
-    /// Marks events as "Frei" (`free`) or "Belegt" in Tagwerk only; `series` applies to all later occurrences.
-    func setFree(_ events: [CalendarEvent], free: Bool, series: Bool) async {
-        for event in events { marks.mark(event, isFree: free, series: series && event.isRecurring) }
-        await reload()
-    }
-
-    /// Time the selection gives back to the capacity of its day (shown before "Auf Frei setzen"). Overlaps, events
-    /// outside the working hours and events inside the lunch break free nothing; the trips of freed events go too, so
-    /// the text matches the card afterwards.
-    func freedMinutes(of events: [CalendarEvent], in plan: DayPlan) -> Int {
-        let selected = busyIntervals(events: events, on: plan.day, calendar: calendar, excluding: Set(plan.links.keys))
-        // A free event has no trip: the trips of the day are worked out again without the selected events.
-        let chosen = Set(events.map(\.id))
-        let remaining = (plan.events + plan.blocks).map { event -> CalendarEvent in
-            var copy = event
-            if chosen.contains(event.id) { copy.isBusy = false }
-            return copy
-        }.sorted { $0.start < $1.start }
-        let travel = travelSegments(for: plan.day, events: remaining).map(\.range)
-        return TagwerkCore.freedMinutes(plan.capacityInput, removing: selected, travelIntervals: travel)
-    }
-
-    /// Stored merge rules ("künftig immer"): title, calendar name and whether they merge or keep apart.
-    func mergeRules() -> [(key: String, title: String, calendar: String, merges: Bool)] {
-        marks.mergeDecisions().compactMap { decision in
-            guard let title = decision.ruleTitle, let calendarID = decision.ruleCalendarID else { return nil }
-            return (decision.key, title, calendarTitle(calendarID) ?? "Kalender", decision.isMerged)
-        }
-        .sorted { $0.title < $1.title }
-    }
-
-    func deleteMergeRule(key: String, undo: UndoCenter? = nil, onRestore: @escaping @MainActor () -> Void = {}) async {
-        guard let decision = marks.mergeDecisions().first(where: { $0.key == key }) else { return }
-        let copy = EventMergeDecision(key: key, placeholderEventID: decision.placeholderEventID, ruleTitle: decision.ruleTitle,
-                                      ruleCalendarID: decision.ruleCalendarID, isMerged: decision.isMerged)
-        marks.deleteMergeDecision(key: key)
-        undo?.showDeletion(copy.ruleTitle ?? key) { [self] in
-            marks.restoreDecision(copy)
-            onRestore()
-            Task { await self.reload() }
-        }
-        await reload()
-    }
-
-    /// Forgets every "Zusammenfassen / Getrennt lassen" decision, including "künftig immer" rules.
-    func resetMergeDecisions() async {
-        marks.clearMergeDecisions()
-        await reload()
-    }
-
-    /// Per calendar over the next 7 days: whether Tagwerk reads it, how many events it has, how many the
-    /// day views show and why the others are hidden (settings › "Kalender-Diagnose").
-    func calendarDiagnostics() -> [CalendarDiagnostic] {
-        let start = today.startDate(in: calendar)
-        let interval = DateInterval(start: start, end: today.adding(days: 7, calendar: calendar).startDate(in: calendar))
-        let all = calendarStore.events(in: interval, calendarIDs: nil)
-        let readable = readableCalendarIDs()
-        let read = all.filter { readable?.contains($0.calendarID) ?? true }
-        let deadlineMarked = deadlineMarks.markedIDs(in: read)
-        let (marked, _) = markedEvents(read, keeping: deadlineMarked)
-        let markedIDs = Set(marked.map(\.id))
-        let deadlineCalendars = Set(settings.deadlineCalendarIDs ?? [])
-        let isAllDayDeadline = { (event: CalendarEvent) in
-            event.isAllDay && (deadlineCalendars.contains(event.calendarID) || deadlineMarked.contains(event.id))
-        }
-        var shownIDs = Set<String>()
-        var day = today
-        while day < today.adding(days: 7, calendar: calendar) {
-            let dayStart = day.startDate(in: calendar), dayEnd = day.adding(days: 1, calendar: calendar).startDate(in: calendar)
-            let dayEvents = marked.filter { $0.end > dayStart && $0.start < dayEnd }
-            let merged = dayEvents
-            shownIDs.formUnion(merged.filter { !isAllDayDeadline($0) }.map(\.id))
-            day = day.adding(days: 1, calendar: calendar)
-        }
-        return calendarStore.eventCalendars().map { info in
-            let own = all.filter { $0.calendarID == info.id }
-            let isRead = readable?.contains(info.id) ?? true
-            let hiddenByPlaceholder = isRead ? own.filter { !markedIDs.contains($0.id) }.count : 0
-            let shown = isRead ? own.filter { shownIDs.contains($0.id) }.count : 0
-            let asDeadline = isRead ? own.filter(isAllDayDeadline).count : 0
-            return CalendarDiagnostic(calendarID: info.id, title: info.title, kind: info.kind, isRead: isRead,
-                                      isDeadlineCalendar: deadlineCalendars.contains(info.id), events: own.count, shown: shown,
-                                      hiddenByMerge: isRead ? max(0, own.count - shown - asDeadline - hiddenByPlaceholder) : 0,
-                                      hiddenByPlaceholderDecision: hiddenByPlaceholder, shownAsDeadline: asDeadline)
-        }
-        .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-    }
-
-    #if DEBUG
-    /// Local and server identifiers of a few events of one calendar (Kalender-Diagnose, debug builds only).
-    struct IdentifierSample: Equatable {
-        struct Entry: Equatable, Identifiable {
-            let id: String
-            let externalID: String?
-            let start: Date
-        }
-
-        let calendarID: String
-        let calendarTitle: String
-        let events: [Entry]
-    }
-
-    /// Up to five events per calendar over the next 14 days, for checking whether a subscription keeps its identifiers
-    /// after a refresh (plan deadline-marking, Task 1). Titles stay out on purpose.
-    func eventIdentifierSamples(limit: Int = 5) -> [IdentifierSample] {
-        let interval = DateInterval(start: today.startDate(in: calendar),
-                                    end: today.adding(days: 14, calendar: calendar).startDate(in: calendar))
-        let events = calendarStore.events(in: interval, calendarIDs: nil)
-        return calendarStore.eventCalendars().compactMap { info in
-            let own = events.filter { $0.calendarID == info.id }.sorted { $0.start < $1.start }.prefix(limit)
-            guard !own.isEmpty else { return nil }
-            return IdentifierSample(calendarID: info.id, calendarTitle: info.title,
-                                    events: own.map { IdentifierSample.Entry(id: $0.id, externalID: $0.externalID, start: $0.start) })
-        }
-    }
-    #endif
-
-    func decideMerge(_ suggestion: MergeSuggestion, merge: Bool, always: Bool) async {
-        marks.decide(suggestion, merge: merge, always: always)
-        await reload()
-    }
-
-    /// Applies Tagwerk's free marks and accepted merges; returns the undecided merge suggestions. Events in
-    /// `keeping` (marked as deadlines) never take part in merging, so a deadline is never hidden.
-    /// `recordsMerges: false` leaves the memory of the applied merges alone (events that exist in memory only).
-    private func markedEvents(_ raw: [CalendarEvent], keeping: Set<String> = [],
-                              recordsMerges: Bool = true) -> ([CalendarEvent], [MergeSuggestion]) {
-        let freeMarks = marks.allMarks()
-        var events = raw.map { event in
-            var event = event
-            if let free = marks.isFree(event, marks: freeMarks) { event.isBusy = !free }
-            return event
-        }
-        // Switching merging off ("Termine zusammenfassen") shows every event and asks nothing.
-        guard settings.mergeDuplicateEvents else {
-            if recordsMerges { appliedMerges = [:] }
-            return (events, [])
-        }
-        let decisions = marks.mergeDecisions()
-        var hidden = [String: MergeSuggestion]()
-        var open: [MergeSuggestion] = []
-        let deadlineCalendars = Set(settings.deadlineCalendarIDs ?? [])
-        for suggestion in TagwerkCore.mergeSuggestions(events, excluding: deadlineCalendars, excludingEventIDs: keeping) {
-            switch marks.decision(for: suggestion, in: decisions) {
-            case true?: hidden[suggestion.placeholderID] = suggestion
-            case false?: break
-            case nil: open.append(suggestion)
-            }
-        }
-        // The kept event names the calendars of its hidden copies ("2 Kalender").
-        var merges: [String: [MergeSuggestion]] = [:]
-        for suggestion in hidden.values { merges[suggestion.keptID, default: []].append(suggestion) }
-        if recordsMerges { appliedMerges.merge(merges) { _, new in new } }
-        events = events.filter { hidden[$0.id] == nil }.map { event in
-            var event = event
-            event.mergedCalendarIDs = (merges[event.id] ?? []).map(\.placeholderCalendarID)
-            return event
-        }
-        return (events, open)
-    }
-
-    // MARK: Deadline marks and preparation (plan deadline-marking, DL2 + DV1 + DL3)
-
-    /// From a deadline calendar or marked in Tagwerk.
-    func isDeadlineEvent(_ event: CalendarEvent) -> Bool {
-        deadlineEventIDs.contains(event.id) || isInDeadlineCalendar(event) || deadlineMarks.isMarked(event)
-    }
-
-    /// The deadline events (deadline calendars and marked) among `events`.
-    func deadlineEventIDs(among events: [CalendarEvent]) -> Set<String> {
-        deadlineIDs(in: events, marked: deadlineMarks.markedIDs(in: events))
-    }
-
-    func isInDeadlineCalendar(_ event: CalendarEvent) -> Bool {
-        (settings.deadlineCalendarIDs ?? []).contains(event.calendarID)
-    }
-
-    func isMarkedDeadline(_ event: CalendarEvent) -> Bool { deadlineMarks.isMarked(event) }
-
-    /// Marks an event as a deadline in Tagwerk only; `series` marks every occurrence of a recurring event.
-    func markDeadline(_ event: CalendarEvent, series: Bool) async {
-        deadlineMarks.mark(event, series: series && event.isRecurring)
-        await deadlinesChanged()
-    }
-
-    /// Removes the mark of the event (or its series) and dissolves the preparation links to it.
-    func unmarkDeadline(_ event: CalendarEvent, undo: UndoCenter? = nil,
-                        onRestore: @escaping @MainActor () async -> Void = {}) async {
-        let removed = deadlineMarks.unmark(event)
-        offerMarkUndo(removed, undo: undo, onRestore: onRestore)
-        await deadlinesChanged()
-    }
-
-    /// "Entfernen" on a mark whose event is gone.
-    func removeOrphanedMark(_ orphan: OrphanedMark, undo: UndoCenter? = nil) async {
-        let removed = deadlineMarks.unmark(key: orphan.eventKey)
-        offerMarkUndo(removed, undo: undo)
-        await deadlinesChanged()
-    }
-
-    private func offerMarkUndo(_ removed: DeadlineMarkStore.RemovedMark?, undo: UndoCenter?,
-                               onRestore: @escaping @MainActor () async -> Void = {}) {
-        guard let removed, let undo else { return }
-        var notice = UndoCenter.Notice(title: removed.mark.title) { [self] in
-            deadlineMarks.restore(removed)
-            Task {
-                await self.deadlinesChanged()
-                await onRestore()
-            }
-        }
-        notice.caption = "Deadline-Markierung entfernt"
-        notice.actionHint = "Markierung und Zuordnungen wiederherstellen"
-        notice.symbol = "flag.slash"
-        undo.show(notice)
-    }
-
-    /// "übernehmen": the mark moves to the suggested event.
-    func adoptCandidate(_ orphan: OrphanedMark) async {
-        guard let candidate = orphan.candidate else { return }
-        deadlineMarks.adopt(orphan, candidate: candidate)
-        await deadlinesChanged()
-    }
-
-    /// Events within 14 days around a vanished mark's date, to carry the mark from now on ("Termin zuordnen …").
-    func reassignCandidates(for orphan: OrphanedMark) -> [CalendarEvent] {
-        let margin = TimeInterval(eventReferenceTitleWindowDays * 86_400)
-        let interval = DateInterval(start: max(now(), orphan.start.addingTimeInterval(-margin)),
-                                    end: max(now(), orphan.start.addingTimeInterval(margin)))
-        let calendars = readableCalendarIDs().map { $0.union([orphan.calendarID]) }
-        return calendarStore.events(in: interval, calendarIDs: calendars).sorted { $0.start < $1.start }
-    }
-
-    /// Moves a vanished mark to an event the user picked.
-    func reassignMark(_ orphan: OrphanedMark, to event: CalendarEvent) async {
-        deadlineMarks.adopt(orphan, candidate: event)
-        await deadlinesChanged()
-    }
-
-    /// Shows the day of `event` in "Tag" (a tap on a preparation row).
-    func showDay(of event: CalendarEvent) {
-        scope = .day
-        jump(to: PlanDay(date: event.start, calendar: calendar))
-    }
-
-    /// The event is a deadline through a mark on its whole series.
-    func isSeriesMark(_ event: CalendarEvent) -> Bool {
-        deadlineMarks.mark(for: event)?.isSeries ?? false
-    }
-
-    /// Removing the mark asks first when it dissolves preparation links or covers a whole series (never silently).
-    func needsUnmarkConfirmation(_ event: CalendarEvent) -> Bool {
-        isSeriesMark(event) || preparationLinkCount(forDeadlineEvent: event) > 0
-    }
-
-    /// Preparation links that removing the mark of `event` would dissolve (asked before removing).
-    func preparationLinkCount(forDeadlineEvent event: CalendarEvent) -> Int {
-        deadlineMarks.linkCount(forMarkOf: event)
-    }
-
-    private func deadlinesChanged() async {
-        await reload()
-        onDeadlinesChanged?()
-    }
-
-    /// The deadline an event is, for the event sheet ("⚑ Klausur Statistik · in 9 Tagen"); `nil` for other events.
-    func importantDeadline(for event: CalendarEvent) -> ImportantDeadline? {
-        let day = PlanDay(date: event.start, calendar: calendar)
-        return importantDeadlines(tasks: [], events: [event], deadlineCalendarIDs: Set(settings.deadlineCalendarIDs ?? []),
-                                  markedEventIDs: deadlineMarks.markedIDs(in: [event]), in: day...day, calendar: calendar).first
-    }
-
-    /// Events between now and the deadline that can be linked as preparation (the deadline event itself excluded).
-    func preparationCandidates(for deadline: ImportantDeadline) -> [CalendarEvent] {
-        let current = now(), end = deadlineMoment(deadline)
-        guard end > current else { return [] }
-        // Read-only (called from view bodies): no merge pass, which would write `appliedMerges`.
-        let events = calendarStore.events(in: DateInterval(start: current, end: end), calendarIDs: readableCalendarIDs())
-        var seen = Set<String>()
-        return events.filter { $0.id != deadline.eventID && $0.end > current && $0.start < end && seen.insert($0.id).inserted }
-            .sorted { $0.start < $1.start }
-    }
-
-    /// Linked preparation events of a deadline, earlier ones included, ordered by start.
-    func preparationEvents(for deadline: ImportantDeadline) -> [CalendarEvent] {
-        let links = deadlineMarks.links(forDeadline: deadline.preparationKey)
-        guard let first = links.map(\.start).min() else { return [] }
-        let start = min(first, now()), end = deadlineMoment(deadline)
-        guard end > start else { return [] }
-        let events = calendarStore.events(in: DateInterval(start: start, end: end), calendarIDs: preparationCalendarIDs())
-        return deadlineMarks.linkedEvents(forDeadline: deadline.preparationKey, among: events)
-    }
-
-    /// Links `event` (or, with `series`, its occurrences until the deadline) as preparation; Tagwerk only.
-    func linkPreparation(_ event: CalendarEvent, to deadline: ImportantDeadline, series: Bool) async {
-        deadlineMarks.link(event, toDeadline: deadline.preparationKey, title: deadline.title, until: deadlineMoment(deadline),
-                           series: series && event.isRecurring)
-        await reload()
-    }
-
-    /// Dissolves the link that makes `event` part of the preparation for `deadline`.
-    func unlinkPreparation(_ event: CalendarEvent, from deadline: ImportantDeadline, undo: UndoCenter? = nil,
-                           onRestore: @escaping @MainActor () -> Void = {}) async {
-        guard let link = deadlineMarks.link(for: event, deadlineKey: deadline.preparationKey) else { return }
-        let copy = DeadlineEventLink(deadlineKey: link.deadlineKey, eventKey: link.eventKey, isSeries: link.isSeries,
-                                     externalID: link.externalID, calendarID: link.calendarID, title: link.title, start: link.start,
-                                     deadlineTitle: link.deadlineTitle, until: link.until, createdAt: link.createdAt)
-        deadlineMarks.unlink(key: link.key)
-        guard let undo else { await reload(); return }
-        var notice = UndoCenter.Notice(title: event.title) { [self] in
-            deadlineMarks.restoreLink(copy)
-            Task {
-                await self.reload()
-                onRestore()
-            }
-        }
-        notice.caption = "Zuordnung gelöst"
-        notice.actionHint = "Zuordnung wiederherstellen"
-        notice.symbol = "link.badge.minus"
-        undo.show(notice)
-        await reload()
-    }
-
-    /// Whether a series link (not only this occurrence) makes `event` preparation for `deadline`.
-    func isSeriesPreparation(_ event: CalendarEvent, for deadline: ImportantDeadline) -> Bool {
-        deadlineMarks.link(for: event, deadlineKey: deadline.preparationKey)?.isSeries ?? false
-    }
-
-    /// The deadline a shown event prepares for (the mark "→ Klausur Statistik · in 8 Tagen").
-    func preparationTarget(forEventID id: String) -> PreparationTarget? { preparationTargets[id] }
-
-    /// The deadline behind a preparation target, if it still lies within the next 120 days.
-    func deadline(for target: PreparationTarget) -> ImportantDeadline? {
-        let from = PlanDay(date: min(now(), target.until), calendar: calendar)
-        return deadlines(in: from...from.adding(days: 120, calendar: calendar)).first { $0.preparationKey == target.deadlineKey }
-    }
-
-    /// Deadlines after `event` (within 120 days) it can be linked to as preparation ("Zu Deadline zuordnen …").
-    func linkableDeadlines(for event: CalendarEvent) -> [ImportantDeadline] {
-        let from = PlanDay(date: max(event.start, now()), calendar: calendar)
-        return deadlines(in: from...from.adding(days: 120, calendar: calendar))
-            .filter { $0.eventID != event.id && deadlineMoment($0) > event.start }
-    }
-
-    /// All important deadlines in `range`, including events from deadline calendars and marked events.
-    private func deadlines(in range: ClosedRange<PlanDay>) -> [ImportantDeadline] {
-        let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
-                                    end: range.upperBound.adding(days: 1, calendar: calendar).startDate(in: calendar))
-        let deadlineCalendars = Set(settings.deadlineCalendarIDs ?? [])
-        let calendars = deadlineCalendars.union(deadlineMarks.marks().map(\.calendarID))
-        let events = calendars.isEmpty ? [] : calendarStore.events(in: interval, calendarIDs: calendars)
-        return importantDeadlines(tasks: taskList.items.filter { !$0.isCompleted }, events: events,
-                                  deadlineCalendarIDs: deadlineCalendars, markedEventIDs: deadlineMarks.markedIDs(in: events),
-                                  in: range, calendar: calendar)
-    }
-
-    /// "Nein" on the keyword card: this event is not suggested again.
-    func dismissDeadlineSuggestion(_ event: CalendarEvent) async {
-        deadlineMarks.dismissSuggestion(event)
-        await reload()
-    }
-
-    // MARK: Time blocks (design §13.4)
-
-    /// The day timeline as an hour grid instead of rows (switch in the day view, stored in the settings).
-    var showsHourGrid: Bool {
-        get { !settings.prefersTimelineList }
-        set { settings.prefersTimelineList = !newValue }
-    }
-
-    /// Shared by the preview and the write so snapping and day boundaries agree.
-    func movedBlockInterval(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) -> DateInterval {
-        let dayStart = day.startDate(in: calendar)
-        let length = Int(block.end.timeIntervalSince(block.start) / 60)
-        let range = clampedBlock(startMinutes: snapped(minutes: toStartMinutes), duration: length, dayLength: dayLength(day))
-        let start = dayStart.addingTimeInterval(TimeInterval(range.lowerBound * 60))
-        return DateInterval(start: start, duration: TimeInterval(range.count * 60))
-    }
-
-    func moveBlock(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) async {
-        let target = movedBlockInterval(block, toStartMinutes: toStartMinutes, on: day)
-        do {
-            _ = try calendarStore.moveBlock(id: block.id, to: target.start, end: target.end,
-                                            expectedVersion: block.version)
-            if PlanDay(date: block.start, calendar: calendar) != day, let taskID = resolvedLinks[block.id]?.taskID
-                ?? block.url.flatMap(TaskLinkURL.parse) {
-                planStore.assign(taskID, to: day)
-            }
-        } catch {
-            lastError = TaskListModel.message(for: error)
-            pendingClearToken &+= 1
-        }
-        await reload()
-    }
-
-    /// Changes the length of a block (snapped to 15 min, at least 15 min), keeping its start.
-    func resizeBlock(_ block: CalendarEvent, minutes: Int) async {
-        let day = PlanDay(date: block.start, calendar: calendar)
-        let startMinutes = Int(block.start.timeIntervalSince(day.startDate(in: calendar)) / 60)
-        let range = clampedBlock(startMinutes: startMinutes, duration: snapped(minutes: minutes), dayLength: dayLength(day))
-        do {
-            _ = try calendarStore.moveBlock(id: block.id, to: block.start,
-                                            end: block.start.addingTimeInterval(TimeInterval(range.count * 60)),
-                                            expectedVersion: block.version)
-        } catch {
-            lastError = TaskListModel.message(for: error)
-            pendingClearToken &+= 1
-        }
-        await reload()
-    }
-
-    /// Moves the start of a block (snapped to 15 min) and keeps its end; at least 15 minutes remain.
-    func resizeBlockStart(_ block: CalendarEvent, toStartMinutes: Int) async {
-        let day = PlanDay(date: block.start, calendar: calendar)
-        let dayStart = day.startDate(in: calendar)
-        let endMinutes = Int(block.end.timeIntervalSince(dayStart) / 60)
-        let startMinutes = min(max(0, snapped(minutes: toStartMinutes)), endMinutes - 15)
-        do {
-            _ = try calendarStore.moveBlock(id: block.id, to: dayStart.addingTimeInterval(TimeInterval(startMinutes * 60)),
-                                            end: block.end, expectedVersion: block.version)
-        } catch {
-            lastError = TaskListModel.message(for: error)
-            pendingClearToken &+= 1
-        }
-        await reload()
-    }
-
-    /// Views use the last reload. Actions also see writes made since that reload.
-    enum BlockSource { case loaded, current }
-
-    /// Duration of a new block for `task` on `day` (default: the shown day), see `blockMinutes`: remaining
-    /// effort (the day's recurring effort for recurring reminders, else the estimate), capped by six hours and
-    /// the day's largest free slot; default duration without effort.
-    func suggestedBlockMinutes(for task: TaskItem, on day: PlanDay? = nil, using source: BlockSource = .current) -> Int {
-        let target = day ?? anchor
-        let estimate = source == .loaded ? loadedEffort(of: task, on: target) : effortMinutes(of: task, on: target)
-        guard let estimate else { return settings.defaultTaskMinutes }
-        let slot = days.first { $0.day == target }?.planInput.map { input in
-            largestFreeSlot(input, fromMinutes: target == today ? minutes(now(), from: target.startDate(in: calendar)) : nil)
-        } ?? 6 * 60
-        let blocked: Int
-        switch source {
-        case .current:
-            blocked = blockedMinutes(of: task.id, on: target)
-        case .loaded:
-            if recurrenceRules[task.id] != nil {
-                let window = blockLookupWindow(of: task.id, on: target)
-                blocked = (recurringBlocks[task.id] ?? []).reduce(0) { total, block in
-                    window.contains(block.start) ? total + Int(block.duration / 60) : total
-                }
-            } else {
-                blocked = blockedMinutesByTask[task.id] ?? 0
-            }
-        }
-        return blockMinutes(estimate: estimate, alreadyBlocked: blocked,
-                            defaultMinutes: settings.defaultTaskMinutes, largestFreeSlot: slot)
-    }
-
-    private func loadedEffort(of task: TaskItem, on day: PlanDay) -> Int? {
-        guard task.recurrence != nil || recurringTaskIDs.contains(task.id) else { return task.estimateMinutes }
-        guard let minutes = loadedEfforts?.minutes(for: task.id, on: day), minutes > 0 else { return nil }
-        return minutes
-    }
-
-    /// Match the horizon of a live futureBlocks lookup, including long recurrence intervals.
-    private func blockLookupWindow(of id: TaskID, on day: PlanDay) -> Range<Date> {
-        let window = sessionWindow(of: id, on: day)
-        return window.lowerBound..<min(window.upperBound, window.lowerBound.addingTimeInterval(BlockPlanner.lookahead))
-    }
-
-    /// Most pages fit in the shared session read. For distant pages, fetch only uncovered
-    /// windows at reload time, sharing each read across all series on the page.
-    private func recurringSessionBlocks(from all: [TaskID: [CalendarEvent]], start: Date) -> [TaskID: [DateInterval]] {
-        guard !recurrenceRules.isEmpty else { return [:] }
-        let covered = start..<start.addingTimeInterval(BlockPlanner.lookahead)
-        let page = range
-        var result = all.filter { recurrenceRules[$0.key] != nil }
-            .mapValues { $0.filter { covered.contains($0.start) } }
-        var missing: [Range<Date>] = []
-        for id in recurrenceRules.keys {
-            let first = blockLookupWindow(of: id, on: page.lowerBound).lowerBound
-            let end = blockLookupWindow(of: id, on: page.upperBound).upperBound
-            if first < covered.lowerBound { missing.append(first..<min(covered.lowerBound, end)) }
-            if end > covered.upperBound { missing.append(max(covered.upperBound, first)..<end) }
-        }
-        var fetchedUntil = Date.distantPast
-        for window in missing.sorted(by: { $0.lowerBound < $1.lowerBound }) {
-            var cursor = max(window.lowerBound, fetchedUntil)
-            while cursor < window.upperBound {
-                let extra = blocks.blocksByTask(after: cursor)
-                for (id, events) in extra where recurrenceRules[id] != nil {
-                    result[id, default: []] += events.filter { $0.start >= cursor && !covered.contains($0.start) }
-                }
-                cursor = cursor.addingTimeInterval(BlockPlanner.lookahead)
-            }
-            fetchedUntil = cursor
-        }
-        return result.mapValues { events in
-            events.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) }
-        }
-    }
-
-    /// Minutes of the task's blocks that count as work on it for `day` (default: today): for recurring
-    /// reminders only the blocks of that day's occurrence (daily: that day, weekly: the six days before and
-    /// that day …), otherwise the last 60 days and the future.
-    func blockedMinutes(of id: TaskID, on day: PlanDay? = nil) -> Int {
-        let window = sessionWindow(of: id, on: day ?? today)
-        return blockedMinutes(in: blocks.futureBlocks(for: id, after: window.lowerBound), window: window)
-    }
-
-    private func blockedMinutes(in events: [CalendarEvent], window: Range<Date>) -> Int {
-        events.filter { window.contains($0.start) }.reduce(0) { $0 + Int($1.end.timeIntervalSince($1.start) / 60) }
-    }
-
-    /// The period whose blocks count for `day`: the occurrence of a recurring reminder (ending with `day`),
-    /// else from 60 days before today on without end.
-    private func sessionWindow(of id: TaskID, on day: PlanDay) -> Range<Date> {
-        if let rule = recurrenceRules[id],
-           let start = TagwerkCore.sessionWindowStart(for: rule, today: day, calendar: calendar) {
-            return start.startDate(in: calendar)..<day.adding(days: 1, calendar: calendar).startDate(in: calendar)
-        }
-        return today.adding(days: -60, calendar: calendar).startDate(in: calendar)..<Date.distantFuture
-    }
-
-    /// The effort of a task on `day` (default: today): the day's recurring effort for recurring reminders
-    /// (`nil` when none is set), else the estimate.
-    func effortMinutes(of task: TaskItem, on day: PlanDay? = nil) -> Int? {
-        if let recurring = recurringItem(for: task, on: day ?? today) { return recurring.minutes > 0 ? recurring.minutes : nil }
-        return task.estimateMinutes
-    }
-
-    private func updateSessions(open: [TaskItem], all: [TaskID: [CalendarEvent]], start: Date) {
-        recurringBlocks = recurringSessionBlocks(from: all, start: start)
-        var progress: [TaskID: SessionProgress] = [:]
-        var blocked: [TaskID: Int] = [:]
-        for task in open {
-            guard let events = all[task.id] else { continue }
-            let minutes = blockedMinutes(in: events, window: sessionWindow(of: task.id, on: today))
-            guard minutes > 0 else { continue }
-            blocked[task.id] = minutes
-            if let effort = loadedEffort(of: task, on: today), effort > 0 {
-                progress[task.id] = SessionProgress(blocked: minutes, estimate: effort)
-            }
-        }
-        sessionProgress = progress
-        blockedMinutesByTask = blocked
-        toSchedule = sortedTasks(open.filter { progress[$0.id].map { $0.remaining >= 15 } ?? false }, calendar: calendar)
-    }
-
-    // MARK: Moving tasks between days (mockup WT1)
-
-    /// The last move between days, for "Widerrufen".
-    struct DayMove: Equatable {
-        let taskID: TaskID
-        let previousDay: PlanDay?
-        /// Moved blocks with their former start.
-        let blocks: [(id: String, start: Date)]
-        /// Blocks this move created ("In den nächsten freien Block"); taking the move back deletes them.
-        var createdBlockIDs: [String] = []
-        var movedBlocks: Int { blocks.count }
-
-        static func == (lhs: DayMove, rhs: DayMove) -> Bool {
-            lhs.taskID == rhs.taskID && lhs.previousDay == rhs.previousDay && lhs.blocks.map(\.id) == rhs.blocks.map(\.id)
-                && lhs.createdBlockIDs == rhs.createdBlockIDs
-        }
-    }
-
-    private(set) var lastMove: DayMove?
-
-    /// Sets the work day by dragging (user rule 2026-11-18): only the blocks on the former day that still lie
-    /// ahead move along, at the same time, or into the next free stretch of the new day if that time is taken.
-    func moveTask(_ id: TaskID, to day: PlanDay) async {
-        var taken: [Range<Int>] = []
-        var inputs: [PlanDay: PlanInputDay?] = [:]
-        await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
-        await reload()
-    }
-
-    /// The plan of the target day for the collision check. The shown range may not contain it (the day view holds only its
-    /// anchor, and a move goes to another day), so it is read like `reload()` would; the batch reads each day once.
-    private func targetInput(on day: PlanDay, cache: inout [PlanDay: PlanInputDay?]) async -> PlanInputDay? {
-        if let cached = cache[day] { return cached }
-        let input: PlanInputDay?
-        if let shown = days.first(where: { $0.day == day }) {
-            input = shown.planInput
-        } else {
-            input = await planInputs(in: day...day).first
-        }
-        cache[day] = .some(input)
-        return input
-    }
-
-    /// `taken` holds the stretches of the target day that blocks moved before this one already occupy; a batch passes the same
-    /// array to every call, because the plan of the target day is only read again after the last move.
-    private func moveTaskWithoutReload(_ id: TaskID, to day: PlanDay, taken: inout [Range<Int>],
-                                       inputs: inout [PlanDay: PlanInputDay?]) async {
-        guard canAssign(id, to: day) else { return }
-        let previous = planStore.assignment(for: id)
-        var moved: [(id: String, start: Date)] = []
-        if let previous, previous != day {
-            let current = now()
-            let origin = previous.startDate(in: calendar)
-            let originEnd = previous.adding(days: 1, calendar: calendar).startDate(in: calendar)
-            for block in blocks.futureBlocks(for: id, after: max(current, origin)) where block.start < originEnd {
-                let length = Int(block.end.timeIntervalSince(block.start) / 60)
-                let startParts = calendar.dateComponents([.hour, .minute], from: block.start)
-                let sourceWallMinutes = (startParts.hour ?? 0) * 60 + (startParts.minute ?? 0)
-                var targetStart = day.date(wallMinutes: sourceWallMinutes, calendar: calendar)
-                var reservedSlot: Range<Int>?
-                if var input = await targetInput(on: day, cache: &inputs) {
-                    // The plan input converts its wall-clock hours and lunch itself; slots count elapsed minutes.
-                    let targetElapsedStart = day.elapsedMinutes(forWallMinutes: sourceWallMinutes, calendar: calendar)
-                    var slot = targetElapsedStart..<(targetElapsedStart + length)
-                    input.blocks += taken
-                    // On today nothing may land before now, neither the kept time nor the next free stretch.
-                    let fromMinutes = day == today ? minutes(current, from: day.startDate(in: calendar)) : nil
-                    let free = freeGaps(input, fromMinutes: fromMinutes)
-                    if !free.contains(where: { $0.contains(slot.lowerBound) && $0.upperBound >= slot.upperBound }),
-                       let next = nextFreeSlot(input, after: input.elapsedHours?.startMinutes ?? 0, minutes: length,
-                                               fromMinutes: fromMinutes),
-                       next.count >= length {
-                        slot = next
-                        targetStart = day.startDate(in: calendar).addingTimeInterval(TimeInterval(slot.lowerBound * 60))
-                    }
-                    reservedSlot = slot
-                }
-                do {
-                    try blocks.moveBlock(block, to: targetStart)
-                    moved.append((block.id, block.start))
-                    // Only a block that was written holds its stretch for the next ones.
-                    if let reservedSlot { taken.append(reservedSlot) }
-                } catch {
-                    lastError = TaskListModel.message(for: error)
-                }
-            }
-        }
-        planStore.assign(id, to: day)
-        lastMove = DayMove(taskID: id, previousDay: previous, blocks: moved)
-    }
-
-    // MARK: Planning tomorrow (plan-tomorrow, MP2)
-
-    /// The evening entry "☾ Morgen planen" on today's capacity card.
-    struct EveningEntry: Equatable {
-        let day: PlanDay
-        let freeMinutes: Int
-        let leftCount: Int
-    }
-
-    /// Today has no working time left: a day off, or the clock has reached the end of today's work.
-    private(set) var isTodayOver = false
-    /// Once today is over: open tasks planned for today or due today (without a later day) and without a
-    /// future time block ("Von heute übrig"). Recurring reminders are left out; their next occurrence follows.
-    private(set) var leftFromToday: [TaskItem] = []
-    /// The same selection before today is over: what the sheet "Unerledigtes verschieben" works on, when the capacity card
-    /// offers it in the late afternoon or on an overbooked day (RO10a). Equal to `leftFromToday` once today is over.
-    private(set) var openFromToday: [TaskItem] = []
-    /// The next working day within five days after today (decision 5).
-    private(set) var nextPlanDay: PlanDay?
-    /// Today's evening line, only while today is shown and over and a working day follows.
-    private(set) var eveningEntry: EveningEntry?
-    /// The last "Alle auf morgen", for one "Widerrufen".
-    private(set) var lastMoveGroup: [DayMove]?
-
-    /// "Überfällig" appears today and tomorrow, not on later days (decision 3).
-    func showsOverdue(on day: PlanDay) -> Bool {
-        day >= today && day <= today.adding(days: 1, calendar: calendar)
-    }
-
-    /// "Von heute übrig" belongs to the next planning day only (decisions 2 and 5): tomorrow, or the next working
-    /// day when tomorrow is off.
-    func leftovers(on day: PlanDay) -> [TaskItem] {
-        isTodayOver && day == nextPlanDay ? leftFromToday : []
-    }
-
-    /// The row button of the panel ("Heute", "Morgen", "Einplanen"): commits the task to the shown day.
-    func commitToShownDay(_ id: TaskID) async {
-        await assign(id, to: anchor)
-    }
-
-    /// Whether the capacity card of today offers "Unerledigtes verschieben": open tasks of today and an overbooked day or the late
-    /// afternoon (`LeftoverPreview.showsLeftoverLine`). The overbooking is the one of the card (`capacity(_:)`).
-    func showsLeftoverLine(overbooked: Bool) -> Bool {
-        let today = self.today
-        let elapsedEnd = workHours(on: today).map { today.elapsedMinutes(forWallMinutes: $0.endMinutes, calendar: calendar) } ?? 0
-        return LeftoverPreview.showsLeftoverLine(leftoverCount: openFromToday.count, isOverCapacity: overbooked,
-                                                 minutesOfDay: minutes(now(), from: today.startDate(in: calendar)),
-                                                 workdayEndMinutes: elapsedEnd)
-    }
-
-    /// "Alle auf morgen": moves every task like `moveTask` (blocks go along) with one undo for all.
-    func moveTasks(_ ids: [TaskID], to day: PlanDay) async {
-        var moves: [DayMove] = []
-        var taken: [Range<Int>] = []
-        var inputs: [PlanDay: PlanInputDay?] = [:]
-        for id in ids {
-            await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
-            if let move = lastMove { moves.append(move) }
-        }
-        lastMove = nil
-        lastMoveGroup = moves.isEmpty ? nil : moves
-        await reload()
-    }
-
-    /// What "In den nächsten freien Block" did.
-    struct LeftoverOutcome: Equatable {
-        var placed: Int
-        /// Part of `placed`: the block lies after the due day.
-        var late: Int
-        var unplaced: Int
-        /// The tasks counted in `unplaced`, so the result can name them (RO11b).
-        var unplacedTaskIDs: [TaskID] = []
-    }
-
-    /// What the target day of "Alles auf morgen" has free, for the preview of the sheet (RO9c): the same numbers as the capacity
-    /// card (`planInputs`), `nil` while there are none. A day without working time is a day off.
-    func leftoverTargetCapacity(on day: PlanDay) async -> (freeMinutes: Int?, isDayOff: Bool) {
-        let isDayOff = (workHours(on: day)?.minutes ?? 0) == 0
-        guard !isDayOff, let input = await planInputs(in: day...day).first else { return (nil, isDayOff) }
-        return (input.freeMinutes, false)
-    }
-
-    /// "In den nächsten freien Block" (#163): every task gets a time block in the first free stretch from the next working
-    /// day on (today only from now), up to its due day while there is room, never overlapping. One undo for all.
-    func placeInFreeBlocks(_ ids: [TaskID]) async -> LeftoverOutcome {
-        let tasks = ids.compactMap { id in taskList.items.first { $0.id == id && !$0.isCompleted } }
-        guard !tasks.isEmpty else { return LeftoverOutcome(placed: 0, late: 0, unplaced: 0) }
-        let today = self.today
-        // Today plus the next five working days, looked for within the next two weeks.
-        var lastDay = today
-        var workingDays = 0
-        for offset in 1...14 {
-            let day = today.adding(days: offset, calendar: calendar)
-            lastDay = day
-            if (workHours(on: day)?.minutes ?? 0) > 0 { workingDays += 1 }
-            if workingDays == 5 { break }
-        }
-        let inputs = await planInputs(in: today...lastDay)
-        let firstDay = inputs.first { $0.day > today && ($0.hours?.minutes ?? 0) > 0 }?.day ?? today
-        let items = tasks.map { task in
-            LeftoverPlacement.Item(taskKey: task.id.key, minutes: suggestedBlockMinutes(for: task, on: firstDay),
-                                   due: task.due.map { PlanDay($0) }, priority: task.priority,
-                                   earliestStartDay: task.earliestStartDay)
-        }
-        let nowMinutes = minutes(now(), from: today.startDate(in: calendar))
-        let result = LeftoverPlacement.place(tasks: items, days: inputs, nowMinutes: nowMinutes, today: today)
-        var moves: [DayMove] = []
-        var late = 0
-        var failed = 0
-        var failedIDs: [TaskID] = []
-        for placed in result.placed {
-            guard let task = tasks.first(where: { $0.id.key == placed.taskKey }) else { continue }
-            let previous = planStore.assignment(for: task.id)
-            let start = placed.day.startDate(in: calendar).addingTimeInterval(TimeInterval(placed.range.lowerBound * 60))
-            do {
-                let block = try blocks.createBlock(for: task, start: start, minutes: placed.range.count)
-                moves.append(DayMove(taskID: task.id, previousDay: previous, blocks: [], createdBlockIDs: [block.id]))
-                if placed.lateForDue { late += 1 }
-            } catch {
-                lastError = TaskListModel.message(for: error)
-                failed += 1
-                failedIDs.append(task.id)
-            }
-        }
-        lastMove = nil
-        lastMoveGroup = moves.isEmpty ? nil : moves
-        await reload()
-        let unplacedIDs = tasks.filter { result.unplaced.contains($0.id.key) }.map(\.id) + failedIDs
-        return LeftoverOutcome(placed: moves.count, late: late, unplaced: result.unplaced.count + failed, unplacedTaskIDs: unplacedIDs)
-    }
-
-    func undoMoveGroup() async {
-        guard let moves = lastMoveGroup else { return }
-        lastMoveGroup = nil
-        for move in moves.reversed() { await undoWithoutReload(move) }
-        await reload()
-    }
-
-    /// Free time after accepting the day's block suggestions (mockup V1): every block takes its minutes. The tasks of the
-    /// day without a time block take no free time, so a block that replaces one of them has nothing to give back.
-    static func freeAfterAccepting(free: Int, suggestions: [PlanSuggestion]) -> Int {
-        let added = suggestions.filter { $0.kind == .block }.reduce(0) { $0 + ($1.minutes ?? 0) }
-        return max(0, free - added)
-    }
-
-    func clearMoveGroupUndo() {
-        lastMoveGroup = nil
-    }
-
-    /// Recomputes the evening state from the real today; independent of the shown range.
-    private func updateEvening(open: [TaskItem], allAssignments: [TaskID: PlanDay], recurringIDs: Set<TaskID>,
-                               series: [RecurringSeries], window: CalendarEventWindow, current: Date,
-                               futureBlocks: [TaskID: [CalendarEvent]]) async {
-        let currentRange = range
-        let today = self.today
-        let nowMinutes = minutes(current, from: today.startDate(in: calendar))
-        if let hours = workHours(on: today), hours.minutes > 0 {
-            let elapsedEnd = today.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: calendar)
-            isTodayOver = nowMinutes >= elapsedEnd
-        } else {
-            isTodayOver = true
-        }
-        nextPlanDay = (1...5).lazy.map { today.adding(days: $0, calendar: self.calendar) }
-            .first { (self.workHours(on: $0)?.minutes ?? 0) > 0 }
-        openFromToday = sortedTasks(open.filter { task in
-            if recurringIDs.contains(task.id) { return false }
-            let planned = allAssignments[task.id]
-            let dueToday = task.due.map { PlanDay($0) == today } ?? false
-            guard planned == today || (dueToday && (planned.map { $0 <= today } ?? true)) else { return false }
-            return (futureBlocks[task.id] ?? []).isEmpty
-        }, calendar: calendar)
-        leftFromToday = isTodayOver ? openFromToday : []
-        if scope == .day, anchor == today, isTodayOver, let next = nextPlanDay,
-           let input = await planInputs(in: next...next, preloadedSeries: series, preloadedAssignments: allAssignments,
-                                        window: window).first {
-            guard scope == .day, anchor == today, self.range == currentRange else { return }
-            eveningEntry = EveningEntry(day: next, freeMinutes: max(0, input.freeMinutes),
-                                        leftCount: leftFromToday.count)
-        } else {
-            eveningEntry = nil
-        }
-    }
-
-    func undoMove() async {
-        guard let move = lastMove else { return }
-        lastMove = nil
-        await undo(move)
-    }
-
-    /// Takes a move back: created blocks are deleted, moved blocks go to their former start, the task to its former day.
-    func undo(_ move: DayMove) async {
-        await undoWithoutReload(move)
-        await reload()
-    }
-
-    private func undoWithoutReload(_ move: DayMove) async {
-        for id in move.createdBlockIDs {
-            guard let block = calendarStore.event(id: id) else { continue }
-            try? calendarStore.deleteBlock(id: block.id, expectedVersion: block.version)
-        }
-        for (id, start) in move.blocks {
-            guard let block = calendarStore.event(id: id) else { continue }
-            try? blocks.moveBlock(block, to: start)
-        }
-        if let previous = move.previousDay { planStore.restore(move.taskID, to: previous) } else { planStore.unassign(move.taskID) }
-    }
-
-    func clearMoveUndo() {
-        lastMove = nil
-    }
-
-    // MARK: Duplicating blocks (mockup DU1)
-
-    /// Where "Duplizieren" puts a copy (minutes of the block's day): the next free stretch after the
-    /// original (with the buffer); the duration is the time still open, or the default duration when the
-    /// estimate is already planned (user rule 2026-11-18).
-    func duplicateTarget(for block: CalendarEvent) -> Range<Int>? {
-        guard let task = linkedTask(eventID: block.id) else { return nil }
-        let day = PlanDay(date: block.start, calendar: calendar)
-        guard let input = days.first(where: { $0.day == day })?.planInput else { return nil }
-        let dayStart = day.startDate(in: calendar)
-        let remaining = effortMinutes(of: task, on: day).map { $0 - blockedMinutes(of: task.id, on: day) } ?? 0
-        let length = remaining >= 15 ? suggestedBlockMinutes(for: task, on: day) : settings.defaultTaskMinutes
-        return nextFreeSlot(input, after: minutes(block.end, from: dayStart), minutes: length,
-                            fromMinutes: day == today ? minutes(now(), from: dayStart) : nil)
-    }
-
-    func duplicateBlock(_ block: CalendarEvent) async {
-        guard let task = linkedTask(eventID: block.id), let target = duplicateTarget(for: block) else { return }
-        let dayStart = PlanDay(date: block.start, calendar: calendar).startDate(in: calendar)
-        // The copy inherits the alarms of the original, also an empty list (a block without an alarm stays without one, whatever
-        // the default for time blocks says). Fixed moments are left out: on a copy at another time they make no sense.
-        let inheritedAlarms = calendarStore.alarms(ofEvent: block.id).filter { offset in
-            if case .absolute = offset { return false }
-            return true
-        }
-        do {
-            lastDuplicate = try blocks.createBlock(for: task, start: dayStart.addingTimeInterval(TimeInterval(target.lowerBound * 60)),
-                                                   minutes: target.count, alarms: inheritedAlarms)
-        } catch {
-            lastError = TaskListModel.message(for: error)
-        }
-        await reload()
-    }
-
-    func undoDuplicate() async {
-        guard let copy = lastDuplicate else { return }
-        lastDuplicate = nil
-        await deleteBlock(copy)
-    }
-
-    func clearDuplicateUndo() {
-        lastDuplicate = nil
-    }
-
-    /// Deletes a block; the task keeps its planned day.
-    @discardableResult
-    func deleteBlock(_ block: CalendarEvent) async -> Bool {
-        let deleted: Bool
-        do {
-            try calendarStore.deleteBlock(id: block.id, expectedVersion: block.version)
-            deleted = true
-        } catch {
-            lastError = TaskListModel.message(for: error)
-            deleted = false
-        }
-        await reload()
-        return deleted
-    }
-
-    /// Free stretches of the day for dropping tasks (today from now on), around events, blocks, lunch and buffer.
-    func gaps(for plan: DayPlan) -> [Range<Int>] {
-        guard let wallHours = workHours(on: plan.day) else { return [] }
-        let hours = elapsedWorkHours(wallHours, on: plan.day)
-        let busy = busyIntervals(events: plan.events + plan.blocks, on: plan.day, calendar: calendar, excluding: [])
-            + plan.travel.map(\.range)
-        let lunch = lunch(on: plan.day).flatMap { elapsedRange($0, on: plan.day) }
-        let from = plan.day == today ? minutes(now(), from: plan.day.startDate(in: calendar)) : nil
-        return freeGaps(hours: hours, busy: busy, lunch: lunch, buffer: settings.bufferMinutes, from: from)
-    }
-
-    private func elapsedWorkHours(_ hours: WorkHours, on day: PlanDay) -> WorkHours {
-        WorkHours(
-            startMinutes: day.elapsedMinutes(forWallMinutes: hours.startMinutes, calendar: calendar),
-            endMinutes: day.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: calendar)
-        )
-    }
-
-    private func elapsedRange(_ range: Range<Int>, on day: PlanDay) -> Range<Int>? {
-        let start = day.elapsedMinutes(forWallMinutes: range.lowerBound, calendar: calendar)
-        let end = day.elapsedMinutes(forWallMinutes: range.upperBound, calendar: calendar)
-        return start < end ? start..<end : nil
-    }
-
-    private func dayLength(_ day: PlanDay) -> Int {
-        Int(day.adding(days: 1, calendar: calendar).startDate(in: calendar).timeIntervalSince(day.startDate(in: calendar)) / 60)
-    }
-
-    // MARK: Events in all calendars (design §13.10)
-
-    var writableCalendars: [ListInfo] { calendarStore.writableCalendars() }
-
-    func calendarTitle(_ id: String) -> String? {
-        calendarStore.eventCalendars().first { $0.id == id }?.title
-    }
-
-    enum Overlap: Equatable {
-        case none
-        case one(String)
-        case several(Int)
-
-        var fitText: String {
-            switch self {
-            case .none: String(localized: "passt in die freie Zeit")
-            case .one(let title): String(localized: "überschneidet „\(title)“")
-            case .several(let count): String(localized: "überschneidet \(count) Termine")
-            }
-        }
-    }
-
-    /// Timed events that overlap the given time, for "passt in die freie Zeit" or "überschneidet …".
-    func overlap(start: Date, end: Date, excluding eventID: String?) -> Overlap {
-        let interval = DateInterval(start: start, end: max(start, end))
-        let overlapping = calendarStore.events(in: interval, calendarIDs: nil)
-            .filter { !$0.isAllDay && $0.id != eventID && $0.start < end && $0.end > start }
-        switch overlapping.count {
-        case 0: return .none
-        case 1: return .one(overlapping[0].title)
-        default: return .several(overlapping.count)
-        }
-    }
-
-    /// The alarms of an event (one occurrence for a series), shown in the event editor.
-    func alarms(ofEvent id: String) -> [ReminderOffset] { calendarStore.alarms(ofEvent: id) }
-
-    /// The reminders a new event starts with in the editor ("Termine" in the default reminders).
-    func defaultEventReminders(isAllDay: Bool) -> [ReminderOffset] {
-        settings.reminderDefaults.offsets(for: .event, isAllDay: isAllDay)
-    }
-
-    /// New events go to the plan calendar unless the user picks another one.
-    var defaultEventCalendarID: String? { calendarStore.planCalendar(id: settings.planCalendarID)?.id }
-
-    @discardableResult
-    func containsCopy(_ draft: EventDraft) -> Bool {
-        let interval = DateInterval(start: draft.start, duration: 60)
-        return calendarStore.events(in: interval, calendarIDs: [draft.calendarID]).contains {
-            $0.start == draft.start && $0.end == draft.end && $0.title == draft.title && !$0.isCancelled
-        }
-    }
-
-    func createEvent(_ draft: EventDraft) async -> CalendarEvent? {
-        var created: CalendarEvent?
-        do {
-            created = try calendarStore.createEvent(draft)
-        } catch {
-            lastError = TaskListModel.message(for: error)
-        }
-        await reload()
-        return created
-    }
-
-    func updateEvent(_ event: CalendarEvent, with draft: EventDraft, span: EventSpan) async {
-        do {
-            _ = try calendarStore.updateEvent(id: event.id, with: draft, span: span, expectedVersion: event.version)
-        } catch {
-            lastError = TaskListModel.message(for: error)
-        }
-        await reload()
-    }
-
-    func deleteEvent(_ event: CalendarEvent, span: EventSpan) async {
-        do {
-            try calendarStore.deleteEvent(id: event.id, span: span, expectedVersion: event.version)
-        } catch {
-            lastError = TaskListModel.message(for: error)
-        }
-        await reload()
-    }
-
-    // MARK: Events for the assistant (issue #118): errors go back to the model instead of `lastError`.
-
-    var eventCalendars: [ListInfo] { calendarStore.eventCalendars() }
-
-    func event(id: String) -> CalendarEvent? { calendarStore.event(id: id) }
-
-    func createEventReportingErrors(_ draft: EventDraft) async throws -> CalendarEvent {
-        let created = try calendarStore.createEvent(draft)
-        await reload()
-        return created
-    }
-
-    func updateEventReportingErrors(_ event: CalendarEvent, with draft: EventDraft, span: EventSpan) async throws -> CalendarEvent {
-        let updated = try calendarStore.updateEvent(id: event.id, with: draft, span: span, expectedVersion: event.version)
-        await reload()
-        return updated
-    }
-
-    func deleteEventReportingErrors(_ event: CalendarEvent, span: EventSpan) async throws {
-        try calendarStore.deleteEvent(id: event.id, span: span, expectedVersion: event.version)
-        await reload()
-    }
-
-    /// "Getrennt anzeigen": undoes the merges into this event, so its copies appear again.
-    func showSeparately(_ event: CalendarEvent) async {
-        for suggestion in appliedMerges[event.id] ?? [] {
-            marks.decide(suggestion, merge: false, always: false)
-        }
-        await reload()
-    }
-
-    func cancelBlockDecision() {
-        pendingBlockDecision = nil
-    }
-
-    func unassign(_ id: TaskID) async {
-        planStore.unassign(id)
-        await reload()
-    }
-
-    func setDayOverride(_ value: DayOverride?, on day: PlanDay) {
-        planStore.setOverride(value, on: day)
-    }
-
-    /// The day an "Einplanen" option stands for, using the same rules as rescheduling.
-    func planDay(for option: RescheduleOption) -> PlanDay {
-        PlanDay(rescheduled(nil, option: option, now: now(), calendar: calendar))
-    }
-
-    func workHours(on day: PlanDay) -> WorkHours? {
-        TagwerkCore.workHours(on: day, schedule: settings.weekSchedule, overrides: planStore.overrides(in: day...day),
-                              calendar: calendar)
-    }
-
-    func clearError() {
-        lastError = nil
     }
 
     // MARK: Private
@@ -2609,7 +1570,7 @@ final class PlanningModel {
 
     /// Deadlines from the shown day over the next 14 days: deadline calendars, marked events (also from calendars that
     /// are not shown) and tasks. Also updates the preparation sums and the keyword suggestions (DL3) of that window.
-    private func loadUpcomingDeadlines(open: [TaskItem], window: CalendarEventWindow) -> [ImportantDeadline] {
+    func loadUpcomingDeadlines(open: [TaskItem], window: CalendarEventWindow) -> [ImportantDeadline] {
         let state = upcomingState(from: anchor, open: open, refreshesLinks: true, window: window)
         deadlineSuggestions = state.suggestions
         preparation = state.preparation
@@ -2619,7 +1580,7 @@ final class PlanningModel {
     /// The deadline card state of the page of `day`: deadlines over the next 14 days, keyword suggestions and
     /// preparation sums. Changes nothing in the model; `refreshesLinks` also keeps the titles and moments on the
     /// preparation links current (the shown page only).
-    private func upcomingState(from day: PlanDay, open: [TaskItem], refreshesLinks: Bool, window: CalendarEventWindow?)
+    func upcomingState(from day: PlanDay, open: [TaskItem], refreshesLinks: Bool, window: CalendarEventWindow?)
         -> (deadlines: [ImportantDeadline], suggestions: [CalendarEvent], preparation: [String: PreparationSummary]) {
         let range = day...day.adding(days: 13, calendar: calendar)
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
@@ -2646,7 +1607,7 @@ final class PlanningModel {
     }
 
     /// Preparation sums of the deadlines that have linked events; keeps title and moment on their links current.
-    private func preparationSummaries(for deadlines: [ImportantDeadline], refreshesLinks: Bool = true,
+    func preparationSummaries(for deadlines: [ImportantDeadline], refreshesLinks: Bool = true,
                                       window: CalendarEventWindow? = nil) -> [String: PreparationSummary] {
         let links = deadlineMarks.allLinks()
         let keys = Set(links.map(\.deadlineKey))
@@ -2670,19 +1631,19 @@ final class PlanningModel {
     }
 
     /// Calendars preparation events come from: the read calendars plus those of existing links; `nil` for all.
-    private func preparationCalendarIDs() -> Set<String>? {
+    func preparationCalendarIDs() -> Set<String>? {
         readableCalendarIDs().map { $0.union(deadlineMarks.allLinks().map(\.calendarID)) }
     }
 
     /// Deadline calendar events and marked events among `events`.
-    private func deadlineIDs(in events: [CalendarEvent], marked: Set<String>) -> Set<String> {
+    func deadlineIDs(in events: [CalendarEvent], marked: Set<String>) -> Set<String> {
         let deadlineCalendars = Set(settings.deadlineCalendarIDs ?? [])
         return marked.union(events.filter { deadlineCalendars.contains($0.calendarID) }.map(\.id))
     }
 
     /// Finds the marks of today and later again (±14 days around each), follows moved events and returns the marks that
     /// are gone. Only calendars EventKit lists take part: without calendar access every mark stays as it is.
-    private func resolveDeadlineMarks() -> [OrphanedMark] {
+    func resolveDeadlineMarks() -> [OrphanedMark] {
         guard calendarStore.calendarAccessState == .fullAccess else { return [] }
         let marks = deadlineMarks.marks()
         guard !marks.isEmpty else { return [] }
@@ -2759,7 +1720,7 @@ final class PlanningModel {
         }
     }
 
-    private func weekStart(of day: PlanDay) -> PlanDay { Self.weekStart(of: day, calendar: calendar) }
+    func weekStart(of day: PlanDay) -> PlanDay { Self.weekStart(of: day, calendar: calendar) }
 
     private static func weekStart(of day: PlanDay, calendar: Calendar) -> PlanDay {
         let start = calendar.dateInterval(of: .weekOfYear, for: day.startDate(in: calendar))?.start ?? day.startDate(in: calendar)

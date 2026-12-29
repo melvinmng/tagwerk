@@ -18,8 +18,9 @@ struct NotesListView: View {
     @State var editMode: EditMode = .inactive
     @State var selection = Set<UUID>()
     @State var movingNoteIDs: [UUID] = []
-    @State private var confirmsEmptyTrash = false
-    @State var deletingForGood: [UUID] = []
+    @State private var duplicationFailed = false
+    @State private var searchPresented = false
+    @State private var deletingForGood: NoteTrashDeletion?
     @State private var isStartingBibleStudy = false
     @State private var isCreatingReadingPlan = false
     @State private var endingSession: BibleSessionEndModel?
@@ -34,6 +35,7 @@ struct NotesListView: View {
     }
 
     var isTrash: Bool { scope == .trash }
+    private var isSearching: Bool { searchPresented || !searchText.isEmpty }
 
     /// The system folder of the journal: it opens with "Heute schreiben".
     private var isJournal: Bool {
@@ -83,6 +85,9 @@ struct NotesListView: View {
             _ = await lock.unlock(reason: NoteLock.reason)
         }
         .noteLockIntro(ids: $lockIntroIDs, store: store)
+        .alert(NoteStore.duplicateFailure, isPresented: $duplicationFailed) {
+            Button("OK", role: .cancel) {}
+        }
     }
 
     @ViewBuilder private var listBody: some View {
@@ -93,6 +98,8 @@ struct NotesListView: View {
         let morningEntries = folderRole == .morningRoutine && !isTrash
             ? Self.morningEntries(notes: notes, gratitudeDays: gratitudeDays, query: searchText) : []
         let notesByID = Dictionary(uniqueKeysWithValues: notes.map { ($0.id, $0) })
+        let trashIDs = isTrash ? Set(notesByID.keys) : []
+        let visibleSelection = isTrash ? selection.intersection(trashIDs) : selection
         let settings = environment.settings
         let sections = Self.sections(of: notes, order: settings.noteSortOrder,
                                      groupsByDate: settings.noteGroupsByDate && !isTrash && folderRole?.noteKind == nil,
@@ -167,9 +174,15 @@ struct NotesListView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(editMode.isEditing ? Self.selectionTitle(selection.count) : title)
+        .navigationTitle(editMode.isEditing ? Self.selectionTitle(visibleSelection.count) : title)
         .navigationBarBackButtonHidden(editMode.isEditing)
-        .adaptiveListSearch(text: $searchText, prompt: searchPrompt)
+        .adaptiveListSearch(text: $searchText, prompt: searchPrompt, isPresented: isTrash ? $searchPresented : nil)
+        .onChange(of: trashIDs) { _, visible in
+            if isTrash { selection.formIntersection(visible) }
+        }
+        .onChange(of: searchText) { _, _ in
+            if isTrash { deletingForGood = nil }
+        }
         .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .automatic)
         .opaqueNavigationBar()
         .scrollEdgeEffectStyle(.hard, for: .top)
@@ -184,11 +197,11 @@ struct NotesListView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Fertig") { endSelection() }.fontWeight(.semibold)
                 }
-                ToolbarItemGroup(placement: .bottomBar) { selectionActions }
+                ToolbarItemGroup(placement: .bottomBar) { selectionActions(visibleSelection) }
             } else {
-                if isTrash, !notes.isEmpty {
+                if isTrash, !isSearching, !notes.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Alle löschen", role: .destructive) { confirmsEmptyTrash = true }
+                        Button("Alle löschen", role: .destructive) { requestTrashDeletion(.all) }
                     }
                 }
                 if !isTrash || !notes.isEmpty {
@@ -207,16 +220,10 @@ struct NotesListView: View {
                     .padding(.horizontal).padding(.vertical, 6).background(.bar)
             }
         }
-        .confirmationDialog("Alle Notizen in „Zuletzt gelöscht“ endgültig löschen?", isPresented: $confirmsEmptyTrash, titleVisibility: .visible) {
-            Button("Alle löschen", role: .destructive) { store.emptyTrash() }
-            Button("Abbrechen", role: .cancel) {}
-        }
-        .confirmationDialog("Notiz endgültig löschen?", isPresented: deletingForGoodBinding, titleVisibility: .visible) {
-            Button("Endgültig löschen", role: .destructive) {
-                for id in deletingForGood { store.delete(id) }
-                selection.subtract(deletingForGood)
-            }
-            Button("Abbrechen", role: .cancel) {}
+        .noteTrashConfirmation($deletingForGood) { deletion in
+            guard let current = deletion.restricted(to: visibleNotes) else { return }
+            let removed = store.deleteFromTrash(current, lock: environment.noteLock)
+            selection.subtract(removed)
         }
         .sheet(isPresented: $isCreatingRecipe) {
             RecipeNoteSaveSheet(store: store) { noteID in environment.pluginPath.append(.note(noteID)) }
@@ -461,7 +468,7 @@ struct NotesListView: View {
         .accessibilityValue(note.isLocked ? (isConcealed ? Text("gesperrt") : Text("entsperrt")) : Text(""))
         .swipeActions(edge: .trailing) {
             if isTrash {
-                Button { lock.afterUnlock(whenConcealed: isConcealed) { deletingForGood = [note.id] } } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
+                Button { requestTrashDeletion(.selected([note.id])) } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
             } else {
                 // The trash is the way back, so deleting does not ask; a hidden note asks the device owner first (rule 7).
                 Button { lock.afterUnlock(whenConcealed: isConcealed) { store.trash(note.id, undo: environment.undo) } } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
@@ -485,13 +492,22 @@ struct NotesListView: View {
         .contextMenu {
             if isTrash {
                 Button { store.restore(note.id) } label: { Label("Wiederherstellen", systemImage: "arrow.uturn.backward") }
-                Button(role: .destructive) { lock.afterUnlock(whenConcealed: isConcealed) { deletingForGood = [note.id] } } label: { Label("Endgültig löschen", systemImage: "trash") }
+                Button(role: .destructive) { requestTrashDeletion(.selected([note.id])) } label: { Label("Endgültig löschen", systemImage: "trash") }
             } else {
                 Button { store.setPinned(note.id, !note.isPinned) } label: {
                     Label(note.isPinned ? "Anheftung lösen" : "Anheften", systemImage: note.isPinned ? "pin.slash" : "pin")
                 }
                 if note.kind == .free {
                     Button { lock.afterUnlock(whenConcealed: isConcealed) { movingNoteIDs = [note.id] } } label: { Label("Bewegen", systemImage: "folder") }
+                }
+                if !editMode.isEditing, store.canDuplicate(note) {
+                    Button("Duplizieren", systemImage: "plus.square.on.square") {
+                        if let copy = store.duplicate(note.id) {
+                            environment.pluginPath.append(.note(copy.id))
+                        } else {
+                            duplicationFailed = true
+                        }
+                    }
                 }
                 lockItems(note, privateFolderIDs: privateFolderIDs)
                 // The text of a hidden note is not shared.
@@ -642,8 +658,15 @@ struct NotesListView: View {
         Binding(get: { !movingNoteIDs.isEmpty }, set: { if !$0 { movingNoteIDs = [] } })
     }
 
-    private var deletingForGoodBinding: Binding<Bool> {
-        Binding(get: { !deletingForGood.isEmpty }, set: { if !$0 { deletingForGood = [] } })
+    func requestTrashDeletion(_ scope: NoteTrashDeletion.Scope) {
+        guard isTrash, let deletion = NoteTrashDeletion(notes: visibleNotes, scope: scope, isSearching: isSearching) else { return }
+        let lock = environment.noteLock
+        let query = searchText
+        lock.afterUnlock(whenConcealed: deletion.requiresUnlock(in: store, lock: lock)) {
+            // Unlocking can reveal additional search results. They were never part of this action.
+            guard searchText == query else { return }
+            deletingForGood = deletion.restricted(to: visibleNotes)
+        }
     }
 }
 

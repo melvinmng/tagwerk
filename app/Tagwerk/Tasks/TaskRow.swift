@@ -60,6 +60,8 @@ struct TaskRow: View {
     var waitingLeads = false
     /// The named accessibility actions of "Warte auf" (entries of the menu); `nil` offers none.
     var waitingActions: WaitingRowActions?
+    /// Only the task list supplies this link. Search provides its own menu and VoiceOver actions.
+    var issueLink: TaskIssueLink?
     /// Title with highlighted passages (search); replaces the plain title, the issue number stays in front.
     var titleText: AttributedString?
     let onOpen: () -> Void
@@ -91,6 +93,9 @@ struct TaskRow: View {
                                                                reminderMark: reminderMark, waiting: waiting?.spoken))
             .accessibilityAction(named: completionActionName, item.canToggleCompletion ? onComplete : onOpen)
             .waitingRowActions(waitingActions)
+            .accessibilityActions {
+                if let issueLink { TaskIssueLinkButtons(link: issueLink) }
+            }
             .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
             .accessibilitySortPriority(1)
 

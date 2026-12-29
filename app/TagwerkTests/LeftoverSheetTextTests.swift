@@ -81,6 +81,15 @@ struct LeftoverSheetTextTests {
         #expect(LeftoverSheetText.moveAllSubtitle(fit: .unknown, day: saturday, today: today, calendar: calendar) == nil)
     }
 
+    @Test func moveAllSubtitle_warnsWithOrWithoutCapacity() {
+        let monday = today.adding(days: 4, calendar: calendar)
+        #expect(LeftoverSheetText.moveAllSubtitle(fit: nil, day: monday, today: today, calendar: calendar) == nil)
+        #expect(LeftoverSheetText.moveAllSubtitle(fit: nil, day: monday, today: today, calendar: calendar, lateCount: 1)
+                == "1 Aufgabe würde nach ihrem Fälligkeitstag eingeplant.")
+        #expect(LeftoverSheetText.moveAllSubtitle(fit: .fits(freeMinutes: 240), day: monday, today: today, calendar: calendar, lateCount: 2)
+                == "Montag hat 4 h frei · passt\n2 Aufgaben würden nach ihrem Fälligkeitstag eingeplant.")
+    }
+
     @Test func taskList_joinsAndTruncatesAfterThree() {
         #expect(LeftoverSheetText.taskList(["Exposé Kapitel 2", "Mail an Vermieter", "Wäsche"]) == "Exposé Kapitel 2 · Mail an Vermieter · Wäsche")
         #expect(LeftoverSheetText.taskList(["A", "B", "C", "D", "E"]) == "A · B · C und 2 weitere")

@@ -132,6 +132,22 @@ final class ShoppingModel {
     /// Name of the fixed section for items without a category, in the shopping list language.
     func otherCategoryName() -> String { categories.otherName() }
 
+    func sectionTitle(for categoryID: UUID?) -> String {
+        guard let categoryID else { return otherCategoryName() }
+        return categories.categories().first { $0.id == categoryID }?.name ?? otherCategoryName()
+    }
+
+    /// Permissions and the selected list can change before the next reload clears the visible rows.
+    var canShareOpenItems: Bool {
+        guard state == .ready, !sections.isEmpty, let listID = settings.shoppingListID else { return false }
+        return store.accessState == .fullAccess && openRecords.first?.listID == listID
+    }
+
+    var shareText: ShoppingShareText? {
+        guard canShareOpenItems else { return nil }
+        return ShoppingShareText(sections: sections) { sectionTitle(for: $0) }
+    }
+
     /// Category name of every open item that has one, read from the sections already sorted and one fetch of the
     /// categories; items in "Sonstiges" are missing.
     func categoryNamesByItemID() -> [String: String] {

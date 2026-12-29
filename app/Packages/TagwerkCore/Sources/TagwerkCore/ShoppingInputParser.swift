@@ -35,7 +35,7 @@ public enum ShoppingInputParser {
         "ten": 10, "eleven": 11, "twelve": 12,
     ]
 
-    private static let units: Set<String> = [
+    static let units: Set<String> = [
         "g", "kg", "ml", "l", "stück", "packung", "packungen", "dose", "dosen", "flasche", "flaschen", "glas",
         "becher", "bund", "tüte", "tüten", "kasten", "pack", "packs", "can", "cans", "bottle", "bottles", "bag", "bags",
     ]

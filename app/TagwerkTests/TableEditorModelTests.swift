@@ -96,15 +96,37 @@ struct TableEditorModelTests {
         #expect(model.focus.row == 1)
     }
 
-    @Test func canAddColumn_falseAtEight() {
-        let model = model(columns: 7)
-        #expect(model.canAddColumn)
-        model.addColumn()
-        #expect(model.table.columnCount == 8 && model.focus == (0, 7))
+    @Test func editingDecember_preservesMonthlyValuesAndAlignments() throws {
+        let text = """
+        | Title | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+        | :---- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | :-: |
+        | Sales | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+        """
+        let table = try #require(MarkdownTable.blocks(in: text).first?.table)
+        let model = TableEditorModel(table: table)
+        model.editCell("24", row: 1, column: 12)
+        let updated = MarkdownTable.replacing(blockAt: 0, with: model.table, in: text)
+        let saved = try #require(MarkdownTable.blocks(in: updated).first?.table)
+        #expect(saved.header == ["Title", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
+        #expect(saved.rows == [["Sales", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "24"]])
+        let expectedAlignments: [MarkdownTable.Alignment] = [.left] + Array(repeating: .right, count: 11) + [.center]
+        #expect(saved.alignments == expectedAlignments)
+    }
+
+    @Test func canAddColumn_falseAtSixteen() {
+        let model = model(columns: 13)
+        for count in 14...16 {
+            #expect(model.canAddColumn)
+            model.addColumn()
+            #expect(model.table.columnCount == count && model.focus == (0, count - 1))
+        }
         #expect(!model.canAddColumn)
+        model.editCell("Last", row: 0, column: 15)
+        let fullTable = model.table
         model.addColumn()
         model.insertColumnLeft()
-        #expect(model.table.columnCount == 8)
+        #expect(model.table == fullTable)
+        #expect(model.text(row: 0, column: 15) == "Last")
     }
 
     @Test func canDeleteColumn_falseWithOneColumnLeft() {

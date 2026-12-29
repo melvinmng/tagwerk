@@ -192,6 +192,25 @@ struct WakePlan: Identifiable, Codable, Equatable {
         return result
     }
 
+    /// Resolve a skip with the same local time and one-off override that would apply after restoring it.
+    func skippedOccurrences(after now: Date, calendar: Calendar = .current) -> [Date] {
+        guard !weekdays.isEmpty, let skippedDays, !skippedDays.isEmpty else { return [] }
+        var schedule = self
+        schedule.enabled = true
+        schedule.skippedDays = nil
+        let fires = skippedDays.compactMap { schedule.occurrence(on: $0, calendar: calendar) }
+        return Set(fires.filter { $0 > now }).sorted()
+    }
+
+    /// Ignore stale selections if the alarm time changed or has already passed.
+    func restoring(_ fire: Date, after now: Date, calendar: Calendar = .current) -> WakePlan? {
+        guard skippedOccurrences(after: now, calendar: calendar).contains(fire) else { return nil }
+        var result = self
+        result.skippedDays?.removeAll { calendar.isDate($0, inSameDayAs: fire) }
+        if result.skippedDays?.isEmpty == true { result.skippedDays = nil }
+        return result
+    }
+
     // AlarmKit cannot exclude individual dates from a weekly schedule.
     // Bridge only affected weekdays until the regular series is restored.
     func bridge(after now: Date, calendar: Calendar = .current) -> (weekly: Set<Int>, fixed: [Date]) {

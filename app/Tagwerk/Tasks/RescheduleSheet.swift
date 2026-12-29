@@ -11,12 +11,19 @@ struct RescheduleDateSheet: View {
     @Environment(\.locale) private var locale
     @State private var date: Date
 
-    init(item: TaskItem, planning: Bool = false, calendar: Calendar, now: Date, onPick: @escaping (DueDate) -> Void) {
+    init(item: TaskItem, planning: Bool = false, plannedDay: PlanDay? = nil, calendar: Calendar, now: Date,
+         onPick: @escaping (DueDate) -> Void) {
         self.planning = planning
         self.item = item
         self.calendar = calendar
         self.onPick = onPick
-        _date = State(initialValue: item.due?.startDate(in: calendar) ?? now)
+        _date = State(initialValue: Self.initialDate(due: item.due, planning: planning, plannedDay: plannedDay,
+                                                       calendar: calendar, now: now))
+    }
+
+    static func initialDate(due: DueDate?, planning: Bool, plannedDay: PlanDay?, calendar: Calendar, now: Date) -> Date {
+        if planning, let plannedDay { return plannedDay.startDate(in: calendar) }
+        return due?.startDate(in: calendar) ?? now
     }
 
     var body: some View {

@@ -27,7 +27,10 @@ final class FoodPickerCoordinator {
 
     func listChanged() { revision += 1 }
 
-    func startNewFood(withLabelPhoto: Bool = false) { edit = FoodEditSheet.Seed(startsWithLabelPhoto: withLabelPhoto) }
+    func startNewFood(suggestedName: String = "", withLabelPhoto: Bool = false) {
+        edit = FoodEditSheet.Seed(suggestedName: suggestedName.trimmingCharacters(in: .whitespacesAndNewlines),
+                                  startsWithLabelPhoto: withLabelPhoto)
+    }
 
     func startEditing(_ food: FoodValue) { edit = FoodEditSheet.Seed(food: food, isExisting: true) }
 
@@ -81,6 +84,7 @@ private struct FoodSheetsModifier: ViewModifier {
 struct FoodPickerSection: View {
     let query: String
     let coordinator: FoodPickerCoordinator
+    var suggestedName = ""
 
     @Environment(AppEnvironment.self) private var environment
 
@@ -90,7 +94,7 @@ struct FoodPickerSection: View {
         let allFoods = environment.foods.foods()
         let results = FoodSearch.matching(allFoods, query: query)
         Section {
-            Button("Neues Lebensmittel", systemImage: "plus") { coordinator.startNewFood() }
+            Button("Neues Lebensmittel", systemImage: "plus") { coordinator.startNewFood(suggestedName: suggestedName) }
                 .accessibilityIdentifier(AccessibilityID.Food.newButton)
             // Always there: a food that is already stored is found without a connection and without the consent.
             Button("Strichcode scannen", systemImage: "barcode.viewfinder") { coordinator.startScanning() }
@@ -255,7 +259,7 @@ struct FoodPickerSheet: View {
                         .accessibilityIdentifier(AccessibilityID.FoodLookup.scanIcon)
                     }
                 }
-                FoodPickerSection(query: query, coordinator: coordinator)
+                FoodPickerSection(query: query, coordinator: coordinator, suggestedName: query)
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Meine Lebensmittel")

@@ -1,13 +1,14 @@
 import SwiftUI
 import TagwerkCore
 
-/// All projects at a glance (#332): GitHub Projects and repositories, reminder lists and the local tasks, with a filter by source.
+/// All projects at a glance (#332), with local search and filters for the source and service.
 /// Opened from the row "Projektfortschritt" at the head of "Aufgaben".
 struct ProjectProgressOverviewView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var filter = ProjectSourceFilter.all
     @State private var service: TaskSource?
+    @State private var searchText = ""
 
     private var store: ProjectProgressStore { environment.projectProgress }
     private var calendar: Calendar { environment.planning.calendar }
@@ -21,11 +22,10 @@ struct ProjectProgressOverviewView: View {
         var id: String { reference.key }
     }
 
-    private var rows: [Row] {
-        store.catalog.references.filter {
-            filter.includes($0.kind) && (filter != .remote || !store.catalog.jiraConnected || !store.catalog.gitHubConnected ||
-                                        service == nil || service == $0.kind.taskSource)
-        }.map { reference in
+    private func rows(for references: [ProjectProgressReference]) -> [Row] {
+        let now = self.now
+        let calendar = self.calendar
+        return references.map { reference in
             let state = store.state(of: reference)
             let summary = state.load.map {
                 ProjectProgress.summary(facts: $0.facts, period: .fourWeeks, now: now, calendar: calendar)
@@ -35,9 +35,13 @@ struct ProjectProgressOverviewView: View {
     }
 
     var body: some View {
-        let rows = self.rows
+        let catalog = store.catalog
+        let selection = ProjectOverviewFilter(source: filter, service: service, searchText: searchText)
+        let rows = self.rows(for: selection.matchingReferences(in: catalog))
         List {
-            if store.isCatalogLoaded && store.catalog.references.isEmpty {
+            if !store.isCatalogLoaded {
+                ProgressView("Wird geladen …")
+            } else if catalog.references.isEmpty {
                 emptyState
             } else {
                 Section {
@@ -55,7 +59,7 @@ struct ProjectProgressOverviewView: View {
                         .listRowInsets(EdgeInsets())
                     }
                 }
-                if filter == .remote, store.catalog.jiraConnected, store.catalog.gitHubConnected {
+                if selection.offersServicePicker(in: catalog) {
                     Picker("Dienst", selection: $service) {
                         Text("Beide Dienste").tag(TaskSource?.none)
                         Text("GitHub").tag(Optional(TaskSource.github))
@@ -66,12 +70,19 @@ struct ProjectProgressOverviewView: View {
                 rowSection(title: "Zuletzt bewegt", rows: sorted(rows.filter { isActive($0) }))
                 rowSection(title: "Länger nicht bewegt", rows: sorted(rows.filter { isQuiet($0) }))
                 rowSection(title: "Noch nicht geladen", rows: rows.filter { $0.summary == nil })
-                if rows.isEmpty && store.isCatalogLoaded {
-                    Text("Keine Projekte in dieser Quelle.").foregroundStyle(.secondaryText)
+                if rows.isEmpty {
+                    if selection.query.isEmpty {
+                        Text("Keine Projekte in dieser Quelle.").foregroundStyle(.secondaryText)
+                    } else {
+                        ContentUnavailableView.search(text: selection.query)
+                            .listRowBackground(Color.clear)
+                    }
                 }
                 footer(rows)
             }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .adaptiveListSearch(text: $searchText, prompt: Text("Projekte durchsuchen"))
         .navigationTitle("Projektfortschritt")
         .navigationBarTitleDisplayMode(typeSize >= .xxLarge ? .inline : .automatic)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -199,6 +210,32 @@ struct ProjectProgressOverviewView: View {
         }
         .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
+    }
+}
+
+struct ProjectOverviewFilter {
+    private let source: ProjectSourceFilter
+    private let service: TaskSource?
+    private let search: ProjectProgressSearch
+    var query: String { search.text }
+
+    init(source: ProjectSourceFilter, service: TaskSource?, searchText: String) {
+        self.source = source
+        self.service = service
+        search = ProjectProgressSearch(searchText)
+    }
+
+    func offersServicePicker(in catalog: ProjectCatalog) -> Bool {
+        source == .remote && catalog.jiraConnected && catalog.gitHubConnected
+    }
+
+    func matchingReferences(in catalog: ProjectCatalog) -> [ProjectProgressReference] {
+        let selectedService = offersServicePicker(in: catalog) ? service : nil
+        return catalog.references.filter { reference in
+            source.includes(reference.kind)
+                && (selectedService == nil || selectedService == reference.kind.taskSource)
+                && search.matches(reference)
+        }
     }
 }
 

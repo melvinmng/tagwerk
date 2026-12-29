@@ -52,6 +52,14 @@ final class ImportLayoutUITests: UITestCase {
             let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
             XCTAssertEqual(title.value as? String, "Planning the spring picnic with the whole team")
         }
+        if target == "note" {
+            let folder = onScreen(label: "Ordner")
+            folder.tap()
+            onScreen(label: "Brain Dump").tap()
+            eventually("The folder choice did not update") {
+                folder.exists && folder.isHittable && folder.value as? String == "Brain Dump"
+            }
+        }
         cancel.tap()
         waitUntilGone(bar)
     }
@@ -171,6 +179,7 @@ final class ImportLayoutUITests: UITestCase {
         let retry = bar.buttons["Erneut versuchen"]
         let later = bar.buttons["Später"]
         XCTAssertTrue(retry.isHittable && later.isHittable)
+        XCTAssertFalse(app.buttons["Ordner"].exists)
         XCTAssertLessThanOrEqual(later.frame.maxX, retry.frame.minX)
         let file = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "December.pdf")).firstMatch
         XCTAssertTrue(file.waitForExistence(timeout: Self.timeout))
@@ -182,6 +191,33 @@ final class ImportLayoutUITests: UITestCase {
         try Self.exportLayout(app, screen: "AX3/dark Teilen › Notiz nicht verfügbar")
         later.tap()
         waitUntilGone(bar)
+    }
+
+    func testSharedNoteSavesInSearchedSubfolderAtLargeText() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "share.note", "-TagwerkUITestTextSize", "accessibility3"])
+        let bar = app.navigationBars["Neue Notiz"].firstMatch
+        let folder = app.buttons["Ordner"].firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(folder.value as? String, "Notizen")
+        XCTAssertGreaterThanOrEqual(folder.frame.height, Self.minimumTapTarget)
+        folder.tap()
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("Studium/Hausarbeit\n")
+        onScreen(label: "(?s)Hausarbeit.*", matching: true).tap()
+        eventually("Missing selected subfolder path") {
+            folder.exists && folder.value as? String == "Studium › Hausarbeit"
+        }
+        try AuditAllowlist.audit(app, screen: "AX3 Teilen › Notiz im Unterordner", for: [.textClipped])
+        bar.buttons["Sichern"].firstMatch.tap()
+        waitUntilGone(bar)
+        openNotes()
+        let subfolder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hausarbeit")).firstMatch
+        scrollTo(subfolder)
+        subfolder.tap()
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Planning the spring picnic")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout))
     }
 
     func testSharedTask() throws { try inspect("task", title: "Neue Aufgabe") }
@@ -212,7 +248,12 @@ final class ImportLayoutUITests: UITestCase {
     }
 
     func testSharedMail() throws { try inspect("mailTask", title: "Mail zu Aufgabe") }
-    func testSharedNote() throws { try inspect("note", title: "Neue Notiz") }
+    func testSharedNote() throws {
+        try inspect("note", title: "Neue Notiz")
+        openNotes()
+        XCTAssertTrue(app.buttons["Brain Dump, 0"].waitForExistence(timeout: Self.timeout),
+                      "Cancelling the import created a note")
+    }
     func testSharedShoppingList() throws { try inspect("shopping", title: "Einkauf") }
     func testSharedRecipe() throws { try inspect("recipe", title: "Rezept hinzufügen") }
 }

@@ -84,7 +84,9 @@ struct BibleStudyStoreTests {
             store.delete(noteID)
         case .emptyTrash:
             store.trash(noteID)
-            store.emptyTrash()
+            let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+            let batch = try #require(NoteTrashDeletion(notes: store.notes(.trash), scope: .all, isSearching: false))
+            #expect(store.deleteFromTrash(batch, lock: lock) == [noteID])
         case .purgeExpired:
             store.trash(noteID)
             let afterRetention = clock.now.addingTimeInterval(31 * 86_400)
@@ -98,6 +100,21 @@ struct BibleStudyStoreTests {
         #expect(store.completedSessionStartTimes() == [completed.session.startedAt])
         let day = PlanDay(year: 2026, month: 11, day: 19)
         #expect(store.completedSessionDays(in: day...day) == [day])
+    }
+
+    @Test func staleTrashConfirmationKeepsTheRestoredSession() throws {
+        let open = store.startSession(book: romans, passage: "3,22", dayKey: "2026-11-19", dateText: "19.11.2026")
+        let noteID = open.note.id
+        let sessionID = open.session.id
+        let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+        store.trash(noteID)
+        let batch = try #require(NoteTrashDeletion(notes: store.notes(.trash), scope: .all, isSearching: false))
+        store.restore(noteID)
+        clock.now = clock.now.addingTimeInterval(60)
+        store.trash(noteID)
+        #expect(store.deleteFromTrash(batch, lock: lock).isEmpty)
+        store.restore(noteID)
+        #expect(store.openSession(noteID: noteID)?.id == sessionID)
     }
 
     @Test func openSessionWithMissingNote_isHidden() throws {

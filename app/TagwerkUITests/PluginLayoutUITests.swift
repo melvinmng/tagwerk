@@ -45,6 +45,9 @@ final class PluginLayoutUITests: UITestCase {
         scrollTo(sleep)
         sleep.tap()
         XCTAssertTrue(app.navigationBars["Schlaf"].waitForExistence(timeout: Self.timeout))
+        let preview = app.descendants(matching: .any)["sleep.nextAlarm"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(preview.label.contains("Kein Alarm geplant"), "Cancelling the alarm editor must leave the sleep preview empty")
         try AuditAllowlist.audit(app, screen: "Plugins › Schlaf", for: [.textClipped])
     }
 

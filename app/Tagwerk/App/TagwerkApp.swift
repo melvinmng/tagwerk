@@ -9,11 +9,21 @@ import WidgetKit
 
 @main
 struct TagwerkApp: App {
-    @State private var environment: AppEnvironment
+    private enum LaunchState {
+        case ready(AppEnvironment)
+        case failed(error: String, storeURL: URL)
+    }
+
+    @State private var launchState: LaunchState
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         UITestMode.trace("process started, arguments: \(ProcessInfo.processInfo.arguments.dropFirst().joined(separator: " "))")
+        _launchState = State(initialValue: Self.bootstrap())
+    }
+
+    @MainActor
+    private static func bootstrap() -> LaunchState {
         do {
             let container = try ModelContainerFactory.make(inMemory: UITestMode.isActive)
             var health: (any HealthStoring)?
@@ -25,7 +35,7 @@ struct TagwerkApp: App {
             let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
             if UITestMode.isActive { UIView.setAnimationsEnabled(false) }
             let freshInstall = try container.mainContext.fetchCount(FetchDescriptor<AppSettings>()) == 0
-            let environment = try AppEnvironment(modelContainer: container, health: health,
+            let environment = try AppEnvironment(modelContainer: container, freshInstall: freshInstall, health: health,
                                                  snapshotWriter: isTestHost ? nil : .live(),
                                                  focusShield: isTestHost ? FocusShieldController() : .live(),
                                                  shareInbox: isTestHost ? nil : AppGroup.shareInboxDirectory.map { ShareInbox(directory: $0) },
@@ -37,7 +47,6 @@ struct TagwerkApp: App {
                identifier.hasPrefix("iCloud.") {
                 environment.configureCloud(identifier: identifier, freshInstall: freshInstall)
             }
-            _environment = State(initialValue: environment)
             // App Intents run in this process and share the one model container (phase 4 design §8).
             let services = IntentServices(environment: environment)
             AppDependencyManager.shared.add(dependency: services)
@@ -55,139 +64,152 @@ struct TagwerkApp: App {
             // Set before launch ends, so a tap that launched the app is not lost.
             UNUserNotificationCenter.current().delegate = environment.notificationDelegate
             if !isTestHost { SystemNotificationCenter.registerCategories() }
+            return .ready(environment)
         } catch {
-            // A broken store makes the app unusable; fail loudly instead of losing data silently.
-            fatalError("Failed to open the SwiftData store: \(error)")
+            return .failed(error: String(describing: error), storeURL: ModelContainerFactory.persistentConfiguration().url)
         }
     }
 
     var body: some Scene {
+        let currentEnvironment: AppEnvironment? = if case .ready(let environment) = launchState { environment } else { nil }
         WindowGroup {
-            RootView()
-                .environment(environment)
-                .modifier(UITestAppearance())
-                .onChange(of: scenePhase, initial: true) { _, phase in
-                    if phase != .inactive { AppTelemetry.client.setActive(phase == .active) }
+            switch launchState {
+            case .ready(let environment):
+                readyView(environment)
+            case .failed(let error, let storeURL):
+                StoreRecoveryView(errorDescription: error, storeURL: storeURL) {
+                    launchState = Self.bootstrap()
                 }
-                .task {
-                    UITestMode.trace("start task entered")
-                    // A focus session that survived the app being closed or killed; first, before the slow network calls.
-                    await environment.focus.restore()
-                    UITestMode.trace("focus session restored")
-                    // UI test mode: the observation runs before the seeding, so the EventKit echo of the demo data is handled
-                    // (and waited for by `DemoData`) instead of arriving later, while a test already runs.
-                    if UITestMode.isActive { environment.startObservingChanges() }
-                    #if DEBUG && targetEnvironment(simulator)
-                    let demoDataCreated = await DemoData.seedIfRequested(environment)
-                    UITestMode.trace("demo data created: \(demoDataCreated)")
-                    #else
-                    let demoDataCreated = false
-                    #endif
-                    // Reads the keychain only; nothing is sent to OpenAI at start (§8.4).
-                    await environment.ai.refreshAccount()
-                    // Notes in "Zuletzt gelöscht" go for good after 30 days.
-                    environment.notes.purgeExpired(calendar: environment.planning.calendar)
-                    environment.startObservingChanges()
-                    // The "Planen" tab is shown first; it needs the tasks without waiting for the task tab.
-                    if environment.settings.setupCompleted {
-                        await environment.taskList.reload()
+            }
+        }
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { [currentEnvironment] in
+            await currentEnvironment?.makeBackgroundRefresh().run()
+        }
+    }
+
+    @ViewBuilder
+    private func readyView(_ environment: AppEnvironment) -> some View {
+        RootView()
+            .environment(environment)
+            .modelContainer(environment.modelContainer)
+            .modifier(UITestAppearance())
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase != .inactive { AppTelemetry.client.setActive(phase == .active) }
+            }
+            .task {
+                UITestMode.trace("start task entered")
+                // A focus session that survived the app being closed or killed; first, before the slow network calls.
+                await environment.focus.restore()
+                UITestMode.trace("focus session restored")
+                // UI test mode: the observation runs before the seeding, so the EventKit echo of the demo data is handled
+                // (and waited for by `DemoData`) instead of arriving later, while a test already runs.
+                if UITestMode.isActive { environment.startObservingChanges() }
+                #if DEBUG && targetEnvironment(simulator)
+                let demoDataCreated = await DemoData.seedIfRequested(environment)
+                UITestMode.trace("demo data created: \(demoDataCreated)")
+                #else
+                let demoDataCreated = false
+                #endif
+                // Reads the keychain only; nothing is sent to OpenAI at start (§8.4).
+                await environment.ai.refreshAccount()
+                // Notes in "Zuletzt gelöscht" go for good after 30 days.
+                environment.notes.purgeExpired(calendar: environment.planning.calendar)
+                environment.startObservingChanges()
+                // The "Planen" tab is shown first; it needs the tasks without waiting for the task tab.
+                if environment.settings.setupCompleted {
+                    await environment.taskList.reload()
+                    await environment.planning.reload()
+                    await environment.shopping.reload()
+                    environment.eventAlarmDefaults.requestRun()
+                }
+                await environment.activateGitHubIfSignedIn()
+                environment.startReconnectWatch()
+                environment.startNotificationUpdates()
+                environment.startRoutineReminderUpdates()
+                environment.startFocusUpdates()
+                environment.startHabitSourceUpdates()
+                environment.startSnapshotUpdates()
+                environment.startAdviceWidgetSync()
+                // Last statements of the start: the UI tests wait for the marker this sets, so nothing of the start
+                // may change the screen afterwards. A screen asked for with `-TagwerkUITestScreen` opens in the same update.
+                #if DEBUG && targetEnvironment(simulator)
+                if demoDataCreated {
+                    environment.openUITestScreen()
+                    environment.openUITestRoute()
+                }
+                #endif
+                if demoDataCreated { environment.isDemoDataReady = true }
+            }
+            .task(id: scenePhase) {
+                guard scenePhase == .active, let cloud = environment.cloud else { return }
+                while !Task.isCancelled {
+                    await cloud.sync()
+                    do { try await Task.sleep(for: .seconds(120)) } catch { return }
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .active:
+                    environment.noteLock.refresh()
+                    environment.financeLock.refresh()
+                    // Items shared from other apps; the root view opens their sheets once nothing else is open.
+                    environment.shareInbox.appBecameActive()
+                    Task {
+                        await environment.focus.restore()
+                        // A start before the first unlock could not read the GitHub sign-in; try again.
+                        await environment.activateGitHubIfSignedIn()
+                        // Own task: a slow GitHub answer must not hold up the steps below.
+                        Task { await environment.refreshGitHubOnForeground() }
+                        Task {
+                            await environment.activateJiraIfUnlocked()
+                            await environment.taskList.reloadOnForeground(.jira, maxAge: ForegroundRefreshPolicy.defaultMaxAge)
+                        }
+                        // Remaining time and "today" move on while the app is in the background.
                         await environment.planning.reload()
-                        await environment.shopping.reload()
                         environment.eventAlarmDefaults.requestRun()
+                        // The permission may have changed in the iOS settings; the time zone may have changed.
+                        await environment.notifications.reschedule()
+                        await environment.routineNotifications.reschedule()
+                        // Health entries that could not be written or deleted earlier.
+                        await environment.capture.reload()  // follows to the new day after midnight
+                        await environment.habits.reload(day: environment.capture.day)
+                        await environment.capture.syncPending()
                     }
-                    await environment.activateGitHubIfSignedIn()
-                    environment.startReconnectWatch()
-                    environment.startNotificationUpdates()
-                    environment.startRoutineReminderUpdates()
-                    environment.startFocusUpdates()
-                    environment.startHabitSourceUpdates()
-                    environment.startSnapshotUpdates()
-                    environment.startAdviceWidgetSync()
-                    // Last statements of the start: the UI tests wait for the marker this sets, so nothing of the start
-                    // may change the screen afterwards. A screen asked for with `-TagwerkUITestScreen` opens in the same update.
-                    #if DEBUG && targetEnvironment(simulator)
-                    if demoDataCreated {
-                        environment.openUITestScreen()
-                        environment.openUITestRoute()
-                    }
-                    #endif
-                    if demoDataCreated { environment.isDemoDataReady = true }
-                }
-                .task(id: scenePhase) {
-                    guard scenePhase == .active, let cloud = environment.cloud else { return }
-                    while !Task.isCancelled {
-                        await cloud.sync()
-                        do { try await Task.sleep(for: .seconds(120)) } catch { return }
-                    }
-                }
-                .onChange(of: scenePhase) { _, phase in
-                    switch phase {
-                    case .active:
-                        environment.noteLock.refresh()
-                        environment.financeLock.refresh()
-                        // Items shared from other apps; the root view opens their sheets once nothing else is open.
-                        environment.shareInbox.appBecameActive()
-                        Task {
-                            await environment.focus.restore()
-                            // A start before the first unlock could not read the GitHub sign-in; try again.
-                            await environment.activateGitHubIfSignedIn()
-                            // Own task: a slow GitHub answer must not hold up the steps below.
-                            Task { await environment.refreshGitHubOnForeground() }
-                            Task {
-                                await environment.activateJiraIfUnlocked()
-                                await environment.taskList.reloadOnForeground(.jira, maxAge: ForegroundRefreshPolicy.defaultMaxAge)
-                            }
-                            // Remaining time and "today" move on while the app is in the background.
-                            await environment.planning.reload()
-                            environment.eventAlarmDefaults.requestRun()
-                            // The permission may have changed in the iOS settings; the time zone may have changed.
-                            await environment.notifications.reschedule()
-                            await environment.routineNotifications.reschedule()
-                            // Health entries that could not be written or deleted earlier.
-                            await environment.capture.reload()  // follows to the new day after midnight
-                            await environment.habits.reload(day: environment.capture.day)
-                            await environment.capture.syncPending()
+                case .background:
+                    PlanningDiagnostics.shared.endSession()
+                    // Flush pending debounced edits before locking, taking a snapshot, or starting backup.
+                    environment.notes.flushPendingEdits()
+                    // Everything protected is closed again, before anything else runs.
+                    environment.noteLock.appDidEnterBackground()
+                    environment.financeLock.appDidEnterBackground()
+                    environment.notes.attachments?.cleanupExports()
+                    // Directly, not debounced: the app may be suspended before a delayed run starts.
+                    // The snapshot reads the store directly, so it is written first, before any await.
+                    environment.writeSnapshot()
+                    // The automatic backup and the follow-up work below must finish before the app is suspended; one background
+                    // task covers all of it and is ended exactly once, by whichever of expiration and completion comes first.
+                    let backgroundTask = BackgroundTaskHandle(name: "tagwerk.background")
+                    environment.backup.runAutomaticBackupIfDue()
+                    Task {
+                        defer { backgroundTask.end() }
+                        let cloudSync = Task { await environment.cloud?.sync() }
+                        if UIApplication.shared.applicationState == .background {
+                            await WakeStore.shared.setBackgrounded(true)
                         }
-                    case .background:
-                        PlanningDiagnostics.shared.endSession()
-                        // Flush pending debounced edits before locking, taking a snapshot, or starting backup.
-                        environment.notes.flushPendingEdits()
-                        // Everything protected is closed again, before anything else runs.
-                        environment.noteLock.appDidEnterBackground()
-                        environment.financeLock.appDidEnterBackground()
-                        environment.notes.attachments?.cleanupExports()
-                        // Directly, not debounced: the app may be suspended before a delayed run starts.
-                        // The snapshot reads the store directly, so it is written first, before any await.
+                        await environment.makeBackgroundRefresh().submitNext()
+                        await environment.notifications.reschedule()
+                        // Health entries that could not be written or deleted earlier.
+                        await environment.capture.reload()  // follows to the new day after midnight
+                        await environment.habits.reload(day: environment.capture.day)
+                        await environment.capture.syncPending()
+                        // Again after the reload, in case Health catch-up or the new day changed something.
                         environment.writeSnapshot()
-                        // The automatic backup and the follow-up work below must finish before the app is suspended; one background
-                        // task covers all of it and is ended exactly once, by whichever of expiration and completion comes first.
-                        let backgroundTask = BackgroundTaskHandle(name: "tagwerk.background")
-                        environment.backup.runAutomaticBackupIfDue()
-                        Task {
-                            defer { backgroundTask.end() }
-                            let cloudSync = Task { await environment.cloud?.sync() }
-                            if UIApplication.shared.applicationState == .background {
-                                await WakeStore.shared.setBackgrounded(true)
-                            }
-                            await environment.makeBackgroundRefresh().submitNext()
-                            await environment.notifications.reschedule()
-                            // Health entries that could not be written or deleted earlier.
-                            await environment.capture.reload()  // follows to the new day after midnight
-                            await environment.habits.reload(day: environment.capture.day)
-                            await environment.capture.syncPending()
-                            // Again after the reload, in case Health catch-up or the new day changed something.
-                            environment.writeSnapshot()
-                            _ = await cloudSync.value
-                        }
-                    default:
-                        break
+                        _ = await cloudSync.value
                     }
+                default:
+                    break
                 }
-        }
-        .modelContainer(environment.modelContainer)
-        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { [environment] in
-            await environment.makeBackgroundRefresh().run()
-        }
+            }
     }
 }
 

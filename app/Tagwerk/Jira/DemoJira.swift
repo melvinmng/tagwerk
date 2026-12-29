@@ -31,8 +31,10 @@ enum DemoJira {
     actor Service: JiraTransport {
         private var issues: [String: JiraJSON]
         private var revision = 1
+        private let allowsDueDateOnCreate: Bool
 
-        init(due: PlanDay? = nil, blocked: Bool = false) {
+        init(due: PlanDay? = nil, blocked: Bool = false, allowsDueDateOnCreate: Bool = true) {
+            self.allowsDueDateOnCreate = allowsDueDateOnCreate
             var changes = due.map { ["duedate": JiraJSON.string(TaskActivityRules.dayText($0))] } ?? [:]
             if blocked {
                 let person: JiraJSON = .object(["accountId": .string("other"), "displayName": .string("Kim Berger")])
@@ -107,7 +109,10 @@ enum DemoJira {
             if path.hasSuffix("/board") { return try page([.object(["id": .integer(10), "name": .string("Sprint")])]) }
             if path.hasSuffix("/filter/search") { return try page([.object(["id": .string("10"), "name": .string("Wichtig")])]) }
             if path.hasSuffix("/issuetypes") { return try page([Self.type]) }
-            if path.hasSuffix("/issuetypes/1") { return try page(Array(Self.metadata.values)) }
+            if path.hasSuffix("/issuetypes/1") {
+                let fields = Self.metadata.filter { allowsDueDateOnCreate || $0.key != "duedate" }
+                return try page(Array(fields.values))
+            }
             if path.hasSuffix("/assignable/search") { return try reply(.array([Self.person])) }
             if path.hasSuffix("/mypermissions") {
                 let allowed = Self.rights.map { ($0, JiraJSON.object(["havePermission": .bool(true)])) }

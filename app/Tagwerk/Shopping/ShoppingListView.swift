@@ -25,6 +25,7 @@ struct ShoppingListView: View {
     @State private var newCategoryName = ""
     @State private var showsSortConsent = false
     @State private var showsRecipe = false
+    @State private var showsSharePreview = false
     /// The running request to ChatGPT; cancelling it discards the answer.
     @State private var sorting: Task<Void, Never>?
     /// Identifies the running request, so a cancelled one cannot clear the state of its successor.
@@ -170,7 +171,7 @@ struct ShoppingListView: View {
                 ShoppingCategoriesView(store: environment.shoppingCategories, model: model)
             }
             .sheet(item: $editing) { item in
-                ShoppingItemSheet(model: model, item: item) { notice = $0 }
+                ShoppingItemSheet(model: model, item: item)
             }
             .sheet(isPresented: $showsSortConsent) {
                 ShoppingSortConsentSheet {
@@ -183,6 +184,9 @@ struct ShoppingListView: View {
             }
             .sheet(isPresented: $showsRecipe) {
                 RecipeSheet(model: model) { notice = $0 }
+            }
+            .sheet(isPresented: $showsSharePreview) {
+                ShoppingSharePreview(model: model)
             }
             .sheet(item: $proposal) { proposal in
                 ShoppingSortResultSheet(draft: proposal.draft) { selected in
@@ -356,7 +360,7 @@ struct ShoppingListView: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            WrappingTextLabel(text: title(of: section.categoryID), style: .subheadline,
+            WrappingTextLabel(text: model.sectionTitle(for: section.categoryID), style: .subheadline,
                               color: UIColor(Color.secondaryText), bold: true)
                 .accessibilityAddTraits(.isHeader)
             if section.categoryID == nil, environment.ai.isSignedIn {
@@ -372,12 +376,6 @@ struct ShoppingListView: View {
                 .accessibilityLabel("✦ Sortieren")
             }
         }
-    }
-
-    private func title(of categoryID: UUID?) -> String {
-        let other = environment.shoppingCategories.otherName()
-        guard let categoryID else { return other }
-        return categories.first { $0.id == categoryID }?.name ?? other
     }
 
     // MARK: Rows
@@ -452,7 +450,7 @@ struct ShoppingListView: View {
 
     // MARK: Menu
 
-    /// The menu "⋯" in three groups (EK1b): adding, ordering, tidying up. The tidying entries carry the number of items they touch,
+    /// The menu "⋯" in three groups: adding and sharing, ordering, tidying up. The tidying entries carry the number of items they touch,
     /// and only "Liste leeren", the one with the larger damage, is red.
     private var menu: some View {
         let busy = sorting != nil || translation?.isTranslating == true
@@ -465,19 +463,35 @@ struct ShoppingListView: View {
                     if !environment.ai.isSignedIn { Text("Anmeldung unter Einstellungen › KI") }
                 }
                 .disabled(!environment.ai.isSignedIn)
+                Button { showsSharePreview = true } label: {
+                    Label("Offene Artikel teilen …", systemImage: "square.and.arrow.up")
+                }
+                .disabled(!model.canShareOpenItems)
             }
             Section {
+                let canUseLocal = !environment.ai.isSignedIn && environment.ai.hasLocalFallback
+                let canSortOrTranslate = environment.ai.isSignedIn || canUseLocal
                 Button(action: startSorting) {
-                    Label("Mit ChatGPT sortieren", systemImage: "sparkles")
-                    if !environment.ai.isSignedIn { Text("Anmeldung unter Einstellungen › KI") }
+                    Label(canUseLocal ? String(localized: "Lokal sortieren") : String(localized: "Mit ChatGPT sortieren"),
+                          systemImage: canUseLocal ? "cpu" : "sparkles")
+                    if canUseLocal {
+                        Text("Lokal auf dem Gerät")
+                    } else if !environment.ai.isSignedIn {
+                        Text("Anmeldung unter Einstellungen › KI")
+                    }
                 }
-                .disabled(!environment.ai.isSignedIn || busy)
+                .disabled(!canSortOrTranslate || busy)
                 Button(action: startTranslating) {
                     Label("Artikel übersetzen …", systemImage: "globe")
-                    Text(environment.ai.isSignedIn ? Self.translateSubtitle(environment.settings.contentLanguages.shoppingLanguage())
-                                                   : String(localized: "Anmeldung unter Einstellungen › KI"))
+                    if environment.ai.isSignedIn {
+                        Text(Self.translateSubtitle(environment.settings.contentLanguages.shoppingLanguage()))
+                    } else if canUseLocal {
+                        Text(Self.localTranslateSubtitle(environment.settings.contentLanguages.shoppingLanguage()))
+                    } else {
+                        Text("Anmeldung unter Einstellungen › KI")
+                    }
                 }
-                .disabled(!environment.ai.isSignedIn || model.openItems.isEmpty || busy)
+                .disabled(!canSortOrTranslate || model.openItems.isEmpty || busy)
                 Button { showsCategories = true } label: { Label("Kategorien verwalten", systemImage: "list.bullet.indent") }
             }
             Section {
@@ -603,8 +617,9 @@ struct ShoppingListView: View {
 
     /// The first tap asks for consent; nothing is sent before the user agreed.
     private func startSorting() {
-        guard environment.ai.isSignedIn, sorting == nil, translation?.isTranslating != true else { return }
-        if environment.settings.hasShoppingSortConsent { sort() } else { showsSortConsent = true }
+        let canUseLocal = !environment.ai.isSignedIn && environment.ai.hasLocalFallback
+        guard (environment.ai.isSignedIn || canUseLocal), sorting == nil, translation?.isTranslating != true else { return }
+        if canUseLocal || environment.settings.hasShoppingSortConsent { sort() } else { showsSortConsent = true }
     }
 
     private func sort() {
@@ -646,6 +661,13 @@ struct ShoppingListView: View {
         language == .english ? String(localized: "ins Englische, mit ChatGPT") : String(localized: "ins Deutsche, mit ChatGPT")
     }
 
+    /// "ins Englische, lokal auf dem Gerät"
+    static func localTranslateSubtitle(_ language: VoiceLanguage) -> String {
+        language == .english
+            ? String(localized: "ins Englische, lokal auf dem Gerät")
+            : String(localized: "ins Deutsche, lokal auf dem Gerät")
+    }
+
     /// "N Artikel übersetzt" with "Rückgängig" is a notice of the central `UndoCenter`: it stays on the topmost surface and its timer
     /// survives leaving this page. The model keeps the state the undo needs; the view hands the notice over when a rename happened and
     /// withdraws it when the state is cleared (undone).
@@ -666,8 +688,9 @@ struct ShoppingListView: View {
 
     /// The first tap asks for the consent; nothing is sent before the user agreed.
     private func startTranslating() {
-        guard environment.ai.isSignedIn, sorting == nil, translation?.isTranslating != true else { return }
-        if environment.settings.hasShoppingSortConsent { translate() } else { showsTranslateConsent = true }
+        let canUseLocal = !environment.ai.isSignedIn && environment.ai.hasLocalFallback
+        guard (environment.ai.isSignedIn || canUseLocal), sorting == nil, translation?.isTranslating != true else { return }
+        if canUseLocal || environment.settings.hasShoppingSortConsent { translate() } else { showsTranslateConsent = true }
     }
 
     private func translate() {
@@ -678,5 +701,63 @@ struct ShoppingListView: View {
         sorting?.cancel()
         sorting = nil
         sortingID = nil
+    }
+}
+
+/// Keep the text under review stable. A changed list requires a fresh preview.
+private struct ShoppingSharePreview: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    let model: ShoppingModel
+    @State private var preview: ShoppingShareText?
+
+    var body: some View {
+        let currentText = model.shareText
+        NavigationStack {
+            ScrollView {
+                if let preview, preview == currentText {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(verbatim: preview.text)
+                            .accessibilityIdentifier("shopping.sharePreview")
+                        if preview.omittedQuantity {
+                            Text("Mehrzeilige Notizen und unklare Mengenangaben werden ausgelassen.")
+                                .font(.footnote).foregroundStyle(.secondaryText)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                } else {
+                    ProgressView().padding()
+                }
+            }
+            .navigationTitle("Vorschau")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
+                }
+                if let preview, preview == currentText {
+                    ToolbarItem(placement: .confirmationAction) {
+                        ShareLink(item: preview.text) { Label("Teilen", systemImage: "square.and.arrow.up") }
+                            .labelStyle(.iconOnly)
+                            .accessibilityLabel("Teilen")
+                            .accessibilityShowsLargeContentViewer()
+                    }
+                }
+            }
+        }
+        .formSheetPresentation()
+        .task {
+            await model.reload()
+            guard !Task.isCancelled else { return }
+            guard let text = model.shareText else { dismiss(); return }
+            preview = text
+        }
+        .onChange(of: currentText) { _, text in
+            if let preview, text != preview { dismiss() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { dismiss() }
+        }
     }
 }

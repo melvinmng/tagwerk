@@ -18,7 +18,7 @@ struct WeightSheet: View {
     /// The value the sheet started with, so a late suggestion from Health never replaces something the user already typed.
     private let prefilled: Double
 
-    init(model: CaptureModel, existing: WeightValue?, onSaved: @escaping () -> Void = {}) {
+    init(model: CaptureModel, existing: WeightValue?, initialDate: Date? = nil, onSaved: @escaping () -> Void = {}) {
         self.model = model
         self.existing = existing
         self.onSaved = onSaved
@@ -26,9 +26,13 @@ struct WeightSheet: View {
         let start = existing?.kilograms ?? latest?.kilograms ?? WeightRules.startKilograms
         prefilled = start
         _kilograms = State(initialValue: start)
-        _date = State(initialValue: existing?.date ?? model.currentDate)
+        _date = State(initialValue: Self.startDate(existing: existing, initialDate: initialDate, now: model.currentDate))
         _tracksBodyFat = State(initialValue: existing?.bodyFatPercent != nil)
         _bodyFat = State(initialValue: existing?.bodyFatPercent ?? latest?.bodyFatPercent ?? 20)
+    }
+
+    static func startDate(existing: WeightValue?, initialDate: Date?, now: Date) -> Date {
+        existing?.date ?? initialDate ?? now
     }
 
     var body: some View {

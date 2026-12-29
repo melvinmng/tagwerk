@@ -17,20 +17,52 @@ final class AppEnvironment {
     /// Reminders for tasks, planning, the weekly review and the shopping list; the gateway unless a test passes a fake.
     let reminderStore: any ReminderStore
     let settings: AppSettings
+    /// Optional module visibility, upgrade migration and safe data-presence checks.
+    private(set) var modules: ModuleController!
     /// Categories of the shopping list and the learned assignments (phase 5).
     let shoppingCategories: ShoppingCategoryStore
     /// The shopping list; reads and writes the chosen reminder list.
     let shopping: ShoppingModel
     /// "Mit ChatGPT sortieren"; sends item names only after consent and on the user's tap.
-    let shoppingSorter: ShoppingSorter
-    let recipeImporter: RecipeImporter
-    let recipeTranslator: RecipeTranslator
+    @ObservationIgnored private(set) lazy var shoppingSorter = ShoppingSorter(
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.hasShoppingSortConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.hasShoppingSortConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.hasShoppingSortConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
+    @ObservationIgnored private(set) lazy var recipeImporter = RecipeImporter(
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.shoppingRecipeConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.shoppingRecipeConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.shoppingRecipeConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
+    @ObservationIgnored private(set) lazy var recipeTranslator = RecipeTranslator(
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.shoppingRecipeConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.shoppingRecipeConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.shoppingRecipeConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// "Artikel übersetzen"; one checked request with item names only, after the same consent as sorting and on the user's tap.
-    let shoppingTranslator: ShoppingTranslator
+    @ObservationIgnored private(set) lazy var shoppingTranslator = ShoppingTranslator(
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.hasShoppingSortConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.hasShoppingSortConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.hasShoppingSortConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// Items the share extension left for the app (#165); read when the app becomes active, confirmed by the user.
     let shareInbox: ShareInboxModel
     /// "Mit ChatGPT zusammenfassen" on a shared mail (#166); sends only after consent and on the user's tap.
-    let mailSummarizer: MailSummarizer
+    @ObservationIgnored private(set) lazy var mailSummarizer = MailSummarizer(
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.mailSummaryConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.mailSummaryConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.mailSummaryConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// Notes stored on this device only (phase 5); never sent to ChatGPT.
     let notes: NoteStore
     let backup: BackupService
@@ -128,13 +160,21 @@ final class AppEnvironment {
     /// Repeating evening (and morning) reminders; their own scheduler outside the 50-slot deadline budget.
     let routineNotifications: RoutineNotificationScheduler
     /// Meal estimates with ChatGPT; only after consent and a tap (main design §7).
-    let mealEstimator: MealEstimator
+    @ObservationIgnored private(set) lazy var mealEstimator = MealEstimator(
+        responder: ai.makeHelperResponder(cloudConsent: { [settings] in settings.mealEstimationConsent }),
+        model: { [ai, settings] in
+            try await ai.selectAuthorizedModel(cloudConsent: { settings.mealEstimationConsent }, allowLocalFallback: true)
+        },
+        hasConsent: { [settings] in settings.mealEstimationConsent },
+        allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// Whether the device is online, for the buttons that need the network.
     let connectivity: ConnectivityMonitor
     /// The online search in Open Food Facts (decision LM1d); sends nothing without consent and a contact address.
     let productLookup: any ProductLookingUp
     /// Reads the nutrition table of a package from a photo; same consent as the estimate, only on a tap (decision LM3b).
-    let labelReader: LabelReader
+    @ObservationIgnored private(set) lazy var labelReader = LabelReader(
+        responder: ai.client, model: { [ai] in try await ai.selectedModel() },
+        hasConsent: { [settings] in settings.mealEstimationConsent })
     /// Focus timer sessions and the collection (plan P3, #161); stays on this device.
     let focusStore: FocusStore
     /// The focus timer: one session at a time, Live Activity and one notification at the end of the phase.
@@ -150,13 +190,13 @@ final class AppEnvironment {
     /// Reads events for the search away from the main thread; its own read-only store.
     let eventSearcher: any EventSearching
     /// Reminders as tasks; also the source of the completed ones for the search.
-    private let remindersProvider: RemindersTaskProvider
+    let remindersProvider: RemindersTaskProvider
     /// The clock of the routine notifications and "Heute nicht"; tests pin it.
     private let routineClock: () -> Date
     /// The search sheet is open. Set through `openSearch()`; assistant, notifications and links close it.
     var isSearchPresented = false
     /// The model of the open (or last) search sheet; it holds nothing after `close()`.
-    @ObservationIgnored private(set) var activeSearch: SearchModel?
+    @ObservationIgnored var activeSearch: SearchModel?
     /// Set by `DemoData` once the sample data is created; the UI tests wait for the marker view it drives.
     var isDemoDataReady = false
     /// Number of EventKit changes `startObservingChanges()` has finished handling, and whether one is being handled now.
@@ -188,9 +228,17 @@ final class AppEnvironment {
     private let gitHubCatalogStore: SwiftDataGitHubCatalogStore
     /// Shows a page or a row of the settings: used by the search. The caller closes what lies above the tabs.
     func openSettings(_ target: SettingsTarget) {
+        modules.focusedModule = target.focusedModule
         settingsPath = target.path
         settingsScrollTarget = target.anchor
         requestedTab = 2
+    }
+
+    /// Navigates to "Module verwalten" with an explanation banner when a link or shortcut targets a disabled module.
+    func openDisabledModule(_ module: AppModule) {
+        modules.disabledRouteNotice = module
+        modules.focusedModule = module
+        openSettings(SettingsTarget(path: SettingsDestination.modules.path, anchor: nil, focusedModule: module))
     }
 
     /// Age after which the repository/project catalog is fetched again.
@@ -204,9 +252,9 @@ final class AppEnvironment {
     @ObservationIgnored private var habitSourceUpdates: Task<Void, Never>?
     @ObservationIgnored private var notificationUpdates: Task<Void, Never>?
     @ObservationIgnored private var gitHubRegistration: Task<Void, Never>?
-    @ObservationIgnored private var snapshotUpdates: Task<Void, Never>?
-    @ObservationIgnored private var adviceSwitchUpdates: Task<Void, Never>?
-    @ObservationIgnored private var pendingSnapshot: Task<Void, Never>?
+    @ObservationIgnored var snapshotUpdates: Task<Void, Never>?
+    @ObservationIgnored var adviceSwitchUpdates: Task<Void, Never>?
+    @ObservationIgnored var pendingSnapshot: Task<Void, Never>?
 
     /// `notificationCenter` defaults to the system center, `health` to HealthKit and `reminderStore` to the
     /// EventKit gateway; tests and demo data pass fakes.
@@ -249,7 +297,8 @@ final class AppEnvironment {
         return FoodStore(container: container)
     }
 
-    init(modelContainer: ModelContainer, notificationCenter: (any NotificationCenterClient)? = nil,
+    init(modelContainer: ModelContainer, freshInstall: Bool = false,
+         notificationCenter: (any NotificationCenterClient)? = nil,
          health: (any HealthStoring)? = nil, snapshotWriter: WidgetSnapshotWriter? = nil,
          reminderStore: (any ReminderStore)? = nil, eventSearcher: (any EventSearching)? = nil,
          focusNotificationCenter: (any FocusNotificationCenter)? = nil, focusShield: FocusShieldController = FocusShieldController(),
@@ -290,7 +339,10 @@ final class AppEnvironment {
         let financeLock = FinanceLock(settings: settings, authenticator: authenticator)
         self.financeLock = financeLock
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
-                                    canProtectNotes: { authenticator.canAuthenticate() }, afterRestore: { [noteStore] in
+                                    canProtectNotes: { authenticator.canAuthenticate() },
+                                    wakePlansProvider: { WakeStore.shared.plans },
+                                    wakePlansRestorer: { try WakeStore.shared.restorePlans($0) },
+                                    afterRestore: { [noteStore] in
             noteStore.ensureDefaultFolders()
             noteStore.save()
         })
@@ -527,8 +579,6 @@ final class AppEnvironment {
                                                               journalDays: { noteDays.journalDays(in: $0) },
                                                               bibleStudyDays: { noteDays.completedSessionDays(in: $0) }),
                                   now: { UITestMode.now() })
-        self.mealEstimator = MealEstimator(responder: ai.client, model: { try await ai.selectedModel() },
-                                           hasConsent: { settings.mealEstimationConsent })
         let lookupTransport: any HTTPTransport
         let connectivity: ConnectivityMonitor
         #if DEBUG && targetEnvironment(simulator)
@@ -548,19 +598,7 @@ final class AppEnvironment {
             transport: lookupTransport, hasConsent: { settings.foodLookupConsent }, contact: { settings.foodLookupContact },
             isOnline: { connectivity.isOnline },
             version: { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" })
-        self.labelReader = LabelReader(responder: ai.client, model: { try await ai.selectedModel() },
-                                       hasConsent: { settings.mealEstimationConsent })
-        self.shoppingSorter = ShoppingSorter(responder: ai.client, model: { try await ai.selectedModel() },
-                                             hasConsent: { settings.hasShoppingSortConsent })
-        self.shoppingTranslator = ShoppingTranslator(responder: ai.client, model: { try await ai.selectedModel() },
-                                                     hasConsent: { settings.hasShoppingSortConsent })
-        self.recipeImporter = RecipeImporter(responder: ai.client, model: { try await ai.selectedModel() },
-                                             hasConsent: { settings.shoppingRecipeConsent })
-        self.recipeTranslator = RecipeTranslator(responder: ai.client, model: { try await ai.selectedModel() },
-                                                 hasConsent: { settings.shoppingRecipeConsent })
         self.shareInbox = ShareInboxModel(inbox: shareInbox, isSetupCompleted: { settings.setupCompleted })
-        self.mailSummarizer = MailSummarizer(responder: ai.client, model: { try await ai.selectedModel() },
-                                             hasConsent: { settings.mailSummaryConsent })
         let planning = self.planning
         let localTasks = LocalTaskProvider(context: context)
         self.routines = RoutinesModel(
@@ -669,6 +707,33 @@ final class AppEnvironment {
             cache: UITestMode.isActive ? nil : SwiftDataProjectProgressCache(context: context),
             now: { UITestMode.now() })
         self.projectProgress = projectProgress
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
+        let hasAlarms: @MainActor @Sendable () -> Bool = { isTestHost ? false : !WakeStore.shared.plans.isEmpty }
+        let hasActiveAlarms: @MainActor @Sendable () -> Bool = { isTestHost ? false : WakeStore.shared.plans.contains(where: \.enabled) }
+        self.modules = ModuleController(
+            settings: settings,
+            context: context,
+            hasActiveAlarms: hasActiveAlarms,
+            hasAnyAlarms: hasAlarms,
+            hasFinanceData: { financeStore.hasData },
+            onChanged: { [weak self] module, enabled in
+                guard let self else { return }
+                if module == .remote {
+                    Task {
+                        if enabled {
+                            await self.activateGitHubIfSignedIn()
+                            await self.activateJiraIfUnlocked()
+                        } else {
+                            await self.suspendRemoteSources()
+                        }
+                    }
+                }
+                self.activeSearch?.evaluate()
+                self.writeSnapshot()
+            }
+        )
+        self.modules.classifyInitialInstall(freshInstall: freshInstall, isUITest: UITestMode.isActive,
+                                            uiTestArguments: ProcessInfo.processInfo.arguments)
         taskList.onCompletionChanged = { id, isCompleted in
             if !isCompleted { financeTasks.balanceTaskReopened(id) }
             // "Rückgängig": the sample goes and a block that was cut gets its end back, before the plan reads again.
@@ -856,6 +921,7 @@ final class AppEnvironment {
 
     /// Adds GitHub to the task list when credentials exist.
     func activateGitHubIfSignedIn() async {
+        guard modules.isEnabled(.remote) else { return }
         guard await registerGitHubIfSignedIn(reloadOnlySource: true) else { return }
         // Warm the catalog for issue creation, reusing a recent load from the task source.
         _ = await gitHub.catalog(maxAge: Self.catalogMaxAge)
@@ -865,13 +931,14 @@ final class AppEnvironment {
     /// The foreground has already loaded the other providers. A cold background launch still needs them.
     /// Returns `true` only to the caller whose registration performed the requested load.
     private func registerGitHubIfSignedIn(reloadOnlySource: Bool) async -> Bool {
+        guard modules.isEnabled(.remote) else { return false }
         if let running = gitHubRegistration {
             await running.value
             return false
         }
         guard taskList.provider(for: .github) == nil else { return false }
         let registration = Task { @MainActor [weak self] in
-            guard let self, await gitHubTokens.isSignedIn, taskList.provider(for: .github) == nil else { return }
+            guard let self, await gitHubTokens.isSignedIn, modules.isEnabled(.remote), taskList.provider(for: .github) == nil else { return }
             await taskList.register(gitHub, reloadOnlySource: reloadOnlySource)
         }
         gitHubRegistration = registration
@@ -894,8 +961,19 @@ final class AppEnvironment {
     }
 
     func activateJiraIfUnlocked() async {
+        guard modules.isEnabled(.remote) else { return }
         guard !UITestMode.isActive, jira.retryUnlock, let provider = jira.restore() else { return }
         await taskList.register(provider, reloadOnlySource: true)
+    }
+
+    /// Suspends remote providers while the Remote module is turned off, without deleting credentials, cache or selections.
+    func suspendRemoteSources() async {
+        await taskList.unregister(.github)
+        await taskList.unregister(.jira)
+        await notifications.removeNotifications(of: .github)
+        await notifications.removeNotifications(of: .jira)
+        activeSearch?.evaluate()
+        writeSnapshot()
     }
 
     func deactivateJira() async {
@@ -926,6 +1004,11 @@ final class AppEnvironment {
         let notifications = self.notifications
         return SetupModel(store: reminderStore, settings: settings, calendarStore: gateway, isChatGPTSignedIn: ai.isSignedIn,
                           notificationsAllowed: notifications.authorization == .authorized,
+                          showsModuleSelection: modules.needsInitialSelection,
+                          includeRemoteStep: modules.isEnabled(.remote),
+                          onConfirmModules: { [weak self] selected in
+                              self?.modules.confirmOnboardingSelection(selected)
+                          },
                           requestNotifications: { await notifications.requestAuthorization() })
     }
 
@@ -1080,300 +1163,6 @@ final class AppEnvironment {
         scheduleSnapshot()
     }
 
-    // MARK: Search
-
-    /// Opens the search sheet with a fresh model; the previous one is closed.
-    func openSearch() {
-        activeSearch?.close()
-        activeSearch = makeSearchModel()
-        isSearchPresented = true
-    }
-
-    /// Closes the sheet and stops the model; what it loaded is dropped.
-    func closeSearch() {
-        isSearchPresented = false
-        activeSearch?.close()
-    }
-
-    /// Folder names by id, the label of a note in a folder.
-    static func folderNames(_ notes: NoteStore) -> [UUID: String] {
-        Dictionary(notes.folders().map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-    }
-
-    /// The friends of the app search: the name and the name of the circle, in alphabetical order. Only the search sheet reads them;
-    /// the assistant builds its own sources (`AppTools+Search`) and gets no friends.
-    static func searchFriendsSource(store: FriendsStore) -> @MainActor () -> [FriendSearchItem] {
-        let cache = RevisionCache<Int, [FriendSearchItem]>(context: store.context)
-        return {
-            cache.value(for: store.revision) {
-                store.friends()
-                    .sorted { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
-                    .map { FriendSearchItem(id: $0.id, name: $0.displayName, detail: FriendText.circleName($0.circle)) }
-            }
-        }
-    }
-
-    /// Open items of a list that is set up; completed ones stay out (spec F7). Shared by the search sheet and the assistant.
-    static func searchShoppingSource(shopping: ShoppingModel) -> @MainActor () -> [ShoppingSearchItem] {
-        {
-            guard shopping.state == .ready else { return [] }
-            return shopping.openItems.map { ShoppingSearchItem(id: $0.id, name: $0.name, quantity: $0.quantity) }
-        }
-    }
-
-    /// The online issue search of the search sheet and the assistant; reads the GitHub provider when it runs, so a
-    /// sign-in after the start counts. Throws `IssueSearchError.signedOut` without one.
-    static func searchOnlineSource(taskList: TaskListModel) -> @MainActor (String) async throws -> [OnlineIssue] {
-        { [weak taskList] text in
-            guard let taskList, let gitHub = taskList.provider(for: .github) as? GitHubTaskProvider else {
-                throw IssueSearchError.signedOut
-            }
-            // Issues that are among the tasks already stay out; the search adds closed and unassigned ones.
-            let loaded = Set(taskList.items.filter { $0.id.source == .github }.map(\.id.rawValue))
-            return try await gitHub.searchOnline(text, excluding: loaded)
-        }
-    }
-
-    /// A note as the search sees it. The search reads the plain text only: no Markdown, no HTML, no attachment references.
-    /// `gratitude` is the gratitude of the day of a morning note; the app search appends it to the text, the assistant never gets it.
-    /// A hidden note (`isConcealed`: protected and not unlocked) carries its title line only, and no gratitude and no scan text, so the
-    /// search finds it by its title and nothing of the note stays in the search model (NL4a).
-    /// `scanText` is the text recognised in the scans of the note; the app search passes it, the assistant never does.
-    static func searchItem(for note: NoteRecord, folderNames: [UUID: String], gratitude: [String] = [], scanText: String = "",
-                           isConcealed: Bool = false) -> NoteSearchItem {
-        let folderName = note.kind == .free ? note.folderID.flatMap { folderNames[$0] } : nil
-        let text = isConcealed ? NoteText.title(note.text)
-            : ([MarkdownText.plainText(note.text)] + gratitude).joined(separator: "\n")
-        return NoteSearchItem(id: note.id, text: text, kindLabel: folderName ?? kindLabel(of: note.kind),
-                              updatedAt: note.updatedAt, dayKey: note.kind == .free || note.kind == .bibleStudy ? nil : note.dayKey,
-                              isConcealed: isConcealed, scanText: isConcealed ? "" : scanText)
-    }
-
-    /// The notes the assistant's `search` may read: only what `NoteToolAccess` shows, never the gratitude of a day.
-    static func assistantSearchNotes(store: NoteStore) -> [NoteSearchItem] {
-        let access = NoteToolAccess(store: store)
-        let folderNames = folderNames(store)
-        return access.visibleNotes().map { searchItem(for: $0, folderNames: folderNames) }
-    }
-
-    /// What the app search reads (not the assistant): the live notes, the gratitude of a day with a morning note appended to that
-    /// note's text, and every day that only has gratitude as an item of its own. `scanTexts` gives the text recognised in the
-    /// scans of a note (by note ID); the search finds a scan by it.
-    static func appSearchNotes(live: [NoteRecord], folderNames: [UUID: String], gratitudeDays: [PlanDay: [String]],
-                               calendar: Calendar, scanTexts: [UUID: String] = [:],
-                               isConcealed: (NoteRecord) -> Bool = { _ in false }) -> [NoteSearchItem] {
-        var morningDays = Set<PlanDay>()
-        var items = live.map { note -> NoteSearchItem in
-            var gratitude: [String] = []
-            let concealed = isConcealed(note)
-            if note.kind == .morning, let day = note.dayKey.flatMap(NoteDayKey.day) {
-                morningDays.insert(day)
-                gratitude = concealed ? [] : gratitudeDays[day] ?? []
-            }
-            return searchItem(for: note, folderNames: folderNames, gratitude: gratitude, scanText: scanTexts[note.id] ?? "",
-                              isConcealed: concealed)
-        }
-        items += gratitudeSearchItems(gratitudeDays: gratitudeDays, morningNoteDays: morningDays, calendar: calendar)
-        return items
-    }
-
-    /// The text recognised in the scans of each note that has any, by note ID.
-    static func scanTexts(of notes: [NoteRecord], attachments: NoteAttachmentStore?,
-                          isConcealed: (NoteRecord) -> Bool = { _ in false }) -> [UUID: String] {
-        guard let attachments else { return [:] }
-        let index = attachments.index()
-        return notes.reduce(into: [:]) { result, note in
-            guard !isConcealed(note) else { return }
-            let text = NoteAttachmentStore.scanText(text: note.text, index: index)
-            if !text.isEmpty { result[note.id] = text }
-        }
-    }
-
-    /// The days that only have gratitude, one search item each: "Dankbar für: A · B", labelled "Tagesstart", with an id derived
-    /// from the day so it stays the same between two searches. Days with a morning note are left out (their gratitude is part of
-    /// the note's item). Only the app search uses these items.
-    static func gratitudeSearchItems(gratitudeDays: [PlanDay: [String]], morningNoteDays: Set<PlanDay>,
-                                     calendar: Calendar) -> [NoteSearchItem] {
-        gratitudeDays.filter { !morningNoteDays.contains($0.key) && !$0.value.isEmpty }
-            .sorted { $0.key > $1.key }
-            .map { day, entries in
-                NoteSearchItem(id: gratitudeItemID(for: day), text: NotesListView.gratitudeLine(entries),
-                               kindLabel: kindLabel(of: .morning), updatedAt: day.startDate(in: calendar), dayKey: day.dayKey,
-                               routineDay: day)
-            }
-    }
-
-    /// A fixed prefix plus year, month and day: the same day always gives the same id.
-    static func gratitudeItemID(for day: PlanDay) -> UUID {
-        let year = UInt16(clamping: day.year)
-        return UUID(uuid: (0x54, 0x57, 0x47, 0x52, 0x41, 0x54, 0x49, 0x54, UInt8(year >> 8), UInt8(year & 0xFF),
-                           UInt8(clamping: day.month), UInt8(clamping: day.day), 0, 0, 0, 0))
-    }
-
-    /// "Tagesstart" of the day in "Aufgaben": the page of a day that only has gratitude, on top of the folder.
-    func showMorningDay(_ day: PlanDay) {
-        guard let folder = notes.folder(role: .morningRoutine) else { return }
-        pluginPath = [.notes, .notesFolder(.folder(folder.id)), .morningDay(day)]
-        requestedTab = 4
-    }
-
-    /// Name of a note's kind in a search row.
-    static func kindLabel(of kind: NoteKind) -> String {
-        switch kind {
-        case .free: String(localized: "Notiz")
-        case .morning: String(localized: "Tagesstart")
-        case .evening: String(localized: "Tagesabschluss")
-        case .dream: String(localized: "Dream Log")
-        case .journal: String(localized: "Tagebuch")
-        case .bibleStudy: String(localized: "Bible Study")
-        }
-    }
-
-    /// Events for the search sheet and the assistant: the calendars "Planen" reads, fetched off the main thread,
-    /// time blocks dropped, duplicates merged like in "Planen". `nil` without calendar access.
-    private static func searchEventSource(searcher: any EventSearching, store: any ReminderStore, planning: PlanningModel,
-                                          settings: AppSettings) -> @MainActor (DateInterval) async -> [CalendarEvent]? {
-        { interval in
-            guard store.calendarAccessState == .fullAccess else { return nil }
-            let selected = planning.readableCalendarIDs()
-            let raw = await searcher.events(in: interval, calendarIDs: selected)
-            guard store.calendarAccessState == .fullAccess else { return nil }
-            let current = planning.readableCalendarIDs()
-            let visible = current == selected ? raw : raw.filter { current?.contains($0.calendarID) ?? true }
-            return SearchEvents.prepare(visible, planCalendarID: settings.planCalendarID, merge: settings.mergeDuplicateEvents)
-        }
-    }
-
-    private static func searchCalendarNames(planning: PlanningModel) -> @MainActor () -> [String: String] {
-        { Dictionary(planning.eventCalendars.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first }) }
-    }
-
-    /// Completed reminders of the last 12 months plus all completed local tasks.
-    private static func searchCompletedSource(reminders: RemindersTaskProvider, taskList: TaskListModel) -> @MainActor () async -> [CompletedTask] {
-        {
-            let now = Date.now
-            let start = Calendar.tagwerk.date(byAdding: .month, value: -12, to: now) ?? now
-            // The end lies slightly ahead, so a reminder completed this very moment is not cut off.
-            let interval = DateInterval(start: start, end: now.addingTimeInterval(60))
-            let local = (taskList.provider(for: .local) as? LocalTaskProvider)?.completedTasks() ?? []
-            return await reminders.completedTasks(in: interval) + local
-        }
-    }
-
-    /// Wires a search model to the app's sources. Tasks are read from the loaded list, events through the
-    /// search reader in the calendars "Planen" reads, completed reminders of the last 12 months and all
-    /// completed local tasks on demand.
-    private struct NoteSearchCacheKey: Equatable {
-        var notesRevision: Int
-        var attachmentsRevision: Int
-        var routinesRevision: Int
-        var isUnlocked: Bool
-        var isEnabled: Bool
-        var locksPrivateFolders: Bool
-        var canAuthenticate: Bool
-        var calendarID: Calendar.Identifier
-        var timeZoneID: String
-    }
-
-    func makeSearchModel() -> SearchModel {
-        let planning = self.planning
-        let taskList = self.taskList
-        let settings = self.settings
-        let reminderStore = self.reminderStore
-        let searcher = self.eventSearcher
-        let reminders = self.remindersProvider
-        let searchOnline = isGitHubActive ? Self.searchOnlineSource(taskList: taskList) : nil
-        var githubTargets = isGitHubActive ? GitHubTargetSearch.source(provider: gitHub) : nil
-        // UI tests have no GitHub account: with `-TagwerkUITestGitHubCatalog` the search finds invented repositories and projects.
-        if let catalog = UITestMode.githubCatalog { githubTargets = { GitHubTargetSearch.items(from: catalog) } }
-        let notes = self.notes
-        let noteLock = self.noteLock
-        let routines = self.routines
-        let shopping = self.shopping
-        var cachedNoteKey: NoteSearchCacheKey?
-        var cachedNoteItems: [NoteSearchItem] = []
-        let friends = friendsStore
-        let noteKey: @MainActor () -> NoteSearchCacheKey = {
-            let protection = noteLock.protection
-            return NoteSearchCacheKey(
-                notesRevision: notes.revision,
-                attachmentsRevision: notes.attachments?.revision ?? 0,
-                routinesRevision: routines.revision,
-                isUnlocked: noteLock.isUnlocked,
-                isEnabled: protection.isEnabled,
-                locksPrivateFolders: protection.locksPrivateFolders,
-                canAuthenticate: protection.canAuthenticate,
-                calendarID: planning.calendar.identifier,
-                timeZoneID: planning.calendar.timeZone.identifier
-            )
-        }
-        var sources = SearchSources(
-            openTasks: { taskList.items },
-            events: Self.searchEventSource(searcher: searcher, store: reminderStore, planning: planning, settings: settings),
-            calendarNames: Self.searchCalendarNames(planning: planning),
-            completedTasks: Self.searchCompletedSource(reminders: reminders, taskList: taskList),
-            deadlineEventIDs: { planning.deadlineEventIDs(among: $0) },
-            plannedTaskIDs: { planning.planStore.assignedTaskIDs() },
-            notes: {
-                let key = noteKey()
-                if let cachedNoteKey, cachedNoteKey == key {
-                    return cachedNoteItems
-                }
-                // A note in a folder shows the folder name as its label; the trash is not searched. The gratitude of the
-                // morning routine is searched here and nowhere else (never by the assistant).
-                let folderNames = Self.folderNames(notes)
-                // Hidden notes are found by their title only, until the lock is open (NL4a).
-                let privateFolderIDs = notes.privateFolderIDs()
-                let isConcealed: (NoteRecord) -> Bool = { noteLock.isConcealed($0, privateFolderIDs: privateFolderIDs) }
-                let live = notes.notes()
-                let items = Self.appSearchNotes(
-                    live: live,
-                    folderNames: folderNames,
-                    gratitudeDays: routines.gratitudeDays(),
-                    calendar: planning.calendar,
-                    scanTexts: Self.scanTexts(of: live, attachments: notes.attachments, isConcealed: isConcealed),
-                    isConcealed: isConcealed
-                )
-                cachedNoteKey = key
-                cachedNoteItems = items
-                return items
-            },
-            shopping: Self.searchShoppingSource(shopping: shopping),
-            friends: Self.searchFriendsSource(store: friendsStore),
-            settings: { SettingsSearchIndex.searchItems(for: $0) },
-            githubTargets: githubTargets,
-            jira: { [weak taskList] in taskList?.provider(for: .jira) as? JiraTaskProvider },
-            searchOnline: searchOnline)
-        sources.forgetNotes = {
-            cachedNoteKey = nil
-            cachedNoteItems = []
-        }
-        sources.calendarAccess = { reminderStore.calendarAccessState == .fullAccess }
-        sources.remindersAccess = { reminderStore.accessState == .fullAccess }
-        sources.selectedCalendars = { planning.readableCalendarIDs() }
-        sources.snapshotValidator = {
-            let key = noteKey()
-            let items = taskList.items
-            let friendRevision = friends.revision
-            let shoppingState = shopping.state
-            let shoppingItems = shopping.openItems
-            let calendarAccess = reminderStore.calendarAccessState
-            let reminderAccess = reminderStore.accessState
-            let calendars = planning.readableCalendarIDs()
-            return {
-                noteKey() == key && items == taskList.items && friends.revision == friendRevision
-                    && shopping.state == shoppingState && shopping.openItems == shoppingItems
-                    && reminderStore.calendarAccessState == calendarAccess && reminderStore.accessState == reminderAccess
-                    && planning.readableCalendarIDs() == calendars
-            }
-        }
-        if settings.shoppingListID != nil {
-            // A failed write leaves the item on the list; the model reads the rows again either way.
-            sources.checkOffShopping = { id in try? await shopping.checkOff(id: id) }
-        }
-        return SearchModel(sources: sources, calendar: planning.calendar)
-    }
-
     func configureCloud(identifier: String, freshInstall: Bool) {
         guard let attachments = notes.attachments else { return }
         let context = modelContainer.mainContext
@@ -1460,6 +1249,7 @@ final class AppEnvironment {
 
     /// Immediate retry, e.g. when the network returns.
     func retryGitHubIfNeeded() async {
+        guard modules.isEnabled(.remote) else { return }
         guard ReconnectPolicy.needsRetry(taskList.sourceStates[.github]) else { return }
         await taskList.reload(only: [.github])
     }
@@ -1467,6 +1257,7 @@ final class AppEnvironment {
     /// The app returns to the foreground: GitHub is read again when it is offline or failing, or when its last live load is older
     /// than `gitHubForegroundMaxAge`. Reminders and local tasks are not touched; a running GitHub load is not doubled.
     func refreshGitHubOnForeground() async {
+        guard modules.isEnabled(.remote) else { return }
         await taskList.reloadOnForeground(.github, maxAge: Self.gitHubForegroundMaxAge)
     }
 
@@ -1674,148 +1465,4 @@ final class AppEnvironment {
             })
     }
 
-    // MARK: Widget snapshot (phase 4 design §4.1)
-
-    /// The snapshot for today and the next two days; reads EventKit and SwiftData, never the network.
-    func makeSnapshot(now: Date = .now) -> WidgetSnapshot {
-        let today = PlanDay(date: now, calendar: planning.calendar)
-        return WidgetSnapshot.make(createdAt: now, days: planning.snapshotInput(from: today, days: 3),
-                                   todayIntake: snapshotIntake(on: today),
-                                   todayHabits: snapshotHabits(existing: snapshotWriter.current(), now: now),
-                                   unplanned: planning.snapshotUnplanned(today: today),
-                                   showsNutrition: settings.widgetShowsNutrition, calendar: planning.calendar)
-    }
-
-    /// Today's habit counter. While Health values are not current (a cold start, a background run, a failed read) a
-    /// counter calculated without them could be lower than the real one; then the last written counter of the same day
-    /// is kept when it is higher (design §10: "last known values").
-    private func snapshotHabits(existing: WidgetSnapshot?, now: Date) -> SnapshotHabits? {
-        habits.refreshLocal(notify: false)
-        let calendar = planning.calendar
-        guard habits.today == PlanDay(date: now, calendar: calendar), let counter = habits.todayCounter else { return nil }
-        if !habits.hasCurrentHealthFacts, let old = existing?.habits(at: now, calendar: calendar), old.total == counter.total {
-            return SnapshotHabits(done: max(old.done, counter.done), total: counter.total)
-        }
-        return counter
-    }
-
-    /// The day's figures straight from the stores: correct after midnight and on a background launch without a reload. The budget
-    /// comes from the same place as the head of "Erfassen" (`DayBudgets`), so the widget shows the same number. Steps come from the
-    /// last Health read of the capture model and only while they belong to today; like calories and water they stay out of the
-    /// file when the nutrition switch is off.
-    private func snapshotIntake(on day: PlanDay) -> SnapshotIntake? {
-        guard settings.widgetShowsNutrition else { return nil }
-        let figures = budgets.figures(on: day)
-        let steps = day == capture.today ? capture.todaySteps : nil
-        return SnapshotIntake(kcal: figures.totals.kcal, hasEstimate: figures.totals.hasEstimate, goalKcal: figures.plan.kcal,
-                              waterMilliliters: figures.totals.waterMilliliters, goalWaterMilliliters: figures.plan.waterMilliliters,
-                              steps: steps, goalSteps: figures.plan.stepsPerDay, creditedKcal: figures.budget.credited)
-    }
-
-    /// Writes the snapshot. The plan part is only written from loaded task sources; otherwise (Siri in the
-    /// background, a refresh that ran out of time) only today's intake of the existing file is replaced.
-    func writeSnapshot(now: Date = .now) {
-        guard settings.setupCompleted else {
-            snapshotWriter.write(WidgetSnapshot(createdAt: now, days: []))
-            return
-        }
-        if taskList.allSourcesSettled {
-            snapshotWriter.write(makeSnapshot(now: now))
-        } else if let existing = snapshotWriter.current() {
-            let today = PlanDay(date: now, calendar: planning.calendar)
-            snapshotWriter.write(existing.replacingToday(intake: snapshotIntake(on: today),
-                                                         habits: snapshotHabits(existing: existing, now: now),
-                                                         on: today, createdAt: now))
-        }
-    }
-
-    /// Writes the snapshot one second after the last change (several changes arrive together).
-    func scheduleSnapshot() {
-        pendingSnapshot?.cancel()
-        pendingSnapshot = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            self?.writeSnapshot()
-        }
-    }
-
-    /// The habits active today, as names and symbols only, for the configuration dialog of the habit control (#167).
-    func writeControlHabits() {
-        guard let controlState else { return }
-        let today = habits.today
-        controlState.writeHabits(habits.habits.filter { HabitRules.isActive($0, on: today, today: today) }
-            .map { ControlHabit(id: $0.id, name: $0.name, symbol: $0.symbol) })
-    }
-
-    /// Keeps the advice widget in line with the main switch of the daily advice: stores it in the App Group at the start and
-    /// after every change, and reloads the widget only when the stored value changed. The widget needs nothing else from the app.
-    func startAdviceWidgetSync() {
-        guard adviceSwitchUpdates == nil else { return }
-        advice.syncWidgetSwitch()
-        let changes = Observations { @MainActor [weak self] () -> Bool in
-            self?.settings.adviceEnabled ?? true
-        }
-        adviceSwitchUpdates = Task { [weak self] in
-            for await _ in changes { self?.advice.syncWidgetSwitch() }
-        }
-    }
-
-    /// Rewrites the snapshot whenever the plan, tasks, today's intake or the widget-relevant settings change.
-    func startSnapshotUpdates() {
-        guard snapshotUpdates == nil else { return }
-        capture.onTodayChanged = { [weak self] in
-            self?.habits.refreshLocal()
-            self?.scheduleSnapshot()
-        }
-        habits.onChanged = { [weak self] in self?.scheduleSnapshot() }
-        habits.onListChanged = { [weak self] in
-            TagwerkShortcuts.updateAppShortcutParameters()
-            self?.writeControlHabits()
-        }
-        writeControlHabits()
-        // Refreshes the speakable article names once at start; later changes are reported by the hook that
-        // `TagwerkApp` installs at launch (it must also exist when an intent launches the app in the background).
-        TagwerkShortcuts.updateAppShortcutParameters()
-        let changes = Observations { @MainActor [weak self] () -> Int in
-            guard let self else { return 0 }
-            var hasher = Hasher()
-            for day in planning.days {
-                for event in day.events + day.blocks {
-                    hasher.combine(event.id)
-                    hasher.combine(event.title)
-                    hasher.combine(event.start)
-                    hasher.combine(event.end)
-                }
-                hasher.combine(day.deadlines)
-            }
-            hasher.combine(taskList.items)
-            // A waiting mark makes a task rest or return, which changes the counts of the widgets and the watch.
-            hasher.combine(taskList.waitingMarks)
-            // Planning, moving back to the drawer or leaving a task on a past day changes the widget "Ungeplant"
-            // without touching the events above.
-            hasher.combine(planning.unplanned.map(\.id))
-            hasher.combine(taskList.sourceStates.mapValues { String(describing: $0) })
-            hasher.combine(settings.setupCompleted)
-            hasher.combine(settings.widgetShowsNutrition)
-            hasher.combine(settings.goalKilocalories)
-            hasher.combine(settings.goalWaterMilliliters)
-            // The budget follows the plan, the Health values of today and the switches; a change there rewrites the file.
-            hasher.combine(capture.todayFigures)
-            hasher.combine(settings.selectedCalendarIDs)
-            hasher.combine(settings.planCalendarID)
-            hasher.combine(settings.deadlineCalendarIDs)
-            hasher.combine(capture.todayIntake)
-            hasher.combine(capture.todaySteps)
-            hasher.combine(settings.goalStepsPerDay)
-            hasher.combine(habits.todayCounter)
-            return hasher.finalize()
-        }
-        snapshotUpdates = Task { [weak self] in
-            var last: Int?
-            for await value in changes where value != last {
-                last = value
-                self?.scheduleSnapshot()
-            }
-        }
-    }
 }

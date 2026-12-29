@@ -119,19 +119,19 @@ struct RecipeImporterTests {
 
     @Test func photos_goInOneRequestAsOneRecipe_inOrder() async throws {
         responder.enqueue(answer([("Butter", nil, "Kühlregal"), ("Mehl", "500 g", "Vorrat & Konserven")]))
-        let pages = [Data([1]), Data([2]), Data([3])]
+        let pages = (1...10).map { Data([UInt8($0)]) }
         let result = try await importer().read(.photos(pages), language: .german, categoryNames: categories, openItemKeys: [])
         // One request, one message, one image per page in the order given: one recipe.
         #expect(responder.calls.count == 1 && responder.calls[0].input.count == 1)
         guard case .userImages(let text, let jpegs) = responder.calls[0].input[0] else { Issue.record("no images sent"); return }
         #expect(jpegs == pages)
-        #expect(text.contains("3 photos") && text.contains("one recipe") && text.contains("Kühlregal"))
+        #expect(text.contains("10 photos") && text.contains("one recipe") && text.contains("Kühlregal"))
         #expect(result.candidates.map(\.name) == ["Butter", "Mehl"])
     }
 
     @Test func photos_limitsAreEnforcedBeforeAnythingIsSent() async {
-        let tooMany = Array(repeating: Data([1]), count: RecipePhotos.maximumCount + 1)
-        await #expect(throws: RecipeImporter.Failure.photosTooLarge) {
+        let tooMany = Array(repeating: Data([1]), count: 11)
+        await #expect(throws: RecipeImporter.Failure.tooManyPhotos) {
             try await importer().read(.photos(tooMany), language: .german, categoryNames: categories, openItemKeys: [])
         }
         let tooLarge = [Data(count: RecipePhotos.maximumTotalBytes), Data([1])]
@@ -141,15 +141,21 @@ struct RecipeImporterTests {
         await #expect(throws: RecipeImporter.Failure.nothingFound) {
             try await importer().read(.photos([]), language: .german, categoryNames: categories, openItemKeys: [])
         }
-        #expect(responder.calls.isEmpty)
+        await #expect(throws: RecipeImporter.Failure.nothingFound) {
+            try await importer().read(.photos([Data([1]), Data()]), language: .german, categoryNames: categories, openItemKeys: [])
+        }
+        #expect(responder.calls.isEmpty && modelCalls.models == 0)
+        #expect(RecipeImporter.Failure.tooManyPhotos.message.contains("10"))
+        #expect(RecipeImporter.Failure.photosTooLarge.message.contains("6 MiB"))
+        #expect(RecipeImporter.Failure.tooManyPhotos.message != RecipeImporter.Failure.photosTooLarge.message)
     }
 
-    @Test func photos_maximumCountIsAccepted() async throws {
+    @Test func photos_maximumCountAtSixMiBIsAccepted() async throws {
         responder.enqueue(answer([("Butter", nil, "Kühlregal")]))
-        let six = (0..<RecipePhotos.maximumCount).map { Data([UInt8($0 + 1)]) }
-        _ = try await importer().read(.photos(six), language: .german, categoryNames: categories, openItemKeys: [])
+        let pages = Array(repeating: Data([1]), count: 9) + [Data(count: 6 * 1024 * 1024 - 9)]
+        _ = try await importer().read(.photos(pages), language: .german, categoryNames: categories, openItemKeys: [])
         guard case .userImages(_, let jpegs) = responder.calls[0].input[0] else { Issue.record("no images sent"); return }
-        #expect(jpegs.count == 6)
+        #expect(jpegs == pages)
     }
 
     @Test func photos_withoutConsent_sendNothing() async {

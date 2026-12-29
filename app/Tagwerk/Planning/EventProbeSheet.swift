@@ -146,7 +146,9 @@ struct EventProbeSheet: View {
 
     @ViewBuilder
     private var travelRow: some View {
-        if let result, let travel = EventProbeText.travel(result.travel, start: model.draft.start, end: model.draft.end, calendar: calendar) {
+        // Keep the editor mounted while a typed value triggers a new computation.
+        if !model.draft.isAllDay, let note = model.phase.travelNote,
+           let travel = EventProbeText.travel(note, start: model.draft.start, end: model.draft.end, calendar: calendar) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text("Fahrzeit")
@@ -160,7 +162,8 @@ struct EventProbeSheet: View {
             .accessibilityElement(children: .combine)
             Toggle("Ohne Fahrzeit rechnen", isOn: noTravel).accessibilityIdentifier(AccessibilityID.EventProbe.noTravel)
             if !noTravelIsOn {
-                ValueStepper("Minuten eintragen", value: travelMinutes, in: 0...120, unit: "min", buttonStep: 5) {
+                ValueStepper("Minuten eintragen", value: travelMinutes, in: 0...TravelOverrideRules.maximumFixedMinutes,
+                             unit: "min", buttonStep: TravelOverrideRules.stepMinutes) {
                     $0 == 0 ? String(localized: "automatisch") : ValueStepper.minutesText($0)
                 }
                 .accessibilityIdentifier(AccessibilityID.EventProbe.travelMinutes)
@@ -334,21 +337,35 @@ struct EventProbeSheet: View {
         Binding(get: {
             if case .manual(let minutes) = model.travel { return minutes }
             return 0
-        }, set: { model.travel = $0 == 0 ? .known : .manual(minutes: $0) })
+        }, set: { model.travel = .entered(minutes: $0) })
     }
 }
 
 // MARK: - Input helpers
 
 extension PlanningModel {
-    /// A new event on `day` at the chosen or suggested start, in the default calendar: what the form "Neuer Termin" and the
-    /// probe start with.
-    func newEventDraft(on day: PlanDay, gridRange: Range<Int>? = nil) -> EventDraft {
-        let duration = gridRange?.count ?? settings.defaultEventMinutes
-        let start = gridRange.map { day.startDate(in: calendar).addingTimeInterval(TimeInterval($0.lowerBound * 60)) }
-            ?? suggestedBlockStart(on: day, hours: workHours(on: day), minutes: duration, now: now(), calendar: calendar)
-        return EventDraft(title: "", start: start, end: start.addingTimeInterval(TimeInterval(duration * 60)), isAllDay: false,
-                          calendarID: defaultEventCalendarID ?? "", notes: nil, location: nil, url: nil)
+    /// Start from new-event defaults. Only the title, location and duration come from a template.
+    func newEventDraft(on day: PlanDay, gridRange: Range<Int>? = nil, template: CalendarEvent? = nil) -> EventDraft {
+        let start: Date
+        let end: Date
+        if let template, template.isAllDay {
+            // EventKit's end is exclusive. Count calendar days across daylight saving changes.
+            let first = PlanDay(date: template.start, calendar: calendar)
+            let limit = PlanDay(date: template.end, calendar: calendar)
+            let days = max(1, first.days(to: limit, calendar: calendar))
+            start = day.startDate(in: calendar)
+            end = day.adding(days: days, calendar: calendar).startDate(in: calendar)
+        } else {
+            let duration = template.map { max(0, $0.end.timeIntervalSince($0.start)) }
+                ?? TimeInterval((gridRange?.count ?? settings.defaultEventMinutes) * 60)
+            start = gridRange.map { day.startDate(in: calendar).addingTimeInterval(TimeInterval($0.lowerBound * 60)) }
+                ?? suggestedBlockStart(on: day, hours: workHours(on: day), minutes: Int(ceil(duration / 60)), now: now(), calendar: calendar)
+            end = start.addingTimeInterval(duration)
+        }
+        let allDay = template?.isAllDay ?? false
+        return EventDraft(title: template?.title ?? "", start: start, end: end, isAllDay: allDay,
+                          calendarID: defaultEventCalendarID ?? "", notes: nil, location: template?.location, url: nil,
+                          alarms: defaultEventReminders(isAllDay: allDay))
     }
 }
 

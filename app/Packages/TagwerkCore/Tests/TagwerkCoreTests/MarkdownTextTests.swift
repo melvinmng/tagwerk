@@ -259,6 +259,26 @@ struct MarkdownTextTests {
         #expect(MarkdownText.markingCheckboxAsTask(at: 0, in: "- [ ] A\r\n- [ ] B") == "- [ ] A → Aufgabe\r\n- [ ] B")
     }
 
+    @Test func promotingOneOfTwoIdenticalLinesPreservesMixedLineEndingsAndBlocksBothMarkers() {
+        let text = "Title\r\n- [ ] Read\n- [ ] Read\r\nEnd"
+        let marked = MarkdownText.markingCheckboxAsTask(at: 1, in: text, marker: "→ Task")
+        #expect(marked == "Title\r\n- [ ] Read\n- [ ] Read → Task\r\nEnd")
+        #expect(MarkdownText.newTaskTitle(at: 0, in: marked) == "Read")
+        #expect(MarkdownText.newTaskTitle(at: 1, in: marked) == nil)
+        #expect(MarkdownText.checkboxTitle(at: 1, in: marked) == "Read")
+        #expect(MarkdownText.markingCheckboxAsTask(at: 1, in: marked) == marked)
+        let german = MarkdownText.markingCheckboxAsTask(at: 0, in: marked)
+        #expect(MarkdownText.newTaskTitle(at: 0, in: german) == nil)
+    }
+
+    @Test func newTaskTitleKeepsOnlyVisibleSingleLineText() {
+        #expect(MarkdownText.newTaskTitle(at: 0, in: "1. [ ] 1. Mai planen") == "1. Mai planen")
+        #expect(MarkdownText.newTaskTitle(at: 0, in: "- [x] **Review** [map](https://example.org)") == "Review map")
+        #expect(MarkdownText.newTaskTitle(at: 0, in: "- [ ] Read&#10;More") == nil)
+        #expect(MarkdownText.newTaskTitle(at: 0, in: "- [ ] Read **→ Task**") == nil)
+        #expect(MarkdownText.newTaskTitle(at: 0, in: "- [ ] <!-- hidden -->") == nil)
+    }
+
     @Test func checkboxIndex_atLine_findsOnlyCheckboxes() {
         #expect(MarkdownText.checkboxIndex(atLine: 3, in: checklist) == 0)
         #expect(MarkdownText.checkboxIndex(atLine: 4, in: checklist) == 1)

@@ -1,0 +1,3 @@
+# Beträge in Finanzen eingeben
+
+Gib pro Feld einen Betrag mit bis zu zwei Nachkommastellen ein, zum Beispiel `1.234,56` im deutschen oder `1,234.56` im englischen Zahlenformat. Tausendergruppen können auch durch normale, geschützte oder schmale Leerzeichen getrennt werden, etwa `1 234,56`. Nach der ersten Zifferngruppe folgen jeweils genau drei Ziffern pro Gruppe. Ein optionales Eurozeichen steht vor oder hinter dem Betrag. In Feldern für negative Beträge kannst du ein führendes Minus eingeben oder die Taste **±** verwenden. Bei Eingaben wie `12 € 34 €` oder `12 34` erscheint **Kein gültiger Betrag**.

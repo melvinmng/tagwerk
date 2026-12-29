@@ -57,6 +57,15 @@ extension FinanceText {
         return start.formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.wide).year())
     }
 
+    static func plannedDateNotice(_ exclusion: FinancePlannedDateWindow.Exclusion, calendar: Calendar) -> String {
+        switch exclusion {
+        case .assumedBooked:
+            String(localized: "Die Prognose nimmt an, dass dieser Posten bereits gebucht ist, weil sein Datum heute oder früher liegt.")
+        case .afterForecast(let lastDay):
+            String(localized: "Die Prognose reicht bis \(fullDate(lastDay, calendar: calendar)). Dieser Posten liegt danach.")
+        }
+    }
+
     static func forecastStatus(_ forecast: Forecast, calendar: Calendar) -> String {
         guard let warning = forecast.warningMonth else { return String(localized: "Puffer hält in allen 12 Monaten.") }
         return String(localized: "Im \(monthName(warning, calendar: calendar)) kann der Puffer unterschritten werden (≈ geschätzt).")

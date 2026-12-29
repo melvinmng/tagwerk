@@ -80,5 +80,13 @@ final class AccessibilityAuditTaskLoadLargeTextUITests: TaskLoadAuditCase {
         eventually("The estimate was not applied") { quarter.isSelected }
         XCTAssertFalse(none.isSelected)
         try Self.exportLayout(app, screen: "AX5/dark Aufgaben › Aufwand gewählt")
+
+        for minutes in [45, 90] {
+            let preset = app.buttons[AccessibilityID.TaskLoad.estimate(minutes)].firstMatch
+            dragUntilClearOfBars(preset, towardsTopWhileAbsent: false, what: "\(minutes)-minute preset")
+            XCTAssertEqual(preset.label, "\(minutes) Minuten")
+            preset.tap()
+            eventually("The \(minutes)-minute estimate was not applied") { preset.isSelected }
+        }
     }
 }

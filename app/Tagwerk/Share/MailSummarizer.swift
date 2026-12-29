@@ -28,18 +28,21 @@ final class MailSummarizer {
     private let responder: any ResponseStreaming
     private let model: @MainActor () async throws -> String
     private let hasConsent: @MainActor () -> Bool
+    private let allowsLocalOnly: @MainActor () -> Bool
     private let timeout: Duration
     private let language: @MainActor () -> VoiceLanguage
     private let calendar: @MainActor () -> Calendar
     private let now: @MainActor () -> Date
 
     init(responder: any ResponseStreaming, model: @escaping @MainActor () async throws -> String,
-         hasConsent: @escaping @MainActor () -> Bool, timeout: Duration = .seconds(30),
+         hasConsent: @escaping @MainActor () -> Bool, allowsLocalOnly: @escaping @MainActor () -> Bool = { false },
+         timeout: Duration = .seconds(30),
          language: @escaping @MainActor () -> VoiceLanguage = { .app },
          calendar: @escaping @MainActor () -> Calendar = { .tagwerk }, now: @escaping @MainActor () -> Date = { .now }) {
         self.responder = responder
         self.model = model
         self.hasConsent = hasConsent
+        self.allowsLocalOnly = allowsLocalOnly
         self.timeout = timeout
         self.language = language
         self.calendar = calendar
@@ -59,7 +62,7 @@ final class MailSummarizer {
 
     func summarize(subject: String, senderName: String?, body: String) async throws -> MailTaskSuggestion.Normalized {
         // The consent check comes before anything that could reach OpenAI, including the model list.
-        guard hasConsent() else { throw Failure.consentMissing }
+        guard hasConsent() || allowsLocalOnly() else { throw Failure.consentMissing }
         let answer: String
         do {
             let slug = try await model()
@@ -71,6 +74,8 @@ final class MailSummarizer {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {
@@ -91,7 +96,7 @@ final class MailSummarizer {
     /// or wrote are replaced like those in the mail. Without consent nothing happens, not even the model list.
     func revise(subject: String, senderName: String?, body: String, current: MailTaskSuggestion.Normalized, fixed: [String],
                 comment: String) async throws -> MailTaskSuggestion.Normalized {
-        guard hasConsent() else { throw Failure.consentMissing }
+        guard hasConsent() || allowsLocalOnly() else { throw Failure.consentMissing }
         let answer: String
         do {
             let slug = try await model()
@@ -104,6 +109,8 @@ final class MailSummarizer {
             }
         } catch is CancellationError {
             throw CancellationError()
+        } catch is CloudConsentDeniedError {
+            throw Failure.consentMissing
         } catch let error as Failure {
             throw error
         } catch let error as ChatGPTError {

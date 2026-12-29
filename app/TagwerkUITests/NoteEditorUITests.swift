@@ -59,6 +59,60 @@ final class NoteEditorUITests: UITestCase {
         XCTAssertFalse(app.buttons["Fertig"].exists, "A tap on the checkbox started writing")
     }
 
+    func testFreeNoteCheckboxRequiresConfirmationAndMarksOnlyAfterCreation() {
+        openNotes()
+        tapButton("Neue Notiz in Brain Dump")
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        editor.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        let original = "Reiseplanung\n- [ ] Koffer packen\n- [ ] Zug buchen"
+        editor.typeText(original)
+        eventually("The checklist did not reach the editor") { self.editorText == original }
+        tapButton("Fertig")
+
+        let line = pageText("Zug buchen")
+        // WebKit selects words on a long press on text. Use the checkbox of the second line.
+        let box = app.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "elementType == %d", XCUIElement.ElementType.switch.rawValue))
+            .element(boundBy: 1)
+        let marker = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "→ Aufgabe")).firstMatch
+        let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
+        func openTaskSheet() {
+            XCTAssertTrue(line.waitForExistence(timeout: 3 * Self.timeout))
+            XCTAssertTrue(box.waitForExistence(timeout: Self.timeout))
+            let row = line.frame
+            XCTAssertTrue((row.minY...row.maxY).contains(box.frame.midY))
+            box.press(forDuration: 1)
+            let action = app.buttons["Als Aufgabe anlegen"].firstMatch
+            // A press during the first paint can focus the checkbox without opening its menu.
+            if !action.waitForExistence(timeout: Self.timeout) { box.press(forDuration: 1) }
+            XCTAssertTrue(action.waitForExistence(timeout: Self.timeout))
+            action.tap()
+            waitFor("Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.")
+            XCTAssertFalse(title.exists)
+            tapButton("Weiter")
+            XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+            XCTAssertEqual(title.value as? String, "Zug buchen")
+        }
+
+        openTaskSheet()
+        tapButton("Abbrechen")
+        waitUntilGone(title)
+        XCTAssertTrue(line.waitForExistence(timeout: 3 * Self.timeout))
+        XCTAssertFalse(marker.exists)
+
+        openTaskSheet()
+        tapButton("Hinzufügen")
+        waitUntilGone(title)
+        XCTAssertTrue(marker.waitForExistence(timeout: 3 * Self.timeout))
+        tapButton("Mehr")
+        tapButton("Bearbeiten")
+        eventually("Only the selected line should be marked") {
+            self.editorText == original + " → Aufgabe"
+        }
+    }
+
     /// A tap on the empty area below the text is no link: the page reports the fraction of its height and the editor opens
     /// at the nearest line (stage B of the line mapping).
     func testTapBelowTheTextWritesAtTheEnd() {
@@ -102,6 +156,58 @@ final class NoteEditorUITests: UITestCase {
         tapButton("Bearbeiten")
         XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: Self.timeout), "The menu entry did not start writing")
         XCTAssertEqual(editorText, Self.demoText, "The text field shows another text")
+    }
+
+    func testMoveOpenNoteKeepsLatestEditAndCancelKeepsFolder() {
+        openDemoNote()
+        let picker = app.navigationBars["Bewegen nach"]
+        tapButton("Mehr")
+        tapButton("Bearbeiten")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        let newLine = "Letzte Eingabe"
+        app.typeText("\n" + newLine)
+        tapButton("Mehr")
+        tapButton("Bewegen")
+        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        let destination = app.buttons["Brain Dump"].firstMatch
+        scrollTo(destination)
+        destination.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertEqual(editorText, Self.demoText + "\n" + newLine, "Moving lost the latest edit")
+
+        tapButton("Fertig")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout))
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ideen Hausarbeit")).firstMatch
+        XCTAssertFalse(note.exists, "The moved note still appears in the source folder")
+        app.navigationBars.buttons.firstMatch.tap()
+        let folder = app.buttons["Brain Dump, 1"].firstMatch
+        scrollTo(folder)
+        folder.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "The note is missing from the destination")
+        note.tap()
+        XCTAssertTrue(pageText(newLine).waitForExistence(timeout: 3 * Self.timeout), "The latest edit was not saved")
+
+        tapButton("Mehr")
+        tapButton("Bewegen")
+        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        tapButton("Abbrechen")
+        XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "Cancel removed the note from its folder")
+    }
+
+    func testJournalEntryHasNoMoveAction() {
+        openNotes()
+        let journal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagebuch mit Gott")).firstMatch
+        scrollTo(journal)
+        journal.tap()
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ruhig und dankbar")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout))
+        entry.tap()
+        tapButton("Mehr")
+        XCTAssertTrue(app.buttons["Text teilen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["Bewegen"].exists)
     }
 
     func testCheckboxButtonInsertsCheckbox() {

@@ -218,14 +218,55 @@ struct NoteAttachmentStoreTests {
         #expect(attachments.url(for: record.id) != nil && note.deletedAt != nil)
     }
 
+    @Test func moveOpenNote_savesPendingTextAndKeepsNoteAndAttachmentIDs() throws {
+        let settings = try AppSettings.current(in: container.mainContext)
+        let lock = NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+        let destination = try notes.createFolder(name: "Archiv")
+        let note = try #require(notes.create(text: "Text"))
+        let id = note.id
+        let file = try attachments.addFile(at: makeFile(named: "Datei.txt", bytes: 10), to: id)
+        let pendingText = "Neue Zeile\n" + MarkdownText.reference(for: file.id, name: file.fileName, isImage: false)
+
+        notes.moveOpenNote(id, to: destination.id, lock: lock) {
+            #expect(note.folderID == nil)
+            notes.updateText(id, text: pendingText)
+        }
+
+        let reader = NoteStore(context: ModelContext(container))
+        #expect(reader.notes(.folder(destination.id)).map(\.id) == [id])
+        #expect(reader.note(id: id)?.text == pendingText)
+        #expect(reader.notes(.own).isEmpty)
+        #expect(attachments.attachments(of: id).map(\.id) == [file.id])
+        #expect(attachments.data(for: file.id) == Data(repeating: 7, count: 10))
+    }
+
     @Test func emptyTrash_deletesAttachments() throws {
         let trashed = try #require(notes.create(text: "Weg"))
         let live = try #require(notes.create(text: "Bleibt"))
-        let goneFile = try attachments.addFile(at: makeFile(named: "a.pdf", bytes: 10), to: trashed.id)
-        let keptFile = try attachments.addFile(at: makeFile(named: "b.pdf", bytes: 10), to: live.id)
+        let goneID = try attachments.addFile(at: makeFile(named: "a.pdf", bytes: 10), to: trashed.id).id
+        let keptID = try attachments.addFile(at: makeFile(named: "b.pdf", bytes: 10), to: live.id).id
         notes.trash(trashed.id)
-        notes.emptyTrash()
-        #expect(attachments.url(for: goneFile.id) == nil && attachments.url(for: keptFile.id) != nil)
+        let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+        let deletion = try #require(NoteTrashDeletion(notes: notes.notes(.trash), scope: .all, isSearching: false))
+        notes.trash(live.id)
+        let revision = attachments.revision
+        notes.deleteFromTrash(deletion, lock: lock)
+        #expect(attachments.url(for: goneID) == nil && attachments.url(for: keptID) != nil)
+        #expect(filesOnDisk() == ["\(keptID.uuidString).pdf"])
+        #expect(attachments.revision == revision + 1)
+    }
+
+    @Test func rollingBackStagedTrashDeletion_keepsAttachmentFileAndRecord() throws {
+        let note = try #require(notes.create(text: "Keep until saved"))
+        let id = try attachments.addFile(at: makeFile(named: "receipt.pdf", bytes: 10), to: note.id).id
+        notes.trash(note.id)
+        let url = try #require(attachments.url(for: id))
+        let files = try attachments.stageDelete(noteIDs: [note.id])
+        #expect(files == [url])
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        container.mainContext.rollback()
+        #expect(attachments.url(for: id) == url)
+        #expect(FileManager.default.fileExists(atPath: url.path))
     }
 
     @Test func purgeExpired_deletesAttachments() throws {
@@ -275,34 +316,89 @@ struct NoteAttachmentStoreTests {
 
     @Test func duplicateAttachments_newRecordsNewFiles() throws {
         let source = try #require(notes.create(text: "Original"))
-        let target = try #require(notes.create(text: "Kopie"))
         let file = try attachments.addFile(at: makeFile(named: "Rechnung.pdf", bytes: 64), to: source.id)
         let image = try attachments.addImage(makeImage(width: 40, height: 30), to: source.id)
+        let link = MarkdownText.reference(for: file.id, name: "Rechnung", isImage: false)
+        let photo = MarkdownText.reference(for: image.id, name: "Foto", isImage: true)
+        notes.updateText(source.id, text: "    Original\n\(link)\n\(photo)\n\(link)\n")
         clock.now = clock.now.addingTimeInterval(3_600)
-        let mapping = attachments.duplicate(ids: [file.id, image.id], to: target.id)
-        #expect(Set(mapping.keys) == [file.id, image.id])
-        #expect(Set(mapping.values).isDisjoint(with: [file.id, image.id]))
-        let copiedFileID = try #require(mapping[file.id])
+        let target = try #require(notes.duplicate(source.id))
+        let ids = MarkdownText.attachmentReferences(in: target.text)
+        try #require(ids.count == 2)
+        #expect(Set(ids).isDisjoint(with: [file.id, image.id]))
+        let copiedFileID = ids[0]
+        let copiedImageID = ids[1]
+        #expect(target.text == MarkdownText.replacingAttachmentIDs(in: source.text, with: [file.id: copiedFileID, image.id: copiedImageID]))
         let copiedFile = try #require(attachments.record(id: copiedFileID))
         #expect(copiedFile.noteID == target.id && copiedFile.fileName == "Rechnung.pdf" && copiedFile.typeIdentifier == "com.adobe.pdf")
         #expect(copiedFile.byteCount == 64 && copiedFile.createdAt == file.createdAt)
         #expect(attachments.data(for: copiedFile.id) == attachments.data(for: file.id))
-        let copiedImageID = try #require(mapping[image.id])
         let copiedImage = try #require(attachments.record(id: copiedImageID))
         #expect(copiedImage.fileName == "Foto.jpg" && copiedImage.noteID == target.id)
         #expect(attachments.attachments(of: target.id).count == 2 && filesOnDisk().count == 4)
     }
 
-    @Test func duplicateAttachments_missingFileIsSkipped() throws {
+    @Test func duplicate_missingFileRollsBackEarlierFilesAndNote() throws {
         let source = try #require(notes.create(text: "Original"))
-        let target = try #require(notes.create(text: "Kopie"))
         let kept = try attachments.addFile(at: makeFile(named: "a.pdf", bytes: 8), to: source.id)
         let lost = try attachments.addFile(at: makeFile(named: "b.pdf", bytes: 8), to: source.id)
+        let text = [kept, lost].map { MarkdownText.reference(for: $0.id, name: $0.fileName, isImage: false) }.joined(separator: "\n")
+        notes.updateText(source.id, text: text)
         let lostURL = try #require(attachments.url(for: lost.id))
         try FileManager.default.removeItem(at: lostURL)
-        let mapping = attachments.duplicate(ids: [kept.id, lost.id, UUID()], to: target.id)
-        #expect(Set(mapping.keys) == [kept.id])
-        #expect(attachments.attachments(of: target.id).count == 1)
+        let before = filesOnDisk()
+        let revision = notes.revision
+        #expect(notes.duplicate(source.id) == nil)
+        #expect(notes.count == 1 && source.text == text && notes.revision == revision)
+        #expect(filesOnDisk() == before && attachments.records().count == 2)
+    }
+
+    @Test func duplicate_rejectsForeignMissingAndCompanionReferences() throws {
+        let source = try #require(notes.create(text: "Original"))
+        let other = try #require(notes.create(text: "Privat", folderID: notes.ensureJournalFolder().id))
+        let foreign = try attachments.addFile(at: makeFile(named: "Privat.pdf", bytes: 8), to: other.id)
+        let drawing = try addDrawing(to: source)
+        let before = filesOnDisk()
+        for id in [foreign.id, UUID(), drawing.strokes.id] {
+            notes.updateText(source.id, text: MarkdownText.reference(for: id, name: "Datei", isImage: false))
+            #expect(notes.duplicate(source.id) == nil)
+        }
+        notes.updateText(source.id, text: "<a href=\"attachment&#58;\(foreign.id)\">Datei</a>")
+        #expect(notes.duplicate(source.id) == nil)
+        notes.updateText(source.id, text: "<img src=\"attachment&#58;\(drawing.picture.id)\">")
+        #expect(notes.duplicate(source.id) == nil)
+        #expect(notes.count == 2 && filesOnDisk() == before && attachments.records().count == 3)
+    }
+
+    @Test func duplicate_rejectsForeignOrUnreadableDrawingStrokes() throws {
+        let source = try #require(notes.create(text: "Original"))
+        let other = try #require(notes.create(text: "Andere"))
+        let drawing = try addDrawing(to: source)
+        notes.updateText(source.id, text: MarkdownText.reference(for: drawing.picture.id, name: "Bild", isImage: true))
+        drawing.strokes.noteID = other.id
+        let before = filesOnDisk()
+        #expect(notes.duplicate(source.id) == nil && filesOnDisk() == before)
+        drawing.strokes.noteID = source.id
+        try FileManager.default.removeItem(at: attachments.fileURL(for: drawing.strokes))
+        #expect(notes.duplicate(source.id) == nil)
+        attachments.delete(ids: [drawing.strokes.id])
+        #expect(notes.duplicate(source.id) == nil)
+        #expect(notes.count == 2 && filesOnDisk().count == 1 && attachments.records().count == 1)
+    }
+
+    @Test func duplicate_failedCommitDiscardsOnlyStagedCopies() throws {
+        let source = try #require(notes.create(text: "Original"))
+        let drawing = try addDrawing(to: source)
+        let before = filesOnDisk()
+        let revision = attachments.revision
+        var attempted = false
+        let saved = attachments.duplicate(ids: [drawing.picture.id], from: source.id, to: UUID()) { mapping in
+            attempted = mapping[drawing.picture.id] != nil
+            return false
+        }
+        #expect(attempted && !saved && attachments.revision == revision)
+        try container.mainContext.save()
+        #expect(filesOnDisk() == before && attachments.records().count == 2)
     }
 
     @Test func duplicate_createsNoteInSameFolderWithRewrittenReferences() throws {
@@ -328,10 +424,13 @@ struct NoteAttachmentStoreTests {
         let original = try #require(notes.create(text: "Curry"))
         let image = try attachments.addImage(makeImage(width: 40, height: 30), to: original.id)
         notes.updateText(original.id, text: "# Curry\n" + MarkdownText.reference(for: image.id, name: "Foto", isImage: true))
-        let copy = try #require(notes.duplicate(original.id, text: original.text))
+        let copy = try #require(notes.duplicate(original.id))
         notes.trash(original.id)
-        notes.emptyTrash()
-        #expect(attachments.url(for: image.id) == nil)
+        let imageID = image.id
+        let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+        let deletion = try #require(NoteTrashDeletion(notes: notes.notes(.trash), scope: .all, isSearching: false))
+        notes.deleteFromTrash(deletion, lock: lock)
+        #expect(attachments.url(for: imageID) == nil)
         let copiedID = try #require(MarkdownText.attachmentReferences(in: copy.text).first)
         #expect(attachments.url(for: copiedID) != nil)
         // Closing the copy's editor must not remove its pictures either.
@@ -343,7 +442,8 @@ struct NoteAttachmentStoreTests {
         let original = try #require(notes.create(text: "Curry"))
         let image = try attachments.addImage(makeImage(width: 40, height: 30), to: original.id)
         notes.updateText(original.id, text: "# Curry\n" + MarkdownText.reference(for: image.id, name: "Foto", isImage: true))
-        _ = try #require(notes.duplicate(original.id, text: original.text))
+        let copy = try #require(notes.duplicate(original.id))
+        notes.delete(copy.id)
         #expect(attachments.url(for: image.id) != nil)
         #expect(attachments.attachments(of: original.id).map(\.id) == [image.id])
         #expect(MarkdownText.attachmentIDs(in: original.text) == [image.id])
@@ -535,11 +635,14 @@ struct NoteAttachmentStoreTests {
         let scan = try attachments.addData(makePDF(pageColors: [.red, .blue]), fileName: "Scan.pdf", type: .pdf, role: .scan, to: note.id, pageCount: 2)
         attachments.setRecognizedText("Kündigungsfrist", for: scan.id)
         let drawing = try addDrawing(to: note)
-        let target = try #require(notes.create(text: "Kopie"))
-        let mapping = attachments.duplicate(ids: [scan.id, drawing.picture.id], to: target.id)
-        let copiedScan = try #require(mapping[scan.id].flatMap(attachments.record(id:)))
+        let text = [scan, drawing.picture].map { MarkdownText.reference(for: $0.id, name: $0.fileName, isImage: true) }.joined(separator: "\n")
+        notes.updateText(note.id, text: text)
+        let target = try #require(notes.duplicate(note.id))
+        let ids = MarkdownText.attachmentReferences(in: target.text)
+        try #require(ids.count == 2)
+        let copiedScan = try #require(attachments.record(id: ids[0]))
         #expect(copiedScan.roleRaw == "scan" && copiedScan.pageCount == 2 && copiedScan.recognizedText == "Kündigungsfrist" && copiedScan.noteID == target.id)
-        let copiedPicture = try #require(mapping[drawing.picture.id].flatMap(attachments.record(id:)))
+        let copiedPicture = try #require(attachments.record(id: ids[1]))
         let copiedStrokes = try #require(attachments.companion(of: copiedPicture.id, role: .strokes))
         #expect(copiedStrokes.id != drawing.strokes.id && copiedStrokes.noteID == target.id)
         #expect(attachments.data(for: copiedStrokes.id) == Data([1, 2, 3]))

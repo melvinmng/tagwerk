@@ -1,18 +1,20 @@
 import SwiftUI
 import TagwerkCore
 
-/// Which person the sheet "Kontakt festhalten" is open for.
+/// The person and, when editing, the existing history entry.
 struct FriendContactTarget: Identifiable {
     let id: UUID
+    var entry: FriendHistoryRow? = nil
 }
 
-/// "Kontakt festhalten": kind, day and a note for one entry of the history. The footer tells when the person is due again, so the
+/// Kind, day and a note for one entry of the history. The footer tells when the person is due again, so the
 /// effect of a message (a quarter of the rhythm) is visible before it is saved.
 struct FriendContactSheet: View {
     let friendID: UUID
+    private let editingContactID: UUID?
     /// Set when the sheet answers the question after the task of the person was ticked off: it asks first, starts with "Telefoniert"
     /// and writes the source "task".
-    var prompt: FriendContactPrompt?
+    let prompt: FriendContactPrompt?
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
@@ -30,13 +32,26 @@ struct FriendContactSheet: View {
     init(friendID: UUID, today: PlanDay, prompt: FriendContactPrompt? = nil) {
         self.friendID = friendID
         self.prompt = prompt
+        editingContactID = nil
         _draft = State(initialValue: FriendContactDraft(kind: prompt == nil ? .met : .called, day: today))
+    }
+
+    init(friendID: UUID, entry: FriendHistoryRow, calendar: Calendar) {
+        self.friendID = friendID
+        prompt = nil
+        editingContactID = entry.id
+        _draft = State(initialValue: FriendContactDraft(kind: entry.kind, day: entry.day, note: entry.note))
+        _dayChoice = State(initialValue: .other)
+        _otherDate = State(initialValue: entry.day.startDate(in: calendar))
     }
 
     var body: some View {
         let model = environment.friends
         let calendar = environment.friendsStore.calendar
         let today = model.today
+        let isFuture = draft.isInTheFuture(today: today)
+        let preview = model.contactPreview(of: draft, for: friendID, replacing: editingContactID)
+        let cannotSave = isFuture || preview?.isDuplicate != false
         NavigationStack {
             Form {
                 if let prompt {
@@ -72,11 +87,15 @@ struct FriendContactSheet: View {
                     }
                     .accessibilityIdentifier(AccessibilityID.Friends.contactWhen)
                     if dayChoice == .other {
-                        DatePicker("Datum", selection: $otherDate, in: ...today.startDate(in: calendar), displayedComponents: .date)
+                        DatePicker("Datum", selection: $otherDate, in: ...latestPickerDate(today: today, calendar: calendar),
+                                   displayedComponents: .date)
                             .accessibilityIdentifier(AccessibilityID.Friends.contactDate)
                     }
                 } footer: {
-                    footer(model: model, calendar: calendar, today: today)
+                    if let preview {
+                        footer(calendar: calendar, isDuplicate: preview.isDuplicate, isFuture: isFuture,
+                               dueDay: preview.dueDay, rhythmDays: preview.rhythmDays)
+                    }
                 }
                 Section {
                     WrappingFieldPrompt("Notiz (optional)", isEmpty: draft.note.isEmpty) {
@@ -101,7 +120,7 @@ struct FriendContactSheet: View {
             }
             .accessibilityIdentifier(AccessibilityID.Friends.contactForm)
             .scrollEdgeEffectStyle(.hard, for: .bottom)
-            .navigationTitle(putsPromptActionsInForm ? "" : model.name(of: friendID))
+            .navigationTitle(title(model: model))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !putsPromptActionsInForm {
@@ -120,37 +139,53 @@ struct FriendContactSheet: View {
         }
     }
 
-    private var cannotSave: Bool {
-        let model = environment.friends
-        return model.isDuplicate(draft, for: friendID) || draft.isInTheFuture(today: model.today)
+    private func title(model: FriendsModel) -> String {
+        if editingContactID != nil { return String(localized: "Kontakteintrag bearbeiten") }
+        return putsPromptActionsInForm ? "" : model.name(of: friendID)
     }
 
-    @ViewBuilder private func footer(model: FriendsModel, calendar: Calendar, today: PlanDay) -> some View {
+    private func latestPickerDate(today: PlanDay, calendar: Calendar) -> Date {
+        let latest = today.startDate(in: calendar)
+        // A clock change can put a saved entry in the future. Display its date so it can be corrected.
+        return editingContactID == nil ? latest : max(latest, otherDate)
+    }
+
+    private func footer(calendar: Calendar, isDuplicate: Bool, isFuture: Bool, dueDay: PlanDay?, rhythmDays: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            if model.isDuplicate(draft, for: friendID) {
+            if isFuture {
+                WrappingTextLabel.footnote("Wähle heute oder ein früheres Datum.")
+            } else if isDuplicate {
                 WrappingTextLabel.footnote("An diesem Tag gibt es schon einen solchen Eintrag.")
-            } else if let due = model.dueDay(of: draft, for: friendID) {
+            } else if let due = dueDay {
                 WrappingTextLabel(text: FriendText.dueAgainText(due, calendar: calendar, locale: locale), style: .footnote,
                                   color: UIColor(Color.secondaryText))
             }
-            if let rhythm = model.rhythmDays(of: friendID), let hint = draft.messageHint(rhythmDays: rhythm) {
+            if let hint = draft.messageHint(rhythmDays: rhythmDays) {
                 WrappingTextLabel(text: hint, style: .footnote, color: UIColor(Color.secondaryText))
             }
         }
     }
 
-    /// Moves the draft to the day the choice names; a day after today is cut back to today.
     private func updateDay(calendar: Calendar, today: PlanDay) {
         switch dayChoice {
         case .today: draft.day = today
         case .yesterday: draft.day = today.adding(days: -1, calendar: calendar)
         case .dayBefore: draft.day = today.adding(days: -2, calendar: calendar)
-        case .other: draft.day = FriendContactDraft.limited(PlanDay(date: otherDate, calendar: calendar), today: today)
+        case .other:
+            let selectedDay = PlanDay(date: otherDate, calendar: calendar)
+            draft.day = editingContactID == nil ? FriendContactDraft.limited(selectedDay, today: today) : selectedDay
         }
     }
 
     private func save() {
-        let saved = prompt == nil ? environment.friends.save(draft, for: friendID) : environment.friends.saveContactPrompt(draft)
+        let saved: Bool
+        if let editingContactID {
+            saved = environment.friendsStore.updateContact(editingContactID, day: draft.day, kind: draft.kind, note: draft.note)
+        } else if prompt != nil {
+            saved = environment.friends.saveContactPrompt(draft)
+        } else {
+            saved = environment.friends.save(draft, for: friendID)
+        }
         if saved { dismiss() }
     }
 }

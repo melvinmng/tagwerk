@@ -1,5 +1,7 @@
 import SwiftUI
 import TagwerkCore
+import TagwerkFinance
+import UIKit
 
 struct FinancePlannedSheet: View {
     enum Mode {
@@ -9,6 +11,7 @@ struct FinancePlannedSheet: View {
     }
 
     let mode: Mode
+    let dateWindow: FinancePlannedDateWindow?
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
@@ -31,6 +34,8 @@ struct FinancePlannedSheet: View {
 
     var body: some View {
         let model = environment.finance
+        let selectedDay = PlanDay(date: date, calendar: model.calendar)
+        let forecastDay = FinanceDay(year: selectedDay.year, month: selectedDay.month, day: selectedDay.day)
         NavigationStack {
             Form {
                 Section {
@@ -43,6 +48,10 @@ struct FinancePlannedSheet: View {
                 }
                 Section {
                     Toggle("In Prognose einbeziehen", isOn: $draft.isIncluded)
+                        .accessibilityIdentifier("financePlanned.include")
+                    if loaded, let exclusion = dateWindow?.exclusion(for: forecastDay, isIncluded: draft.isIncluded) {
+                        FinancePlannedDateNotice(exclusion: exclusion, calendar: model.calendar, identifier: "financePlanned.dateNotice")
+                    }
                     if !draft.isIncluded {
                         Text("Nicht berücksichtigt").foregroundStyle(.secondaryText)
                     } else if let cents = MoneyField.cents(from: amount, allowsNegative: false), cents > 0 {
@@ -98,5 +107,16 @@ struct FinancePlannedSheet: View {
             model.store.addPlannedItem(draft)
         }
         dismiss()
+    }
+}
+
+struct FinancePlannedDateNotice: View {
+    let exclusion: FinancePlannedDateWindow.Exclusion
+    let calendar: Calendar
+    let identifier: String
+
+    var body: some View {
+        WrappingTextLabel(text: FinanceText.plannedDateNotice(exclusion, calendar: calendar),
+                          style: .footnote, color: UIColor(Color.secondaryText), identifier: identifier)
     }
 }

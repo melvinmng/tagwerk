@@ -1,4 +1,19 @@
+import Foundation
 import SwiftData
+
+/// Initial released schema baseline (1.0.0) for Tagwerk.
+///
+/// Additive columns (with defaults or optional types) and new tables migrate via SwiftData's automatic lightweight
+/// migration from pre-versioned TestFlight / Build 18 stores. Before any future breaking schema change in 2.0.0+,
+/// freeze the modified 1.0.0 `@Model` types as nested snapshots inside `TagwerkSchemaV1` and introduce a
+/// `TagwerkSchemaV2` + `SchemaMigrationPlan` stage.
+enum TagwerkSchemaV1: VersionedSchema {
+    static let versionIdentifier = Schema.Version(1, 0, 0)
+
+    static var models: [any PersistentModel.Type] {
+        ModelContainerFactory.modelTypes
+    }
+}
 
 /// Builds the app's SwiftData container.
 enum ModelContainerFactory {
@@ -32,11 +47,19 @@ enum ModelContainerFactory {
         baseModelTypes + financeModelTypes + [PersonalIssuePlanRecord.self, TaskLoadRecord.self, AppliedDayPlanRecord.self, ExperimentRecord.self, ExperimentDayRecord.self]
     }
 
-    static let schema = Schema(modelTypes)
+    static let schema = Schema(versionedSchema: TagwerkSchemaV1.self)
 
     static func make(inMemory: Bool) throws -> ModelContainer {
-        try ModelContainer(for: schema, configurations: inMemory ? ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-                                                                 : persistentConfiguration())
+        if inMemory {
+            return try ModelContainer(for: schema,
+                                      configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        }
+        return try ModelContainer(for: schema, configurations: persistentConfiguration())
+    }
+
+    static func make(url: URL) throws -> ModelContainer {
+        let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+        return try ModelContainer(for: schema, configurations: config)
     }
 
     /// The store at its place before phase 4. `groupContainer: .none` is required: with the App Group entitlement the

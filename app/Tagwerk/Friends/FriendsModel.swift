@@ -114,6 +114,7 @@ struct FriendTaskAccess {
 struct FriendHistoryRow: Identifiable, Equatable {
     let id: UUID
     var kind: FriendContactKind
+    var day: PlanDay
     /// "Mo., 14. Dez.".
     var dayText: String
     var note: String
@@ -270,7 +271,7 @@ final class FriendsModel {
     func history(of id: UUID) -> [FriendHistoryRow] {
         store.contacts(of: id).compactMap { record in
             guard let day = NoteDayKey.day(record.dayKey) else { return nil }
-            return FriendHistoryRow(id: record.id, kind: record.kind,
+            return FriendHistoryRow(id: record.id, kind: record.kind, day: day,
                                     dayText: FriendText.entryDayText(day, today: store.today, calendar: store.calendar, locale: locale),
                                     note: record.note)
         }
@@ -324,6 +325,19 @@ final class FriendsModel {
     func isDuplicate(_ draft: FriendContactDraft, for id: UUID) -> Bool {
         guard let input = overview.entries[id]?.input else { return false }
         return draft.duplicates(in: input.contacts)
+    }
+
+    /// A missing preview means that the person or the entry being edited disappeared.
+    func contactPreview(of draft: FriendContactDraft, for id: UUID, replacing contactID: UUID?)
+        -> (isDuplicate: Bool, dueDay: PlanDay?, rhythmDays: Int)? {
+        guard let contactID else {
+            guard let days = rhythmDays(of: id) else { return nil }
+            return (isDuplicate(draft, for: id), dueDay(of: draft, for: id), days)
+        }
+        guard let input = store.contactEditInput(for: id, replacing: contactID, rhythm: rhythm()) else { return nil }
+        return (draft.duplicates(in: input.contacts),
+                draft.dueDay(existing: input, today: today, calendar: store.calendar, clearsSnooze: false),
+                input.rhythmDays)
     }
 
     /// Writes the entry of the sheet and shows the capsule that takes it back. `false` when nothing was written.

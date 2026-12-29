@@ -164,6 +164,7 @@ struct AppRouterTests {
     @Test func router_focusRoute_buffersUntilSetupCompletedAndHasNoPrefill() {
         let router = AppRouter()
         #expect(AppRoute.focus.url == FocusLink.url)
+        #expect(AppRouter.requiredModule(for: .focus) == nil)
         #expect(router.open(FocusLink.url))
         #expect(router.takeRequest(setupCompleted: false) == nil)
         #expect(router.takeRequest(setupCompleted: true) == AppRouter.Request(route: .focus, prefill: nil))

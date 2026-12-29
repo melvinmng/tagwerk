@@ -15,8 +15,10 @@ struct FinanceForecastPage: View {
 
     var body: some View {
         let model = environment.finance
+        let snapshot = model.forecastSnapshot
+        let plannedDateWindow = snapshot?.plannedDateWindow
         List {
-            if let snapshot = model.forecastSnapshot {
+            if let snapshot {
                 Section {
                     HStack(alignment: .top) {
                         Image(systemName: snapshot.forecast.warningMonth == nil ? "checkmark.circle" : "exclamationmark.triangle")
@@ -49,7 +51,7 @@ struct FinanceForecastPage: View {
 
             Section {
                 ForEach(model.store.plannedItems(), id: \.id) { record in
-                    plannedRow(record, model: model)
+                    plannedRow(record, model: model, dateWindow: plannedDateWindow)
                 }
                 Button { sheet = PlannedSheet(mode: .create) } label: { Label("Einmalposten hinzufügen", systemImage: "plus.circle") }
                     .accessibilityIdentifier("financeForecast.addItem")
@@ -71,18 +73,19 @@ struct FinanceForecastPage: View {
                 }
             }
         }
-        .sheet(item: $sheet) { FinancePlannedSheet(mode: $0.mode) }
+        .sheet(item: $sheet) { FinancePlannedSheet(mode: $0.mode, dateWindow: plannedDateWindow) }
     }
 
-    private func plannedRow(_ record: FinancePlannedItemRecord, model: FinanceModel) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func plannedRow(_ record: FinancePlannedItemRecord, model: FinanceModel, dateWindow: FinancePlannedDateWindow?) -> some View {
+        let day = FinanceDay(key: record.dayKey)
+        return VStack(alignment: .leading, spacing: 8) {
             Button {
                 sheet = PlannedSheet(mode: .edit(record.id))
             } label: {
                 let signedCents = record.direction == .income ? record.amountCents : -record.amountCents
                 VStack(alignment: .leading, spacing: 4) {
                     FinanceEntryHeading(title: record.title, amount: FinanceText.amount(signedCents))
-                    if let day = FinanceDay(key: record.dayKey) {
+                    if let day {
                         WrappingTextLabel(text: FinanceText.fullDate(day, calendar: model.calendar),
                                           style: .subheadline, compact: true)
                     }
@@ -94,6 +97,10 @@ struct FinanceForecastPage: View {
             .accessibilityIdentifier("financeForecast.edit.\(record.title)")
             Toggle("Mitrechnen", isOn: Binding(get: { record.isIncluded }, set: { model.store.setIncluded(record.id, $0) }))
                 .accessibilityIdentifier("financeForecast.include.\(record.title)")
+            if let day, let exclusion = dateWindow?.exclusion(for: day, isIncluded: record.isIncluded) {
+                FinancePlannedDateNotice(exclusion: exclusion, calendar: model.calendar,
+                                         identifier: "financeForecast.dateNotice.\(record.title)")
+            }
         }
         .swipeActions {
             Button(role: .destructive) { model.store.deletePlannedItem(record.id, undo: environment.undo) } label: { Label("Löschen", systemImage: "trash") }

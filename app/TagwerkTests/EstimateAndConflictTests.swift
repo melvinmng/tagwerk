@@ -26,22 +26,34 @@ struct EstimateHoursTests {
         #expect(point.minutes == 90)
     }
 
+    @Test func quickChoices_includeAllPresetsInAscendingOrder() {
+        #expect(EstimateHours.quickMinutes == [15, 30, 45, 60, 90, 120, 240])
+    }
+
     @Test func minutes_roundToQuarterHourAndClamp() {
-        #expect(EstimateHours.minutes(fromHours: 0.75) == 45)
-        #expect(EstimateHours.minutes(fromHours: 0.8) == 45)
-        #expect(EstimateHours.minutes(fromHours: 0.9) == 60)
-        #expect(EstimateHours.minutes(fromHours: 0.1) == 15)
-        #expect(EstimateHours.minutes(fromHours: 30) == 1800)
-        #expect(EstimateHours.minutes(fromHours: 120) == 7200)
-        #expect(EstimateHours.minutes(fromHours: 0) == nil)
-        #expect(EstimateHours.minutes(fromHours: nil) == nil)
+        #expect(EstimateHours.roundedMinutes(fromHours: 0.75) == 45)
+        #expect(EstimateHours.roundedMinutes(fromHours: 0.8) == 45)
+        #expect(EstimateHours.roundedMinutes(fromHours: 0.9) == 60)
+        #expect(EstimateHours.roundedMinutes(fromHours: 0.1) == 15)
+        #expect(EstimateHours.roundedMinutes(fromHours: 30) == 1800)
+        #expect(EstimateHours.roundedMinutes(fromHours: 120) == 7200)
+        #expect(EstimateHours.roundedMinutes(fromHours: 0) == 0)
     }
 
     @Test func step_movesByQuarterHourWithinBounds() {
         #expect(EstimateHours.stepped(minutes: nil, by: 1) == 15)
-        #expect(EstimateHours.stepped(minutes: 15, by: -1) == nil)
+        #expect(EstimateHours.stepped(minutes: 15, by: -1) == 0)
         #expect(EstimateHours.stepped(minutes: 45, by: 1) == 60)
         #expect(EstimateHours.stepped(minutes: 1440, by: 1) == 1455)
+    }
+
+    @Test func fractionalHours_atThePrecisionLimit() {
+        let lastQuarter = EstimateHours.maximumMinutes / 15
+        let hours = Double(lastQuarter) / 4
+        #expect(EstimateHours.roundedMinutes(fromHours: hours) == lastQuarter * 15)
+        #expect(EstimateHours.roundedMinutes(fromHours: hours + 0.125) == nil)
+        #expect(EstimateHours.roundedMinutes(fromHours: 1e17) == nil)
+        #expect(EstimateHours.roundedMinutes(fromHours: .greatestFiniteMagnitude) == nil)
     }
 }
 
@@ -123,6 +135,12 @@ struct EstimateInputTests {
         input.choose(30)
         #expect(input.minutes == 30)
         #expect(input.text == "0,5")
+        input.choose(45)
+        #expect(input.minutes == 45)
+        #expect(input.text == "0,75")
+        input.choose(90)
+        #expect(input.minutes == 90)
+        #expect(input.text == "1,5")
     }
 
     @Test func endEditing_normalisesTextButKeepsOffGridValue() {
@@ -135,9 +153,57 @@ struct EstimateInputTests {
         var input = EstimateInput(minutes: 60)
         input.typed("abc")
         #expect(input.minutes == 60)
+        #expect(input.hasInvalidEntry)
         input.typed("")
         #expect(input.minutes == nil)
+        #expect(!input.hasInvalidEntry)
+        input.typed(",")
+        #expect(!input.hasInvalidEntry)
+        input.typed("1")
         input.typed("0")
         #expect(input.minutes == nil)
+    }
+
+    @Test(arguments: ["1e17", "-1e17", "1e308", "1e500", "nan", "inf", "-inf", String(repeating: "9", count: 400)])
+    func rejectedHours_keepTheLastValueAndWarn(entry: String) {
+        var input = EstimateInput(minutes: 45)
+        input.typed(entry)
+        #expect(input.minutes == 45)
+        #expect(input.text == entry)
+        #expect(input.hasInvalidEntry)
+        input.endEditing()
+        #expect(input.text == "0,75")
+        #expect(input.hasInvalidEntry)
+        input.typed("1.5")
+        #expect(input.minutes == 90)
+        #expect(!input.hasInvalidEntry)
+    }
+
+    @Test func step_limitAndLegacyOverflowKeepTheValueAndWarn() {
+        let limit = EstimateHours.maximumMinutes
+        var input = EstimateInput(minutes: limit)
+        input.step(1)
+        #expect(input.minutes == limit)
+        #expect(input.hasInvalidEntry)
+        input.choose(nil)
+        #expect(input.minutes == nil)
+        #expect(!input.hasInvalidEntry)
+
+        input = EstimateInput(minutes: Int.max)
+        #expect(!input.hasInvalidEntry)
+        input.step(1)
+        #expect(input.minutes == Int.max)
+        #expect(input.hasInvalidEntry)
+        input.step(-1)
+        #expect(input.minutes == Int.max - 15)
+        #expect(!input.hasInvalidEntry)
+    }
+
+    @Test func editableLargeHours_doNotUseGrouping() {
+        var input = EstimateInput(minutes: 7_200_045)
+        #expect(input.text == "120000,75")
+        input.typed(input.text)
+        #expect(input.minutes == 7_200_045)
+        #expect(!input.hasInvalidEntry)
     }
 }

@@ -203,7 +203,8 @@ struct PlanView: View {
                     }
                 }
                 .sheet(item: $planningDateFor) { item in
-                    RescheduleDateSheet(item: item, planning: true, calendar: model.calendar, now: model.now()) { day in
+                    RescheduleDateSheet(item: item, planning: true, plannedDay: model.plannedDay(of: item.id),
+                                        calendar: model.calendar, now: model.now()) { day in
                         Task { await model.assign(item.id, to: PlanDay(day)) }
                     }
                 }

@@ -36,8 +36,14 @@ struct FriendDetailPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
         .sheet(item: $contactTarget) { target in
-            FriendContactSheet(friendID: target.id, today: environment.friends.today)
-                .modifier(UITestAppearance())
+            Group {
+                if let entry = target.entry {
+                    FriendContactSheet(friendID: target.id, entry: entry, calendar: environment.friendsStore.calendar)
+                } else {
+                    FriendContactSheet(friendID: target.id, today: environment.friends.today)
+                }
+            }
+            .modifier(UITestAppearance())
         }
         .sheet(isPresented: $showsPicker, onDismiss: refreshAfterPicker) {
             ContactSearchSheet(onFinish: finishPicking) {
@@ -227,16 +233,24 @@ struct FriendDetailPage: View {
                 Text("Noch keine Einträge").foregroundStyle(.secondaryText)
             }
             ForEach(showsAllEntries ? rows : Array(rows.prefix(Self.shortHistoryCount))) { row in
-                HStack(spacing: 12) {
-                    Image(systemName: Self.symbol(of: row.kind)).foregroundStyle(.secondaryText).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: "\(FriendText.kindName(row.kind)) · \(row.dayText)")
-                        if !row.note.isEmpty { Text(row.note).font(.subheadline).foregroundStyle(.secondaryText) }
+                Button {
+                    contactTarget = FriendContactTarget(id: friendID, entry: row)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: Self.symbol(of: row.kind)).foregroundStyle(.secondaryText).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: "\(FriendText.kindName(row.kind)) · \(row.dayText)")
+                            if !row.note.isEmpty { Text(row.note).font(.subheadline).foregroundStyle(.secondaryText) }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "pencil").foregroundStyle(.secondaryText).accessibilityHidden(true)
                     }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
+                .accessibilityHint(Text("Kontakteintrag bearbeiten"))
                 .swipeActions(edge: .trailing) {
                     Button(role: .destructive) { environment.friendsStore.deleteContact(row.id, undo: environment.undo) } label: {
                         Label("Löschen", systemImage: "trash")

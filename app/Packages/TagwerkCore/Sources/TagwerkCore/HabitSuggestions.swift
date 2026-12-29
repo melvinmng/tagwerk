@@ -50,27 +50,18 @@ public enum HabitSuggestions {
 
     public struct Plan: Sendable, Equatable {
         public let adoptions: [Adoption]
-        /// Selected suggestions that do not fit under `HabitRules.maximumActive`.
-        public let leftOut: [HabitSuggestion]
     }
 
-    /// Takes the selected suggestions in the given order, as far as `HabitRules.maximumActive` allows (paused habits do not
-    /// count). Every automatic source serves one habit: a source that an existing habit (paused ones included) or an earlier
-    /// suggestion already has turns the suggestion into a manual habit.
+    /// Keeps every selection in order. Sources used by existing habits (including paused ones) or earlier selections
+    /// stay with those habits, so the new habit is checked manually.
     public static func plan(selected: [HabitSuggestion], existing: [Habit]) -> Plan {
-        let capacity = max(0, HabitRules.maximumActive - existing.filter { $0.pausedSince == nil }.count)
         var taken = Set(existing.map(\.source).filter { $0 != .manual })
-        var adoptions: [Adoption] = []
-        var leftOut: [HabitSuggestion] = []
-        for suggestion in selected {
-            guard adoptions.count < capacity else { leftOut.append(suggestion); continue }
-            var source = suggestion.source
-            if source != .manual {
-                if taken.contains(source) { source = .manual } else { taken.insert(source) }
-            }
-            adoptions.append(Adoption(suggestion: suggestion, source: source))
+        let adoptions = selected.map { suggestion in
+            let source = suggestion.source
+            let available = source == .manual || taken.insert(source).inserted
+            return Adoption(suggestion: suggestion, source: available ? source : .manual)
         }
-        return Plan(adoptions: adoptions, leftOut: leftOut)
+        return Plan(adoptions: adoptions)
     }
 
     /// The habits to save for a plan: after the existing ones in the list, counting from `today`.

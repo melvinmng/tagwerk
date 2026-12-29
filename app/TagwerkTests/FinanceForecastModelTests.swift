@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import Testing
 import TagwerkCore
+import TagwerkFinance
 @testable import Tagwerk
 
 @MainActor
@@ -121,6 +122,52 @@ struct FinanceForecastModelTests {
         #expect(after.forecast.months[3].plannedItemIDs.isEmpty)
         #expect(after.forecast.months[3].middle.cents - before.forecast.months[3].middle.cents == 140_000)
         #expect(after.forecast.months[4].middle.cents - before.forecast.months[4].middle.cents == 140_000)
+    }
+
+    @Test func plannedDateExclusionsMatchTheActualForecastAcrossMonthAndYearBoundaries() throws {
+        let lastDay = try #require(FinanceDay(key: "2027-11-30"))
+        let cases: [(key: String, isIncluded: Bool, exclusion: FinancePlannedDateWindow.Exclusion?)] = [
+            ("2026-12-14", true, .assumedBooked),
+            ("2026-12-15", true, .assumedBooked),
+            ("2026-12-16", true, nil),
+            ("2026-12-31", true, nil),
+            ("2027-01-01", true, nil),
+            ("2027-11-30", true, nil),
+            ("2027-12-01", true, .afterForecast(lastDay: lastDay)),
+            ("2026-12-15", false, nil),
+            ("2027-11-30", false, nil),
+            ("2027-12-01", false, nil),
+        ]
+        let records = cases.map { testCase in
+            store.addPlannedItem(FinancePlannedItemDraft(title: testCase.key, amountCents: 500,
+                                                       dayKey: testCase.key, isIncluded: testCase.isIncluded))
+        }
+        let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
+        #expect(model.forecastSnapshot == nil)
+        store.setBalance(accountID: cash.id, day: today, cents: 0)
+        let snapshot = try #require(model.forecastSnapshot)
+        let window = try #require(snapshot.plannedDateWindow)
+        #expect(window.lastDay == lastDay)
+        let countedIDs = Set(snapshot.forecast.months.flatMap(\.plannedItemIDs))
+        for (testCase, record) in zip(cases, records) {
+            let item = try #require(record.forecastItem)
+            #expect(window.exclusion(for: item.day, isIncluded: item.isIncluded) == testCase.exclusion)
+            #expect(countedIDs.contains(record.id) == (testCase.isIncluded && testCase.exclusion == nil))
+        }
+    }
+
+    @Test func tomorrowOnNewYearsDayIsIncludedAfterAnEmptyFirstMonth() throws {
+        let newYearsEve = try #require(FinanceDay(key: "2026-12-31"))
+        let newYearsDay = try #require(FinanceDay(key: "2027-01-01"))
+        let item = PlannedItem(id: UUID(), direction: .expense, amount: Money(cents: 500), day: newYearsDay)
+        let input = ForecastInput(today: newYearsEve, liquidStart: .zero, recurring: [], planned: [item],
+                                  variablePerMonth: .zero, marginPercent: 15, buffer: .zero, months: 2)
+        let snapshot = FinanceForecastSnapshot(input: input)
+        let window = try #require(snapshot.plannedDateWindow)
+        #expect(window.lastDay.key == "2027-01-31")
+        #expect(window.exclusion(for: newYearsEve, isIncluded: true) == .assumedBooked)
+        #expect(window.exclusion(for: newYearsDay, isIncluded: true) == nil)
+        #expect(snapshot.forecast.months.map(\.plannedItemIDs) == [[], [item.id]])
     }
 
     @Test func undoRestoresTheItemWithItsOriginalIdentityAndAssignment() throws {

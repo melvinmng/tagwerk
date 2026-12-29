@@ -15,6 +15,7 @@ final class CloudSync {
     private(set) var running = false
     private(set) var lastSync: Date?
     private(set) var failure: CloudFailure?
+    private(set) var conflicts: [CloudConflictItem] = []
     @ObservationIgnored private let local: CloudLocalStore
     @ObservationIgnored private let database: any CloudDatabase
     @ObservationIgnored private let defaults: UserDefaults
@@ -25,6 +26,7 @@ final class CloudSync {
     @ObservationIgnored nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
     @ObservationIgnored private var requested = false
     @ObservationIgnored private var resetHistory = false
+    @ObservationIgnored private var lastSyncedRemote: CloudSnapshot?
     private static let preference = "tagwerk.cloud.enabled"
 
     init(local: CloudLocalStore, database: any CloudDatabase, defaults: UserDefaults = .standard,
@@ -47,12 +49,36 @@ final class CloudSync {
 
     func observe(_ context: ModelContext) {
         guard observer == nil else { return }
-        observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] _ in
+        local.enableChangeTracking()
+        observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] notification in
+            let entityNames = Self.changedEntityNames(in: notification)
             Task { @MainActor in
-                guard let self, self.enabled else { return }
+                guard let self else { return }
+                let shouldSync: Bool
+                if let entityNames {
+                    shouldSync = self.local.markDirty(entityNames: entityNames)
+                } else {
+                    self.local.markAllDirty()
+                    shouldSync = true
+                }
+                guard self.enabled, shouldSync else { return }
                 self.schedule()
             }
         }
+    }
+
+    private nonisolated static func changedEntityNames(in notification: Notification) -> Set<String>? {
+        guard let userInfo = notification.userInfo else { return nil }
+        let keys: [ModelContext.NotificationKey] = [.insertedIdentifiers, .updatedIdentifiers, .deletedIdentifiers]
+        var names: Set<String> = []
+        var foundKey = false
+        for key in keys {
+            if let identifiers = userInfo[key] as? [PersistentIdentifier] {
+                foundKey = true
+                for identifier in identifiers { names.insert(identifier.entityName) }
+            }
+        }
+        return foundKey ? names : nil
     }
 
     deinit {
@@ -64,8 +90,13 @@ final class CloudSync {
         defaults.set(value, forKey: Self.preference)
         enabled = value
         failure = nil
+        conflicts = []
         scheduled?.cancel()
-        if value { Task { await sync() } }
+        if value {
+            local.markAllDirty()
+            lastSyncedRemote = nil
+            Task { await sync() }
+        }
     }
 
     private func schedule() {
@@ -99,14 +130,18 @@ final class CloudSync {
         do {
             try await reconcile(choice: choice)
             failure = nil
+            conflicts = []
         } catch CloudFailure.changed {
             requested = true
         } catch let error as CloudFailure {
             failure = error
+            if error != .conflict { conflicts = [] }
         } catch is DecodingError {
             failure = .invalidData
+            conflicts = []
         } catch {
             failure = .unavailable
+            conflicts = []
         }
     }
 
@@ -126,13 +161,22 @@ final class CloudSync {
         if remote == nil, state?.hashes != nil { throw CloudFailure.missingSnapshot }
         if state == nil { try save(Checkpoint(account: account)) }
         flush()
+        if choice == nil, !local.hasPendingLocalChanges, let remote, remote == lastSyncedRemote, state?.hashes != nil {
+            return
+        }
         let original = try local.read()
         let merged: CloudRows
         if let remote {
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
-            guard initial.keys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
-            merged = try CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes, defaults: initial, choice: choice)
+            guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
+            do {
+                merged = try CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes, defaults: initial, choice: choice)
+            } catch CloudFailure.conflict {
+                let keys = CloudMerge.conflictKeys(local: here, remote: remote.rows, baseline: state?.hashes, defaults: initial)
+                conflicts = CloudConflictDescriber.describe(keys: keys, local: here, remote: remote.rows)
+                throw CloudFailure.conflict
+            }
         } else {
             // Wait for portable content or a changed setting before creating the first snapshot.
             guard original != (try local.defaults()) else { return }
@@ -178,6 +222,7 @@ final class CloudSync {
             try local.apply(merged, downloads: downloads)
         }
         try save(Checkpoint(account: account, hashes: merged.mapValues(CloudSnapshot.digest), date: Date()))
+        lastSyncedRemote = snapshot
         if merged != original { await refresh() }
     }
 }

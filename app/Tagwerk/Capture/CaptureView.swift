@@ -5,6 +5,7 @@ import TagwerkCore
 /// The "Erfassen" tab (mockup E1a): the day against the goals, quick entry, and the entries grouped by kind.
 struct CaptureView: View {
     @Bindable var model: CaptureModel
+    @Environment(\.locale) private var locale
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: CaptureSheet?
     @State private var showsReview = false
@@ -16,6 +17,7 @@ struct CaptureView: View {
     enum CaptureSheet: Identifiable {
         case newMeal(text: String? = nil)
         case meal(MealValue)
+        case copyMealToToday(MealValue)
         case drinks
         case drink(DrinkValue)
         case newWorkout(activity: WorkoutActivity? = nil, minutes: Int? = nil)
@@ -29,6 +31,7 @@ struct CaptureView: View {
             switch self {
             case .newMeal(let text): "newMeal-\(text ?? "")"
             case .meal(let meal): "meal-\(meal.id)"
+            case .copyMealToToday(let meal): "copyMealToToday-\(meal.id)"
             case .drinks: "drinks"
             case .drink(let drink): "drink-\(drink.id)"
             case .newWorkout(let activity, let minutes): "newWorkout-\(activity?.rawValue ?? "")-\(minutes ?? 0)"
@@ -102,16 +105,18 @@ struct CaptureView: View {
                         MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, initialText: text)
                     case .meal(let meal):
                         MealSheet(model: model, estimator: environment.mealEstimator, existing: meal)
+                    case .copyMealToToday(let meal):
+                        MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, copyForToday: meal)
                     case .drinks: DrinkSheet(model: model)
                     case .drink(let drink):
                         DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
                     case .newWorkout(let activity, let minutes):
-                        WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes)
-                    case .workout(let workout): WorkoutSheet(model: model, existing: workout)
+                        WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes, locale: locale)
+                    case .workout(let workout): WorkoutSheet(model: model, existing: workout, locale: locale)
                     case .activeBreakdown: BudgetBreakdownSheet(model: model)
                     case .foreignIntake:
                         if let foreign = model.current.figures.totals.foreign { ForeignIntakeSheet(foreign: foreign) }
-                    case .newWeight: WeightSheet(model: model, existing: nil)
+                    case .newWeight: WeightSheet(model: model, existing: nil, initialDate: model.entryDate)
                     case .weight(let weight): WeightSheet(model: model, existing: weight)
                     }
                 }
@@ -137,7 +142,7 @@ struct CaptureView: View {
                 Section {
                     quickEntry
                 } footer: {
-                    if !data.hasEntries, data.figures.totals.foreign == nil, latestWeight(on: data.day) == nil {
+                    if !data.hasEntries, data.figures.totals.foreign == nil {
                         Text(data.day == model.today ? "Noch keine Einträge" : "An diesem Tag ist nichts erfasst.")
                             .foregroundStyle(.secondaryText)
                     }
@@ -148,15 +153,17 @@ struct CaptureView: View {
                 }
                 if data.hasEntries {
                     Section {
-                        AdaptiveValueRow {
-                            Text("Einträge").font(.headline)
-                        } value: {
-                            Button {
-                                withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
-                            } label: { Label("Alle anzeigen", systemImage: "arrow.down") }
-                            .buttonStyle(.borderless)
-                            .frame(minHeight: 44)
-                            .accessibilityLabel("Tagesprotokoll")
+                        if data.hasLogEntries {
+                            AdaptiveValueRow {
+                                Text("Einträge").font(.headline)
+                            } value: {
+                                Button {
+                                    withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
+                                } label: { Label("Alle anzeigen", systemImage: "arrow.down") }
+                                .buttonStyle(.borderless)
+                                .frame(minHeight: 44)
+                                .accessibilityLabel("Tagesprotokoll")
+                            }
                         }
                         recentEntry(data)
                     }
@@ -187,7 +194,7 @@ struct CaptureView: View {
                     .foregroundStyle(.primary)
                     .accessibilityIdentifier(AccessibilityID.Trend.entry)
                 }
-                if data.hasEntries {
+                if data.hasLogEntries {
                     Text("Tagesprotokoll").font(.headline).accessibilityAddTraits(.isHeader)
                         .listRowBackground(Color.clear).id("capture.entries")
                 }
@@ -286,16 +293,9 @@ struct CaptureView: View {
 
     // MARK: Sections
 
-    /// Compare entry times on the displayed day, excluding imports that have no editor.
-    private func latestWeight(on day: PlanDay) -> WeightMeasurement? {
-        let start = day.startDate(in: model.calendar)
-        let end = day.adding(days: 1, calendar: model.calendar).startDate(in: model.calendar)
-        return model.weights.ownMeasurements(in: DateInterval(start: start, end: end)).last
-    }
-
     @ViewBuilder
     private func recentEntry(_ data: CaptureDay) -> some View {
-        if let (date, title, editor) = latestEntry(data, weight: latestWeight(on: data.day)) {
+        if let (date, title, editor) = latestEntry(data) {
             Button { sheet = editor } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -314,7 +314,8 @@ struct CaptureView: View {
         }
     }
 
-    private func latestEntry(_ data: CaptureDay, weight: WeightMeasurement?) -> (Date, String, CaptureSheet)? {
+    /// Compare entry times on the displayed day, excluding imports that have no editor.
+    private func latestEntry(_ data: CaptureDay) -> (Date, String, CaptureSheet)? {
         var entries: [(Date, String, CaptureSheet)] = []
         if let meal = data.meals.max(by: { $0.date < $1.date }) {
             entries.append((meal.date, meal.title, .meal(meal)))
@@ -325,8 +326,8 @@ struct CaptureView: View {
         if let workout = data.workouts.filter({ $0.isOwn }).max(by: { $0.start < $1.start }) {
             entries.append((workout.start, workout.activity.displayName, .workout(workout)))
         }
-        if let weight, let own = model.weights.weight(weight.id) {
-            entries.append((own.date, WeightFormat.kilograms(own.kilograms), .weight(own)))
+        if let weight = data.latestWeight {
+            entries.append((weight.date, WeightFormat.kilograms(weight.kilograms), .weight(weight)))
         }
         return entries.max { $0.0 < $1.0 }
     }
@@ -339,7 +340,12 @@ struct CaptureView: View {
                 ForEach(data.meals) { meal in
                     Button { sheet = .meal(meal) } label: { MealRow(meal: meal, calendar: model.calendar) }
                         .tint(.primary)
-                        .contextMenu { deleteButton(meal.id) }
+                        .contextMenu {
+                            Button("Für heute übernehmen", systemImage: "calendar.badge.plus") {
+                                sheet = .copyMealToToday(meal)
+                            }
+                            deleteButton(meal.id)
+                        }
                 }
                 // Entries of other apps: one row with the day total and the app names; it has no editor and no delete.
                 if let foreign {
@@ -628,8 +634,8 @@ struct WorkoutRow: View {
                     Text(caption).font(.caption).foregroundStyle(.secondaryText)
                 }
             } value: {
-                if let kilocalories = workout.kilocalories, kilocalories > 0 {
-                    Text("\(Int(kilocalories.rounded())) kcal").monospacedDigit().foregroundStyle(.secondaryText)
+                if let kilocalories = workout.kilocalories.flatMap(WorkoutEnergy.roundedKilocalories) {
+                    Text("\(kilocalories) kcal").monospacedDigit().foregroundStyle(.secondaryText)
                 }
             }
         }

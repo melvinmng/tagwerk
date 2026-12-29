@@ -332,7 +332,8 @@ struct TaskListView: View {
                 }
             }
             .sheet(item: $planningDateFor) { item in
-                RescheduleDateSheet(item: item, planning: true, calendar: model.calendar, now: model.now()) { day in
+                RescheduleDateSheet(item: item, planning: true, plannedDay: environment.planning.plannedDay(of: item.id),
+                                    calendar: model.calendar, now: model.now()) { day in
                     Task { await environment.planning.assign(item.id, to: PlanDay(day)) }
                 }
             }
@@ -392,7 +393,8 @@ struct TaskListView: View {
                 isSelecting: isSelecting,
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
-                waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), onOpen: { openOrSelect(item) }) {
+                waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), issueLink: TaskIssueLink(item),
+                onOpen: { openOrSelect(item) }) {
             if isWritable(item) { Task { await model.complete(item.id) } }
             else if item.id.source == .jira { openOrSelect(item) }
             else { showsOfflineInfo = true }
@@ -528,7 +530,7 @@ struct TaskListView: View {
             BulkDateSheet(title: target == .plan ? "Einplanen am" : "Fällig am", calendar: model.calendar) { date in
                 switch target {
                 case .plan: runBulk { ids in await environment.planning.plan(ids, to: PlanDay(date: date, calendar: model.calendar)) }
-                case .due: runBulk(writableOnly: true) { ids in await model.reschedule(ids, option: .date(DueDate(date: date, includeTime: false, calendar: model.calendar))) }
+                case .due: bulkDue(.date(DueDate(date: date, includeTime: false, calendar: model.calendar)))
                 }
             }
         }
@@ -542,6 +544,7 @@ struct TaskListView: View {
 
     /// Mockup F1 for a selection: planned day, due date, done, delete.
     @ViewBuilder private var bulkMenu: some View {
+        let dueCount = model.dueRescheduleIDs(in: selection).count
         Section("Einplanen · nur in Tagwerk") {
             ControlGroup {
                 Button("Heute", systemImage: "sun.max") { runBulk { ids in await environment.planning.planToday(ids) } }
@@ -564,8 +567,9 @@ struct TaskListView: View {
                 Button("Nächste Woche (Mo)") { bulkDue(.nextMonday) }
                 Button("Datum wählen …") { bulkDate = .due }
             } label: {
-                Label("Fälligkeit verschieben", systemImage: "calendar.badge.clock")
+                Label("Fälligkeit verschieben · \(dueCount) Aufgaben", systemImage: "calendar.badge.clock")
             }
+            .disabled(dueCount == 0)
         }
         Section {
             Button("Erledigt", systemImage: "checkmark.circle") { runBulk(writableOnly: true) { ids in await model.complete(ids) } }
@@ -581,12 +585,18 @@ struct TaskListView: View {
     }
 
     private func bulkDue(_ option: RescheduleOption) {
-        runBulk(writableOnly: true) { ids in await model.reschedule(ids, option: option) }
+        let ids = model.dueRescheduleIDs(in: selection)
+        guard !ids.isEmpty else { return }
+        runBulk(ids) { ids in await model.reschedule(ids, option: option) }
     }
 
     /// Runs an action on the selection and leaves selection mode. Writes to the source skip offline (read-only) tasks.
     private func runBulk(writableOnly: Bool = false, _ action: @escaping ([TaskID]) async -> Void) {
         let ids = model.items.filter { selection.contains($0.id) && (!writableOnly || isWritable($0)) }.map(\.id)
+        runBulk(ids, action)
+    }
+
+    private func runBulk(_ ids: [TaskID], _ action: @escaping ([TaskID]) async -> Void) {
         selection.removeAll()
         isSelecting = false
         Task { await action(ids) }

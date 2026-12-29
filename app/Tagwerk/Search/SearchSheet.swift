@@ -92,7 +92,8 @@ struct SearchSheet: View {
             NewTaskSheet(model: environment.taskList, destination: destination)
         }
         .sheet(item: $planningDateFor) { item in
-            RescheduleDateSheet(item: item, planning: true, calendar: calendar, now: now) { day in
+            RescheduleDateSheet(item: item, planning: true, plannedDay: environment.planning.plannedDay(of: item.id),
+                                calendar: calendar, now: now) { day in
                 plan(item) { await environment.planning.assign(item.id, to: PlanDay(day)) }
             }
         }

@@ -133,6 +133,11 @@ enum AccessibilityID {
         static let fireDatePreview = "eventReminders.fireDatePreview"
     }
 
+    enum EventLink {
+        static let open = "entry.link.open"
+        static let copy = "entry.link.copy"
+    }
+
     enum EventEdit {
         static let title = "eventEdit.title"
         /// The field "Ort" of the event form.
@@ -205,6 +210,8 @@ enum AccessibilityID {
         static let recipeToList = "shopping.recipeToList"
         static let recipeSaveOnly = "shopping.recipeSaveOnly"
         static let recipeExcerpt = "shopping.recipeExcerpt"
+        static let recipeFolderSearch = "shopping.recipeFolder.search"
+        static let recipeOtherNotesSearch = "shopping.recipeOtherNotes.search"
     }
 
     enum TaskLoad {
@@ -234,7 +241,12 @@ enum AccessibilityID {
         static func completion(_ title: String) -> String { "tasks.complete.\(title)" }
         /// The title field of the task editor (a filled field has no placeholder to find it by).
         static let editorTitle = "tasks.editorTitle"
+        static let editorComment = "tasks.editorComment"
         static let sharedTitle = "tasks.sharedTitle"
+        static let dueToday = "tasks.new.dueToday"
+        static let dueTomorrow = "tasks.new.dueTomorrow"
+        static let dueNextMonday = "tasks.new.dueNextMonday"
+        static let newReminders = "tasks.new.reminders"
     }
 
     enum SettingsAccess {
@@ -346,10 +358,12 @@ enum AccessibilityID {
     enum Travel {
         /// The capsule "10 min zu früh" of a trip that starts before the previous event ends.
         static let warningCapsule = "travel.warningCapsule"
+        static let departurePreview = "travel.departurePreview"
     }
 
     enum Capture {
         static let waterMetric = "capture.waterMetric"
+        static let drinkBalance = "capture.drinkBalance"
         /// The budget line of the day head ("Ziel + Aktiv − Gegessen = Noch"): one element with a spoken sentence.
         static let budgetLine = "capture.budgetLine"
         /// The "Aktiv" term of the budget line, which opens the breakdown.
@@ -366,6 +380,7 @@ enum AccessibilityID {
         static let weightSave = "capture.weightSave"
         /// The weight row of the morning start.
         static let morningWeight = "capture.morningWeight"
+        static let earlierGoalPlan = "capture.earlierGoalPlan"
     }
 
     enum Trend {
@@ -561,6 +576,9 @@ enum AccessibilityID {
         static let historyDeleteConfirm = "financeHistory.deleteConfirm"
         static let historyEdit = "financeHistory.edit"
         static func historyRow(_ dayKey: String) -> String { "financeHistory.row.\(dayKey)" }
+        static let balanceCorrectionAmount = "financeBalanceCorrection.amount"
+        static let balanceCorrectionSave = "financeBalanceCorrection.save"
+        static let balanceCorrectionCancel = "financeBalanceCorrection.cancel"
         /// The "±" key above the keyboard of a money field.
         static let moneySign = "finance.money.sign"
     }

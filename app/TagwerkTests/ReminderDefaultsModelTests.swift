@@ -83,6 +83,20 @@ struct ReminderDefaultsModelTests {
         #expect(model.rowSummary(for: .init(kind: .event, isAllDay: true), locale: german) == "Am Tag selbst")
     }
 
+    @Test func rowSummary_distinguishesBothListsInGermanAndEnglish() {
+        var defaults = ReminderDefaults()
+        defaults.set([.before(amount: 0, unit: .minutes)], for: .event, isAllDay: false)
+        defaults.set([.before(amount: 0, unit: .days)], for: .event, isAllDay: true)
+        let model = ReminderDefaultsModel(defaults: defaults)
+        let timed = ReminderDefaultsModel.Slot(kind: .event, isAllDay: false)
+        let allDay = ReminderDefaultsModel.Slot(kind: .event, isAllDay: true)
+        let english = Locale(identifier: "en_US")
+        #expect(model.rowSummary(for: timed, locale: german) == "Zum Beginn")
+        #expect(model.rowSummary(for: allDay, locale: german) == "Am Tag selbst")
+        #expect(model.rowSummary(for: timed, locale: english) == "At start")
+        #expect(model.rowSummary(for: allDay, locale: english) == "On the day")
+    }
+
     @Test func slots_timeBlock_hasOnlyTheTimedList() {
         let slots = ReminderDefaultsModel.slots.filter { $0.kind == .timeBlock }
         #expect(slots == [.init(kind: .timeBlock, isAllDay: false)])

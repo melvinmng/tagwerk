@@ -48,6 +48,29 @@ struct IntakeStoreTests {
         #expect(store.unsyncedEntries().count == 1)
     }
 
+    @Test(arguments: [0.25, 0.75, 1.25, 5.0])
+    func mealFactor_survivesStorageAndScalesTotals(factor: Double) throws {
+        var lunch = meal()
+        store.addMeal(lunch, estimatedAt: noon)
+        lunch.items[0].factor = factor
+        lunch.items[0].nutrients = NutrientValues(fiber: 16, sugar: 8, saturatedFat: 4)
+        store.updateMeal(lunch, estimatedAt: noon)
+
+        let reader = IntakeStore(context: ModelContext(container))
+        let saved = try #require(reader.meals(on: today, calendar: calendar).first)
+        #expect(saved.items == lunch.items)
+        #expect(saved.kcal == 400 * factor)
+        #expect(saved.kcalMin == 350 * factor)
+        #expect(saved.kcalMax == 450 * factor)
+        #expect(saved.protein == 12 * factor)
+        #expect(saved.carbs == 60 * factor)
+        #expect(saved.fat == 8 * factor)
+        #expect(saved.nutrient(.fiber) == 16 * factor)
+        #expect(saved.nutrient(.sugar) == 8 * factor)
+        #expect(saved.nutrient(.saturatedFat) == 4 * factor)
+        #expect(saved.nutrient(.salt) == nil)
+    }
+
     @Test func delete_queuesHealthDeletion_restore_dropsIt() throws {
         let drink = DrinkValue(id: UUID(), date: noon, milliliters: 250)
         store.addDrink(drink)

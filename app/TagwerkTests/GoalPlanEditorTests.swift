@@ -96,4 +96,65 @@ struct GoalPlanEditorTests {
         #expect(editor.earlierPlans.map(\.kcal) == [2300])
         #expect(editor.plan.validFrom == today)
     }
+
+    @Test func reusingEarlierPlan_copiesAllGoalsIntoANewManualPlanFromToday() throws {
+        let earlier = GoalPlan(validFrom: PlanDay(year: 2026, month: 10, day: 1), kcal: 2150, carbsGrams: 210, fiberGrams: 25,
+                               waterMilliliters: 1750, stepsPerDay: 0, workoutMinutesPerWeek: 0, activeKcalPerDay: 350,
+                               targetWeightKg: 73, paceKgPerWeek: -0.2, origin: .assistant, note: "Original plan note")
+        goals.adopt(earlier)
+        let savedHistory = goals.plans()
+        let editor = makeEditor()
+        let selected = try #require(editor.earlierPlanRanges.first)
+        #expect(selected.plan == earlier)
+        #expect(goals.plans() == savedHistory)
+
+        editor.reuse(selected)
+
+        let restored = try #require(goals.current(on: today))
+        var expected = earlier
+        expected.id = restored.id
+        expected.validFrom = today
+        expected.origin = .manual
+        expected.note = ""
+        #expect(restored == expected)
+        #expect(!savedHistory.contains { $0.id == restored.id })
+        #expect(editor.plan == restored)
+        #expect(goals.plans() == savedHistory + [restored])
+        #expect(goals.current(on: today.adding(days: -1, calendar: calendar)) == savedHistory.last)
+        #expect(settings.goalKilocalories == 2150)
+        #expect(settings.goalWaterMilliliters == 1750)
+        #expect(settings.goalStepsPerDay == 0)
+        #expect(settings.goalWorkoutMinutesPerWeek == 0)
+        #expect(!settings.proteinGoalEnabled)
+    }
+
+    @Test func reusingDifferentPlansOnTheSameDay_keepsTodaysStoredIdentityAndHistory() throws {
+        let alternative = GoalPlan(validFrom: PlanDay(year: 2026, month: 11, day: 5), kcal: 2200, waterMilliliters: 2100,
+                                   stepsPerDay: 7500, workoutMinutesPerWeek: 120)
+        goals.adopt(alternative)
+        let savedHistory = goals.plans()
+        let editor = makeEditor()
+        let first = try #require(editor.earlierPlanRanges.first)
+        let existingPlan = GoalPlan(validFrom: today, kcal: 2000, waterMilliliters: 2500, stepsPerDay: 8000,
+                                    workoutMinutesPerWeek: 140, origin: .assistant)
+        goals.adopt(existingPlan)
+
+        editor.reuse(first)
+        #expect(editor.plan.id == existingPlan.id)
+        #expect(editor.plan.kcal == first.plan.kcal)
+
+        let second = try #require(editor.earlierPlanRanges.first)
+        #expect(second.plan == alternative)
+        editor.reuse(second)
+        editor.reuse(first)
+        editor.reuse(second)
+        editor.reuse(second)
+
+        var expected = alternative
+        expected.id = existingPlan.id
+        expected.validFrom = today
+        #expect(editor.plan == expected)
+        let reopenedStore = GoalStore(context: ModelContext(container))
+        #expect(reopenedStore.plans() == savedHistory + [expected])
+    }
 }

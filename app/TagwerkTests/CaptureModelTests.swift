@@ -81,6 +81,30 @@ struct CaptureModelTests {
         #expect(model.todayFigures.budget.base == 2000, "today's figures do not follow the shown day")
     }
 
+    @Test func reusingGoals_refreshesTodayAndItsPreviewWhileViewingYesterday() async throws {
+        let clock = self.clock
+        let today = PlanDay(date: clock.now, calendar: calendar)
+        let earlier = plan(from: today.adding(days: -30, calendar: calendar), kcal: 2150)
+        let yesterday = plan(from: today.adding(days: -1, calendar: calendar), kcal: 2300)
+        let model = makeWithBudget(FakeHealthStore(), plans: [earlier, yesterday, plan(from: today, kcal: 2000)])
+        await model.goBack()
+        #expect(model.page(for: today).figures.budget.base == 2000)
+        let goals = GoalStore(context: container.mainContext, settings: settings, calendar: calendar, now: { clock.now })
+        let editor = GoalPlanEditor(goals: goals, calendar: calendar, now: { clock.now })
+        let selection = try #require(editor.earlierPlanRanges.first { $0.plan.id == earlier.id })
+        let notified = ChangeFlag()
+        model.onTodayChanged = { notified.fire() }
+
+        editor.reuse(selection)
+        model.refreshGoalFigures()
+
+        #expect(model.day == yesterday.validFrom)
+        #expect(model.figures.plan == yesterday)
+        #expect(model.todayFigures.plan == editor.plan)
+        #expect(model.page(for: today).figures.budget.base == 2150)
+        #expect(notified.fired)
+    }
+
     @Test func budget_healthSumArrivesWithTheReload_andPagesShareIt() async {
         let health = FakeHealthStore()
         health.setGroupAccess(.asked, for: .activeEnergy)
@@ -492,6 +516,35 @@ struct CaptureModelTests {
         #expect(copy.items == breakfast.items)
         #expect(copy.origin == .estimated)
         #expect(model.undo?.text == "Müsli erfasst")
+    }
+
+    @Test func mealCopyForToday_keepsTheHistoricalEntryAndOnlySavesOnConfirmation() async {
+        let source = meal("Müsli", at: now.addingTimeInterval(-40 * 86_400))
+        store.addMeal(source, estimatedAt: source.date)
+        let model = make()
+        let history = PlanDay(date: source.date, calendar: calendar)
+        await model.go(to: history)
+        #expect(model.repeatSuggestions(filter: "").isEmpty)
+
+        var draft = MealDraft(copying: source, at: model.currentDate, calendar: model.calendar)
+        #expect(draft.id != source.id)
+        #expect(draft.items[0].id != source.items[0].id)
+        #expect(draft.date == now && draft.kind == .lunch)
+        #expect(draft.estimatedAt == nil && draft.value.hasEstimate)
+        draft.title = "Müsli extra"
+        draft.items[0].factor = 1.5
+        #expect(model.day == history && model.meals == [source])
+        #expect(store.meals(on: model.today, calendar: calendar).isEmpty)
+        #expect(model.undo == nil)
+
+        await model.saveMeal(draft.value, estimatedAt: draft.estimatedAt, isNew: true)
+        #expect(store.meals(on: model.today, calendar: calendar) == [draft.value])
+        #expect(model.todayIntake.kcal == 600)
+        #expect(model.meals == [source])
+        #expect(model.estimatedAt(meal: source.id) == source.date)
+        await model.undoLast()
+        #expect(store.meals(on: model.today, calendar: calendar).isEmpty)
+        #expect(store.meals(on: history, calendar: calendar) == [source])
     }
 
     @Test func delete_thenUndo_restores() async {

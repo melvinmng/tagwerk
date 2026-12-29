@@ -6,15 +6,34 @@ import Foundation
 struct CloudPreferences {
     private struct Field {
         let key: String
-        let read: (AppSettings) throws -> Data
+        let isOptional: Bool
+        let read: (AppSettings) throws -> Data?
         let apply: (AppSettings, Data) throws -> Void
     }
 
     private var fields: [Field] = []
 
     private mutating func add<Value: Codable>(_ name: String, _ path: ReferenceWritableKeyPath<AppSettings, Value>) {
-        fields.append(Field(key: "settings/" + name, read: { try JSONEncoder().encode($0[keyPath: path]) },
+        fields.append(Field(key: "settings/" + name, isOptional: false,
+                            read: { try JSONEncoder().encode($0[keyPath: path]) },
                             apply: { $0[keyPath: path] = try JSONDecoder().decode(Value.self, from: $1) }))
+    }
+
+    /// Optional portable preference added after the initial snapshot schema: omitted when `nil`, and ignored when absent from older snapshots.
+    private mutating func addOptional<Value: Codable>(_ name: String, _ path: ReferenceWritableKeyPath<AppSettings, Value?>) {
+        fields.append(Field(key: "settings/" + name, isOptional: true,
+                            read: { guard let value = $0[keyPath: path] else { return nil }; return try JSONEncoder().encode(value) },
+                            apply: { $0[keyPath: path] = try JSONDecoder().decode(Value.self, from: $1) }))
+    }
+
+    private mutating func addOptionalValue<Value: Codable>(_ name: String, _ path: ReferenceWritableKeyPath<AppSettings, Value>) {
+        fields.append(Field(key: "settings/" + name, isOptional: true,
+                            read: { try JSONEncoder().encode($0[keyPath: path]) },
+                            apply: { $0[keyPath: path] = try JSONDecoder().decode(Value.self, from: $1) }))
+    }
+
+    var requiredKeys: Set<String> {
+        Set(fields.filter { !$0.isOptional }.map(\.key))
     }
 
     init() {
@@ -133,15 +152,34 @@ struct CloudPreferences {
         add("waitingDefaultFollowUpDays", \.waitingDefaultFollowUpDays)
         add("aiPlanningRulesData", \.aiPlanningRulesData)
         add("dayPlannerSettingsData", \.dayPlannerSettingsData)
+        addOptionalValue("appleModelFallbackEnabled", \.appleModelFallbackEnabled)
+        addOptional("remoteModuleEnabled", \.remoteModuleEnabled)
+        addOptional("notesModuleEnabled", \.notesModuleEnabled)
+        addOptional("shoppingModuleEnabled", \.shoppingModuleEnabled)
+        addOptional("captureModuleEnabled", \.captureModuleEnabled)
+        addOptional("alarmModuleEnabled", \.alarmModuleEnabled)
+        addOptional("friendsModuleEnabled", \.friendsModuleEnabled)
+        addOptional("experimentsModuleEnabled", \.experimentsModuleEnabled)
+        addOptional("journalModuleEnabled", \.journalModuleEnabled)
+        addOptional("bibleStudyModuleEnabled", \.bibleStudyModuleEnabled)
     }
 
     func read(_ settings: AppSettings) throws -> CloudRows {
-        try Dictionary(uniqueKeysWithValues: fields.map { ($0.key, try $0.read(settings)) })
+        var result: CloudRows = [:]
+        for field in fields {
+            if let data = try field.read(settings) {
+                result[field.key] = data
+            }
+        }
+        return result
     }
 
     func apply(_ rows: CloudRows, to settings: AppSettings) throws {
         for field in fields {
-            guard let value = rows[field.key] else { throw CloudFailure.invalidData }
+            guard let value = rows[field.key] else {
+                if field.isOptional { continue }
+                throw CloudFailure.invalidData
+            }
             if try field.read(settings) != value { try field.apply(settings, value) }
         }
     }
