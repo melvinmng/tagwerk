@@ -5282,5 +5282,8 @@
   "Werte vom Etikett übernehmen?": "Use values from the label?",
   "Werte ersetzen": "Replace values",
   "Eingaben behalten": "Keep my entries",
-  "Seit Scanbeginn hast du Eingaben geändert. Beim Übernehmen werden die Bezugsmenge und alle Nährwerte ersetzt. Ein eingegebener Name bleibt erhalten.": "You made changes during the scan. Using the label will replace the reference amount and all nutrient values. Any name you entered will be kept."
+  "Seit Scanbeginn hast du Eingaben geändert. Beim Übernehmen werden die Bezugsmenge und alle Nährwerte ersetzt. Ein eingegebener Name bleibt erhalten.": "You made changes during the scan. Using the label will replace the reference amount and all nutrient values. Any name you entered will be kept.",
+  "Keine Repositories gefunden.": "No repositories found.",
+  "Zuweisbare Personen konnten nicht geladen werden.": "Couldn’t load assignable people.",
+  "Kontakt wählen": "Choose contact"
 }
