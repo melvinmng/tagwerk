@@ -95,26 +95,58 @@ struct ShoppingTranslationFollowUpTests {
         #expect(!draft.rename("r1", to: "   "))
         #expect(!draft.rename("r1", to: "Two\nlines"))
         #expect(!draft.rename("r1", to: "Äpfel"))                       // the old name: no change
-        #expect(!draft.rename("r1", to: String(repeating: "a", count: ShoppingInputParser.maxNameLength + 1)))
+        let longestName = String(repeating: "a", count: ShoppingInputParser.maxNameLength)
+        #expect(!draft.rename("r1", to: longestName + "a"))
         #expect(!draft.rename("fehlt", to: "x"))
         #expect(draft.changes[0].newName == "Red apples")
+        #expect(draft.rename("r1", to: longestName))
     }
 
-    @Test func row_editName_ontoAnotherOpenItem_blocksTheRow() throws {
+    @Test func row_editName_conflictsCanBeCorrectedAndKeepTheSelection() throws {
         let draft = try draft()
-        #expect(draft.rename("r1", to: "karotten"))
-        #expect(draft.changes[0].blocked == .alreadyOnList && !draft.selected.contains { $0.id == "r1" })
-        #expect(draft.rename("r2", to: "Red apples") && draft.rename("r1", to: "Red apples"))
+        draft.toggle("r1")
+        #expect(draft.rename("r1", to: " karotten "))
+        #expect(draft.changes[0].blocked == .alreadyOnList && draft.canRename(draft.changes[0]))
+        #expect(draft.selected.map(\.id) == ["r2", "r3"])
+
+        #expect(draft.rename("r1", to: "CARROTS"))
         #expect(draft.changes[0].blocked == .sameTranslationTwice)
+        #expect(draft.canRename(draft.changes[0]) && draft.selected.map(\.id) == ["r2", "r3"])
+
+        #expect(draft.rename("r1", to: "Red apples"))
+        #expect(draft.changes[0].blocked == nil && draft.selected.map(\.id) == ["r2", "r3"])
+        draft.toggle("r1")
+        #expect(draft.selected.map(\.newName) == ["Red apples", "Carrots", "Milk 1,5%"])
     }
 
-    @Test func blockedRows_notEditable() async throws {
-        // An answer that gives two items the same name blocks the second one; ChatGPT's block cannot be typed over.
+    @Test func originallyBlockedRows_cannotBeEditedOrUnlockedByFollowUp() async throws {
         let blockedPlan = try plan.changes(translations: [(0, "Apples"), (1, "Apples"), (2, "Milk 1,5%")])
-        #expect(blockedPlan[1].blocked == .sameTranslationTwice)
-        let draft = ShoppingTranslationDraft(changes: blockedPlan, plan: plan, language: .english, openKeys: [], reviser: nil)
+        let revised = try firstChanges()
+        let draft = ShoppingTranslationDraft(changes: blockedPlan, plan: plan, language: .english, openKeys: [], reviser: { _, _, _, _, _, comment in
+            comment == "Omit" ? revised.filter { $0.id != "r2" } : revised
+        })
+        #expect(blockedPlan[1].blocked == .sameTranslationTwice && !draft.canRename(blockedPlan[1]))
         #expect(!draft.rename("r2", to: "Carrots"))
+
+        await draft.send("Revise")
+        #expect(draft.changes.first { $0.id == "r2" } == blockedPlan[1])
+        await draft.send("Omit")
+        #expect(draft.changes.first { $0.id == "r2" } == blockedPlan[1])
         #expect(draft.selected.map(\.id) == ["r1", "r3"])
+    }
+
+    @Test func revise_scopeRow_checksTheProposalsThatRemainInTheSheet() async throws {
+        var changes = try firstChanges()
+        changes[0].newName = "Red vegetables"
+        let answer = changes
+        let draft = try draft { _, _, _, _, _, _ in answer }
+        #expect(draft.rename("r2", to: "Red vegetables"))
+        draft.followUp.focus = "r1"
+
+        await draft.send("Britisch")
+
+        #expect(draft.changes[0].blocked == .sameTranslationTwice)
+        #expect(draft.selected.map(\.newName) == ["Red vegetables", "Milk 1,5%"])
     }
 
     @Test func apply_renamesWithEditedNames_andRespectsCheckmarks() throws {

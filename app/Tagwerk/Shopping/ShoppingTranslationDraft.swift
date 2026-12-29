@@ -19,12 +19,14 @@ final class ShoppingTranslationDraft {
     private(set) var deselected: Set<String> = []
     /// The name keys of every open item; a name that lands on one of them is blocked, like in the first answer.
     @ObservationIgnored private let openKeys: Set<String>
+    @ObservationIgnored private let initiallyBlocked: [String: Change]
     @ObservationIgnored private let reviser: Reviser?
 
     init(changes: [Change], plan: ShoppingTranslationPlan, language: VoiceLanguage, openKeys: Set<String>, reviser: Reviser?) {
         self.plan = plan
         self.language = language
         self.openKeys = openKeys
+        initiallyBlocked = Dictionary(uniqueKeysWithValues: changes.filter { $0.blocked != nil }.map { ($0.id, $0) })
         self.reviser = reviser
         followUp = PreviewFollowUpModel(items: changes)
     }
@@ -41,26 +43,34 @@ final class ShoppingTranslationDraft {
 
     // MARK: Changing by hand
 
-    /// The user typed another name for an item. The name is trimmed, must not be empty, must not break the line, must not be longer
-    /// than a name may be and must not be the old name; a name that is the name of another open item blocks the row, as in the
-    /// first answer. A row ChatGPT blocked cannot be edited. Returns whether the name was taken.
+    /// A conflict caused by a manual edit can be corrected in place.
+    func canRename(_ change: Change) -> Bool {
+        initiallyBlocked[change.id] == nil && (change.blocked == nil || followUp.mark(of: change.id) == .byUser)
+    }
+
+    /// Accepts a single-line name within the shared shopping limit. Stores conflicting edits for correction.
     @discardableResult
     func rename(_ id: String, to text: String) -> Bool {
-        guard var change = changes.first(where: { $0.id == id }), change.blocked == nil || followUp.mark(of: id) == .byUser else { return false }
+        guard var change = changes.first(where: { $0.id == id }), canRename(change) else { return false }
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !name.contains(where: \.isNewline), name.count <= ShoppingInputParser.maxNameLength else { return false }
         let key = ShoppingName.key(name)
         guard !key.isEmpty, key != ShoppingName.key(change.oldName) else { return false }
+        if name == change.newName && change.blocked == nil { return true }
         change.newName = name
-        if openKeys.contains(key) {
-            change.blocked = .alreadyOnList
-        } else if changes.contains(where: { $0.id != id && $0.blocked == nil && ShoppingName.key($0.newName) == key }) {
-            change.blocked = .sameTranslationTwice
-        } else {
-            change.blocked = nil
-        }
+        change.blocked = conflict(for: change, key: key, allowingGroupedItems: false)
         followUp.edit(change)
         return true
+    }
+
+    private func conflict(for change: Change, key: String, allowingGroupedItems: Bool) -> ShoppingTranslationPlan.Blocked? {
+        if openKeys.contains(key) { return .alreadyOnList }
+        let oldKey = ShoppingName.key(change.oldName)
+        let duplicate = changes.contains { other in
+            other.id != change.id && other.blocked == nil && ShoppingName.key(other.newName) == key
+                && (!allowingGroupedItems || ShoppingName.key(other.oldName) != oldKey)
+        }
+        return duplicate ? .sameTranslationTwice : nil
     }
 
     // MARK: Follow-up
@@ -71,8 +81,24 @@ final class ShoppingTranslationDraft {
             guard let self else { throw CancellationError() }
             var focus: String?
             if case .one(let id) = request.scope { focus = id }
-            let answer = try await reviser(self.plan, self.language, request.items, Set(request.pinned), focus, request.comment)
+            let revised = try await reviser(self.plan, self.language, request.items, Set(request.pinned), focus, request.comment)
+            let answer = self.checkedReply(revised, focus: focus)
             return .init(items: answer, message: answer == request.items ? String(localized: "Keine Änderung.") : String(localized: "Übersetzung überarbeitet."))
         }, failure: { ($0 as? ShoppingTranslator.Failure ?? .failed).message })
+    }
+
+    private func checkedReply(_ revised: [Change], focus: String?) -> [Change] {
+        if let focus {
+            guard initiallyBlocked[focus] == nil, var change = revised.first(where: { $0.id == focus }) else { return changes }
+            // A scoped reply replaces only one row, so check against the proposals that remain in the sheet.
+            if change.blocked == nil {
+                change.blocked = conflict(for: change, key: ShoppingName.key(change.newName), allowingGroupedItems: true)
+            }
+            return changes.map { $0.id == focus ? change : $0 }
+        }
+
+        let answeredIDs = Set(revised.map(\.id))
+        let omittedBlocked = changes.filter { initiallyBlocked[$0.id] != nil && !answeredIDs.contains($0.id) }
+        return revised.map { initiallyBlocked[$0.id] ?? $0 } + omittedBlocked
     }
 }

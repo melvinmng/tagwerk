@@ -60,7 +60,6 @@
   "Mit ChatGPT zu diesem Artikel schreiben": "Write to ChatGPT about this item",
   "Mit ChatGPT zu diesem Posten schreiben": "Write to ChatGPT about this item",
   "Mit ChatGPT zu dieser Zutat schreiben": "Write to ChatGPT about this ingredient",
-  "Neuen Namen eingeben": "Enter a new name",
   "Neuer Name": "New name",
   "Nur Aufgaben": "Tasks only",
   "Offene Vorschläge": "Open suggestions",
@@ -2352,7 +2351,6 @@
   "%@ wird %@, %@": "%1$@ becomes %2$@, %3$@",
   "ausgewählt": "selected",
   "%@ · abgewählt, bleibt „%@“": "%1$@ · deselected, stays “%2$@”",
-  "„%@“ steht dann schon auf der Liste": "“%@” is on the list then",
   "%lld Artikel übersetzt": {
     "one": "%lld item translated",
     "other": "%lld items translated"
@@ -5274,5 +5272,8 @@
   "Du hast keine Schreibrechte für die gewählte Einkaufsliste.": "You don’t have permission to edit the selected shopping list.",
   "Keine passenden Regeln": "No matching rules",
   "Titel oder Kalender": "Title or calendar",
-  "Ändere den Suchbegriff oder leere das Suchfeld.": "Try a different search term or clear the search field."
+  "Ändere den Suchbegriff oder leere das Suchfeld.": "Try a different search term or clear the search field.",
+  "Neuen Namen für „%@“ eingeben": "Enter a new name for “%@”",
+  "„%@“ ist bereits für einen anderen Artikel vorgeschlagen.": "“%@” is already suggested for another item.",
+  "„%@“ steht bereits auf der Einkaufsliste.": "“%@” is already on the shopping list."
 }
