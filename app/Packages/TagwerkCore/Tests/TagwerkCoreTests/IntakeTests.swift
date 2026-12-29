@@ -148,6 +148,38 @@ struct IntakeTests {
         #expect(IntakeRules.repeatSuggestions(meals: meals, hidden: [], filter: "", now: now, calendar: calendar).count == 8)
     }
 
+    @Test func repeatSuggestions_searchOnlyIngredientsOfLatestVariant() {
+        let earlier = meal("frühstück ", at: now.addingTimeInterval(-3600), items: [item("Banane", 100)])
+        let latest = meal("Frühstück", at: now, items: [item("Milch", 90), item("Haferflocken", 200)])
+
+        func suggestions(_ query: String) -> [MealValue] {
+            IntakeRules.repeatSuggestions(meals: [latest, earlier], hidden: [], filter: query, now: now, calendar: calendar)
+        }
+
+        #expect(suggestions(" HaFeRfLoCkEn ") == [latest])
+        #expect(suggestions("flock") == [latest])
+        #expect(suggestions("Banane").isEmpty)
+        #expect(suggestions("FRÜH") == [latest])
+        #expect(suggestions("   ") == [latest])
+    }
+
+    @Test func repeatSuggestions_rankIngredientMatchesByAllOccurrencesBeforeLimiting() {
+        let earlier = meal("Frühstück", at: now.addingTimeInterval(-7200), items: [item("Brot", 100)])
+        let latest = meal("Frühstück", at: now.addingTimeInterval(-3600), items: [item("Haferflocken", 200)])
+        let recent = meal("Haferbrei", at: now, items: [item("Milch", 90)])
+        let meals = [earlier, latest, recent]
+
+        let matches = IntakeRules.repeatSuggestions(meals: meals, hidden: [], filter: "hafer", now: now,
+                                                    calendar: calendar, limit: 1)
+        #expect(matches == [latest])
+        let ingredientOnly = IntakeRules.repeatSuggestions(meals: meals, hidden: [], filter: "milch", now: now,
+                                                          calendar: calendar, limit: 1)
+        #expect(ingredientOnly == [recent])
+        let hidden = IntakeRules.repeatSuggestions(meals: meals, hidden: ["frühstück"], filter: "hafer", now: now,
+                                                   calendar: calendar)
+        #expect(hidden == [recent])
+    }
+
     // MARK: AI estimate
 
     @Test func estimate_decode_normalizes() throws {

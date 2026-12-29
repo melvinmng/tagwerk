@@ -369,14 +369,19 @@ public enum IntakeRules {
         var groups: [String: (latest: MealValue, count: Int)] = [:]
         for meal in meals where meal.date >= cutoff && meal.date <= now {
             let key = normalizedTitle(meal.title)
-            guard !key.isEmpty, !hidden.contains(key), query.isEmpty || key.contains(query) else { continue }
+            guard !key.isEmpty, !hidden.contains(key) else { continue }
             if let existing = groups[key] {
                 groups[key] = (meal.date > existing.latest.date ? meal : existing.latest, existing.count + 1)
             } else {
                 groups[key] = (meal, 1)
             }
         }
+        // Count every occurrence, but search only the variant offered for repeating.
         return groups.values
+            .filter { group in
+                query.isEmpty || normalizedTitle(group.latest.title).contains(query)
+                    || group.latest.items.contains { $0.name.lowercased().contains(query) }
+            }
             .sorted { lhs, rhs in
                 if lhs.count != rhs.count { return lhs.count > rhs.count }
                 if lhs.latest.date != rhs.latest.date { return lhs.latest.date > rhs.latest.date }
