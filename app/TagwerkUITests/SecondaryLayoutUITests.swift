@@ -408,8 +408,15 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         try AuditAllowlist.audit(app, screen: "GitHub › Kontakt zuordnen", for: [.textClipped])
         choose.tap()
         XCTAssertTrue(app.navigationBars["Kontakte"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Mia Sommer"].firstMatch.waitForExistence(timeout: Self.timeout))
+        let mia = app.buttons["Mia Sommer"].firstMatch
+        XCTAssertTrue(mia.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts["contacts.selectionCount"].exists)
+        XCTAssertFalse(app.switches["contacts.selectedOnly"].exists)
+        XCTAssertFalse(app.buttons["contacts.confirm"].exists)
         try AuditAllowlist.audit(app, screen: "GitHub › Kontakt wählen", for: [.textClipped])
+        mia.tap()
+        XCTAssertTrue(app.navigationBars["Kontakte"].waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Mia Sommer"].waitForExistence(timeout: Self.timeout))
     }
     func testLoanSchedule() throws { try inspect("loanSchedule", title: "Tilgungsplan", largeText: true) }
     func testCalculator() throws { try inspect("calculator", title: "Rechner") }
