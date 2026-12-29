@@ -8,8 +8,10 @@ struct WaitingPersonSuggestionsTests {
     let jonas = UUID()
 
     private func make(recent: [String] = [], friends: [(id: UUID, name: String)] = [], assignees: [String] = [], viewer: String? = nil,
-                      query: String = "", limit: Int = WaitingPersonSuggestions.limit) -> [WaitingPersonSuggestions.Suggestion] {
-        WaitingPersonSuggestions.make(recent: recent, friends: friends, assignees: assignees, viewer: viewer, query: query, limit: limit)
+                      query: String = "", limit: Int = WaitingPersonSuggestions.limit,
+                      remote: [WaitingPersonSuggestions.Suggestion] = []) -> [WaitingPersonSuggestions.Suggestion] {
+        WaitingPersonSuggestions.make(recent: recent, friends: friends, assignees: assignees, viewer: viewer,
+                                      query: query, limit: limit, remote: remote)
     }
 
     @Test func order_recentThenFriendsThenAssignees() {
@@ -47,5 +49,34 @@ struct WaitingPersonSuggestionsTests {
         #expect(result.first { $0.name == "anna weber" }?.friendID == anna)
         #expect(result.first { $0.name == "Jonas Klein" }?.friendID == jonas)
         #expect(make(recent: ["Lea"]).first?.friendID == nil)
+    }
+
+    @Test func sharedName_isOfferedOnceWithoutAFriendID() {
+        let friends = [(anna, "Anna Weber"), (jonas, " ANNA WEBER ")]
+        let expected = [WaitingPersonSuggestions.Suggestion(name: "Anna Weber", friendID: nil)]
+        #expect(make(friends: friends) == expected)
+        #expect(make(recent: ["Anna Weber"], friends: Array(friends.reversed()), query: "weber", limit: 1) == expected)
+    }
+
+    @Test func repeatedRecordsForTheSameFriend_stillIdentifyOnePerson() {
+        let result = make(recent: [" Anna Weber "], friends: [(anna, "Anna Weber"), (anna, "ANNA WEBER")])
+        #expect(result == [WaitingPersonSuggestions.Suggestion(name: "Anna Weber", friendID: anna)])
+    }
+
+    @Test func linkedAccountWithSharedName_isLabeledSeparately() {
+        let friends = [(anna, "Anna Weber"), (jonas, "Anna Weber")]
+        let linked = WaitingPersonSuggestions.Suggestion(name: "Anna Weber", friendID: jonas, accountLabel: "GitHub · @aweber")
+        let result = make(recent: ["Anna Weber"], friends: friends, remote: [linked])
+        #expect(result.map(\.label) == ["Anna Weber", "Anna Weber · GitHub · @aweber"])
+        #expect(result.map(\.friendID) == [nil, jonas])
+        #expect(make(friends: friends, query: "Anna Weber", remote: [linked]) == [linked])
+    }
+
+    @Test func indistinguishableLinkedAccounts_doNotChooseOneFriend() {
+        let friends = [(anna, "Anna Weber"), (jonas, "Anna Weber")]
+        let linked = friends.map { id, name in
+            WaitingPersonSuggestions.Suggestion(name: name, friendID: id, accountLabel: "Jira · Anna Weber")
+        }
+        #expect(make(friends: friends, remote: linked) == [WaitingPersonSuggestions.Suggestion(name: "Anna Weber", friendID: nil)])
     }
 }
