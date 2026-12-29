@@ -49,7 +49,9 @@ final class ChatDismissalUITests: AssistantCardUITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
         field.tap()
         field.typeText(" ")
-        onScreen(label: "Fertig").tap()
+        let done = app.navigationBars.buttons["Fertig"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        done.tap()
         waitUntilGone(field)
     }
 }
