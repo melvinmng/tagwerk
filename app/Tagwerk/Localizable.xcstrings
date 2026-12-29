@@ -44551,6 +44551,7 @@
       }
     },
     "Unter dem Ziel": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -54057,6 +54058,7 @@
       }
     },
     "Über dem Ziel": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
