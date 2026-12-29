@@ -5466,5 +5466,7 @@
   "%@ wieder aktivieren": "Restore %@",
   "Alle wieder aktivieren": "Restore all",
   "Link kopieren · %@": "Copy link · %@",
-  "Link öffnen · %@": "Open link · %@"
+  "Link öffnen · %@": "Open link · %@",
+  "Belegt durch „%@“ (aktiv)": "Used by “%@” (active)",
+  "Belegt durch „%@“ (pausiert)": "Used by “%@” (paused)"
 }
