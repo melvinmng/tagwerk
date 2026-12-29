@@ -8,41 +8,33 @@ struct ShareShoppingSheet: View {
     let item: ShareInboxItem
     let onFinished: () -> Void
 
-    @State private var checkpointFailed = false
-    @State private var processed = 0
-    @State private var queued: [String] = []
-    @State private var text: String
-    @State private var isAdding = false
-    @State private var errorText: String?
+    @State private var draft: ShareShoppingDraft
 
     init(item: ShareInboxItem, onFinished: @escaping () -> Void) {
         self.item = item
         self.onFinished = onFinished
-        _text = State(initialValue: item.text ?? item.title)
+        _draft = State(initialValue: ShareShoppingDraft(text: item.text ?? item.title))
     }
 
     private var hasList: Bool { environment.settings.shoppingListID != nil }
 
     var body: some View {
-        let entries = ShoppingInputParser.entries(text)
+        let entries = ShoppingInputParser.entries(draft.text)
+        let total = entries.count + draft.queued.count
         let batch = entries.prefix(ShoppingInputParser.maxItems)
-        let remaining = entries.dropFirst(batch.count).map(\.source) + queued
+        let remaining = entries.dropFirst(batch.count).map(\.source) + draft.queued
         NavigationStack {
             Form {
                 Section {
-                    if checkpointFailed {
-                        Label("Speichern fehlgeschlagen. Bitte erneut versuchen.", systemImage: "exclamationmark.triangle")
-                        Button("Rest sichern") { persistRemaining(entries.map(\.source) + queued) }
+                    if draft.processed > 0 {
+                        Label("\(draft.processed) verarbeitet", systemImage: "checkmark.circle.fill").foregroundStyle(.greenText)
                     }
-                    if processed > 0 {
-                        Label("\(processed) verarbeitet", systemImage: "checkmark.circle.fill").foregroundStyle(.greenText)
-                    }
-                    if let errorText {
+                    if let errorText = draft.errorText {
                         Text(errorText).foregroundStyle(.redText)
                     }
                     if !remaining.isEmpty {
-                        Text("\(batch.count) von \(entries.count + queued.count) Artikeln").font(.headline)
-                        ProgressView(value: Double(processed), total: Double(processed + entries.count + queued.count))
+                        Text("\(batch.count) von \(total) Artikeln").font(.headline)
+                        ProgressView(value: Double(draft.processed), total: Double(draft.processed + total))
                             .accessibilityLabel("Verarbeitet")
                         DisclosureGroup("Danach im Entwurf · \(remaining.count)") {
                             ForEach(remaining.indices, id: \.self) { index in
@@ -50,14 +42,25 @@ struct ShareShoppingSheet: View {
                             }
                         }
                     }
-                    TextEditor(text: $text)
+                    TextEditor(text: $draft.text)
                         .frame(minHeight: 120)
                         .keyboardDoneButton()
+                    if draft.failedSave != nil {
+                        Label("Speichern fehlgeschlagen. Bitte erneut versuchen.", systemImage: "exclamationmark.triangle")
+                        if draft.failedSave == .checkpoint {
+                            Button("Rest sichern") { _ = draft.save(.checkpoint, using: persistRemaining) }
+                                .disabled(total == 0)
+                        }
+                    }
+                    Button("Für später sichern") {
+                        if draft.save(.forLater, using: persistRemaining) { dismiss() }
+                    }
+                    .disabled(total == 0)
                 } header: {
                     Text("Artikel, einer pro Zeile").foregroundStyle(.secondaryText)
                 } footer: {
                     if !hasList {
-                        Text("Richte zuerst unter Einstellungen › Einkaufsliste eine Liste ein.")
+                        Text("Zum Hinzufügen von Artikeln richte unter Einstellungen › Einkaufsliste eine Liste ein.")
                             .foregroundStyle(.secondaryText)
                     }
                 }
@@ -75,64 +78,51 @@ struct ShareShoppingSheet: View {
             .navigationTitle("Einkauf")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() }.disabled(checkpointFailed) }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) {
+                        if draft.beginDismissal() { dismiss() }
+                    }
+                    .disabled(!draft.canDismiss)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        guard !isAdding else { return }
                         if batch.isEmpty {
-                            text = queued.joined(separator: "\n")
-                            queued = []
-                            errorText = nil
+                            draft.revealQueuedLines()
                             return
                         }
-                        isAdding = true
-                        Task { await add(entries) }
+                        guard let items = draft.beginAdding(hasList: hasList) else { return }
+                        Task { await add(items) }
                     } label: {
-                        if isAdding { ProgressView() }
-                        else if batch.isEmpty && !queued.isEmpty { Text("Weiter") }
-                        else if errorText != nil { Text("Erneut versuchen") }
+                        if draft.isAdding { ProgressView() }
+                        else if batch.isEmpty && !draft.queued.isEmpty { Text("Weiter") }
+                        else if draft.errorText != nil { Text("Erneut versuchen") }
                         else if remaining.isEmpty { Text("Hinzufügen") }
                         else { Text("\(batch.count) hinzufügen") }
                     }
-                    .disabled(!hasList || (batch.isEmpty && queued.isEmpty))
+                    .disabled(batch.isEmpty ? draft.queued.isEmpty : !hasList)
                 }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Verwerfen", role: .destructive) {
+                        guard draft.beginDismissal(discarding: true) else { return }
                         environment.shareInbox.discard(item.id, undo: environment.undo)
                         dismiss()
                     }
                 }
             }
-            .disabled(isAdding)
+            .disabled(draft.isBusy)
         }
-        .interactiveDismissDisabled(isAdding || checkpointFailed)
+        .interactiveDismissDisabled(!draft.canDismiss)
     }
 
-    private func persistRemaining(_ lines: [String]) {
-        do {
-            try environment.shareInbox.retainShoppingLines(lines, for: item.id)
-            checkpointFailed = false
-        } catch {
-            checkpointFailed = true
-        }
+    private func persistRemaining(_ lines: [String]) throws {
+        try environment.shareInbox.retainShoppingLines(lines, for: item.id)
     }
 
-    private func add(_ entries: [(source: String, item: ParsedItem)]) async {
-        defer { isAdding = false }
-        let batch = entries.prefix(ShoppingInputParser.maxItems)
-        let report = await environment.shopping.add(batch.map(\.item))
-        let failed = report.failedIndices.map { batch[$0].source }
-        processed += batch.count - failed.count
-        let remaining = entries.dropFirst(batch.count).map(\.source) + queued
-        queued = failed.isEmpty ? [] : remaining
-        let pending = failed.isEmpty ? remaining : failed
-        if pending.isEmpty {
+    private func add(_ items: [ParsedItem]) async {
+        let report = await environment.shopping.add(items)
+        if draft.completeAddition(failedIndices: report.failedIndices, errorMessage: report.errorMessage, using: persistRemaining) {
             onFinished()
             dismiss()
-        } else {
-            text = pending.joined(separator: "\n")
-            errorText = report.errorMessage
-            persistRemaining(pending + queued)
         }
     }
 }

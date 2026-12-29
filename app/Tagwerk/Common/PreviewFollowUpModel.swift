@@ -26,10 +26,8 @@ final class PreviewFollowUpModel<Item: Identifiable & Equatable & Sendable> wher
     struct Reply {
         var items: [Item]
         var message: String
-        init(items: [Item], message: String) {
-            self.items = items
-            self.message = message
-        }
+        /// A whole-proposal answer can change fields outside the rows, such as a recipe's steps.
+        var metadataChanged = false
     }
 
     private(set) var revision: ProposalRevision<Item>
@@ -98,11 +96,12 @@ final class PreviewFollowUpModel<Item: Identifiable & Equatable & Sendable> wher
 
     // MARK: Follow-up
 
-    /// Sends `comment` about the focused item or about all items. Without a request in flight and with a message only.
+    /// Returns true only when this answer created a new undo step. An earlier one can survive an unchanged answer.
+    @discardableResult
     func send(_ comment: String, using reviser: @escaping @MainActor (Request) async throws -> Reply,
-              failure: @escaping (Error) -> String) async {
+              failure: @escaping (Error) -> String) async -> Bool {
         let comment = comment.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !isSending, !comment.isEmpty else { return }
+        guard !isSending, !comment.isEmpty else { return false }
         lastMessage = comment
         state = .sending
         generation += 1
@@ -111,25 +110,29 @@ final class PreviewFollowUpModel<Item: Identifiable & Equatable & Sendable> wher
         let request = Request(scope: scope, items: items, pinned: revision.pinnedIDs, comment: comment)
         do {
             let answer = try await reviser(request)
-            guard mine == generation else { return }
-            apply(answer, scope: scope)
+            guard mine == generation else { return false }
+            let changed = apply(answer, scope: scope)
             state = .ready
+            return changed
         } catch is CancellationError {
             if mine == generation { state = .ready }
         } catch {
-            guard mine == generation else { return }
+            guard mine == generation else { return false }
             state = .failed(failure(error))
         }
+        return false
     }
 
-    private func apply(_ answer: Reply, scope: Scope) {
+    private func apply(_ answer: Reply, scope: Scope) -> Bool {
+        let before = items
         reply = answer.message
         let outcome: ProposalRevision<Item>.Outcome
         switch scope {
         case .one: outcome = revision.apply(answer: answer.items, scope: scope)
-        case .all: outcome = revision.replaceAll(with: answer.items)
+        case .all: outcome = revision.replaceAll(with: answer.items, metadataChanged: answer.metadataChanged)
         }
         overwritten = outcome.overwritten
+        return items != before || (scope == .all && answer.metadataChanged)
     }
 
     /// "Rückgängig": the items as they were before the last answer.

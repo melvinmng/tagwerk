@@ -31,6 +31,25 @@ struct FocusTimerRulesTests {
         #expect(FocusTimerRules.sessionEnd(of: state()) == at(130))
     }
 
+    @Test(arguments: [
+        (FocusTimerSettings(), 100, 30, 130),
+        (FocusTimerSettings(rounds: 1), 25, 15, 40),
+        (FocusTimerSettings(isPomodoro: false), 25, 0, 25),
+        (FocusTimerSettings(workMinutes: 50, shortBreakMinutes: 10, longBreakMinutes: 20, rounds: 3), 150, 40, 190),
+        (FocusTimerSettings(workMinutes: 120, shortBreakMinutes: 30, longBreakMinutes: 60, rounds: 8), 960, 270, 1230)
+    ])
+    func plannedMinutes_matchTheUninterruptedTimer(settings: FocusTimerSettings, focus: Int, breaks: Int, total: Int) {
+        let planned = FocusTimerRules.plannedMinutes(for: settings)
+        #expect(planned.focus == focus)
+        #expect(planned.breaks == breaks)
+        #expect(planned.total == total)
+
+        let session = FocusTimerState(start: start, settings: settings)
+        let finished = FocusTimerRules.snapshot(of: session, at: at(Double(total)))
+        #expect(finished.finishedAt == at(Double(total)))
+        #expect(finished.focusedSeconds == focus * 60)
+    }
+
     @Test func sessionEnd_movesBehindEveryFinishedPause() {
         let paused = state(pomodoro: false, pauses: [DateInterval(start: at(5), end: at(8))])
         #expect(FocusTimerRules.sessionEnd(of: paused) == at(28))

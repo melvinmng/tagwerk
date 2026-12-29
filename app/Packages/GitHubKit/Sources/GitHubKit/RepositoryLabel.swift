@@ -12,6 +12,14 @@ public struct RepositoryLabel: Decodable, Equatable, Identifiable, Sendable {
     public let color: String
     public let description: String?
 
+    public static func filtered(_ labels: [RepositoryLabel], matching search: String) -> [RepositoryLabel] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return labels }
+        return labels.filter { label in
+            label.name.localizedStandardContains(query) || label.description?.localizedStandardContains(query) == true
+        }
+    }
+
     public static func rgb(_ hex: String) -> UInt32? {
         guard hex.utf8.count == 6, hex.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) })
         else { return nil }

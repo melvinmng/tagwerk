@@ -241,13 +241,29 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         }
     }
 
-    func testEndAndDeletePlan() throws {
-        openOverview()
+    private func endPlan() {
         tapButton("readingPlan.menu")
         tapButton("Plan beenden")
         let confirmEnd = app.buttons["Plan beenden"].firstMatch
         XCTAssertTrue(confirmEnd.waitForExistence(timeout: Self.timeout), "The confirmation to end the plan is missing")
         confirmEnd.tap()
+    }
+
+    func testResumePlanKeepsProgressAndOffersNextSection() {
+        openOverview()
+        endPlan()
+        tapButton("readingPlan.resume")
+
+        let next = app.buttons["readingPlan.startSession"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(next.label, "Sitzung starten · Römer 4,1–25")
+        XCTAssertEqual(progressValue(), "3 von 16 Abschnitten gelesen")
+        XCTAssertFalse(app.buttons["readingPlan.redistribute"].exists)
+    }
+
+    func testEndAndDeletePlan() throws {
+        openOverview()
+        endPlan()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beendet am")).firstMatch.waitForExistence(timeout: Self.timeout),
                       "The overview does not say the plan has ended")
         XCTAssertTrue(app.buttons["Neuen Leseplan anlegen"].firstMatch.waitForExistence(timeout: Self.timeout), "\"Neuen Leseplan anlegen\" is missing")

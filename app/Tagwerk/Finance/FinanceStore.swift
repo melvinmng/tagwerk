@@ -74,15 +74,33 @@ final class FinanceStore {
         return accountRecord(id)
     }
 
-    /// `nil` when the name is empty after trimming. The new account goes to the end of the list.
+    /// Adds an account at the end of the list and saves its optional first balance with it.
+    /// Returns `nil` for an empty name or if the balance day is invalid or after today.
     @discardableResult
-    func addAccount(name: String, kind: FinanceAccountKind) -> FinanceAccountRecord? {
+    func addAccount(name: String, kind: FinanceAccountKind, countsAsLiquid: Bool? = nil, note: String = "",
+                    firstBalance: (cents: Int, day: PlanDay?)? = nil) -> FinanceAccountRecord? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
+        let createdAt = now()
+        let balanceDayKey: String?
+        if let firstBalance {
+            let today = PlanDay(date: createdAt, calendar: calendar)
+            let day = firstBalance.day ?? today
+            guard day <= today, PlanDay(date: day.startDate(in: calendar), calendar: calendar) == day else { return nil }
+            balanceDayKey = NoteDayKey.string(day)
+        } else {
+            balanceDayKey = nil
+        }
         let all = (try? context.fetch(FetchDescriptor<FinanceAccountRecord>())) ?? []
-        let record = FinanceAccountRecord(name: trimmed, kind: kind, createdAt: now())
+        let record = FinanceAccountRecord(name: trimmed, kind: kind, createdAt: createdAt)
+        record.countsAsLiquid = countsAsLiquid ?? kind.countsAsLiquidByDefault
+        record.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         record.sortIndex = (all.map(\.sortIndex).max() ?? -1) + 1
         context.insert(record)
+        if let firstBalance, let balanceDayKey {
+            context.insert(FinanceBalanceRecord(accountID: record.id, dayKey: balanceDayKey, amountCents: firstBalance.cents,
+                                                createdAt: createdAt))
+        }
         save()
         return record
     }

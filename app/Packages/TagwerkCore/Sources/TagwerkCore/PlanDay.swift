@@ -21,6 +21,12 @@ public struct PlanDay: Sendable, Hashable, Codable, Comparable {
         self.init(year: due.year, month: due.month, day: due.day)
     }
 
+    /// A day-only plan is past due when it falls on a later calendar day.
+    public func isAfterDueDate(_ due: DueDate?) -> Bool {
+        guard let due else { return false }
+        return self > PlanDay(due)
+    }
+
     /// 00:00 of this day in `calendar`.
     public func startDate(in calendar: Calendar) -> Date {
         calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? .distantPast

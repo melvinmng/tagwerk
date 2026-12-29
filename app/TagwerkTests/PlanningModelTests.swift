@@ -2060,11 +2060,38 @@ struct PlanningModelTests {
         #expect(model.lunch(on: today) == 780..<810)
         #expect(day.capacity.availableMinutes == 510)
         #expect(model.timeline(for: day).contains { $0 == .lunch(startMinutes: 780, minutes: 30) })
-        #expect(model.lunch(on: today.adding(days: 1, calendar: calendar)) == 720..<780)
-        await model.applyLunchToAllDays(from: today)
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        let friday = today.adding(days: 2, calendar: calendar)
+        await model.setLunch(startMinutes: 690, minutes: 45, on: friday)
+        let proposal = try #require(model.lunchDefaultProposal(on: today))
+        #expect(proposal.range == 780..<810)
+        #expect(model.lunch(on: tomorrow) == 720..<780)
+        await model.applyLunchDefault(proposal)
         #expect(settings.lunchStartMinutes == 780)
         #expect(settings.lunchDurationMinutes == 30)
         #expect(!model.hasOwnLunch(on: today))
+        #expect(model.lunch(on: tomorrow) == 780..<810)
+        #expect(model.lunch(on: friday) == 690..<735)
+    }
+
+    @Test func lunchDefaultRejectsAChangedOrRemovedOverride() async throws {
+        let model = await model()
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        await model.setLunch(startMinutes: 780, minutes: 30, on: tomorrow)
+        let oldProposal = try #require(model.lunchDefaultProposal(on: tomorrow))
+        await model.setLunch(startMinutes: 810, minutes: 45, on: tomorrow)
+        let newProposal = try #require(model.lunchDefaultProposal(on: tomorrow))
+        await model.applyLunchDefault(oldProposal)
+        #expect(model.lunch(on: today) == 720..<780)
+        #expect(model.lunch(on: tomorrow) == 810..<855)
+
+        await model.removeLunch(on: tomorrow)
+        await model.applyLunchDefault(newProposal)
+        #expect(model.lunchDefaultProposal(on: tomorrow) == nil)
+        #expect(model.lunch(on: tomorrow) == nil)
+        #expect(model.lunch(on: today) == 720..<780)
+        #expect(settings.lunchStartMinutes == 720)
+        #expect(settings.lunchDurationMinutes == 60)
     }
 
     @Test func removeLunch_onlyThisDay() async throws {
@@ -2602,13 +2629,34 @@ struct PlanningModelTests {
         #expect(model.days.first?.links["e"] == nil)
     }
 
-    @Test func recurringEffort_setForDayAndForAll() async {
+    @Test func recurringEffort_setForDayAndForAll() async throws {
+        let task = try await addDailyReminder("Karteikarten", effort: 0)
         let model = await model()
-        await model.setRecurringEffort(60, task: TaskID(source: .reminders, rawValue: "k"), day: today, forAll: false)
-        #expect(model.efforts.minutes(for: TaskID(source: .reminders, rawValue: "k"), on: today) == 60)
-        #expect(model.efforts.minutes(for: TaskID(source: .reminders, rawValue: "k"), on: today.adding(days: 1, calendar: calendar)) == nil)
-        await model.setRecurringEffort(120, task: TaskID(source: .reminders, rawValue: "k"), day: today, forAll: true)
-        #expect(model.efforts.minutes(for: TaskID(source: .reminders, rawValue: "k"), on: today.adding(days: 1, calendar: calendar)) == 120)
+        model.scope = .week
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+
+        await model.setRecurringEffort(60, task: task.id, day: today, forAll: false)
+
+        let todayWithOverride = try #require(model.days.first { $0.day == today })
+        let tomorrowWithoutEffort = try #require(model.days.first { $0.day == tomorrow })
+        #expect(todayWithOverride.recurring.map(\.minutes) == [60])
+        #expect(tomorrowWithoutEffort.recurring.isEmpty)
+        #expect(CapacityText.recurringHint(todayWithOverride.recurring)?.contains(CapacityText.duration(60)) == true)
+        #expect(CapacityText.recurringHint(tomorrowWithoutEffort.recurring) == nil)
+        var completed = try #require(todayWithOverride.recurring.first)
+        completed.isDone = true
+        #expect(CapacityText.recurringHint([completed]) == nil)
+
+        await model.setRecurringEffort(120, task: task.id, day: today, forAll: true)
+
+        for day in [today, tomorrow] {
+            let plan = try #require(model.days.first { $0.day == day })
+            #expect(plan.recurring.map(\.minutes) == [120])
+            #expect(model.recurringItem(for: task, on: day)?.minutes == 120)
+            #expect(CapacityText.recurringHint(plan.recurring)?.contains(CapacityText.duration(120)) == true)
+            let previous = day == today ? todayWithOverride : tomorrowWithoutEffort
+            #expect(plan.capacity.freeMinutes == previous.capacity.freeMinutes)
+        }
     }
 
     @Test func plannedInfo_forEditor() async throws {
