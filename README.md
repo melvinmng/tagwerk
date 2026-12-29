@@ -150,6 +150,12 @@ Unterstützte Project-Felder sind **Status**, **Priority** (P1–P5), **Due date
 
 Du kannst Titel, Beschreibung, Labels und Project-Felder bearbeiten, Kommentare schreiben und Issues schließen oder wieder öffnen. Neue Issues weist dir Tagwerk selbst zu und legt sie im gewählten Project mit Status **Ready** an. Beim Abhaken schließt Tagwerk zuerst das Issue und setzt anschließend den Status in den zugehörigen Projects.
 
+### Kommentare in GitHub und Jira
+
+Veröffentliche deinen Kommentar mit **Jetzt auf GitHub senden** oder **Jetzt in Jira senden**. **Sichern** fragt bei einem ungesendeten Kommentar, ob du ihn verwerfen und die Aufgabe sichern möchtest. Mit **Weiter bearbeiten** bleiben Kommentar und Aufgabenänderungen im Editor. Diese Wahl hast du auch, wenn du **Abbrechen** wählst oder zum Tagesplan wechselst.
+
+Solange der Kommentar offen ist, kannst du den Editor weder wegwischen noch von dort den Fokus starten. Nach einem Sendefehler bleibt der Text erhalten. Ist unklar, ob der Kommentar angekommen ist, prüfe vor dem erneuten Senden den Verlauf in GitHub oder Jira.
+
 ## Jira Cloud verbinden (optional)
 
 In **Einstellungen → Quellen und Zugriff → Remote · Jira** öffnet **Mit Jira anmelden** die Atlassian-Anmeldung im Systembrowser. Bei mehreren freigegebenen Instanzen wählst du eine aus. GitHub bleibt unabhängig davon verbunden. In **Aufgaben → Remote** kannst du beide Dienste gemeinsam ansehen oder einzeln filtern. Die Herkunft erkennst du am Dienst und am Schlüssel, zum Beispiel **APP-42**.

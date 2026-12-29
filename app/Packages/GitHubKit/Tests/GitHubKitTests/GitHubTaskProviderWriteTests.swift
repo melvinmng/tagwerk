@@ -439,6 +439,20 @@ struct GitHubTaskProviderWriteTests {
         #expect(fresh?.version.hasPrefix("2026-11-17T16:00:00Z") == true)
     }
 
+    @Test func addComment_confirmedPostWithFailedReadbackIsStillSent() async throws {
+        let provider = makeProvider()
+        let item = try await loadItem(provider)
+        let path = "/repos/beispiel/app/issues/1/comments"
+        transport.enqueueJSON("/graphql", Fixtures.issue())
+        transport.enqueueJSON(path, status: 201, #"{"id":5}"#)
+        transport.enqueue("/graphql", .failure(.notConnectedToInternet))
+
+        let fresh = try await provider.addComment(to: issueID, body: "Notiz", expectedVersion: item.version)
+
+        #expect(fresh == nil)
+        #expect(transport.requests(to: path).count == 1)
+    }
+
     @Test func addComment_staleVersion_postsAndReturnsNil() async throws {
         let provider = makeProvider()
         let item = try await loadItem(provider)

@@ -132,17 +132,100 @@ struct TaskEditorModelTests {
         #expect(provider.appliedEdits.last?.edit.targetSubContainerIDs == ["PVT_2"])
     }
 
+    @Test func editor_commentRequiresExplicitDiscardWithoutBecomingATaskEdit() async {
+        let issue = makeTask("Issue", source: .github)
+        let source = FakeTaskProvider(source: .github, tasks: [issue])
+        var posted: [String] = []
+        let model = TaskEditorModel(item: issue, provider: source, addComment: { _, text, _ in
+            posted.append(text)
+            return nil
+        })
+        model.comment = " \n\t "
+        await model.postComment()
+        #expect(!model.hasUnsentComment)
+        #expect(await model.save())
+
+        model.comment = "  Entwurf\n"
+        #expect(model.hasUnsentComment && !model.hasChanges)
+        #expect(await model.save() == false)
+        model.draft.title = "Neu"
+        #expect(await model.save() == false)
+        #expect(source.appliedEdits.isEmpty)
+        #expect(model.comment == "  Entwurf\n")
+
+        #expect(await model.save(discardingComment: true))
+        #expect(source.appliedEdits.count == 1)
+        #expect(model.saved?.title == "Neu")
+        #expect(!model.hasUnsentComment && !model.commentSent)
+        #expect(posted.isEmpty)
+    }
+
+    @Test func editor_conflictRequiresFreshConsentAndReloadKeepsComment() async {
+        let issue = makeTask("Issue", source: .github)
+        let source = FakeTaskProvider(source: .github, tasks: [issue])
+        var current = issue
+        current.version = "2"
+        current.title = "Extern"
+        source.conflictOnNextApply = current
+        let model = TaskEditorModel(item: issue, provider: source, addComment: { _, _, _ in
+            Issue.record("Conflict resolution must not post a comment")
+            return nil
+        })
+        model.draft.title = "Neu"
+        model.comment = "Entwurf"
+        #expect(await model.save(discardingComment: true) == false)
+        #expect(model.conflict == current && model.comment == "Entwurf")
+        #expect(await model.saveAnyway() == false)
+        #expect(source.appliedEdits.count == 1)
+        source.applyError = .failed("Offline")
+        #expect(await model.saveAnyway(discardingComment: true) == false)
+        #expect(model.hasUnsentComment && model.draft.title == "Neu")
+        await model.reloadFromSource()
+        #expect(model.draft.title == "Extern")
+        #expect(model.comment == "Entwurf" && model.hasUnsentComment)
+    }
+
     @Test func editor_failedCommentRetainsTextAndReportsLocally() async {
-        let model = TaskEditorModel(item: item, provider: provider, addComment: { _, _, _ in
-            throw CancellationError()
+        let issue = makeTask("Issue", source: .github)
+        let source = FakeTaskProvider(source: .github, tasks: [issue])
+        var attempts = 0
+        let model = TaskEditorModel(item: issue, provider: source, addComment: { _, _, _ in
+            attempts += 1
+            throw TaskWriteError.accessDenied
         })
         model.comment = "Entwurf"
         await model.postComment()
-        #expect(model.comment == "Entwurf")
+        #expect(model.comment == "Entwurf" && model.hasUnsentComment)
         #expect(model.commentError != nil && !model.commentSent)
         #expect(model.errorMessage == nil)
+        #expect(await model.save() == false)
+        #expect(attempts == 1)
         model.comment = "Neu"
         #expect(model.commentError == nil)
+    }
+
+    @Test func editor_postInProgressPreventsSavingOrSendingTwice() async {
+        let issue = makeTask("Issue", source: .github)
+        let source = FakeTaskProvider(source: .github, tasks: [issue])
+        let gate = Gate()
+        var attempts = 0
+        let model = TaskEditorModel(item: issue, provider: source, addComment: { _, _, _ in
+            attempts += 1
+            if attempts == 1 { await gate.wait() }
+            return nil
+        })
+        model.comment = "Erste Fassung"
+        let posting = Task { await model.postComment() }
+        await gate.waitUntilEntered()
+        #expect(model.isPostingComment)
+        #expect(await model.save(discardingComment: true) == false)
+        await model.postComment()
+        model.comment = "Zweite Fassung"
+        gate.open()
+        await posting.value
+        #expect(attempts == 1)
+        #expect(model.comment == "Zweite Fassung" && model.hasUnsentComment)
+        #expect(!model.commentSent)
     }
 
     @Test func editor_postComment_callsProvider() async {
@@ -155,6 +238,8 @@ struct TaskEditorModelTests {
         #expect(posted.first?.1 == "Erledigt bis Freitag")
         #expect(posted.first?.2 == "1")
         #expect(model.comment.isEmpty)
+        #expect(!model.hasUnsentComment)
+        #expect(await model.save())
         #expect(model.canComment)
         #expect(model.refreshed == nil)
     }

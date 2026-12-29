@@ -225,6 +225,7 @@ enum AccessibilityID {
         static func completion(_ title: String) -> String { "tasks.complete.\(title)" }
         /// The title field of the task editor (a filled field has no placeholder to find it by).
         static let editorTitle = "tasks.editorTitle"
+        static let editorComment = "tasks.editorComment"
         static let sharedTitle = "tasks.sharedTitle"
     }
 
