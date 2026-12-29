@@ -5469,5 +5469,6 @@
   "Person oder Konto filtern": "Filter by person or account",
   "Übersprungen: %lld von %lld. Noch ausgewählt: %lld.": "Skipped %lld of %lld alarms. Still selected: %lld.",
   "Veraltete Weckzeiten wurden abgewählt. Bitte prüfe die Auswahl.": "Alarms that changed or have already passed were deselected. Check your selection.",
-  "Weckzeit nicht mehr aktuell. Zum Abwählen tippen.": "This alarm time is no longer current. Tap to deselect."
+  "Weckzeit nicht mehr aktuell. Zum Abwählen tippen.": "This alarm time is no longer current. Tap to deselect.",
+  "Ungesicherte Änderungen verwerfen?": "Discard unsaved changes?"
 }
