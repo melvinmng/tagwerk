@@ -29714,6 +29714,16 @@
         }
       }
     },
+    "Keine Kontostände für diesen Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No balances for this date"
+          }
+        }
+      }
+    },
     "Keine Kopie der bisherigen Finanzdaten": {
       "localizations": {
         "en": {
@@ -30704,6 +30714,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add accounts"
+          }
+        }
+      }
+    },
+    "Konten ohne Stand: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts without a balance: %lld"
           }
         }
       }
@@ -43766,6 +43786,26 @@
         }
       }
     },
+    "Summe am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total on %@"
+          }
+        }
+      }
+    },
+    "Summe außerhalb des gültigen Bereichs": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total out of range"
+          }
+        }
+      }
+    },
     "Symbol": {
       "localizations": {
         "en": {
@@ -44768,6 +44808,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Partial exemption"
+          }
+        }
+      }
+    },
+    "Teilsumme am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtotal on %@"
           }
         }
       }

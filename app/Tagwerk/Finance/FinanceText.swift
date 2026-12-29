@@ -68,7 +68,7 @@ enum FinanceText {
     }
 
     private static func magnitude(_ cents: Int, wholeEuros: Bool) -> Decimal {
-        let euros = Money(cents: Int64(cents.magnitude)).amount
+        let euros = Decimal(cents.magnitude) / 100
         return wholeEuros ? Money.rounded(euros, scale: 0) : euros
     }
 

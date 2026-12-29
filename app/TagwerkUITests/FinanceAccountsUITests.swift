@@ -184,16 +184,22 @@ final class FinanceAccountsUITests: FinanceUITestCase {
 
         let field = app.textFields[AccessibilityID.Finance.balancesField("Girokonto")]
         let inherited = text(beginningWith: "Übernimmt 2.340,18")
+        let total = app.staticTexts[AccessibilityID.Finance.balancesTotal]
         let save = app.buttons[AccessibilityID.Finance.balancesSave]
         XCTAssertTrue(inherited.waitForExistence(timeout: Self.timeout), "The empty field has no carry-forward preview")
         XCTAssertTrue(inherited.label.contains(" vom "), "The preview does not name its source date")
+        XCTAssertTrue(total.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(total.label.hasPrefix("21.850,18"), "The total must include the carried debt")
         enter("12,345", into: field)
         XCTAssertTrue(app.staticTexts["Kein gültiger Betrag"].waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(inherited.exists, "The invalid input is still shown as a carry-forward")
+        XCTAssertFalse(total.exists, "Invalid input must hide the total")
         XCTAssertFalse(save.isEnabled, "An invalid balance can be saved")
 
         field.typeText(XCUIKeyboardKey.delete.rawValue)
         XCTAssertTrue(text(beginningWith: "Neuer Stand am").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(total.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(total.label.hasPrefix("19.522,34"), "The corrected balance must replace the carried amount")
         XCTAssertTrue(save.isEnabled, "The valid manual balance cannot be saved")
     }
 

@@ -201,6 +201,20 @@ final class FinanceLockUITests: FinanceLockUITestCase {
         XCTAssertTrue(app.buttons[AccessibilityID.Finance.lockButton].waitForExistence(timeout: Self.timeout), "The button \"Entsperren\" did not open the area")
     }
 
+    func testBackgroundHidesBalancePreview() {
+        openFinance()
+        let open = app.buttons[AccessibilityID.Finance.balances]
+        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout))
+        open.tap()
+        let total = app.staticTexts[AccessibilityID.Finance.balancesTotal]
+        XCTAssertTrue(total.waitForExistence(timeout: Self.timeout))
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(unlockButton.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(total.exists, "The balance preview is still visible while locked")
+    }
+
     func testNotesUnlockDoesNotOpenFinance() {
         // The first check belongs to the notes: locking a note with the explanation asks once and leaves the session of the notes open.
         openNotes()
