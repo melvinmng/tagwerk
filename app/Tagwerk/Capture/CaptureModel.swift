@@ -604,6 +604,9 @@ final class CaptureModel {
         offer(UndoNotice(text: String(localized: "Eintrag gelöscht"), action: .restore(id)))
         refreshLocal()
         mirror.syncAfterUndoWindow()
+        if case .weight = deleted.entry {
+            await refreshWeightOverview()
+        }
     }
 
     /// Undoes the entry of the notice shown. `notice` guards the capsule: a button of a notice that a newer one replaced does nothing.

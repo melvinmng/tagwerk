@@ -22,7 +22,7 @@ extension NoteStore {
         }
         for folder in folders { context.delete(folder) }
         let previous = revision
-        save()
+        save(affectsBibleStudy: notes.contains { $0.kind == .bibleStudy })
         guard revision != previous, let undo else { return }
 
         let title = removed.isEmpty
@@ -39,6 +39,7 @@ extension NoteStore {
         let currentIDs = Set(existing.map(\.id))
         let tree = existing + removed.map(\.info).filter { !currentIDs.contains($0.id) }
         var changed = false
+        var affectsBibleStudy = false
         for item in removed where !currentIDs.contains(item.info.id) {
             var info = item.info
             // A parent outside the removed subtree may have been moved or deleted in the meantime.
@@ -62,9 +63,10 @@ extension NoteStore {
             if let id = note.folderID, !available.contains(id) { note.folderID = nil }
             note.deletedAt = nil
             note.isPinned = pinned
+            affectsBibleStudy = affectsBibleStudy || note.kind == .bibleStudy
             changed = true
         }
-        if changed { save() }
+        if changed { save(affectsBibleStudy: affectsBibleStudy) }
     }
 
     /// Preserve an independently created sibling with the same name.

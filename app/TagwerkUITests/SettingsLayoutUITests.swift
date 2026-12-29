@@ -40,7 +40,59 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         eventually("The deadline calendar was not restored") { calendar.isSelected }
     }
     func testTravel() throws { try inspect(.travel) }
-    func testMergeRules() throws { try inspect(.mergeRules) }
+    func testMergeRules() throws {
+        try inspect(.mergeRules)
+        XCTAssertTrue(app.staticTexts["Keine Regeln"].exists)
+    }
+
+    func testMergeRulesSearchDeletesAndRestoresTheFilteredRule() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.mergeRules", "-TagwerkUITestMergeRules"])
+
+        func rule(_ title: String, calendar: String, decision: String) -> XCUIElement {
+            let label = "„\(title)“ aus „\(calendar)“"
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                                                                        label, decision)).firstMatch
+        }
+
+        let storedFirst = rule("ablage", calendar: "Demo Tagwerk", decision: "wird immer zusammengefasst")
+        let sameTitle = rule("übergabe", calendar: "Demo Tagwerk", decision: "wird immer zusammengefasst")
+        let selected = rule("übergabe", calendar: "Demo Uni", decision: "bleibt immer getrennt")
+        let noMatches = app.staticTexts["Keine passenden Regeln"].firstMatch
+        XCTAssertTrue(app.navigationBars["Zusammenfassen-Regeln"].waitForExistence(timeout: Self.timeout))
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(search.placeholderValue, "Titel oder Kalender")
+        XCTAssertTrue(storedFirst.waitForExistence(timeout: Self.timeout))
+
+        search.tap()
+        search.typeText("UBERGABE")
+        XCTAssertTrue(sameTitle.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(storedFirst.waitForNonExistence(timeout: Self.timeout))
+
+        replaceText(of: search, with: "ohne Treffer")
+        XCTAssertTrue(noMatches.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts["Keine Regeln"].exists)
+
+        replaceText(of: search, with: "Demo Uni")
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(sameTitle.waitForNonExistence(timeout: Self.timeout))
+        selected.swipeLeft()
+        let delete = app.buttons["Löschen"].firstMatch
+        if delete.waitForExistence(timeout: 2) { delete.tap() }
+        XCTAssertTrue(noMatches.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(selected.exists)
+
+        tapButton("Rückgängig")
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(sameTitle.exists)
+        XCTAssertFalse(noMatches.exists)
+
+        tapButton("Abbrechen")
+        XCTAssertTrue(storedFirst.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(sameTitle.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(selected.exists)
+    }
     func testCalendarDiagnostics() throws {
         try inspect(.calendarDiagnostics)
         let summary = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",

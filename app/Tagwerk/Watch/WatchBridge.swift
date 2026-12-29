@@ -34,7 +34,7 @@ final class WatchBridge {
         let bridge = WatchBridge(session: session, executor: WatchActionExecutor(environment: environment, services: services),
                                  snapshotProvider: { [weak environment] applied in
                                      guard let environment else { return nil }
-                                     return WatchSnapshotBuilder.make(environment: environment, appliedActionIDs: applied)
+                                     return WatchSnapshotBuilder.make(environment: environment, appliedActionIDs: applied, directory: directory)
                                  },
                                  directory: directory)
         environment.watchBridge = bridge
@@ -65,11 +65,9 @@ final class WatchBridge {
 
     private func process(_ data: Data) async -> WatchReply {
         guard let action = WatchAction.decode(data) else { return .done }
-        if log.hasApplied(action.id) {
-            // The watch did not hear about it yet: confirm with the next snapshot.
-            snapshotInputsChanged()
-            return .done
-        }
+        // iOS may suspend the phone as soon as we reply. Confirm repeats and cancellations here too.
+        defer { sendSnapshot(force: true) }
+        if log.hasApplied(action.id) { return .done }
         // An undo that overtook its action: remember it, so the action is skipped when it arrives.
         if case .undo(let target) = action.kind, !log.hasApplied(target) {
             log.markCancelled(target)
@@ -82,7 +80,6 @@ final class WatchBridge {
         }
         let result = await executor.perform(action)
         if result == .done { markApplied(action.id) }
-        snapshotInputsChanged()
         return result == .done ? .done : .later
     }
 
@@ -93,8 +90,7 @@ final class WatchBridge {
 
     // MARK: Sending
 
-    /// The inputs of the snapshot changed (the widget snapshot was written, an action was applied): sends a new one
-    /// after a short pause, because several changes arrive together.
+    /// Coalesce bursts of widget writes. Watch actions send before replying.
     func snapshotInputsChanged() {
         guard session.isSupported else { return }
         pendingSend?.cancel()
@@ -114,6 +110,7 @@ final class WatchBridge {
         do {
             try session.sendContext(data)
             lastSentFingerprint = fingerprint
+            try? snapshot.write(to: directory)
         } catch {
             // The system refuses while the session is not ready; the next change or activation sends again.
         }

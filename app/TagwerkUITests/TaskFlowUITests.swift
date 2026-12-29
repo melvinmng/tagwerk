@@ -3,7 +3,32 @@ import XCTest
 final class TaskFlowUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    override var extraLaunchArguments: [String] {
+        // The probe seeds tomorrow's block with the committed reminder ID before the first task reload.
+        let probe = name.contains("TodaySwipe") ? ["-TagwerkUITestProbe", "displaced"] : []
+        return Self.morningClockArguments + probe
+    }
+
+    func testTodaySwipeAsksBeforeRemovingFutureBlocks() {
+        tapButton(AccessibilityID.EventProbe.discard)
+        waitUntilGone(app.navigationBars["Terminprobe"])
+        tab("Aufgaben")
+        let title = "Pretest vorbereiten"
+        let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(title)].firstMatch
+        _ = scrollClearOfTabBar(row)
+        row.swipeRight()
+        onScreen(label: "Heute").tap()
+
+        let move = onScreen(label: "Mitverschieben")
+        onScreen(label: "Blöcke löschen").tap()
+        waitUntilGone(move)
+
+        // The task is due tomorrow. Only today's new assignment puts it in today's untimed list.
+        tab("Planen")
+        showDayListFromControls()
+        waitForDayCaption("Heute")
+        revealPlannedTitle(title)
+    }
 
     func testCompletionInSelectionModeKeepsOtherSelectionAndOffersUndo() throws {
         tab("Aufgaben")

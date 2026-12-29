@@ -44,27 +44,39 @@ final class NoteInsertState {
     var tableSession: TableSession?
     var wideTable: WideTableHint?
 
-    /// The reference can be restored while this editor owns the unchanged draft and both drawing files.
-    @ObservationIgnored private var drawingRemoval: (notice: UUID, remainingText: String)?
+    /// The reference can be restored while this editor owns the unchanged draft and the attachment.
+    @ObservationIgnored private var attachmentRemoval: (notice: UUID, remainingText: String)?
 
-    func offerDrawingUndo(remainingText: String, undo: UndoCenter, restore: @escaping @MainActor () -> Void) {
-        undo.showDeletion(String(localized: "Zeichnung"), onExpire: { [weak self] in
-            self?.drawingRemoval = nil
+    /// Only remove references here. The editor releases unreferenced files when the page closes.
+    func deleteAttachment(_ id: UUID, title: String, from original: String, undo: UndoCenter,
+                          save: @escaping @MainActor (String) -> Void, canRestore: @escaping @MainActor (String) -> Bool) {
+        let updated = MarkdownText.removingReference(to: id, in: original)
+        guard updated != original else { return }
+        save(updated)
+        offerAttachmentUndo(title: title, remainingText: updated, undo: undo) {
+            guard canRestore(updated) else { return }
+            save(original)
+        }
+    }
+
+    func offerAttachmentUndo(title: String, remainingText: String, undo: UndoCenter, restore: @escaping @MainActor () -> Void) {
+        undo.showDeletion(title, onExpire: { [weak self] in
+            self?.attachmentRemoval = nil
         }) { [weak self] in
-            guard let self, self.drawingRemoval != nil else { return }
-            drawingRemoval = nil
+            guard let self, self.attachmentRemoval != nil else { return }
+            attachmentRemoval = nil
             restore()
         }
         if let id = undo.notice?.id {
-            drawingRemoval = (id, remainingText)
+            attachmentRemoval = (id, remainingText)
         }
     }
 
     /// The editor releases unreferenced attachments on exit. A later edit must not be overwritten either.
-    func finishDrawingUndo(_ undo: UndoCenter, unlessUnchanged text: String? = nil) {
-        guard let removal = drawingRemoval, removal.remainingText != text else { return }
+    func finishAttachmentUndo(_ undo: UndoCenter, unlessUnchanged text: String? = nil) {
+        guard let removal = attachmentRemoval, removal.remainingText != text else { return }
         undo.dismiss(removal.notice)
-        drawingRemoval = nil
+        attachmentRemoval = nil
     }
 
     /// Whether something covers the page. A cover makes SwiftUI report the page as gone, and the page must not remove an

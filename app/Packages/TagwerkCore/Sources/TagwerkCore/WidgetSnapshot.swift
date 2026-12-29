@@ -252,7 +252,7 @@ public struct WidgetSnapshot: Sendable, Hashable, Codable {
 
     /// Timed entries of `day` that are running or still to come at `date`.
     private func pendingEntries(on day: PlanDay, at date: Date) -> [SnapshotEntry] {
-        timedEntries(on: day).filter { $0.end > date || ($0.kind == .deadline && $0.start >= date) }
+        timedEntries(on: day).filter { $0.end > date || ($0.kind == .deadline && $0.start > date) }
     }
 
     /// How many timed entries of today are running or still to come; `nil` when the file does not describe today.

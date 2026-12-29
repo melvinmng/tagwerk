@@ -13,6 +13,11 @@ import TagwerkCore
 @MainActor
 @Observable
 final class EventReminderModel {
+    struct Source: Equatable {
+        let event: CalendarEvent
+        let isDeadline: Bool
+    }
+
     /// The alarms of the calendar event; a list without a default behind it. For a deadline these are the alarms of its model.
     var calendarAlarms: ReminderListModel { deadline?.calendarAlarms ?? eventAlarms }
     /// The lists of a deadline event (notifications of the deadline, alarms of the calendar); `nil` for every other event. It is
@@ -24,8 +29,8 @@ final class EventReminderModel {
     /// The Tagwerk notifications of the event; `nil` where the page has none (the models of the first version of the page).
     let notifications: EventNotificationModel?
     /// What the calendar holds: the loaded list, then the last list that was written.
-    @ObservationIgnored private var storedAlarms: [ReminderOffset]
-    @ObservationIgnored private let event: CalendarEvent
+    private var storedAlarms: [ReminderOffset]
+    let event: CalendarEvent
     /// Whether the event had a notification list of its own when the page was loaded.
     @ObservationIgnored private let loadedWithNotifications: Bool
 
@@ -49,6 +54,10 @@ final class EventReminderModel {
         storedAlarms = eventAlarms.offsets
         loadedWithNotifications = false
         deadline = makeDeadline(storedAlarms)
+    }
+
+    func needsReload(from source: Source) -> Bool {
+        !hasChanges && source != Source(event: event, isDeadline: deadline != nil)
     }
 
     /// Whether the alarms can be changed: not for read-only calendars and invitations.

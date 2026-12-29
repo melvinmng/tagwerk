@@ -2,7 +2,7 @@ import SwiftUI
 import TagwerkCore
 
 /// The history of one account: the balances, newest first. A swipe deletes a balance and offers "Rückgängig"; the bar menu changes,
-/// archives or deletes the account. An archived or deleted account leaves the overview and its sums.
+/// archives, reactivates or deletes the account.
 struct FinanceAccountPage: View {
     let accountID: UUID
 
@@ -29,11 +29,16 @@ struct FinanceAccountPage: View {
         let balances = environment.financeStore.balances(of: accountID)
         let status = FinanceText.accountStatus(kind: account.kind, countsAsLiquid: account.countsAsLiquid)
         return List {
-            if showsAccountHeading || !account.note.isEmpty || status != nil {
+            if showsAccountHeading || account.isArchived || !account.note.isEmpty || status != nil {
                 VStack(alignment: .leading, spacing: 5) {
                     if showsAccountHeading {
                         WrappingTextLabel(text: account.name, style: .title3, identifier: "financeHistory.name", bold: true)
                             .accessibilityAddTraits(.isHeader)
+                    }
+                    if account.isArchived {
+                        Label("Archiviert", systemImage: "archivebox")
+                            .font(.subheadline.weight(.semibold))
+                            .accessibilityIdentifier(AccessibilityID.Finance.historyArchivedBadge)
                     }
                     if let status {
                         Text(status).font(.subheadline).foregroundStyle(.secondaryText)
@@ -64,11 +69,18 @@ struct FinanceAccountPage: View {
                 Menu {
                     Button { showsEditSheet = true } label: { Label("Ändern", systemImage: "pencil") }
                         .accessibilityIdentifier(AccessibilityID.Finance.historyEdit)
-                    Button {
-                        model.store.archive(accountID)
-                        dismiss()
-                    } label: { Label("Archivieren", systemImage: "archivebox") }
-                        .accessibilityIdentifier(AccessibilityID.Finance.historyArchive)
+                    if account.isArchived {
+                        Button { model.store.archive(accountID, false) } label: {
+                            Label("Reaktivieren", systemImage: "arrow.uturn.backward")
+                        }
+                        .accessibilityIdentifier(AccessibilityID.Finance.historyUnarchive)
+                    } else {
+                        Button {
+                            model.store.archive(accountID)
+                            dismiss()
+                        } label: { Label("Archivieren", systemImage: "archivebox") }
+                            .accessibilityIdentifier(AccessibilityID.Finance.historyArchive)
+                    }
                     Button(role: .destructive) { asksToDelete = true } label: { Label("Konto löschen", systemImage: "trash") }
                         .accessibilityIdentifier(AccessibilityID.Finance.historyDelete)
                 } label: {

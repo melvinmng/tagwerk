@@ -7,6 +7,27 @@ import TagwerkCore
 typealias RecipeReviser = @MainActor (_ current: RecipeImporter.Result, _ pinned: [String], _ focus: String?, _ comment: String) async throws
     -> RecipeImporter.Result
 
+/// Keep the entire field editable, including an overlong paste. Manual names can be longer than imported suggestions.
+struct RecipeIngredientNameDraft {
+    static let maxLength = 250
+    var text: String
+
+    var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var isTooLong: Bool { text.count > Self.maxLength }
+    var hasLineBreak: Bool { trimmed.contains(where: \.isNewline) }
+    var canApply: Bool { !isTooLong && !trimmed.isEmpty && !hasLineBreak }
+
+    var hint: String {
+        if isTooLong {
+            return String(localized: "\(text.count) von \(Self.maxLength) Zeichen. Bitte kürze den Namen.")
+        }
+        if hasLineBreak {
+            return String(localized: "Entferne die Zeilenumbrüche im Namen.")
+        }
+        return String(localized: "\(text.count) von \(Self.maxLength) Zeichen")
+    }
+}
+
 /// One ingredient of the proposal with an identity that survives renaming, so marks, the choice of the checkmark and an answer
 /// that renames the ingredient stay attached to the right row (the name of a candidate is its identity otherwise).
 struct RecipeRow: Identifiable, Equatable, Sendable {
@@ -17,10 +38,13 @@ struct RecipeRow: Identifiable, Equatable, Sendable {
     /// category. The amount is not part of it: it is changed with the amount button of the row only, which keeps it apart from
     /// the scaling by servings.
     @MainActor func edited(name: String, category: String) -> RecipeRow {
+        let draft = RecipeIngredientNameDraft(text: name)
+        guard draft.canApply else { return self }
         var row = self
-        let newName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ShoppingInputParser.maxNameLength))
-        if !newName.isEmpty {
-            if row.candidate.shoppingName != nil { row.candidate.shoppingName = newName } else { row.candidate.name = newName }
+        if row.candidate.shoppingName != nil {
+            row.candidate.shoppingName = draft.trimmed
+        } else {
+            row.candidate.name = draft.trimmed
         }
         row.candidate.category = category
         return row

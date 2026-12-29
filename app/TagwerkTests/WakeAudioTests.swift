@@ -32,9 +32,68 @@ private final class WakeTestAudio: WakeAudioOutput {
 
 @MainActor
 struct WakeAudioTests {
+    private struct StoredNight: Decodable {
+        let start: Date
+        let end: Date
+        let snores: Int?
+    }
+
+    @Test func sleepTimerSurvivesRelaunchAndSavesOneNightWhenStopped() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let session = SleepSession(defaults: defaults)
+        #expect(session.start == nil)
+        await session.begin()
+        let start = try #require(session.start)
+        #expect(defaults.object(forKey: "wake.sleepStart") as? Date == start)
+        #expect(defaults.data(forKey: "wake.nights") == nil)
+
+        let restored = SleepSession(defaults: defaults)
+        #expect(restored.start == start)
+        #expect(!restored.recording)
+        #expect(!restored.sound)
+        #expect(!restored.busy)
+        restored.recording = true
+        await restored.begin {
+            Issue.record("An active sleep timer cannot request microphone permission.")
+            return false
+        }
+        #expect(restored.start == start)
+
+        restored.stop()
+        restored.stop()
+        #expect(restored.start == nil)
+        #expect(defaults.object(forKey: "wake.sleepStart") == nil)
+        #expect(SleepSession(defaults: defaults).start == nil)
+        let data = try #require(defaults.data(forKey: "wake.nights"))
+        let nights = try JSONDecoder().decode([StoredNight].self, from: data)
+        try #require(nights.count == 1)
+        #expect(nights[0].start == start)
+        #expect(nights[0].end >= start)
+        #expect(nights[0].snores == nil)
+    }
+
+    @Test func aFutureSleepStartIsDiscardedWithoutSavingANight() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(Date.now.addingTimeInterval(3600), forKey: "wake.sleepStart")
+
+        let session = SleepSession(defaults: defaults)
+        #expect(session.start == nil)
+        #expect(defaults.object(forKey: "wake.sleepStart") == nil)
+        session.stop()
+        #expect(defaults.data(forKey: "wake.nights") == nil)
+    }
+
     @Test(arguments: [true, false])
-    func endingSleepCancelsAPendingMicrophoneRequest(granted: Bool) async {
-        let session = SleepSession()
+    func endingSleepCancelsAPendingMicrophoneRequest(granted: Bool) async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = SleepSession(defaults: defaults)
         session.recording = true
         await session.begin {
             #expect(session.busy)
@@ -46,6 +105,8 @@ struct WakeAudioTests {
         #expect(!session.busy)
         #expect(session.error == nil)
         #expect(session.start == nil)
+        #expect(defaults.object(forKey: "wake.sleepStart") == nil)
+        #expect(defaults.data(forKey: "wake.nights") == nil)
     }
 
     @Test func standardTonesAreAudibleFromTheFirstNoteAndGrowStrongerInEveryStage() throws {

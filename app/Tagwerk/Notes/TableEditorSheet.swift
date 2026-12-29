@@ -33,6 +33,7 @@ final class TableEditorModel {
     var canDeleteColumn: Bool { table.columnCount > 1 }
     var canAddColumn: Bool { table.columnCount < MarkdownTable.maximumColumns }
     var canInsertRowAbove: Bool { focus.row > 0 }
+    var canDuplicateRow: Bool { focus.row > 0 && focus.row <= table.rows.count }
     var canMoveRowUp: Bool { focus.row > 1 }
     var canMoveRowDown: Bool { focus.row > 0 && focus.row < table.rows.count }
     var canMoveColumnLeft: Bool { focus.column > 0 && focus.column < table.columnCount }
@@ -105,6 +106,14 @@ final class TableEditorModel {
         guard canInsertRowAbove else { return }
         finishUndo()
         table.insertRow(at: focus.row - 1)
+    }
+
+    func duplicateRow() {
+        guard canDuplicateRow else { return }
+        finishUndo()
+        let values = table.rows[focus.row - 1]
+        table.rows.insert(values, at: focus.row)
+        focus.row += 1
     }
 
     func insertColumnLeft() {
@@ -417,6 +426,8 @@ struct TableEditorSheet: View {
             Menu {
                 Button { model.insertRowAbove() } label: { Label("Zeile darüber einfügen", systemImage: "arrow.up.to.line") }
                     .disabled(!model.canInsertRowAbove)
+                Button { model.duplicateRow() } label: { Label("Zeile duplizieren", systemImage: "plus.square.on.square") }
+                    .disabled(!model.canDuplicateRow)
                 Button { model.moveRowUp() } label: { Label("Zeile nach oben", systemImage: "arrow.up") }.disabled(!model.canMoveRowUp)
                 Button { model.moveRowDown() } label: { Label("Zeile nach unten", systemImage: "arrow.down") }.disabled(!model.canMoveRowDown)
                 Button(role: .destructive) { model.deleteRow(undo: environment.undo) } label: { Label("Zeile löschen", systemImage: "trash") }.disabled(!model.canDeleteRow)

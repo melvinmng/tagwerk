@@ -113,37 +113,54 @@ struct ProductSearchView: View {
 
     @ViewBuilder
     private func resultsSection(_ model: ProductSearchModel) -> some View {
-        switch model.phase {
-        case .idle:
-            EmptyView()
-        case .loading:
-            Section {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text("Suche …").foregroundStyle(.secondaryText)
-                }
-            }
-        case .failed(let message):
-            Section { Text(message).foregroundStyle(.orangeText).font(.subheadline) }
-        case .empty:
-            Section {
-                Text("Nichts gefunden. Versuch andere Wörter oder lege das Lebensmittel selbst an.")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
-                Button("„\(model.trimmedQuery)“ anlegen") {
-                    draft = FoodEditSheet.Seed(suggestedName: model.trimmedQuery)
-                }
-                .disabled(model.trimmedQuery.isEmpty)
-                Button("Suche ändern") { queryFocused = true }
-            }
-        case .results:
+        if !model.candidates.isEmpty {
             Section {
                 ForEach(model.candidates) { candidate in
                     NavigationLink(value: candidate) { ProductRow(candidate: candidate) }
                         .accessibilityIdentifier(AccessibilityID.FoodLookup.results)
                 }
-                if model.hasMore {
-                    Button("Weitere laden") { Task { await model.loadMore() } }
+                switch model.phase {
+                case .loading:
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Suche …").foregroundStyle(.secondaryText)
+                    }
+                case .failed(let message):
+                    Text(message).foregroundStyle(.orangeText).font(.subheadline)
+                    Button("Erneut versuchen") { Task { await model.loadMore() } }
+                        .disabled(model.blocker == .offline)
+                default:
+                    if model.hasMore {
+                        Button("Weitere laden") { Task { await model.loadMore() } }
+                            .disabled(model.blocker == .offline)
+                    }
                 }
+            }
+        } else {
+            switch model.phase {
+            case .idle:
+                EmptyView()
+            case .loading:
+                Section {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Suche …").foregroundStyle(.secondaryText)
+                    }
+                }
+            case .failed(let message):
+                Section { Text(message).foregroundStyle(.orangeText).font(.subheadline) }
+            case .empty:
+                Section {
+                    Text("Nichts gefunden. Versuch andere Wörter oder lege das Lebensmittel selbst an.")
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                    Button("„\(model.trimmedQuery)“ anlegen") {
+                        draft = FoodEditSheet.Seed(suggestedName: model.trimmedQuery)
+                    }
+                    .disabled(model.trimmedQuery.isEmpty)
+                    Button("Suche ändern") { queryFocused = true }
+                }
+            case .results:
+                EmptyView()
             }
         }
     }

@@ -52,7 +52,8 @@ final class ProductSearchModel {
         await load(page: 1)
     }
 
-    /// The next page of the same words, a request of its own.
+    /// Requests the next page of the submitted search. Existing hits and `hasMore` remain available during loading and on failure;
+    /// retrying after a failure requests the same page again.
     func loadMore() async {
         guard hasMore, phase != .loading, isOnline() else { return }
         await load(page: loadedPages + 1)

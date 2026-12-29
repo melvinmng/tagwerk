@@ -29,6 +29,12 @@ extension FinanceModel {
         settings.financeTaxValuesDayKey = NoteDayKey.string(store.today)
     }
 
+    func applyCapitalGainsTax(_ draft: FinanceTaxSettingsDraft, locale: Locale = .current) {
+        guard let values = draft.values(locale: locale) else { return }
+        setCapitalGainsTax(rateMilliPercent: values.rateMilliPercent, allowanceCents: values.allowanceCents,
+                           partialExemptionPercent: values.exemption)
+    }
+
     func resetCapitalGainsTax() {
         let defaults = CapitalGainsTaxSettings.germany2026
         settings.financeTaxRateMilliPercent = NSDecimalNumber(decimal: defaults.rate * 100_000).intValue
@@ -50,7 +56,7 @@ struct FinanceTaxSettingsSection: View {
                     Label("Entsperren, um die Werte zu sehen", systemImage: "lock")
                 }
             } else {
-                FinanceTaxSettingsFields()
+                FinanceTaxSettingsFields(settings: environment.settings)
                     .overlay { if lock.isActive, scenePhase != .active { LockCoverView() } }
             }
         } header: {
@@ -59,46 +65,63 @@ struct FinanceTaxSettingsSection: View {
     }
 }
 
+struct FinanceTaxSettingsDraft: Equatable {
+    var rate: String
+    var allowance: String
+    var exemption: Int
+
+    init(rate: String, allowance: String, exemption: Int) {
+        self.rate = rate
+        self.allowance = allowance
+        self.exemption = exemption
+    }
+
+    init(settings: AppSettings) {
+        rate = (Decimal(settings.financeTaxRateMilliPercent) / 1_000).formatted(.number.grouping(.never).precision(.fractionLength(0...3)))
+        allowance = FinanceText.fieldText(settings.financeTaxAllowanceCents)
+        exemption = settings.financeTaxPartialExemptionPercent
+    }
+
+    func values(locale: Locale = .current) -> (rateMilliPercent: Int, allowanceCents: Int, exemption: Int)? {
+        let rateText = rate.trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowanceText = allowance.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let fraction = rateText.isEmpty ? 0 : PercentField.fraction(from: rateText, locale: locale),
+              (0...1).contains(fraction),
+              let cents = allowanceText.isEmpty ? 0 : MoneyField.cents(from: allowanceText, allowsNegative: false, locale: locale),
+              [0, 15, 30].contains(exemption) else { return nil }
+        return (NSDecimalNumber(decimal: fraction * 100_000).intValue, cents, exemption)
+    }
+}
+
 private struct FinanceTaxSettingsFields: View {
     @Environment(AppEnvironment.self) private var environment
-    @State private var rate = ""
-    @State private var allowance = ""
-    @State private var exemption = 30
+    @State private var draft: FinanceTaxSettingsDraft
+
+    init(settings: AppSettings) {
+        _draft = State(initialValue: FinanceTaxSettingsDraft(settings: settings))
+    }
 
     var body: some View {
         let model = environment.finance
-        PercentField(title: Text("Steuersatz"), text: $rate, identifier: "financeTax.rate", allowsNegative: false)
-            .onChange(of: rate) { apply() }
-        MoneyField(title: Text("Sparer-Pauschbetrag"), text: $allowance, identifier: "financeTax.allowance")
-            .onChange(of: allowance) { apply() }
-        Picker(selection: $exemption) {
+        PercentField(title: Text("Steuersatz"), text: $draft.rate, identifier: "financeTax.rate", allowsNegative: false)
+        MoneyField(title: Text("Sparer-Pauschbetrag"), text: $draft.allowance, identifier: "financeTax.allowance")
+        Picker(selection: $draft.exemption) {
             ForEach([0, 15, 30], id: \.self) { percent in
                 Text(verbatim: FinanceText.ratePercent(Decimal(percent) / 100)).tag(percent)
             }
         } label: {
             WrappingTextLabel(text: String(localized: "Teilfreistellung"))
         }
-        .onChange(of: exemption) { apply() }
         WrappingTextLabel(text: model.taxValuesDate, style: .subheadline)
         WrappingActionButton(title: String(localized: "Auf Startwerte zurücksetzen")) {
             model.resetCapitalGainsTax()
-            load()
+            draft = FinanceTaxSettingsDraft(settings: environment.settings)
         }
-        .onAppear(perform: load)
-    }
-
-    private func load() {
-        let settings = environment.settings
-        rate = (Decimal(settings.financeTaxRateMilliPercent) / 1_000).formatted(.number.grouping(.never).precision(.fractionLength(0...3)))
-        allowance = FinanceText.fieldText(settings.financeTaxAllowanceCents)
-        exemption = settings.financeTaxPartialExemptionPercent
+        .onChange(of: draft) { apply() }
     }
 
     private func apply() {
-        guard let fraction = PercentField.fraction(from: rate), (0...1).contains(fraction),
-              let cents = MoneyField.cents(from: allowance, allowsNegative: false) else { return }
-        environment.finance.setCapitalGainsTax(rateMilliPercent: NSDecimalNumber(decimal: fraction * 100_000).intValue,
-                                               allowanceCents: cents, partialExemptionPercent: exemption)
+        environment.finance.applyCapitalGainsTax(draft)
     }
 }
 

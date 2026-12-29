@@ -154,12 +154,14 @@ struct DrawingAttachmentTests {
         let original = drawing()
         let picture = try DrawingAttachment.insert(original, into: note.id, store: attachments)
         let before = "Sketch\n" + picture.reference
-        let after = MarkdownText.removingReference(to: picture.id, in: before)
-        notes.updateText(note.id, text: after)
+        notes.updateText(note.id, text: before)
         let state = NoteInsertState()
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
-        state.offerDrawingUndo(remainingText: after, undo: undo) { notes.updateText(note.id, text: before) }
-        state.finishDrawingUndo(undo, unlessUnchanged: after)
+        state.deleteAttachment(picture.id, title: String(localized: "Zeichnung"), from: note.text, undo: undo) { value in
+            notes.updateText(note.id, text: value)
+        } canRestore: { note.text == $0 }
+        #expect(note.text == "Sketch")
+        state.finishAttachmentUndo(undo, unlessUnchanged: note.text)
         #expect(undo.notice != nil)
         undo.perform()
         #expect(note.text == before)
@@ -171,15 +173,16 @@ struct DrawingAttachmentTests {
         let state = NoteInsertState()
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
         var restorations = 0
-        state.offerDrawingUndo(remainingText: "", undo: undo) { restorations += 1 }
-        state.finishDrawingUndo(undo, unlessUnchanged: "New text")
+        let title = String(localized: "Zeichnung")
+        state.offerAttachmentUndo(title: title, remainingText: "", undo: undo) { restorations += 1 }
+        state.finishAttachmentUndo(undo, unlessUnchanged: "New text")
         #expect(undo.notice == nil)
-        state.offerDrawingUndo(remainingText: "Draft", undo: undo) { restorations += 1 }
-        state.finishDrawingUndo(undo)
+        state.offerAttachmentUndo(title: title, remainingText: "Draft", undo: undo) { restorations += 1 }
+        state.finishAttachmentUndo(undo)
         #expect(undo.notice == nil)
-        state.offerDrawingUndo(remainingText: "Draft", undo: undo) { restorations += 1 }
+        state.offerAttachmentUndo(title: title, remainingText: "Draft", undo: undo) { restorations += 1 }
         undo.showDeletion("Other") {}
-        state.finishDrawingUndo(undo)
+        state.finishAttachmentUndo(undo)
         #expect(undo.notice?.title == "Other")
         undo.perform()
         #expect(restorations == 0)

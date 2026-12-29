@@ -10,10 +10,17 @@ final class FakeVoiceAssistant: VoiceModeAssistant {
     var onTurnFinished: ((AssistantModel.TurnOutcome) -> Void)?
     var openCards = OpenCards.none
     var sent: [String] = []
+    var blockedText: String?
     var confirmed: [[String]] = []
     var declined: [[String]] = []
     /// Outcomes reported for the next sends, in order.
     var replies: [AssistantModel.TurnOutcome] = []
+
+    func rejectIfCredential(_ text: String) -> Bool {
+        guard text == blockedText else { return false }
+        onTurnFinished?(.rejected)
+        return true
+    }
 
     func send(_ text: String, spoken: Bool) async {
         sent.append(text)
@@ -177,6 +184,19 @@ struct VoiceModeControllerTests {
         #expect(harness.assistant.declined.isEmpty)
     }
 
+    @Test func blockedUtterance_returnsToDraftWithoutSending() async {
+        let harness = VoiceModeHarness()
+        let text = "Passwort zurücksetzen"
+        harness.assistant.blockedText = text
+        await harness.startListening()
+        await harness.say(text, until: { harness.ended == 1 })
+        #expect(harness.draft == [text])
+        #expect(harness.assistant.sent.isEmpty)
+        #expect(harness.controller.phase == .ended)
+        #expect(harness.audio.currentMode == nil)
+        #expect(harness.assistant.onTurnFinished == nil)
+    }
+
     @Test func doNotSend_movesTextToDraft() async {
         let harness = VoiceModeHarness()
         await harness.startListening()
@@ -282,5 +302,103 @@ struct VoiceModeControllerTests {
         #expect(harness.controller.phase == .paused(.failed))
         await harness.drain()
         #expect(harness.recognizer.started.isEmpty)
+    }
+
+    @Test func switchLanguage_whileListening_restartsRecognizerKeepsTextAndNotifies() async {
+        let harness = VoiceModeHarness()
+        var switched: [VoiceLanguage] = []
+        harness.controller.onLanguageSwitched = { switched.append($0) }
+        await harness.startListening()
+
+        harness.recognizer.send(.text(final: "Hallo", volatile: ""))
+        await awaitCondition("the controller heard the German prefix") { harness.controller.machine.text == "Hallo" }
+
+        harness.controller.switchLanguage()
+        #expect(switched == [.english])
+        #expect(harness.controller.machine.language == .english)
+        #expect(harness.controller.machine.text == "Hallo")
+        await harness.waitForListening(starts: 2)
+        #expect(harness.recognizer.started == [.german, .english])
+        #expect(harness.recognizer.cancels >= 1)
+
+        harness.recognizer.send(.text(final: "world", volatile: ""))
+        await awaitCondition("the controller joined the English text") { harness.controller.machine.text == "Hallo world" }
+        harness.recognizer.finalOnStop = "world."
+        harness.clock += 3
+        harness.controller.tick()
+        await awaitCondition("the combined utterance was sent") { harness.assistant.sent == ["Hallo world."] }
+        #expect(harness.assistant.sent == ["Hallo world."])
+    }
+
+    @Test func switchLanguage_whilePaused_updatesLanguageAndUsesItOnResume() async {
+        let harness = VoiceModeHarness()
+        var switched: [VoiceLanguage] = []
+        harness.controller.onLanguageSwitched = { switched.append($0) }
+        await harness.startListening()
+
+        harness.controller.pause()
+        #expect(harness.controller.phase == .paused(.user))
+
+        harness.controller.switchLanguage()
+        #expect(switched == [.english])
+        #expect(harness.controller.machine.language == .english)
+        #expect(harness.recognizer.started == [.german])
+
+        harness.controller.resume()
+        await harness.waitForListening(starts: 2)
+        #expect(harness.recognizer.started == [.german, .english])
+    }
+
+    @Test func switchLanguage_whileIdleOrConfirming_doesNotNotify() async {
+        let harness = VoiceModeHarness()
+        var switched: [VoiceLanguage] = []
+        harness.controller.onLanguageSwitched = { switched.append($0) }
+
+        harness.controller.switchLanguage()
+        #expect(switched.isEmpty)
+        #expect(harness.controller.machine.language == .german)
+
+        harness.assistant.openCards = OpenCards(ids: ["c1"], deletes: 0)
+        await harness.startListening()
+        await harness.say("Ja", until: { harness.recognizer.started.count == 2 })
+        await harness.waitForListening(starts: 2)
+        guard case .confirming = harness.controller.phase else { Issue.record("\(harness.controller.phase)"); return }
+
+        harness.controller.switchLanguage()
+        #expect(switched.isEmpty)
+        #expect(harness.controller.machine.language == .german)
+        #expect(harness.recognizer.started.count == 2)
+    }
+
+    @Test func switchLanguage_callbackPersistsChatLanguageForNextStart() async {
+        let settings = AppSettings()
+        settings.voiceRecognitionLanguage = VoiceLanguage.german.rawValue
+        let recognizer = FakeSpeechRecognizer()
+        let speaker = FakeSpeaker()
+        let audio = FakeAudioSession()
+        let tone = FakeTone()
+        let assistant = FakeVoiceAssistant()
+        let output = VoiceOutputModel(speaker: speaker, audio: audio,
+                                      preferences: { VoiceOutputModel.Preferences(germanVoiceID: nil, englishVoiceID: nil, rate: 0.5) },
+                                      isVoiceOverRunning: { false }, notifications: NotificationCenter(),
+                                      sleep: { _ in try? await Task.sleep(for: .seconds(3600)) })
+        let controller = VoiceModeController(
+            assistant: assistant, makeRecognizer: { recognizer }, output: output, tone: tone, audio: audio,
+            settings: { .init(language: settings.contentLanguages.dictationLanguage(at: .chat), sendDelay: 2, silenceLimit: 30) },
+            sleep: { _ in try? await Task.sleep(for: .seconds(3600)) },
+            keepScreenOn: { _ in }, notifications: NotificationCenter())
+        controller.onLanguageSwitched = { settings.rememberDictationLanguage($0, at: .chat) }
+
+        controller.start()
+        await awaitCondition("first start in German") { recognizer.started == [.german] }
+        controller.switchLanguage()
+        #expect(settings.dictationLanguage(at: .chat) == .english)
+        await awaitCondition("restarted in English") { recognizer.started == [.german, .english] }
+        controller.end()
+        #expect(controller.phase == .ended)
+
+        controller.start()
+        await awaitCondition("next start uses remembered English") { recognizer.started == [.german, .english, .english] }
+        #expect(controller.machine.language == .english)
     }
 }

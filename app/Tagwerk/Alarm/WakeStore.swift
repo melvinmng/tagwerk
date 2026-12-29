@@ -108,15 +108,42 @@ struct WakeRun: Identifiable, Codable, Equatable {
         }.min { $0.1 < $1.1 }
     }
 
-    func nextFollowUp(after now: Date) -> (title: String, date: Date)? {
+    struct FollowUp: Equatable {
+        let id: UUID
+        let title: String
+        let date: Date
+        let snoozed: Bool?
+    }
+
+    func nextFollowUp(after now: Date) -> FollowUp? {
         let earliest = state.tickets.filter {
             $0.followUp && ($0.date ?? .distantPast) > now
         }.min { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
         guard let earliest, let date = earliest.date else { return nil }
-        switch earliest.snoozed {
-        case true?: return (String(localized: "Schlummern"), date)
-        case false?: return (String(localized: "Wach-Prüfung"), date)
-        case nil: return (String(localized: "Nächster Alarm"), date)
+        let title = switch earliest.snoozed {
+        case true?: String(localized: "Schlummern")
+        case false?: String(localized: "Wach-Prüfung")
+        case nil: String(localized: "Nächster Alarm")
+        }
+        return FollowUp(id: earliest.id, title: title, date: date, snoozed: earliest.snoozed)
+    }
+
+    func cancelFollowUp(_ id: UUID) async -> Bool {
+        guard !busy else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            guard !unreadable else { throw CocoaError(.fileReadCorruptFile) }
+            guard let index = state.tickets.firstIndex(where: { $0.id == id && $0.followUp }) else { return true }
+            try cancelRegistration(id)
+            var snapshot = state
+            snapshot.tickets.remove(at: index)
+            try persist(snapshot)
+            error = nil
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
         }
     }
 
@@ -517,15 +544,19 @@ struct WakeRun: Identifiable, Codable, Equatable {
         }
     }
 
+    private func cancelRegistration(_ id: UUID) throws {
+        do { try system.cancel(id) }
+        catch {
+            // A just-fired alarm may already have left AlarmKit.
+            if try system.registrations()[id] != nil { throw error }
+        }
+    }
+
     private func cancelRecovery() {
         recoveryFailed = false
         guard let id = active?.recoveryID else { return }
         do {
-            do { try system.cancel(id) }
-            catch {
-                // A just-fired alarm may already have left AlarmKit.
-                if try system.registrations()[id] != nil { throw error }
-            }
+            try cancelRegistration(id)
             var snapshot = state
             snapshot.pending?[0].recoveryID = nil
             updatePending(snapshot)

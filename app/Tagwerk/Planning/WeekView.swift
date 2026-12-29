@@ -61,36 +61,42 @@ struct WeekView: View {
             ForEach(model.days) { plan in
                 let content = model.weekContent(for: plan)
                 Section {
-                    ForEach(content.allDay) { event in allDayRow(event, plan: plan) }
-                    ForEach(content.timed) { entry in entryRow(entry, plan: plan, marks: marks) }
+                    ForEach(content.allDay) { event in allDayRow(event, plan: plan).planningListRow() }
+                    ForEach(content.timed) { entry in entryRow(entry, plan: plan, marks: marks).planningListRow() }
                     ForEach(plan.suggestions.filter { $0.kind != .move }) { suggestion in
                         SuggestionRow(suggestion: suggestion)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .listRowInsets(.vertical, 4)
+                            .planningListRow()
                     }
                     // The target side of moves from other days (proposal §5).
                     ForEach(incomingMoves(to: plan.day)) { suggestion in
                         MoveGhostRow(suggestion: suggestion)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .listRowInsets(.vertical, 4)
+                            .planningListRow()
                     }
                     ForEach(plan.suggestions.filter { $0.kind == .move && !plan.assigned.map(\.id.key).contains($0.taskKey) }) { move in
                         MoveSuggestionRow(suggestion: move)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .listRowInsets(.vertical, 4)
+                            .planningListRow()
                     }
                     ForEach(plan.assigned) { task in
                         if let move = plan.suggestions.first(where: { $0.kind == .move && $0.taskKey == task.id.key }) {
                             MoveSuggestionRow(suggestion: move)
-                                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                                .listRowInsets(.vertical, 4)
+                                .planningListRow()
                         } else {
-                        PlannedTaskRow(task: task, isPastDue: plan.isPastDue.contains(task.id))
-                            .contentShape(Rectangle())
-                            .draggable(task.id.key)  // mockup WT1: drag to another day
-                            .onTapGesture { onOpenTask(task.id) }
-                            .contextMenu { TaskContextMenu(item: task, actions: menuActions(task)) }
+                            PlannedTaskRow(task: task, isPastDue: plan.isPastDue.contains(task.id))
+                                .contentShape(Rectangle())
+                                .draggable(task.id.key)  // mockup WT1: drag to another day
+                                .onTapGesture { onOpenTask(task.id) }
+                                .contextMenu { TaskContextMenu(item: task, actions: plannedActions(task)) }
+                                .planningListRow()
                         }
                     }
                     ForEach(content.deadlines) { deadline in
                         DeadlineLine(deadline: deadline)
                             .deadlineInteractions(deadline, model: model, actions: deadlineActions)
+                            .planningListRow()
                     }
                     if !content.hasEntries && plan.assigned.isEmpty && content.deadlines.isEmpty && plan.suggestions.isEmpty
                         && incomingMoves(to: plan.day).isEmpty {
@@ -118,6 +124,14 @@ struct WeekView: View {
     }
 
     // MARK: Rows
+
+    private func plannedActions(_ task: TaskItem) -> TaskMenuActions {
+        var actions = menuActions(task)
+        if model.planStore.assignment(for: task.id) != nil {
+            actions.unassign = { Task { await model.unassign(task.id) } }
+        }
+        return actions
+    }
 
     /// An all-day event: the row of the day list without a time, "Ganztägig" as its detail.
     private func allDayRow(_ event: CalendarEvent, plan: DayPlan) -> some View {

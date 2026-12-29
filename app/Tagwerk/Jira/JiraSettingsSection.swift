@@ -154,17 +154,27 @@ struct JiraSelectionView: View {
         .searchable(text: $query)
         .navigationTitle("Jira")
         .refreshable { await environment.taskList.reload(only: [.jira]) }
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                SheetToolbarButton(.done) {
-                    provider.choose(all ? nil : selected)
-                    dismiss()
-                    Task {
-                        await environment.taskList.reload(only: [.jira])
-                        await environment.projectProgress.reloadCatalog()
-                    }
+        .onDisappear {
+            JiraSelectionCommit.apply(all ? nil : selected, to: provider) {
+                Task {
+                    await environment.taskList.reload(only: [.jira])
+                    await environment.projectProgress.reloadCatalog()
                 }
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                SheetToolbarButton(.done) { dismiss() }
+            }
+        }
+    }
+}
+
+@MainActor
+enum JiraSelectionCommit {
+    static func apply(_ selection: Set<String>?, to provider: JiraTaskProvider, reload: () -> Void) {
+        guard selection != provider.selection else { return }
+        provider.choose(selection)
+        reload()
     }
 }

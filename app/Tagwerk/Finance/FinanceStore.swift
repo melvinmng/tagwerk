@@ -365,6 +365,18 @@ final class FinanceStore {
         return record
     }
 
+    /// Updates an existing calculation in place; returns `false` when the trimmed title is empty or the record no longer exists.
+    @discardableResult
+    func updateCalculation(_ id: UUID, title: String, parameters: Data, version: Int = 1) -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let record = calculationRecords().first(where: { $0.id == id }) else { return false }
+        record.title = trimmed
+        record.parameters = parameters
+        record.parametersVersion = version
+        save()
+        return true
+    }
+
     func renameCalculation(_ id: UUID, title: String) {
         guard let record = calculationRecords().first(where: { $0.id == id }) else { return }
         record.title = title.trimmingCharacters(in: .whitespacesAndNewlines)

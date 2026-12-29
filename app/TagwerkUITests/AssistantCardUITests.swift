@@ -6,13 +6,17 @@ import XCTest
 class AssistantCardUITestCase: UITestCase {
     override var extraLaunchArguments: [String] { ["-TagwerkDemoAI"] }
 
-    /// Opens the assistant of the task tab, sends a message and waits for the proposed card.
-    func openProposedCard(file: StaticString = #filePath, line: UInt = #line) {
+    func openChatComposer(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         tab("Aufgaben")
         onScreen(label: "Assistent", file: file, line: line).tap()
-        let field = app.textFields["Nachricht …"].firstMatch
+        let field = app.textFields["chat.composer"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The chat has no message field", file: file, line: line)
         field.tap()
+        return field
+    }
+
+    func openProposedCard(file: StaticString = #filePath, line: UInt = #line) {
+        let field = openChatComposer(file: file, line: line)
         field.typeText("Leg eine Aufgabe an")
         tapButton("Senden")
         XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.waitForExistence(timeout: 20), "The proposed card did not appear", file: file, line: line)
@@ -20,6 +24,23 @@ class AssistantCardUITestCase: UITestCase {
 }
 
 final class AssistantCardUITests: AssistantCardUITestCase {
+    func testCredentialAlert_keepsDraftEditableUntilResent() {
+        let field = openChatComposer()
+        let draft = "Passwort prüfen"
+        field.typeText(draft)
+        tapButton("Senden")
+
+        let alert = app.alerts["Mögliche Zugangsdaten erkannt"]
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["OK"].tap()
+        waitUntilGone(alert)
+        XCTAssertEqual(field.value as? String, draft)
+
+        replaceText(of: field, with: "Leg eine Aufgabe an")
+        tapButton("Senden")
+        XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.waitForExistence(timeout: 20))
+    }
+
     /// "Anpassen" opens the sheet with the fields; a new title written with "Fertig" shows on the card with the mark, and the
     /// card is still a proposal (nothing was carried out).
     func testActionCard_adjustButton_opensSheet() throws {

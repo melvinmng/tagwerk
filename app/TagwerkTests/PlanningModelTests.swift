@@ -163,6 +163,22 @@ struct PlanningModelTests {
         #expect(model.days.last?.capacity.isDayOff == true)
     }
 
+    @Test func unassign_week_returnsAssignedTaskToUnplanned() async {
+        let taskID = id("Fahrrad")
+        planStore.assign(taskID, to: today)
+        let model = await model()
+        model.scope = .week
+        await model.reload()
+        #expect(model.days.first { $0.day == today }?.assigned.contains { $0.id == taskID } == true)
+        #expect(!model.unplanned.contains { $0.id == taskID })
+
+        await model.unassign(taskID)
+
+        #expect(planStore.assignment(for: taskID) == nil)
+        #expect(model.days.allSatisfy { !$0.assigned.contains { $0.id == taskID } })
+        #expect(model.unplanned.contains { $0.id == taskID })
+    }
+
     @Test func reload_month_coversFullWeeks() async {
         let model = await model()
         model.scope = .month
@@ -1123,6 +1139,70 @@ struct PlanningModelTests {
         #expect(calendarStore.event(id: block.id)?.start == at(24, 14))
         #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 24))
         #expect(model.pendingBlockDecision == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func planningOneTaskForTodayWaitsForTheBlockDecision(move: Bool) async throws {
+        let model = await model()
+        let task = local.tasks[0]
+        let block = try blocks.createBlock(for: task, start: at(19, 14), minutes: 60)
+
+        await model.plan(task.id, option: .today)
+
+        #expect(model.pendingBlockDecision == PendingBlockDecision(taskID: task.id, day: today))
+        #expect(planStore.assignment(for: task.id) == today.adding(days: 1, calendar: calendar))
+        #expect(calendarStore.event(id: block.id) == block)
+
+        await model.resolveBlocks(move: move)
+
+        #expect(model.pendingBlockDecision == nil)
+        #expect(planStore.assignment(for: task.id) == today)
+        if move {
+            #expect(calendarStore.event(id: block.id)?.start == at(18, 14))
+            #expect(calendarStore.event(id: block.id)?.end == at(18, 15))
+        } else {
+            #expect(calendarStore.event(id: block.id) == nil)
+        }
+        #expect(model.lastError == nil)
+        #expect(local.appliedEdits.isEmpty)
+    }
+
+    @Test func cancellingTodayKeepsTheOriginalDayAndBlock() async throws {
+        let model = await model()
+        let task = local.tasks[0]
+        let block = try blocks.createBlock(for: task, start: at(19, 14), minutes: 60)
+        await model.plan(task.id, option: .today)
+        #expect(model.pendingBlockDecision != nil)
+
+        model.cancelBlockDecision()
+
+        #expect(model.pendingBlockDecision == nil)
+        #expect(planStore.assignment(for: task.id) == today.adding(days: 1, calendar: calendar))
+        #expect(calendarStore.event(id: block.id) == block)
+        #expect(calendarStore.writes == [.createBlock])
+    }
+
+    @Test func planningBeforeThePersonalStartDayReportsAClearableError() async throws {
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        github.tasks[0].earliestStartDay = tomorrow
+        let task = github.tasks[0]
+        let model = await model()
+        let block = try blocks.createBlock(for: task, start: at(19, 14), minutes: 60)
+        let message = String(localized: "Dieser Tag liegt vor dem persönlichen Startdatum.")
+
+        await model.assign(task.id, to: today)
+        #expect(model.lastError == message)
+        #expect(model.pendingBlockDecision == nil)
+        model.clearError()
+        #expect(model.lastError == nil)
+
+        await model.plan(task.id, option: .today)
+        #expect(model.lastError == message)
+        #expect(model.pendingBlockDecision == nil)
+        model.clearError()
+        #expect(model.lastError == nil)
+        #expect(planStore.assignment(for: task.id) == tomorrow)
+        #expect(calendarStore.event(id: block.id) == block)
     }
 
     @Test func dayOverride_changesCapacity() async {
@@ -3740,8 +3820,24 @@ struct PlanningModelTests {
         let model = await weekModel()
         let content = model.weekContent(for: try weekPlan(model, day: 18))
         #expect(content.allDay.map(\.title) == ["Dienstreise"])
+        #expect(content.allDay.first?.timelineEnd(calendar: calendar) == nil)
         #expect(content.timed.map(\.event.title) == ["morning", "afternoon"])
         #expect(content.hasEntries)
+    }
+
+    @Test func weekContent_runningEventKeepsItsUpdatedEndAlongsideRemainingMinutes() async throws {
+        let event = timedEvent("review", at(18, 9), at(18, 11))
+        calendarStore.storedEvents = [event]
+        let model = await weekModel()
+        let original = try weekPlan(model, day: 18)
+        let before = try #require(model.weekContent(for: original).timed.first)
+        #expect(before.event.timelineEnd(calendar: calendar) == DateText.time(at(18, 11), calendar: calendar))
+        await model.updateEvent(event, with: draft(event, end: at(18, 11, 45)), span: .thisEvent)
+        let updated = try weekPlan(model, day: 18)
+        let after = try #require(model.weekContent(for: updated).timed.first)
+        #expect(after.event.timelineEnd(calendar: calendar) == DateText.time(at(18, 11, 45), calendar: calendar))
+        #expect(model.runningRemaining(of: after.event, on: today) == 105)
+        #expect(timedEvent("instant", at(18, 9), at(18, 9)).timelineEnd(calendar: calendar) == nil)
     }
 
     @Test func weekContent_overlappingEventsStayAndAreOrderedByStart() async throws {
@@ -3787,6 +3883,7 @@ struct PlanningModelTests {
         let entry = try #require(content.timed.first)
         #expect(content.timed.count == 1)
         #expect(entry.taskID == withBlock.id)
+        #expect(entry.event.timelineEnd(calendar: calendar) == DateText.time(at(18, 12), calendar: calendar))
         #expect(entry.isBlock)
         // The task without a block is not part of the entries; the week lists it as "planned without time".
         #expect(plan.assigned.map(\.title) == ["Abgabe"])

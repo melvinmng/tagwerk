@@ -28,12 +28,14 @@ final class WeightStore {
     /// Own and foreign measurements of `interval` in one list, oldest first, without duplicates. Foreign values are left out while the
     /// group "body" was not asked or when Health does not answer.
     func measurements(in interval: DateInterval) async -> [WeightMeasurement] {
-        let own = ownMeasurements(in: interval)
-        guard await health.groupAccess(.body) == .asked, let read = try? await health.foreignWeights(in: interval) else { return own }
+        guard await health.groupAccess(.body) == .asked, let read = try? await health.foreignWeights(in: interval) else {
+            return ownMeasurements(in: interval)
+        }
         let foreign = read.map {
             WeightMeasurement(id: $0.id, date: $0.date, kilograms: $0.kilograms, bodyFatPercent: $0.bodyFatPercent, sourceName: $0.sourceName)
         }
-        return WeightRules.merge(own: own, foreign: foreign)
+        // Read local entries after Health so an overlapping deletion or undo is reflected.
+        return WeightRules.merge(own: ownMeasurements(in: interval), foreign: foreign)
     }
 
     /// The weight of each day of `interval`: the earliest measurement of the day, own and foreign together.

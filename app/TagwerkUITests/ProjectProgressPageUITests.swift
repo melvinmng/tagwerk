@@ -5,6 +5,36 @@ import XCTest
 /// to reach a project are in `ProjectProgressUITestCase`. Same demo projects as there (`ProjectProgressSources.demo`).
 @MainActor
 final class ProjectProgressPageUITests: ProjectProgressUITestCase {
+    override var extraLaunchArguments: [String] {
+        name.contains("testCompletingAnOpenIssueFromProjectProgress") ? ["-TagwerkUITestGitHubTasks"] : []
+    }
+
+    func testCompletingAnOpenIssueFromProjectProgress() {
+        openOverview()
+        openProject("Beispiel-Projekt")
+        let openCount = app.buttons["project.showOpen"].firstMatch
+        scrollTo(openCount, what: "The open issue count")
+        XCTAssertEqual(openCount.value as? String, "5")
+        let title = "Sprachmodell wechseln"
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        scrollTo(row, what: "The open issue")
+        row.tap()
+
+        let editorTitle = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
+        XCTAssertTrue(editorTitle.waitForExistence(timeout: Self.timeout), "The issue editor did not open")
+        XCTAssertEqual(editorTitle.value as? String, title)
+        let completed = app.switches["Erledigt"].firstMatch
+        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout))
+        completed.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        eventually("The issue was not marked as completed") { (completed.value as? String) == "1" }
+        app.buttons["Sichern"].firstMatch.tap()
+
+        XCTAssertTrue(editorTitle.waitForNonExistence(timeout: Self.timeout), "The editor did not close")
+        XCTAssertTrue(row.waitForNonExistence(timeout: Self.timeout), "The completed issue is still listed as open")
+        scrollTo(openCount, what: "The refreshed open issue count")
+        eventually("The project still counts the completed issue as open") { (openCount.value as? String) == "4" }
+    }
+
     private func timeRow(_ name: String) -> XCUIElement {
         app.descendants(matching: .any)[AccessibilityID.ProjectProgress.timeRow(name)].firstMatch
     }

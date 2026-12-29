@@ -431,6 +431,7 @@ final class AppEnvironment {
                 VoiceModeController.Settings(language: settings.contentLanguages.dictationLanguage(at: .chat),
                                              sendDelay: settings.voiceModeSendDelay, silenceLimit: settings.voiceModeSilenceLimit)
             })
+        self.voiceMode.onLanguageSwitched = { settings.rememberDictationLanguage($0, at: .chat) }
         let gitHubProvider = self.gitHub
         assistant.reader = GitHubRepositoryReader(api: gitHubProvider.api)
         let shopping = self.shopping

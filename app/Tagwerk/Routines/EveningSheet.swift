@@ -58,10 +58,8 @@ struct EveningSheet: View {
                                       style: .footnote, color: UIColor(Color.secondaryText))
                 }
 
-                if let experiment = environment.planning.experiments.active,
-                   let entry = experiment.entry(on: day),
-                   experiment.canRecord(on: day, today: environment.planning.experiments.today) {
-                    ExperimentEntrySection(planning: environment.planning, experiment: experiment, entry: entry)
+                if let match = environment.planning.experiments.recordable(on: day) {
+                    ExperimentEntrySection(planning: environment.planning, experiment: match.experiment, entry: match.entry)
                 }
 
                 Section {

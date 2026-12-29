@@ -206,6 +206,25 @@ struct RoutineNotificationTests {
         #expect(center.addedRepeating.first { $0.id == "tagwerk.routine.morning" }?.route == .routineStart)
     }
 
+    @Test func morningNotificationHint_followsReminderAndPermission() async {
+        let scheduler = makeScheduler()
+        center.status = .notDetermined
+        await scheduler.reschedule()
+        #expect(!RoutineSettingsView.showsMorningNotificationHint(enabled: false, authorization: scheduler.authorization))
+        settings.morningReminderEnabled = true
+        #expect(RoutineSettingsView.showsMorningNotificationHint(enabled: settings.morningReminderEnabled, authorization: scheduler.authorization))
+
+        center.status = .denied
+        await scheduler.reschedule()
+        #expect(RoutineSettingsView.showsMorningNotificationHint(enabled: settings.morningReminderEnabled, authorization: scheduler.authorization))
+        #expect(!center.pendingIDs.contains("tagwerk.routine.morning"))
+
+        center.status = .authorized
+        await scheduler.reschedule()
+        #expect(!RoutineSettingsView.showsMorningNotificationHint(enabled: settings.morningReminderEnabled, authorization: scheduler.authorization))
+        #expect(center.pendingIDs.contains("tagwerk.routine.morning"))
+    }
+
     @Test func reschedule_morningStaysOffByDefault() async {
         await makeScheduler().reschedule()
         #expect(!center.pendingIDs.contains("tagwerk.routine.morning"))

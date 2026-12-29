@@ -28,4 +28,42 @@ final class KeyboardDismissalUITests: UITestCase {
 
         waitUntilGone(app.keyboards.firstMatch)
     }
+
+    func testBodyProfileNumberFields_hideKeyboardAndKeepValues() {
+        tab("Einstellungen")
+        openSettingsRow("Erfassen")
+
+        for (identifier, value) in [(AccessibilityID.BodyProfile.heightField, "180"),
+                                    (AccessibilityID.BodyProfile.birthYearField, "1994")] {
+            let field = app.textFields[identifier].firstMatch
+            scrollTo(field)
+            replaceText(of: field, with: value)
+            dismissNumberKeyboard()
+            XCTAssertEqual(field.value as? String, value, "The field lost its value after dismissing the keyboard")
+        }
+    }
+
+    func testBarcodeManualField_hideKeyboardAndKeepValue() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        selectSegment("Meine Lebensmittel")
+        let row = app.buttons[AccessibilityID.FoodLookup.scanRow].firstMatch
+        scrollTo(row)
+        row.tap()
+        let field = app.textFields[AccessibilityID.FoodLookup.manualField].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("4000000000006")
+        dismissNumberKeyboard()
+        XCTAssertEqual(field.value as? String, "4000000000006")
+        XCTAssertTrue(app.buttons[AccessibilityID.FoodLookup.manualSubmit].firstMatch.exists)
+    }
+
+    private func dismissNumberKeyboard(file: StaticString = #filePath, line: UInt = #line) {
+        let buttons = app.buttons.matching(identifier: AccessibilityID.Common.hideKeyboard)
+        XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: Self.timeout), "Keyboard dismissal button missing", file: file, line: line)
+        XCTAssertEqual(buttons.count, 1, "Expected one keyboard dismissal button", file: file, line: line)
+        buttons.firstMatch.tap()
+        waitUntilGone(app.keyboards.firstMatch)
+    }
 }

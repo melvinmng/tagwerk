@@ -14,6 +14,7 @@ private final class WakeTestScheduler: WakeScheduling {
     var readsFail = false
     var staleReads = 0
     var rejectWrites = false
+    var rejectCancellations = false
     var deferred: CheckedContinuation<Void, Never>?
     var pause = false
 
@@ -41,6 +42,7 @@ private final class WakeTestScheduler: WakeScheduling {
 
     func cancel(_ id: UUID) throws {
         cancellations.append(id)
+        if rejectCancellations { throw WakeScheduleError.unconfirmed }
         live.removeValue(forKey: id)
     }
 }
@@ -347,6 +349,106 @@ struct WakeScheduleTests {
         #expect(await store.save(plan.settingEnabled(false, now: start)))
         await open().restoreSeries()
         #expect(system.live.isEmpty)
+    }
+
+    private func pendingFollowUp(for plan: WakePlan, snooze: Bool) async throws -> (WakeStore, WakeStore.FollowUp) {
+        try #require(await open().save(plan))
+        let fire = try #require(plan.next(after: start))
+        let weekday = Calendar.current.component(.weekday, from: fire)
+        let alarm = try #require(system.writes.first { $0.date == fire || $0.days.contains(weekday) })
+        if alarm.date != nil { system.live[alarm.id] = nil }
+        let store = open(after: fire.timeIntervalSince(start))
+        await store.begin(alarm.id)
+        let run = try #require(store.active)
+        try #require(await store.finish(run, snooze: snooze))
+        let follow = try #require(store.nextFollowUp(after: fire))
+        #expect(follow.id == system.writes.last?.id)
+        #expect(follow.snoozed == snooze)
+        return (store, follow)
+    }
+
+    @Test func followUpRemainsCancellableAlongsideEarlierAlarmsAndWarnings() {
+        let follow = WakeStore.FollowUp(id: UUID(), title: "Snooze", date: start, snoozed: true)
+        for offset in [-60.0, 0, 60] {
+            let time = start.addingTimeInterval(offset)
+            let header = WakeList.header(regular: time, follow: follow, hasWarning: false)
+            #expect(header.regular == (offset <= 0 ? time : nil))
+            #expect(header.follow == follow)
+            let warning = WakeList.header(regular: time, follow: follow, hasWarning: true)
+            #expect(warning.regular == nil && warning.follow == follow)
+        }
+    }
+
+    @Test func cancellingSnoozePreservesTheOneShotAndSurvivesRestore() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let plan = WakePlan(time: 360, date: start, options: WakeOptions(limit: 1))
+        let (store, follow) = try await pendingFollowUp(for: plan, snooze: true)
+        #expect(await store.cancelFollowUp(follow.id))
+        #expect(store.nextFollowUp(after: start) == nil)
+        #expect(store.plans == [plan])
+        #expect(await store.cancelFollowUp(follow.id))
+        #expect(system.cancellations.filter { $0 == follow.id }.count == 1)
+        let reopened = open(after: 3601)
+        await reopened.restoreSeries()
+        #expect(reopened.nextFollowUp(after: start) == nil)
+        #expect(reopened.plans == [plan])
+        #expect(system.live.isEmpty)
+    }
+
+    @Test func cancellingWakeCheckPreservesTheWeeklyScheduleAndSkippedDays() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let calendar = Calendar.current
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: start))
+        let plan = WakePlan(time: 360, weekdays: Set(1...7), date: start, options: WakeOptions(verify: true),
+                            skippedDays: [calendar.startOfDay(for: tomorrow)])
+        let (store, follow) = try await pendingFollowUp(for: plan, snooze: false)
+        let weekly = try #require(system.writes.first { !$0.days.isEmpty })
+        let regularIDs = Set(system.live.keys).subtracting([follow.id])
+        #expect(await store.cancelFollowUp(weekly.id))
+        #expect(store.nextFollowUp(after: start) == follow)
+        #expect(await store.cancelFollowUp(follow.id))
+        #expect(store.nextFollowUp(after: start) == nil)
+        #expect(system.cancellations.last == follow.id)
+        #expect(Set(system.live.keys) == regularIDs)
+        #expect(system.live[weekly.id] != nil)
+        let reopened = open(after: 3601)
+        #expect(reopened.plans == [plan])
+        #expect(reopened.nextFollowUp(after: start) == nil)
+    }
+
+    @Test func cancellingAnAlreadyFiredFollowUpRemovesItsSavedTicket() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let plan = WakePlan(time: 360, date: start, options: WakeOptions(verify: true))
+        let (store, follow) = try await pendingFollowUp(for: plan, snooze: false)
+        system.live[follow.id] = nil
+        system.rejectCancellations = true
+        #expect(await store.cancelFollowUp(follow.id))
+        #expect(system.cancellations.last == follow.id)
+        #expect(store.error == nil)
+        #expect(store.nextFollowUp(after: start) == nil)
+        #expect(open().nextFollowUp(after: start) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func rejectedCancellationKeepsTheFollowUpUntilRetrySucceeds(readFails: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let plan = WakePlan(time: 360, date: start, options: WakeOptions(limit: 1))
+        let (store, follow) = try await pendingFollowUp(for: plan, snooze: true)
+        system.rejectCancellations = true
+        system.readsFail = readFails
+        #expect(await store.cancelFollowUp(follow.id) == false)
+        let expected = readFails
+            ? CocoaError(.fileReadNoPermission).localizedDescription
+            : WakeScheduleError.unconfirmed.localizedDescription
+        #expect(store.error == expected)
+        #expect(system.live[follow.id] != nil)
+        #expect(store.nextFollowUp(after: start) == follow)
+        #expect(open().nextFollowUp(after: start) == follow)
+        system.rejectCancellations = false
+        system.readsFail = false
+        #expect(await store.cancelFollowUp(follow.id))
+        #expect(store.error == nil)
+        #expect(system.live[follow.id] == nil)
     }
 
     @Test func refusesToOverwriteUnreadableAlarmsAndRetriesWhenDataBecomesAccessible() async throws {

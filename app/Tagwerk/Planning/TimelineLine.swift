@@ -6,6 +6,7 @@ import TagwerkCore
 struct TimelineLine<Accessory: View>: View {
     /// All-day events use the full row. Timed entries share a time column at standard sizes.
     let time: String
+    let endTime: String?
     let title: String
     let detail: String
     let color: Color
@@ -18,9 +19,10 @@ struct TimelineLine<Accessory: View>: View {
     /// Width of the time column; it grows with the text size so "10:00" keeps one line up to the largest standard sizes.
     @ScaledMetric(relativeTo: .caption) private var timeColumnWidth: CGFloat = 48
 
-    init(time: String, title: String, detail: String, color: Color, isRunning: Bool = false,
+    init(time: String, endTime: String? = nil, title: String, detail: String, color: Color, isRunning: Bool = false,
          reminderMark: EventReminderMark? = nil, @ViewBuilder accessory: () -> Accessory) {
         self.time = time
+        self.endTime = endTime
         self.reminderMark = reminderMark
         self.title = title
         self.detail = detail
@@ -33,27 +35,44 @@ struct TimelineLine<Accessory: View>: View {
     /// line, and one that fits it would leave the title almost no width.
     private var stacksTime: Bool { typeSize.isAccessibilitySize && !time.isEmpty }
 
-    private var timeText: some View {
-        WrappingTextLabel(text: time, style: .caption1, color: UIColor(Color.secondaryText), compact: true, digitWeight: .regular)
+    private var times: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            WrappingTextLabel(text: time, style: .caption1, color: UIColor(Color.secondaryText),
+                              compact: true, digitWeight: .regular)
+            if let endTime {
+                if !stacksTime { Spacer(minLength: 0) }
+                let spokenEnd = String(localized: "bis \(endTime)")
+                WrappingTextLabel(text: endTime, style: .caption1,
+                                  color: UIColor(Color.secondaryText), identifier: "planning.timeline.end",
+                                  compact: true, digitWeight: .regular, spokenText: spokenEnd)
+            }
+        }
+    }
+
+    private var layout: AnyLayout {
+        // Keep the same time label when moving it above the event. Replacing the label
+        // during a size change loses its accessibility focus in a scrolled list.
+        if stacksTime {
+            return AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        } else if endTime != nil && !time.isEmpty {
+            return AnyLayout(TimelineColumns(clockWidth: timeColumnWidth))
+        } else {
+            return AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        }
     }
 
     var body: some View {
-        // Keep the same time label when moving it above the event. Replacing the label
-        // during a size change loses its accessibility focus in a scrolled list.
-        let layout = stacksTime
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
         let stripe: CGFloat = isRunning ? 6 : 4
         let leading = stacksTime || time.isEmpty ? 0 : timeColumnWidth + 10
         layout {
             if !time.isEmpty {
-                timeText
+                times
                     .frame(width: stacksTime ? nil : timeColumnWidth, alignment: .leading)
                     .padding(.leading, stacksTime ? stripe + 10 : 0)
             }
             VStack(alignment: .leading, spacing: 2) {
                 WrappingTextLabel(text: title)
-                detailLine
+                if !detail.isEmpty || reminderMark != nil { detailLine }
                 accessory
             }
             .padding(.leading, stripe + 10)
@@ -71,14 +90,53 @@ struct TimelineLine<Accessory: View>: View {
     /// first line. The row is one element for VoiceOver, so the text of the bell ("1 Erinnerung") is read after the detail.
     private var detailLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            WrappingTextLabel(text: detail, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+            if !detail.isEmpty {
+                WrappingTextLabel(text: detail, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+            }
             if let reminderMark {
-                Text(verbatim: "·").accessibilityHidden(true)
+                if !detail.isEmpty { Text(verbatim: "·").accessibilityHidden(true) }
                 EventReminderMarkView(mark: reminderMark, showsCount: true)
             }
         }
         .font(.caption)
         .foregroundStyle(.secondaryText)
+    }
+}
+
+/// Measure the natural height of both columns before stretching the clock to the taller one.
+/// The list proposes an unspecified height, so a spacer alone cannot reach the bottom of a wrapped row.
+private struct TimelineColumns: Layout {
+    let clockWidth: CGFloat
+    private var inset: CGFloat { clockWidth + 10 }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let clock = subviews[0].sizeThatFits(.unspecified)
+        let content = subviews[1].sizeThatFits(
+            ProposedViewSize(width: proposal.width.map { max(0, $0 - inset) }, height: nil))
+        return CGSize(width: inset + content.width, height: max(clock.height, content.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: clockWidth, height: bounds.height))
+        subviews[1].place(at: CGPoint(x: bounds.minX + inset, y: bounds.minY),
+                          proposal: ProposedViewSize(width: max(0, bounds.width - inset), height: nil))
+    }
+}
+
+extension View {
+    /// Align native separators to the card insets, even for rows whose first text follows a clock or icon.
+    func planningListRow() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            .alignmentGuide(.listRowSeparatorTrailing) { $0.width }
+            .listRowInsets(.horizontal, 16)
+    }
+}
+
+extension CalendarEvent {
+    func timelineEnd(calendar: Calendar) -> String? {
+        guard !isAllDay, end > start else { return nil }
+        return DateText.time(end, calendar: calendar)
     }
 }
 
@@ -136,7 +194,8 @@ struct EventEntryRow: View {
         let isDeadline = marks.deadlineEventIDs.contains(event.id)
         let remaining = model.runningRemaining(of: event, on: plan.day)
         Button(action: onOpen) {
-            TimelineLine(time: DateText.time(event.start, calendar: model.calendar), title: (isDeadline ? "⚑ " : "") + event.title,
+            TimelineLine(time: DateText.time(event.start, calendar: model.calendar),
+                         endTime: event.timelineEnd(calendar: model.calendar), title: (isDeadline ? "⚑ " : "") + event.title,
                          detail: detail(remaining: remaining),
                          color: isDeadline ? .red : (event.isBusy ? .blue : .gray), isRunning: remaining != nil,
                          reminderMark: model.reminderMark(for: event, taskID: nil)) {
@@ -148,9 +207,8 @@ struct EventEntryRow: View {
     }
 
     private func detail(remaining: Int?) -> String {
-        // A running entry shows what is left instead of its end (PL3c).
-        var parts = [remaining.map { NowText.runningDetail(remainingMinutes: $0) }
-            ?? String(localized: "bis \(DateText.time(event.end, calendar: model.calendar))")]
+        var parts: [String] = []
+        if let remaining { parts.append(NowText.runningDetail(remainingMinutes: remaining)) }
         if !event.isBusy { parts.append(String(localized: "Frei")) }
         if !event.mergedCalendarIDs.isEmpty { parts.append(String(localized: "\(event.mergedCalendarIDs.count + 1) Kalender")) }
         let text = DeadlineText(calendar: model.calendar)
@@ -180,6 +238,7 @@ struct BlockEntryRow: View {
         HStack(spacing: 8) {
             Button(action: onOpen) {
                 TimelineLine(time: DateText.time(event.start, calendar: model.calendar),
+                             endTime: event.timelineEnd(calendar: model.calendar),
                              title: (trimmed != nil ? "✓ " : "")
                                  + (plan.day == model.today && model.focusTaskIDs.contains(taskID) ? "★ " : "") + event.title,
                              detail: trimmed.map { FocusTimerText.trimDetail($0) } ?? runningOrPlannedDetail(remaining: remaining),
