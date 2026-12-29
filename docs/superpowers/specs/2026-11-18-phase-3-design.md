@@ -67,6 +67,7 @@ Fotos werden nicht gespeichert (E3).
 2. **Summen eines Tages:** kcal (Mittelwert, Spanne aus Summe der min/max), Eiweiß, KH, Fett, Wasser (ml). Nur eigene Einträge (E11). Tag = Kalendertag in Ortszeit.
 3. **Darstellung:** Schätzung „~520 kcal“ und „wahrscheinlich zwischen 410 und 550 kcal“, in Listen „410–550“; manuelle Werte ohne „~“. Gerundet auf 10 kcal bzw. 1 g. Kopf: „noch ~990“ bzw. „120 über Ziel“ (orange, nicht rot).
 4. **Posten-Faktor:** Ein Mengen-Stepper (×0,5 bis ×3 in 0,5-Schritten) skaliert die Werte eines Postens.
+   Beim Bearbeiten lässt sich ein Posten per Wischgeste entfernen. „Rückgängig“ stellt ihn im Entwurf an seiner bisherigen Position wieder her. Beim Schließen des Essen-Blatts verfällt diese Aktion.
 5. **Prüfung der KI-Antwort:** kcal-Werte ≥ 0, min ≤ mittel ≤ max (sonst korrigiert), höchstens 20 Posten, Werte über 5.000 kcal je Posten verworfen; leere Postenliste = „Darin war kein Essen zu erkennen.“
 6. **Wochenzähler:** Mo–So in Ortszeit; eigene und fremde Trainings ab 10 min zählen je einmal.
 7. **Überschneidung:** Warnung, wenn ein manuelles Training sich zeitlich mit einem Health-Training überschneidet (zählt sonst doppelt).

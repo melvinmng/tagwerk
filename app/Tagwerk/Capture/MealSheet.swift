@@ -125,6 +125,10 @@ struct MealSheet: View {
                 }
             }
         }
+        .undoCapsuleHost(.sheet)
+        .onDisappear {
+            if let itemUndoID { environment.undo.dismiss(itemUndoID) }
+        }
     }
 
     // MARK: Input
@@ -248,11 +252,7 @@ struct MealSheet: View {
                 voice = model
             }
         }
-        .undoCapsuleHost(.sheet)
-        .onDisappear {
-            voice?.cancel()
-            if let itemUndoID { environment.undo.dismiss(itemUndoID) }
-        }
+        .onDisappear { voice?.cancel() }
     }
 
     private var hasInput: Bool {
