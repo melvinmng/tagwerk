@@ -47,7 +47,9 @@ final class TrendModel {
         requestID += 1
         let request = requestID
         loadIntake()
-        loadWeight(await capture.weights.measurements(in: weightInterval))
+        let weights = await capture.weights.measurements(in: weightInterval)
+        guard request == requestID else { return }
+        loadWeight(weights)
         // Health values reach the store now; the charts follow with the days that were empty before.
         guard let span = TrendRules.span(period, today: today, calendar: calendar) else { return }
         await capture.budgets.refreshHealth(in: DateInterval(start: span.lowerBound.startDate(in: calendar), end: tomorrowStart))

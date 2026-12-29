@@ -112,6 +112,59 @@ struct TrendModelTests {
 
     // MARK: Weight
 
+    @Test func weight_lateHealthResponseKeepsNewerListChartAndMean() async {
+        let health = FakeHealthStore()
+        health.setGroupAccess(.asked, for: .body)
+        health.foreignWeights = [ForeignWeight(id: UUID(), date: noon, kilograms: 86, sourceName: "Scale")]
+        addWeight(-3, 83)
+        addWeight(-2, 82)
+        addWeight(-1, 81)
+        let model = makeModel(health)
+
+        let gate = Gate()
+        health.holdNextWeightRead(at: gate)
+        let older = Task { await model.reload() }
+        await gate.waitUntilEntered()
+        health.foreignWeights = [ForeignWeight(id: UUID(), date: noon, kilograms: 80, sourceName: "Scale")]
+        await model.reload()
+        #expect(model.summary.mean == 81.5)
+        gate.open()
+        await older.value
+
+        #expect(model.measurementList.map(\.kilograms) == [80, 81, 82, 83])
+        #expect(model.visibleMeasurements.map(\.kilograms) == [83, 82, 81, 80])
+        #expect(model.meanLine.map(\.kilograms) == [82, 81.5])
+        #expect(model.summary.mean == 81.5)
+    }
+
+    @Test func weight_lateHealthResponseDoesNotRestoreDeletedMeasurement() async throws {
+        let health = FakeHealthStore()
+        health.setGroupAccess(.asked, for: .body)
+        addWeight(-2, 82)
+        addWeight(-1, 81)
+        addWeight(0, 80)
+        let model = makeModel(health)
+        await model.reload()
+        let id = try #require(model.measurementList.first?.id)
+        #expect(model.summary.mean == 81)
+
+        let gate = Gate()
+        health.holdNextWeightRead(at: gate)
+        let older = Task { await model.reload() }
+        await gate.waitUntilEntered()
+        await model.capture.delete(id)
+        await model.reload()
+        #expect(model.summary.mean == nil)
+        gate.open()
+        await older.value
+
+        #expect(!model.measurements.contains { $0.id == id })
+        #expect(model.measurementList.map(\.kilograms) == [81, 82])
+        #expect(model.visibleMeasurements.map(\.kilograms) == [82, 81])
+        #expect(model.meanLine.isEmpty)
+        #expect(model.summary.mean == nil)
+    }
+
     @Test func weight_meanTrendAndGoalLine() async {
         for (offset, kg) in [(0, 80.0), (-1, 81.0), (-2, 82.0), (-28, 82.0), (-29, 83.0), (-30, 84.0)] { addWeight(offset, kg) }
         let model = makeModel()
