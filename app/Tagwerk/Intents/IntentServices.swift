@@ -142,11 +142,12 @@ final class IntentServices {
         case .noList, .listMissing: return "Wähle zuerst in Tagwerk unter Einstellungen › Einkaufsliste eine Liste."
         case .ready: break
         }
-        let items = ShoppingInputParser.parseAll(text).items
+        let parsed = ShoppingInputParser.parseAll(text)
+        let items = parsed.items
         guard !items.isEmpty else { return "Ich habe keinen Artikel verstanden." }
         // The list was just loaded above.
         let report = await shopping.add(items, reloadFirst: false)
-        return LocalizedStringResource(stringLiteral: Self.shoppingReply(report))
+        return LocalizedStringResource(stringLiteral: Self.shoppingReply(report, droppedCount: parsed.droppedCount))
     }
 
     /// "Füge Milch zur Einkaufsliste hinzu": adds the chosen article through the same path as the text shortcut.
@@ -189,7 +190,7 @@ final class IntentServices {
     static var prefersEnglish: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true }
 
     /// One sentence per group; reopened items count as added.
-    static func shoppingReply(_ report: ShoppingModel.AddReport) -> String {
+    static func shoppingReply(_ report: ShoppingModel.AddReport, droppedCount: Int = 0) -> String {
         var sentences: [String] = []
         let added = report.added + report.reopened
         if !added.isEmpty {
@@ -202,6 +203,9 @@ final class IntentServices {
         }
         if !report.failed.isEmpty {
             sentences.append(String(localized: "Das hat nicht geklappt: \(report.errorMessage ?? report.failed.joined(separator: ", "))"))
+        }
+        if droppedCount > 0 {
+            sentences.append(String(localized: "\(droppedCount) Artikel ausgelassen. Höchstens 20 Artikel auf einmal."))
         }
         return sentences.joined(separator: " ")
     }

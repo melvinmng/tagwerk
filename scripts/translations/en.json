@@ -1504,6 +1504,10 @@
   "Höchstens 30 Artikel je Aufruf.": "At most 30 items per call.",
   "%@ stehen schon auf der Liste.": "%@ are already on the list.",
   "%@ steht schon auf der Liste.": "%@ is already on the list.",
+  "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal.": {
+    "one": "%lld item omitted. At most 20 items at a time.",
+    "other": "%lld items omitted. At most 20 items at a time."
+  },
   "%lld Artikel hinzugefügt:": {
     "one": "%lld item added:",
     "other": "%lld items added:"
