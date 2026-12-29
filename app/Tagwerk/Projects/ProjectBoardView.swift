@@ -141,7 +141,7 @@ struct ProjectBoardView: View {
                 }
             }
         }
-        .adaptiveListSearch(text: $query, prompt: Text("Titel oder Issue-Nummer"))
+        .adaptiveListSearch(text: $query, prompt: Text("Titel, #123, @login, owner/repo"))
     }
 
     private func noteSection(_ notes: [String]) -> some View {

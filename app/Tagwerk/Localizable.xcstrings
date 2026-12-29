@@ -45558,22 +45558,22 @@
         }
       }
     },
-    "Titel oder Issue-Nummer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Title or issue number"
-          }
-        }
-      }
-    },
     "Titel → %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Title → %@"
+          }
+        }
+      }
+    },
+    "Titel, #123, @login, owner/repo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title, #123, @login, owner/repo"
           }
         }
       }
