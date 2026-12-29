@@ -34,7 +34,7 @@ enum ShareNoteDestination: Equatable {
         guard let id else { return String(localized: "Notizen") }
         let folders = allowedFolders(store.folders().map(\.info))
         guard let folder = folders.first(where: { $0.id == id }) else { return nil }
-        return NoteFolderPickerSheet.path(folder, in: Dictionary(uniqueKeysWithValues: folders.map { ($0.id, $0) }))
+        return NoteFolderSearch.path(folder, in: Dictionary(uniqueKeysWithValues: folders.map { ($0.id, $0) }))
     }
 
     @MainActor

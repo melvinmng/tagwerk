@@ -17,8 +17,8 @@ struct NoteStoreTests {
         let folders = [home.id: home, work.id: work]
         let first = NoteFolderInfo(id: UUID(), name: "Archiv", parentID: home.id)
         let second = NoteFolderInfo(id: UUID(), name: "Archiv", parentID: work.id)
-        #expect(NoteFolderPickerSheet.path(first, in: folders) == "Privat › Archiv")
-        #expect(NoteFolderPickerSheet.path(second, in: folders) == "Arbeit › Archiv")
+        #expect(NoteFolderSearch.path(first, in: folders) == "Privat › Archiv")
+        #expect(NoteFolderSearch.path(second, in: folders) == "Arbeit › Archiv")
     }
 
     final class Clock { var now = testNow() }
@@ -171,7 +171,7 @@ struct NoteStoreTests {
         #expect(tree.map(\.id) == [one.id, two.id, three.id, four.id, five.id])
         #expect(tree.map(\.depth) == [1, 2, 3, 4, 5])
         let folders = Dictionary(uniqueKeysWithValues: tree.map { ($0.id, $0.folder) })
-        #expect(NoteFolderPickerSheet.path(five.info, in: folders) == "1 › 2 › 3 › 4 › 5")
+        #expect(NoteFolderSearch.path(five.info, in: folders) == "1 › 2 › 3 › 4 › 5")
     }
 
     @Test func moveFolder_preservesSubtreeAndNotesAtFifthLevel() throws {
