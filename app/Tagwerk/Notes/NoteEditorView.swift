@@ -26,6 +26,7 @@ struct NoteEditorView: View {
     @State var wasDeleted = false
     @State var selection: TextSelection?
     @State var mode: Mode = .edit
+    @State private var isFinding = false
     @FocusState var isTextFocused: Bool
     @State var isChoosingPhotos = false
     @State var photoItems: [PhotosPickerItem] = []
@@ -74,6 +75,10 @@ struct NoteEditorView: View {
         }
         // The app switcher shows no text of a protected note.
         .overlay { if isProtected, scenePhase != .active { LockCoverView() } }
+        // The system find field can sit above the cover. Close it even when the editor is already off screen.
+        .onChange(of: isConcealed || (isProtected && scenePhase != .active)) { _, hidden in
+            if hidden { isFinding = false }
+        }
         // A hidden note asks once when it appears; a failed or cancelled check leaves the lock screen standing (the system
         // sheet may move the scene to inactive, so the scene phase is not part of the task id).
         .task(id: isConcealed) {
@@ -119,7 +124,7 @@ struct NoteEditorView: View {
             // The running Bible Study session of this note (BS1b); it takes no space without one.
             .safeAreaInset(edge: .top, spacing: 0) { BibleSessionBar(noteID: noteID, store: store, saveText: saveText) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if mode == .edit, isTextFocused { formattingBar(isBibleStudy: note?.kind == .bibleStudy) }
+                if mode == .edit, isTextFocused, !isFinding { formattingBar(isBibleStudy: note?.kind == .bibleStudy) }
             }
             .toolbar {
                 if Self.usesTapToEdit {
@@ -274,6 +279,10 @@ struct NoteEditorView: View {
                 gratitudeHeader
                 TextEditor(text: $text, selection: $selection)
                     .focused($isTextFocused)
+                    .replaceDisabled()
+                    .findNavigator(isPresented: $isFinding)
+                    // Returning from the rendered page must not reopen an earlier search.
+                    .onDisappear { isFinding = false }
                     .submitLabel(.return)
                     .padding(.horizontal, 12)
             }
@@ -362,6 +371,17 @@ struct NoteEditorView: View {
         case .selection(let range): text.distance(from: text.startIndex, to: range.lowerBound)
         default: nil
         }
+    }
+
+    /// Search the current draft. Unlike a tap on the page, find gives the keyboard to the system search field.
+    func findInNote() {
+        guard isLoaded, !wasDeleted, let note = store.note(id: noteID), note.deletedAt == nil,
+              !environment.noteLock.isConcealed(note, in: store) else { return }
+        if mode == .view {
+            selection = nil
+            mode = .edit
+        }
+        isFinding = true
     }
 
     /// Opens the editor with the cursor at the end of the source line (`nil`: end of the text) and focuses it. The page

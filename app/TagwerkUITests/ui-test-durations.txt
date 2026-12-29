@@ -57,6 +57,8 @@ JiraRemoteUITests 565
 GoalPlanningUITests 95
 HabitUITests 65
 KeyboardDismissalUITests 75
+# Initial estimate for two find flows based on the editor and lock tests.
+NoteEditorFindUITests 140
 NoteEditorUITests 395
 NoteInsertUITests 795
 NoteLockDeniedUITests 200
