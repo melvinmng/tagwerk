@@ -5463,5 +5463,10 @@
     "other": "%lld alarms skipped"
   },
   "%@ wieder aktivieren": "Restore %@",
-  "Alle wieder aktivieren": "Restore all"
+  "Alle wieder aktivieren": "Restore all",
+  "Bisheriges Ende": "Previous end",
+  "Neues Ende": "New end",
+  "Schlafzeit kürzen": "Shorten sleep time",
+  "Mögliche Schnarchphasen: %lld (ursprüngliche Aufzeichnung)": "Possible snoring episodes: %lld (original recording)",
+  "Wähle ein früheres Ende. Nach dem Sichern kannst du die Schlafzeit nicht wieder verlängern.": "Choose an earlier end time. Once you save, you can’t extend this sleep session again."
 }
