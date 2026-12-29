@@ -10403,6 +10403,16 @@
         }
       }
     },
+    "Aufgabentitel kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy task titles"
+          }
+        }
+      }
+    },
     "Aufgeklappt": {
       "localizations": {
         "en": {
