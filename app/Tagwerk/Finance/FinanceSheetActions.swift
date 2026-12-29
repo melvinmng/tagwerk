@@ -10,6 +10,15 @@ struct FinanceSheetActions: ViewModifier {
     let saveID: String
     let canSave: Bool
     let save: () -> Void
+    var cancel: (() -> Void)?
+
+    private func cancelSheet() {
+        if let cancel {
+            cancel()
+        } else {
+            dismiss()
+        }
+    }
 
     func body(content: Content) -> some View {
         if textSize.isAccessibilitySize {
@@ -43,7 +52,7 @@ struct FinanceSheetActions: ViewModifier {
             .disabled(!canSave)
             .accessibilityIdentifier(saveID)
 
-            Button(role: .cancel) { dismiss() } label: {
+            Button(role: .cancel, action: cancelSheet) {
                 Text("Abbrechen").frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.bordered)
@@ -60,7 +69,7 @@ struct FinanceSheetActions: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    SheetToolbarButton(.cancel) { dismiss() }.accessibilityIdentifier(cancelID)
+                    SheetToolbarButton(.cancel, action: cancelSheet).accessibilityIdentifier(cancelID)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save, action: save)
