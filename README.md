@@ -146,6 +146,15 @@ Für die Geräteprüfung auf einem signierten iPhone zwei entbehrliche Apps ohne
 
 Unter **Aufgaben → Neue Aufgabe** setzt **Heute**, **Morgen** oder **Nächster Montag** die Fälligkeit mit einem Tipp. Am Montag meint **Nächster Montag** den Montag der folgenden Woche. Eine gewählte Uhrzeit bleibt bei lokalen Aufgaben und Apple Erinnerungen erhalten. Über **Datum** kannst du ein beliebiges Datum wählen. Schalte **Fällig** aus, um die Fälligkeit zu entfernen. Bei Jira erscheinen die Schaltflächen, wenn das gewählte Projekt und der Vorgangstyp eine Fälligkeit zulassen.
 
+## Projektauswahl für GitHub und Jira
+
+Öffne **Einstellungen → Quellen und Zugriff** und wähle unter **Remote · GitHub** den Eintrag **Projekte** oder unter **Remote · Jira** den Eintrag **Projekte, Boards und Filter**.
+
+- **Automatisch** ist die Voreinstellung. Beim Aktualisieren kommen dir zugewiesene offene Aufgaben aus neu erkannten Projekten hinzu, auch aus Projekten anderer Teams, auf die du Zugriff hast.
+- **Manuell** zeigt Aufgaben aus den ausgewählten Projekten und bei Jira auch aus ausgewählten Boards und gespeicherten Filtern. Ein Treffer genügt. Wählst du keinen Eintrag aus, bleiben alle Projektaufgaben dieses Dienstes ausgeblendet. Persönlich geplante GitHub-Issues ohne Projekt behältst du.
+
+**Zurück**, Zurückwischen und **Fertig** speichern die Änderung. Beim Wechsel zu **Automatisch** merkt sich Tagwerk die manuelle Auswahl für das verbundene Konto. Bestehende Auswahlen, auch leere, gelten nach dem Update als **Manuell**. Nicht mehr verfügbare Einträge bleiben ausgewählt, bis du sie entfernst. Ziehe die Liste nach unten, um die Quellen neu zu laden.
+
 ## GitHub-Aufgaben verbinden (optional)
 
 Für Aufgaben aus GitHub verwendest du eine **eigene OAuth App**. Die lokale App und Apple Erinnerungen kannst du bereits nach Schritt 3 verwenden.
@@ -182,7 +191,7 @@ Solange der Kommentar offen ist, kannst du den Editor weder wegwischen noch von 
 
 In **Einstellungen → Quellen und Zugriff → Remote · Jira** öffnet **Mit Jira anmelden** die Atlassian-Anmeldung im Systembrowser. Bei mehreren freigegebenen Instanzen wählst du eine aus. GitHub bleibt unabhängig davon verbunden. In **Aufgaben → Remote** kannst du beide Dienste gemeinsam ansehen oder einzeln filtern. Die Herkunft erkennst du am Dienst und am Schlüssel, zum Beispiel **APP-42**.
 
-Ohne Einschränkung siehst du alle dir zugewiesenen offenen Jira-Vorgänge. Unter **Projekte, Boards und Filter** kannst du stattdessen mehrere Sichten auswählen. Ein Treffer in einer davon genügt. Eine bewusst leere Auswahl zeigt keine Vorgänge. Beim Anlegen wählst du Projekt und Vorgangstyp. Ob der neue Vorgang auf einem Board oder in einem Filter erscheint, bestimmt Jira.
+Die persönliche Aufgabenliste enthält nur dir zugewiesene offene Jira-Vorgänge. Für unzugewiesene Vorgänge wählst du im **Jira-Posteingang** eine Quelle oder verwendest deine manuelle Auswahl. Beim Anlegen wählst du Projekt und Vorgangstyp. Ob der neue Vorgang auf einem Board oder in einem Filter erscheint, bestimmt Jira.
 
 Die Fälligkeit ist ein Datum. Aufwand bezeichnet die ursprüngliche Zeitschätzung. Hat ein ausgewähltes Board ein eigenes numerisches Schätzfeld wie Story Points, zeigt Tagwerk es getrennt an und prüft vor Änderungen die Board-Konfiguration und die Schreibrechte für das Feld. Aus Punkten werden keine Stunden berechnet. Ein geplanter Arbeitstag und Kalenderblöcke bleiben in Tagwerk. Beim Abhaken verwendet Tagwerk einen eindeutigen zulässigen Übergang. Für mehrere mögliche Schritte öffnest du den Status im Editor. Bei fehlenden Rechten oder einem nicht unterstützten Formular führt der Link direkt zum Vorgang. Ein unklarer Speicherausgang muss vor einem erneuten Versuch in Jira geprüft werden.
 

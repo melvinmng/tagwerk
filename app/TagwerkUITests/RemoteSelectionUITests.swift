@@ -2,7 +2,9 @@ import XCTest
 
 final class RemoteSelectionUITests: UITestCase {
     override var extraLaunchArguments: [String] {
-        ["-TagwerkUITestJiraTasks", "-TagwerkUITestGitHubTasks"]
+        let language = name.contains("English") ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB",
+                                                  "-TagwerkUITestScreen", "settings.githubProjects"] : []
+        return ["-TagwerkUITestJiraTasks", "-TagwerkUITestGitHubTasks"] + language
     }
 
     private func openSources() {
@@ -28,6 +30,16 @@ final class RemoteSelectionUITests: UITestCase {
     private func finish() {
         app.navigationBars.buttons["Fertig"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Einstellungen"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testEnglishAutomaticAndManualSelection() throws {
+        let automatic = app.buttons["Automatic"].firstMatch
+        XCTAssertTrue(automatic.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(automatic.isSelected)
+        selectSegment("Manual")
+        check("Beispiel-Projekt", selected: false)
+        XCTAssertTrue(app.navigationBars.buttons["Done"].firstMatch.exists)
+        try Self.exportLayout(app, screen: "GitHub · Manual selection")
     }
 
     func testJiraBackSwipeAndDonePreserveIndependentScopes() throws {

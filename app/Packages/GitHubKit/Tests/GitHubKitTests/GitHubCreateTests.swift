@@ -89,6 +89,16 @@ struct GitHubCreateTests {
         #expect(json["assignees"] as? [String] == ["octo"])
     }
 
+    @Test func creationLookupDoesNotDropDiscoveredTeamBoards() async throws {
+        let source = makeProvider()
+        Fixtures.enqueueAssignedIssues(on: transport)
+        _ = try await source.openTasks()
+        enqueueCreateFlow()
+        _ = try await source.create(draft())
+        #expect(source.projects.contains { $0.id == "PVT_foreign" })
+        #expect(source.cachedTasks.contains { $0.id.rawValue == "I_3" })
+    }
+
     @Test func create_addsToProjectThenSetsFields() async throws {
         enqueueCreateFlow()
         let item = try await makeProvider().create(draft())

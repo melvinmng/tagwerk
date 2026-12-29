@@ -18,8 +18,10 @@ struct JiraSettingsSection: View {
                 NavigationLink {
                     JiraSelectionView(provider: provider)
                 } label: {
-                    LabeledContent("Projekte, Boards und Filter") {
-                        Text(verbatim: RemoteSelection.summary(provider.selection))
+                    AdaptiveValueRow {
+                        Text("Projekte, Boards und Filter")
+                    } value: {
+                        Text(verbatim: RemoteSelection.summary(provider.selection)).foregroundStyle(.secondaryText)
                     }
                 }
                 .accessibilityIdentifier("jira.selection")

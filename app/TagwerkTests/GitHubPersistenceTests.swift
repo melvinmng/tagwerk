@@ -149,6 +149,24 @@ struct SwiftDataCatalogStoreTests {
 }
 
 extension AppSettingsGitHubTests {
+    @Test func cloudRoundTripPreservesEmptyManualScopeAndInactiveChoices() throws {
+        let origin = AppSettings()
+        origin.selectedProjectIDs = []
+        origin.jiraSelections = ["site": []]
+        origin.rememberSelection(["board"], for: "jira:other")
+        let preferences = CloudPreferences()
+        var rows = try preferences.read(origin)
+        let target = AppSettings()
+        try preferences.apply(rows, to: target)
+        #expect(target.selectedProjectIDs == [] && target.jiraSelections["site"] == [])
+        #expect(target.rememberedSelection(for: "jira:other") == ["board"])
+        rows["settings/remoteManualSelectionsData"] = nil
+        let legacy = AppSettings()
+        try preferences.apply(rows, to: legacy)
+        #expect(legacy.selectedProjectIDs == [] && legacy.jiraSelections["site"] == [])
+        #expect(legacy.remoteManualSelectionsData == nil)
+    }
+
     @Test func automaticAndManualRestoreExplicitEmptyAndHiddenChoicesPerAccount() {
         let settings = AppSettings()
         let first = "github:one"

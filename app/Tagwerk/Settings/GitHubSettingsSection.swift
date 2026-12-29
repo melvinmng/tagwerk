@@ -14,7 +14,11 @@ struct GitHubSettingsSection: View {
                     Text(verbatim: environment.gitHub.login ?? "…").foregroundStyle(.secondaryText)
                 }
                 NavigationLink(value: SettingsDestination.githubProjects) {
-                    LabeledContent("Projekte") { Text(verbatim: projectSummary).foregroundStyle(.secondaryText) }
+                    AdaptiveValueRow {
+                        Text("Projekte")
+                    } value: {
+                        Text(verbatim: projectSummary).foregroundStyle(.secondaryText)
+                    }
                 }
                 .accessibilityIdentifier("github.selection")
                 if environment.jira.provider == nil {

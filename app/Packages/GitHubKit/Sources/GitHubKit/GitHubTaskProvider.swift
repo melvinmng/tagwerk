@@ -380,10 +380,13 @@ public final class GitHubTaskProvider: TaskProvider {
             throw TaskWriteError.failed(String(localized: "Bitte ein Repository wählen.", bundle: .module))
         }
         if let chosen = draft.assignees, chosen.count > AssigneeRules.maximum { throw Self.tooManyAssignees }
+        let session = account
         do {
             let (viewer, available) = try await api.viewerProjects()
+            guard session == account, login == nil || login == viewer else { throw TaskWriteError.accessDenied }
             login = viewer
-            projects = available
+            // The creation lookup omits shared boards. It cannot replace a complete task snapshot.
+            if projects.isEmpty { projects = available }
             let targets = draft.subContainerIDs.compactMap { id in available.first { $0.id == id } }
             guard targets.count == draft.subContainerIDs.count else { throw TaskWriteError.notFound }
             let startStatuses = try targets.map { try Self.startStatus(in: $0, requested: draft.startStatus) }
@@ -396,6 +399,7 @@ public final class GitHubTaskProvider: TaskProvider {
             }
 
             guard let fresh = try await api.issue(nodeID: issueID) else { throw TaskWriteError.notFound }
+            guard session == account else { throw CancellationError() }
             if GitHubMapping.isVisible(fresh, login: viewer) {
                 records[fresh.issueID] = fresh
                 updateCachedAssignment(fresh, viewer: viewer)
