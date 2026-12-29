@@ -43799,6 +43799,16 @@
         }
       }
     },
+    "Titel kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy title"
+          }
+        }
+      }
+    },
     "Titel → %@": {
       "localizations": {
         "en": {
