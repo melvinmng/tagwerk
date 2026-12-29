@@ -39201,6 +39201,16 @@
         }
       }
     },
+    "Schlummern beenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End snooze"
+          }
+        }
+      }
+    },
     "Schlummern: %lld×": {
       "extractionState": "stale",
       "localizations": {
@@ -44440,6 +44450,16 @@
         }
       }
     },
+    "Unbekannter Fehler": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown error"
+          }
+        }
+      }
+    },
     "Unerledigt von heute": {
       "localizations": {
         "en": {
@@ -46343,6 +46363,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wake check"
+          }
+        }
+      }
+    },
+    "Wach-Prüfung abbrechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel wake check"
           }
         }
       }
