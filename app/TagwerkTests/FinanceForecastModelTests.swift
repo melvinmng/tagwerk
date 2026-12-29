@@ -81,10 +81,12 @@ struct FinanceForecastModelTests {
         let before = try #require(model.forecastSnapshot)
         #expect(before.forecast.months[3].plannedItemIDs == [item.id])
         #expect(before.forecast.months[3].plannedNet.cents == -140_000)
+        #expect(model.plannedItems(in: before.forecast).map(\.id) == [item.id])
 
         store.setIncluded(item.id, false)
         let after = try #require(model.forecastSnapshot)
         #expect(after.forecast.months[3].plannedItemIDs.isEmpty)
+        #expect(model.plannedItems(in: after.forecast).isEmpty)
         #expect(after.forecast.months[3].middle.cents - before.forecast.months[3].middle.cents == 140_000)
         #expect(after.forecast.months[4].middle.cents - before.forecast.months[4].middle.cents == 140_000)
     }
@@ -108,7 +110,9 @@ struct FinanceForecastModelTests {
                                                        dayKey: testCase.key, isIncluded: testCase.isIncluded))
         }
         let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
+        let allIDs = store.plannedItems().map(\.id)
         #expect(model.forecastSnapshot == nil)
+        #expect(model.plannedItems(in: model.forecastSnapshot?.forecast).map(\.id) == allIDs)
         store.setBalance(accountID: cash.id, day: today, cents: 0)
         let snapshot = try #require(model.forecastSnapshot)
         let window = try #require(snapshot.plannedDateWindow)
@@ -119,6 +123,17 @@ struct FinanceForecastModelTests {
             #expect(window.exclusion(for: item.day, isIncluded: item.isIncluded) == testCase.exclusion)
             #expect(countedIDs.contains(record.id) == (testCase.isIncluded && testCase.exclusion == nil))
         }
+
+        #expect(model.plannedItems(in: snapshot.forecast).map(\.id) == allIDs.filter { countedIDs.contains($0) })
+        #expect(model.plannedItems(in: nil).map(\.id) == allIDs)
+        #expect(model.forecastSnapshot?.forecast == snapshot.forecast)
+
+        let lastIncluded = try #require(records.first { $0.dayKey == "2027-11-30" && $0.isIncluded })
+        var draft = lastIncluded.editDraft
+        draft.dayKey = "2027-12-01"
+        #expect(store.update(plannedItem: lastIncluded.id, draft))
+        let updatedForecast = try #require(model.forecastSnapshot?.forecast)
+        #expect(!model.plannedItems(in: updatedForecast).map(\.id).contains(lastIncluded.id))
     }
 
     @Test func tomorrowOnNewYearsDayIsIncludedAfterAnEmptyFirstMonth() throws {

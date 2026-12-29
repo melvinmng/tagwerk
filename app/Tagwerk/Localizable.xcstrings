@@ -29593,6 +29593,16 @@
         }
       }
     },
+    "Keine Einmalposten in der Prognose.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one-off items are counted in the forecast."
+          }
+        }
+      }
+    },
     "Keine Einträge": {
       "localizations": {
         "en": {
@@ -36583,6 +36593,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only calories are required. Empty fields aren’t written to Health."
+          }
+        }
+      }
+    },
+    "Nur Posten in der Prognose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only items counted in the forecast"
           }
         }
       }

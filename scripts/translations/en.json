@@ -4303,6 +4303,8 @@
   "Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert.": "The line follows your scheduled items. The band is an estimate, not a statistical measure. It widens each month because estimation errors accumulate.",
   "Erfasse einen Stand für ein liquides Konto, um die Prognose zu sehen.": "Record a balance for a liquid account to see a forecast.",
   "Geplante Einmalposten": "Planned one-off items",
+  "Nur Posten in der Prognose": "Only items counted in the forecast",
+  "Keine Einmalposten in der Prognose.": "No one-off items are counted in the forecast.",
   "Einmalposten hinzufügen": "Add one-off item",
   "Mitrechnen": "Include",
   "Gerechnet aus Posten": "Based on scheduled items",
