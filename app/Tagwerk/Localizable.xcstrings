@@ -26247,6 +26247,16 @@
         }
       }
     },
+    "In Apple Karten suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search in Apple Maps"
+          }
+        }
+      }
+    },
     "In Aufgaben zeigen": {
       "localizations": {
         "en": {
@@ -36540,6 +36550,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Location"
+          }
+        }
+      }
+    },
+    "Ort kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy location"
           }
         }
       }
