@@ -46279,6 +46279,16 @@
         }
       }
     },
+    "Ungesendete Nachricht verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard unsent message?"
+          }
+        }
+      }
+    },
     "Ungesendeten Kommentar verwerfen?": {
       "localizations": {
         "en": {
