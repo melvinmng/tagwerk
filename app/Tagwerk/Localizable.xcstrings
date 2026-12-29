@@ -43506,6 +43506,16 @@
         }
       }
     },
+    "Termindauer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event duration"
+          }
+        }
+      }
+    },
     "Termine": {
       "localizations": {
         "en": {
