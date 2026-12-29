@@ -1103,21 +1103,36 @@ final class PlanningModel {
         return taskList.items.filter { wanted.contains($0.id) }.reduce(0) { $0 + ($1.estimateMinutes ?? settings.defaultTaskMinutes) }
     }
 
-    /// Completes a pending `assign`: move future blocks to the new day or delete them.
-    func resolveBlocks(move: Bool) async {
-        guard let decision = pendingBlockDecision else { return }
+    /// Returns the task to announce only after all calendar writes and the day assignment succeeded.
+    @discardableResult
+    func resolveBlocks(move: Bool) async -> TaskID? {
+        guard let decision = pendingBlockDecision else { return nil }
         pendingBlockDecision = nil
         do {
+            // EventKit reads look empty if access or the plan calendar disappeared while the dialog was open.
+            guard calendarStore.calendarAccessState == .fullAccess else {
+                throw TaskWriteError.failed(String(localized: "Für Zeitblöcke braucht Tagwerk vollen Kalenderzugriff."))
+            }
+            guard blocks.canWriteBlocks else {
+                throw TaskWriteError.failed(String(localized: "In diesen Kalender kann Tagwerk nicht schreiben."))
+            }
             if move {
                 try blocks.moveFutureBlocks(of: decision.taskID, to: decision.day, after: now())
             } else {
                 try blocks.deleteFutureBlocks(of: decision.taskID, after: now())
             }
         } catch {
-            lastError = TaskListModel.message(for: error)
+            // Earlier calendar writes may have succeeded. Show their actual state and keep the original assignment.
+            await reload()
+            let reason = (error as? TaskWriteError) == .notFound
+                ? String(localized: "Diesen Termin gibt es nicht mehr.")
+                : TaskListModel.message(for: error)
+            lastError = String(localized: "\(reason) Der geplante Tag bleibt unverändert. Prüfe die Zeitblöcke im Kalender.")
+            return nil
         }
         planStore.assign(decision.taskID, to: decision.day)
         await reload()
+        return decision.taskID
     }
 
     /// "Einplanen: Heute / Morgen / …" – sets only the planned day, never the source's due date.

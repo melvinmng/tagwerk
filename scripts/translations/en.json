@@ -5476,5 +5476,6 @@
   "Verlauf durchsuchen": "Search history",
   "Keine Kontakteinträge gefunden": "No matching contact entries",
   "Artikeländerungen verwerfen?": "Discard changes to this item?",
-  "Treffer auswählen": "Select results"
+  "Treffer auswählen": "Select results",
+  "%@ Der geplante Tag bleibt unverändert. Prüfe die Zeitblöcke im Kalender.": "%@ The planned day hasn’t changed. Check the time blocks in your calendar."
 }

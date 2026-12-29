@@ -106,15 +106,24 @@ struct SearchSheet: View {
             Text("Für diese Aufgabe gibt es geplante Zeitblöcke im Kalender.")
         }
         .alert("Hinweis", isPresented: hasAlert) {
-            Button("OK") { notice = nil; environment.taskList.clearError() }
+            Button("OK") { clearAlert() }
         } message: {
-            Text(notice ?? environment.taskList.lastError ?? "")
+            Text(alertMessage ?? "")
         }
     }
 
+    private var alertMessage: String? {
+        notice ?? environment.planning.lastError ?? environment.taskList.lastError
+    }
+
+    private func clearAlert() {
+        notice = nil
+        environment.planning.clearError()
+        environment.taskList.clearError()
+    }
+
     private var hasAlert: Binding<Bool> {
-        Binding(get: { notice != nil || environment.taskList.lastError != nil },
-                set: { if !$0 { notice = nil; environment.taskList.clearError() } })
+        Binding(get: { alertMessage != nil }, set: { if !$0 { clearAlert() } })
     }
 
     private var hasPendingBlockDecision: Binding<Bool> {
@@ -221,17 +230,18 @@ struct SearchSheet: View {
         Task {
             await assign()
             // A task with future time blocks waits for the answer of the dialog; it announces afterwards.
-            guard environment.planning.pendingBlockDecision == nil else { return }
+            guard environment.planning.pendingBlockDecision == nil, environment.planning.lastError == nil else { return }
             announcePlanned(item.id)
             await model.refresh()
         }
     }
 
     private func resolveBlocks(move: Bool) {
-        let id = environment.planning.pendingBlockDecision?.taskID
-        Task {
-            await environment.planning.resolveBlocks(move: move)
-            if let id { announcePlanned(id) }
+        // Read the pending decision before dismissal clears the dialog binding.
+        Task.immediate {
+            if let id = await environment.planning.resolveBlocks(move: move) {
+                announcePlanned(id)
+            }
             await model.refresh()
         }
     }

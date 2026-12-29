@@ -225,6 +225,16 @@
         }
       }
     },
+    "%@ Der geplante Tag bleibt unverändert. Prüfe die Zeitblöcke im Kalender.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ The planned day hasn’t changed. Check the time blocks in your calendar."
+          }
+        }
+      }
+    },
     "%@ Eiweiß": {
       "localizations": {
         "en": {
