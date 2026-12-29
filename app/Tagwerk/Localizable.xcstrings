@@ -55510,6 +55510,16 @@
         }
       }
     },
+    "Änderungen an der Mahlzeit verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes to this meal?"
+          }
+        }
+      }
+    },
     "Änderungen ansagen": {
       "localizations": {
         "en": {

@@ -32,6 +32,7 @@ struct MealSheet: View {
     @State private var errorText: String?
     @State private var estimateTask: Task<Void, Never>?
     @State private var draft = MealDraft()
+    @State private var showsDiscardConfirmation = false
     @State private var showsFurtherNutrients = false
     /// The list below the input: earlier meals or "Meine Lebensmittel" (decision LM1b). Earlier meals are the default.
     @State private var listMode: ListMode = .recent
@@ -52,6 +53,7 @@ struct MealSheet: View {
     private var isSignedIn: Bool { environment.ai.isSignedIn }
     /// Keep a diary copy on today's date even if the user goes back to the input form to estimate it again.
     private var entryDate: Date { copyForToday == nil ? model.entryDate : model.currentDate }
+    private var needsDiscardConfirmation: Bool { phase == .editing && draft.hasUnsavedChanges }
 
     var body: some View {
         NavigationStack {
@@ -66,9 +68,11 @@ struct MealSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetToolbarButton(.cancel) {
-                        estimateTask?.cancel()
-                        followUpTask?.cancel()
-                        dismiss()
+                        if needsDiscardConfirmation {
+                            showsDiscardConfirmation = true
+                        } else {
+                            cancel()
+                        }
                     }
                 }
                 if phase == .editing {
@@ -87,6 +91,11 @@ struct MealSheet: View {
                 }
             }
             .onAppear(perform: prepare)
+            .interactiveDismissDisabled(needsDiscardConfirmation)
+            .alert("Änderungen an der Mahlzeit verwerfen?", isPresented: $showsDiscardConfirmation) {
+                Button("Verwerfen", role: .destructive) { cancel() }
+                Button("Weiter bearbeiten", role: .cancel) {}
+            }
             .sheet(isPresented: $showsConsent) {
                 MealConsentSheet {
                     environment.settings.mealEstimationConsent = true
@@ -584,6 +593,12 @@ struct MealSheet: View {
 
     // MARK: Actions
 
+    private func cancel() {
+        estimateTask?.cancel()
+        followUpTask?.cancel()
+        dismiss()
+    }
+
     private func prepare() {
         guard !prepared else { return }
         prepared = true
@@ -646,9 +661,7 @@ struct MealSheet: View {
     private func startManual() {
         let date = entryDate
         let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        draft = MealDraft(title: title, kind: MealKind.forTime(date, calendar: model.calendar), date: date,
-                          items: [MealItem(name: title, amount: "", kcalMin: 0, kcal: 0, kcalMax: 0, protein: 0, carbs: 0, fat: 0)],
-                          origin: .manual, estimatedAt: nil)
+        draft = MealDraft(manualTitle: title, kind: MealKind.forTime(date, calendar: model.calendar), date: date)
         phase = .editing
     }
 
@@ -693,7 +706,22 @@ struct MealDraft {
     /// The meal has editable portions: show its items instead of the four value fields of a typed meal.
     var usesItemList = false
 
-    init() {}
+    /// Copies, estimates and selected foods already contain unsaved input when the editor opens.
+    private var baseline: MealValue?
+
+    var hasUnsavedChanges: Bool {
+        guard let baseline else { return true }
+        return title != baseline.title || date != baseline.date || kind != baseline.kind || items != baseline.items
+    }
+
+    init() { baseline = value }
+
+    init(manualTitle: String, kind: MealKind, date: Date) {
+        let item = MealItem(name: manualTitle, amount: "", kcalMin: 0, kcal: 0, kcalMax: 0, protein: 0, carbs: 0, fat: 0)
+        self.init(title: manualTitle, kind: kind, date: date, items: [item], origin: .manual, estimatedAt: nil)
+        // The placeholder and suggested time are defaults. A title typed on the input screen is already an edit.
+        baseline = MealValue(id: id, date: date, kind: kind, title: "", items: items, origin: .manual)
+    }
 
     init(title: String, kind: MealKind, date: Date, items: [MealItem], origin: MealOrigin, estimatedAt: Date?) {
         self.title = title
@@ -710,6 +738,7 @@ struct MealDraft {
         self.init(title: meal.title, kind: meal.kind, date: meal.date, items: meal.items, origin: meal.origin,
                   estimatedAt: estimatedAt)
         id = meal.id
+        baseline = meal
     }
 
     /// A new entry starts with fresh identities and no estimate timestamp of its own.
