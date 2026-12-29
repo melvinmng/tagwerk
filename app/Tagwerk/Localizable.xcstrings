@@ -7787,6 +7787,16 @@
         }
       }
     },
+    "Als Standard übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set as default"
+          }
+        }
+      }
+    },
     "Als Stundenraster zeigen": {
       "localizations": {
         "en": {
@@ -8041,6 +8051,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing is logged on this day."
+          }
+        }
+      }
+    },
+    "An diesem Tag keine Pause": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No break on this day"
           }
         }
       }
@@ -32509,6 +32529,16 @@
         }
       }
     },
+    "Mittagspause als Standard übernehmen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set this lunch break as the default?"
+          }
+        }
+      }
+    },
     "Mitte (≈ geschätzt)": {
       "localizations": {
         "en": {
@@ -33692,6 +33722,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New balance on %@ · %@"
+          }
+        }
+      }
+    },
+    "Neuer Standard von %@ bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New default from %@ to %@"
           }
         }
       }
