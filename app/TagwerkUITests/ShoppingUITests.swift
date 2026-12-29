@@ -1,6 +1,59 @@
 import XCTest
 
 final class ShoppingUITests: UITestCase {
+    func testSearchCanCheckOffAndReopenAMatchingItem() {
+        openShoppingList()
+        let input = app.textFields["Artikel hinzufügen"]
+        for name in ["Milch", "Brot"] {
+            input.tap()
+            input.typeText("\(name)\n")
+            XCTAssertTrue(app.descendants(matching: .any)["\(name), nicht erledigt"].firstMatch.waitForExistence(timeout: Self.timeout))
+        }
+
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("ILCH")
+
+        let open = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
+        let completed = app.descendants(matching: .any)["Milch, erledigt"].firstMatch
+        waitUntilGone(app.descendants(matching: .any)["Brot, nicht erledigt"].firstMatch)
+        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout))
+        open.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
+        waitUntilGone(open)
+        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout), "Completed matches must appear without expanding a section")
+
+        completed.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
+        waitUntilGone(completed)
+        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(search.value as? String, "ILCH")
+    }
+
+    func testClearingSearchRestoresTheGroupedList() {
+        openShoppingList()
+        let input = app.textFields["Artikel hinzufügen"]
+        input.tap()
+        input.typeText("Milch\n")
+        let category = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Kühlregal")).firstMatch
+        XCTAssertTrue(category.waitForExistence(timeout: Self.timeout))
+
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("Zitronensorbet")
+        let noMatches = app.staticTexts["Keine Artikel gefunden"].firstMatch
+        XCTAssertTrue(noMatches.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(category.exists)
+        XCTAssertTrue(input.exists)
+        XCTAssertFalse(app.buttons["Mehr"].firstMatch.exists, "Whole-list actions must be out of the filtered view")
+
+        let clear = search.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: Self.timeout))
+        clear.tap()
+        waitUntilGone(noMatches)
+        XCTAssertTrue(category.waitForExistence(timeout: Self.timeout))
+    }
+
     func testDeletingFromTheEditorOffersTheSameUndoAsTheList() throws {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]

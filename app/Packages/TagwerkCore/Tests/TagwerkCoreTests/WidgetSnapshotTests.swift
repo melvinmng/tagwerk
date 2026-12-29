@@ -17,13 +17,13 @@ struct WidgetSnapshotTests {
         SnapshotIntake(kcal: kcal, hasEstimate: true, goalKcal: 2300, waterMilliliters: 1200, goalWaterMilliliters: 2000)
     }
 
-    private func make(today events: [CalendarEvent] = [], blocks: [CalendarEvent] = [], tomorrow: [CalendarEvent] = [],
-                      intake: SnapshotIntake? = nil, habits: SnapshotHabits? = nil, unplanned: SnapshotUnplanned? = nil,
-                      showsNutrition: Bool = true) -> WidgetSnapshot {
+    private func make(today events: [CalendarEvent] = [], blocks: [CalendarEvent] = [], deadlines: [ImportantDeadline] = [],
+                      tomorrow: [CalendarEvent] = [], intake: SnapshotIntake? = nil, habits: SnapshotHabits? = nil,
+                      unplanned: SnapshotUnplanned? = nil, showsNutrition: Bool = true) -> WidgetSnapshot {
         WidgetSnapshot.make(
             createdAt: instant(2026, 11, 18, 8, 0, in: calendar),
             days: [
-                SnapshotDayInput(day: today, events: events, blocks: blocks, deadlines: [], colorHex: { _ in "#FF0000" }),
+                SnapshotDayInput(day: today, events: events, blocks: blocks, deadlines: deadlines, colorHex: { _ in "#FF0000" }),
                 SnapshotDayInput(day: today.adding(days: 1, calendar: calendar), events: tomorrow, blocks: [], deadlines: [],
                                  colorHex: { _ in nil }),
             ],
@@ -423,5 +423,100 @@ struct WidgetSnapshotTests {
     @Test func openCount_isNilForAStaleFile() {
         let snapshot = make(today: [event("Vorlesung", 9, 10)])
         #expect(snapshot.openCount(at: instant(2026, 11, 25, 9, 0, in: calendar), calendar: calendar) == nil)
+    }
+
+    // MARK: Deadline expiry
+
+    @Test func timedDeadline_expiresAtTimelineTransition_advancesToNextEvent() {
+        let due = instant(2026, 11, 18, 14, 0, in: calendar)
+        let deadline = ImportantDeadline(id: "d", title: "Abgabe", day: today, time: due,
+                                         kind: .priorityOne, taskID: nil, eventID: nil)
+        let snapshot = make(today: [event("Sport", 16, 17)], deadlines: [deadline])
+
+        let dates = snapshot.timelineDates(from: instant(2026, 11, 18, 13, 0, in: calendar), calendar: calendar)
+        #expect(dates.contains(due))
+
+        let justBefore = due.addingTimeInterval(-1)
+        let before = snapshot.upcoming(at: justBefore, calendar: calendar, limit: 3)
+        #expect(before.entries.map(\.title) == ["Abgabe", "Sport"])
+        #expect(before.isTomorrow == false)
+        #expect(before.totalCount == 2)
+        #expect(snapshot.openCount(at: justBefore, calendar: calendar) == 2)
+        #expect(snapshot.overviewText(at: justBefore, calendar: calendar)
+            == "Heute: 1 Termin, 1 Deadline. Als Nächstes 14:00 Abgabe.")
+
+        let atDue = snapshot.upcoming(at: due, calendar: calendar, limit: 3)
+        #expect(atDue.entries.map(\.title) == ["Sport"])
+        #expect(atDue.isTomorrow == false)
+        #expect(atDue.totalCount == 1)
+        #expect(snapshot.openCount(at: due, calendar: calendar) == 1)
+        #expect(snapshot.overviewText(at: due, calendar: calendar)
+            == "Heute: 1 Termin, 1 Deadline. Als Nächstes 16:00 Sport.")
+
+        let after = due.addingTimeInterval(60)
+        #expect(snapshot.upcoming(at: after, calendar: calendar, limit: 3).entries.map(\.title) == ["Sport"])
+        #expect(snapshot.openCount(at: after, calendar: calendar) == 1)
+    }
+
+    @Test func timedDeadline_lastEntryToday_transitionsToTomorrowOrEmptyAtDueTime() {
+        let due = instant(2026, 11, 18, 14, 0, in: calendar)
+        let deadline = ImportantDeadline(id: "d", title: "Abgabe", day: today, time: due,
+                                         kind: .priorityOne, taskID: nil, eventID: nil)
+
+        let withTomorrow = make(deadlines: [deadline], tomorrow: [event("Vorlesung", 9, 10, day: 19)])
+        let dates = withTomorrow.timelineDates(from: instant(2026, 11, 18, 13, 0, in: calendar), calendar: calendar)
+        #expect(dates.contains(due))
+
+        let justBefore = due.addingTimeInterval(-1)
+        let before = withTomorrow.upcoming(at: justBefore, calendar: calendar, limit: 3)
+        #expect(before.entries.map(\.title) == ["Abgabe"])
+        #expect(before.isTomorrow == false)
+        #expect(withTomorrow.openCount(at: justBefore, calendar: calendar) == 1)
+        #expect(withTomorrow.overviewText(at: justBefore, calendar: calendar)
+            == "Heute: 1 Deadline. Als Nächstes 14:00 Abgabe.")
+
+        let atDue = withTomorrow.upcoming(at: due, calendar: calendar, limit: 3)
+        #expect(atDue.entries.map(\.title) == ["Vorlesung"])
+        #expect(atDue.isTomorrow)
+        #expect(atDue.totalCount == 1)
+        #expect(withTomorrow.openCount(at: due, calendar: calendar) == 0)
+        #expect(withTomorrow.overviewText(at: due, calendar: calendar)
+            == "Heute: 1 Deadline. Davon steht nichts mehr an.")
+
+        let withoutTomorrow = make(deadlines: [deadline])
+        let empty = withoutTomorrow.upcoming(at: due, calendar: calendar, limit: 3)
+        #expect(empty.entries.isEmpty)
+        #expect(empty.isTomorrow == false)
+        #expect(empty.totalCount == 0)
+        #expect(withoutTomorrow.openCount(at: due, calendar: calendar) == 0)
+        #expect(withoutTomorrow.overviewText(at: due, calendar: calendar)
+            == "Heute: 1 Deadline. Davon steht nichts mehr an.")
+    }
+
+    @Test func deadlineCalendarEvent_staysVisibleWhileRunning_disappearsAtEnd() {
+        let exam = event("Klausur", 10, 12)
+        let deadline = ImportantDeadline(id: "event:Klausur", title: "Klausur", day: today, time: exam.start,
+                                         kind: .deadlineCalendar, taskID: nil, eventID: exam.id)
+        let snapshot = make(today: [exam], deadlines: [deadline])
+        #expect(snapshot.days[0].entries.map(\.kind) == [.deadline])
+
+        for moment in [
+            instant(2026, 11, 18, 9, 0, in: calendar),
+            instant(2026, 11, 18, 10, 0, in: calendar),
+            instant(2026, 11, 18, 11, 0, in: calendar),
+            exam.end.addingTimeInterval(-1),
+        ] {
+            let upcoming = snapshot.upcoming(at: moment, calendar: calendar, limit: 3)
+            #expect(upcoming.entries.map(\.title) == ["Klausur"])
+            #expect(upcoming.isTomorrow == false)
+            #expect(snapshot.openCount(at: moment, calendar: calendar) == 1)
+        }
+
+        let atEnd = snapshot.upcoming(at: exam.end, calendar: calendar, limit: 3)
+        #expect(atEnd.entries.isEmpty)
+        #expect(atEnd.isTomorrow == false)
+        #expect(snapshot.openCount(at: exam.end, calendar: calendar) == 0)
+        #expect(snapshot.overviewText(at: exam.end, calendar: calendar)
+            == "Heute: 1 Deadline. Davon steht nichts mehr an.")
     }
 }

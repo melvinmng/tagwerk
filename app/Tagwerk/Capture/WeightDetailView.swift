@@ -2,7 +2,7 @@ import SwiftUI
 import TagwerkCore
 
 /// The weight (decisions KG3a and KG4b): chart with points, 7-day mean and goal line, the figures below it and the list of the
-/// measurements with their source. Own entries are edited with a tap and deleted from their context menu, like the entries of the day.
+/// measurements with their source. Own entries can be deleted from the edit sheet or the context menu.
 struct WeightDetailView: View {
     @Bindable var model: TrendModel
     @State private var sheet: WeightSheetTarget?

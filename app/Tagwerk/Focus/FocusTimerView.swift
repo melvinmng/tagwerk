@@ -6,10 +6,9 @@ import TagwerkCore
 struct FocusTimerView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @State private var askingToStop = false
-    /// Today's timeline for the section "Danach"; loaded once per session, read only.
-    @State private var timeline: [TimelineRow] = []
-    @State private var dayStart: Date?
+    @State private var schedule = FocusSchedule()
 
     private var focus: FocusTimerModel { environment.focus }
 
@@ -44,14 +43,19 @@ struct FocusTimerView: View {
                 Text(FocusTimerText.stopMessage(focusedSeconds: focus.snapshot(at: focus.now())?.focusedSeconds ?? 0,
                                                 title: focus.session?.title ?? ""))
             }
-            .task(id: focus.session?.id) { await loadToday() }
         }
     }
 
     // MARK: Content
 
     private func content(session: FocusTimerModel.Session, snapshot: FocusTimerSnapshot, date: Date) -> some View {
-        ScrollView {
+        let planning = environment.planning
+        // Every planning reload advances this token, including EventKit changes and new travel times.
+        let request = FocusSchedule.Request(sessionID: session.id, date: date, calendar: planning.calendar,
+                                            planRevision: planning.pendingClearToken, isActive: scenePhase == .active)
+        let upcoming = schedule.rows(for: request, blockEventID: session.blockEventID, at: date)
+        let departure = upcoming.first(where: isDeparture)
+        return ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 6) {
                     Text(session.title.isEmpty ? String(localized: "Fokus") : session.title)
@@ -61,7 +65,7 @@ struct FocusTimerView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
                 }
-                if let dayStart, let departure = upcoming(session, at: date).first(where: isDeparture) {
+                if let dayStart = request?.dayStart, let departure {
                     let layout = typeSize >= .xxLarge
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
                         : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
@@ -92,9 +96,17 @@ struct FocusTimerView: View {
                         .buttonStyle(.bordered)
                     }
                 }
-                upNextSection(session: session, date: date)
+                if let dayStart = request?.dayStart {
+                    upNextSection(rows: upcoming.filter { $0 != departure }, dayStart: dayStart)
+                }
             }
             .padding()
+        }
+        .task(id: request) {
+            await schedule.refresh(request) { day in
+                guard let plan = await planning.dayPlans(in: day...day, withDeadlines: false).first else { return [] }
+                return planning.timeline(for: plan)
+            }
         }
     }
 
@@ -152,40 +164,29 @@ struct FocusTimerView: View {
         return false
     }
 
-    private func upcoming(_ session: FocusTimerModel.Session, at date: Date) -> [FocusUpNextRow] {
-        guard let dayStart else { return [] }
-        return FocusUpNext.rows(timeline: timeline, blockEventID: session.blockEventID,
-                                nowMinutes: Int(date.timeIntervalSince(dayStart) / 60), dayStart: dayStart)
-    }
-
     @ViewBuilder
-    private func upNextSection(session: FocusTimerModel.Session, date: Date) -> some View {
+    private func upNextSection(rows: [FocusUpNextRow], dayStart: Date) -> some View {
         let calendar = environment.planning.calendar
-        if let dayStart {
-            let all = upcoming(session, at: date)
-            let firstDeparture = all.first(where: isDeparture)
-            let rows = all.filter { $0 != firstDeparture }
-            if !rows.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Danach").font(.headline)
-                    ForEach(rows) { row in
-                        let startDate = dayStart.addingTimeInterval(TimeInterval(row.startMinutes * 60))
-                        let layout = typeSize >= .xxLarge
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
-                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-                        layout {
-                            Text(DateText.time(startDate, calendar: calendar)).font(.subheadline.weight(.semibold))
-                                .monospacedDigit().foregroundStyle(.secondaryText)
-                                .fixedSize(horizontal: true, vertical: false)
-                            rowText(row, dayStart: dayStart, calendar: calendar)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .accessibilityElement(children: .combine)
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Danach").font(.headline)
+                ForEach(rows) { row in
+                    let startDate = dayStart.addingTimeInterval(TimeInterval(row.startMinutes * 60))
+                    let layout = typeSize >= .xxLarge
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                    layout {
+                        Text(DateText.time(startDate, calendar: calendar)).font(.subheadline.weight(.semibold))
+                            .monospacedDigit().foregroundStyle(.secondaryText)
+                            .fixedSize(horizontal: true, vertical: false)
+                        rowText(row, dayStart: dayStart, calendar: calendar)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 4)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 4)
         }
     }
 
@@ -207,18 +208,6 @@ struct FocusTimerView: View {
                     .font(.caption).foregroundStyle(.secondaryText)
             }
         }
-    }
-
-    /// Reads today's plan once; the section stays out when there is no plan.
-    private func loadToday() async {
-        let planning = environment.planning
-        guard focus.session != nil, let page = await planning.dayPage(planning.today) else {
-            timeline = []
-            dayStart = nil
-            return
-        }
-        timeline = planning.timelineWithGaps(for: page.plan)
-        dayStart = page.plan.day.startDate(in: planning.calendar)
     }
 
     // MARK: Stopping

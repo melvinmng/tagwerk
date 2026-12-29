@@ -26,6 +26,7 @@ struct FinanceRecurringPage: View {
 
     private var recurringList: some View {
         let model = environment.finance
+        let today = model.forecastDay
         return List {
             ForEach(model.recurringGroups) { group in
                 Section {
@@ -33,7 +34,7 @@ struct FinanceRecurringPage: View {
                         Text("Keine Posten in dieser Gruppe").foregroundStyle(.secondaryText)
                     }
                     ForEach(group.records, id: \.id) { record in
-                        itemRow(record, model: model).id(record.id)
+                        itemRow(record, model: model, today: today).id(record.id)
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 4) {
@@ -47,7 +48,7 @@ struct FinanceRecurringPage: View {
                                 .foregroundStyle(.secondaryText)
                                 .accessibilityIdentifier("financeRecurring.total.\(group.direction.rawValue)")
                         }
-                        if group.records.contains(where: { !$0.isPaused && $0.intervalMonths > 1 }) {
+                        if group.records.contains(where: { !$0.isPaused && $0.intervalMonths > 1 && $0.endDay(before: today) == nil }) {
                             Text("Die Summe je Monat zählt Posten mit längerem Rhythmus anteilig. Die Prognose rechnet sie im Monat der Fälligkeit.").font(.caption).foregroundStyle(.secondaryText)
                         }
                     }
@@ -65,20 +66,21 @@ struct FinanceRecurringPage: View {
         }
     }
 
-    private func itemRow(_ record: FinanceRecurringRecord, model: FinanceModel) -> some View {
+    private func itemRow(_ record: FinanceRecurringRecord, model: FinanceModel, today: FinanceDay) -> some View {
         Button {
             sheet = Sheet(recordID: record.id)
         } label: {
             VStack(alignment: .leading, spacing: 5) {
                 FinanceEntryHeading(title: record.title, amount: FinanceText.amount(record.amountCents))
-                let monthly = model.monthlyAmount(for: record)
-                if !record.isPaused && monthly.cents != Int64(record.amountCents) {
-                    Text("Ø \(FinanceText.forecastAmount(monthly)) je Monat").font(.subheadline)
+                if let monthlyLine = FinanceText.recurringMonthlyLine(model.monthlyAmount(for: record), for: record, today: today) {
+                    Text(verbatim: monthlyLine).font(.subheadline)
                 }
                 Label {
-                    Text(verbatim: FinanceText.rhythmLine(record, today: model.forecastDay, calendar: model.calendar))
-                } icon: { Image(systemName: record.isPaused ? "pause.circle" : record.direction.symbol) }
-                    .font(.footnote).foregroundStyle(.secondaryText)
+                    Text(verbatim: FinanceText.rhythmLine(record, today: today, calendar: model.calendar))
+                } icon: {
+                    Image(systemName: record.isPaused && record.endDay(before: today) == nil ? "pause.circle" : record.direction.symbol)
+                }
+                .font(.footnote).foregroundStyle(.secondaryText)
             }
         }
         .buttonStyle(.plain)

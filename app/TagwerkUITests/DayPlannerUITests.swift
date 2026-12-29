@@ -75,6 +75,48 @@ final class DayWaitingPreviewUITests: DayPlannerUITestCase {
 }
 
 final class DayPlannerUITests: DayPlannerUITestCase {
+    func testMovementWeekdayPresetsAndEmptySelection() {
+        tab("Einstellungen")
+        openSettingsRow("Tagesplaner", fromTop: false)
+        let movement = app.switches["dayPlanner.movement"].firstMatch
+        scrollTo(movement)
+        enableSwitchByDragging(movement)
+
+        func selectPreset(_ name: String, expected: Set<Int>) {
+            let button = app.buttons["dayPlanner.movement.preset.\(name)"].firstMatch
+            dragUntilClearOfBars(button, towardsTopWhileAbsent: name != "weekdays", what: name)
+            button.tap()
+            for day in [2, 3, 4, 5, 6, 7, 1] {
+                let toggle = app.switches["dayPlanner.movement.weekday.\(day)"].firstMatch
+                dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Weekday switch")
+                XCTAssertEqual(toggle.value as? String, expected.contains(day) ? "1" : "0", "Unexpected weekday \(day) after \(name)")
+            }
+        }
+
+        selectPreset("weekdays", expected: [2, 3, 4, 5, 6])
+        selectPreset("all", expected: [1, 2, 3, 4, 5, 6, 7])
+        selectPreset("weekend", expected: [1, 7])
+        for day in [1, 7] {
+            let toggle = app.switches["dayPlanner.movement.weekday.\(day)"].firstMatch
+            dragUntilClearOfBars(toggle, towardsTopWhileAbsent: true, what: "Weekend switch")
+            tapSettingsSwitch(toggle)
+            eventually("Weekday did not turn off") { toggle.value as? String == "0" }
+        }
+        let emptyNotice = element("dayPlanner.movement.noWeekdays")
+        scrollTo(emptyNotice)
+        XCTAssertTrue(emptyNotice.exists)
+        let monday = app.switches["dayPlanner.movement.weekday.2"].firstMatch
+        dragUntilClearOfBars(monday, towardsTopWhileAbsent: true, what: "Monday switch")
+        tapSettingsSwitch(monday)
+        eventually("Weekday did not turn on") { monday.value as? String == "1" }
+        XCTAssertFalse(emptyNotice.exists)
+        for day in [3, 4, 5, 6, 7, 1] {
+            let toggle = app.switches["dayPlanner.movement.weekday.\(day)"].firstMatch
+            dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Weekday switch")
+            XCTAssertEqual(toggle.value as? String, "0")
+        }
+    }
+
     func testMovementSettingsAndRejection() {
         tab("Einstellungen")
         openSettingsRow("Tagesplaner", fromTop: false)

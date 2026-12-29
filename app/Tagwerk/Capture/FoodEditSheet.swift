@@ -26,28 +26,10 @@ struct FoodEditSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
 
-    private enum ReferenceKind: String, CaseIterable, Identifiable {
-        case per100g, per100ml, perPiece
-        var id: String { rawValue }
-        var title: LocalizedStringKey {
-            switch self {
-            case .per100g: "je 100 g"
-            case .per100ml: "je 100 ml"
-            case .perPiece: "je Stück"
-            }
-        }
-    }
-
-    @State private var name: String
-    @State private var referenceKind: ReferenceKind
-    @State private var pieceGrams: Double?
-    @State private var kcal: Double?
-    @State private var protein: Double?
-    @State private var carbs: Double?
-    @State private var fat: Double?
-    @State private var nutrients: NutrientValues
-    @State private var showsFurtherNutrients: Bool
+    @State private var draft: FoodEditDraft
     @State private var confirmsDelete = false
+    @State private var showsSaveError = false
+    @State private var didSave = false
     // Reading a nutrition label (decision LM3b).
     @State private var showsCamera = false
     @State private var showsConsent = false
@@ -55,13 +37,9 @@ struct FoodEditSheet: View {
     @State private var pendingJPEG: Data?
     /// The photo the camera returned; it is read after the camera has closed.
     @State private var capturedImage: UIImage?
-    @State private var isReading = false
+    @State private var showsReplacementAlert = false
     @State private var readTask: Task<Void, Never>?
     @State private var labelError: String?
-    /// The values were read from a label photo (and are still to be compared with the package).
-    @State private var readFromLabel = false
-    /// Bumped when the fields are filled from outside, so the number fields (which read their value once) are rebuilt.
-    @State private var fieldRevision = 0
     @State private var startedWithCamera = false
 
     /// The fields start with the values of the seed. A `DecimalField` reads its value once when it appears, so they are set before
@@ -69,59 +47,42 @@ struct FoodEditSheet: View {
     init(seed: Seed, onChanged: @escaping (FoodValue) -> Void) {
         self.seed = seed
         self.onChanged = onChanged
-        let food = seed.food
-        _name = State(initialValue: food?.name ?? seed.suggestedName)
-        switch food?.reference ?? .per100g {
-        case .per100g: _referenceKind = State(initialValue: .per100g)
-        case .per100ml: _referenceKind = State(initialValue: .per100ml)
-        case .perPiece(let grams):
-            _referenceKind = State(initialValue: .perPiece)
-            _pieceGrams = State(initialValue: grams)
-        }
-        _kcal = State(initialValue: seed.energyUnknown ? nil : food?.kcal)
-        _protein = State(initialValue: food?.protein)
-        _carbs = State(initialValue: food?.carbs)
-        _fat = State(initialValue: food?.fat)
-        _nutrients = State(initialValue: food?.nutrients ?? NutrientValues())
-        _showsFurtherNutrients = State(initialValue: food?.nutrients.hasAny ?? false)
+        let fields = FoodEditDraft.Fields(food: seed.food, suggestedName: seed.suggestedName, energyUnknown: seed.energyUnknown)
+        _draft = State(initialValue: FoodEditDraft(fields: fields))
     }
 
     private var original: FoodValue? { seed.food }
 
-    private var reference: FoodReference {
-        switch referenceKind {
-        case .per100g: .per100g
-        case .per100ml: .per100ml
-        case .perPiece: .perPiece(grams: pieceGrams.flatMap { $0 > 0 ? $0 : nil })
-        }
-    }
-
     /// The values of the fields. A `DecimalField` shows one decimal place, but a field the user did not touch holds the exact value.
     private var typed: FoodValue {
-        var food = original ?? FoodValue(name: "", reference: .per100g, kcal: 0)
-        food.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        food.reference = reference
-        food.kcal = kcal.flatMap { $0.isFinite ? $0 : nil } ?? 0
-        food.protein = protein.flatMap { $0.isFinite ? $0 : nil }
-        food.carbs = carbs.flatMap { $0.isFinite ? $0 : nil }
-        food.fat = fat.flatMap { $0.isFinite ? $0 : nil }
-        food.nutrients = nutrients
+        let fields = draft.fields
+        var food = original ?? FoodValue(id: seed.id, name: "", reference: .per100g, kcal: 0)
+        food.name = fields.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        food.reference = fields.reference
+        food.kcal = fields.kcal.flatMap { $0.isFinite ? $0 : nil } ?? 0
+        food.protein = fields.protein.flatMap { $0.isFinite ? $0 : nil }
+        food.carbs = fields.carbs.flatMap { $0.isFinite ? $0 : nil }
+        food.fat = fields.fat.flatMap { $0.isFinite ? $0 : nil }
+        food.nutrients = fields.nutrients
         return food
     }
 
-    private var canSave: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (kcal?.isFinite == true) }
+    private var canSave: Bool {
+        !draft.fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draft.fields.kcal?.isFinite == true
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(form: "Name", text: $name)
+                    TextField(form: "Name", text: $draft.fields.name)
                         .accessibilityIdentifier(AccessibilityID.Food.nameField)
-                    Picker("Werte", selection: $referenceKind) {
-                        ForEach(ReferenceKind.allCases) { Text($0.title).tag($0) }
+                    Picker("Werte", selection: $draft.fields.referenceKind) {
+                        ForEach(FoodEditDraft.ReferenceKind.allCases) { Text($0.title).tag($0) }
                     }
-                    if referenceKind == .perPiece {
-                        NutritionValueRow(title: Text("Gewicht je Stück"), unit: "g", value: $pieceGrams, revision: fieldRevision)
+                    if draft.fields.referenceKind == .perPiece {
+                        NutritionValueRow(title: Text("Gewicht je Stück"), unit: "g",
+                                          value: $draft.fields.pieceGrams, revision: draft.fieldRevision)
                     }
                 } footer: {
                     Text("Die Werte unten gelten für diese Menge. Beim Erfassen gibst du Gramm, Milliliter oder Stück ein.")
@@ -131,37 +92,40 @@ struct FoodEditSheet: View {
                 labelSection
 
                 Section {
-                    if readFromLabel {
+                    if draft.readFromLabel {
                         VStack(alignment: .leading, spacing: 4) {
                             Label("Mit der Verpackung abgleichen", systemImage: "text.viewfinder").font(.headline)
-                            Text(referenceKind.title).font(.subheadline)
+                            Text(draft.fields.referenceKind.title).font(.subheadline)
                             Text("Ein Strich bedeutet unbekannt, nicht 0.").font(.footnote).foregroundStyle(.secondaryText)
                         }
                     }
-                    row("Kalorien", "kcal", $kcal)
-                    row("Eiweiß", "g", $protein)
-                    row("Kohlenhydrate", "g", $carbs)
-                    row("Fett", "g", $fat)
-                    DisclosureGroup(isExpanded: $showsFurtherNutrients) {
+                    row("Kalorien", "kcal", $draft.fields.kcal)
+                    row("Eiweiß", "g", $draft.fields.protein)
+                    row("Kohlenhydrate", "g", $draft.fields.carbs)
+                    row("Fett", "g", $draft.fields.fat)
+                    DisclosureGroup(isExpanded: $draft.showsFurtherNutrients) {
                         ForEach(Nutrient.allCases, id: \.self) { nutrient in
                             NutritionValueRow(
                                 title: Text(verbatim: nutrient.displayName), unit: "g",
-                                value: Binding(get: { nutrients[nutrient] }, set: { nutrients[nutrient] = $0.map { max(0, $0) } }),
-                                revision: fieldRevision
+                                value: Binding(
+                                    get: { draft.fields.nutrients[nutrient] },
+                                    set: { draft.fields.nutrients[nutrient] = $0.map { max(0, $0) } }
+                                ),
+                                revision: draft.fieldRevision
                             )
                         }
                     } label: {
                         HStack {
                             Text("Weitere Nährwerte")
                             Spacer()
-                            Text("\(Nutrient.allCases.filter { nutrients[$0] != nil }.count) von \(Nutrient.allCases.count)")
+                            Text("\(Nutrient.allCases.filter { draft.fields.nutrients[$0] != nil }.count) von \(Nutrient.allCases.count)")
                                 .foregroundStyle(.secondaryText).monospacedDigit()
                         }
                     }
                 } header: {
                     Text("Werte").foregroundStyle(.secondaryText)
                 } footer: {
-                    if !readFromLabel {
+                    if !draft.readFromLabel {
                         Text("Nur Kalorien sind nötig. Ein leeres Feld ist unbekannt, nicht 0, und wird nicht nach Health geschrieben.")
                             .foregroundStyle(.secondaryText)
                     }
@@ -183,10 +147,10 @@ struct FoodEditSheet: View {
             .navigationTitle(seed.isExisting ? "Lebensmittel" : "Neues Lebensmittel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { close() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) { save() }
-                        .disabled(!canSave)
+                        .disabled(!canSave || didSave)
                         .accessibilityIdentifier(AccessibilityID.Food.saveButton)
                 }
             }
@@ -197,6 +161,7 @@ struct FoodEditSheet: View {
                     startReading()
                 } onDecline: {
                     showsConsent = false
+                    stopReading()
                 }
             }
             .fullScreenCover(isPresented: $showsCamera, onDismiss: {
@@ -204,6 +169,7 @@ struct FoodEditSheet: View {
                 // update drops the sheet.
                 guard let image = capturedImage else { return }
                 capturedImage = nil
+                beginScan()
                 process(image)
             }) {
                 CameraPicker { image in
@@ -214,10 +180,8 @@ struct FoodEditSheet: View {
             }
             .onChange(of: pickerItem) { _, item in
                 guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { process(image) }
-                    pickerItem = nil
-                }
+                pickerItem = nil
+                loadPhoto(item)
             }
             .onAppear {
                 // "Etikett fotografieren" in the list opens the camera at once (once, and only where there is one).
@@ -225,14 +189,25 @@ struct FoodEditSheet: View {
                 startedWithCamera = true
                 if UIImagePickerController.isSourceTypeAvailable(.camera), environment.ai.isSignedIn { showsCamera = true }
             }
-            .onDisappear { readTask?.cancel() }
+            .onDisappear { stopReading() }
+            .alert("Lebensmittel konnte nicht gesichert werden.", isPresented: $showsSaveError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.")
+            }
+            .alert("Werte vom Etikett übernehmen?", isPresented: $showsReplacementAlert) {
+                Button("Werte ersetzen", role: .destructive) { draft.confirmReplacement() }
+                Button("Eingaben behalten", role: .cancel) { draft.cancelScan() }
+            } message: {
+                Text("Seit Scanbeginn hast du Eingaben geändert. Beim Übernehmen werden die Bezugsmenge und alle Nährwerte ersetzt. Ein eingegebener Name bleibt erhalten.")
+            }
             .confirmationDialog("Lebensmittel löschen?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {
                     if let food = original {
                         environment.foods.delete(food.id, undo: environment.undo) { onChanged(food) }
                         onChanged(food)
                     }
-                    dismiss()
+                    close()
                 }
             } message: {
                 Text("Bereits erfasste Mahlzeiten ändern sich nicht.")
@@ -242,7 +217,7 @@ struct FoodEditSheet: View {
     }
 
     private func row(_ title: LocalizedStringKey, _ unit: String, _ value: Binding<Double?>) -> some View {
-        NutritionValueRow(title: Text(title), unit: unit, value: value, revision: fieldRevision)
+        NutritionValueRow(title: Text(title), unit: unit, value: value, revision: draft.fieldRevision)
     }
 
     // MARK: Result of the fields
@@ -257,21 +232,18 @@ struct FoodEditSheet: View {
 
     // MARK: Label photo
 
-    /// "Etikett fotografieren": only with a ChatGPT sign-in; the photo is read on a tap, the result fills the fields.
+    /// The user can keep editing while the photo is being loaded and read.
     @ViewBuilder
     private var labelSection: some View {
         if environment.ai.isSignedIn {
             Section {
-                if isReading {
+                if draft.scanID != nil {
                     HStack(spacing: 10) {
                         ProgressView()
                         Text("Lese Etikett …").foregroundStyle(.secondaryText)
                         Spacer()
-                        Button("Stopp") {
-                            readTask?.cancel()
-                            isReading = false
-                        }
-                        .buttonStyle(.borderless)
+                        Button("Stopp") { stopReading() }
+                            .buttonStyle(.borderless)
                     }
                 } else {
                     if let labelError {
@@ -292,8 +264,39 @@ struct FoodEditSheet: View {
         }
     }
 
+    @discardableResult
+    private func beginScan() -> UUID {
+        stopReading()
+        labelError = nil
+        return draft.beginScan()
+    }
+
+    private func stopReading() {
+        readTask?.cancel()
+        readTask = nil
+        pendingJPEG = nil
+        showsReplacementAlert = false
+        draft.cancelScan()
+    }
+
+    private func loadPhoto(_ item: PhotosPickerItem) {
+        let id = beginScan()
+        readTask = Task {
+            guard !Task.isCancelled else { return }
+            let data = try? await item.loadTransferable(type: Data.self)
+            guard !Task.isCancelled, draft.scanID == id else { return }
+            guard let data, let image = UIImage(data: data) else {
+                stopReading()
+                labelError = LabelReader.Failure.failed.message
+                return
+            }
+            process(image)
+        }
+    }
+
     private func process(_ image: UIImage) {
         guard let jpeg = ImageDownscaler.jpeg(from: image) else {
+            stopReading()
             labelError = LabelReader.Failure.failed.message
             return
         }
@@ -306,59 +309,55 @@ struct FoodEditSheet: View {
     }
 
     private func startReading() {
-        guard let jpeg = pendingJPEG else { return }
-        labelError = nil
-        isReading = true
+        guard let jpeg = pendingJPEG, let id = draft.scanID else { return }
+        pendingJPEG = nil
         readTask = Task {
             do {
+                try Task.checkCancellation()
                 let reading = try await environment.labelReader.read(jpeg: jpeg)
-                guard !Task.isCancelled else { return }
-                apply(reading)
-                isReading = false
+                guard !Task.isCancelled, draft.scanID == id else { return }
+                readTask = nil
+                draft.receive(reading, for: id)
+                showsReplacementAlert = draft.pendingReading != nil
             } catch {
-                // "Stopp" or closing the sheet: the user already moved on.
-                guard !Task.isCancelled, !(error is CancellationError) else { return }
-                labelError = (error as? LabelReader.Failure ?? .failed).message
-                isReading = false
+                guard !Task.isCancelled, draft.scanID == id else { return }
+                stopReading()
+                if !(error is CancellationError) {
+                    labelError = (error as? LabelReader.Failure ?? .failed).message
+                }
             }
         }
     }
 
-    /// Puts the values read from the label into the fields; the values of a photo replace what stood there.
-    private func apply(_ reading: NutritionLabelReading) {
-        let food = reading.food
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { name = food.name }
-        switch food.reference {
-        case .per100g:
-            referenceKind = .per100g
-            pieceGrams = nil
-        case .per100ml:
-            referenceKind = .per100ml
-            pieceGrams = nil
-        case .perPiece(let grams):
-            referenceKind = .perPiece
-            pieceGrams = grams
-        }
-        kcal = reading.energyUnknown ? nil : food.kcal
-        protein = food.protein
-        carbs = food.carbs
-        fat = food.fat
-        nutrients = food.nutrients
-        showsFurtherNutrients = nutrients.hasAny
-        readFromLabel = true
-        fieldRevision += 1
-        pendingJPEG = nil
+    private func close() {
+        stopReading()
+        dismiss()
     }
 
     private func save() {
+        guard !didSave else { return }
         var food = Self.resolved(typed: typed, against: original)
-        if readFromLabel {
+        if draft.readFromLabel {
             // Values read from a photo and confirmed by the user are the user's own table values, not those of a third party.
             food.origin = .label
             food.sourceNote = nil
         }
-        guard environment.foods.save(food) else { return }
+        guard environment.foods.save(food) else {
+            showsSaveError = true
+            return
+        }
+        didSave = true
         onChanged(food)
-        dismiss()
+        close()
+    }
+}
+
+private extension FoodEditDraft.ReferenceKind {
+    var title: LocalizedStringKey {
+        switch self {
+        case .per100g: "je 100 g"
+        case .per100ml: "je 100 ml"
+        case .perPiece: "je Stück"
+        }
     }
 }

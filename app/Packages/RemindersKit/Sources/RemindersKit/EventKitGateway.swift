@@ -778,7 +778,7 @@ extension EventKitGateway: CalendarStore {
         return find(windowDays: 60) ?? find(windowDays: 730)
     }
 
-    nonisolated static func calendarEvent(_ event: EKEvent) -> CalendarEvent {
+    public nonisolated static func calendarEvent(_ event: EKEvent) -> CalendarEvent {
         let attendees = event.attendees ?? []
         let declined = attendees.first(where: \.isCurrentUser)?.participantStatus == .declined
         let identifier = event.eventIdentifier ?? event.calendarItemIdentifier

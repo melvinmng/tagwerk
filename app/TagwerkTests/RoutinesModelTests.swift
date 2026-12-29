@@ -335,11 +335,72 @@ struct RoutinesModelTests {
         #expect(model.sheet == nil)
     }
 
-    @Test func swipeDismiss_savesGratitudeButDoesNotComplete() {
+    @Test func gratitudeDraft_loadsBeforeSavingAndDebouncesAllThreeFields() async {
         let model = makeModel()
-        model.setGratitude(["Kaffee"], on: today)
-        #expect(model.value(today).gratitude == ["Kaffee"])
+        model.setGratitude(["Existing"], on: today)
+        let revision = routineStore.revision
+        var delays: [Duration] = []
+        let draft = MorningGratitudeDraft(model: model, day: today, sleep: { delays.append($0) })
+
+        draft.edit("Ignored", at: 0)
+        draft.flush()
+        draft.load()
+        #expect(draft.entries == ["Existing", "", ""])
+        #expect(routineStore.revision == revision)
+
+        draft.edit("First", at: 0)
+        draft.edit("Second", at: 1)
+        draft.edit("Third", at: 2)
+        #expect(model.value(today).gratitude == ["Existing"])
+        await draft.waitForSave()
+        #expect(delays.allSatisfy { $0 == .milliseconds(500) })
+        #expect(!delays.isEmpty)
+        #expect(model.value(today).gratitude == ["First", "Second", "Third"])
         #expect(model.value(today).startCompletedAt == nil)
+        #expect(routineStore.revision == revision + 1)
+    }
+
+    @Test(arguments: [false, true])
+    func gratitudeDraft_flushesLatestEditAndDoesNotSaveAgain(completing: Bool) async {
+        let model = makeModel()
+        model.openStart()
+        let draft = MorningGratitudeDraft(model: model, day: today, sleep: { _ in })
+        draft.load()
+        draft.edit("Old", at: 0)
+        draft.edit("Latest", at: 0)
+        draft.flush()
+        if completing {
+            model.finishStart(today)
+        } else {
+            model.closeSheet()
+        }
+        #expect(model.value(today).gratitude == ["Latest"])
+        #expect(model.value(today).startCompletedAt == (completing ? clock.now : nil))
+        #expect(model.sheet == nil)
+
+        model.setGratitude(["Newer"], on: today)
+        let revision = routineStore.revision
+        draft.flush()
+        await Task.yield()
+        #expect(model.value(today).gratitude == ["Newer"])
+        #expect(routineStore.revision == revision)
+    }
+
+    @Test func gratitude_unchangedNormalizedEntriesDoNotWrite() {
+        let model = makeModel()
+        let initialRevision = routineStore.revision
+        model.setGratitude(["", " "], on: today)
+        #expect(routineStore.revision == initialRevision)
+
+        model.setGratitude(["Coffee"], on: today)
+        let savedRevision = routineStore.revision
+        model.setGratitude([" Coffee ", "", "\n"], on: today)
+        #expect(routineStore.revision == savedRevision)
+        #expect(model.value(today).gratitude == ["Coffee"])
+
+        model.setGratitude(["", " "], on: today)
+        #expect(model.value(today).gratitude.isEmpty)
+        #expect(routineStore.revision == savedRevision + 1)
     }
 
     @Test func gratitude_keepsAtMostThree() {

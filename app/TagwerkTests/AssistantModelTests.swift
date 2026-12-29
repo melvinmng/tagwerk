@@ -45,6 +45,70 @@ struct AssistantModelTests {
         return (model, planning, store)
     }
 
+    @Test func credentialCheck_keepsHistoryUntilEditedMessageIsSent() async {
+        let (model, _, store) = await make()
+        let history: [InputItem] = [.user("Hallo"), .assistant("Hi")]
+        store.save(history, actionTimes: [:], for: ChatStore.assistantKey, now: testNow())
+        model.open(context: .settings)
+        var turns: [AssistantModel.TurnOutcome] = []
+        model.onTurnFinished = { turns.append($0) }
+
+        #expect(!model.rejectIfCredential(" \n "))
+        #expect(!model.blockedCredential)
+        #expect(turns.isEmpty)
+        #expect(model.rejectIfCredential("  Passwort zurücksetzen\n"))
+        #expect(model.blockedCredential)
+        #expect(turns == [.rejected])
+        #expect(responder.calls.isEmpty)
+        #expect(model.conversation?.history == history)
+        #expect(store.history(for: ChatStore.assistantKey) == history)
+
+        model.blockedCredential = false
+        let edited = "Zugang zurücksetzen"
+        #expect(!model.rejectIfCredential(edited))
+        #expect(!model.blockedCredential)
+        #expect(turns == [.rejected])
+        responder.enqueue("OK")
+        await model.send(edited)
+        #expect(responder.calls.count == 1)
+        #expect(responder.calls.first?.input.last == .user(edited))
+        #expect(model.conversation?.history == history + [.user(edited), .assistant("OK")])
+    }
+
+    @Test func directSend_blocksCredentialsWithoutPreflight() async {
+        let (model, _, store) = await make()
+        model.open(context: .settings)
+        var turns: [AssistantModel.TurnOutcome] = []
+        model.onTurnFinished = { turns.append($0) }
+
+        await model.send("Passwort zurücksetzen", spoken: true)
+
+        #expect(model.blockedCredential)
+        #expect(turns == [.rejected])
+        #expect(responder.calls.isEmpty)
+        #expect(model.conversation?.history.isEmpty == true)
+        #expect(store.history(for: ChatStore.assistantKey).isEmpty)
+        #expect(model.spokenMarks.isEmpty)
+    }
+
+    @Test func rejectedDictation_keepsFinalTextAndSpokenMark() async {
+        let (model, _, _) = await make()
+        model.open(context: .settings)
+        let input = VoiceInputModelHarness()
+        input.model.rejectSend = model.rejectIfCredential
+        input.draft = "Bitte"
+        input.model.tapMicrophone()
+        await input.waitForRecording()
+        input.recognizer.finalOnStop = "Passwort zurücksetzen"
+        input.model.send()
+        await input.waitForPhase(.idle)
+
+        #expect(model.blockedCredential)
+        #expect(input.draft == "Bitte Passwort zurücksetzen")
+        #expect(input.model.draftIsSpoken)
+        #expect(input.sent.isEmpty)
+    }
+
     // MARK: Voice
 
     @Test func sendSpoken_marksMessageAndPersists() async throws {

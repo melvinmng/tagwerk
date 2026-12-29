@@ -1,8 +1,10 @@
 import Foundation
+import ImageIO
 import SwiftData
 import Testing
 import TagwerkCore
 import UIKit
+import UniformTypeIdentifiers
 @testable import Tagwerk
 
 /// Pictures and files of the notes. All files are invented and live in a temporary folder.
@@ -90,6 +92,84 @@ struct NoteAttachmentStoreTests {
         // The original stays where it was.
         #expect(FileManager.default.fileExists(atPath: source.path))
         #expect(attachments.summary.count == 1 && attachments.summary.bytes == 2048)
+    }
+
+    @Test(arguments: [1000, 1])
+    func addFile_convertsPNGToDownscaledJPEG(sourceHeight: Int) throws {
+        let noteID = UUID()
+        let source = try makeFile(named: "Recipe.PNG", bytes: 0)
+        try makePNG(color: .red, size: CGSize(width: 5000, height: CGFloat(sourceHeight))).write(to: source)
+
+        let record = try attachments.addFile(at: source, to: noteID, convertingImages: true)
+        let data = try #require(attachments.data(for: record.id))
+        let imageSource = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(imageSource, 0, nil))
+        #expect(record.fileName == "Recipe.jpg")
+        #expect(record.typeIdentifier == UTType.jpeg.identifier)
+        let encodedType = try #require(CGImageSourceGetType(imageSource))
+        #expect(encodedType as String == UTType.jpeg.identifier)
+        #expect(image.width == Int(NoteAttachmentStore.maximumImageEdge))
+        #expect(image.height == (sourceHeight == 1 ? 1 : 410))
+        #expect(attachments.displays(of: noteID)[record.id]?.kind == .image)
+    }
+
+    @Test func addFile_reencodesJPEGWithoutExifAndGPS() throws {
+        let source = try makeFile(named: "Photo.jpeg", bytes: 0)
+        let pixels = try #require(makeImage(width: 40, height: 30).cgImage)
+        let destination = try #require(CGImageDestinationCreateWithURL(source as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+        let metadata: [CFString: Any] = [
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2026:12:29 12:00:00"],
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitude: 48.0, kCGImagePropertyGPSLatitudeRef: "N",
+                kCGImagePropertyGPSLongitude: 9.0, kCGImagePropertyGPSLongitudeRef: "E"
+            ]
+        ]
+        CGImageDestinationAddImage(destination, pixels, metadata as CFDictionary)
+        try #require(CGImageDestinationFinalize(destination))
+        let original = try #require(CGImageSourceCreateWithURL(source as CFURL, nil))
+        let originalProperties = try #require(CGImageSourceCopyPropertiesAtIndex(original, 0, nil) as? [String: Any])
+        try #require(originalProperties[kCGImagePropertyExifDictionary as String] != nil)
+        try #require(originalProperties[kCGImagePropertyGPSDictionary as String] != nil)
+
+        let record = try attachments.addFile(at: source, to: UUID(), convertingImages: true)
+        let storedURL = try #require(attachments.url(for: record.id))
+        let stored = try #require(CGImageSourceCreateWithURL(storedURL as CFURL, nil))
+        let properties = try #require(CGImageSourceCopyPropertiesAtIndex(stored, 0, nil) as? [String: Any])
+        let exif = properties[kCGImagePropertyExifDictionary as String] as? [String: Any]
+        #expect(record.fileName == "Photo.jpg")
+        #expect(exif?[kCGImagePropertyExifDateTimeOriginal as String] == nil)
+        #expect(properties[kCGImagePropertyGPSDictionary as String] == nil)
+    }
+
+    @Test func addFile_convertsHEICToJPEG() throws {
+        let bundle = Bundle(for: Clock.self)
+        let source = try #require(bundle.url(forResource: "NoteAttachmentPhoto", withExtension: "heic"))
+        let record = try attachments.addFile(at: source, to: UUID(), convertingImages: true)
+        let data = try #require(attachments.data(for: record.id))
+        let imageSource = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        #expect(record.fileName == "NoteAttachmentPhoto.jpg")
+        let encodedType = try #require(CGImageSourceGetType(imageSource))
+        #expect(encodedType as String == UTType.jpeg.identifier)
+    }
+
+    @Test(arguments: ["Document.pdf", "Readme.txt"])
+    func addFile_keepsDocumentsAsFileAttachments(name: String) throws {
+        let noteID = UUID()
+        let source = try makeFile(named: name, bytes: 32)
+        let original = name.hasSuffix(".pdf") ? makePDF(pageColors: [.red]) : Data("Plain text".utf8)
+        try original.write(to: source)
+        let record = try attachments.addFile(at: source, to: noteID, convertingImages: true)
+        #expect(record.fileName == name)
+        #expect(attachments.data(for: record.id) == original)
+        #expect(attachments.displays(of: noteID)[record.id]?.kind == .file)
+    }
+
+    @Test func addFile_rejectsUnreadableImageWithoutStoringIt() throws {
+        let source = try makeFile(named: "Broken.heic", bytes: 8)
+        #expect(throws: NoteAttachmentStore.Failure.notAnImage) {
+            try attachments.addFile(at: source, to: UUID(), convertingImages: true)
+        }
+        #expect(attachments.records().isEmpty && filesOnDisk().isEmpty)
     }
 
     @Test func addFile_over25MB_throwsTooLarge() throws {
@@ -465,6 +545,58 @@ struct NoteAttachmentStoreTests {
         #expect(attachments.data(for: copiedStrokes.id) == Data([1, 2, 3]))
         // The original keeps its own companion.
         #expect(attachments.companion(of: drawing.picture.id, role: .strokes)?.id == drawing.strokes.id)
+    }
+
+    @Test func attachmentMenu_offersActionsByRoleAndFileType() throws {
+        let note = try #require(notes.create(text: "Anhänge"))
+        let editor = NoteEditorView(noteID: note.id, store: notes)
+        let drawing = try attachments.addData(Data(), fileName: "Skizze.png", type: .png, role: .drawing, to: note.id)
+        let scan = try attachments.addData(Data(), fileName: "Scan.pdf", type: .pdf, role: .scan, to: note.id)
+        let image = try attachments.addData(Data(), fileName: "Foto.jpg", type: .jpeg, role: .plain, to: note.id)
+        let file = try attachments.addData(Data(), fileName: "Plan.pdf", type: .pdf, role: .plain, to: note.id)
+        let strokes = try attachments.addData(Data(), fileName: "Skizze.strokes", type: .data, role: .strokes, to: note.id)
+        let open = String(localized: "Öffnen")
+        let rename = String(localized: "Umbenennen")
+        let share = String(localized: "Teilen")
+        let delete = String(localized: "Löschen")
+
+        @MainActor func checkMenu(_ record: NoteAttachmentRecord, titles: [String]) throws {
+            let url = try #require(URL(string: "attachment:\(record.id.uuidString)"))
+            let menu = try #require(editor.attachmentMenu(for: url))
+            let actions = menu.children.compactMap { $0 as? UIAction }
+            let destructive = actions.filter { $0.attributes.contains(.destructive) }
+            #expect(actions.map { $0.title } == titles)
+            #expect(destructive.map { $0.title } == [delete])
+        }
+
+        try checkMenu(drawing, titles: [String(localized: "Bearbeiten"), share, delete])
+        try checkMenu(scan, titles: [open, rename, share, delete])
+        attachments.setRecognizedText("Text", for: scan.id)
+        try checkMenu(scan, titles: [open, String(localized: "Erkannten Text einfügen"), String(localized: "Erkannten Text kopieren"),
+                                     rename, share, delete])
+        try checkMenu(image, titles: [open, share, delete])
+        try checkMenu(file, titles: [open, rename, share, delete])
+        let strokesURL = try #require(URL(string: "attachment:\(strokes.id.uuidString)"))
+        #expect(editor.attachmentMenu(for: strokesURL) == nil)
+        let fileURL = try #require(URL(string: "attachment:\(file.id.uuidString)"))
+        let otherEditor = NoteEditorView(noteID: UUID(), store: notes)
+        #expect(otherEditor.attachmentMenu(for: fileURL) == nil)
+    }
+
+    @Test func rename_plainFileKeepsItsStorageURL() throws {
+        let note = try #require(notes.create(text: "Dateien"))
+        let file = try attachments.addData(Data([1]), fileName: "Entwurf.PDF", type: .pdf, role: .plain, to: note.id)
+        let url = try #require(attachments.url(for: file.id))
+        attachments.rename(file.id, to: "Plan [neu].pdf")
+        #expect(file.fileName == "Plan [neu].pdf")
+        #expect(attachments.url(for: file.id) == url)
+
+        let readme = try attachments.addData(Data([2]), fileName: "README", type: .data, role: .plain, to: note.id)
+        attachments.rename(readme.id, to: "Hinweise.txt")
+        #expect(readme.fileName == "README")
+        attachments.rename(readme.id, to: "Hinweise")
+        #expect(readme.fileName == "Hinweise")
+        #expect(attachments.data(for: readme.id) == Data([2]))
     }
 
     @Test func rename_keepsExtensionAndFile() throws {

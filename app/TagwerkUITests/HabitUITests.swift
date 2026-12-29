@@ -52,4 +52,38 @@ final class HabitUITests: UITestCase {
         XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout), "The hint did not show")
         XCTAssertTrue(stateValue(of: captureButton("Tag abschließen")).hasPrefix("automatisch erfüllt"), "The check must stay")
     }
+
+    func testInfoTapTargetAtNormalTextSize() {
+        checkInfoTapTarget()
+    }
+
+    func testInfoTapTargetAtLargeTextSize() {
+        app.terminate()
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3"])
+        checkInfoTapTarget()
+    }
+
+    private func checkInfoTapTarget() {
+        tab("Erfassen")
+        captureButton("Gewohnheit anlegen").tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
+        name.tap()
+        name.typeText("Lesen\n")
+        tapButton("Fertig")
+        waitUntilGone(app.navigationBars["Neue Gewohnheit"])
+
+        for offset in [CGVector(dx: -20, dy: -20), CGVector(dx: 20, dy: 20)] {
+            let row = captureButton("Lesen")
+            let initialState = stateValue(of: row)
+            let info = row.images["info.circle"]
+            XCTAssertTrue(info.exists, "The habit info icon is missing")
+            info.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(offset).tap()
+            XCTAssertTrue(app.navigationBars["Gewohnheit"].waitForExistence(timeout: Self.timeout),
+                          "Tapping inside the info target must open the habit")
+            tapButton("Abbrechen")
+            waitUntilGone(app.navigationBars["Gewohnheit"])
+            XCTAssertEqual(stateValue(of: captureButton("Lesen")), initialState, "Opening the habit must not toggle it")
+        }
+    }
 }

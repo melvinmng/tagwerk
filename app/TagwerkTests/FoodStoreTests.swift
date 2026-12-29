@@ -12,7 +12,7 @@ struct FoodStoreTests {
         container = try ModelContainerFactory.make(inMemory: true)
     }
 
-    private func makeStore() -> FoodStore { FoodStore(context: container.mainContext) }
+    private func makeStore() -> FoodStore { FoodStore(container: container) }
 
     @Test func save_storesAndReadsEveryValue() {
         let store = makeStore()
@@ -41,6 +41,54 @@ struct FoodStoreTests {
         #expect(!store.save(FoodValue(name: "  ", reference: .per100g, kcal: 10)))
         #expect(!store.save(FoodValue(name: "X", reference: .per100g, kcal: -5)))
         #expect(store.isEmpty)
+    }
+
+    @Test func save_failedInsertLeavesNoFoodAndRetryStoresExactlyOne() throws {
+        var shouldFail = true
+        let store = FoodStore(container: container, saveContext: { context in
+            if shouldFail { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        let food = FoodValue(name: "Haferflocken", reference: .per100g, kcal: 372)
+        let mainContext = container.mainContext
+        let pending = FoodRecord(FoodValue(name: "Skyr", reference: .per100g, kcal: 62))
+        mainContext.insert(pending)
+
+        #expect(!store.save(food))
+        #expect(store.food(food.id) == nil)
+        #expect(store.foods().isEmpty)
+        #expect(mainContext.hasChanges)
+
+        shouldFail = false
+        #expect(store.save(food))
+        #expect(store.foods() == [food])
+        #expect(mainContext.hasChanges, "The food write leaves other pending edits in the main context")
+        let reader = ModelContext(container)
+        let persisted = try reader.fetch(FetchDescriptor<FoodRecord>()).map(\.value)
+        #expect(persisted == [food])
+    }
+
+    @Test func save_failedUpdateLeavesPreviousValuesAndRetryReplacesThem() {
+        var shouldFail = false
+        let store = FoodStore(container: container, saveContext: { context in
+            if shouldFail { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        let original = FoodValue(name: "Skyr", reference: .per100g, kcal: 62)
+        #expect(store.save(original))
+        #expect(store.foods() == [original])
+        var edited = original
+        edited.name = "Skyr natur"
+        edited.kcal = 65
+
+        shouldFail = true
+        #expect(!store.save(edited))
+        #expect(store.food(original.id) == original)
+        #expect(store.foods() == [original])
+
+        shouldFail = false
+        #expect(store.save(edited))
+        #expect(store.foods() == [edited])
     }
 
     @Test func delete_removesOnlyThatFood() {
@@ -118,7 +166,7 @@ struct FoodStoreTests {
 
     @Test func foodByBarcode_prefersTheNewestFood() {
         var clock = Date(timeIntervalSince1970: 1_000_000)
-        let store = FoodStore(context: container.mainContext, now: { clock })
+        let store = FoodStore(container: container, now: { clock })
         let older = FoodValue(name: "Skyr alt", reference: .per100g, kcal: 60, barcode: "4008400404127")
         store.save(older)
         clock = clock.addingTimeInterval(3600)

@@ -73,6 +73,34 @@ struct FinanceForecastOverviewHead: View {
     }
 }
 
+struct FinanceGoalOverview {
+    enum Detail: Equatable {
+        case reached
+        case due
+        case monthly(Int64)
+    }
+
+    let title: String
+    let detail: Detail
+
+    @MainActor static func select(from goals: [FinanceGoalRecord], model: FinanceModel) -> FinanceGoalOverview? {
+        let selected = goals.first { goal in
+            guard let tracked = model.trackedGoal(goal) else { return false }
+            return !tracked.status.isReached
+        } ?? goals.first
+        guard let goal = selected, let tracked = model.trackedGoal(goal) else { return nil }
+        let detail: Detail
+        if tracked.status.isReached {
+            detail = .reached
+        } else if tracked.status.isDue {
+            detail = .due
+        } else {
+            detail = .monthly(tracked.status.requiredPerMonth.cents)
+        }
+        return FinanceGoalOverview(title: goal.title, detail: detail)
+    }
+}
+
 struct FinanceForecastOverviewLinks: View {
     @Environment(AppEnvironment.self) private var environment
     let snapshot: FinanceForecastSnapshot?
@@ -97,8 +125,15 @@ struct FinanceForecastOverviewLinks: View {
                 }
             }
             link("Sparziele", icon: "target", page: .goals, key: "goals") {
-                if let goal = model.store.goals().first, let tracked = model.trackedGoal(goal) {
-                    Text("\(goal.title): \(FinanceText.forecastAmount(tracked.status.requiredPerMonth)) je Monat nötig")
+                if let goal = FinanceGoalOverview.select(from: model.store.goals(), model: model) {
+                    switch goal.detail {
+                    case .reached:
+                        Text("\(goal.title): \(String(localized: "Erreicht"))")
+                    case .due:
+                        Text("\(goal.title): \(String(localized: "Fällig"))")
+                    case .monthly(let cents):
+                        Text("\(goal.title): \(FinanceText.forecastAmount(Money(cents: cents))) je Monat nötig")
+                    }
                 }
             }
         }

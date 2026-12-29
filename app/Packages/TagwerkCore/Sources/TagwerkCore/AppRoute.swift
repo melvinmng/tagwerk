@@ -31,6 +31,9 @@ public enum AppRoute: String, Sendable, Hashable, CaseIterable {
     /// The page "Freunde" in the tab "Aufgaben" (the UI tests open it with `-TagwerkUITestRoute friends`).
     case friends = "friends"
 
+    /// The focus timer sheet (phase-end notifications and the Live Activity link `tagwerk://focus`).
+    case focus = "focus"
+
     public static let scheme = "tagwerk"
 
     /// Parses `tagwerk://<host>/<path>`; query parameters are ignored on purpose.

@@ -25,6 +25,59 @@ final class FriendsManageUITests: FriendsUITestCase {
         try AuditAllowlist.audit(app, screen: "Freunde › Kontakte", for: [.textClipped])
     }
 
+    func testContactPickerReviewsAndClearsSelectionsAcrossSearches() {
+        openFriends()
+        tapButton(AccessibilityID.Friends.addMenu)
+        tapButton(AccessibilityID.Friends.addFromContacts)
+
+        let search = app.textFields["contacts.search"].firstMatch
+        let count = app.staticTexts["contacts.selectionCount"].firstMatch
+        let selectedOnly = app.switches["contacts.selectedOnly"].firstMatch
+        let done = app.buttons["contacts.confirm"].firstMatch
+        let mia = app.buttons["Mia Sommer"].firstMatch
+        let noah = app.buttons["Noah Berg"].firstMatch
+        let lea = app.buttons["Lea Hoffmann-Berg"].firstMatch
+
+        XCTAssertTrue(mia.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(count.label, "0 ausgewählt")
+        XCTAssertFalse(done.isEnabled)
+
+        search.tap()
+        search.typeText("somm")
+        tapButton("Mia Sommer")
+        XCTAssertEqual(count.label, "1 ausgewählt")
+        tapButton("contacts.clear")
+        search.tap()
+        search.typeText("berg")
+        tapButton("Noah Berg")
+        XCTAssertFalse(mia.exists)
+        XCTAssertEqual(count.label, "2 ausgewählt")
+        XCTAssertTrue(done.isEnabled)
+
+        tapSettingsSwitch(selectedOnly)
+        XCTAssertTrue(mia.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(noah.isSelected)
+        XCTAssertTrue(mia.isSelected)
+        XCTAssertFalse(lea.exists)
+
+        tapSettingsSwitch(selectedOnly)
+        XCTAssertTrue(lea.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(mia.exists)
+        XCTAssertEqual(search.value as? String, "berg")
+        XCTAssertEqual(count.label, "2 ausgewählt")
+
+        tapSettingsSwitch(selectedOnly)
+        tapButton("Noah Berg")
+        XCTAssertTrue(noah.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertEqual(count.label, "1 ausgewählt")
+        XCTAssertTrue(done.isEnabled)
+        tapButton("Mia Sommer")
+        XCTAssertTrue(app.staticTexts["Keine Kontakte ausgewählt"].waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(count.label, "0 ausgewählt")
+        XCTAssertFalse(done.isEnabled)
+    }
+
     func testAddPersonWithoutContact() {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)

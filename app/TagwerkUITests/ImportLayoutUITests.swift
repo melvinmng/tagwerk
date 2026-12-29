@@ -185,6 +185,32 @@ final class ImportLayoutUITests: UITestCase {
     }
 
     func testSharedTask() throws { try inspect("task", title: "Neue Aufgabe") }
+
+    func testEditedSharedTaskDistinguishesClosingFromRemovingTheSharedItem() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "share.task"])
+        let bar = app.navigationBars["Neue Aufgabe"].firstMatch
+        let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        title.tap()
+        title.typeText("123")
+        tapButton("Tastatur ausblenden")
+        waitUntilGone(app.keyboards.firstMatch)
+        let edited = title.value as? String
+        XCTAssertTrue(edited?.contains("123") == true)
+
+        tapButton("Verwerfen")
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.staticTexts["Der geteilte Inhalt wird ebenfalls aus dem Eingang entfernt."].waitForExistence(timeout: Self.timeout))
+        alert.buttons["Weiterbearbeiten"].tap()
+        waitUntilGone(alert)
+        XCTAssertEqual(title.value as? String, edited)
+
+        bar.buttons["Abbrechen"].tap()
+        XCTAssertTrue(alert.staticTexts["Der geteilte Inhalt bleibt im Eingang."].waitForExistence(timeout: Self.timeout))
+        alert.buttons["Verwerfen"].tap()
+        waitUntilGone(bar)
+    }
+
     func testSharedMail() throws { try inspect("mailTask", title: "Mail zu Aufgabe") }
     func testSharedNote() throws { try inspect("note", title: "Neue Notiz") }
     func testSharedShoppingList() throws { try inspect("shopping", title: "Einkauf") }

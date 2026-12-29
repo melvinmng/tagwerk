@@ -73,7 +73,7 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         handle(strings)
     }
 
-    /// A routine reminder carries the path of a link and goes to the router; everything else to the navigator.
+    /// Notifications carrying an `AppRoute` path (routine or focus) go to the router; everything else goes to the navigator.
     @MainActor
     func handle(_ strings: [String: String]) {
         Self.dispatch(strings, navigator: navigator, router: router)

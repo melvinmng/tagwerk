@@ -31,19 +31,38 @@ extension NoteStore {
 
     // MARK: Sessions
 
-    func sessions() -> [BibleStudySessionRecord] {
+    private func storedSessions() -> [BibleStudySessionRecord] {
         _ = revision
         return sessionsCache.fetch(in: context)
     }
 
-    /// The open session of a note, if there is one.
-    func openSession(noteID: UUID) -> BibleStudySessionRecord? {
-        sessions().filter { $0.noteID == noteID && $0.completedAt == nil }.max { $0.startedAt < $1.startedAt }
+    /// Completed history and the open sessions whose notes are available.
+    func sessions() -> [BibleStudySessionRecord] {
+        let sessions = storedSessions()
+        guard sessions.contains(where: { $0.completedAt == nil }) else { return sessions }
+        let liveNoteIDs = Set(allNotes().lazy.filter { $0.deletedAt == nil }.map(\.id))
+        return sessions.filter { $0.completedAt != nil || liveNoteIDs.contains($0.noteID) }
     }
 
-    /// The latest session that is still open, in whatever note (the capsule above the tab bar and the row in "Aufgaben").
+    func openSessions() -> [BibleStudySessionRecord] {
+        sessions().filter { $0.completedAt == nil }
+    }
+
+    /// The open session of a note, if there is one.
+    func openSession(noteID: UUID) -> BibleStudySessionRecord? {
+        openSessions().filter { $0.noteID == noteID }.max { $0.startedAt < $1.startedAt }
+    }
+
+    /// The latest available open session for the capsule and the tasks row.
     var latestOpenSession: BibleStudySessionRecord? {
-        sessions().filter { $0.completedAt == nil }.max { $0.startedAt < $1.startedAt }
+        openSessions().max { $0.startedAt < $1.startedAt }
+    }
+
+    /// Delete unfinished sessions together with their notes in the same context save.
+    func deleteOpenSessions(noteIDs: Set<UUID>) {
+        for session in storedSessions() where session.completedAt == nil && noteIDs.contains(session.noteID) {
+            context.delete(session)
+        }
     }
 
     /// The latest session, open or completed.
@@ -146,7 +165,7 @@ extension NoteStore {
 
     /// The moments the completed sessions began, for the learned reminder time (BS8).
     func completedSessionStartTimes() -> [Date] {
-        sessions().filter { $0.completedAt != nil }.map(\.startedAt)
+        storedSessions().filter { $0.completedAt != nil }.map(\.startedAt)
     }
 
     /// What the reminder says about where to go on: the book of the latest session and the verse that follows in it. `nil`
@@ -158,7 +177,7 @@ extension NoteStore {
 
     /// The days with at least one completed session inside `range` (by the day the session started).
     func completedSessionDays(in range: ClosedRange<PlanDay>) -> Set<PlanDay> {
-        Set(sessions().filter { $0.completedAt != nil }.compactMap { PlanDay(dayKey: $0.dayKey) }.filter { range.contains($0) })
+        Set(storedSessions().filter { $0.completedAt != nil }.compactMap { PlanDay(dayKey: $0.dayKey) }.filter { range.contains($0) })
     }
 
     // MARK: Import

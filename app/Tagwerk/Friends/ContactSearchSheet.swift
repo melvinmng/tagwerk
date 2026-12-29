@@ -46,6 +46,7 @@ struct ContactSearchSheet<Fallback: View>: View {
     @ViewBuilder let fallback: () -> Fallback
     @State private var rows: [ContactRow] = []
     @State private var selected = Set<String>()
+    @State private var showsSelectedOnly = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     @State private var loading = true
@@ -56,6 +57,7 @@ struct ContactSearchSheet<Fallback: View>: View {
     @State private var samples: PickedContacts?
 
     private var results: [ContactRow] {
+        if showsSelectedOnly { return rows.filter { selected.contains($0.id) } }
         let terms = query.split(whereSeparator: \.isWhitespace)
         return terms.isEmpty ? rows : rows.filter { $0.matches(terms) }
     }
@@ -66,39 +68,12 @@ struct ContactSearchSheet<Fallback: View>: View {
         } else {
             NavigationStack {
                 VStack(spacing: 0) {
-                    HStack {
-                        Image(systemName: "magnifyingglass")
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .foregroundStyle(.secondaryText)
-                            .accessibilityHidden(true)
-                        ZStack(alignment: .leading) {
-                            if query.isEmpty {
-                                WrappingTextLabel(text: typeSize.isAccessibilitySize ? String(localized: "Suchen") : String(localized: "Kontakte suchen"),
-                                                  color: UIColor(Color.secondaryText))
-                                    .accessibilityHidden(true)
-                                    .allowsHitTesting(false)
-                            }
-                            TextField("", text: $query)
-                                .font(.body)
-                                .frame(minHeight: 44)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-                                .accessibilityLabel("Kontakte suchen")
-                                .accessibilityIdentifier("contacts.search")
-                        }
-                        if !query.isEmpty {
-                            Button { query = "" } label: {
-                                Label("Löschen", systemImage: "xmark.circle.fill")
-                                    .labelStyle(.iconOnly).minimumTapTarget()
-                            }
-                            .accessibilityIdentifier("contacts.clear")
-                        }
+                    if !showsSelectedOnly {
+                        searchField
                     }
-                    .padding(.leading, 14)
-                    .padding(.trailing, query.isEmpty ? 14 : 2)
-                    .padding(.vertical, typeSize.isAccessibilitySize ? 6 : 1)
-                    .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 19))
-                    .padding(.horizontal)
+                    if !single {
+                        selectionControls
+                    }
                     List {
                         if limited {
                             Button("Weitere Kontakte freigeben") { manageAccess = true }
@@ -107,7 +82,13 @@ struct ContactSearchSheet<Fallback: View>: View {
                             ProgressView()
                         } else {
                             let matches = results
-                            if matches.isEmpty { Text("Keine Kontakte gefunden") }
+                            if matches.isEmpty {
+                                if showsSelectedOnly {
+                                    Text("Keine Kontakte ausgewählt")
+                                } else {
+                                    Text("Keine Kontakte gefunden")
+                                }
+                            }
                             ForEach(matches) { row in
                                 Button { choose(row) } label: {
                                     HStack {
@@ -152,6 +133,57 @@ struct ContactSearchSheet<Fallback: View>: View {
                 .task { await load() }
             }
         }
+    }
+
+    private var searchField: some View {
+        HStack {
+            Image(systemName: "magnifyingglass")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(.secondaryText)
+                .accessibilityHidden(true)
+            ZStack(alignment: .leading) {
+                if query.isEmpty {
+                    WrappingTextLabel(text: typeSize.isAccessibilitySize ? String(localized: "Suchen") : String(localized: "Kontakte suchen"),
+                                      color: UIColor(Color.secondaryText))
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                }
+                TextField("", text: $query)
+                    .font(.body)
+                    .frame(minHeight: 44)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .accessibilityLabel("Kontakte suchen")
+                    .accessibilityIdentifier("contacts.search")
+            }
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Label("Löschen", systemImage: "xmark.circle.fill")
+                        .labelStyle(.iconOnly).minimumTapTarget()
+                }
+                .accessibilityIdentifier("contacts.clear")
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, query.isEmpty ? 14 : 2)
+        .padding(.vertical, typeSize.isAccessibilitySize ? 6 : 1)
+        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 19))
+        .padding(.horizontal)
+    }
+
+    private var selectionControls: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(selected.count) ausgewählt")
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("contacts.selectionCount")
+            WrappingToggle("Nur ausgewählte", isOn: $showsSelectedOnly)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("contacts.selectedOnly")
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
     }
 
     private func choose(_ row: ContactRow) {

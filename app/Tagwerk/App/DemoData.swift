@@ -79,6 +79,9 @@ enum DemoData {
             if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
                 UITestLayoutSheet.seedSuggestions(environment.planning, withUnscheduled: page == .planResult)
             }
+            if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMergeRules") {
+                seedMergeRules(environment.planning.marks, calendars: ids)
+            }
             await environment.planning.reload()
             try seedIntake(environment)
             await environment.capture.reload()
@@ -103,6 +106,16 @@ enum DemoData {
         } catch {
             print("DemoData: seeding failed: \(error)")
             return false
+        }
+    }
+
+    private static func seedMergeRules(_ marks: EventMarkStore, calendars: SeededIDs) {
+        for (title, calendarID, merges) in [("Ablage", calendars.planCalendar, true),
+                                            ("Übergabe", calendars.planCalendar, true),
+                                            ("Übergabe", calendars.deadlineCalendar, false)] {
+            let suggestion = MergeSuggestion(placeholderID: "", keptID: "", placeholderTitle: title,
+                                             placeholderCalendarID: calendarID)
+            marks.decide(suggestion, merge: merges, always: true)
         }
     }
 

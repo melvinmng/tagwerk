@@ -57,6 +57,41 @@ struct FinanceForecastModelTests {
         #expect(expenses.monthlyTotal.cents == 1_836)
     }
 
+    @Test func endedRecurringItemShowsItsEndDateInsteadOfAZeroMonthlyAmount() throws {
+        let record = store.addRecurring(FinanceRecurringDraft(title: "Subscription", direction: .expense, amountCents: 12_000,
+                                                             intervalMonths: 3, anchorDayKey: "2026-09-10", endDayKey: "2026-12-14"))
+        let end = try #require(record.forecastItem?.end)
+        #expect(end.key == "2026-12-14")
+        let monthly = model.monthlyAmount(for: record)
+        #expect(monthly.cents == 0)
+        #expect(FinanceText.recurringMonthlyLine(monthly, for: record, today: model.forecastDay) == nil)
+        let expected = "Beendet am \(FinanceText.fullDate(end, calendar: model.calendar))"
+        #expect(FinanceText.rhythmLine(record, today: model.forecastDay, calendar: model.calendar) == expected)
+
+        store.setPaused(record.id, true)
+        #expect(FinanceText.rhythmLine(record, today: model.forecastDay, calendar: model.calendar) == expected)
+    }
+
+    @Test func recurringItemEndingTodayKeepsItsMonthlyAmountAndCanAlsoBePaused() {
+        let record = store.addRecurring(FinanceRecurringDraft(title: "Subscription", direction: .expense, amountCents: 12_000,
+                                                             intervalMonths: 3, anchorDayKey: "2026-09-15", endDayKey: "2026-12-15"))
+        var yesterday = model.forecastDay
+        yesterday.day = 14
+        let monthly = model.monthlyAmount(for: record)
+        #expect(monthly.cents == 4_000)
+        #expect(FinanceText.recurringMonthlyLine(monthly, for: record, today: model.forecastDay)
+                == "Ø \(FinanceText.forecastAmount(monthly)) je Monat")
+        let upcoming = FinanceText.rhythmLine(record, today: yesterday, calendar: model.calendar)
+        #expect(upcoming.contains("fällig "))
+        #expect(!upcoming.contains("Endet heute"))
+        #expect(FinanceText.rhythmLine(record, today: model.forecastDay, calendar: model.calendar) == "alle 3 Monate · Endet heute")
+
+        store.setPaused(record.id, true)
+        #expect(FinanceText.recurringMonthlyLine(model.monthlyAmount(for: record), for: record, today: model.forecastDay) == nil)
+        #expect(FinanceText.rhythmLine(record, today: yesterday, calendar: model.calendar) == "alle 3 Monate · pausiert")
+        #expect(FinanceText.rhythmLine(record, today: model.forecastDay, calendar: model.calendar) == "alle 3 Monate · pausiert · Endet heute")
+    }
+
     @Test func savingsGoalTracksTheLinkedAccountAndAnAssignedMonthlyRate() throws {
         let account = try #require(store.addAccount(name: "Reserve", kind: .savings))
         store.setBalance(accountID: account.id, day: today, cents: 30_000)

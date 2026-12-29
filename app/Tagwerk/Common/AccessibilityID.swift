@@ -7,6 +7,10 @@ enum AccessibilityID {
         static let demoReady = "app.demoReady"
     }
 
+    enum Wake {
+        static let cancelFollowUp = "wake.cancelFollowUp"
+    }
+
     enum Focus {
         /// The bar above the tab bar while a focus session runs.
         static let bar = "focus.bar"
@@ -133,10 +137,13 @@ enum AccessibilityID {
         static let title = "eventEdit.title"
         /// The field "Ort" of the event form.
         static let location = "eventEdit.location"
+        static let allDay = "eventEdit.allDay"
         static let startDate = "eventEdit.startDate"
         static let startTime = "eventEdit.startTime"
         static let endDate = "eventEdit.endDate"
         static let endTime = "eventEdit.endTime"
+        static func duration(_ minutes: Int) -> String { "eventEdit.duration.\(minutes)" }
+        static let overlap = "eventEdit.overlap"
         /// The button "Folgen prüfen" of the form "Neuer Termin" (opens the event probe).
         static let checkConsequences = "eventEdit.checkConsequences"
     }
@@ -525,11 +532,12 @@ enum AccessibilityID {
         static let netWorth = "finance.netWorth"
         static let staleHint = "finance.staleHint"
         static let staleHintButton = "finance.staleHint.button"
-        /// "Stände eintragen" in the section "Konten", "Konto hinzufügen" and the empty state.
+        /// Account actions, the empty state and the disclosure for archived accounts.
         static let balances = "finance.balances"
         static let addAccount = "finance.addAccount"
         static let emptyAddAccount = "finance.empty.addAccount"
         static let emptyState = "finance.empty"
+        static let archivedSection = "finance.archivedSection"
         /// The row of an account on the overview, named by the account.
         static func accountRow(_ name: String) -> String { "finance.account.\(name)" }
         /// The sheet of an account.
@@ -545,8 +553,10 @@ enum AccessibilityID {
         static func balancesField(_ name: String) -> String { "financeBalances.field.\(name)" }
         static let balancesSave = "financeBalances.save"
         static let balancesCancel = "financeBalances.cancel"
-        /// The page of an account: archive, delete and a row of the history (named by the day key).
+        /// Account status, actions and history rows (named by the day key).
         static let historyArchive = "financeHistory.archive"
+        static let historyUnarchive = "financeHistory.unarchive"
+        static let historyArchivedBadge = "financeHistory.archivedBadge"
         static let historyDelete = "financeHistory.delete"
         static let historyDeleteConfirm = "financeHistory.deleteConfirm"
         static let historyEdit = "financeHistory.edit"

@@ -93,10 +93,14 @@ private struct HabitRow: View {
                 if let line { stateLineView(line) }
             }
             Spacer(minLength: 0)
-            Button(action: onOpen) { Image(systemName: "info.circle") }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondaryText)
-                .accessibilityLabel("Gewohnheit öffnen")
+            Button(action: onOpen) {
+                Image(systemName: "info.circle")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondaryText)
+            .accessibilityLabel("Gewohnheit öffnen")
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(row.habit.name)

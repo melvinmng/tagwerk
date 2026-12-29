@@ -192,9 +192,22 @@ struct VoiceModePanel: View {
         }
     }
 
+    private var canSwitchLanguage: Bool {
+        switch mode.phase {
+        case .idle, .ended, .finalizing, .confirming: false
+        case .starting, .listening, .countdown, .sending, .speaking, .tone, .paused: true
+        }
+    }
+
     private var controls: some View {
         WrappingRowLayout(spacing: 8) {
             primaryControl
+            if canSwitchLanguage {
+                LanguageChip(language: mode.machine.language, style: typeSize >= .xLarge ? .short : .named) {
+                    mode.switchLanguage()
+                }
+                .accessibilityIdentifier("voiceMode.language")
+            }
             if !reviewingSpeech {
                 Button { mode.typeInstead() } label: { Label("Tippen", systemImage: "keyboard") }
                     .buttonStyle(.bordered)

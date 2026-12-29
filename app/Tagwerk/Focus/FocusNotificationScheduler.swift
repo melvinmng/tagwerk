@@ -1,4 +1,5 @@
 import Foundation
+import TagwerkCore
 import UserNotifications
 
 /// The part of the system notification center the timer needs; tests use an in-memory fake.
@@ -35,8 +36,8 @@ final class FocusNotificationScheduler: FocusNotificationScheduling {
         case .shortBreak, .longBreak: title = String(localized: "Pause vorbei")
         case .finished: return
         }
-        var userInfo: [String: String] = [:]
-        if let key = notice.taskKey { userInfo["taskKey"] = key }
+        var userInfo: [String: String] = [NotificationPayload.route: AppRoute.focus.rawValue]
+        if let key = notice.taskKey { userInfo[NotificationPayload.taskKey] = key }
         await center.remove(identifiers: [Self.identifier])
         guard generation == current else { return }
         await center.add(identifier: Self.identifier, title: title, body: notice.taskTitle ?? "", fireDate: notice.fireDate, userInfo: userInfo)

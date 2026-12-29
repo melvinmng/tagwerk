@@ -172,11 +172,12 @@ struct BibleReadingPlanPage: View {
         Section {
             ForEach(Array(plan.sections.enumerated()), id: \.offset) { index, section in
                 let isNext = record.isActive && index == plan.doneCount
-                let state = BibleReadingPlanText.sectionState(index: index, plan: plan, today: today, calendar: calendar, locale: locale)
+                let state = BibleReadingPlanText.sectionState(index: index, plan: plan, isActive: record.isActive, today: today, calendar: calendar, locale: locale)
                 Button { tappedSection = index } label: {
                     row(index: index, passage: section.passage.text(), state: state, isRead: index < plan.doneCount)
                 }
                 .tint(.primary)
+                .disabled(!record.isActive && index >= plan.doneCount)
                 .id(index)
                 .listRowBackground(isNext ? Color.accentColor.opacity(0.14) : nil)
                 .accessibilityElement(children: .ignore)

@@ -5,8 +5,13 @@ import TagwerkCore
 enum WaitingPersonSuggestions {
     struct Suggestion: Hashable {
         var name: String
-        /// `FriendRecord.id` when the name is a friend's.
+        /// `FriendRecord.id` when the suggestion identifies one friend.
         var friendID: UUID?
+        var accountLabel: String? = nil
+
+        var label: String {
+            [name, accountLabel].compactMap { $0 }.joined(separator: " · ")
+        }
     }
 
     static let limit = 8
@@ -32,37 +37,55 @@ enum WaitingPersonSuggestions {
             guard let link = links[key], let person = link.resolve(in: friends) else {
                 return Suggestion(name: fallback, friendID: nil)
             }
-            if case .friend(let friendID) = link { return Suggestion(name: person.name, friendID: friendID) }
+            if case .friend(let friendID) = link {
+                let service = task.id.source == .jira ? "Jira" : "GitHub"
+                return Suggestion(name: person.name, friendID: friendID, accountLabel: "\(service) · \(fallback)")
+            }
             return Suggestion(name: person.name, friendID: nil)
         }
     }
 
-    /// Names used before (newest first), then the friends, then the other assignees of the issue as "@login", without duplicates
-    /// (case-insensitive, the first one stays), filtered by the text typed so far. The viewer is not offered as an assignee.
+    /// Recent names, friends, and other assignees in that order, filtered by the typed text and deduplicated by label.
     static func make(recent: [String], friends: [(id: UUID, name: String)], assignees: [String], viewer: String?, query: String,
                      limit: Int = WaitingPersonSuggestions.limit, remote: [Suggestion] = []) -> [Suggestion] {
-        // A name used before that is also a friend's name keeps the link to the friend.
-        let friendIDs = Dictionary(friends.map { ($0.name.lowercased(), $0.id) }, uniquingKeysWith: { first, _ in first })
-        var candidates = recent.map { Suggestion(name: $0, friendID: friendIDs[$0.lowercased()]) }
-        candidates += friends.map { Suggestion(name: $0.name, friendID: $0.id) }
-        candidates += remote
+        let friendsByName = Dictionary(grouping: friends, by: { normalizedName($0.name) })
+            .mapValues { Set($0.map(\.id)) }
+        var candidates = (recent + friends.map(\.name)).map { name in
+            let ids = friendsByName[normalizedName(name)]
+            return Suggestion(name: name, friendID: ids?.count == 1 ? ids?.first : nil)
+        }
+        let remoteCandidates = remote.map { person in
+            let hasNameCollision = (friendsByName[normalizedName(person.name)]?.count ?? 0) > 1
+            return Suggestion(name: person.name, friendID: person.friendID,
+                              accountLabel: hasNameCollision ? person.accountLabel : nil)
+        }
+        // Account labels can also collide (for example, two Jira assignees with the same display name).
+        let remoteIDsByLabel = Dictionary(grouping: remoteCandidates, by: { normalizedName($0.label) })
+            .mapValues { Set($0.map(\.friendID)) }
+        candidates += remoteCandidates.filter { remoteIDsByLabel[normalizedName($0.label)]?.count == 1 }
         let viewerLogin = viewer?.lowercased()
         candidates += assignees.filter { $0.lowercased() != viewerLogin }.map { Suggestion(name: "@\($0)", friendID: nil) }
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         var seen = Set<String>()
         var result: [Suggestion] = []
-        for candidate in candidates {
-            let name = candidate.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        for var candidate in candidates {
+            candidate.name = candidate.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !candidate.name.isEmpty else { continue }
+            let label = candidate.label
             // The @ marks a GitHub suggestion for display. An earlier suggestion with the same spelling takes precedence.
-            let key = (name.hasPrefix("@") ? String(name.dropFirst()) : name).lowercased()
+            let key = (label.hasPrefix("@") ? String(label.dropFirst()) : label).lowercased()
             guard !key.isEmpty else { continue }
-            if !needle.isEmpty, !name.localizedCaseInsensitiveContains(needle) { continue }
-            // A name that was typed in full is not offered again.
-            if !needle.isEmpty, name.caseInsensitiveCompare(needle) == .orderedSame { continue }
+            if !needle.isEmpty, !label.localizedCaseInsensitiveContains(needle) { continue }
+            // An exact label match is already in the field.
+            if !needle.isEmpty, label.caseInsensitiveCompare(needle) == .orderedSame { continue }
             guard seen.insert(key).inserted else { continue }
-            result.append(Suggestion(name: name, friendID: candidate.friendID))
+            result.append(candidate)
             if result.count >= limit { break }
         }
         return result
+    }
+
+    private static func normalizedName(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 }

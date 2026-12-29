@@ -107,6 +107,8 @@ Das mitgelieferte Skript prüft die Restlaufzeit bei der Mac-Anmeldung und ansch
 
 Tagwerk hat eine Watch-App mit den Komplikationen „Als Nächstes“ und „Fortschritt“. Auf der Uhr lassen sich Aufgaben von heute, Gewohnheiten und Wasser abhaken (Plan: [W1 Apple Watch](docs/superpowers/plans/2026-11-19-w1-watch.md)). Die Watch-Ziele `TagwerkWatch` und `TagwerkWatchWidget` stehen in `app/project-watch.yml` und gehören **nur dann** zum Xcode-Projekt, wenn XcodeGen mit `TAGWERK_WATCH=1` läuft. Ohne den Schalter bauen und signieren die Installationsskripte das iPhone allein, wie bisher. Grund: Mit eingebetteter Watch-App signiert jeder Geräte-Build zwei weitere App-IDs mit App Group, und das kostenlose Personal Team braucht dafür **einmal** die Anmeldung in der Xcode-Oberfläche.
 
+Nach einer Aktion auf der Uhr sendet das iPhone den aktuellen Stand sofort, sofern die Verbindung zur Watch-App bereit ist. Sind die Aufgabenquellen im Hintergrund noch nicht geladen, übernimmt es Aufgaben und Termine aus dem letzten heute gesendeten Stand und aktualisiert Gewohnheiten, Zähler, Wasser und Aktionsbestätigungen. Fehlt ein Stand von heute, wartet das iPhone mit dem Versand, bis die Aufgabenquellen geladen sind.
+
 Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:
 
 1. Auf der Uhr **Einstellungen › Datenschutz & Sicherheit › Entwicklermodus** einschalten (die Uhr startet neu). In Xcode unter **Settings › Accounts** muss die Apple-ID angemeldet sein. Unter **Window › Devices and Simulators** erscheint die Uhr.
@@ -183,9 +185,17 @@ Die Standardkonfiguration für Personal Teams bleibt ohne iCloud. Das TestFlight
 2. In der Entwicklungsumgebung die beiden Typen aus [Tagwerk.ckdb](app/CloudKit/Tagwerk.ckdb) zum bestehenden Schema hinzufügen. Ein vorhandenes Schema zuerst exportieren und alle anderen Typen und Felder beibehalten. Tagwerk verwendet die Record Types `TagwerkSnapshot` und `TagwerkFile` mit jeweils einem Feld `payload` vom Typ `Asset`. Alternativ beide durch den Erstabgleich mit einer Testnotiz samt Anhang anlegen. Tagwerk liest anhand der Record-ID in der privaten Datenbank. Es braucht keine öffentlichen Inhalte oder Suchindizes.
 3. Vor TestFlight die [Schemaänderungen in die Produktionsumgebung übernehmen](https://developer.apple.com/documentation/cloudkit/deploying-an-icloud-container-s-schema). Das Schema enthält keine Nutzerdaten. Mit einem Testaccount auf einem zweiten Gerät Einstellungen, Aufgabe, gesperrte Notiz mit Anhang und Löschungen prüfen. Den Abgleich nach einer Offline-Änderung und nach Neuinstallation wiederholen.
 
+## Schlafzeit und Tagesstart
+
+Eine laufende Schlafzeitmessung behält ihre Startzeit über einen Neustart der App hinweg. Ton und Mikrofon bleiben danach ausgeschaltet. Beim Beenden der Messung erscheint die Nacht im Verlauf.
+
+Der Tagesstart speichert die drei Dankbarkeitsfelder nach einer halben Sekunde Schreibpause. Beim Verlassen oder beim Wechsel in den Hintergrund speichert er offene Änderungen sofort. Erst „Abschließen“ markiert den Tagesstart als erledigt.
+
 ## Projektfortschritt und Board
 
 Für Jira enthält die Übersicht standardmäßig Projekte mit eigenen offenen Vorgängen, bei eingeschränkter Auswahl die gewählten Projekte, Boards und Filter. Weitere sichtbare Ziele findest du über die Suche. Der Fortschritt umfasst auch fremde und erledigte Vorgänge, soweit Jira sie liefert. Pro Sicht werden bis zu 1.000 Vorgänge geladen. Eine unvollständige Ansicht ist gekennzeichnet. Die Spalten eines Jira-Boards verwenden die Statuszuordnung von Jira. Ohne lesbare Boardkonfiguration zeigt Tagwerk einzelne Status. Eine Karte lässt sich direkt verschieben, wenn genau ein zulässiger Übergang in die Zielspalte führt und keine Eingabe fehlt.
+
+Unter **Offene Aufgaben** öffnet ein Tipp auf eine geladene Aufgabe direkt den Aufgabeneditor. Nach dem Schließen aktualisiert Tagwerk den Projektfortschritt. Ist ein Eintrag nur über seine externe URL verfügbar, führt die Zeile dorthin.
 
 **Aufgaben → Projektfortschritt** zeigt je GitHub-Projekt, Repository, Erinnerungsliste und für die lokalen Aufgaben eine Seite mit Verlauf, Zeit und Änderungen; die Zeile **Board** darauf öffnet das Board. Die Spalten sind die der ersten Board-Ansicht des GitHub-Projekts samt den Feldern ihrer Karten (die Frist zeigt jede Karte, auch wenn die Ansicht sie ausblendet; Datumsfelder wie **Start date** stehen mit der Frist vorne, vor den übrigen Feldern), ohne Board-Ansicht das Feld **Status**, sonst **Offen | Erledigt**. Eine Karte verschiebst du über das Menü **Verschieben nach**, per VoiceOver-Aktion oder durch Ziehen auf die Spaltenleiste; das schreibt das Spaltenfeld nach GitHub, auch bei fremden Issues. Verschieben nach **Done** schließt das Issue und Verschieben aus **Done** heraus öffnet es wieder; das gilt nur auf dem Board und weicht vom Abhaken in der Aufgabenliste ab, das **Done** in allen zugehörigen Projects setzt. Der geladene Stand liegt auf dem Gerät und gehört nicht zur Datensicherung.
 
@@ -211,9 +221,13 @@ Wähle für vier oder sechs Wochen einen oder zwei Wochentage, an denen beide Va
 
 Beim **Vorlesungspuffer** hält „Tag planen“ nach deiner einmaligen Bestätigung an A-Tagen 30 Minuten ab der eingestellten Uhrzeit intern frei. Der übliche Terminabstand zählt mit. Tagwerk legt dafür keinen Termin an und verschiebt keine bestehenden Einträge. „Heute freigeben“ hebt die Freihaltung für diesen Tag auf. Die Zuordnung zu A bleibt bestehen. An B-Tagen gilt die normale Planung. Eine spontane Pause ist immer möglich. Die übrigen Vorlagen geben Hinweise und starten keinen Timer.
 
-Im **Tagesabschluss** kannst du eine Bewertung, den tatsächlichen Ablauf und eine Besonderheit eintragen. Du kannst einen Tag auch auslassen oder einen ausgefallenen Anlass kennzeichnen. Im Wochenrückblick siehst du die Werte über den gesamten Versuch und kannst sie korrigieren. Nur vollständige Paare zählen. „Ohne Besonderheiten“ blendet Paare mit mindestens einem markierten Tag für den Vergleich aus. Kleine Fallzahlen, Erwartungen und fehlende Antworten begrenzen die Aussagekraft. Die Beobachtung belegt keine Ursache.
+Im **Tagesabschluss** siehst du die für den Tag geplante Variante und kannst eine Bewertung, den tatsächlichen Ablauf und eine Besonderheit eintragen. Bearbeitbare vergangene Versuchstage bleiben im Tagesabschluss auch nach dem regulären Ende oder einem Abbruch erreichbar. Du kannst einen Tag auch auslassen oder einen ausgefallenen Anlass kennzeichnen. Im Wochenrückblick siehst du die Werte über den gesamten Versuch und kannst sie korrigieren. Nur vollständige Paare zählen. „Ohne Besonderheiten“ blendet Paare mit mindestens einem markierten Tag für den Vergleich aus. Kleine Fallzahlen, Erwartungen und fehlende Antworten begrenzen die Aussagekraft. Die Beobachtung belegt keine Ursache.
 
 Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
+
+## Finanzen
+
+Unter **Finanzen → Rechner** aktualisiert **Änderungen sichern** eine geöffnete gespeicherte Rechnung direkt, während **Als Kopie sichern** eine neue gespeicherte Fassung anlegt.
 
 ## Aus anderen Apps teilen
 
@@ -221,6 +235,10 @@ Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleibe
 - **Eingang:** höchstens 20 offene Einträge, Dateien bis 25 MB, Einträge nach 14 Tagen verworfen. Ein weggewischtes Blatt kommt höchstens dreimal wieder, danach steht der Eintrag unter „Geteilt (n)“ in „Aufgaben“.
 - **Datensicherung:** Der Eingang ist ein Zwischenspeicher, von der Sicherung ausgenommen und nicht durchsuchbar.
 - **Mail zu Aufgabe:** Aus einer geteilten Mail (oder Text aus der Zwischenablage über das Menü am „+“ in „Aufgaben“) wird eine Aufgabe mit dem Betreff als Titel und, wenn die Mail eine Nachrichten-ID hat, einem Link zurück zur Mail. Auf Wunsch schlägt ChatGPT Titel, Zusammenfassung und Fälligkeit vor, nur nach Zustimmung unter Einstellungen › KI und nur auf dein Tippen auf „Mit ChatGPT zusammenfassen“. Gesendet werden Betreff, Absendername und Text (höchstens 12 000 Zeichen), nie Anhänge, Adressen, Empfänger oder die Nachrichten-ID.
+
+## Sprechmodus
+
+Im Sprechmodus zeigt die Bedienleiste die aktive Erkennungssprache (Deutsch oder Englisch; bei größerer Schrift kurz als **DE** oder **EN**). Ein Tippen wechselt die Sprache direkt im laufenden Betrieb und merkt sich die Auswahl für den Chat. Läuft gerade die Spracherkennung oder der Versand-Countdown, bleibt der bis dahin erkannte Text erhalten und die Aufnahme startet nahtlos in der gewählten Sprache neu; in Pause, Sprachausgabe, Signalton oder während des Sendens gilt die neue Sprache ab dem nächsten Zuhören. Während des abschließenden Sendens und der Bestätigungsfrist für Aktionskarten ist der Sprachwechsel ausgeblendet.
 
 ## Tagwerk verbessern
 

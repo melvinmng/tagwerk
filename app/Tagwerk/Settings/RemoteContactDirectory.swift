@@ -5,13 +5,7 @@ import TagwerkCore
 struct RemoteContactDirectory: View {
     let groups: [RemoteContactAccount.Group]
     @Environment(AppEnvironment.self) private var environment
-    @State private var repositories: [String] = []
-    @State private var loading = false
     @State private var query = ""
-
-    private var github: (any GitHubDirectory)? {
-        environment.taskList.provider(for: .github) as? any GitHubDirectory
-    }
 
     var body: some View {
         List {
@@ -19,37 +13,19 @@ struct RemoteContactDirectory: View {
                 Section {
                     ForEach(source.catalog.projects.filter { matches($0.title) }) { project in
                         NavigationLink {
-                            RemoteContactCandidates(directory: .jira(source, project), groups: groups)
+                            JiraContactCandidates(source: source, project: project, groups: groups)
                         } label: { Text(verbatim: project.title) }
                     }
                 } header: {
                     Text("Jira").foregroundStyle(.secondaryText)
                 }
             }
-            if let github {
-                Section {
-                    if loading { ProgressView() }
-                    else if repositories.isEmpty { Text("Keine Einträge").foregroundStyle(.secondaryText) }
-                    ForEach(repositories.filter(matches), id: \.self) { repository in
-                        NavigationLink {
-                            RemoteContactCandidates(directory: .github(github, repository), groups: groups)
-                        } label: { Text(verbatim: repository) }
-                    }
-                } header: {
-                    Text("GitHub").foregroundStyle(.secondaryText)
-                }
+            if let github = environment.taskList.provider(for: .github) as? any GitHubDirectory {
+                GitHubContactSection(github: github, target: .repositories, query: query, groups: groups)
             }
         }
         .navigationTitle("Weitere Konten suchen")
         .searchable(text: $query)
-        .task {
-            guard let github else { return }
-            loading = true
-            let catalog = await github.catalog(maxAge: 3600)
-            guard !Task.isCancelled else { return }
-            repositories = catalog?.repositories ?? []
-            loading = false
-        }
     }
 
     private func matches(_ text: String) -> Bool {
@@ -57,13 +33,148 @@ struct RemoteContactDirectory: View {
     }
 }
 
-private struct RemoteContactCandidates: View {
-    enum Directory {
-        case github(any GitHubDirectory, String)
-        case jira(JiraTaskProvider, JiraScope)
+/// Both endpoints return complete lists. Apply the current search only when reading the result.
+@MainActor
+@Observable
+final class GitHubContactLookup {
+    enum Target: Equatable {
+        case repositories
+        case people(String)
     }
 
-    let directory: Directory
+    enum Result: Equatable {
+        case loading
+        case failed
+        case repositories([String])
+        case people([RemoteContactAccount])
+    }
+
+    struct Request: Equatable {
+        let provider: ObjectIdentifier
+        let viewer: String?
+        let target: Target
+        let attempt: Int
+
+        @MainActor
+        init(_ github: any GitHubDirectory, target: Target, attempt: Int) {
+            provider = ObjectIdentifier(github)
+            viewer = github.login
+            self.target = target
+            self.attempt = attempt
+        }
+    }
+
+    private var request: Request?
+    private var result: Result = .loading
+
+    func load(_ request: Request, from github: any GitHubDirectory) async {
+        guard !Task.isCancelled, ObjectIdentifier(github) == request.provider, github.login == request.viewer else { return }
+        self.request = request
+        result = .loading
+        let response: Result
+        switch request.target {
+        case .repositories:
+            let catalog = await github.catalog(maxAge: 3600)
+            response = catalog.map { .repositories($0.repositories) } ?? .failed
+        case .people(let repository):
+            let logins = await github.assignableUsers(in: repository, maxAge: 3600)
+            response = logins.map { .people(RemoteContactAccount.candidates($0, viewer: request.viewer)) } ?? .failed
+        }
+        guard !Task.isCancelled, self.request == request, github.login == request.viewer else { return }
+        result = response
+    }
+
+    func results(for request: Request, matching query: String) -> Result {
+        guard self.request == request else { return .loading }
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return result }
+        switch result {
+        case .repositories(let names): return .repositories(names.filter { $0.localizedStandardContains(text) })
+        case .people(let accounts): return .people(accounts.filter { $0.name.localizedStandardContains(text) })
+        case .loading, .failed: return result
+        }
+    }
+}
+
+private struct GitHubContactSection: View {
+    let github: any GitHubDirectory
+    let target: GitHubContactLookup.Target
+    let query: String
+    let groups: [RemoteContactAccount.Group]
+    @State private var lookup = GitHubContactLookup()
+    @State private var attempt = 0
+
+    var body: some View {
+        let request = GitHubContactLookup.Request(github, target: target, attempt: attempt)
+        Section {
+            switch lookup.results(for: request, matching: query) {
+            case .loading:
+                ProgressView()
+                    .task(id: request) { await lookup.load(request, from: github) }
+            case .failed:
+                if target == .repositories {
+                    Text("Repositories konnten nicht geladen werden.").foregroundStyle(.secondaryText)
+                } else {
+                    Text("Zuweisbare Personen konnten nicht geladen werden.").foregroundStyle(.secondaryText)
+                }
+                Button("Erneut versuchen") { attempt += 1 }
+            case .repositories(let repositories):
+                if repositories.isEmpty { Text("Keine Repositories gefunden.").foregroundStyle(.secondaryText) }
+                ForEach(repositories, id: \.self) { repository in
+                    NavigationLink {
+                        GitHubContactCandidates(github: github, repository: repository, groups: groups)
+                    } label: { Text(verbatim: repository) }
+                }
+            case .people(let accounts):
+                if accounts.isEmpty { Text("Keine zuweisbaren Personen gefunden.") }
+                RemoteContactRows(accounts: accounts, groups: groups)
+            }
+        } header: {
+            if target == .repositories { Text("GitHub").foregroundStyle(.secondaryText) }
+        }
+    }
+}
+
+private struct GitHubContactCandidates: View {
+    let github: any GitHubDirectory
+    let repository: String
+    let groups: [RemoteContactAccount.Group]
+    @Environment(AppEnvironment.self) private var environment
+    @State private var query = ""
+
+    var body: some View {
+        List {
+            if github === (environment.taskList.provider(for: .github) as? any GitHubDirectory) {
+                GitHubContactSection(github: github, target: .people(repository), query: query, groups: groups)
+            } else {
+                Text("GitHub ist nicht verbunden.").foregroundStyle(.secondaryText)
+            }
+        }
+        .navigationTitle("Kontakt wählen")
+        .searchable(text: $query)
+    }
+}
+
+private struct RemoteContactRows: View {
+    let accounts: [RemoteContactAccount]
+    let groups: [RemoteContactAccount.Group]
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        ForEach(accounts) { account in
+            let person = environment.settings.remoteContactLinks[account.id]?.resolve(in: environment.friendsStore)
+            NavigationLink {
+                RemoteContactLinkPage(account: account, groups: groups)
+            } label: {
+                Text(verbatim: RemoteContactAccount.label(account.label, contact: person?.name))
+            }
+        }
+    }
+}
+
+private struct JiraContactCandidates: View {
+    let source: JiraTaskProvider
+    let project: JiraScope
     let groups: [RemoteContactAccount.Group]
     @Environment(AppEnvironment.self) private var environment
     @State private var query = ""
@@ -76,14 +187,7 @@ private struct RemoteContactCandidates: View {
             if loading { ProgressView() }
             if let errorText { Text(errorText).foregroundStyle(.secondaryText) }
             if !loading, errorText == nil, accounts.isEmpty { Text("Keine zuweisbaren Personen gefunden.") }
-            ForEach(accounts) { account in
-                let person = environment.settings.remoteContactLinks[account.id]?.resolve(in: environment.friendsStore)
-                NavigationLink {
-                    RemoteContactLinkPage(account: account, groups: groups)
-                } label: {
-                    Text(verbatim: RemoteContactAccount.label(account.label, contact: person?.name))
-                }
-            }
+            RemoteContactRows(accounts: accounts, groups: groups)
         }
         .navigationTitle("Kontakt wählen")
         .searchable(text: $query)
@@ -97,19 +201,11 @@ private struct RemoteContactCandidates: View {
         defer { if !Task.isCancelled { loading = false } }
         do {
             if !text.isEmpty { try await Task.sleep(for: .milliseconds(350)) }
-            switch directory {
-            case .github(let github, let repository):
-                let logins = await github.assignableUsers(in: repository, maxAge: 3600)
-                guard !Task.isCancelled, environment.isGitHubActive else { return }
-                accounts = RemoteContactAccount.candidates(logins ?? [], viewer: github.login)
-                    .filter { text.isEmpty || $0.name.localizedStandardContains(text) }
-            case .jira(let source, let project):
-                let results = try await source.api.assignable(project: project.key ?? project.number, issue: nil, query: text)
-                guard !Task.isCancelled, source === environment.jira.provider else { return }
-                accounts = RemoteContactAccount.candidates(results, in: project, viewer: source.account)
-                if accounts.count < results.filter({ $0.id != source.account.accountID }).count {
-                    errorText = String(localized: "Gleichnamige Personen werden hier ausgeblendet. Ordne sie direkt über einen Vorgang zu.")
-                }
+            let results = try await source.api.assignable(project: project.key ?? project.number, issue: nil, query: text)
+            guard !Task.isCancelled, source === environment.jira.provider else { return }
+            accounts = RemoteContactAccount.candidates(results, in: project, viewer: source.account)
+            if accounts.count < results.filter({ $0.id != source.account.accountID }).count {
+                errorText = String(localized: "Gleichnamige Personen werden hier ausgeblendet. Ordne sie direkt über einen Vorgang zu.")
             }
         } catch {
             guard !Task.isCancelled else { return }

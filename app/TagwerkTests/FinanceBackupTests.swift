@@ -378,6 +378,7 @@ struct FinanceBackupTests {
         let rows = RestoreComparison.rows(device: device, inspection: inspection)
         let row = try #require(rows.first { $0.title == "Finanzen" })
         #expect(row.device == 5 && row.file == 5)
+        #expect(!row.hasFewerEntriesInBackup)
         #expect(rows.last?.title == "Tagebuch, Bible Study")
         for amount in Self.secretNumbers { #expect(!String(describing: rows).contains(amount)) }
 
@@ -385,6 +386,7 @@ struct FinanceBackupTests {
         let plain = try source.service.inspect(try source.service.makeBackupData())
         let plainRow = try #require(RestoreComparison.rows(device: device, inspection: plain).first { $0.title == "Finanzen" })
         #expect(plainRow.device == 5 && plainRow.file == nil)
+        #expect(!plainRow.hasFewerEntriesInBackup)
 
         // Neither side has finance data: the row stays out and the sheet shows nothing new.
         let empty = try makeSide()

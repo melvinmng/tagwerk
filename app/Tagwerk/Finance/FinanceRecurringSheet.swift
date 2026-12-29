@@ -11,9 +11,8 @@ struct FinanceRecurringSheet: View {
     @State private var amount = ""
     @State private var adjustment = ""
     @State private var anchor = Date.now
-    @State private var end = Date.now
+    @State private var endDate = FinanceRecurringEndDate()
     @State private var cancellation = Date.now
-    @State private var hasEnd = false
     @State private var hasCancellation = false
     @State private var paused = false
     @State private var cadence = 1
@@ -34,8 +33,21 @@ struct FinanceRecurringSheet: View {
 
     private var canSave: Bool {
         loaded && !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && validAmount != nil
-            && (!hasEnd || day(end) >= day(anchor))
+            && !endDate.precedesFirstDueDay(day(anchor))
             && (adjustment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || adjustmentBasisPoints != nil)
+    }
+
+    private var endDay: PlanDay {
+        endDate.selection(today: environment.finance.store.today, firstDueDay: day(anchor))
+    }
+
+    private var endDateSelection: Binding<Date> {
+        Binding {
+            endDay.startDate(in: environment.finance.calendar)
+        } set: { date in
+            let selectedDay = day(date)
+            if selectedDay != endDay { endDate.chosenDay = selectedDay }
+        }
     }
 
     var body: some View {
@@ -73,10 +85,10 @@ struct FinanceRecurringSheet: View {
                         ValueStepper("Intervall", value: $draft.intervalMonths, in: 1...24) { String(localized: "Alle \($0) Monate") }
                     }
                     DatePicker("Fällig am", selection: $anchor, displayedComponents: .date)
-                    Toggle("Enddatum", isOn: $hasEnd)
-                    if hasEnd {
-                        DatePicker("Endet am", selection: $end, displayedComponents: .date)
-                        if day(end) < day(anchor) {
+                    Toggle("Enddatum", isOn: $endDate.isEnabled)
+                    if endDate.isEnabled {
+                        DatePicker("Endet am", selection: endDateSelection, displayedComponents: .date)
+                        if endDate.precedesFirstDueDay(day(anchor)) {
                             Text("Das Enddatum muss am oder nach dem ersten Fälligkeitstag liegen.")
                                 .foregroundStyle(.redText)
                         }
@@ -119,7 +131,6 @@ struct FinanceRecurringSheet: View {
         let model = environment.finance
         let today = model.store.today.startDate(in: model.calendar)
         anchor = today
-        end = today
         cancellation = today
         guard let record = model.store.recurring().first(where: { $0.id == recordID }) else { return }
         draft = record.editDraft
@@ -127,10 +138,7 @@ struct FinanceRecurringSheet: View {
         paused = record.isPaused
         cadence = [1, 3, 6, 12].contains(record.intervalMonths) ? record.intervalMonths : 0
         if let day = NoteDayKey.day(record.anchorDayKey) { anchor = day.startDate(in: model.calendar) }
-        if let key = record.endDayKey, let day = NoteDayKey.day(key) {
-            end = day.startDate(in: model.calendar)
-            hasEnd = true
-        }
+        endDate = FinanceRecurringEndDate(savedDay: record.endDayKey.flatMap(NoteDayKey.day))
         if let key = record.cancelByDayKey, let day = NoteDayKey.day(key) {
             cancellation = day.startDate(in: model.calendar)
             hasCancellation = true
@@ -146,7 +154,7 @@ struct FinanceRecurringSheet: View {
         draft.amountCents = cents
         if cadence != 0 { draft.intervalMonths = cadence }
         draft.anchorDayKey = NoteDayKey.string(day(anchor))
-        draft.endDayKey = hasEnd ? NoteDayKey.string(day(end)) : nil
+        draft.endDayKey = endDate.isEnabled ? NoteDayKey.string(endDay) : nil
         draft.cancelByDayKey = hasCancellation ? NoteDayKey.string(day(cancellation)) : nil
         draft.adjustBasisPointsPerYear = adjustmentBasisPoints
         if let recordID {
@@ -158,5 +166,25 @@ struct FinanceRecurringSheet: View {
             onAdded(item.id)
         }
         dismiss()
+    }
+}
+
+/// Keeps the automatic suggestion separate from an end day chosen or saved for the item.
+struct FinanceRecurringEndDate {
+    var isEnabled: Bool
+    var chosenDay: PlanDay?
+
+    init(savedDay: PlanDay? = nil) {
+        isEnabled = savedDay != nil
+        chosenDay = savedDay
+    }
+
+    func selection(today: PlanDay, firstDueDay: PlanDay) -> PlanDay {
+        chosenDay ?? max(today, firstDueDay)
+    }
+
+    func precedesFirstDueDay(_ firstDueDay: PlanDay) -> Bool {
+        guard isEnabled, let chosenDay else { return false }
+        return chosenDay < firstDueDay
     }
 }

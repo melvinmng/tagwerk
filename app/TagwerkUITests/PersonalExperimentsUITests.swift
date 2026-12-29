@@ -51,6 +51,16 @@ final class PersonalExperimentsUITests: UITestCase {
         try Self.exportLayout(app, screen: "Experiment › Tag")
         evening.tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
+        let plannedMatches = app.descendants(matching: .any).matching(identifier: "experiment.planned")
+        let planned = plannedMatches.firstMatch
+        scrollTo(planned)
+        XCTAssertEqual(plannedMatches.count, 1, "Planned variant row should appear once in evening wrap-up")
+        let expectedPlanned = [
+            "Geplante Variante: A, 30 Min. freihalten",
+            "Geplante Variante: B, Wie üblich planen",
+        ]
+        XCTAssertTrue(expectedPlanned.contains(planned.label),
+                      "Unexpected planned variant in evening wrap-up: \(planned.label)")
         let rating = app.buttons["experiment.rating.4"].firstMatch
         scrollTo(rating)
         XCTAssertFalse(rating.isSelected)

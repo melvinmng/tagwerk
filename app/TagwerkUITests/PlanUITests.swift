@@ -98,6 +98,9 @@ final class PlanUITests: UITestCase {
         // Today can lie further down in the list; the rows exist only while they are on screen.
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
         scrollTo(row)
+        XCTAssertTrue(row.label.contains("15:00"))
+        XCTAssertEqual(row.label.components(separatedBy: "16:00").count, 2)
+        try Self.exportLayout(app, screen: "Planen › Wochenzeiten")
         row.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
         let address = app.descendants(matching: .any).matching(NSPredicate(
@@ -107,6 +110,29 @@ final class PlanUITests: UITestCase {
         try Self.exportLayout(app, screen: "Planen › Termin")
         tapButton("Fertig")
         waitUntilGone(app.buttons["Fertig"].firstMatch)
+    }
+
+    func testEventLocationActionsAreAvailableWithTravelTimeDisabled() {
+        tab("Einstellungen")
+        openSettingsRow("Planung und Zeiten", fromTop: false)
+        openSettingsRow("Fahrzeit", fromTop: false)
+        let travel = app.switches["Fahrzeit berücksichtigen"].firstMatch
+        XCTAssertTrue(travel.waitForExistence(timeout: Self.timeout))
+        if travel.value as? String == "1" { tapSettingsSwitch(travel) }
+        eventually("Travel time should be disabled") { travel.value as? String == "0" }
+
+        tab("Planen")
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
+        scrollTo(event)
+        event.tap()
+        XCTAssertTrue(app.navigationBars["Termin"].waitForExistence(timeout: Self.timeout))
+        for action in ["Ort kopieren", "In Apple Karten suchen"] {
+            let button = app.buttons[action].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "Missing location action: \(action)")
+            XCTAssertTrue(button.isEnabled)
+        }
     }
 
     /// The route `plan/unplanned` (widget "Ungeplant", #363) opens the week of today with the drawer "Ungeplant" at medium height:

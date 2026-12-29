@@ -55,7 +55,7 @@ final class AssistantModel {
     enum TurnOutcome: Equatable {
         /// `id` is the answer to highlight; `speech` the answer and card announcement, possibly empty.
         case answered(id: String, speech: String, cards: OpenCards)
-        /// Nothing was sent (empty text, conversation busy).
+        /// Nothing was sent (empty text, possible credentials, conversation busy).
         case rejected
         case failed(offline: Bool)
     }
@@ -221,6 +221,15 @@ final class AssistantModel {
     /// The next message revises all open cards (the chip "Zu allen … Vorschlägen" is set); reset by `send`.
     var composesRevision = false
 
+    /// Check before clearing the field, and again for callers that send directly.
+    func rejectIfCredential(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, ChatRegistry.containsCredential(trimmed) else { return false }
+        blockedCredential = true
+        onTurnFinished?(.rejected)
+        return true
+    }
+
     func send(_ text: String, spoken: Bool = false) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let conversation, !conversation.isBusy else {
@@ -229,11 +238,7 @@ final class AssistantModel {
         }
         syncNoteConsent()
         syncGoalConsent()
-        guard !ChatRegistry.containsCredential(trimmed) else {
-            blockedCredential = true
-            onTurnFinished?(.rejected)
-            return
-        }
+        guard !rejectIfCredential(trimmed) else { return }
         sharing.begin(trimmed)
         let start = conversation.history.count
         // "Alle anpassen …" (the chip over the input) and a message spoken in the voice mode while cards are open send the

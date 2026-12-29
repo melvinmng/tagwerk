@@ -94,7 +94,7 @@ struct RootView: View {
     private var tabsWithNavigation: some View {
         TabView(selection: tabSelection) {
             Tab("Planen", systemImage: "calendar", value: 0) {
-                PlanView(model: environment.planning,
+                PlanView(model: environment.planning, isActive: selectedTab == 0,
                          onOpenTask: { id in
                              // The calendar behind the voice mode only scrolls; no second sheet (plan stage 2, point 17).
                              guard !environment.voiceMode.isRunning else { return }
@@ -108,7 +108,7 @@ struct RootView: View {
             }
 
             Tab("Aufgaben", systemImage: "checklist", value: 1) {
-                TaskListView(model: environment.taskList, onShowDay: showDay,
+                TaskListView(model: environment.taskList, isActive: selectedTab == 1, onShowDay: showDay,
                              onEditRecurring: { item, day in recurringEdit = RecurringEdit(item: item, day: day) })
             }
 
@@ -228,7 +228,7 @@ struct RootView: View {
         .onOpenURL { url in
             if url.isFileURL && url.pathExtension.lowercased() == "ics" {
                 calendarImport = CalendarImport(url: url)
-            } else if !environment.focus.open(url: url) {
+            } else {
                 environment.router.open(url)
             }
         }
@@ -358,7 +358,9 @@ struct RootView: View {
         environment.routines.sheet = nil
         environment.closeSearch()
         environment.assistant.isPresented = false
-        environment.focus.isPresented = false
+        if request.route != .focus {
+            environment.focus.isPresented = false
+        }
         environment.focus.pendingStart = nil
         endingBibleSession = nil
         environment.goalPlanning.dismissed()
@@ -389,6 +391,10 @@ struct RootView: View {
         case .notesDictate: environment.openDictatedNote()
         case .bibleStudyStart: environment.openBibleStudyStart()
         case .friends: environment.openFriends()
+        case .focus:
+            presentRoutine(afterSheetClosed: hadOpenSheet && !environment.focus.isPresented) {
+                _ = environment.focus.open(url: FocusLink.url)
+            }
         case .routineNow: break  // resolved to the start or the wrap-up by `AppRouter.takeRequest`
         }
     }
