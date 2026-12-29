@@ -218,6 +218,10 @@ Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleibe
 - **Datensicherung:** Der Eingang ist ein Zwischenspeicher, von der Sicherung ausgenommen und nicht durchsuchbar.
 - **Mail zu Aufgabe:** Aus einer geteilten Mail (oder Text aus der Zwischenablage über das Menü am „+“ in „Aufgaben“) wird eine Aufgabe mit dem Betreff als Titel und, wenn die Mail eine Nachrichten-ID hat, einem Link zurück zur Mail. Auf Wunsch schlägt ChatGPT Titel, Zusammenfassung und Fälligkeit vor, nur nach Zustimmung unter Einstellungen › KI und nur auf dein Tippen auf „Mit ChatGPT zusammenfassen“. Gesendet werden Betreff, Absendername und Text (höchstens 12 000 Zeichen), nie Anhänge, Adressen, Empfänger oder die Nachrichten-ID.
 
+## Sprechmodus
+
+Im Sprechmodus zeigt die Bedienleiste die aktive Erkennungssprache (Deutsch oder Englisch; bei größerer Schrift kurz als **DE** oder **EN**). Ein Tippen wechselt die Sprache direkt im laufenden Betrieb und merkt sich die Auswahl für den Chat. Läuft gerade die Spracherkennung oder der Versand-Countdown, bleibt der bis dahin erkannte Text erhalten und die Aufnahme startet nahtlos in der gewählten Sprache neu; in Pause, Sprachausgabe, Signalton oder während des Sendens gilt die neue Sprache ab dem nächsten Zuhören. Während des abschließenden Sendens und der Bestätigungsfrist für Aktionskarten ist der Sprachwechsel ausgeblendet.
+
 ## Tagwerk verbessern
 
 Das reguläre Projekt hat kein Telemetrieziel. Unter **Einstellungen → Datenschutz → Tagwerk verbessern** stehen die beiden freiwilligen Freigaben, die Datenvorschau und der Widerruf. Die Einrichtung lässt sich jederzeit ohne Freigabe fortsetzen. Die gesonderte Testkonfiguration akzeptiert nur eine lokale HTTPS-Verbindung im Debug-Simulator.

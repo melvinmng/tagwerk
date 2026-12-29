@@ -88,6 +88,8 @@ public struct VoiceModeMachine: Equatable, Sendable {
     public let silenceLimit: TimeInterval
     public private(set) var finalText = ""
     public private(set) var volatileText = ""
+    /// Text recognized before a language switch; joined before the new recognizer's text.
+    private var prefixText = ""
 
     private var lastChange: Date?
     private var phaseSince: Date?
@@ -102,12 +104,14 @@ public struct VoiceModeMachine: Equatable, Sendable {
         self.silenceLimit = silenceLimit
     }
 
-    /// Heard text, final and volatile parts joined.
+    /// Heard text: any text preserved across a language switch, plus final and volatile parts joined.
     public var text: String {
-        [finalText, volatileText]
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        Self.joined([prefixText, finalText, volatileText])
+    }
+
+    /// Text reported by the current recognizer (final and volatile parts joined).
+    public var recognizedText: String {
+        Self.joined([finalText, volatileText])
     }
 
     /// Whole seconds left in the countdown, rounded up.
@@ -170,7 +174,7 @@ public struct VoiceModeMachine: Equatable, Sendable {
         switch phase {
         case .starting:
             guard elapsed(now) >= Self.startTimeout else { return [] }
-            return [.cancelListening] + pause(.failed, announce: .failed)
+            return [.cancelListening] + keepText() + pause(.failed, announce: .failed)
         case .listening:
             guard let lastChange else { return [] }
             if text.isEmpty {
@@ -214,7 +218,7 @@ public struct VoiceModeMachine: Equatable, Sendable {
     public mutating func recognizerFinished(text final: String, now: Date) -> [Effect] {
         switch phase {
         case .finalizing:
-            let message = final.trimmingCharacters(in: .whitespacesAndNewlines)
+            let message = Self.joined([prefixText, final])
             guard !message.isEmpty else { return listen(now: now) }
             return answer(message, now: now)
         case .listening, .countdown, .starting:
@@ -349,6 +353,28 @@ public struct VoiceModeMachine: Equatable, Sendable {
         return [.stopSpeaking] + listen(now: now)
     }
 
+    /// Switches between German and English recognition. While listening (or starting/counting down),
+    /// keeps the text heard so far and restarts the recognizer in the other language; in other active
+    /// phases updates the language for the next listening turn.
+    public mutating func switchLanguage(now: Date) -> [Effect] {
+        switch phase {
+        case .idle, .ended, .finalizing, .confirming:
+            return []
+        case .starting, .listening, .countdown:
+            language = language == .german ? .english : .german
+            prefixText = text
+            finalText = ""
+            volatileText = ""
+            lastChange = nil
+            phase = .starting
+            phaseSince = now
+            return [.cancelListening, .startListening(language)]
+        case .paused, .speaking, .tone, .sending:
+            language = language == .german ? .english : .german
+            return []
+        }
+    }
+
     /// "Tippen": leave the voice mode for the keyboard.
     public mutating func typeInstead() -> [Effect] { leave() }
 
@@ -458,9 +484,17 @@ public struct VoiceModeMachine: Equatable, Sendable {
     }
 
     private mutating func clearText() {
+        prefixText = ""
         finalText = ""
         volatileText = ""
         lastChange = nil
+    }
+
+    private static func joined(_ parts: [String]) -> String {
+        parts
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
     }
 
     private func elapsed(_ now: Date) -> TimeInterval {
