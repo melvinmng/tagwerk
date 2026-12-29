@@ -106,6 +106,35 @@ struct FocusCollectionTests {
         #expect(first.focusedSeconds == 100)
     }
 
+    @Test func search_findsPartialTitlesAcrossWeeksAndSumsOnlyMatchingSeconds() throws {
+        let weeks = FocusCollection.weeks(sessionDetails: [
+            (date(16, 9), date(16), "Café", .completed(.one), 110),
+            (date(23, 9), date(23), "Café visits", .endedEarly(.one), 110),
+            (date(23, 10), date(23, 11), "Other", .completed(.four), 3000),
+            (date(23, 11), date(23, 12), "Plan café menu", .completed(.one), 110),
+            (date(24, 9), date(24), "Café", .completed(.one), 110),
+        ], calendar: calendar)
+        let matches = try #require(FocusCollection.search(in: weeks, query: "  cAFé\n", title: \.title))
+        #expect(matches.map(\.endedAt) == [date(24), date(23, 12), date(23), date(16)])
+        #expect(matches.map(\.title) == ["Café", "Plan café menu", "Café visits", "Café"])
+        #expect(FocusCollection.totalMinutes(matches) == 7)
+    }
+
+    @Test func search_distinguishesNoMatchesFromClearingTheQuery() throws {
+        let weeks = FocusCollection.weeks(sessionDetails: [
+            (nil, date(16), "Notes", .completed(.one), 100),
+            (nil, date(23), "", .endedEarly(.one), 100),
+        ], calendar: calendar)
+        let none = try #require(FocusCollection.search(in: weeks, query: "missing", title: \.title))
+        #expect(none.isEmpty)
+        #expect(FocusCollection.totalMinutes(none) == 0)
+        for query in ["", " \n\t"] {
+            #expect(FocusCollection.search(in: weeks, query: query, title: \.title) == nil)
+        }
+        let free = FocusCollection.search(in: weeks, query: "FREE") { $0.title.isEmpty ? "Free focus" : $0.title }
+        #expect(free?.map(\.endedAt) == [date(23)])
+    }
+
     @Test func heights_followTheStage() {
         let bricks = FocusRewardStage.allCases.map { FocusBrick(piece: .completed($0), focusedMinutes: $0.minimumMinutes) }
         #expect(FocusCollection.heights(of: bricks, available: 1000) == [8, 14, 22, 32, 44])

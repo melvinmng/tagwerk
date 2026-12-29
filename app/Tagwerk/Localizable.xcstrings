@@ -10403,6 +10403,16 @@
         }
       }
     },
+    "Aufgabentitel suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search task titles"
+          }
+        }
+      }
+    },
     "Aufgeklappt": {
       "localizations": {
         "en": {
@@ -27791,6 +27801,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drag onto the grid"
+          }
+        }
+      }
+    },
+    "Insgesamt %@ Fokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total focus time: %@"
           }
         }
       }

@@ -5444,6 +5444,8 @@
   "Abfahrtszeit": "Departure time",
   "Im Tagesraster des Termins siehst du die Fahrt ab Mitternacht.": "The event’s day grid shows the trip from midnight onwards.",
   "Freier Fokus": "Free focus",
+  "Aufgabentitel suchen": "Search task titles",
+  "Insgesamt %@ Fokus": "Total focus time: %@",
   "%lld Notizen endgültig löschen?": {
     "one": "Permanently delete %lld note?",
     "other": "Permanently delete %lld notes?"
