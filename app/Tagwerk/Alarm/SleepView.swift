@@ -135,6 +135,13 @@ struct SleepView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             Section {
+                TimelineView(.everyMinute) { _ in
+                    nextAlarm(at: .now)
+                }
+            } header: {
+                Text("Nächste Weckzeit")
+            }
+            Section {
                 if let start = session.start {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(start, style: .timer).font(.largeTitle.bold()).monospacedDigit()
@@ -201,6 +208,36 @@ struct SleepView: View {
         }
         .navigationTitle("Schlaf")
         .onChange(of: session.recording) { _, _ in session.error = nil }
+    }
+
+    private func nextAlarm(at now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            switch SleepAlarmPreview.current(in: WakeStore.shared, now: now) {
+            case .warning(let warning):
+                Label {
+                    Text("Wecker prüfen").font(.headline)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                }
+                .foregroundStyle(.orangeText)
+                Text(warning.localizedDescription)
+            case .scheduled(let date, let followUpTitle):
+                if let followUpTitle {
+                    Text(followUpTitle).font(.subheadline)
+                }
+                Text(date, format: .dateTime.day().month(.wide).year().hour().minute())
+                    .font(.headline)
+                    .monospacedDigit()
+                Text(WakeFireText.remaining(date, now: now))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+            case .none:
+                Text("Kein Alarm geplant")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sleep.nextAlarm")
     }
 
     private func nightRow(_ night: Night, scale: TimeInterval) -> some View {
