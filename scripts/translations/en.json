@@ -5472,5 +5472,7 @@
   "Dieser Zeitraum liegt bereits in der Vergangenheit.": "This period has already passed.",
   "Datum und Uhrzeit": "Date and time",
   "Nur Posten in der Prognose": "Only items counted in the forecast",
-  "Keine Einmalposten in der Prognose.": "No one-off items are counted in the forecast."
+  "Keine Einmalposten in der Prognose.": "No one-off items are counted in the forecast.",
+  "Verlauf durchsuchen": "Search history",
+  "Keine Kontakteinträge gefunden": "No matching contact entries"
 }

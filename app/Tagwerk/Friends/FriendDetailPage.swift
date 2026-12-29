@@ -12,6 +12,8 @@ struct FriendDetailPage: View {
     @State private var contactTarget: FriendContactTarget?
     @State private var showsRhythm = false
     @State private var showsAllEntries = false
+    @State private var historyQuery = ""
+    @FocusState private var historySearchIsFocused: Bool
     @State private var note = ""
     @State private var loadedNote = false
     @FocusState private var noteIsFocused: Bool
@@ -223,12 +225,27 @@ struct FriendDetailPage: View {
 
     @ViewBuilder private var historySection: some View {
         let rows = environment.friends.history(of: friendID)
+        let terms = historyQuery.split(whereSeparator: \.isWhitespace)
+        let isSearching = !terms.isEmpty
+        let shortOrExpandedHistory = showsAllEntries ? rows : Array(rows.prefix(Self.shortHistoryCount))
+        let visibleRows = isSearching ? rows.filter { row in
+            let kindName = FriendText.kindName(row.kind)
+            return terms.allSatisfy {
+                row.note.localizedStandardContains(String($0)) || kindName.localizedStandardContains(String($0))
+            }
+        } : shortOrExpandedHistory
         Section {
-            if rows.isEmpty {
+            if !rows.isEmpty || !historyQuery.isEmpty {
+                historySearchField
+            }
+            if isSearching, visibleRows.isEmpty {
+                Text("Keine Kontakteinträge gefunden").foregroundStyle(.secondaryText)
+            } else if rows.isEmpty {
                 Text("Noch keine Einträge").foregroundStyle(.secondaryText)
             }
-            ForEach(showsAllEntries ? rows : Array(rows.prefix(Self.shortHistoryCount))) { row in
+            ForEach(visibleRows) { row in
                 Button {
+                    historySearchIsFocused = false
                     contactTarget = FriendContactTarget(id: friendID, entry: row)
                 } label: {
                     HStack(spacing: 12) {
@@ -253,12 +270,45 @@ struct FriendDetailPage: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.historyRow)
             }
-            if !showsAllEntries, rows.count > Self.shortHistoryCount {
+            if !isSearching, !showsAllEntries, rows.count > Self.shortHistoryCount {
                 Button(FriendText.showAllEntries(count: rows.count)) { withAnimation { showsAllEntries = true } }
                     .accessibilityIdentifier(AccessibilityID.Friends.detailShowAll)
             }
         } header: {
             Text("Verlauf").foregroundStyle(.secondaryText)
+        }
+    }
+
+    private var historySearchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(.secondaryText)
+                .accessibilityHidden(true)
+            TextField("Verlauf durchsuchen", text: $historyQuery,
+                      prompt: (typeSize.isAccessibilitySize ? Text("Suchen") : Text("Verlauf durchsuchen")).foregroundStyle(.secondaryText))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($historySearchIsFocused)
+                .submitLabel(.search)
+                .onSubmit { historySearchIsFocused = false }
+                .frame(minHeight: 44)
+                .accessibilityAddTraits(.isSearchField)
+                .accessibilityIdentifier(AccessibilityID.Friends.historySearch)
+            if !historyQuery.isEmpty {
+                Button {
+                    historyQuery = ""
+                    historySearchIsFocused = false
+                } label: {
+                    Label("Suche leeren", systemImage: "xmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.secondaryText)
+                        .minimumTapTarget()
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier(AccessibilityID.Friends.historyClearSearch)
+            }
         }
     }
 

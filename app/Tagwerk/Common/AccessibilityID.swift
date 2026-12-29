@@ -83,6 +83,8 @@ enum AccessibilityID {
         static let detailLogContact = "friendDetail.logContact"
         static let detailStatus = "friendDetail.status"
         static let historyRow = "friendDetail.historyRow"
+        static let historySearch = "friendDetail.historySearch"
+        static let historyClearSearch = "friendDetail.historyClearSearch"
         static let detailShowAll = "friendDetail.showAll"
         static let detailNote = "friendDetail.note"
         static let detailCircle = "friendDetail.circle"

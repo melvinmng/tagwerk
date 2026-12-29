@@ -29764,6 +29764,16 @@
         }
       }
     },
+    "Keine Kontakteinträge gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching contact entries"
+          }
+        }
+      }
+    },
     "Keine Kopie der bisherigen Finanzdaten": {
       "localizations": {
         "en": {
@@ -46825,6 +46835,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "History"
+          }
+        }
+      }
+    },
+    "Verlauf durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search history"
           }
         }
       }
