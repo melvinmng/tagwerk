@@ -69,7 +69,8 @@ public struct ActiveBreakdown: Sendable, Hashable {
     public var isFromHealth: Bool
 
     public static func make(budget: EnergyBudget, workouts: [WorkoutValue]) -> ActiveBreakdown {
-        let withCalories = workouts.filter { ($0.kilocalories ?? 0) > 0 }.sorted { $0.start < $1.start }
+        let withCalories = workouts.filter { WorkoutEnergy.roundedKilocalories($0.kilocalories ?? 0) != nil }
+            .sorted { $0.start < $1.start }
         let foreignKcal = withCalories.filter { !$0.isOwn }.compactMap(\.kilocalories).reduce(0, +)
         let ownKcal = withCalories.filter(\.isOwn).compactMap(\.kilocalories).reduce(0, +)
         let gap = budget.active.unsyncedOwnKcal

@@ -131,6 +131,22 @@ struct WorkoutDraftTests {
         #expect(draft.value.end == end)
     }
 
+    @Test func durationChangesPreserveLocalizedEnergyAndTheProposedEnd() {
+        let locale = Locale(identifier: "de_DE")
+        var draft = WorkoutDraft(model: model, existing: nil, locale: locale)
+        let end = draft.end
+        draft.kilocaloriesText = "239,006"
+        draft.minutes = 60
+        #expect(draft.energy.error == nil)
+        #expect(draft.value.end == end)
+        #expect(draft.value.kilocalories == 239.006)
+        let reopened = WorkoutDraft(model: model, existing: draft.value, locale: locale)
+        #expect(reopened.kilocaloriesText == "239,006")
+        #expect(reopened.value == draft.value)
+        draft.kilocaloriesText = "-1"
+        #expect(draft.energy.error != nil)
+    }
+
     @Test func existingWorkoutKeepsItsStartWhenTheDurationChanges() {
         let workout = WorkoutValue(id: UUID().uuidString, activity: .swimming,
                                    start: clock.now.addingTimeInterval(-86_400), minutes: 45,

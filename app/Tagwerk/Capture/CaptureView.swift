@@ -5,6 +5,7 @@ import TagwerkCore
 /// The "Erfassen" tab (mockup E1a): the day against the goals, quick entry, and the entries grouped by kind.
 struct CaptureView: View {
     @Bindable var model: CaptureModel
+    @Environment(\.locale) private var locale
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: CaptureSheet?
     @State private var showsReview = false
@@ -106,8 +107,8 @@ struct CaptureView: View {
                     case .drink(let drink):
                         DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
                     case .newWorkout(let activity, let minutes):
-                        WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes)
-                    case .workout(let workout): WorkoutSheet(model: model, existing: workout)
+                        WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes, locale: locale)
+                    case .workout(let workout): WorkoutSheet(model: model, existing: workout, locale: locale)
                     case .activeBreakdown: BudgetBreakdownSheet(model: model)
                     case .foreignIntake:
                         if let foreign = model.current.figures.totals.foreign { ForeignIntakeSheet(foreign: foreign) }
@@ -628,8 +629,8 @@ struct WorkoutRow: View {
                     Text(caption).font(.caption).foregroundStyle(.secondaryText)
                 }
             } value: {
-                if let kilocalories = workout.kilocalories, kilocalories > 0 {
-                    Text("\(Int(kilocalories.rounded())) kcal").monospacedDigit().foregroundStyle(.secondaryText)
+                if let kilocalories = workout.kilocalories.flatMap(WorkoutEnergy.roundedKilocalories) {
+                    Text("\(kilocalories) kcal").monospacedDigit().foregroundStyle(.secondaryText)
                 }
             }
         }

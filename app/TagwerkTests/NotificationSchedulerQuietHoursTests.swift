@@ -42,6 +42,30 @@ struct NotificationSchedulerQuietHoursTests {
         settings.quietEndMinutes = 7 * 60
     }
 
+    @Test func emptyWindowHint_tracksResolvedQuietHours() {
+        settings.quietHoursStartsAtBedtime = false
+        settings.quietStartMinutes = 420
+        settings.quietEndMinutes = 420
+        settings.quietHoursEnabled = false
+        #expect(!QuietHoursSettingsView.showsEmptyWindowHint(settings))
+
+        settings.quietHoursEnabled = true
+        #expect(QuietHoursSettingsView.showsEmptyWindowHint(settings))
+        settings.quietStartMinutes = 360
+        #expect(!QuietHoursSettingsView.showsEmptyWindowHint(settings))
+        settings.quietStartMinutes = 1380
+        #expect(!QuietHoursSettingsView.showsEmptyWindowHint(settings))
+
+        settings.quietHoursStartsAtBedtime = true
+        settings.bedtimeMinutes = 420
+        #expect(QuietHoursSettingsView.showsEmptyWindowHint(settings))
+        settings.bedtimeMinutes = 1320
+        #expect(!QuietHoursSettingsView.showsEmptyWindowHint(settings))
+        settings.quietHoursEnabled = false
+        settings.bedtimeMinutes = 420
+        #expect(!QuietHoursSettingsView.showsEmptyWindowHint(settings))
+    }
+
     @Test func quietHoursOff_firesAtTheOriginalTime() async {
         // Due 01:00 with the default 2 h lead time: 23:00 the evening before.
         local.tasks = [task("A", day: 19, hour: 1)]

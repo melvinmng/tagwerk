@@ -5380,5 +5380,19 @@
   "Wenn du die Dauer änderst, bleibt das Ende gleich, bis du den Beginn selbst änderst.": "Until you set a start time, changing the duration keeps the suggested end time fixed.",
   "Tagwerk schätzt keinen Verbrauch. Ein leeres Feld bleibt leer.": "Tagwerk doesn’t estimate calories burned. An empty field stays empty.",
   "Aus Beginn und Dauer berechnet": "Calculated from the start time and duration",
-  "Bleibt bei Daueränderungen gleich": "Stays fixed when the duration changes"
+  "Bleibt bei Daueränderungen gleich": "Stays fixed when the duration changes",
+  "Arbeitszeit kopieren?": "Copy working hours?",
+  "Arbeitszeit von %@ kopieren": "Copy working hours from %@",
+  "Die Arbeitszeit von %@ beginnt um %@ und endet um %@. Sie ersetzt die Zeiten für %@.": "Working hours on %@ start at %@ and end at %@. This will replace the hours for %@.",
+  "Der Kalorienwert ist zu groß. Gib einen kleineren Wert ein oder lass das Feld leer.": "The calorie value is too large. Enter a smaller value or leave the field blank.",
+  "Gib eine Zahl größer als 0 ein oder lass das Feld leer.": "Enter a number greater than 0 or leave the field blank.",
+  "Bisher %@ von %@": "So far %1$@ of %2$@",
+  "Davon %@ ml aus Health": "Includes %@ ml from Health",
+  "Eigene Einträge · %@": "Your entries · %@",
+  "Noch %@ ml bis zum Tagesziel": "%@ ml left to reach the daily goal",
+  "Trinkziel erreicht": "Water goal met",
+  "Trinkziel übertroffen": "Water goal exceeded",
+  "Beginn und Ende sind gleich. Wähle unterschiedliche Uhrzeiten, damit die Ruhezeit gilt.": "Quiet hours are inactive because the start and end times match. Choose different times.",
+  "Kündbar bis %@": "Can cancel by %@",
+  "Kündigungsfristen in den nächsten 30 Tagen": "Cancellation deadlines in the next 30 days"
 }

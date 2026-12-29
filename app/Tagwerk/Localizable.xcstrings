@@ -170,6 +170,7 @@
       }
     },
     "%@ + %lld ml": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9301,6 +9302,26 @@
         }
       }
     },
+    "Arbeitszeit kopieren?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy working hours?"
+          }
+        }
+      }
+    },
+    "Arbeitszeit von %@ kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy working hours from %@"
+          }
+        }
+      }
+    },
     "Arbeitszeit vorbei": {
       "localizations": {
         "en": {
@@ -11049,6 +11070,16 @@
         }
       }
     },
+    "Beginn und Ende sind gleich. Wähle unterschiedliche Uhrzeiten, damit die Ruhezeit gilt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quiet hours are inactive because the start and end times match. Choose different times."
+          }
+        }
+      }
+    },
     "Beginn und Ende sind ungültig.": {
       "localizations": {
         "en": {
@@ -12084,6 +12115,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "At most %@ in a row are free before the deadline."
+          }
+        }
+      }
+    },
+    "Bisher %@ von %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Bisher %1$@ von %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So far %1$@ of %2$@"
           }
         }
       }
@@ -13986,6 +14033,16 @@
         }
       }
     },
+    "Davon %@ ml aus Health": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Includes %@ ml from Health"
+          }
+        }
+      }
+    },
     "Davor bleiben %lld min Erholung frei.": {
       "localizations": {
         "en": {
@@ -14470,6 +14527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The calendar has changed. The probe was calculated again."
+          }
+        }
+      }
+    },
+    "Der Kalorienwert ist zu groß. Gib einen kleineren Wert ein oder lass das Feld leer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calorie value is too large. Enter a smaller value or leave the field blank."
           }
         }
       }
@@ -15261,6 +15328,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "App blocking settings couldn’t be saved on this device. App blocking has been turned off."
+          }
+        }
+      }
+    },
+    "Die Arbeitszeit von %@ beginnt um %@ und endet um %@. Sie ersetzt die Zeiten für %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working hours on %@ start at %@ and end at %@. This will replace the hours for %@."
           }
         }
       }
@@ -17940,6 +18017,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove custom address"
+          }
+        }
+      }
+    },
+    "Eigene Einträge · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your entries · %@"
           }
         }
       }
@@ -24418,6 +24505,16 @@
         }
       }
     },
+    "Gib eine Zahl größer als 0 ein oder lass das Feld leer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a number greater than 0 or leave the field blank."
+          }
+        }
+      }
+    },
     "Gib einen Namen ein.": {
       "localizations": {
         "en": {
@@ -30249,6 +30346,16 @@
         }
       }
     },
+    "Kündbar bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can cancel by %@"
+          }
+        }
+      }
+    },
     "Kündigungsaufgabe angelegt": {
       "localizations": {
         "en": {
@@ -30275,6 +30382,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offer a task for cancellation deadlines"
+          }
+        }
+      }
+    },
+    "Kündigungsfristen in den nächsten 30 Tagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation deadlines in the next 30 days"
           }
         }
       }
@@ -34725,6 +34842,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ left"
+          }
+        }
+      }
+    },
+    "Noch %@ ml bis zum Tagesziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ml left to reach the daily goal"
           }
         }
       }
@@ -44596,6 +44723,26 @@
         }
       }
     },
+    "Trinkziel erreicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water goal met"
+          }
+        }
+      }
+    },
+    "Trinkziel übertroffen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water goal exceeded"
+          }
+        }
+      }
+    },
     "Tropfen": {
       "localizations": {
         "en": {
@@ -47220,6 +47367,7 @@
       }
     },
     "Wasser · %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

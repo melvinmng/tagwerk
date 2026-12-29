@@ -28,6 +28,29 @@ class SettingsLayoutTestCase: UITestCase {
 
 final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
     func testWorkSchedule() throws { try inspect(.workSchedule) }
+
+    func testWorkHoursCopyShowsSourceAndScopeAtLargestText() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.workSchedule", "-TagwerkUITestTextSize", "accessibility5"])
+        let copy = app.buttons["Arbeitszeit von Montag kopieren"].firstMatch
+        scrollClearOfTabBar(copy).tap()
+
+        let confirmation = app.alerts["Arbeitszeit kopieren?"].firstMatch
+        guard confirmation.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("The work hours copy confirmation did not open")
+        }
+        let message = confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Arbeitszeit von Montag")).firstMatch
+        guard message.exists else { return XCTFail("The confirmation did not name the source weekday") }
+        for expected in ["9:00", "18:00", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"] {
+            XCTAssertTrue(message.label.contains(expected), "The confirmation is missing \(expected)")
+        }
+        XCTAssertFalse(message.label.contains("Samstag"))
+        XCTAssertFalse(message.label.contains("Sonntag"))
+        XCTAssertTrue(confirmation.buttons["Kopieren"].isEnabled)
+        confirmation.buttons["Abbrechen"].tap()
+        waitUntilGone(confirmation)
+        XCTAssertTrue(copy.isEnabled)
+    }
+
     func testDeadlineCalendars() throws {
         try inspect(.deadlineCalendars)
         let calendar = app.buttons["Demo Uni"].firstMatch

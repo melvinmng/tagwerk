@@ -11,14 +11,15 @@ struct WorkoutSheet: View {
     @State private var saving = false
 
     /// Siri can prefill the activity and duration. The user still confirms the workout.
-    init(model: CaptureModel, existing: WorkoutValue?, initialActivity: WorkoutActivity? = nil, initialMinutes: Int? = nil) {
+    init(model: CaptureModel, existing: WorkoutValue?, initialActivity: WorkoutActivity? = nil, initialMinutes: Int? = nil, locale: Locale = .current) {
         self.model = model
         self.existing = existing
         _draft = State(initialValue: WorkoutDraft(model: model, existing: existing,
-                                                 initialActivity: initialActivity, initialMinutes: initialMinutes))
+                                                 initialActivity: initialActivity, initialMinutes: initialMinutes, locale: locale))
     }
 
     var body: some View {
+        let energyError = draft.energy.error
         NavigationStack {
             Form {
                 Section {
@@ -50,13 +51,20 @@ struct WorkoutSheet: View {
                     } value: {
                         HStack(spacing: 6) {
                             TextField("–", text: $draft.kilocaloriesText, prompt: Text("–").foregroundStyle(.secondaryText))
-                                .keyboardType(.numberPad)
+                                .keyboardType(.decimalPad)
                                 .keyboardDoneButton()
                                 .multilineTextAlignment(.trailing)
                                 .frame(maxWidth: energyWidth, minHeight: 44)
                                 .accessibilityLabel("Kalorien (optional)")
-                            Text("kcal").foregroundStyle(.secondaryText)
+                                .accessibilityHint(Text(verbatim: energyError ?? ""))
+                            Text("kcal")
+                                .foregroundStyle(.secondaryText)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .accessibilityHidden(true)
                         }
+                    }
+                    if let energyError {
+                        WrappingTextLabel(text: energyError, style: .footnote, color: UIColor(Color.orangeText))
                     }
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
@@ -91,15 +99,18 @@ struct WorkoutSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
-                        guard !saving else { return }
+                        guard !saving, energyError == nil else { return }
                         saving = true
                         let workout = draft.value
                         let isNew = existing == nil
                         Task { await model.saveWorkout(workout, isNew: isNew) }
                         dismiss()
                     }
-                    .disabled(saving)
+                    .disabled(saving || energyError != nil)
                 }
+            }
+            .onChange(of: energyError) { _, error in
+                if let error { AccessibilityNotification.Announcement(error).post() }
             }
         }
     }
@@ -116,16 +127,19 @@ struct WorkoutDraft {
     private var timeAnchor: TimeAnchor
     var activity: WorkoutActivity
     var minutes: Int
+    private let locale: Locale
     var kilocaloriesText: String
+    var energy: WorkoutEnergyInput { WorkoutEnergyInput(kilocaloriesText, locale: locale) }
 
     @MainActor
-    init(model: CaptureModel, existing: WorkoutValue?, initialActivity: WorkoutActivity? = nil, initialMinutes: Int? = nil) {
+    init(model: CaptureModel, existing: WorkoutValue?, initialActivity: WorkoutActivity? = nil, initialMinutes: Int? = nil, locale: Locale = .current) {
+        self.locale = locale
         if let existing {
             id = existing.id
             timeAnchor = .fixedStart(existing.start)
             activity = existing.activity
             minutes = existing.minutes
-            kilocaloriesText = existing.kilocalories.map { String(Int($0.rounded())) } ?? ""
+            kilocaloriesText = WorkoutEnergyInput.editingText(existing.kilocalories, locale: locale)
         } else {
             id = UUID().uuidString
             timeAnchor = .proposedEnd(model.entryDate)
@@ -164,9 +178,7 @@ struct WorkoutDraft {
     }
 
     var value: WorkoutValue {
-        let kilocalories = Double(kilocaloriesText.trimmingCharacters(in: .whitespaces))
-            .flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-        return WorkoutValue(id: id, activity: activity, start: start, minutes: minutes,
-                            kilocalories: kilocalories, sourceName: nil, isOwn: true)
+        WorkoutValue(id: id, activity: activity, start: start, minutes: minutes,
+                     kilocalories: energy.kilocalories, sourceName: nil, isOwn: true)
     }
 }
