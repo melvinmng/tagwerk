@@ -129,17 +129,24 @@ struct WakeRun: Identifiable, Codable, Equatable {
     }
 
     func cancelFollowUp(_ id: UUID) async -> Bool {
-        guard !busy else { return false }
+        guard !busy else { error = String(localized: "Bitte erneut versuchen."); return false }
         busy = true
         defer { busy = false }
         do {
             guard !unreadable else { throw CocoaError(.fileReadCorruptFile) }
             guard let index = state.tickets.firstIndex(where: { $0.id == id && $0.followUp }) else { return true }
-            try cancelRegistration(id)
+            // Commit the request before touching AlarmKit. Keep the ticket available
+            // for a manual retry if the system rejects the request or cannot be read.
             var snapshot = state
+            if snapshot.tickets[index].cancellationRequested != true {
+                snapshot.tickets[index].cancellationRequested = true
+                try persist(snapshot)
+            }
+            try cancelRegistration(id)
             snapshot.tickets.remove(at: index)
-            try persist(snapshot)
             error = nil
+            // The cancellation is durable. A failed cleanup can no longer rearm it.
+            persistOrKeepInMemory(snapshot)
             return true
         } catch {
             self.error = error.localizedDescription
@@ -251,7 +258,9 @@ struct WakeRun: Identifiable, Codable, Equatable {
         } catch {
             for ticket in added { try? system.cancel(ticket.id) }
             if let previous = plans.first(where: { $0.id == plan.id }) {
-                for ticket in removed { try? await confirm(ticket, plan: previous) }
+                for ticket in removed where ticket.cancellationRequested != true {
+                    try? await confirm(ticket, plan: previous)
+                }
             }
             throw error
         }
@@ -312,11 +321,19 @@ struct WakeRun: Identifiable, Codable, Equatable {
             })
         }
         lastVerified = nil
-        guard !due.isEmpty else { warning = nil; return }
+        let needsCleanup = state.tickets.contains { $0.followUp && $0.cancellationRequested == true }
+        guard !due.isEmpty || needsCleanup else { warning = nil; return }
         guard system.authorized else { warning = .permission; return }
         let live: [UUID: WakeRegistration]
         do { live = try system.registrations() }
         catch { warning = .unconfirmed; return }
+        if needsCleanup {
+            // A crash or failed cleanup can leave an acknowledged cancellation on disk.
+            // A still-live ticket remains visible until the user retries or it fires.
+            var cleaned = state
+            cleaned.tickets.removeAll { $0.followUp && $0.cancellationRequested == true && live[$0.id] == nil }
+            if cleaned != state { persistOrKeepInMemory(cleaned) }
+        }
         var failed = false
         for original in due {
             var plan = original
@@ -349,7 +366,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
                 }
             }
             // Snooze and verification are single occurrences, independent of the weekly rule.
-            for ticket in owned where ticket.followUp && (ticket.date ?? .distantPast) > now {
+            for ticket in owned where ticket.followUp && ticket.cancellationRequested != true && (ticket.date ?? .distantPast) > now {
                 do { try await ensureRegistered(ticket, for: plan, live: live) }
                 catch { failed = true }
             }
@@ -424,12 +441,12 @@ struct WakeRun: Identifiable, Codable, Equatable {
             SleepView.endSession()
         }
         snapshot.pending = pending
-        updatePending(snapshot)
+        persistOrKeepInMemory(snapshot)
         if let active { await protect(active.id, until: deadline) }
         await restoreSeries()
     }
 
-    private func updatePending(_ snapshot: State) {
+    private func persistOrKeepInMemory(_ snapshot: State) {
         do { try persist(snapshot) }
         catch {
             // Even a full disk must not prevent presenting or ending an alarm in memory.
@@ -502,7 +519,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
         } else {
             var snapshot = state
             snapshot.pending?[0].recoveryID = ticket.id
-            updatePending(snapshot)
+            persistOrKeepInMemory(snapshot)
         }
         installingRecoveryID = ticket.id
         defer { if installingRecoveryID == ticket.id { installingRecoveryID = nil } }
@@ -559,7 +576,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
             try cancelRegistration(id)
             var snapshot = state
             snapshot.pending?[0].recoveryID = nil
-            updatePending(snapshot)
+            persistOrKeepInMemory(snapshot)
         } catch {
             recoveryFailed = true
             self.error = error.localizedDescription
@@ -594,7 +611,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
             if let added { copy.tickets.append(added) }
             copy.pending?.removeFirst()
             if copy.pending?.isEmpty == true { copy.pending = nil }
-            if emergency { updatePending(copy) } else { try persist(copy) }
+            if emergency { persistOrKeepInMemory(copy) } else { try persist(copy) }
             ringer.stop()
             audibleRun = nil
             recoveryFailed = false
