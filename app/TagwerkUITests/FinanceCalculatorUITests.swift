@@ -57,6 +57,40 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         amount("loanBalance", beginsWith: "227.907,12")
     }
 
+    func testSavedCalculationSearchAndClear() {
+        openFinance()
+        let entry = app.buttons["finance.calculators"]
+        scrollTo(entry, maxSwipes: 16)
+        entry.tap()
+        let search = app.textFields["financeCalculator.search"]
+        scrollTo(search, maxSwipes: 16)
+        search.tap()
+        search.typeText("wohnung")
+        let saved = app.buttons.containing(.staticText, identifier: "Wohnung").firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch.exists)
+        saved.tap()
+        amount("loanRate", beginsWith: "1.400,00")
+        app.navigationBars.buttons.firstMatch.tap()
+        let clear = app.buttons["financeCalculator.clearSearch"]
+        scrollTo(clear, maxSwipes: 16)
+        clear.tap()
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("Darlehen")
+        XCTAssertTrue(saved.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch.exists)
+        clear.tap()
+        search.tap()
+        search.typeText("keintreffer")
+        XCTAssertTrue(app.staticTexts["Keine passenden Rechnungen"].waitForExistence(timeout: Self.timeout))
+        let newCalculator = app.buttons["financeCalculator.open.savingsPlan"]
+        scrollTo(newCalculator, maxSwipes: 16)
+        XCTAssertTrue(newCalculator.exists)
+        newCalculator.tap()
+        XCTAssertTrue(app.textFields["financeCalculator.field.monthlyRate"].waitForExistence(timeout: Self.timeout))
+    }
+
     func testPurchasingPowerReferenceCase() {
         openCalculator("purchasingPower")
         typeValue("1000", field: "amount")
