@@ -356,6 +356,29 @@ struct ShoppingModelTests {
         #expect(store.records["bananas"]?.title == "Bio-Bananen" && store.records["bananas"]?.notes == "6\nreif")
     }
 
+    @Test func editor_detectsChangesToEachEditableFieldAndClearsAfterReverting() async throws {
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "bananas" })
+        let editor = ShoppingItemEditor(model: model, item: item)
+        let initialCategoryID = editor.categoryID
+        #expect(!editor.hasChanges)
+
+        editor.name = "Bio-Bananen"
+        #expect(editor.hasChanges)
+        editor.name = item.name
+        #expect(!editor.hasChanges)
+
+        editor.quantity = "2"
+        #expect(editor.hasChanges)
+        editor.quantity = ""
+        #expect(!editor.hasChanges)
+
+        editor.categoryID = try category(.household)
+        #expect(editor.hasChanges)
+        editor.categoryID = initialCategoryID
+        #expect(!editor.hasChanges)
+    }
+
     @Test func editor_keepsDraftAfterFailedSaveAndRetriesOnce() async throws {
         await model.reload()
         let item = try #require(model.openItems.first { $0.id == "milk" })
@@ -369,7 +392,7 @@ struct ShoppingModelTests {
 
         #expect(await !editor.save())
         #expect(editor.errorMessage == String(localized: "Speichern fehlgeschlagen. Bitte erneut versuchen."))
-        #expect(editor.canSave)
+        #expect(editor.canSave && editor.hasChanges)
         #expect(editor.name == "Hafermilch" && editor.quantity == "2 Packungen" && editor.categoryID == produce)
         #expect(store.records[item.id]?.title == item.name && store.records[item.id]?.notes == item.quantity)
         #expect(store.saveCount == 0)
@@ -437,10 +460,11 @@ struct ShoppingModelTests {
         let item = try #require(model.openItems.first { $0.id == "milk" })
         let editor = ShoppingItemEditor(model: model, item: item)
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        editor.name = "Hafermilch"
         store.failingDeleteIDs.insert(item.id)
 
         #expect(await !editor.delete(undo: undo))
-        #expect(editor.canEdit)
+        #expect(editor.canEdit && editor.hasChanges && editor.name == "Hafermilch")
         #expect(editor.errorMessage == String(localized: "Löschen fehlgeschlagen. Bitte erneut versuchen."))
         #expect(undo.notice == nil && store.records[item.id] != nil)
 
