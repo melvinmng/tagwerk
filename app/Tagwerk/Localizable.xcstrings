@@ -21329,6 +21329,16 @@
         }
       }
     },
+    "Freier Fokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus session"
+          }
+        }
+      }
+    },
     "Freier Fokus-Timer, im Hintergrund": {
       "localizations": {
         "en": {
