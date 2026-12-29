@@ -5271,5 +5271,9 @@
   "Gespeicherte Rechnungen suchen": "Search saved calculations",
   "Keine passenden Rechnungen": "No matching calculations",
   "Noch einmal": "Log again",
-  "Noch einmal %lld ml von %@ erfassen": "Log %lld ml from %@ again"
+  "Noch einmal %lld ml von %@ erfassen": "Log %lld ml from %@ again",
+  "Ohne ausgewählte Wochentage gibt es keine Bewegungsvorschläge.": "No exercise is suggested when no weekdays are selected.",
+  "Wochentage": "Weekdays",
+  "Mo–Fr": "Mon–Fri",
+  "Alle Tage": "Every day"
 }

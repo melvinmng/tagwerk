@@ -7405,6 +7405,16 @@
         }
       }
     },
+    "Alle Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every day"
+          }
+        }
+      }
+    },
     "Alle Tagespaare": {
       "localizations": {
         "en": {
@@ -32935,6 +32945,16 @@
         }
       }
     },
+    "Mo–Fr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mon–Fri"
+          }
+        }
+      }
+    },
     "Multiplikation": {
       "localizations": {
         "en": {
@@ -36230,6 +36250,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Without access to board settings, Tagwerk shows issue statuses. Board estimates are unavailable."
+          }
+        }
+      }
+    },
+    "Ohne ausgewählte Wochentage gibt es keine Bewegungsvorschläge.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No exercise is suggested when no weekdays are selected."
           }
         }
       }
@@ -48448,6 +48478,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekday and day of the month come from the due date."
+          }
+        }
+      }
+    },
+    "Wochentage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekdays"
           }
         }
       }
