@@ -35110,6 +35110,16 @@
         }
       }
     },
+    "Nächster Montag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Monday"
+          }
+        }
+      }
+    },
     "Nächster Tag": {
       "localizations": {
         "en": {
