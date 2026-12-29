@@ -41,7 +41,9 @@ struct ExperimentResults: View {
             if results.compared > 0 {
                 chart
             } else if results.excluded > 0 {
-                Text("Alle vollständigen Paare haben eine Markierung.").foregroundStyle(.secondaryText)
+                Text("Alle vollständigen Paare haben eine Markierung.")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("experiment.allMarked")
             } else {
                 Text("Sobald beide Tage eines Paars bewertet sind, siehst du hier den Vergleich.")
                     .foregroundStyle(.secondaryText)
