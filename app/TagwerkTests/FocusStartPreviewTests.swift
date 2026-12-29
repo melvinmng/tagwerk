@@ -39,6 +39,28 @@ struct FocusStartPreviewTests {
         #expect(preview(.pomodoro, now: at(10, 0), settings: settings).endTime == "10:30")
     }
 
+    @Test func overrunTracksDurationAndClockMinutes() {
+        let event = block(from: at(9, 45), to: at(10, 15))
+        #expect(preview(.minutes(25), now: at(10, 0), block: event).overrunMinutes == 10)
+        #expect(preview(.minutes(37), now: at(10, 0), block: event).overrunMinutes == 22)
+        #expect(preview(.minutes(15), now: at(10, 0, second: 59), block: event).overrunMinutes == nil)
+        #expect(preview(.minutes(15), now: at(10, 1), block: event).overrunMinutes == 1)
+        #expect(preview(.untilBlockEnd, now: at(10, 1), block: event).overrunMinutes == nil)
+    }
+
+    @Test func noOverrunWithoutABlockOrWhenTheSessionFits() {
+        let event = block(from: at(10, 15), to: at(10, 30))
+        #expect(preview(.minutes(25), now: at(10, 0)).overrunMinutes == nil)
+        #expect(preview(.minutes(25), now: at(10, 0), block: event).overrunMinutes == nil)
+        #expect(preview(.minutes(25), now: at(10, 5), block: event).overrunMinutes == nil)
+    }
+
+    @Test func pomodoroOverrunIncludesShortAndFinalBreaksAcrossMidnight() {
+        let settings = FocusTimerSettings(workMinutes: 20, shortBreakMinutes: 3, longBreakMinutes: 10, rounds: 3)
+        let event = block(from: at(23, 0), to: at(0, 6, day: 8))
+        #expect(preview(.pomodoro, now: at(23, 0), block: event, settings: settings).overrunMinutes == 10)
+    }
+
     private func blockLabel(_ preview: FocusStartPreview) -> String? {
         guard var title = preview.blockPreview?.title else { return nil }
         title.locale = locale
@@ -58,8 +80,12 @@ struct FocusStartPreviewTests {
         #expect(blockLabel(future) == "Fokusdauer · 120 min" && future.endTime == "10:00")
         let beforeBoundary = preview(.untilBlockEnd, now: at(11, 0, second: 29), block: event)
         #expect(blockLabel(beforeBoundary) == "Zeitblock · 61 min" && beforeBoundary.endTime == "12:01")
+        #expect(beforeBoundary.overrunMinutes == 1)
         let atBoundary = preview(.untilBlockEnd, now: at(11, 0, second: 30), block: event)
         #expect(blockLabel(atBoundary) == "Bis Blockende · 60 min" && atBoundary.endTime == "12:00")
+        #expect(atBoundary.overrunMinutes == nil)
+        let minimum = preview(.untilBlockEnd, now: at(11, 58), block: event)
+        #expect(minimum.overrunMinutes == 3)
         let expired = preview(.untilBlockEnd, now: at(12, 1), block: event)
         #expect(blockLabel(expired) == "Fokusdauer · 5 min" && expired.endTime == "12:06")
         #expect(preview(.minutes(15), now: at(11, 0), block: event).endTime == "11:15")

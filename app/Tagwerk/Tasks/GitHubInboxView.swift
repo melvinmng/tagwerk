@@ -19,6 +19,16 @@ struct GitHubInbox {
         let issues: [TaskItem]
     }
 
+    struct IssueActions {
+        let canAssign: Bool
+        let link: TaskIssueLink?
+
+        init(_ issue: TaskItem, offline: Bool) {
+            canAssign = !offline && issue.editableFields.contains(.assignees)
+            link = TaskIssueLink(issue)
+        }
+    }
+
     let projects: [TaskContainer]
     let repositories: [String]
     let groups: [Group]
@@ -90,7 +100,7 @@ struct GitHubInboxView: View {
                     .labelsHidden()
                     .buttonStyle(.borderless)
                 } footer: {
-                    WrappingTextLabel.footnote("Wähle ein Issue aus, um es selbst zu übernehmen oder einer Person zuzuweisen.")
+                    WrappingTextLabel.footnote("Mit dem Linksymbol öffnest oder kopierst du den Issue-Link. Tippe zum Zuweisen auf ein Issue mit Personensymbol.")
                 }
             }
             if inbox.groups.isEmpty {
@@ -121,23 +131,7 @@ struct GitHubInboxView: View {
             ForEach(inbox.groups) { group in
                 Section {
                     ForEach(group.issues) { issue in
-                        Button { selected = issue } label: {
-                            HStack {
-                                InboxIssueLabel(issue: issue)
-                                Spacer(minLength: 4)
-                                Image(systemName: "person.badge.plus")
-                                    .foregroundStyle(.tint)
-                                    .padding(9)
-                                    .background(Color.accentColor.opacity(0.10), in: Circle())
-                                    .accessibilityHidden(true)
-                            }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Zuweisen")
-                        .accessibilityIdentifier("github.inbox.issue.\(issue.id.rawValue)")
-                        .disabled(offline || !issue.editableFields.contains(.assignees))
+                        InboxIssueRow(issue: issue, offline: offline) { selected = issue }
                     }
                 } header: {
                     Text(verbatim: group.id).textCase(nil).foregroundStyle(.secondaryText)
@@ -151,6 +145,62 @@ struct GitHubInboxView: View {
             GitHubInboxAssignmentView(issue: issue)
         }
         .refreshable { await list.reload(only: [.github]) }
+    }
+}
+
+private struct InboxIssueRow: View {
+    let issue: TaskItem
+    let offline: Bool
+    let assign: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let actions = GitHubInbox.IssueActions(issue, offline: offline)
+        let stacked = typeSize >= .xxLarge
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        layout {
+            if actions.canAssign {
+                Button(action: assign) {
+                    HStack {
+                        InboxIssueLabel(issue: issue)
+                        Spacer(minLength: 4)
+                        Image(systemName: "person.badge.plus")
+                            .foregroundStyle(.tint)
+                            .padding(9)
+                            .background(Color.accentColor.opacity(0.10), in: Circle())
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Zuweisen")
+                .accessibilityIdentifier("github.inbox.issue.\(issue.id.rawValue)")
+            } else {
+                InboxIssueLabel(issue: issue)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let link = actions.link {
+                Menu {
+                    TaskIssueLinkButtons(link: link)
+                } label: {
+                    Group {
+                        if stacked {
+                            Label("Issue-Link", systemImage: "link")
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Image(systemName: "link")
+                        }
+                    }
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .tint(.primary)
+                .accessibilityLabel("Issue-Link für \(issue.title)")
+                .accessibilityIdentifier("github.inbox.link.\(issue.id.rawValue)")
+            }
+        }
     }
 }
 

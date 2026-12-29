@@ -226,12 +226,21 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
         }
     }
 
+    /// Delay just the next snapshot, so a later read can finish first.
+    func holdNextWeightRead(at gate: Gate) {
+        onForeignWeightsRead = { [weak self] in
+            self?.onForeignWeightsRead = nil
+            await gate.wait()
+        }
+    }
+
     func foreignWeights(in interval: DateInterval) async throws -> [ForeignWeight] {
-        if let onForeignWeightsRead { await onForeignWeightsRead() }
-        return lock.withLock {
-            guard (_groupAccess[.body] ?? .notAsked) == .asked else { return [] }
+        let weights = lock.withLock { () -> [ForeignWeight] in
+            guard _groupAccess[.body] == .asked else { return [] }
             return _foreignWeights.filter { $0.date >= interval.start && $0.date < interval.end }
         }
+        if let onForeignWeightsRead { await onForeignWeightsRead() }
+        return weights
     }
 
     var activeEnergy: [DailyActiveEnergy] {

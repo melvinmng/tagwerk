@@ -24,12 +24,27 @@ struct FinanceAccountSheet: View {
             && !MoneyField.isInvalid(firstBalance, allowsNegative: true)
     }
 
+    private func nameHint(for match: FinanceModel.AccountNameMatch) -> Text {
+        switch match {
+        case .active: Text("Ein aktives Konto hat bereits diesen Namen. Du kannst trotzdem speichern.")
+        case .archived: Text("Ein archiviertes Konto hat bereits diesen Namen. Du kannst trotzdem speichern.")
+        case .both: Text("Aktive und archivierte Konten haben bereits diesen Namen. Du kannst trotzdem speichern.")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     TextField(form: "Name", text: $name)
                         .accessibilityIdentifier(AccessibilityID.Finance.accountName)
+                    if let match = environment.finance.accountNameMatch(name, excluding: accountID) {
+                        nameHint(for: match)
+                            .font(.footnote)
+                            .foregroundStyle(.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier(AccessibilityID.Finance.accountNameHint)
+                    }
                     Picker("Art", selection: $kind) {
                         ForEach(FinanceAccountKind.allCases, id: \.self) { Text(FinanceText.kindName($0)).tag($0) }
                     }

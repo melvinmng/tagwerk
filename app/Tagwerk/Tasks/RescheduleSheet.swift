@@ -26,6 +26,18 @@ struct RescheduleDateSheet: View {
         return due?.startDate(in: calendar) ?? now
     }
 
+    static func dueConfirmation(due: DueDate?, selection: Date, calendar: Calendar, locale: Locale) -> String {
+        let day = DueDate(date: selection, includeTime: false, calendar: calendar)
+        let target = rescheduled(due, option: .date(day), now: selection, calendar: calendar)
+
+        // The day is already local. Format the stored fields without normalizing a time in a DST gap.
+        var wallClock = calendar
+        wallClock.timeZone = .gmt
+        let style = Date.FormatStyle(date: .abbreviated, time: target.hasTime ? .shortened : .omitted,
+                                     locale: locale, calendar: wallClock, timeZone: wallClock.timeZone)
+        return target.startDate(in: wallClock).formatted(style)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -56,7 +68,9 @@ struct RescheduleDateSheet: View {
                     onPick(DueDate(date: date, includeTime: false, calendar: calendar))
                     dismiss()
                 } label: {
-                    let day = formatted(date, showTime: false)
+                    let day = planning
+                        ? formatted(date, showTime: false)
+                        : Self.dueConfirmation(due: item.due, selection: date, calendar: calendar, locale: locale)
                     Group {
                         if planning { Text("Für \(day) einplanen") }
                         else { Text("Fällig am \(day)") }

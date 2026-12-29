@@ -3,6 +3,22 @@ import Observation
 import TagwerkCore
 import TagwerkFinance
 
+struct FinanceCancellationTaskFields: Equatable {
+    let title: String
+    let cancelByDayKey: String?
+
+    init(title: String, cancelByDayKey: String?) {
+        self.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.cancelByDayKey = cancelByDayKey
+    }
+}
+
+extension FinanceRecurringRecord {
+    var cancellationTaskFields: FinanceCancellationTaskFields {
+        FinanceCancellationTaskFields(title: title, cancelByDayKey: cancelByDayKey)
+    }
+}
+
 /// Creates local tasks on request. The links stay with Finance, while the tasks use the normal task provider.
 @MainActor
 @Observable
@@ -26,9 +42,16 @@ final class FinanceTasks {
         self.taskList = taskList
     }
 
-    func offersCancellationTask(for item: FinanceRecurringRecord) -> Bool {
-        settings.financeEnabled && settings.financeCancelTaskOffered
-            && item.cancelByDayKey.flatMap(FinanceDay.init(key:)) != nil
+    enum CancellationTaskOffer: Equatable {
+        case linked, saveFirst, create(FinanceDay)
+    }
+
+    func cancellationTaskOffer(for item: FinanceRecurringRecord,
+                               fields: FinanceCancellationTaskFields) -> CancellationTaskOffer? {
+        guard settings.financeEnabled, settings.financeCancelTaskOffered,
+              let day = fields.cancelByDayKey.flatMap(FinanceDay.init(key:)) else { return nil }
+        if item.cancelTaskKey != nil { return .linked }
+        return fields == item.cancellationTaskFields ? .create(day) : .saveFirst
     }
 
     var offersBalanceTask: Bool { settings.financeEnabled && settings.financeBalanceTaskOffered }
@@ -49,14 +72,13 @@ final class FinanceTasks {
     }
 
     @discardableResult
-    func createCancellationTask(for id: UUID) async -> Bool {
+    func createCancellationTask(for id: UUID, fields: FinanceCancellationTaskFields) async -> Bool {
         guard creatingCancellationTasks.insert(id).inserted else { return false }
         defer { creatingCancellationTasks.remove(id) }
         await refreshCancellationTask(for: id)
         guard !Task.isCancelled, let item = store.recurring().first(where: { $0.id == id }),
-              offersCancellationTask(for: item),
-              let day = item.cancelByDayKey.flatMap(FinanceDay.init(key:)) else { return false }
-        if item.cancelTaskKey != nil { return true }
+              let offer = cancellationTaskOffer(for: item, fields: fields) else { return false }
+        guard case .create(let day) = offer else { return offer == .linked }
 
         let draft = TaskDraft(title: Self.cancellationTitle(item.title), notes: Self.taskNote,
                               due: DueDate(year: day.year, month: day.month, day: day.day))

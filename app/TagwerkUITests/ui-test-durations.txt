@@ -103,6 +103,8 @@ TaskTitleCopyUITests 100
 TaskLoadUITests 375
 # Three consent, withdrawal and setup tests measured in run 52144652306.
 TelemetryUITests 250
+# Initial estimate for two trends flows using the mean time per CaptureUITests case.
+TrendDayCountsUITests 66
 UndoCapsuleUITests 330
 VoiceChoiceUITests 110
 EventReminderMarkUITests 330

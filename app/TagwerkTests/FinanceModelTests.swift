@@ -297,6 +297,46 @@ struct FinanceModelTests {
         #expect(model.accountLines.isEmpty)
     }
 
+    @Test func accountNameMatch_ignoresCaseAndEdgeWhitespaceButExcludesSelf() throws {
+        settings.financeEnabled = true
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Rücklage Haus", kind: .savings))
+        #expect(model.accountNameMatch("  RÜCKLAGE haus\n", excluding: nil) == .active)
+        #expect(model.accountNameMatch("Rücklage Haus", excluding: account.id) == nil)
+        #expect(model.accountNameMatch(" \t\n", excluding: nil) == nil)
+        #expect(model.accountNameMatch("Rücklage  Haus", excluding: nil) == nil)
+        #expect(model.accountNameMatch("Rucklage Haus", excluding: nil) == nil)
+    }
+
+    @Test func accountNameMatch_includesArchivedAndAllowsDuplicateSaves() throws {
+        settings.financeEnabled = true
+        settings.financeLockEnabled = false
+        let archived = try #require(store.addAccount(name: "Reise", kind: .savings))
+        store.archive(archived.id)
+        #expect(model.accountNameMatch("reise", excluding: nil) == .archived)
+        #expect(model.accountNameMatch("reise", excluding: archived.id) == nil)
+        #expect(model.saveAccount(id: nil, name: "Reise", kind: .cash, countsAsLiquid: true, note: ""))
+        let other = try #require(store.addAccount(name: "Reserve", kind: .checking))
+        #expect(model.accountNameMatch("Reise", excluding: other.id) == .both)
+        #expect(model.saveAccount(id: other.id, name: "reise", kind: .checking, countsAsLiquid: true, note: ""))
+        #expect(store.account(other.id)?.name == "reise")
+        #expect(store.accounts().count == 2)
+    }
+
+    @Test func accountNameMatch_hidesMatchesWhenLockedOrDisabled() async throws {
+        model.completeIntro()
+        _ = try #require(store.addAccount(name: "Reserve", kind: .cash))
+        #expect(model.accountNameMatch("Reserve", excluding: nil) == nil)
+        #expect(authenticator.prompts == 0)
+        #expect(await lock.unlock())
+        #expect(model.accountNameMatch("Reserve", excluding: nil) == .active)
+        lock.appDidEnterBackground()
+        #expect(model.accountNameMatch("Reserve", excluding: nil) == nil)
+        settings.financeLockEnabled = false
+        model.disable()
+        #expect(model.accountNameMatch("Reserve", excluding: nil) == nil)
+    }
+
     @Test func saveAccount_createsWithLiquidFlagNoteAndFirstBalance() throws {
         settings.financeLockEnabled = false
         clock.now = today.startDate(in: calendar).addingTimeInterval(15 * 60)

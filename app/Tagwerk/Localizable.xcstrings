@@ -4200,6 +4200,16 @@
         }
       }
     },
+    "%lld min über das Blockende hinaus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min past the end of the time block"
+          }
+        }
+      }
+    },
     "%lld mit Standarddauer berechnet": {
       "localizations": {
         "en": {
@@ -7193,6 +7203,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Active alarms found"
+          }
+        }
+      }
+    },
+    "Aktive und archivierte Konten haben bereits diesen Namen. Du kannst trotzdem speichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both active and archived accounts already have this name. You can still save."
           }
         }
       }
@@ -10986,6 +11006,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "From your calendar"
+          }
+        }
+      }
+    },
+    "Aus dem Eingang entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from inbox"
           }
         }
       }
@@ -15025,6 +15055,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your personal plan will be removed from Tagwerk."
+          }
+        }
+      }
+    },
+    "Deine Änderungen gehen verloren. Der geteilte Inhalt bleibt im Eingang.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your changes will be lost. The shared item will stay in your inbox."
+          }
+        }
+      }
+    },
+    "Deine Änderungen gehen verloren. Der geteilte Inhalt wird mit allen Anhängen aus dem Eingang entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your changes will be lost. The shared item and all its attachments will be removed from your inbox."
           }
         }
       }
@@ -19282,12 +19332,32 @@
         }
       }
     },
+    "Ein aktives Konto hat bereits diesen Namen. Du kannst trotzdem speichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An active account already has this name. You can still save."
+          }
+        }
+      }
+    },
     "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Another day turns the block into a move. It stays a suggestion until you accept it."
+          }
+        }
+      }
+    },
+    "Ein archiviertes Konto hat bereits diesen Namen. Du kannst trotzdem speichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An archived account already has this name. You can still save."
           }
         }
       }
@@ -28831,6 +28901,26 @@
         }
       }
     },
+    "Issue-Link": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue link"
+          }
+        }
+      }
+    },
+    "Issue-Link für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue link for %@"
+          }
+        }
+      }
+    },
     "Issues und Projekte": {
       "localizations": {
         "en": {
@@ -30499,16 +30589,6 @@
         }
       }
     },
-    "Keine Einträge in diesem Zeitraum.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No entries in this period."
-          }
-        }
-      }
-    },
     "Keine Erinnerungslisten": {
       "localizations": {
         "en": {
@@ -30576,6 +30656,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No calendar source available"
+          }
+        }
+      }
+    },
+    "Keine Kalorieneinträge in diesem Zeitraum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No calorie entries in this period."
           }
         }
       }
@@ -34806,6 +34896,16 @@
         }
       }
     },
+    "Mit dem Linksymbol öffnest oder kopierst du den Issue-Link. Tippe zum Zuweisen auf ein Issue mit Personensymbol.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the link icon to open or copy the issue link. To assign an issue, tap one marked with a person icon."
+          }
+        }
+      }
+    },
     "Mit dem Repository verknüpft": {
       "localizations": {
         "en": {
@@ -37693,6 +37793,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notes: “%@”"
+          }
+        }
+      }
+    },
+    "Notizentwurf verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard note draft?"
           }
         }
       }
@@ -43140,6 +43250,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sets the draft to this time. Does not add anything."
+          }
+        }
+      }
+    },
+    "Sichere den Posten und öffne ihn erneut, um die Kündigungsaufgabe anzulegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save and reopen this item to create the cancellation task."
           }
         }
       }
@@ -52002,16 +52122,6 @@
         }
       }
     },
-    "Wähle ein Issue aus, um es selbst zu übernehmen oder einer Person zuzuweisen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select an issue to take it on yourself or assign it to someone else."
-          }
-        }
-      }
-    },
     "Wähle ein früheres Ende. Nach dem Sichern kannst du die Schlafzeit nicht wieder verlängern.": {
       "localizations": {
         "en": {
@@ -57339,6 +57449,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save changes"
+          }
+        }
+      }
+    },
+    "Änderungen verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes"
           }
         }
       }

@@ -49,7 +49,7 @@ struct FocusStartSheet: View {
                 let preview = FocusStartPreview(base: base, choice: choice, block: request.block, now: environment.focus.now(),
                                                 calendar: environment.planning.calendar)
                 form(blockPreview: preview.blockPreview)
-                    .safeAreaInset(edge: .bottom, spacing: 0) { startBar(endTime: preview.endTime) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { startBar(preview: preview) }
             }
             .navigationTitle("Fokus starten")
             .opaqueNavigationBar(Color(.systemBackground))
@@ -89,13 +89,19 @@ struct FocusStartSheet: View {
         }
     }
 
-    private func startBar(endTime: String?) -> some View {
+    private func startBar(preview: FocusStartPreview) -> some View {
         VStack(spacing: 4) {
-            if let endTime {
+            if let endTime = preview.endTime {
                 Text("Geplantes Ende · \(endTime)")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)
+            }
+            if let minutes = preview.overrunMinutes {
+                Text("\(minutes) min über das Blockende hinaus")
+                    .font(.footnote.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Button(action: start) {
                 Label("Starten", systemImage: "play.fill").frame(maxWidth: .infinity)
@@ -260,6 +266,7 @@ struct FocusStartSheet: View {
 struct FocusStartPreview {
     let blockPreview: FocusStartSheet.BlockDurationPreview?
     let endTime: String?
+    let overrunMinutes: Int?
 
     /// Refresh the end time on the clock minute and the block duration at its own rounding boundaries.
     static func updates(for block: CalendarEvent?, from now: Date) -> some Sequence<Date> {
@@ -276,7 +283,17 @@ struct FocusStartPreview {
         blockPreview = block.map { FocusStartSheet.BlockDurationPreview(block: $0, now: now, base: base, calendar: calendar) }
         let settings = FocusStart.settings(base: base, choice: choice, blockRemainingMinutes: blockPreview?.remainingMinutes)
         let state = FocusTimerState(start: now, settings: settings)
-        endTime = FocusTimerRules.sessionEnd(of: state).map { end in
+        let sessionEnd = FocusTimerRules.sessionEnd(of: state)
+        // Compare the displayed minutes so seconds within the same minute never trigger a warning.
+        if let block, let sessionEnd,
+           let blockMinute = calendar.dateInterval(of: .minute, for: block.end)?.start,
+           let endMinute = calendar.dateInterval(of: .minute, for: sessionEnd)?.start,
+           endMinute > blockMinute {
+            overrunMinutes = calendar.dateComponents([.minute], from: blockMinute, to: endMinute).minute
+        } else {
+            overrunMinutes = nil
+        }
+        endTime = sessionEnd.map { end in
             let sameDay = calendar.isDate(now, inSameDayAs: end)
             return end.formatted(Date.FormatStyle(date: sameDay ? .omitted : .abbreviated, time: .shortened, locale: locale,
                                                   calendar: calendar, timeZone: calendar.timeZone))
