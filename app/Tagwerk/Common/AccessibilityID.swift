@@ -244,6 +244,11 @@ enum AccessibilityID {
         static let health = "settings.access.health"
     }
 
+    enum SettingsSources {
+        static let activateVisible = "settings.sources.activateVisible"
+        static let deactivateVisible = "settings.sources.deactivateVisible"
+    }
+
     enum SettingsWaiting {
         static let followUpSwitch = "settings.waitingFollowUps"
         static let defaultFollowUp = "settings.waitingDefaultFollowUp"

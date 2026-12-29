@@ -4322,6 +4322,46 @@
         }
       }
     },
+    "%lld sichtbare Quellen werden in Tagwerk deaktiviert.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sichtbare Quelle wird in Tagwerk deaktiviert."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sichtbare Quellen werden in Tagwerk deaktiviert."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visible source will be disabled in Tagwerk."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visible sources will be disabled in Tagwerk."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld unveränderte Zeilen": {
       "localizations": {
         "en": {
@@ -7023,6 +7063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Also enable backups in Finance settings."
+          }
+        }
+      }
+    },
+    "Aktivieren (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable (%lld)"
           }
         }
       }
@@ -14442,6 +14492,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deadlines with a time"
+          }
+        }
+      }
+    },
+    "Deaktivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disable"
+          }
+        }
+      }
+    },
+    "Deaktivieren (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disable (%lld)"
           }
         }
       }
@@ -41895,6 +41965,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Backup folder"
+          }
+        }
+      }
+    },
+    "Sichtbare Quellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visible sources"
+          }
+        }
+      }
+    },
+    "Sichtbare Quellen deaktivieren?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disable visible sources?"
           }
         }
       }

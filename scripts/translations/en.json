@@ -5396,6 +5396,15 @@
   "Diesen Stand gibt es nicht mehr.": "This balance no longer exists.",
   "Keine Quellen gefunden.": "No sources found.",
   "Quellen suchen": "Search sources",
+  "Sichtbare Quellen": "Visible sources",
+  "Aktivieren (%lld)": "Enable (%lld)",
+  "Deaktivieren (%lld)": "Disable (%lld)",
+  "Sichtbare Quellen deaktivieren?": "Disable visible sources?",
+  "Deaktivieren": "Disable",
+  "%lld sichtbare Quellen werden in Tagwerk deaktiviert.": {
+    "one": "%lld visible source will be disabled in Tagwerk.",
+    "other": "%lld visible sources will be disabled in Tagwerk."
+  },
   "Die Fotos sind nach dem Verkleinern zusammen größer als 6 MiB. Wähle weniger Fotos aus.": "The photos total more than 6 MiB after resizing. Select fewer photos.",
   "Nicht alle Fotos konnten geladen werden. Prüfe die Auswahl.": "Some photos could not be loaded. Check your selection.",
   "Jede automatische Quelle gilt für eine Gewohnheit. Ist sie schon vergeben, hakst du die neue Gewohnheit von Hand ab.": "Each automatic source can be used for one habit. If it’s already in use, check off the new habit manually.",
