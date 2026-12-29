@@ -237,6 +237,49 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         cancel.tap()
         XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
     }
+
+    func testLinkDeadlineSearchesTitlesAndCalendarsAndRestoresTargetsWhenCleared() {
+        launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestScreen", "layout.linkDeadline"])
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        let exam = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Klausur Statistik")).firstMatch
+        let task = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pretest vorbereiten")).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout))
+
+        field.tap()
+        field.typeText("statistik")
+        XCTAssertTrue(exam.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(task.exists)
+
+        replaceText(of: field, with: "zzznichtgefunden")
+        let noResults = app.staticTexts["Keine Treffer für „zzznichtgefunden“."].firstMatch
+        XCTAssertTrue(noResults.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(exam.exists)
+        XCTAssertFalse(app.staticTexts["Keine Deadline nach diesem Termin"].exists)
+
+        replaceText(of: field, with: "demo uni")
+        XCTAssertTrue(exam.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(task.exists)
+
+        let clear = field.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch
+        XCTAssertTrue(clear.isHittable)
+        clear.tap()
+        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(noResults.exists)
+    }
+
+    func testLinkDeadlineShowsMissingTargetsEvenWithAQuery() {
+        launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestScreen", "layout.linkDeadlineWithoutTargets"])
+        let noTargets = app.staticTexts["Keine Deadline nach diesem Termin"].firstMatch
+        XCTAssertTrue(noTargets.waitForExistence(timeout: Self.timeout))
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("statistik")
+        XCTAssertTrue(noTargets.exists)
+        XCTAssertFalse(app.staticTexts["Keine Treffer für „statistik“."].exists)
+    }
+
     func testLinkTask() throws { try inspect("linkTask", title: "Aufgabe wählen") }
     func testRecurringEffort() throws { try inspect("recurringEffort", title: "Aufwand", largeText: true) }
     func testRecurrence() throws {
