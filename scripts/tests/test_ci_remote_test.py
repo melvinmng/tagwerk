@@ -275,6 +275,7 @@ output = ""
 if arguments[:2] == ["workflow", "run"]:
     fields = dict(item.split("=", 1) for index, item in enumerate(arguments) if index and arguments[index - 1] == "-f")
     state["token"] = fields["token"]
+    output = state.get("dispatch_output", "")
 elif arguments[:2] == ["run", "list"]:
     runs = []
     if state.get("token") and state.get("polls", 0) >= state.get("visible_after", 0):
@@ -398,6 +399,72 @@ class FlowTests(FlowFixture):
         self.assertEqual(code, remote.EXIT_PASSED, output)
         self.assertIn("Run 77 started", output)
         self.assertGreaterEqual(self.read_state()["polls"], 3)
+
+    def test_dispatchUrlIdentifiesAQueuedRunBeforeItsTitleAppears(self):
+        state = self.read_state()
+        url = "https://github.com/example/project/actions/runs/89123456701"
+        state["dispatch_output"] = url + "\n"
+        state["view"] = {"databaseId": 89123456701, "headSha": self.head, "url": url, "displayTitle": "Tests", "status": "queued"}
+        self.write_state(state)
+        code, output = self.run_main("ShortUITests", "--no-wait")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn(f"Run 89123456701 started: {url}", output)
+        calls = self.read_state()["calls"]
+        self.assertEqual([call[:2] for call in calls], [["workflow", "run"], ["run", "view"]])
+        self.assertEqual(calls[-1][2], "89123456701")
+
+    def test_dispatchUrlStillChecksTheCommitEvenWithNoWait(self):
+        state = self.read_state()
+        state["dispatch_output"] = "https://github.com/example/project/actions/runs/77"
+        state["view"].update(databaseId=77, headSha=OTHER_SHA)
+        self.write_state(state)
+        code, output = self.run_main("ShortUITests", "--no-wait")
+        self.assertEqual(code, remote.EXIT_REFUSED, output)
+        self.assertIn("branch moved", output)
+
+    def test_aNewRunThatIsNotReadableYetFallsBackToItsTokenWithoutDispatchingAgain(self):
+        state = self.read_state()
+        state["dispatch_output"] = "https://github.com/example/project/actions/runs/77"
+        state["view_failures"] = ["HTTP 404: Not Found"]
+        self.write_state(state)
+        code, output = self.run_main("ShortUITests", "--no-wait")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Run 77 started", output)
+        self.assertEqual([call[:2] for call in self.read_state()["calls"]], [["workflow", "run"], ["run", "view"], ["run", "list"]])
+
+    def test_legacyClientStillFindsATitleThatAppearsAfterThreeMinutes(self):
+        state = self.read_state()
+        state.update(dispatch_output="Created workflow_dispatch event for tests.yml", visible_after=1)
+        self.write_state(state)
+        with mock.patch.object(remote, "time") as clock:
+            clock.monotonic.side_effect = [0, 241]
+            code, output = self.run_main("ShortUITests", "--no-wait")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Run 77 started", output)
+
+    def test_anAuthorizationErrorAfterDispatchPreservesTheRunId(self):
+        state = self.read_state()
+        state["dispatch_output"] = "https://github.com/example/project/actions/runs/77"
+        state["view_failures"] = ["HTTP 403: Forbidden"]
+        self.write_state(state)
+        code, output = self.run_main("ShortUITests", "--no-wait")
+        self.assertEqual(code, remote.EXIT_USAGE, output)
+        self.assertIn("HTTP 403", output)
+        self.assertIn("--attach 77", output)
+        self.assertEqual([call[:2] for call in self.read_state()["calls"]], [["workflow", "run"], ["run", "view"]])
+
+    def test_anUnindexedRunCanBeAttachedAfterTheLookupDeadline(self):
+        state = self.read_state()
+        state.update(dispatch_output="https://github.com/example/project/actions/runs/77", visible_after=100)
+        state["view_failures"] = ["HTTP 404: Not Found"]
+        self.write_state(state)
+        with mock.patch.object(remote, "time") as clock:
+            clock.monotonic.side_effect = [0, remote.RUN_LOOKUP_MINUTES * 60]
+            code, output = self.run_main("ShortUITests", "--no-wait")
+        self.assertEqual(code, remote.EXIT_NOT_FOUND, output)
+        self.assertIn("--attach 77", output)
+        clock.sleep.assert_not_called()
+        self.assertEqual([call[:2] for call in self.read_state()["calls"]].count(["workflow", "run"]), 1)
 
     def test_aFailingRun_exitsWithOneAndNamesTheFailedTests(self):
         state = self.read_state()

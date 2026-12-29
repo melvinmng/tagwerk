@@ -39,7 +39,9 @@ struct ProjectProgressOverviewView: View {
         let selection = ProjectOverviewFilter(source: filter, service: service, searchText: searchText)
         let rows = self.rows(for: selection.matchingReferences(in: catalog))
         List {
-            if store.isCatalogLoaded && catalog.references.isEmpty && selection.query.isEmpty {
+            if !store.isCatalogLoaded {
+                ProgressView("Wird geladen …")
+            } else if catalog.references.isEmpty {
                 emptyState
             } else {
                 Section {
@@ -68,7 +70,7 @@ struct ProjectProgressOverviewView: View {
                 rowSection(title: "Zuletzt bewegt", rows: sorted(rows.filter { isActive($0) }))
                 rowSection(title: "Länger nicht bewegt", rows: sorted(rows.filter { isQuiet($0) }))
                 rowSection(title: "Noch nicht geladen", rows: rows.filter { $0.summary == nil })
-                if rows.isEmpty && store.isCatalogLoaded {
+                if rows.isEmpty {
                     if selection.query.isEmpty {
                         Text("Keine Projekte in dieser Quelle.").foregroundStyle(.secondaryText)
                     } else {
@@ -80,7 +82,7 @@ struct ProjectProgressOverviewView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .adaptiveListSearch(text: $searchText, prompt: Text("Nach Namen suchen"))
+        .adaptiveListSearch(text: $searchText, prompt: Text("Projekte durchsuchen"))
         .navigationTitle("Projektfortschritt")
         .navigationBarTitleDisplayMode(typeSize >= .xxLarge ? .inline : .automatic)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -214,12 +216,13 @@ struct ProjectProgressOverviewView: View {
 struct ProjectOverviewFilter {
     private let source: ProjectSourceFilter
     private let service: TaskSource?
-    let query: String
+    private let search: ProjectProgressSearch
+    var query: String { search.text }
 
     init(source: ProjectSourceFilter, service: TaskSource?, searchText: String) {
         self.source = source
         self.service = service
-        query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        search = ProjectProgressSearch(searchText)
     }
 
     func offersServicePicker(in catalog: ProjectCatalog) -> Bool {
@@ -228,15 +231,10 @@ struct ProjectOverviewFilter {
 
     func matchingReferences(in catalog: ProjectCatalog) -> [ProjectProgressReference] {
         let selectedService = offersServicePicker(in: catalog) ? service : nil
-        let terms = query.split(whereSeparator: \.isWhitespace).map { SearchText.fold(String($0)) }
         return catalog.references.filter { reference in
-            guard source.includes(reference.kind),
-                  selectedService == nil || selectedService == reference.kind.taskSource else { return false }
-            guard !terms.isEmpty else { return true }
-            // Only a repository's identifier is a user-facing name (owner/repository).
-            let name = reference.kind == .gitHubRepository ? reference.title + " " + reference.id : reference.title
-            let folded = SearchText.fold(name)
-            return terms.allSatisfy { folded.contains($0) }
+            source.includes(reference.kind)
+                && (selectedService == nil || selectedService == reference.kind.taskSource)
+                && search.matches(reference)
         }
     }
 }

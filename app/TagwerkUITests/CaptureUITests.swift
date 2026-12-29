@@ -71,6 +71,37 @@ final class CaptureUITests: UITestCase {
         eventually("The water value did not change from \(before)") { !waterValue.isEmpty && waterValue != before }
     }
 
+    func testCopyYesterdayMealToTodayOpensAnIndependentDraft() throws {
+        tab("Erfassen")
+        tapButton("Vorheriger Tag")
+        // The date picker button also includes the calendar date. The short day title is a static text.
+        XCTAssertTrue(app.staticTexts["Gestern"].firstMatch.waitForExistence(timeout: Self.timeout))
+        captureButton("Tagesprotokoll").tap()
+        let original = "Haferflocken mit Banane"
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", original)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        scrollClearOfTabBar(row).press(forDuration: 1.0)
+        tapButton("Für heute übernehmen")
+        let field = app.textFields["Name der Mahlzeit"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(field.value as? String, original)
+        XCTAssertFalse(app.buttons["Mahlzeit löschen"].exists)
+        try Self.exportLayout(app, screen: "Erfassen › Mahlzeit für heute übernehmen")
+        replaceText(of: field, with: "Frühstückskopie")
+        tapButton("Sichern")
+        waitUntilGone(field)
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Saving must keep yesterday's original")
+        let next = app.buttons["Nächster Tag"].firstMatch
+        dragUntilClearOfBars(next, towardsTopWhileAbsent: true, what: "The next day button")
+        next.tap()
+        let today = app.staticTexts["Heute"].firstMatch
+        eventually("The diary did not return to today") { today.exists && next.exists && !next.isEnabled }
+        captureButton("Tagesprotokoll").tap()
+        let copied = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Frühstückskopie")).firstMatch
+        XCTAssertTrue(copied.waitForExistence(timeout: Self.timeout), "Missing copy in today's diary")
+    }
+
     private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
 
     /// The entries of "Erfassen" use the one central capsule: exactly one "Rückgängig" while the user changes the tab, and undoing from

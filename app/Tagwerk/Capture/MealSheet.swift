@@ -10,6 +10,8 @@ struct MealSheet: View {
     let existing: MealValue?
     /// Text from Siri ("Mahlzeit erfassen"); only prefilled, never estimated without a tap.
     var initialText: String? = nil
+    /// A specific diary entry, even when it is older than the recent suggestions.
+    var copyForToday: MealValue? = nil
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
@@ -48,6 +50,8 @@ struct MealSheet: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var isSignedIn: Bool { environment.ai.isSignedIn }
+    /// Keep a diary copy on today's date even if the user goes back to the input form to estimate it again.
+    private var entryDate: Date { copyForToday == nil ? model.entryDate : model.currentDate }
 
     var body: some View {
         NavigationStack {
@@ -232,10 +236,11 @@ struct MealSheet: View {
             }
 
             listSections
+                .disabled(phase == .estimating || saving)
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
-            textFocused = existing == nil
+            textFocused = existing == nil && copyForToday == nil
             if voice == nil {
                 let model = VoiceInputFactory.make(environment, place: .meal)
                 model.readDraft = { text }
@@ -309,7 +314,7 @@ struct MealSheet: View {
                         guard !saving else { return }
                         saving = true
                         Task {
-                            await model.repeatMeal(meal)
+                            await model.repeatMeal(meal, at: entryDate)
                             dismiss()
                         }
                     } label: {
@@ -586,6 +591,8 @@ struct MealSheet: View {
         if let existing {
             draft = MealDraft(meal: existing, estimatedAt: model.estimatedAt(meal: existing.id))
             phase = .editing
+        } else if let copyForToday {
+            startEditing(copyOf: copyForToday)
         } else if let initialText {
             text = initialText
         }
@@ -614,7 +621,7 @@ struct MealSheet: View {
             do {
                 let estimate = try await estimator.estimate(text: input, jpeg: jpeg)
                 guard !Task.isCancelled else { return }
-                let date = model.entryDate
+                let date = entryDate
                 draft = MealDraft(title: estimate.title, kind: MealKind.forTime(date, calendar: model.calendar), date: date,
                                   items: estimate.items, origin: .estimated, estimatedAt: Date())
                 phase = .editing
@@ -637,7 +644,7 @@ struct MealSheet: View {
     }
 
     private func startManual() {
-        let date = model.entryDate
+        let date = entryDate
         let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
         draft = MealDraft(title: title, kind: MealKind.forTime(date, calendar: model.calendar), date: date,
                           items: [MealItem(name: title, amount: "", kcalMin: 0, kcal: 0, kcalMax: 0, protein: 0, carbs: 0, fat: 0)],
@@ -652,7 +659,7 @@ struct MealSheet: View {
             draft.usesItemList = true
             return
         }
-        let date = model.entryDate
+        let date = entryDate
         draft = MealDraft(title: item.name, kind: MealKind.forTime(date, calendar: model.calendar), date: date, items: [item],
                           origin: .manual, estimatedAt: nil)
         phase = .editing
@@ -666,9 +673,7 @@ struct MealSheet: View {
     }
 
     private func startEditing(copyOf meal: MealValue) {
-        let date = model.entryDate
-        draft = MealDraft(title: meal.title, kind: MealKind.forTime(date, calendar: model.calendar), date: date,
-                          items: meal.items, origin: meal.origin, estimatedAt: nil)
+        draft = MealDraft(copying: meal, at: entryDate, calendar: model.calendar)
         phase = .editing
     }
 
@@ -705,6 +710,15 @@ struct MealDraft {
         self.init(title: meal.title, kind: meal.kind, date: meal.date, items: meal.items, origin: meal.origin,
                   estimatedAt: estimatedAt)
         id = meal.id
+    }
+
+    /// A new entry starts with fresh identities and no estimate timestamp of its own.
+    init(copying meal: MealValue, at date: Date, calendar: Calendar) {
+        self.init(title: meal.title, kind: MealKind.forTime(date, calendar: calendar), date: date,
+                  items: meal.items, origin: meal.origin, estimatedAt: nil)
+        for index in items.indices { items[index].id = UUID() }
+        // The typed form would hide the quantity and replace an individual food name with the meal title.
+        usesItemList = items.contains { !$0.amount.isEmpty || $0.factor != 1 || $0.name != meal.title }
     }
 
     /// Typed meals with one item show the four value fields instead of the item list (mockup E2a, manual form).

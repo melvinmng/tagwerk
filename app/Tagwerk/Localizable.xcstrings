@@ -1176,6 +1176,16 @@
         }
       }
     },
+    "%@ wieder aktivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore %@"
+          }
+        }
+      }
+    },
     "%@ wieder geöffnet": {
       "localizations": {
         "en": {
@@ -3453,6 +3463,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld warnings"
+          }
+        }
+      }
+    },
+    "%lld Weckzeiten übersprungen": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Weckzeit übersprungen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Weckzeiten übersprungen"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld alarm skipped"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld alarms skipped"
+                }
+              }
+            }
           }
         }
       }
@@ -7694,6 +7744,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Every complete pair has a flagged day."
+          }
+        }
+      }
+    },
+    "Alle wieder aktivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore all"
           }
         }
       }
@@ -23199,6 +23259,16 @@
         }
       }
     },
+    "Für heute übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy to today"
+          }
+        }
+      }
+    },
     "Für jeden ChatGPT-Zugriff auf eine gesperrte Notiz musst du sie öffnen und dich erneut authentifizieren. Private Ordner bleiben ausgeschlossen.": {
       "localizations": {
         "en": {
@@ -23840,6 +23910,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planned days from today on are removed"
+          }
+        }
+      }
+    },
+    "Geplantes Ende · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated end · %@"
           }
         }
       }
@@ -38622,6 +38702,16 @@
         }
       }
     },
+    "Projekte durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search projects"
+          }
+        }
+      }
+    },
     "Projekte und Tasks der Woche eingetragen?": {
       "localizations": {
         "en": {
@@ -50133,6 +50223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time block · %@"
+          }
+        }
+      }
+    },
+    "Zeitblock · %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time block · %lld min"
           }
         }
       }

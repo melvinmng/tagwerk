@@ -87,6 +87,24 @@ final class ProjectProgressUITests: ProjectProgressUITestCase {
         XCTAssertFalse(row("Lokal").exists)
     }
 
+    func testOverviewSearchRespectsSourceFilter() {
+        openOverview()
+        selectSegment("Erinnerungen")
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The projects have no search field")
+        field.tap()
+        field.typeText("beispiel\n")
+
+        let empty = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "beispiel")).firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout), "The empty search does not show the query")
+        XCTAssertFalse(row("Beispiel-Projekt").exists, "Search showed a project from another source")
+
+        replaceText(of: field, with: "studium\n")
+        XCTAssertTrue(row("Studium").waitForExistence(timeout: Self.timeout), "Search did not find the matching reminder list")
+        XCTAssertFalse(row("Privat & Haushalt").exists, "Search showed a project whose name does not match")
+        XCTAssertFalse(empty.exists, "The empty search message stayed after a match")
+    }
+
     func testProjectWithoutMovementIsMarkedAsResting() {
         openOverview()
         let active = row("Beispiel-Projekt")

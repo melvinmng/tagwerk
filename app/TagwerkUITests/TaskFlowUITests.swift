@@ -231,6 +231,10 @@ final class TaskFlowUITests: UITestCase {
         // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
         let start = app.buttons[AccessibilityID.Focus.startSheetStart]
         XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        let preview = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Geplantes Ende")).firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        XCTAssertLessThanOrEqual(preview.frame.maxY, start.frame.minY)
+        let pomodoroEnd = preview.label
         let mode = app.switches[AccessibilityID.Focus.pomodoro].firstMatch
         let custom = app.buttons[AccessibilityID.Focus.customDuration].firstMatch
         XCTAssertTrue(mode.waitForExistence(timeout: Self.timeout))
@@ -246,6 +250,7 @@ final class TaskFlowUITests: UITestCase {
         XCTAssertLessThanOrEqual(last.frame.maxY, custom.frame.minY)
         last.tap()
         eventually("The last preset is not selected") { last.isSelected && !first.isSelected }
+        eventually("The end time should reflect the selected duration") { preview.exists && preview.label != pomodoroEnd }
         try Self.exportLayout(app, screen: "Fokus › Dauer")
         tapSettingsSwitch(mode)
         waitUntilGone(custom)

@@ -5452,5 +5452,15 @@
   "Kein Stand bis zu diesem Datum. Kein Eintrag.": "No balance by this date. No entry.",
   "Leere Felder übernehmen den letzten Stand bis zum gewählten Datum. Schulden werden als negativer Betrag geführt.": "Empty fields use the latest balance on or before the selected date. Enter debts as negative amounts.",
   "Übernimmt %@ vom %@": "Carries forward %@ from %@",
-  "Nächste Weckzeit": "Next wake time"
+  "Nächste Weckzeit": "Next wake time",
+  "Für heute übernehmen": "Copy to today",
+  "Geplantes Ende · %@": "Estimated end · %@",
+  "Zeitblock · %lld min": "Time block · %lld min",
+  "Projekte durchsuchen": "Search projects",
+  "%lld Weckzeiten übersprungen": {
+    "one": "%lld alarm skipped",
+    "other": "%lld alarms skipped"
+  },
+  "%@ wieder aktivieren": "Restore %@",
+  "Alle wieder aktivieren": "Restore all"
 }
