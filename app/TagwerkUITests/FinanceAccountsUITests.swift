@@ -211,6 +211,49 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         eventually("The net worth still counts the archived account: \(netWorthLabel())") { self.netWorthLabel().hasPrefix("7.640") }
     }
 
+    func testReactivateLastArchivedAccount_afterEnabling() {
+        enableThroughTheIntro(answer: "Nicht jetzt")
+        openFinance()
+        let add = app.buttons[AccessibilityID.Finance.emptyAddAccount]
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        add.tap()
+        let name = app.textFields[AccessibilityID.Finance.accountName]
+        XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
+        enter("Reserve", into: name)
+        enter("1234,56", into: app.textFields[AccessibilityID.Finance.accountFirstBalance])
+        app.buttons[AccessibilityID.Finance.accountSave].tap()
+        waitUntilGone(name)
+
+        visibleAccount("Reserve").tap()
+        let history = app.navigationBars["Reserve"]
+        XCTAssertTrue(history.waitForExistence(timeout: Self.timeout))
+        app.buttons["Mehr"].tap()
+        let archive = app.buttons[AccessibilityID.Finance.historyArchive]
+        XCTAssertTrue(archive.waitForExistence(timeout: Self.timeout))
+        archive.tap()
+        XCTAssertTrue(element(AccessibilityID.Finance.emptyState).waitForExistence(timeout: Self.timeout))
+        let section = element(AccessibilityID.Finance.archivedSection)
+        dragUntilClearOfBars(section, towardsTopWhileAbsent: false, what: "Archived accounts")
+        XCTAssertFalse(element(AccessibilityID.Finance.accountRow("Reserve")).exists)
+        section.tap()
+        visibleAccount("Reserve").tap()
+        let badge = element(AccessibilityID.Finance.historyArchivedBadge)
+        XCTAssertTrue(badge.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(historyRows().firstMatch.waitForExistence(timeout: Self.timeout))
+
+        app.buttons["Mehr"].tap()
+        let reactivate = app.buttons[AccessibilityID.Finance.historyUnarchive]
+        XCTAssertTrue(reactivate.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.historyDelete].exists)
+        reactivate.tap()
+        waitUntilGone(badge)
+        XCTAssertTrue(history.exists)
+        history.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(netWorthLabel().hasPrefix("1.234,56"))
+        XCTAssertTrue(visibleAccount("Reserve").label.hasPrefix("Reserve, 1.234,56"))
+        XCTAssertFalse(section.exists)
+    }
+
     func testDeleteAccountRemovesItWithItsBalances() {
         openFinance()
         visibleAccount("Studienkredit").tap()
