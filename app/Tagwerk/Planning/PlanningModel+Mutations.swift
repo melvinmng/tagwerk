@@ -232,9 +232,10 @@ extension PlanningModel {
 
     /// `taken` holds the stretches of the target day that blocks moved before this one already occupy; a batch passes the same
     /// array to every call, because the plan of the target day is only read again after the last move.
+    /// A rejected assignment makes no changes and must not produce an undo entry.
     func moveTaskWithoutReload(_ id: TaskID, to day: PlanDay, taken: inout [Range<Int>],
-                                       inputs: inout [PlanDay: PlanInputDay?]) async -> DayMove {
-        guard canAssign(id, to: day) else { return }
+                               inputs: inout [PlanDay: PlanInputDay?]) async -> DayMove? {
+        guard canAssign(id, to: day) else { return nil }
         let previous = planStore.assignment(for: id)
         var moved: [(id: String, start: Date)] = []
         if let previous, previous != day {
@@ -313,8 +314,9 @@ extension PlanningModel {
         var taken: [Range<Int>] = []
         var inputs: [PlanDay: PlanInputDay?] = [:]
         for id in ids {
-            let move = await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
-            moves.append(move)
+            if let move = await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs) {
+                moves.append(move)
+            }
         }
         lastMove = nil
         lastMoveGroup = moves.isEmpty ? nil : moves

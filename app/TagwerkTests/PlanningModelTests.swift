@@ -515,6 +515,48 @@ struct PlanningModelTests {
         #expect(model.lastMoveGroup == nil)
     }
 
+    @Test func moveTask_beforePersonalStart_preservesDayAndBlockWithoutUndo() async throws {
+        github.tasks[0].earliestStartDay = tomorrow
+        let issue = github.tasks[0]
+        let model = await model()
+        await model.moveTask(issue.id, to: tomorrow)
+        #expect(model.lastMove?.taskID == issue.id)
+        let block = try blocks.createBlock(for: issue, start: at(19, 11), minutes: 60)
+
+        await model.moveTask(issue.id, to: today)
+
+        #expect(planStore.assignment(for: issue.id) == tomorrow)
+        #expect(calendarStore.event(id: block.id)?.start == at(19, 11))
+        #expect(model.lastMove == nil)
+        #expect(model.lastError != nil)
+        #expect(github.appliedEdits.isEmpty)
+    }
+
+    @Test func moveLeftovers_beforePersonalStart_onlyReportsAndUndoesAcceptedMoves() async {
+        github.tasks[0].earliestStartDay = tomorrow
+        let issue = github.tasks[0]
+        let task = local.tasks[0]
+        planStore.assign(issue.id, to: tomorrow)
+        planStore.assign(task.id, to: tomorrow)
+        let model = await model()
+
+        let report = await LeftoverSheet.moveTasks([issue, task], to: today, using: model)
+
+        #expect(report.moved == 1)
+        #expect(report.moves.map(\.taskID) == [task.id])
+        #expect(model.lastMoveGroup == report.moves)
+        #expect(planStore.assignment(for: issue.id) == tomorrow)
+        #expect(planStore.assignment(for: task.id) == today)
+        await model.undoMoveGroup()
+        #expect(planStore.assignment(for: task.id) == tomorrow)
+        #expect(planStore.assignment(for: issue.id) == tomorrow)
+
+        let rejected = await model.moveTasks([issue.id], to: today)
+        #expect(rejected.isEmpty)
+        #expect(model.lastMoveGroup == nil)
+        #expect(github.appliedEdits.isEmpty)
+    }
+
     @Test func moveLeftovers_countsOnlyTasksMovedPastTheirDueDayAcrossNewYear() async throws {
         let friday = PlanDay(year: 2027, month: 12, day: 31)
         let monday = PlanDay(year: 2028, month: 1, day: 3)
