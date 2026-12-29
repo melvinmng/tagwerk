@@ -9282,6 +9282,26 @@
         }
       }
     },
+    "Archiviert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archived"
+          }
+        }
+      }
+    },
+    "Archivierte Konten (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archived accounts (%lld)"
+          }
+        }
+      }
+    },
     "Art": {
       "localizations": {
         "en": {
@@ -38118,6 +38138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Monthly payment"
+          }
+        }
+      }
+    },
+    "Reaktivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reactivate"
           }
         }
       }

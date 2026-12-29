@@ -6,6 +6,7 @@ import TagwerkCore
 struct FinanceOverviewPage: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: Sheet?
+    @State private var showsArchivedAccounts = false
     @Environment(\.scenePhase) private var scenePhase
 
     private var readyBalanceEntry: UUID? {
@@ -21,6 +22,7 @@ struct FinanceOverviewPage: View {
     var body: some View {
         let model = environment.finance
         let lines = model.accountLines
+        let archivedLines = model.archivedAccountLines
         let snapshot = model.forecastSnapshot
         List {
             if model.hasStaleBalances {
@@ -66,16 +68,23 @@ struct FinanceOverviewPage: View {
                             Image(systemName: "square.and.pencil")
                         } }
                         .accessibilityIdentifier(AccessibilityID.Finance.balances)
-                    ForEach(lines) { line in
-                        FinanceAccountRow(line: line, calendar: model.calendar) {
-                            environment.pluginPath.append(.finance(.account(line.id)))
-                        }
-                    }
+                    ForEach(lines) { accountRow($0) }
                     Button { sheet = .newAccount } label: { Label("Konto hinzufügen", systemImage: "plus.circle") }
                         .accessibilityIdentifier(AccessibilityID.Finance.addAccount)
                 }
             } header: {
                 WrappingTextLabel(text: String(localized: "Konten"), style: .headline)
+            }
+
+            if !archivedLines.isEmpty {
+                Section {
+                    DisclosureGroup(isExpanded: $showsArchivedAccounts) {
+                        ForEach(archivedLines) { accountRow($0) }
+                    } label: {
+                        Text("Archivierte Konten (\(archivedLines.count))")
+                    }
+                    .accessibilityIdentifier(AccessibilityID.Finance.archivedSection)
+                }
             }
 
             Section {
@@ -107,6 +116,9 @@ struct FinanceOverviewPage: View {
                 }
             }
         }
+        .onChange(of: archivedLines.isEmpty) { _, isEmpty in
+            if isEmpty { showsArchivedAccounts = false }
+        }
         .onChange(of: readyBalanceEntry, initial: true) { _, request in
             guard let request, environment.financeTasks.takeBalanceEntry(request) else { return }
             sheet = .balances
@@ -116,6 +128,12 @@ struct FinanceOverviewPage: View {
             case .newAccount: FinanceAccountSheet(accountID: nil)
             case .balances: FinanceBalancesSheet()
             }
+        }
+    }
+
+    private func accountRow(_ line: FinanceModel.AccountLine) -> some View {
+        FinanceAccountRow(line: line, calendar: environment.finance.calendar) {
+            environment.pluginPath.append(.finance(.account(line.id)))
         }
     }
 

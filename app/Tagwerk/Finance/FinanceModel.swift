@@ -23,7 +23,7 @@ final class FinanceModel {
         let buffer: Int
     }
 
-    @ObservationIgnored private let accountsCache: RevisionCache<OverviewKey, [AccountLine]>
+    @ObservationIgnored private let accountsCache: RevisionCache<OverviewKey, AccountLists>
     @ObservationIgnored let forecastCache: RevisionCache<ForecastKey, FinanceForecastSnapshot?>
     @ObservationIgnored let store: FinanceStore
     @ObservationIgnored let lock: FinanceLock
@@ -140,18 +140,37 @@ final class FinanceModel {
         return store.balances(of: accountID).first { $0.dayKey == key }?.amountCents
     }
 
-    /// The accounts that are not archived, with their latest balances, in the order of the list.
-    var accountLines: [AccountLine] {
+    private struct AccountLists {
+        var active: [AccountLine] = []
+        var archived: [AccountLine] = []
+    }
+
+    /// Both lists share the store order and one scan of the balance history per revision.
+    private var accountLists: AccountLists {
         accountsCache.value(for: overviewKey, cacheable: !lock.isConcealed) {
-            let accounts = store.accounts()
-            guard !accounts.isEmpty else { return [] }
+            let accounts = store.accounts(includingArchived: true)
+            var lists = AccountLists()
+            guard !accounts.isEmpty else { return lists }
             let balances = store.latestBalances()
-            return accounts.map { account in
+            for account in accounts {
                 let latest = balances[account.id]
-                return AccountLine(id: account.id, name: account.name, kind: account.kind, countsAsLiquid: account.countsAsLiquid,
-                                   balanceCents: latest?.amountCents, balanceDay: latest.flatMap { NoteDayKey.day($0.dayKey) })
+                let line = AccountLine(id: account.id, name: account.name, kind: account.kind, countsAsLiquid: account.countsAsLiquid,
+                                       balanceCents: latest?.amountCents, balanceDay: latest.flatMap { NoteDayKey.day($0.dayKey) })
+                if account.isArchived {
+                    lists.archived.append(line)
+                } else {
+                    lists.active.append(line)
+                }
             }
+            return lists
         }
+    }
+
+    var accountLines: [AccountLine] { accountLists.active }
+
+    var archivedAccountLines: [AccountLine] {
+        guard !lock.isConcealed else { return [] }
+        return accountLists.archived
     }
 
     /// The sum of the latest balances of the accounts that are not archived; a liability counts with its negative balance. An account
