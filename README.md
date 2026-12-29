@@ -303,6 +303,12 @@ Unter **Finanzen → Prognose → Geplante Einmalposten** zeigt Tagwerk in der L
 - [Kontostände nachtragen](docs/kontostaende-nachtragen.md) zeigt an Beispielen, welche Beträge leere Felder am gewählten Datum übernehmen.
 - [Fokusverlauf](docs/fokusverlauf.md) erklärt, wie du die Sitzungen eines Tages aufrufst und wie sich die Fokuszeit berechnet.
 
+- **Zeitblöcke** – [Terminkollisionen beim Anlegen erkennen](docs/new-block-overlap.md) und [Löschwahl bei „Warte auf“ prüfen](docs/warten-zeitbloecke.md)
+- **Wecker und Leseplan** – [Mehrere Weckzeiten überspringen](docs/wecker-mehrfachauswahl.md) und [Lesetermine wiederherstellen](docs/daily/undo-reading-plan-redistribution.md)
+- **Erfassen** – [Schrittzahlen beim Tageswechsel](docs/schritte-tageswechsel.md) und [Suchbegriff in der Lebensmittelsuche ändern](docs/online-lebensmittelsuche.md)
+- **Entwürfe** – [Notiztabellen](docs/notizen-tabellenentwurf.md) und [Einmalposten in der Finanzprognose](docs/einmalposten-entwurf.md) weiterbearbeiten oder verwerfen
+- **Kontakte** – [Zuordnungen für GitHub und Jira durchsuchen](docs/search-contact-links.md)
+
 ## Tagwerk verbessern
 
 Das reguläre Projekt hat kein Telemetrieziel. Unter **Einstellungen → Datenschutz → Tagwerk verbessern** stehen die beiden freiwilligen Freigaben, die Datenvorschau und der Widerruf. Die Einrichtung lässt sich jederzeit ohne Freigabe fortsetzen. Die gesonderte Testkonfiguration akzeptiert nur eine lokale HTTPS-Verbindung im Debug-Simulator.
