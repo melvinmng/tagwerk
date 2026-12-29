@@ -6,6 +6,7 @@ import TagwerkCore
 struct WeekPlanningSheet: View {
     @State private var model: WeekPlanningModel
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.locale) private var locale
 
     init(model: WeekPlanningModel) {
         _model = State(initialValue: model)
@@ -18,27 +19,7 @@ struct WeekPlanningSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        StepBar(number: model.stepNumber, count: model.stepCount)
-                        Text(weekTitle).font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
-                        Text(model.stepTitle).font(.title2.weight(.bold))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(Self.stepSubtitle(number: model.stepNumber, count: model.stepCount, next: model.nextStepTitle))
-                            .font(.subheadline).foregroundStyle(.secondaryText)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                }
-                switch model.step {
-                case .review: reviewSteps
-                case .reflection: WeekReflectionFields(reflection: Bindable(model.weekReview).reflection, inPlanning: true)
-                case .deadlines: deadlineSteps
-                case .plan: planSteps
-                case .habits: habitSteps
-                }
-            }
+            TimelineView(.everyMinute) { _ in stepList }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Wochenplanung")
             .navigationBarTitleDisplayMode(.inline)
@@ -49,6 +30,30 @@ struct WeekPlanningSheet: View {
             .task { await model.load() }
             // Swiping the sheet away saves what was typed.
             .onDisappear { model.close() }
+        }
+    }
+
+    private var stepList: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    StepBar(number: model.stepNumber, count: model.stepCount)
+                    Text(weekTitle).font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
+                    Text(model.stepTitle).font(.title2.weight(.bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(Self.stepSubtitle(number: model.stepNumber, count: model.stepCount, next: model.nextStepTitle))
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+            switch model.step {
+            case .review: reviewSteps
+            case .reflection: WeekReflectionFields(reflection: Bindable(model.weekReview).reflection, inPlanning: true)
+            case .deadlines: deadlineSteps
+            case .plan: planSteps
+            case .habits: habitSteps
+            }
         }
     }
 
@@ -124,17 +129,18 @@ struct WeekPlanningSheet: View {
     @ViewBuilder
     private var deadlineSteps: some View {
         let entries = model.deadlines
-        let overdue = entries.filter { $0.day < model.today }
+        let overdue = entries.filter { $0.status != .upcoming }
+        let upcoming = entries.filter { $0.status == .upcoming }
         if !overdue.isEmpty {
             Section { deadlineRows(overdue) } header: {
                 Text("Überfällig").foregroundStyle(.secondaryText)
             }
         }
         Section {
-            if entries.count == overdue.count {
+            if upcoming.isEmpty {
                 Text("Keine weiteren Fälligkeiten.").foregroundStyle(.secondaryText)
             } else {
-                deadlineRows(entries.filter { $0.day >= model.today })
+                deadlineRows(upcoming)
             }
         } header: {
             if !overdue.isEmpty { Text(weekTitle).foregroundStyle(.secondaryText) }
@@ -148,7 +154,20 @@ struct WeekPlanningSheet: View {
         ForEach(entries.indices, id: \.self) { index in
             let entry = entries[index]
             LabeledContent {
-                Text(Self.dayText(entry.day, calendar: model.calendar)).font(.caption).foregroundStyle(.secondaryText)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Self.dayText(entry.day, calendar: model.calendar, locale: locale))
+                    if let time = entry.time {
+                        Text(DateText.time(time, calendar: model.calendar, locale: locale))
+                    } else if !entry.isEvent {
+                        Text("Ohne Uhrzeit")
+                    }
+                    if entry.status == .overdueToday {
+                        Text("Heute überfällig").foregroundStyle(.orangeText)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondaryText)
+                .multilineTextAlignment(.trailing)
             } label: {
                 Label(entry.title, systemImage: entry.isEvent ? "flag.fill" : "checklist")
             }
@@ -212,8 +231,8 @@ struct WeekPlanningSheet: View {
     }
 
     /// "Mo. 23.11."
-    static func dayText(_ day: PlanDay, calendar: Calendar) -> String {
-        DateText.shortWeekday(day, calendar: calendar) + " " + DateText.numericDay(day, calendar: calendar)
+    static func dayText(_ day: PlanDay, calendar: Calendar, locale: Locale = .current) -> String {
+        DateText.shortWeekday(day, calendar: calendar, locale: locale) + " " + DateText.numericDay(day, calendar: calendar, locale: locale)
     }
 }
 

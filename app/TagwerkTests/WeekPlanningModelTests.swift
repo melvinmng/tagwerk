@@ -10,7 +10,7 @@ struct WeekPlanningModelTests {
     let store: IntakeStore
     let settings: AppSettings
     let routines: RoutineStore
-    let calendar = Calendar.tagwerk
+    let calendar = testCalendar()
     final class Opened { var days: [PlanDay] = [] }
     let opened = Opened()
 
@@ -22,13 +22,15 @@ struct WeekPlanningModelTests {
     }
 
     /// Wednesday is the 18th, Sunday the 22nd of November 2026.
-    private func make(today: Int, tasks: [TaskItem] = [], events: [WeekPlanningModel.DeadlineEvent] = []) -> WeekPlanningModel {
-        let now = PlanDay(year: 2026, month: 11, day: today).startDate(in: calendar).addingTimeInterval(12 * 3600)
+    private func make(today: Int, tasks: [TaskItem] = [], events: [WeekPlanningModel.DeadlineEvent] = [],
+                      now: (() -> Date)? = nil) -> WeekPlanningModel {
+        let noon = DueDate(year: 2026, month: 11, day: today, hour: 12).startDate(in: calendar)
+        let clock = now ?? { noon }
         let opened = self.opened
-        let review = WeekReviewModel(store: store, health: FakeHealthStore(), settings: settings, calendar: calendar, now: { now },
+        let review = WeekReviewModel(store: store, health: FakeHealthStore(), settings: settings, calendar: calendar, now: clock,
                                      completedReminders: { _ in [] }, completedLocalTasks: { _ in [] },
                                      routineStore: routines, openPlanWeek: { opened.days.append($0) })
-        return WeekPlanningModel(weekReview: review, calendar: calendar, now: { now }, tasks: { tasks }, deadlineEvents: { _ in events })
+        return WeekPlanningModel(weekReview: review, calendar: calendar, now: clock, tasks: { tasks }, deadlineEvents: { _ in events })
     }
 
     private func reflection(_ day: Int) -> WeekReflection { routines.reflection(weekStart: PlanDay(year: 2026, month: 11, day: day)) }
@@ -155,7 +157,47 @@ struct WeekPlanningModelTests {
         #expect(model.deadlineTasks.map(\.title) == ["Überfällig", "Diese Woche"])
         #expect(model.deadlineEvents.map(\.title) == ["Abgabe Bericht", "Klausur"])
         #expect(model.deadlines.map(\.title) == ["Überfällig", "Abgabe Bericht", "Diese Woche", "Klausur"])
-        #expect(model.deadlines.filter { $0.day < model.today }.map(\.title) == ["Überfällig"])
+        #expect(model.deadlines.filter { $0.status == .overdue }.map(\.title) == ["Überfällig"])
+    }
+
+    @Test func weekPlanning_deadlinesSortTimedTasksBeforeDateOnlyEntries() async {
+        let midnight = DueDate(year: 2026, month: 11, day: 18, hour: 0)
+        let morning = DueDate(year: 2026, month: 11, day: 18, hour: 9, minute: 30)
+        let afternoon = DueDate(year: 2026, month: 11, day: 18, hour: 15)
+        let dateOnly = DueDate(year: 2026, month: 11, day: 18)
+        let previousDay = DueDate(year: 2026, month: 11, day: 17, hour: 23)
+        let tasks = [makeTask("Afternoon", source: .jira, due: afternoon),
+                     makeTask("Date only", source: .local, due: dateOnly),
+                     makeTask("Morning", source: .reminders, due: morning),
+                     makeTask("Previous day", source: .local, due: previousDay),
+                     makeTask("Midnight", source: .local, due: midnight)]
+        let events = [WeekPlanningModel.DeadlineEvent(title: "Calendar deadline", day: PlanDay(dateOnly))]
+        let model = make(today: 18, tasks: tasks, events: events)
+        await model.reloadDeadlines()
+
+        let deadlines = model.deadlines
+        #expect(deadlines.map(\.title) == ["Previous day", "Midnight", "Morning", "Afternoon", "Date only", "Calendar deadline"])
+        #expect(deadlines.map(\.time) == [previousDay.startDate(in: calendar), midnight.startDate(in: calendar),
+                                          morning.startDate(in: calendar), afternoon.startDate(in: calendar), nil, nil])
+        #expect(deadlines.map(\.status) == [.overdue, .overdueToday, .overdueToday, .upcoming, .upcoming, .upcoming])
+        #expect(deadlines.filter(\.isEvent).map(\.title) == ["Calendar deadline"])
+    }
+
+    @Test func weekPlanning_deadlineStatusFollowsTheClockWithoutReloadingTasks() async {
+        let due = DueDate(year: 2026, month: 11, day: 18, hour: 12)
+        let day = PlanDay(due)
+        let tasks = [makeTask("Timed", source: .local, due: due),
+                     makeTask("Date only", source: .local, due: DueDate(year: 2026, month: 11, day: 18))]
+        let event = WeekPlanningModel.DeadlineEvent(title: "Calendar deadline", day: day)
+        var now = due.startDate(in: calendar)
+        let model = make(today: 18, tasks: tasks, events: [event], now: { now })
+        await model.reloadDeadlines()
+
+        #expect(model.deadlines.map(\.status) == [.upcoming, .upcoming, .upcoming])
+        now = now.addingTimeInterval(1)
+        #expect(model.deadlines.map(\.status) == [.overdueToday, .upcoming, .upcoming])
+        now = day.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        #expect(model.deadlines.map(\.status) == [.overdue, .overdue, .overdue])
     }
 
     @Test func weekPlanning_planStep_opensThePlannedWeekInPlanen() async {

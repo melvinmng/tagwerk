@@ -4542,6 +4542,7 @@
   "Beim Sichern wählst du, für welche Termine die Änderung gilt.": "When you save, choose which events to apply the change to.",
   "Antworten sind freiwillig und werden beim Verlassen gespeichert.": "Answers are optional and saved when you leave this step.",
   "Keine weiteren Fälligkeiten.": "No more deadlines.",
+  "Heute überfällig": "Overdue today",
   "Wochenansicht öffnen": "Open week view",
   "In der Wochenansicht kannst du selbst planen oder den KI-Plan starten. Beim Öffnen wird nichts gesendet.": "Plan manually or start the AI plan in week view. Opening it sends nothing.",
   "%lld verarbeitet": "%lld processed",
