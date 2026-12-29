@@ -25,6 +25,21 @@ final class FriendsManageUITests: FriendsUITestCase {
         try AuditAllowlist.audit(app, screen: "Freunde › Kontakte", for: [.textClipped])
     }
 
+    func testAddPersonWithoutContact() {
+        openFriends()
+        openAddMenu(AccessibilityID.Friends.addWithoutContact)
+        let givenName = app.textFields[AccessibilityID.Friends.addGivenName]
+        XCTAssertTrue(givenName.waitForExistence(timeout: Self.timeout), "The sheet \"Neue Person\" did not open")
+        XCTAssertFalse(app.buttons[AccessibilityID.Friends.addSave].isEnabled, "\"Anlegen\" is on without a name")
+        givenName.tap()
+        givenName.typeText("Anna")
+        app.buttons[AccessibilityID.Friends.addSave].tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.addSave].waitForNonExistence(timeout: Self.timeout), "The sheet stayed open")
+        let anna = row("Anna")
+        scrollTo(anna)
+        XCTAssertTrue(anna.label.contains("Noch offen"), "A person without an entry is not \"Noch offen\": \(anna.label)")
+    }
+
     func testMatchingNameShowsExistingCircleAndAllowsCreation() {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)
@@ -47,21 +62,6 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue(save.isEnabled)
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: Self.timeout))
-    }
-
-    func testAddPersonWithoutContact() {
-        openFriends()
-        openAddMenu(AccessibilityID.Friends.addWithoutContact)
-        let givenName = app.textFields[AccessibilityID.Friends.addGivenName]
-        XCTAssertTrue(givenName.waitForExistence(timeout: Self.timeout), "The sheet \"Neue Person\" did not open")
-        XCTAssertFalse(app.buttons[AccessibilityID.Friends.addSave].isEnabled, "\"Anlegen\" is on without a name")
-        givenName.tap()
-        givenName.typeText("Anna")
-        app.buttons[AccessibilityID.Friends.addSave].tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.Friends.addSave].waitForNonExistence(timeout: Self.timeout), "The sheet stayed open")
-        let anna = row("Anna")
-        scrollTo(anna)
-        XCTAssertTrue(anna.label.contains("Noch offen"), "A person without an entry is not \"Noch offen\": \(anna.label)")
     }
 
     func testImportAddsTwoAndUpdatesOne() {
