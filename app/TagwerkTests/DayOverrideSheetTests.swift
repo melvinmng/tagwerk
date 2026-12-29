@@ -27,3 +27,45 @@ struct DayOverrideSheetTests {
         }
     }
 }
+
+struct BlockTimingTests {
+    @Test
+    func changingStartOrDurationCanCrossTheDeadline() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Kathmandu"))
+        let start = DueDate(year: 2026, month: 12, day: 31, hour: 23).startDate(in: calendar)
+        let due = DueDate(year: 2027, month: 1, day: 1, hour: 0)
+        let defaultBlock = BlockTiming(start: start, minutes: nil)
+
+        #expect(defaultBlock.minutes == 60)
+        #expect(defaultBlock.end == due.startDate(in: calendar))
+        #expect(!defaultBlock.exceeds(due, calendar: calendar))
+        #expect(!BlockTiming(start: start, minutes: 59).exceeds(due, calendar: calendar))
+        #expect(BlockTiming(start: start, minutes: 61).exceeds(due, calendar: calendar))
+        let later = BlockTiming(start: start.addingTimeInterval(60), minutes: nil)
+        #expect(later.exceeds(due, calendar: calendar))
+        #expect(!later.exceeds(nil, calendar: calendar))
+    }
+
+    @Test
+    func dateOnlyDeadlineIncludesTheWholeLocalDayAcrossClockChanges() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        for due in [DueDate(year: 2026, month: 3, day: 29), DueDate(year: 2026, month: 10, day: 25)] {
+            let start = PlanDay(due).date(wallMinutes: 23 * 60 + 30, calendar: calendar)
+            #expect(!BlockTiming(start: start, minutes: 29).exceeds(due, calendar: calendar))
+            #expect(!BlockTiming(start: start, minutes: 30).exceeds(due, calendar: calendar))
+            #expect(BlockTiming(start: start, minutes: 31).exceeds(due, calendar: calendar))
+        }
+    }
+
+    @Test
+    func elapsedDurationCrossesTheSpringClockChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let start = DueDate(year: 2026, month: 3, day: 29, hour: 1, minute: 30).startDate(in: calendar)
+        let due = DueDate(year: 2026, month: 3, day: 29, hour: 3, minute: 30)
+        #expect(!BlockTiming(start: start, minutes: 60).exceeds(due, calendar: calendar))
+        #expect(BlockTiming(start: start, minutes: 61).exceeds(due, calendar: calendar))
+    }
+}
