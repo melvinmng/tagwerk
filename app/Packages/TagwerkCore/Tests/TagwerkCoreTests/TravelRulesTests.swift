@@ -199,6 +199,16 @@ struct TravelRulesTests {
         #expect(segment.minutes == 10)
     }
 
+    @Test func fixedDepartureCanStartBeforeTheGridShowsTheTravelBlock() throws {
+        let appointment = event("a", 10, 60, location: nil)
+        let mode = TravelOverrideMode.fixed(minutes: 35)
+        let preview = try #require(FixedTravelDeparturePreview(eventStart: appointment.start, mode: mode, calendar: calendar))
+        let segment = try #require(segments([appointment], minutes: [:], overrides: ["a": mode]).first)
+        #expect(preview.departure == instant(2026, 11, 18, 23, 35))
+        #expect(preview.beginsBeforeEventDay)
+        #expect(segment.range == 0..<10)
+    }
+
     @Test func missingMinutes_hasNoSegment() {
         let events = [event("a", 540, 600, location: "Büro, Berlin"), event("b", 630, 690, location: "Kunde, Potsdam")]
         let found = segments(events, minutes: ["b": 20])

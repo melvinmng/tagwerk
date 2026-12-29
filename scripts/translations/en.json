@@ -50,6 +50,8 @@
   "Eiweiß": "Protein",
   "Fett": "Fat",
   "Feste Dauer": "Fixed duration",
+  "Abfahrtszeit": "Departure time",
+  "Das Tagesraster zeigt nur den Teil der Fahrzeit am Termintag.": "The day grid shows only the portion of the travel time on the day of the event.",
   "Fußball": "Soccer",
   "Gemischtes Cardio": "Mixed cardio",
   "Kalorien": "Calories",
