@@ -7,6 +7,17 @@ enum WaitingMenu {
         case waitFor, answered, moveFollowUp, backToFlow, edit
     }
 
+    /// Keep the date ahead of the overdue marker so adjacent offsets remain distinguishable in narrow menus.
+    static func moveTitle(days: Int, due: DueDate, today: PlanDay, calendar: Calendar, locale: Locale = .current) -> String {
+        let offset = WaitingDefaultFollowUp.title(days: days)
+        guard let day = WaitingDefaultFollowUp.date(days: days, due: due, since: today, calendar: calendar) else { return offset }
+        let date = day.year == today.year
+            ? DateText.numericDay(day, calendar: calendar, locale: locale)
+            : DateText.numericDate(day, calendar: calendar, locale: locale)
+        let title = "\(offset) · \(date)"
+        return day < today ? "\(title) · \(String(localized: "überfällig"))" : title
+    }
+
     /// Without a mark: "Warte auf …". With a mark: the four actions. Repeating or completed tasks: nothing (WA11a). The entries do
     /// not depend on the source: a mark is Tagwerk's own, so it also works while GitHub is offline.
     static func entries(state: WaitingState, isRecurring: Bool, isCompleted: Bool) -> [Entry] {
@@ -170,9 +181,11 @@ struct WaitingMoveButtons: View {
 
     var body: some View {
         let waiting = environment.waiting
-        if item.due != nil {
+        if let due = item.due {
+            let today = waiting.planning.today
+            let calendar = waiting.planning.calendar
             ForEach(WaitingRule.quickFollowUpDays, id: \.self) { days in
-                Button(WaitingDefaultFollowUp.title(days: days)) {
+                Button(WaitingMenu.moveTitle(days: days, due: due, today: today, calendar: calendar)) {
                     Task { await waiting.moveFollowUp(item, beforeDue: days) }
                 }
             }

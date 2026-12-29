@@ -2,9 +2,12 @@ import XCTest
 
 /// "Warte auf" in the task list (#453): the sections "Nachfassen" and "Warte auf", the badge under a title, setting a mark from the
 /// context menu and answering or moving a follow-up. The people in the demo data (`-TagwerkUITestWaiting`) are invented. The tests
-/// check identifiers and the beginning of texts, never a date. Every audit is one test with a fresh start and the fixed clock.
+/// use a fixed clock for date assertions. Every audit is one test with a fresh start and the fixed clock.
 final class WaitingListUITests: WaitingUITestCase {
     override var extraLaunchArguments: [String] {
+        if name.contains("FollowUpDates") {
+            return super.extraLaunchArguments + ["-TagwerkUITestNow", "2026-12-30T10:00"]
+        }
         if name.contains("LargestTextAndDark") {
             return super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
         }
@@ -246,6 +249,31 @@ final class WaitingListUITests: WaitingUITestCase {
         XCTAssertTrue(row("Rückruf Steuerberater").waitForExistence(timeout: Self.timeout), "Undo did not bring the task back")
         eventually("Undo did not restore the mark: \(label(of: "Rückruf Steuerberater"))") {
             self.label(of: "Rückruf Steuerberater").contains("wartet auf Hr. Brandt")
+        }
+    }
+
+    // The offer is due four days after the fixed clock, on January 3.
+    func testFollowUpDatesInContextMenu() {
+        openTasks()
+        let title = "Angebot Druckerei prüfen"
+        openMenu(of: title)
+        menuButton("Nachfassen verschieben").tap()
+        _ = onScreen(label: "1 Tag vorher · 02.01.2027")
+        _ = onScreen(label: "7 Tage vorher · 27.12. · überfällig")
+        onScreen(label: "3 Tage vorher · 31.12.").tap()
+        eventually("Tomorrow's follow-up should rest in the collapsed waiting section") { !self.row(title).exists }
+    }
+
+    func testFollowUpDatesInSwipeDialog() {
+        openTasks()
+        let title = "Angebot Druckerei prüfen"
+        _ = scrollClearOfTabBar(row(title))
+        row(title).swipeLeft()
+        onScreen(label: "Nachfassen").tap()
+        _ = onScreen(label: "3 Tage vorher · 31.12.")
+        onScreen(label: "7 Tage vorher · 27.12. · überfällig").tap()
+        eventually("The overdue follow-up should remain visible") {
+            self.row(title).exists && self.label(of: title).contains("nachfassen seit")
         }
     }
 
