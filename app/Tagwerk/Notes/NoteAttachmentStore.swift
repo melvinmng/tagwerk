@@ -69,16 +69,24 @@ final class NoteAttachmentStore {
     }
 
     /// Copies a file into the store. `url` may be outside the app (the file importer hands out security-scoped URLs).
+    /// With `convertingImages`, JPEG, PNG and HEIC files go through the same JPEG encoder as photos.
     /// Throws `.tooLarge` above `maximumFileBytes`.
     @discardableResult
-    func addFile(at url: URL, to noteID: UUID) throws -> NoteAttachmentRecord {
+    func addFile(at url: URL, to noteID: UUID, convertingImages: Bool = false) throws -> NoteAttachmentRecord {
         let isScoped = url.startAccessingSecurityScopedResource()
         defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
         guard size <= Self.maximumFileBytes else { throw Failure.tooLarge }
         guard let data = try? Data(contentsOf: url) else { throw Failure.unreadable }
         guard data.count <= Self.maximumFileBytes else { throw Failure.tooLarge }
-        let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension)
+        let filenameType = UTType(filenameExtension: url.pathExtension.lowercased())
+        let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? filenameType
+        let inlineImageTypes: [UTType] = [.jpeg, .png, .heic]
+        if convertingImages, inlineImageTypes.contains(where: {
+            type?.conforms(to: $0) == true || filenameType?.conforms(to: $0) == true
+        }) {
+            return try addImage(data: data, to: noteID, name: url.lastPathComponent)
+        }
         return try store(data, fileName: url.lastPathComponent, type: type, noteID: noteID)
     }
 

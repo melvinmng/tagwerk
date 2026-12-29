@@ -286,8 +286,9 @@ extension NoteEditorView {
 
     func addFile(_ url: URL) {
         guard let attachments = store.attachments else { return }
-        run { try attachments.addFile(at: url, to: noteID) } insert: { record in
-            MarkdownText.reference(for: record.id, name: record.fileName, isImage: false)
+        run { try attachments.addFile(at: url, to: noteID, convertingImages: true) } insert: { record in
+            let isImage = record.typeIdentifier == UTType.jpeg.identifier
+            return MarkdownText.reference(for: record.id, name: record.fileName, isImage: isImage)
         }
     }
 
