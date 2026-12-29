@@ -35774,7 +35774,6 @@
       }
     },
     "Noch %lld Tage": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -35790,6 +35789,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap %lld more gold tiles"
+          }
+        }
+      }
+    },
+    "Noch 1 Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 day left"
           }
         }
       }

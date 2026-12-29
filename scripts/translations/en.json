@@ -4433,6 +4433,8 @@
   "Letzter Wert übernommen": "Last value filled in",
   "Multiplikation": "Multiplication",
   "Nachricht": "Message",
+  "Noch 1 Tag": "1 day left",
+  "Noch %lld Tage": "%lld days left",
   "Noch %lld Felder antippen": "Tap %lld more tiles",
   "Plus oder Minus": "Plus or minus",
   "Prüfe Zeichen %lld · erwartet wird „%@“.": "Check character %1$lld · expected “%2$@”.",

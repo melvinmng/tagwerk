@@ -58,7 +58,7 @@ struct FinanceGoalsPage: View {
                     .font(.subheadline).foregroundStyle(.secondaryText)
                 Text("\(FinanceText.forecastAmount(Self.remaining(for: goal, tracked: tracked))) fehlen noch")
                     .font(.subheadline).foregroundStyle(.secondaryText)
-                if !tracked.status.isReached && !tracked.status.isDue {
+                if !tracked.status.isReached && tracked.status.remainingMonths > 0 {
                     Text("\(FinanceText.forecastAmount(tracked.status.requiredPerMonth)) je Monat nötig")
                         .font(.subheadline.monospacedDigit())
                     AdaptiveValueRow {
@@ -87,6 +87,12 @@ struct FinanceGoalsPage: View {
             Label("Erreicht", systemImage: "checkmark.circle.fill").foregroundStyle(.greenText)
         } else if status.isDue {
             Label("Fällig", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orangeText)
+        } else if let days = status.countdownDays {
+            if days == 1 {
+                Label("Noch 1 Tag", systemImage: "calendar")
+            } else {
+                Label("Noch \(days) Tage", systemImage: "calendar")
+            }
         } else if status.isOnTrack {
             Label("Im Plan", systemImage: "checkmark.circle").foregroundStyle(.greenText)
         } else {
