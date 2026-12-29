@@ -5266,5 +5266,6 @@
   "„%@“ · Wie viel ist aktuell offen? Nur die Anzahl sichtbarer offener, überfälliger und wartender Aufgaben, geschätzte Minuten und die Anzahl ohne Schätzung.": "“%@” · How much work is still open? Only counts of visible open, overdue and waiting tasks, estimated minutes and the number of tasks without an estimate.",
   "Freier Fokus": "Focus session",
   "Keine Kontakte ausgewählt": "No contacts selected",
-  "Nur ausgewählte": "Selected only"
+  "Nur ausgewählte": "Selected only",
+  "Zeile duplizieren": "Duplicate row"
 }
