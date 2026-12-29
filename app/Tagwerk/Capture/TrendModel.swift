@@ -24,6 +24,8 @@ final class TrendModel {
     private(set) var plan: GoalPlan
     /// Every measurement read, own and foreign, oldest first.
     private(set) var measurements: [WeightMeasurement] = []
+    /// The entry that supplied the day value on each day with more than one measurement.
+    private(set) var markedWeightIDs: Set<UUID> = []
     private(set) var summary = WeightTrend.Summary()
     /// The 7-day mean over the selected weight period.
     private(set) var meanLine: [(day: PlanDay, kilograms: Double)] = []
@@ -47,7 +49,9 @@ final class TrendModel {
         requestID += 1
         let request = requestID
         loadIntake()
-        loadWeight(await capture.weights.measurements(in: weightInterval))
+        let weights = await capture.weights.measurements(in: weightInterval)
+        guard request == requestID else { return }
+        loadWeight(weights)
         // Health values reach the store now; the charts follow with the days that were empty before.
         guard let span = TrendRules.span(period, today: today, calendar: calendar) else { return }
         await capture.budgets.refreshHealth(in: DateInterval(start: span.lowerBound.startDate(in: calendar), end: tomorrowStart))
@@ -108,7 +112,9 @@ final class TrendModel {
 
     private func rebuildWeight() {
         plan = capture.budgets.plan(on: today)
-        let days = WeightRules.dayValues(measurements, calendar: calendar)
+        let selection = WeightRules.daySelection(measurements, calendar: calendar)
+        let days = selection.values
+        markedWeightIDs = selection.markedIDs
         summary = WeightTrend.summary(days, today: today, targetKg: plan.targetWeightKg, calendar: calendar)
         let span = TrendRules.weightSpan(weightPeriod, today: today, calendar: calendar)
         meanLine = WeightTrend.averageSeries(days.mapValues(\.kilograms), from: span.lowerBound, to: span.upperBound, calendar: calendar)
