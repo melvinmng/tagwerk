@@ -11673,6 +11673,16 @@
         }
       }
     },
+    "Beim Sichern werden die künftigen Zeitblöcke dieser Aufgabe aus dem Kalender gelöscht. Neu hinzugefügte Blöcke bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you save, this task’s future time blocks will be deleted from the calendar. Blocks you just added will be kept."
+          }
+        }
+      }
+    },
     "Beim Sichern wählst du, für welche Termine die Änderung gilt.": {
       "localizations": {
         "en": {
@@ -31303,6 +31313,26 @@
         }
       }
     },
+    "Künftige Zeitblöcke löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete future time blocks"
+          }
+        }
+      }
+    },
+    "Künftige Zeitblöcke mitverschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move future time blocks to the new workday"
+          }
+        }
+      }
+    },
     "Kürzer": {
       "localizations": {
         "en": {
@@ -44359,6 +44389,16 @@
         }
       }
     },
+    "Tageswechsel abbrechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel workday change"
+          }
+        }
+      }
+    },
     "Tageszuordnungen %lld": {
       "localizations": {
         "en": {
@@ -51028,6 +51068,7 @@
       }
     },
     "Zeitblöcke mitverschieben": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
