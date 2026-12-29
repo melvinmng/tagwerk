@@ -415,7 +415,7 @@ Grenzen der Prüfung: Die abgerufenen Seiten tragen im Text keinen „Stand“; 
 5. **Wiederkehrende Posten:** Liste nach Einnahmen, Fixkosten, Sparen; Summe je Monat (jährliche Posten anteilig) und nächste Fälligkeiten.
 6. **Geplante Posten:** Einmalposten mit Datum und dem Schalter „mitrechnen“.
 7. **Prognose:** Diagramm über 12 Monate mit Band, Marken für Einmalposten, Warnmonat; darunter dieselben Werte als Tabelle.
-8. **Sparziele:** Ziel, Zieltag, nötige Monatsrate, Stand.
+8. **Sparziele:** Ziel, Zieltag, nötige Monatsrate, Stand. Die Übersicht zeigt das erste noch nicht erreichte Ziel in der Reihenfolge der Zielseite; sind alle erreicht, zeigt sie das erste Ziel. Erreichte und fällige Ziele tragen den jeweiligen Status statt einer Monatsrate.
 9. **Rechner:** fünf Rechner; jede Rechnung lässt sich benennen und speichern.
 10. **Ohne eigene Entscheidung:** Löschen mit der vorhandenen Rückgängig-Kapsel; „Alle Finanzdaten löschen“ in den Einstellungen des Moduls; Deutsch und Englisch; ein Treffer „Finanzen“ in der Suche der Einstellungen. Die globale Suche durchsucht keine Finanzdaten.
 
