@@ -122,15 +122,39 @@ struct DayPlannerSettingsView: View {
                 if rule.windowEndMinutes - rule.windowStartMinutes < rule.durationMinutes {
                     Text("Das Zeitfenster ist zu kurz für die gewählte Dauer.").foregroundStyle(.orangeText)
                 }
+                Text("Wochentage")
+                movementPreset("Mo–Fr", weekdays: [2, 3, 4, 5, 6], identifier: "weekdays", selected: rule.weekdays)
+                movementPreset("Wochenende", weekdays: [1, 7], identifier: "weekend", selected: rule.weekdays)
+                movementPreset("Alle Tage", weekdays: [1, 2, 3, 4, 5, 6, 7], identifier: "all", selected: rule.weekdays)
                 ForEach(names.indices, id: \.self) { index in
                     let weekday = (calendar.firstWeekday - 1 + index) % 7 + 1
                     Toggle(names[index], isOn: movementWeekday(weekday))
                         .accessibilityIdentifier("dayPlanner.movement.weekday.\(weekday)")
                 }
+                if rule.weekdays.isEmpty {
+                    Text("Ohne ausgewählte Wochentage gibt es keine Bewegungsvorschläge.")
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityIdentifier("dayPlanner.movement.noWeekdays")
+                }
             }
         } footer: {
             WrappingTextLabel.footnote("Der Tagesplaner schlägt Bewegung vor, wenn nach den Aufgaben noch Platz ist.")
         }
+    }
+
+    private func movementPreset(_ title: LocalizedStringKey, weekdays: Set<Int>, identifier: String, selected: Set<Int>) -> some View {
+        Button {
+            rulesBinding(\.movement.weekdays).wrappedValue = weekdays
+        } label: {
+            HStack {
+                Text(title)
+                Spacer()
+                if selected == weekdays { Image(systemName: "checkmark") }
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("dayPlanner.movement.preset.\(identifier)")
+        .accessibilityAddTraits(selected == weekdays ? .isSelected : [])
     }
 
     private func movementTime(_ path: WritableKeyPath<DayPlannerRules, Int>) -> Binding<Date> {

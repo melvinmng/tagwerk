@@ -117,8 +117,14 @@ struct EntrySheet: View {
             if event.isRecurring {
                 Label("Wiederholt sich", systemImage: "arrow.trianglehead.2.clockwise").foregroundStyle(.secondaryText)
             }
-            if let location = event.location, !location.isEmpty {
-                eventAttribute("Ort", value: location)
+            if let location = EventLocation(event.location) {
+                eventAttribute("Ort", value: location.text)
+                Button("Ort kopieren", systemImage: "document.on.document") {
+                    UIPasteboard.general.string = location.text
+                }
+                Button("In Apple Karten suchen", systemImage: "map") {
+                    if let url = location.mapsSearchURL { openURL(url) }
+                }
             }
             TravelInfoRow(event: event, model: model)
             if let notes = event.notes, !notes.isEmpty, !CalendarBlockRules.isBlockNote(notes) {

@@ -207,6 +207,35 @@ final class NoteInsertUITests: UITestCase {
         XCTAssertEqual(editorText, before, "A cancelled table changed the text")
     }
 
+    func testMovingTableColumnKeepsTheCellFocusedAndSupportsUndo() {
+        openDemoNoteForWriting()
+        app.buttons[AccessibilityID.NoteEditor.insertMenu].tap()
+        tapButton("Tabelle")
+        XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableDone].waitForExistence(timeout: Self.timeout))
+        fillCells(["A", "B", "C", "eins", "zwei"])
+        tableCell(6).tap()
+
+        let columns = app.buttons["table.columnOptions"].firstMatch
+        columns.tap()
+        tapButton("Spalte nach rechts verschieben")
+        eventually("The header and body cell did not move together") {
+            self.tableCell(1).value as? String == "A" && self.tableCell(4).value as? String == "eins"
+        }
+        waitUntilScreenIsStable()
+        app.typeText("drei")
+        eventually("Typing did not reach the moved cell") { self.tableCell(7).value as? String == "drei" }
+
+        tapButton("Rückgängig")
+        eventually("Undo lost the edit made after the move") { self.tableCell(6).value as? String == "drei" }
+        columns.tap()
+        tapButton("Spalte nach rechts verschieben")
+        tapTableDone()
+        eventually("The new column order was not written to the note") {
+            self.editorText?.contains("| B    | A    | C   |") == true
+                && self.editorText?.contains("| zwei | eins |     |") == true
+        }
+    }
+
     func testEditTableFromView_writesBackAligned() {
         openDemoNoteForWriting()
         app.buttons[AccessibilityID.NoteEditor.insertMenu].tap()

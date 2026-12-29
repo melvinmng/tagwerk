@@ -226,6 +226,17 @@ public struct MarkdownTable: Sendable, Equatable {
         rows.insert(rows.remove(at: from), at: to)
     }
 
+    /// Moves a column and its alignment; `to` is the position the column has afterwards.
+    public mutating func moveColumn(from: Int, to: Int) {
+        guard header.indices.contains(from), header.indices.contains(to), from != to else { return }
+        header.insert(header.remove(at: from), at: to)
+        alignments.insert(alignments.remove(at: from), at: to)
+        for row in rows.indices {
+            let cell = rows[row].remove(at: from)
+            rows[row].insert(cell, at: to)
+        }
+    }
+
     public mutating func setAlignment(_ alignment: Alignment, column: Int) {
         guard alignments.indices.contains(column) else { return }
         alignments[column] = alignment

@@ -68,6 +68,44 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         amount("loanBalance", beginsWith: "227.907,12")
     }
 
+    func testSavedCalculationSearchAndClear() {
+        openFinance()
+        let entry = app.buttons["finance.calculators"]
+        scrollTo(entry, maxSwipes: 16)
+        entry.tap()
+        let search = app.textFields["financeCalculator.search"]
+        scrollTo(search, maxSwipes: 16)
+        search.tap()
+        search.typeText("wohnung\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        let saved = app.buttons.containing(.staticText, identifier: "Wohnung").firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: Self.timeout))
+        waitUntilGone(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch)
+        scrollTo(saved)
+        saved.tap()
+        amount("loanRate", beginsWith: "1.400,00")
+        app.navigationBars.buttons.firstMatch.tap()
+        let clear = app.buttons["financeCalculator.clearSearch"]
+        scrollTo(clear, maxSwipes: 16)
+        clear.tap()
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("Darlehen\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        XCTAssertTrue(saved.waitForExistence(timeout: Self.timeout))
+        waitUntilGone(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch)
+        clear.tap()
+        search.tap()
+        search.typeText("keintreffer\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        XCTAssertTrue(app.staticTexts["Keine passenden Rechnungen"].waitForExistence(timeout: Self.timeout))
+        let newCalculator = app.buttons["financeCalculator.open.savingsPlan"]
+        dragUntilClearOfBars(newCalculator, towardsTopWhileAbsent: true, what: "Savings plan calculator")
+        XCTAssertTrue(newCalculator.exists)
+        newCalculator.tap()
+        XCTAssertTrue(app.textFields["financeCalculator.field.monthlyRate"].waitForExistence(timeout: Self.timeout))
+    }
+
     func testPurchasingPowerReferenceCase() {
         openCalculator("purchasingPower")
         typeValue("1000", field: "amount")

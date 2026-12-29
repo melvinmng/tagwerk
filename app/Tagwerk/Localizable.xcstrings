@@ -1986,6 +1986,46 @@
         }
       }
     },
+    "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item omitted. At most 20 items at a time."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items omitted. At most 20 items at a time."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Artikel hinzufügen": {
       "localizations": {
         "en": {
@@ -7375,12 +7415,42 @@
         }
       }
     },
+    "Alle Statusdauern zeigen (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all status durations (%lld)"
+          }
+        }
+      }
+    },
+    "Alle Statuswechsel zeigen (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all status transitions (%lld)"
+          }
+        }
+      }
+    },
     "Alle Sätze stehen dort bereit, auch für Aktionstaste und Home-Bildschirm.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "All phrases are ready there, also for the Action button and the Home Screen."
+          }
+        }
+      }
+    },
+    "Alle Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every day"
           }
         }
       }
@@ -9392,6 +9462,16 @@
         }
       }
     },
+    "Artikel suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search items"
+          }
+        }
+      }
+    },
     "Artikel übersetzen …": {
       "localizations": {
         "en": {
@@ -10896,6 +10976,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "End"
+          }
+        }
+      }
+    },
+    "Beendet am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ended on %@"
           }
         }
       }
@@ -14001,6 +14091,16 @@
         }
       }
     },
+    "Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your entries are still in the form. Tap “Save” to try again."
+          }
+        }
+      }
+    },
     "Deine Einträge zu Essen, Trinken und Training sind in diesem Chat nicht verfügbar. Änderungen bestätigst du vor der Übernahme.": {
       "localizations": {
         "en": {
@@ -14785,6 +14885,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The previous copy is missing from iCloud. Sync has stopped to protect your data."
+          }
+        }
+      }
+    },
+    "Der geteilte Inhalt bleibt im Eingang.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shared item will stay in the inbox."
+          }
+        }
+      }
+    },
+    "Der geteilte Inhalt wird ebenfalls aus dem Eingang entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shared item will also be removed from the inbox."
           }
         }
       }
@@ -18912,6 +19032,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ends on"
+          }
+        }
+      }
+    },
+    "Endet heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ends today"
           }
         }
       }
@@ -23618,6 +23748,22 @@
         }
       }
     },
+    "Gespeicherte Rechnungen suchen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Rechnungen suchen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search saved calculations"
+          }
+        }
+      }
+    },
     "Gesperrt": {
       "localizations": {
         "en": {
@@ -23785,6 +23931,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared (%lld)"
+          }
+        }
+      }
+    },
+    "Geteilte Inhalte durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search shared items"
           }
         }
       }
@@ -26327,6 +26483,16 @@
         }
       }
     },
+    "In Apple Karten suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search in Apple Maps"
+          }
+        }
+      }
+    },
     "In Aufgaben zeigen": {
       "localizations": {
         "en": {
@@ -28515,6 +28681,16 @@
         }
       }
     },
+    "Keine Artikel gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No items found"
+          }
+        }
+      }
+    },
     "Keine Aufgaben": {
       "localizations": {
         "en": {
@@ -29216,6 +29392,22 @@
         }
       }
     },
+    "Keine passenden Rechnungen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine passenden Rechnungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching calculations"
+          }
+        }
+      }
+    },
     "Keine passenden Regeln": {
       "localizations": {
         "en": {
@@ -29232,6 +29424,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No matching events"
+          }
+        }
+      }
+    },
+    "Keine passenden geteilten Inhalte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching shared items"
           }
         }
       }
@@ -30376,6 +30578,16 @@
         }
       }
     },
+    "Lebensmittel konnte nicht gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the food."
+          }
+        }
+      }
+    },
     "Lebensmittel löschen": {
       "localizations": {
         "en": {
@@ -30995,6 +31207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use the list “%@” as your shopping list?"
+          }
+        }
+      }
+    },
+    "Login oder Kontaktname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login or contact name"
           }
         }
       }
@@ -33013,6 +33235,16 @@
         }
       }
     },
+    "Mo–Fr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mon–Fri"
+          }
+        }
+      }
+    },
     "Multiplikation": {
       "localizations": {
         "en": {
@@ -34432,6 +34664,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap one more gold tile"
+          }
+        }
+      }
+    },
+    "Noch einmal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log again"
+          }
+        }
+      }
+    },
+    "Noch einmal %lld ml von %@ erfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log %lld ml from %@ again"
           }
         }
       }
@@ -36302,6 +36554,16 @@
         }
       }
     },
+    "Ohne ausgewählte Wochentage gibt es keine Bewegungsvorschläge.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No exercise is suggested when no weekdays are selected."
+          }
+        }
+      }
+    },
     "Ohne diese Option zählen die ausgewählten Projekte, Boards und Filter zusammen. Ein Vorgang erscheint nur einmal.": {
       "localizations": {
         "en": {
@@ -36670,6 +36932,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Location"
+          }
+        }
+      }
+    },
+    "Ort kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy location"
           }
         }
       }
@@ -40806,6 +41078,26 @@
         }
       }
     },
+    "Spalte nach links verschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move column left"
+          }
+        }
+      }
+    },
+    "Spalte nach rechts verschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move column right"
+          }
+        }
+      }
+    },
     "Spalten und Felder wie in der Ansicht „%@“ auf GitHub.": {
       "localizations": {
         "en": {
@@ -43494,6 +43786,16 @@
         }
       }
     },
+    "Termindauer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event duration"
+          }
+        }
+      }
+    },
     "Termine": {
       "localizations": {
         "en": {
@@ -45376,6 +45678,16 @@
         }
       }
     },
+    "Verschiebt die Spalte zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moves the column back"
+          }
+        }
+      }
+    },
     "Verschiebungen %lld · Verlängerungen %lld · P1 ergänzt %lld": {
       "localizations": {
         "en": {
@@ -47239,6 +47551,16 @@
         }
       }
     },
+    "Weiterbearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep editing"
+          }
+        }
+      }
+    },
     "Weitere": {
       "localizations": {
         "en": {
@@ -48606,6 +48928,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekday and day of the month come from the due date."
+          }
+        }
+      }
+    },
+    "Wochentage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekdays"
           }
         }
       }
@@ -53906,6 +54238,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save changes"
+          }
+        }
+      }
+    },
+    "Änderungen verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes?"
           }
         }
       }

@@ -28,6 +28,8 @@ struct FoodEditSheet: View {
 
     @State private var draft: FoodEditDraft
     @State private var confirmsDelete = false
+    @State private var showsSaveError = false
+    @State private var didSave = false
     // Reading a nutrition label (decision LM3b).
     @State private var showsCamera = false
     @State private var showsConsent = false
@@ -54,7 +56,7 @@ struct FoodEditSheet: View {
     /// The values of the fields. A `DecimalField` shows one decimal place, but a field the user did not touch holds the exact value.
     private var typed: FoodValue {
         let fields = draft.fields
-        var food = original ?? FoodValue(name: "", reference: .per100g, kcal: 0)
+        var food = original ?? FoodValue(id: seed.id, name: "", reference: .per100g, kcal: 0)
         food.name = fields.name.trimmingCharacters(in: .whitespacesAndNewlines)
         food.reference = fields.reference
         food.kcal = fields.kcal.flatMap { $0.isFinite ? $0 : nil } ?? 0
@@ -148,7 +150,7 @@ struct FoodEditSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { close() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) { save() }
-                        .disabled(!canSave)
+                        .disabled(!canSave || didSave)
                         .accessibilityIdentifier(AccessibilityID.Food.saveButton)
                 }
             }
@@ -188,6 +190,11 @@ struct FoodEditSheet: View {
                 if UIImagePickerController.isSourceTypeAvailable(.camera), environment.ai.isSignedIn { showsCamera = true }
             }
             .onDisappear { stopReading() }
+            .alert("Lebensmittel konnte nicht gesichert werden.", isPresented: $showsSaveError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.")
+            }
             .alert("Werte vom Etikett übernehmen?", isPresented: $showsReplacementAlert) {
                 Button("Werte ersetzen", role: .destructive) { draft.confirmReplacement() }
                 Button("Eingaben behalten", role: .cancel) { draft.cancelScan() }
@@ -328,13 +335,18 @@ struct FoodEditSheet: View {
     }
 
     private func save() {
+        guard !didSave else { return }
         var food = Self.resolved(typed: typed, against: original)
         if draft.readFromLabel {
             // Values read from a photo and confirmed by the user are the user's own table values, not those of a third party.
             food.origin = .label
             food.sourceNote = nil
         }
-        guard environment.foods.save(food) else { return }
+        guard environment.foods.save(food) else {
+            showsSaveError = true
+            return
+        }
+        didSave = true
         onChanged(food)
         close()
     }

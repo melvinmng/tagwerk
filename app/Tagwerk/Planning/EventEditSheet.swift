@@ -44,6 +44,8 @@ struct NewEventSheet: View {
 /// Short form to create or change an event in any writable calendar (mockup J2). New events default to
 /// the plan calendar; series ask "Nur diesen Termin" / "Diesen und alle folgenden" on saving (J6).
 struct EventEditSheet: View {
+    private static let durationChoices = [15, 30, 45, 60, 90]
+
     let model: PlanningModel
     let existing: CalendarEvent?
     private var onSaved: ((CalendarEvent) -> Void)?
@@ -106,8 +108,10 @@ struct EventEditSheet: View {
                     TextField(form: "Titel", text: $draft.title).accessibilityIdentifier(AccessibilityID.EventEdit.title)
                     TextField(form: "Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     WrappingToggle("Ganztägig", isOn: $draft.isAllDay)
+                        .accessibilityIdentifier(AccessibilityID.EventEdit.allDay)
                     eventDate("Beginn", selection: start, isStart: true)
                     eventDate("Ende", selection: $draft.end, isStart: false)
+                    if !draft.isAllDay { durationButtons }
                     if existing == nil && applyToProbe == nil {
                         WrappingActionButton(title: String(localized: "Folgen prüfen"), identifier: AccessibilityID.EventEdit.checkConsequences) {
                             checkConsequences()
@@ -124,6 +128,7 @@ struct EventEditSheet: View {
                                 .foregroundStyle(tone)
                                 .accessibilityHidden(true)
                             WrappingTextLabel(text: overlap.fitText, style: .subheadline, color: UIColor(tone),
+                                              identifier: AccessibilityID.EventEdit.overlap,
                                               bold: overlap != .none)
                         }
                         .padding(.top, 4)
@@ -236,6 +241,43 @@ struct EventEditSheet: View {
         var probeDraft = draft
         probeDraft.alarms = alarmsToWrite()
         probe = EventProbeLaunch(draft: probeDraft)
+    }
+
+    private var durationButtons: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Termindauer")
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            WrappingRowLayout(spacing: 8) {
+                ForEach(Self.durationChoices, id: \.self) { minutes in
+                    durationButton(minutes)
+                }
+            }
+        }
+    }
+
+    private func durationButton(_ minutes: Int) -> some View {
+        let end = draft.start.addingTimeInterval(TimeInterval(minutes * 60))
+        let selected = draft.end == end
+        return Button {
+            draft.end = end
+            expanded = nil
+        } label: {
+            Text("\(minutes) min")
+                .font(.subheadline.monospacedDigit())
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10)
+                .frame(minWidth: 44, minHeight: 44)
+                .background(selected ? Color.accentColor.opacity(0.14) : Color(.tertiarySystemFill), in: .rect(cornerRadius: 12))
+                .overlay {
+                    if selected { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 2) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("\(minutes) Minuten"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(AccessibilityID.EventEdit.duration(minutes))
     }
 
     private func eventDate(_ title: LocalizedStringKey, selection: Binding<Date>, isStart: Bool) -> some View {

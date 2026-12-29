@@ -3,10 +3,12 @@ import TagwerkFinance
 
 struct FinanceCalculatorsPage: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var searchText = ""
 
     var body: some View {
         let store = environment.financeStore
         let saved = store.calculations()
+        let filtered = saved.filter { calculationMatchesSearch($0, query: searchText) }
 
         List {
             Section {
@@ -19,10 +21,28 @@ struct FinanceCalculatorsPage: View {
             }
 
             Section {
+                HStack {
+                    TextField("Gespeicherte Rechnungen suchen", text: $searchText)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .submitLabel(.search)
+                        .accessibilityIdentifier("financeCalculator.search")
+                    if !searchText.isEmpty {
+                        Button { searchText = "" } label: {
+                            Image(systemName: "xmark.circle.fill").minimumTapTarget()
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Suche leeren")
+                        .accessibilityIdentifier("financeCalculator.clearSearch")
+                    }
+                }
                 if saved.isEmpty {
                     Text("Noch keine gespeicherten Rechnungen").foregroundStyle(.secondaryText)
                 }
-                ForEach(saved, id: \.id) { calculation in
+                if !saved.isEmpty && filtered.isEmpty {
+                    Text("Keine passenden Rechnungen").foregroundStyle(.secondaryText)
+                }
+                ForEach(filtered, id: \.id) { calculation in
                     Button { open(calculation.kind, saved: calculation.id) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             WrappingTextLabel(text: calculation.title, style: .headline)
@@ -51,4 +71,11 @@ struct FinanceCalculatorsPage: View {
     private func open(_ kind: FinanceCalculationKind, saved: UUID? = nil) {
         environment.pluginPath.append(.finance(.calculator(kind, saved: saved)))
     }
+}
+
+func calculationMatchesSearch(_ calculation: FinanceCalculationRecord, query: String) -> Bool {
+    let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !term.isEmpty else { return true }
+    return calculation.title.localizedCaseInsensitiveContains(term)
+        || calculation.kind.title.localizedCaseInsensitiveContains(term)
 }
