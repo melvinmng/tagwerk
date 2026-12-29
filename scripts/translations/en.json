@@ -4040,6 +4040,8 @@
   "von dir eingetragen · %@ los, %@ zurück": "entered by you · leave %@, back %@",
   "Ohne Fahrzeit gerechnet.": "Calculated without travel time.",
   "„%@“ (%@) ist gefährdet. %@": "“%@” (%@) is at risk. %@",
+  "Der Zeitblock überschneidet sich mit „%@“.": "The time block overlaps with “%@”.",
+  "Der Zeitblock überschneidet sich mit %lld Terminen.": "The time block overlaps with %lld events.",
   "Der Zeitblock „%@“ überschneidet sich %@. Er wird nicht verschoben.": "The time block “%@” overlaps by %@. It is not moved.",
   "Der Termin „%@“ überschneidet sich.": "The event “%@” overlaps.",
   "1 Aufgabe ohne Uhrzeit passt nicht mehr in den Tag.": "1 task without a time no longer fits into the day.",
