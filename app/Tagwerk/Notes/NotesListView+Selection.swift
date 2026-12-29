@@ -127,70 +127,58 @@ extension NotesListView {
     /// Whether "Anheften" (true) or "Lösen" (false) is offered: pin as soon as one chosen note is not pinned.
     static func shouldPin(_ notes: [NoteRecord]) -> Bool { notes.contains { !$0.isPinned } }
 
-    func toggleSelectAll(_ notes: [NoteRecord]) {
-        let ids = Set(notes.map(\.id))
-        selection = selection.isSuperset(of: ids) && !ids.isEmpty ? [] : ids
-    }
-
     func endSelection() {
         selection = []
         editMode = .inactive
     }
 
     /// The bottom bar of the selection mode.
-    @ViewBuilder func selectionActions(_ visibleSelection: Set<UUID>) -> some View {
+    @ViewBuilder func selectionActions(_ chosen: [NoteRecord]) -> some View {
         if isTrash {
             Button("Wiederherstellen") {
-                for id in visibleSelection { store.restore(id) }
+                for note in selectedNotes { store.restore(note.id) }
                 selection = []
             }
-            .disabled(visibleSelection.isEmpty)
+            .disabled(chosen.isEmpty)
             Spacer()
             Button("Löschen", role: .destructive) {
-                requestTrashDeletion(.selected(visibleSelection))
+                requestTrashDeletion(.selected(Set(selectedNotes.map(\.id))))
             }
-            .disabled(visibleSelection.isEmpty)
+            .disabled(chosen.isEmpty)
         } else {
-            let chosen = selection.compactMap { store.note(id: $0) }
-            let lock = environment.noteLock
-            let concealed = chosen.contains { lock.isConcealed($0, in: store) }
             // The entries of a routine folder belong there; moving them is not offered.
             if folderRole?.noteKind == nil {
                 Button("Bewegen") {
-                    let ids = Array(selection)
-                    lock.afterUnlock(whenConcealed: concealed) { movingNoteIDs = ids }
+                    withUnlockedNoteIDs(selectedNotes) { movingNoteIDs = $0 }
                 }
-                .disabled(selection.isEmpty)
+                .disabled(chosen.isEmpty)
                 Spacer()
             }
             let pins = Self.shouldPin(chosen)
             let pinTitle: LocalizedStringKey = pins ? "Anheften" : "Lösen"
             Button(pinTitle) {
-                for note in chosen { store.setPinned(note.id, pins) }
+                for note in selectedNotes { store.setPinned(note.id, pins) }
                 selection = []
             }
-            .disabled(selection.isEmpty)
+            .disabled(chosen.isEmpty)
             Spacer()
             Button("Löschen", role: .destructive) {
-                let ids = Array(selection)
-                // A hidden note asks the device owner first (rule 7).
-                lock.afterUnlock(whenConcealed: concealed) { store.trash(ids, undo: environment.undo) }
+                withUnlockedNoteIDs(selectedNotes) { store.trash($0, undo: environment.undo) }
                 selection = []
             }
-            .disabled(selection.isEmpty)
+            .disabled(chosen.isEmpty)
         }
     }
 
     /// "Sperren" locks the chosen notes the rules allow; when every chosen note is locked already, the button removes the mark.
     @ViewBuilder
-    var lockSelectionButton: some View {
-        let chosen = selection.compactMap { store.note(id: $0) }
+    func lockSelectionButton(_ chosen: [NoteRecord]) -> some View {
         let lock = environment.noteLock
-        let privateFolderIDs = NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info))
+        let privateFolderIDs = store.privateFolderIDs()
         let lockable = Self.lockableIDs(of: chosen, privateFolderIDs: privateFolderIDs, settings: lock.protection)
         if !chosen.isEmpty, chosen.allSatisfy(\.isLocked) {
             Button("Entsperren") {
-                lock.removeLock(chosen.map(\.id), store: store)
+                withUnlockedNoteIDs(selectedNotes.filter(\.isLocked)) { store.setLocked($0, false) }
                 selection = []
             }
         } else {
@@ -199,7 +187,8 @@ extension NotesListView {
             if locked > 0 { Text("\(locked) bereits gesperrt").font(.footnote) }
             if excluded > 0 { Text("\(excluded) nicht sperrbar").font(.footnote) }
             Button {
-                lock.requestLock(lockable, store: store, introFor: { lockIntroIDs = $0 })
+                let ids = Self.lockableIDs(of: selectedNotes, privateFolderIDs: store.privateFolderIDs(), settings: lock.protection)
+                lock.requestLock(ids, store: store, introFor: { lockIntroIDs = $0 })
                 selection = []
             } label: {
                 Label("Sperren (\(lockable.count))", systemImage: "lock")

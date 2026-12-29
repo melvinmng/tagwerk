@@ -75,7 +75,8 @@ private struct NoteLockIntroModifier: ViewModifier {
                     let toLock = ids
                     if await environment.noteLock.setEnabled(true) {
                         environment.noteLock.markExplained()
-                        store.setLocked(toLock, true)
+                        let current = Set(ids)
+                        store.setLocked(toLock.filter(current.contains), true)
                         ids = []
                     }
                 },

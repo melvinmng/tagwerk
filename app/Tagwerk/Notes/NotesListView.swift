@@ -58,22 +58,26 @@ struct NotesListView: View {
     /// Whether the quick capture bar is offered: not in the trash and not in folders that only the routines fill.
     private var allowsCapture: Bool { scope.allowsCapture && (folderRole?.acceptsOwnNotes ?? true) }
 
+    private var isFolderProtected: Bool {
+        guard case .folder(let id) = scope else { return false }
+        return NoteProtection.isProtectedFolder(isPrivateFolder: store.privateFolderIDs().contains(id),
+                                                settings: environment.noteLock.protection)
+    }
+
+    private var isFolderConcealed: Bool { isFolderProtected && !environment.noteLock.isUnlocked }
+
     /// A private folder behind the lock shows the lock screen instead of its notes (NO10c, NL3a).
     var body: some View {
         let lock = environment.noteLock
-        let isFolderProtected: Bool = {
-            guard case .folder(let id) = scope else { return false }
-            return NoteProtection.isProtectedFolder(isPrivateFolder: NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info)).contains(id),
-                                                    settings: lock.protection)
-        }()
-        let isFolderConcealed = isFolderProtected && !lock.isUnlocked
+        let notes = visibleNotes
+        let visibleIDs = Set(notes.map(\.id))
         Group {
             if isFolderConcealed {
                 LockedContentView(kind: .folder) { _ = await lock.unlock(reason: NoteLock.reason) }
                     .navigationTitle(title)
                     .navigationBarTitleDisplayMode(.inline)
             } else {
-                listBody
+                listBody(notes, visibleIDs: visibleIDs)
             }
         }
         // The app switcher shows no list of a protected folder.
@@ -84,28 +88,35 @@ struct NotesListView: View {
             guard isFolderConcealed, scenePhase == .active else { return }
             _ = await lock.unlock(reason: NoteLock.reason)
         }
-        .noteLockIntro(ids: $lockIntroIDs, store: store)
+        .onChange(of: visibleIDs) { _, visible in
+            // Removing a filter must not reselect notes that disappeared from the list.
+            selection.formIntersection(visible)
+            movingNoteIDs.removeAll { !visible.contains($0) }
+            lockIntroIDs.removeAll { !visible.contains($0) }
+        }
+        .noteLockIntro(ids: visibleLockIntroIDs, store: store)
         .alert(NoteStore.duplicateFailure, isPresented: $duplicationFailed) {
             Button("OK", role: .cancel) {}
         }
     }
 
-    @ViewBuilder private var listBody: some View {
-        let notes = visibleNotes
-        let privateFolderIDs = NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info))
+    @ViewBuilder private func listBody(_ notes: [NoteRecord], visibleIDs: Set<UUID>) -> some View {
+        let privateFolderIDs = store.privateFolderIDs()
         // "Tagesstart" also lists the days that only have gratitude (NO14); they are display entries, not notes.
         let gratitudeDays = folderRole == .morningRoutine && !isTrash ? environment.routines.gratitudeDays() : [:]
         let morningEntries = folderRole == .morningRoutine && !isTrash
             ? Self.morningEntries(notes: notes, gratitudeDays: gratitudeDays, query: searchText) : []
         let notesByID = Dictionary(uniqueKeysWithValues: notes.map { ($0.id, $0) })
-        let trashIDs = isTrash ? Set(notesByID.keys) : []
-        let visibleSelection = isTrash ? selection.intersection(trashIDs) : selection
+        let visibleSelection = selection.intersection(visibleIDs)
+        let chosen = notes.filter { visibleSelection.contains($0.id) }
         let settings = environment.settings
         let sections = Self.sections(of: notes, order: settings.noteSortOrder,
                                      groupsByDate: settings.noteGroupsByDate && !isTrash && folderRole?.noteKind == nil,
                                      now: .now, calendar: environment.planning.calendar)
         let attachmentIndex = store.attachments?.index() ?? [:]
-        List(selection: $selection) {
+        let listSelection = Binding(get: { selection.intersection(visibleIDs) },
+                                    set: { selection = Set(visibleNotes(withIDs: $0).map(\.id)) })
+        List(selection: listSelection) {
             if isJournal, !editMode.isEditing {
                 Section {
                     Button { writeToday() } label: {
@@ -177,9 +188,6 @@ struct NotesListView: View {
         .navigationTitle(editMode.isEditing ? Self.selectionTitle(visibleSelection.count) : title)
         .navigationBarBackButtonHidden(editMode.isEditing)
         .adaptiveListSearch(text: $searchText, prompt: searchPrompt, isPresented: isTrash ? $searchPresented : nil)
-        .onChange(of: trashIDs) { _, visible in
-            if isTrash { selection.formIntersection(visible) }
-        }
         .onChange(of: searchText) { _, _ in
             if isTrash { deletingForGood = nil }
         }
@@ -190,14 +198,15 @@ struct NotesListView: View {
         .toolbar {
             if editMode.isEditing {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(selection.isSuperset(of: notes.map(\.id)) && !notes.isEmpty ? "Keine auswählen" : "Alle auswählen") {
-                        toggleSelectAll(notes)
+                    Button(selectAllTitle(visibleIDs)) {
+                        toggleSelectAll()
                     }
+                    .disabled(visibleIDs.isEmpty)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Fertig") { endSelection() }.fontWeight(.semibold)
                 }
-                ToolbarItemGroup(placement: .bottomBar) { selectionActions(visibleSelection) }
+                ToolbarItemGroup(placement: .bottomBar) { selectionActions(chosen) }
             } else {
                 if isTrash, !isSearching, !notes.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
@@ -214,8 +223,8 @@ struct NotesListView: View {
         .undoCapsuleHost(.sheet)
         .safeAreaInset(edge: .bottom) {
             if allowsCapture, !editMode.isEditing { captureBar }
-            if editMode.isEditing && !isTrash && !selection.isEmpty {
-                VStack(spacing: 4) { lockSelectionButton }
+            if editMode.isEditing && !isTrash && !chosen.isEmpty {
+                VStack(spacing: 4) { lockSelectionButton(chosen) }
                     .buttonStyle(.borderedProminent)
                     .padding(.horizontal).padding(.vertical, 6).background(.bar)
             }
@@ -243,9 +252,11 @@ struct NotesListView: View {
         }
         .sheet(isPresented: movingBinding) {
             NoteFolderPickerSheet(store: store, title: "Bewegen nach") { target in
-                store.move(noteIDs: movingNoteIDs, to: target)
-                selection.subtract(movingNoteIDs)
-                if selection.isEmpty { editMode = .inactive }
+                withUnlockedNoteIDs(visibleNotes(withIDs: Set(movingNoteIDs))) { ids in
+                    store.move(noteIDs: ids, to: target)
+                    selection.subtract(ids)
+                    if selection.isEmpty { editMode = .inactive }
+                }
             }
         }
         .onAppear {
@@ -350,13 +361,31 @@ struct NotesListView: View {
         environment.pluginPath.append(.note(entry.id))
     }
 
-    var visibleNotes: [NoteRecord] {
-        let privateFolderIDs = NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info))
+    private var visibleNotes: [NoteRecord] {
+        guard !isFolderConcealed else { return [] }
+        let privateFolderIDs = store.privateFolderIDs()
         let notes = store.notes(scope.filter, sortedBy: environment.settings.noteSortOrder,
                                 ascending: environment.settings.noteSortAscending)
             .filter { matchesSearch($0, privateFolderIDs: privateFolderIDs) }
         // The entries of a routine folder are days: newest day first, not by change date.
         return folderRole?.noteKind == nil ? notes : Self.byDayDescending(notes)
+    }
+
+    private func visibleNotes(withIDs ids: Set<UUID>) -> [NoteRecord] {
+        guard !ids.isEmpty else { return [] }
+        return visibleNotes.filter { ids.contains($0.id) }
+    }
+
+    var selectedNotes: [NoteRecord] { visibleNotes(withIDs: selection) }
+
+    private func selectAllTitle(_ visibleIDs: Set<UUID>) -> LocalizedStringKey {
+        if !visibleIDs.isEmpty, selection.isSuperset(of: visibleIDs) { return "Keine auswählen" }
+        return searchText.isEmpty || isTrash ? "Alle auswählen" : "Treffer auswählen"
+    }
+
+    private func toggleSelectAll() {
+        let ids = Set(visibleNotes.map(\.id))
+        selection = selection.isSuperset(of: ids) ? [] : ids
     }
 
     /// The search field of the list: a hidden note matches by its title only (NL4a), everything else by its text.
@@ -656,6 +685,24 @@ struct NotesListView: View {
 
     private var movingBinding: Binding<Bool> {
         Binding(get: { !movingNoteIDs.isEmpty }, set: { if !$0 { movingNoteIDs = [] } })
+    }
+
+    private var visibleLockIntroIDs: Binding<[UUID]> {
+        Binding(get: { visibleNotes(withIDs: Set(lockIntroIDs)).map(\.id) }, set: { lockIntroIDs = $0 })
+    }
+
+    /// Authentication can change search results while an action is pending.
+    func withUnlockedNoteIDs(_ notes: [NoteRecord], perform: @escaping ([UUID]) -> Void) {
+        guard !notes.isEmpty else { return }
+        let ids = Set(notes.map(\.id))
+        let query = searchText
+        let lock = environment.noteLock
+        lock.afterUnlock(whenConcealed: notes.contains { lock.isConcealed($0, in: store) }) {
+            guard searchText == query else { return }
+            let current = visibleNotes(withIDs: ids).filter { !lock.isConcealed($0, in: store) }
+            guard !current.isEmpty else { return }
+            perform(current.map(\.id))
+        }
     }
 
     func requestTrashDeletion(_ scope: NoteTrashDeletion.Scope) {
