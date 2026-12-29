@@ -45945,6 +45945,16 @@
         }
       }
     },
+    "Treffer auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select results"
+          }
+        }
+      }
+    },
     "Trend · 4 Wochen": {
       "localizations": {
         "en": {
