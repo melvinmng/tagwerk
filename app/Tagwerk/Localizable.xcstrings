@@ -1986,6 +1986,46 @@
         }
       }
     },
+    "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item omitted. At most 20 items at a time."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items omitted. At most 20 items at a time."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Artikel hinzufügen": {
       "localizations": {
         "en": {
