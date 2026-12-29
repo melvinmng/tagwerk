@@ -77,7 +77,9 @@ struct DrinkSheet: View {
             }
             .onAppear { time = model.entryDate }
             .sheet(item: $editing) { drink in
-                DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
+                DrinkEditSheet(drink: drink, calendar: model.calendar, now: model.currentDate) { updated in
+                    Task { await model.updateDrink(updated) }
+                }
             }
         }
         // Deleting here must be undoable here: the capsule of the tab is hidden behind this sheet.
@@ -155,15 +157,30 @@ struct DrinkBalance {
 }
 
 struct DrinkEditSheet: View {
-    @State var drink: DrinkValue
-    let onSave: (DrinkValue) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var draft: DrinkValue
+    private let calendar: Calendar
+    private let latest: Date
+    private let onSave: (DrinkValue) -> Void
+
+    init(drink: DrinkValue, calendar: Calendar, now: Date, onSave: @escaping (DrinkValue) -> Void) {
+        _draft = State(initialValue: drink)
+        self.calendar = calendar
+        self.onSave = onSave
+        // Keep the entire last selectable day available for time edits, even for an existing future entry.
+        let lastDay = max(now, drink.date)
+        let lastSecond = calendar.dateInterval(of: .day, for: lastDay)?.end.addingTimeInterval(-1) ?? lastDay
+        latest = max(lastDay, lastSecond)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                ValueStepper("Menge", value: $drink.milliliters, in: DrinkPresets.range, unit: "ml", buttonStep: 50) { "\($0) ml" }
-                DatePicker("Zeit", selection: $drink.date, displayedComponents: .hourAndMinute)
+                ValueStepper("Menge", value: $draft.milliliters, in: DrinkPresets.range, unit: "ml", buttonStep: 50) { "\($0) ml" }
+                FormDateTimePicker(title: "Datum und Uhrzeit", selection: $draft.date, latest: latest)
+                    .datePickerStyle(.compact)
+                    .environment(\.calendar, calendar)
+                    .environment(\.timeZone, calendar.timeZone)
             }
             .navigationTitle("Wasser")
             .navigationBarTitleDisplayMode(.inline)
@@ -172,7 +189,7 @@ struct DrinkEditSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
-                        onSave(drink)
+                        onSave(draft)
                         dismiss()
                     }
                 }

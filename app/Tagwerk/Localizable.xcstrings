@@ -14149,6 +14149,16 @@
         }
       }
     },
+    "Datum und Uhrzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date and time"
+          }
+        }
+      }
+    },
     "Datum wählen": {
       "localizations": {
         "en": {

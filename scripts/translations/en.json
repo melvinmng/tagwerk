@@ -5469,5 +5469,6 @@
   "Gleiche Weckzeit · %@": "Same alarm time · %@",
   "Änderungen an der Mahlzeit verwerfen?": "Discard changes to this meal?",
   "Das persönliche Startdatum liegt nach diesem Zeitraum.": "Your personal start date falls after this period.",
-  "Dieser Zeitraum liegt bereits in der Vergangenheit.": "This period has already passed."
+  "Dieser Zeitraum liegt bereits in der Vergangenheit.": "This period has already passed.",
+  "Datum und Uhrzeit": "Date and time"
 }
