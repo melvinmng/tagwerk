@@ -147,8 +147,24 @@ struct NoteAttachmentStoreTests {
         let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
         let deletion = try #require(NoteTrashDeletion(notes: notes.notes(.trash), scope: .all, isSearching: false))
         notes.trash(live.id)
+        let revision = attachments.revision
         notes.deleteFromTrash(deletion, lock: lock)
         #expect(attachments.url(for: goneID) == nil && attachments.url(for: keptID) != nil)
+        #expect(filesOnDisk() == ["\(keptID.uuidString).pdf"])
+        #expect(attachments.revision == revision + 1)
+    }
+
+    @Test func rollingBackStagedTrashDeletion_keepsAttachmentFileAndRecord() throws {
+        let note = try #require(notes.create(text: "Keep until saved"))
+        let id = try attachments.addFile(at: makeFile(named: "receipt.pdf", bytes: 10), to: note.id).id
+        notes.trash(note.id)
+        let url = try #require(attachments.url(for: id))
+        let files = try attachments.stageDelete(noteIDs: [note.id])
+        #expect(files == [url])
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        container.mainContext.rollback()
+        #expect(attachments.url(for: id) == url)
+        #expect(FileManager.default.fileExists(atPath: url.path))
     }
 
     @Test func purgeExpired_deletesAttachments() throws {

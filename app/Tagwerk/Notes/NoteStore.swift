@@ -356,13 +356,19 @@ final class NoteStore {
         let records = all().filter { deletion.contains(id: $0.id, deletedAt: $0.deletedAt) }
         guard !records.isEmpty, !records.contains(where: { lock.isConcealed($0, in: self) }) else { return [] }
         let ids = Set(records.map(\.id))
-        let previous = revision
-        for record in records {
-            attachments?.deleteAll(of: record.id)
-            context.delete(record)
+        let files: [URL]
+        do {
+            files = try attachments?.stageDelete(noteIDs: ids) ?? []
+        } catch {
+            logger.error("Reading attachments before trash deletion failed: \(error.localizedDescription, privacy: .public)")
+            return []
         }
+        let previous = revision
+        for record in records { context.delete(record) }
         save()
-        return revision == previous ? [] : ids
+        guard revision != previous else { return [] }
+        attachments?.finishTrashDeletion(at: files)
+        return ids
     }
 
     /// Removes the notes that are past the retention time of the trash; returns how many went.
