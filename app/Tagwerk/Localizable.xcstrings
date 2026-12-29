@@ -6349,6 +6349,16 @@
         }
       }
     },
+    "Abgeben und Kommentar verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand over and discard comment"
+          }
+        }
+      }
+    },
     "Abgehakt": {
       "localizations": {
         "en": {
@@ -9418,6 +9428,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Future questions are also limited to figures for one named project. No task titles, people, notes or links."
+          }
+        }
+      }
+    },
+    "Auch ungesicherte Änderungen an der Aufgabe gehen verloren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any unsaved changes to the task will also be lost."
           }
         }
       }
@@ -14170,16 +14190,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The calendar has changed. The probe was calculated again."
-          }
-        }
-      }
-    },
-    "Der Kommentar wird sofort veröffentlicht. Andere Änderungen bleiben im Entwurf.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The comment is posted immediately. Other changes remain in the draft."
           }
         }
       }
@@ -19720,6 +19730,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Replaces balance on %@ · %@ → %@"
+          }
+        }
+      }
+    },
+    "Erst beim Senden wird dein Kommentar veröffentlicht. „Sichern“ gilt nur für die Aufgabe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your comment is only posted when you send it. “Save” applies to the task only."
           }
         }
       }
@@ -26627,6 +26647,16 @@
         }
       }
     },
+    "Issue schließen und Kommentar verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close issue and discard comment"
+          }
+        }
+      }
+    },
     "Issues und Projekte": {
       "localizations": {
         "en": {
@@ -29045,6 +29075,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Write comment"
+          }
+        }
+      }
+    },
+    "Kommentar verwerfen und sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard comment and save"
           }
         }
       }
@@ -32944,6 +32984,16 @@
         }
       }
     },
+    "Neu laden verwirft deine Aufgabenänderungen. Dein Kommentar bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reloading discards your task changes and keeps your comment."
+          }
+        }
+      }
+    },
     "Neu laden verwirft deinen Entwurf.": {
       "localizations": {
         "en": {
@@ -34790,6 +34840,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only the first %lld characters will be read."
+          }
+        }
+      }
+    },
+    "Nur die Änderungen an der Aufgabe werden gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only changes to the task will be saved."
           }
         }
       }
@@ -39369,6 +39429,16 @@
         }
       }
     },
+    "Senden ist gerade nicht möglich. Du kannst deinen Kommentar kopieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can’t post right now. You can still copy your comment."
+          }
+        }
+      }
+    },
     "Senden nach Pause": {
       "extractionState": "stale",
       "localizations": {
@@ -43920,6 +43990,16 @@
         }
       }
     },
+    "Ungesendeten Kommentar verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard unsent comment?"
+          }
+        }
+      }
+    },
     "Unklar": {
       "localizations": {
         "en": {
@@ -44792,6 +44872,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard"
+          }
+        }
+      }
+    },
+    "Verwerfen und Tag öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard and open day"
+          }
+        }
+      }
+    },
+    "Verwerfen und schließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard and close"
           }
         }
       }
@@ -46379,6 +46479,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Continue at %1$@ (session of %2$@)"
+          }
+        }
+      }
+    },
+    "Weiter bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep editing"
           }
         }
       }

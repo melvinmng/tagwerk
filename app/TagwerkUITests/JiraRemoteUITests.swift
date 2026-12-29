@@ -6,7 +6,8 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         let jira = name.contains("GitHubOnly") ? [] : ["-TagwerkUITestJiraTasks"]
         let github = name.contains("JiraOnly") ? [] : ["-TagwerkUITestGitHubTasks"]
         let clock = name.contains("TimeBlock") ? Self.morningClockArguments : []
-        return jira + github + clock
+        let failure = name.contains("FailedComment") ? ["-TagwerkUITestGitHubCommentFailure"] : []
+        return jira + github + clock + failure
     }
 
     private var jiraRow: XCUIElement { app.buttons[AccessibilityID.Tasks.row("Beispielvorgang")].firstMatch }
@@ -16,6 +17,79 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
     private func openRemote() {
         tab("Aufgaben")
         selectSegment("Remote")
+    }
+
+    private var comment: XCUIElement { app.descendants(matching: .any)[AccessibilityID.Tasks.editorComment].firstMatch }
+
+    private func enterComment() {
+        scrollTo(comment, maxSwipes: 12)
+        comment.tap()
+        comment.typeText("Noch offen")
+        tapButton("Tastatur ausblenden")
+        waitUntilGone(app.keyboards.firstMatch)
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+    }
+
+    func testJiraOnlyDiscardingCommentSavesTheEditedTask() {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        jiraRow.tap()
+        let title = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
+        eventually("The Jira title must be editable") { title.exists && title.isEnabled && title.isHittable }
+        replaceText(of: title, with: "Prüfung läuft")
+        tapButton("Tastatur ausblenden")
+        waitUntilGone(app.keyboards.firstMatch)
+        enterComment()
+
+        tapButton("Sichern")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+        tapButton("Sichern")
+        tapButton("Kommentar verwerfen und sichern")
+        waitUntilGone(app.navigationBars["Aufgabe"].firstMatch)
+        XCTAssertTrue(app.buttons[AccessibilityID.Tasks.row("Prüfung läuft")].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testJiraOnlyCommentSurvivesSwipeAndCancelUntilExplicitSend() {
+        openRemote()
+        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        jiraRow.tap()
+        let editor = app.navigationBars["Aufgabe"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        enterComment()
+        editor.swipeDown()
+        XCTAssertTrue(editor.exists)
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+
+        let send = app.buttons["Jetzt in Jira senden"].firstMatch
+        scrollTo(send)
+        send.tap()
+        waitFor("Kommentar gesendet")
+        tapButton("Abbrechen")
+        waitUntilGone(editor)
+    }
+
+    func testGitHubOnlyFailedCommentStaysProtectedUntilDiscard() {
+        openRemote()
+        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
+        githubRow.tap()
+        let editor = app.navigationBars["Aufgabe"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        enterComment()
+        let send = app.buttons["Jetzt auf GitHub senden"].firstMatch
+        scrollTo(send)
+        send.tap()
+        waitFor("Erneut auf GitHub senden")
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(comment.value as? String, "Noch offen")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen und schließen")
+        waitUntilGone(editor)
+        XCTAssertTrue(githubRow.exists)
     }
 
     func testJiraOnlyOpensAnIssueAndSavesTheTitle() throws {

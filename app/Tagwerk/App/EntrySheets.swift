@@ -30,6 +30,11 @@ struct AppTaskEditorSheet: View {
     }
 
     static func commentAction(for provider: any TaskProvider) -> TaskEditorModel.CommentAction? {
+        #if DEBUG && targetEnvironment(simulator)
+        if provider is DemoGitHubTaskProvider, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubCommentFailure") {
+            return { _, _, _ in throw TaskWriteError.accessDenied }
+        }
+        #endif
         if let jira = provider as? JiraTaskProvider {
             return { id, text, version in try await jira.comment(to: id, body: text, expectedVersion: version) }
         }
