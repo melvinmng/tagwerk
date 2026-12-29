@@ -4944,6 +4944,16 @@
         }
       }
     },
+    "%lld übernommen, %lld fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld added, %2$lld failed."
+          }
+        }
+      }
+    },
     "%lld übersprungen": {
       "localizations": {
         "en": {
@@ -30084,6 +30094,16 @@
         }
       }
     },
+    "Keine Zutat wurde übernommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No ingredients were added."
+          }
+        }
+      }
+    },
     "Keine aktive Gewohnheit.": {
       "localizations": {
         "en": {
@@ -35553,6 +35573,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Files excluded: %lld"
+          }
+        }
+      }
+    },
+    "Nicht übernommene Zutaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingredients that couldn’t be added"
           }
         }
       }

@@ -5463,5 +5463,8 @@
     "other": "%lld alarms skipped"
   },
   "%@ wieder aktivieren": "Restore %@",
-  "Alle wieder aktivieren": "Restore all"
+  "Alle wieder aktivieren": "Restore all",
+  "%lld übernommen, %lld fehlgeschlagen.": "%1$lld added, %2$lld failed.",
+  "Keine Zutat wurde übernommen.": "No ingredients were added.",
+  "Nicht übernommene Zutaten": "Ingredients that couldn’t be added"
 }
