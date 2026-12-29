@@ -158,7 +158,9 @@ struct WaitingSheetModelTests {
         let resting = task("Später", due: 5)
         let tasks = [active, resting]
         let model = make(tasks, planned: [active.id: today], blocks: [active.id: 3, resting.id: 1])
-        #expect(model.showsPlanning && model.deletesBlocks)
+        #expect(model.showsPlanning && !model.deletesBlocks)
+        model.deleteFutureBlocks = true
+        #expect(model.deletesBlocks)
         #expect(model.plannedDaysText == nil)
         #expect(model.futureBlocksText == "1 künftigen Zeitblock löschen")
         #expect(model.hint.contains("Bereits fällige Aufgaben bleiben sichtbar"))
@@ -166,6 +168,7 @@ struct WaitingSheetModelTests {
         #expect(!untouched.showsPlanning && !untouched.deletesBlocks)
         model.choice = .date(today)
         #expect(!model.showsPlanning && model.futureBlocksText == nil)
+        #expect(!model.deletesBlocks)
     }
 
     @Test func planning_editorUsesTheUnsavedDeadline() {
@@ -173,7 +176,9 @@ struct WaitingSheetModelTests {
         let model = make([item], planned: [item.id: today], blocks: [item.id: 2])
         #expect(!model.showsPlanning && !model.deletesBlocks)
         model.updateEditorDue(nil)
-        #expect(model.showsPlanning && model.deletesBlocks)
+        #expect(model.showsPlanning && !model.deletesBlocks)
+        model.deleteFutureBlocks = true
+        #expect(model.deletesBlocks)
         #expect(model.hint == "Bis dahin ruht die Aufgabe.")
         #expect(model.plannedDaysText == "Geplant für heute wird entfernt")
         #expect(model.futureBlocksText == "2 künftige Zeitblöcke löschen")
@@ -205,12 +210,14 @@ struct WaitingSheetModelTests {
         #expect(!make([dueToday], planned: [dueToday.id: today]).showsPlanning)
     }
 
-    @Test func planning_countsFutureBlocks_switchDefaultsToDelete() {
+    @Test func planning_keepsFutureBlocksUntilDeletionIsEnabled() {
         let item = task()
         let model = make([item], blocks: [item.id: 2])
         #expect(model.showsPlanning && model.plannedDaysText == nil)
         #expect(model.futureBlocksText == "2 künftige Zeitblöcke löschen")
-        #expect(model.deleteFutureBlocks && model.deletesBlocks)
+        #expect(!model.deleteFutureBlocks && !model.deletesBlocks)
+        model.deleteFutureBlocks = true
+        #expect(model.deletesBlocks)
         model.deleteFutureBlocks = false
         #expect(!model.deletesBlocks)
         #expect(make([item], blocks: [item.id: 1]).futureBlocksText == "1 künftigen Zeitblock löschen")

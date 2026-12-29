@@ -165,7 +165,32 @@ extension FoodPickerSection {
     }
 }
 
-/// The amount of a chosen food: grams, millilitres or pieces, with the energy it gives.
+/// Keep the source's missing values visible even though MealItem stores them as zero.
+struct FoodAmountPreview {
+    let item: MealItem
+    let protein: Double?
+    let carbs: Double?
+    let fat: Double?
+
+    init?(food: FoodValue, amount: Double?) {
+        guard let amount, amount > 0, amount <= 10_000 else { return nil }
+        let item = food.item(amount: amount)
+        self.item = item
+        protein = food.protein == nil ? nil : item.protein
+        carbs = food.carbs == nil ? nil : item.carbs
+        fat = food.fat == nil ? nil : item.fat
+    }
+
+    /// Keep a trace amount distinct from a measured zero.
+    static func gramNumber(_ grams: Double, locale: Locale = .current) -> String {
+        let minimum = 0.01
+        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2)).locale(locale)
+        if grams > 0, grams < minimum { return "< " + minimum.formatted(format) }
+        return grams.formatted(format)
+    }
+}
+
+/// The amount of a chosen food and the nutrients in that portion.
 struct FoodAmountSheet: View {
     let food: FoodValue
     let onAdd: (MealItem) -> Void
@@ -180,29 +205,40 @@ struct FoodAmountSheet: View {
         _amount = State(initialValue: food.reference.defaultAmount)
     }
 
-    /// A sanity limit for a typed amount.
-    private static let maximumAmount = 10_000.0
-
-    private var item: MealItem? {
-        guard let amount, amount > 0, amount <= Self.maximumAmount else { return nil }
-        return food.item(amount: amount)
+    private func macroRow(_ title: LocalizedStringKey, grams: Double?) -> some View {
+        LabeledContent {
+            if let grams {
+                Text("\(FoodAmountPreview.gramNumber(grams)) g")
+            } else {
+                Text("unbekannt").foregroundStyle(.secondaryText)
+            }
+        } label: {
+            Text(title)
+        }
     }
 
     var body: some View {
+        let preview = FoodAmountPreview(food: food, amount: amount)
         NavigationStack {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(food.name)
-                        Text(food.summary()).font(.caption).foregroundStyle(.secondaryText)
+                        Text(food.reference.text()).font(.caption).foregroundStyle(.secondaryText)
                     }
                     NutritionValueRow(title: Text("Menge"), unit: food.reference.amountUnit, value: $amount,
                                       identifier: AccessibilityID.Food.amountField)
                 } footer: {
-                    if let item {
-                        Text(IntakeFormat.kcal(item.kcal, estimated: false)).foregroundStyle(.secondaryText)
-                    } else {
-                        Text("Gib eine Menge größer als 0 ein.").foregroundStyle(.secondaryText)
+                    if preview == nil {
+                        Text("Gib eine Menge über 0 und höchstens 10.000 ein.").foregroundStyle(.secondaryText)
+                    }
+                }
+                if let preview {
+                    Section("Für diese Menge") {
+                        LabeledContent("Kalorien", value: IntakeFormat.kcal(preview.item.kcal, estimated: false))
+                        macroRow("Eiweiß", grams: preview.protein)
+                        macroRow("Kohlenhydrate", grams: preview.carbs)
+                        macroRow("Fett", grams: preview.fat)
                     }
                 }
                 if food.hasGaps {
@@ -219,9 +255,9 @@ struct FoodAmountSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.add) {
-                        if let item { onAdd(item) }
+                        if let preview { onAdd(preview.item) }
                     }
-                    .disabled(item == nil)
+                    .disabled(preview == nil)
                     .accessibilityIdentifier(AccessibilityID.Food.addButton)
                 }
             }

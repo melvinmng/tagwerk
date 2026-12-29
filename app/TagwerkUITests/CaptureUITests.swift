@@ -476,6 +476,7 @@ final class CaptureUITests: UITestCase {
         let completed = all.matching(NSPredicate(format: "label CONTAINS %@", "1 task")).firstMatch
         XCTAssertTrue(completed.exists)
         XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
+        XCTAssertFalse(all[AccessibilityID.WeekReview.waterChart].exists)
         XCTAssertFalse(app.staticTexts["Calories"].exists)
         XCTAssertFalse(app.staticTexts["No workouts"].exists)
         let reflection = onScreen(label: "Reflect on this week")
@@ -496,6 +497,25 @@ final class CaptureUITests: UITestCase {
         XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
         XCTAssertTrue(reflection.isHittable)
         try Self.exportLayout(app, screen: "English dark Weekly review without data")
+    }
+
+    func testEnglishDarkLogWeeklyWaterAnnouncesAmountsAndGoals() {
+        tab("Log")
+        onScreen(label: "Log 500 milliliters of water").tap()
+        let water = app.descendants(matching: .any).matching(identifier: AccessibilityID.Capture.waterMetric)
+            .matching(NSPredicate(format: "value BEGINSWITH %@", "0.5")).firstMatch
+        XCTAssertTrue(water.waitForExistence(timeout: Self.timeout))
+        onScreen(label: "Weekly review").tap()
+        let all = app.descendants(matching: .any)
+        let chart = all[AccessibilityID.WeekReview.waterChart].firstMatch
+        dragUntilClearOfBars(chart, towardsTopWhileAbsent: false, what: "Weekly water chart")
+        // The sparse fixture is pinned to Thursday, 24 December 2026.
+        for prefix in ["Monday, no water logged", "Thursday, 500 milliliters of water", "Friday, future day"] {
+            let day = all.matching(NSPredicate(format: "label BEGINSWITH %@", prefix + ", water goal ")).firstMatch
+            guard day.exists else { return XCTFail("Missing water announcement: \(prefix)") }
+            XCTAssertTrue(day.label.hasSuffix(" milliliters"), day.label)
+            XCTAssertTrue(day.label.filter(\.isNumber).hasSuffix("2000"), day.label)
+        }
     }
 
     func testYearBoundaryWeekKeepsBothDatesClearOfTheControls() throws {
@@ -643,6 +663,8 @@ final class CaptureUITests: UITestCase {
         let hideKeyboard = app.buttons[AccessibilityID.Common.hideKeyboard].firstMatch
         XCTAssertTrue(hideKeyboard.waitForExistence(timeout: Self.timeout), "The button above the keyboard is missing")
         hideKeyboard.tap()
+        typeIn("Eiweiß", text: "11")
+        hideKeyboard.tap()
         tapButton(AccessibilityID.Food.saveButton)
 
         // The new food is in the list; choosing it asks for the amount (100 g to start with).
@@ -652,7 +674,19 @@ final class CaptureUITests: UITestCase {
         row.tap()
         let amount = app.textFields[AccessibilityID.Food.amountField].firstMatch
         XCTAssertTrue(amount.waitForExistence(timeout: Self.timeout), "The amount field is missing")
+        // A labeled row can expose the grams as a separate value or as part of its label.
+        func showsGrams(_ text: String) -> Bool {
+            app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label ENDSWITH %@ OR value == %@", text, text)).firstMatch.exists
+        }
+        let add = app.buttons[AccessibilityID.Food.addButton].firstMatch
+        eventually("Missing protein for the initial 100 g") { showsGrams("11 g") }
+        replaceText(of: amount, with: "0")
+        eventually("An invalid amount must clear the preview and disable adding") {
+            !add.isEnabled && !showsGrams("11 g")
+        }
         replaceText(of: amount, with: "250")
+        eventually("Protein must update before adding the food") { add.isEnabled && showsGrams("27,5 g") }
         tapButton(AccessibilityID.Food.addButton)
 
         // The meal view shows the item with its amount and the exact energy (250 g of 62 kcal per 100 g).

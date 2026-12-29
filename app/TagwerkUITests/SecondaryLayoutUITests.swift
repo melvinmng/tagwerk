@@ -436,6 +436,35 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
 
     func testCollection() throws { try inspect("collection", title: "Sammlung") }
 
+    func testFocusHistorySearchShowsFreeFocusAndRestoresWeeksAfterNoMatches() throws {
+        try inspect("focusWeek", title: "Sammlung")
+        let day = app.buttons["focus.collection.day.0"].firstMatch
+        let search = adaptiveListSearchField
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing focus history search") }
+        search.tap()
+        search.typeText("frei")
+        let session = app.descendants(matching: .any)["focus.collection.search.session.0"].firstMatch
+        let total = app.staticTexts["focus.collection.search.total"].firstMatch
+        eventually("Free focus was not included in the search total") {
+            session.exists && session.label.contains("Freier Fokus") && total.exists && total.label.contains("10 min")
+        }
+        XCTAssertTrue(session.label.contains("10 Minuten Fokus"))
+        XCTAssertTrue(session.label.contains("Vorzeitig beendet"))
+        XCTAssertNotNil(session.label.range(of: "[0-9]{4}", options: .regularExpression))
+        XCTAssertFalse(day.exists)
+
+        search.typeText("xyz")
+        let empty = app.staticTexts["focus.collection.search.empty"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(total.label, "Insgesamt 0 min Fokus")
+        XCTAssertFalse(session.exists)
+
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "freixyz".count))
+        XCTAssertTrue(day.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(total.exists)
+        XCTAssertFalse(empty.exists)
+    }
+
     func testFocusWeekKeepsDailyTargetsAndIdentifiesEarlySessions() throws {
         try inspect("focusWeek", title: "Sammlung", largeText: true)
         let days = (0..<7).map { app.buttons["focus.collection.day.\($0)"].firstMatch }

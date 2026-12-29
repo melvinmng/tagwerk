@@ -1731,6 +1731,16 @@
         }
       }
     },
+    "%@, %@ Milliliter Wasser, Trinkziel %@ Milliliter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@ milliliters of water, water goal %@ milliliters"
+          }
+        }
+      }
+    },
     "%@, %@ Schritte": {
       "localizations": {
         "de": {
@@ -1803,6 +1813,16 @@
         }
       }
     },
+    "%@, kein Wasser erfasst, Trinkziel %@ Milliliter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, no water logged, water goal %@ milliliters"
+          }
+        }
+      }
+    },
     "%@, keine Mahlzeit erfasst": {
       "localizations": {
         "en": {
@@ -1819,6 +1839,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, no steps"
+          }
+        }
+      }
+    },
+    "%@, liegt in der Zukunft, Trinkziel %@ Milliliter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, future day, water goal %@ milliliters"
           }
         }
       }
@@ -10563,6 +10593,16 @@
         }
       }
     },
+    "Aufgabentitel suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search task titles"
+          }
+        }
+      }
+    },
     "Aufgeklappt": {
       "localizations": {
         "en": {
@@ -11803,6 +11843,16 @@
         }
       }
     },
+    "Beim Sichern werden die künftigen Zeitblöcke dieser Aufgabe aus dem Kalender gelöscht. Neu hinzugefügte Blöcke bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you save, this task’s future time blocks will be deleted from the calendar. Blocks you just added will be kept."
+          }
+        }
+      }
+    },
     "Beim Sichern wählst du, für welche Termine die Änderung gilt.": {
       "localizations": {
         "en": {
@@ -11889,6 +11939,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Busy"
+          }
+        }
+      }
+    },
+    "Belegt durch „%@“ (aktiv)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used by “%@” (active)"
+          }
+        }
+      }
+    },
+    "Belegt durch „%@“ (pausiert)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used by “%@” (paused)"
           }
         }
       }
@@ -16993,6 +17063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The stroke data is missing. The drawing can only be viewed."
+          }
+        }
+      }
+    },
+    "Die Striche zeigen das tägliche Trinkziel. Gestrichelte Umrisse markieren Tage ohne Eintrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The lines show each day’s water goal. Dashed outlines mark days without an entry."
           }
         }
       }
@@ -23717,6 +23797,16 @@
         }
       }
     },
+    "Für diese Menge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For this amount"
+          }
+        }
+      }
+    },
     "Für diese Rückfrage ist deine Einwilligung nötig.": {
       "localizations": {
         "en": {
@@ -25562,12 +25652,12 @@
         }
       }
     },
-    "Gib eine Menge größer als 0 ein.": {
+    "Gib eine Menge über 0 und höchstens 10.000 ein.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter an amount greater than 0."
+            "value": "Enter an amount greater than 0 and no more than 10,000."
           }
         }
       }
@@ -28311,6 +28401,16 @@
         }
       }
     },
+    "Insgesamt %@ Fokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total focus time: %@"
+          }
+        }
+      }
+    },
     "Insgesamt %@ mehr als frei, in der Reihenfolge deiner Tagesliste.": {
       "localizations": {
         "en": {
@@ -30260,6 +30360,16 @@
         }
       }
     },
+    "Keine Kontostände für diesen Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No balances for this date"
+          }
+        }
+      }
+    },
     "Keine Kopie der bisherigen Finanzdaten": {
       "localizations": {
         "en": {
@@ -30666,6 +30776,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "None of the tasks fits into the free time of the day."
+          }
+        }
+      }
+    },
+    "Keine eigenen Ordner gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching folders."
           }
         }
       }
@@ -31310,6 +31430,16 @@
         }
       }
     },
+    "Konten ohne Stand: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts without a balance: %lld"
+          }
+        }
+      }
+    },
     "Konten, Stände, Posten, Sparziele und Rechnungen werden gelöscht. Die Schalter bleiben, wie sie sind.": {
       "localizations": {
         "en": {
@@ -31801,6 +31931,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Always do this for “%1$@” from “%2$@”"
+          }
+        }
+      }
+    },
+    "Künftige Zeitblöcke löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete future time blocks"
+          }
+        }
+      }
+    },
+    "Künftige Zeitblöcke mitverschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move future time blocks to the new workday"
           }
         }
       }
@@ -32297,6 +32447,16 @@
         }
       }
     },
+    "Lesetage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading days"
+          }
+        }
+      }
+    },
     "Lesetage: An den anderen Tagen steht kein Abschnitt an.": {
       "localizations": {
         "en": {
@@ -32519,6 +32679,16 @@
         }
       }
     },
+    "Link kopieren · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy link · %@"
+          }
+        }
+      }
+    },
     "Link kopiert": {
       "localizations": {
         "en": {
@@ -32555,6 +32725,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open link"
+          }
+        }
+      }
+    },
+    "Link öffnen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open link · %@"
           }
         }
       }
@@ -44658,6 +44838,26 @@
         }
       }
     },
+    "Summe am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total on %@"
+          }
+        }
+      }
+    },
+    "Summe außerhalb des gültigen Bereichs": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total out of range"
+          }
+        }
+      }
+    },
     "Symbol": {
       "localizations": {
         "en": {
@@ -45117,6 +45317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Morning start · %@"
+          }
+        }
+      }
+    },
+    "Tageswechsel abbrechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel workday change"
           }
         }
       }
@@ -45660,6 +45870,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Partial exemption"
+          }
+        }
+      }
+    },
+    "Teilsumme am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtotal on %@"
           }
         }
       }
@@ -51941,6 +52161,7 @@
       }
     },
     "Zeitblöcke mitverschieben": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -56593,6 +56814,16 @@
         }
       }
     },
+    "Änderungen am Kontakteintrag verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes to this contact entry?"
+          }
+        }
+      }
+    },
     "Änderungen ansagen": {
       "localizations": {
         "en": {
@@ -57848,6 +58079,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“Add recipe” sends the recipe text or the photos and the names of your categories when you tap; “Create recipe with ChatGPT” sends only the recipe text or the photos. For a link, only the text read from the page leaves, not the address. Tagwerk reads a recipe note with ingredients and instructions on the iPhone. “Translate …” in a recipe note sends the text of that note when you tap, without attachments. If you turn this off, Tagwerk asks again for the next recipe."
+          }
+        }
+      }
+    },
+    "„Rückgängig“ stellt gelöschte Zeitblöcke nicht wieder her.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Undo” won’t restore deleted time blocks."
           }
         }
       }

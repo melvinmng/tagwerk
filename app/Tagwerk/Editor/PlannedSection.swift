@@ -1,6 +1,35 @@
 import SwiftUI
 import TagwerkCore
 
+extension PlannedEdit {
+    enum WorkdayBlockChoice {
+        case move, delete
+    }
+
+    var workdayBlockChoice: WorkdayBlockChoice {
+        get { moveBlocks ? .move : .delete }
+        set { moveBlocks = newValue == .move }
+    }
+
+    var hasWorkdayChange: Bool { day != originalDay }
+
+    /// Deletion is a choice for one destination only. Returning to the original day cancels it too.
+    mutating func changeWorkday(to newDay: PlanDay?) {
+        guard day != newDay else { return }
+        day = newDay
+        workdayBlockChoice = .move
+    }
+
+    /// The editor also lists earlier blocks from today. New blocks are created after the day change.
+    func offersWorkdayBlockChoice(at now: Date) -> Bool {
+        day != nil && hasWorkdayChange && blocks.contains { !$0.isDeleted && $0.start >= now }
+    }
+
+    func deletesWithWorkdayChange(_ block: Block, at now: Date) -> Bool {
+        day != nil && hasWorkdayChange && workdayBlockChoice == .delete && block.start >= now
+    }
+}
+
 /// "Geplant" in the task editor (mockup C4): working day, time blocks with start and length, delete and add.
 /// The effort of recurring reminders sits with the other fields of the editor (design §13.15 R1).
 struct PlannedSection: View {
@@ -9,6 +38,7 @@ struct PlannedSection: View {
     @Binding var removalID: UUID?
     let calendar: Calendar
     let today: PlanDay
+    let now: Date
     let onShowDay: ((PlanDay) -> Void)?
     /// Start for a new block on a day: next full hour within working hours (design §13).
     let suggestedMinutes: Int
@@ -20,26 +50,29 @@ struct PlannedSection: View {
             if let day = edit.day {
                 DatePicker("Tag", selection: dayDate, displayedComponents: .date)
                     .environment(\.calendar, calendar)
+                if edit.offersWorkdayBlockChoice(at: now) {
+                    workdayBlockOptions
+                }
                 if let onShowDay {
                     Button { onShowDay(day) } label: {
                         FormActionLabel("Zum Tag in „Planen“", systemImage: "calendar")
                     }
                 }
-                if edit.day != edit.originalDay, edit.blocks.contains(where: { !$0.isDeleted }) {
-                    WrappingToggle("Zeitblöcke mitverschieben", isOn: $edit.moveBlocks)
-                }
             }
             ForEach($edit.blocks) { $block in
+                let deletedWithDayChange = edit.deletesWithWorkdayChange(block, at: now)
                 VStack(alignment: .leading, spacing: 8) {
-                    if block.isDeleted {
+                    if block.isDeleted || deletedWithDayChange {
                         let time = schedule(block.start, minutes: block.minutes)
                         WrappingTextLabel(text: "\(time.date) · \(time.time)", style: .headline)
                         WrappingTextLabel(text: String(localized: "Zum Löschen markiert"), style: .subheadline,
                                           color: UIColor(Color.redText))
-                        Button { block.isDeleted = false } label: {
-                            FormActionLabel("Zurückholen", systemImage: "arrow.uturn.backward")
+                        if !deletedWithDayChange {
+                            Button { block.isDeleted = false } label: {
+                                FormActionLabel("Zurückholen", systemImage: "arrow.uturn.backward")
+                            }
+                            .buttonStyle(.borderless)
                         }
-                        .buttonStyle(.borderless)
                     } else {
                         fields("Zeitblock", start: $block.start, minutes: $block.minutes)
                         Button(role: .destructive) { block.isDeleted = true } label: {
@@ -76,6 +109,23 @@ struct PlannedSection: View {
         }
     }
 
+    @ViewBuilder private var workdayBlockOptions: some View {
+        let deletionNotice = String(localized: "Beim Sichern werden die künftigen Zeitblöcke dieser Aufgabe aus dem Kalender gelöscht. Neu hinzugefügte Blöcke bleiben erhalten.")
+        FormSelectionRow(title: Text("Künftige Zeitblöcke mitverschieben"), isSelected: edit.workdayBlockChoice == .move) {
+            edit.workdayBlockChoice = .move
+        }
+        FormSelectionRow(title: Text("Künftige Zeitblöcke löschen"), isSelected: edit.workdayBlockChoice == .delete) {
+            edit.workdayBlockChoice = .delete
+        }
+        .accessibilityHint(Text(deletionNotice))
+        if edit.workdayBlockChoice == .delete {
+            WrappingTextLabel(text: deletionNotice, style: .subheadline, color: UIColor(Color.redText))
+        }
+        Button { edit.changeWorkday(to: edit.originalDay) } label: {
+            FormActionLabel("Tageswechsel abbrechen", systemImage: "arrow.uturn.backward")
+        }
+    }
+
     private func schedule(_ start: Date, minutes: Int) -> EventScheduleText {
         EventScheduleText(start: start, end: start.addingTimeInterval(TimeInterval(minutes * 60)), allDay: false, calendar: calendar)
     }
@@ -101,11 +151,11 @@ struct PlannedSection: View {
 
     private var hasDay: Binding<Bool> {
         Binding(get: { edit.day != nil },
-                set: { edit.day = $0 ? (edit.originalDay ?? today) : nil })
+                set: { edit.changeWorkday(to: $0 ? (edit.originalDay ?? today) : nil) })
     }
 
     private var dayDate: Binding<Date> {
         Binding(get: { (edit.day ?? today).startDate(in: calendar) },
-                set: { edit.day = PlanDay(date: $0, calendar: calendar) })
+                set: { edit.changeWorkday(to: PlanDay(date: $0, calendar: calendar)) })
     }
 }

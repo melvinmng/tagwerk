@@ -248,7 +248,12 @@ final class WaitingManageUITests: WaitingUITestCase {
         XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The resting task is not found")
         XCTAssertTrue(hit.label.contains("wartet auf Mira"), "The hit has no badge: \(hit.label)")
         hit.press(forDuration: 1.0)
-        onScreen(label: "Vermerk bearbeiten …").tap()
+        let edit = onScreen(label: "Vermerk bearbeiten …")
+        for label in ["Heute", "Morgen", "Anderer Tag …"] {
+            XCTAssertFalse(app.buttons[label].allElementsBoundByIndex.contains { $0.isHittable },
+                           "The resting task still offers \(label)")
+        }
+        edit.tap()
         // The search closes first, then the sheet of the mark opens.
         XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout + 5),
                       "The waiting sheet did not open")

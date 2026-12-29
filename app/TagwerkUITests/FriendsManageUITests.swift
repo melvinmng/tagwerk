@@ -137,6 +137,42 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertEqual(historyRows.count, 3, "Undo did not restore the meeting")
     }
 
+    func testContactNoteSurvivesSwipeAndCancelAndDiscardKeepsSavedText() {
+        openFriends()
+        openFriend("Jonas")
+        openContactSheet()
+        let save = app.buttons[AccessibilityID.Friends.contactSave]
+        let note = app.descendants(matching: .any)[AccessibilityID.Friends.contactNote].firstMatch
+        typeIn(AccessibilityID.Friends.contactNote, text: "Umzug besprochen")
+        app.navigationBars.containing(.button, identifier: AccessibilityID.Friends.contactSave).firstMatch.swipeDown()
+        XCTAssertTrue(save.exists)
+        tapButton(AccessibilityID.Friends.contactCancel)
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(note.value as? String, "Umzug besprochen")
+        save.tap()
+        waitUntilGone(save)
+
+        let entry = historyRows.firstMatch
+        scrollClearOfNotice(entry)
+        dragUntilClearOfBars(entry, towardsTopWhileAbsent: true, what: "The saved contact")
+        XCTAssertTrue(entry.label.contains("Umzug besprochen"))
+        entry.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        tapButton(AccessibilityID.Friends.contactCancel)
+        waitUntilGone(save)
+
+        entry.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        replaceText(of: note, with: "Termin geplant")
+        tapButton(AccessibilityID.Friends.contactCancel)
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(note.value as? String, "Termin geplant")
+        tapButton(AccessibilityID.Friends.contactCancel)
+        tapButton("Verwerfen")
+        waitUntilGone(save)
+        XCTAssertTrue(entry.label.contains("Umzug besprochen"))
+    }
+
     func testDetailEditsAnExistingContactAndCanCancel() {
         openFriends()
         openFriend("Jonas")

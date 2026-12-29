@@ -29,13 +29,14 @@ struct SearchTaskMenuTests {
         jira.url = URL(string: "https://team.example.invalid/browse/APP-1")
         for offline in [false, true] {
             for planned in [false, true] {
-                for state: WaitingState in [.none, .dormant, .followUpDue] {
+                for state: WaitingState in [.none, .dormant, .followUpDue, .dueReached] {
                     let git = SearchTaskMenu.entries(for: issue(), isPlanned: planned, isOffline: offline, waitingState: state)
                     let actual = SearchTaskMenu.entries(for: jira, isPlanned: planned, isOffline: offline, waitingState: state)
                     let expected: [SearchTaskMenu.Entry] = git.map { $0 == .openOnGitHub ? .openInJira : $0 }
                     #expect(actual == expected)
                     #expect(actual.contains(.complete) == !offline)
-                    #expect(actual.contains(.startFocus) && actual.contains(.planTomorrow))
+                    #expect(actual.contains(.startFocus))
+                    #expect(actual.contains(.planTomorrow) == (state != .dormant))
                     #expect(actual.contains(state == .none ? .waitFor : .editWaiting))
                 }
             }
@@ -119,11 +120,31 @@ struct SearchTaskMenuTests {
         #expect(list == [.open, .showInTasks, .planToday, .planTomorrow, .planOnDate, .waitFor, .startFocus, .complete])
     }
 
-    @Test func hitWithMark_offersEditWaiting() {
-        for state in [WaitingState.dormant, .followUpDue, .dueReached] {
-            let list = SearchTaskMenu.entries(for: makeTask("Wäsche", source: .local), isPlanned: false, isOffline: false, waitingState: state)
-            #expect(list.contains(.editWaiting) && !list.contains(.waitFor))
+    @Test func dormantHit_keepsNavigationAndEditingWithoutPlanning() {
+        let task = makeTask("Wäsche", source: .local)
+        for planned in [false, true] {
+            let list = SearchTaskMenu.entries(for: task, isPlanned: planned, isOffline: false, waitingState: .dormant)
+            #expect(list == [.open, planned ? .showInPlan : .showInTasks, .editWaiting, .startFocus, .complete])
         }
+    }
+
+    @Test func reachedFollowUpOrDueDate_restoresAllPlanningActions() {
+        for state in [WaitingState.followUpDue, .dueReached] {
+            let list = SearchTaskMenu.entries(for: makeTask("Wäsche", source: .local), isPlanned: false, isOffline: false, waitingState: state)
+            #expect(list == [.open, .showInTasks, .planToday, .planTomorrow, .planOnDate, .editWaiting, .startFocus, .complete])
+        }
+    }
+
+    @Test func externalDependencyWithFutureFollowUp_staysPlannableOffline() {
+        var task = issue()
+        task.blockerLogins = ["mira"]
+        task.openBlockerReferences = ["o/r#2"]
+        let today = PlanDay(year: 2026, month: 12, day: 30)
+        let mark = WaitingInfo(personName: "Mira", note: "", followUp: PlanDay(year: 2026, month: 12, day: 31),
+                               since: today, isGitHubFollowUp: true)
+        let state = WaitingRule.state(of: mark, due: task.due, today: today)
+        let list = SearchTaskMenu.entries(for: task, isPlanned: false, isOffline: true, waitingState: state)
+        #expect(list.contains(.planToday) && list.contains(.planTomorrow) && list.contains(.planOnDate))
     }
 
     @Test func recurringOrCompletedHit_offersNeither() {

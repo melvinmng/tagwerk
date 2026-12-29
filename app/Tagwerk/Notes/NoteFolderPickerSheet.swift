@@ -36,29 +36,28 @@ struct NoteFolderPickerSheet: View {
         // Moving a folder has its own rules (`validateMove`), so they stay visible there, disabled.
         let nodes = NoteFolderRules.tree(infos).flatMap(\.flattened)
             .filter { movingFolderID != nil || $0.folder.role?.acceptsOwnNotes ?? true }
-        let search = query.split(separator: "/").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }.joined(separator: " › ")
+        let search = NoteFolderSearch(query)
         let folders = Dictionary(uniqueKeysWithValues: infos.map { ($0.id, $0) })
         let groups = Dictionary(grouping: nodes) { SearchText.fold($0.folder.name) }
-        let matches = nodes.filter { search.isEmpty || Self.path($0.folder, in: folders).localizedStandardContains(search) }
+        let matches = search.query.isEmpty ? nodes : nodes.filter { search.matches(NoteFolderSearch.path($0.folder, in: folders)) }
         let root = movingFolderID == nil ? String(localized: "Notizen") : String(localized: "Oberste Ordnerebene")
         let rootSymbol = movingFolderID == nil ? "note.text" : "folder"
         NavigationStack {
             List {
-                if search.isEmpty || root.localizedStandardContains(search) {
+                if search.matches(root) {
                     row(name: root, id: nil, depth: 1, symbol: rootSymbol, reason: reason(nil, infos: infos))
                 }
                 ForEach(matches) { node in
                     let duplicate = (groups[SearchText.fold(node.folder.name)]?.count ?? 0) > 1
-                    row(name: node.folder.name, id: node.id, depth: search.isEmpty ? node.depth : 1,
+                    row(name: node.folder.name, id: node.id, depth: search.query.isEmpty ? node.depth : 1,
                         symbol: NotesFoldersView.symbol(for: node.folder.role),
-                        path: duplicate || !search.isEmpty ? Self.path(node.folder, in: folders) : nil,
+                        path: duplicate || !search.query.isEmpty ? NoteFolderSearch.path(node.folder, in: folders) : nil,
                         reason: reason(node.id, infos: infos, privateFolderIDs: privateFolderIDs))
                 }
             }
             .overlay {
-                if !search.isEmpty && matches.isEmpty && !root.localizedStandardContains(search) {
-                    ContentUnavailableView.search(text: search)
+                if !search.query.isEmpty && matches.isEmpty && !search.matches(root) {
+                    ContentUnavailableView.search(text: search.query)
                 }
             }
             .adaptiveListSearch(text: $query, prompt: Text("Ordner oder Pfad"))
@@ -72,17 +71,6 @@ struct NoteFolderPickerSheet: View {
             }
         }
         .formSheetPresentation(requiresFullHeight: nodes.count > 5)
-    }
-
-    static func path(_ folder: NoteFolderInfo, in folders: [UUID: NoteFolderInfo]) -> String {
-        var names = [folder.name]
-        var visited = Set([folder.id])
-        var parent = folder.parentID
-        while let id = parent, visited.insert(id).inserted, let ancestor = folders[id] {
-            names.append(ancestor.name)
-            parent = ancestor.parentID
-        }
-        return names.reversed().joined(separator: " › ")
     }
 
     private func reason(_ id: UUID?, infos: [NoteFolderInfo], privateFolderIDs: Set<UUID> = []) -> String? {

@@ -396,6 +396,7 @@ enum AccessibilityID {
         static let steps = "weekReview.steps"
         static let calorieChart = "weekReview.calorieChart"
         static let stepChart = "weekReview.stepChart"
+        static let waterChart = "weekReview.waterChart"
         /// The link from the weight section of the weekly review to "Verlauf und Ziele".
         static let trendLink = "weekReview.trendLink"
         /// The line under the weight figures when the week holds no measurement.
@@ -563,8 +564,9 @@ enum AccessibilityID {
         static let accountFirstBalance = "financeAccount.firstBalance"
         static let accountSave = "financeAccount.save"
         static let accountCancel = "financeAccount.cancel"
-        /// The sheet "Stände eintragen": the date, one field per account (named by the account) and "Sichern".
+        /// Balance entry sheet with the selected date, preview total and a field per account.
         static let balancesDate = "financeBalances.date"
+        static let balancesTotal = "financeBalances.total"
         static func balancesField(_ name: String) -> String { "financeBalances.field.\(name)" }
         static let balancesSave = "financeBalances.save"
         static let balancesCancel = "financeBalances.cancel"

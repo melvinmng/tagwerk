@@ -161,14 +161,22 @@ struct WaitingModelTests {
         #expect(store.mark(for: id("Fahrrad"))?.personName == "Anna")
     }
 
-    @Test func set_withSwitchOff_keepsFutureBlocks() async throws {
+    @Test func set_keepsFutureBlocksByDefaultAndUndoCannotRestoreDeletedBlocks() async throws {
         let (waiting, planning) = await system()
         let keep = try task("Fahrrad")
         let drop = try task("Bericht")
         _ = try blocks.createBlock(for: keep, start: at(19, 9), minutes: 60)
         _ = try blocks.createBlock(for: drop, start: at(19, 11), minutes: 60)
-        await waiting.save(WaitingDraft(followUp: day(7)), for: [keep], deleteFutureBlocks: false)
-        await waiting.save(WaitingDraft(followUp: day(7)), for: [drop], deleteFutureBlocks: true)
+        let first = entry(for: keep, waiting: waiting)
+        await waiting.save(first.draft, for: first.tasks, deleteFutureBlocks: first.deletesBlocks)
+        #expect(planStore.assignment(for: keep.id) == nil)
+        let second = entry(for: drop, waiting: waiting)
+        second.deleteFutureBlocks = true
+        await waiting.save(second.draft, for: second.tasks, deleteFutureBlocks: second.deletesBlocks)
+        #expect(planning.futureBlockCount(for: drop.id) == 0)
+        await performUndo { planStore.assignment(for: drop.id) == day(1) }
+        #expect(store.mark(for: drop.id) == nil)
+        #expect(planStore.assignment(for: drop.id) == day(1))
         #expect(planning.futureBlockCount(for: keep.id) == 1)
         #expect(planning.futureBlockCount(for: drop.id) == 0)
     }
@@ -615,6 +623,21 @@ struct WaitingModelTests {
         #expect(undo.notice == nil)
     }
 
+    @Test func editorDraft_canDeleteBlocksWithoutChangingTheMark() async throws {
+        let (waiting, planning) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(personName: "Anna", followUp: day(7)), for: item)
+        _ = try blocks.createBlock(for: item, start: at(19, 9), minutes: 60)
+        let sheet = entry(for: item, waiting: waiting)
+        #expect(!sheet.deletesBlocks)
+        sheet.deleteFutureBlocks = true
+        #expect(planning.futureBlockCount(for: item.id) == 1)
+        await waiting.applyEditorResult(sheet, isOn: true, task: item, isListed: true)
+        #expect(planning.futureBlockCount(for: item.id) == 0)
+        #expect(store.mark(for: item.id)?.personName == "Anna")
+        #expect(undo.notice == nil)
+    }
+
     @Test func editorDraft_removingTheDueDateReleasesTheDayWithoutRewritingTheMark() async throws {
         let (waiting, planning) = await system()
         var item = try task("Heute fällig")
@@ -624,7 +647,6 @@ struct WaitingModelTests {
         let sheet = entry(for: item, waiting: waiting)
         item.due = nil
         sheet.updateEditorDue(item.due)
-        sheet.deleteFutureBlocks = false
         await waiting.applyEditorResult(sheet, isOn: true, task: item, isListed: true)
         #expect(planStore.assignment(for: item.id) == nil)
         #expect(planning.futureBlockCount(for: item.id) == 1)
@@ -638,6 +660,22 @@ struct WaitingModelTests {
         let sheet = entry(for: item, waiting: waiting)
         await waiting.applyEditorResult(sheet, isOn: true, task: item, isListed: false)
         #expect(store.mark(for: item.id) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func bulk_onlyDeletesBlocksOfRestingTasksOnRequest(deleteBlocks: Bool) async throws {
+        let (waiting, planning) = await system()
+        let resting = try task("Fahrrad")
+        let active = try task("Heute fällig")
+        _ = try blocks.createBlock(for: resting, start: at(19, 9), minutes: 60)
+        _ = try blocks.createBlock(for: active, start: at(19, 11), minutes: 60)
+        let sheet = waiting.makeSheetModel(for: WaitingModel.SheetRequest(
+            tasks: [resting, active], skippedRecurring: 0, existing: nil))
+        sheet.choice = .days(3)
+        if deleteBlocks { sheet.deleteFutureBlocks = true }
+        await waiting.save(sheet.draft, for: sheet.tasks, deleteFutureBlocks: sheet.deletesBlocks)
+        #expect(planning.futureBlockCount(for: resting.id) == (deleteBlocks ? 0 : 1))
+        #expect(planning.futureBlockCount(for: active.id) == 1)
     }
 
     @Test func bulk_setsMarkForAllButRecurring() async throws {

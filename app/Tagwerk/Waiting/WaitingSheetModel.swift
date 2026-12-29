@@ -51,8 +51,8 @@ final class WaitingSheetModel {
     private var pickedName: String?
     var note: String
     var choice: FollowUpChoice
-    /// "n künftige Zeitblöcke löschen": on unless the person turns it off.
-    var deleteFutureBlocks = true
+    /// Deleting calendar blocks cannot be undone. Each form starts with deletion off.
+    var deleteFutureBlocks = false
 
     init(tasks: [TaskItem], skippedRecurring: Int = 0, existing: WaitingMarkValue? = nil, defaultDays: Int, today: PlanDay,
          calendar: Calendar, locale: Locale = .current, plannedDayOf: (TaskID) -> PlanDay? = { _ in nil },

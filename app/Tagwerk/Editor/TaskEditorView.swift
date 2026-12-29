@@ -208,7 +208,7 @@ struct TaskEditorView: View {
                     }
                 } else if let planning, plannedEdit != nil {
                     PlannedSection(edit: plannedBinding, removalID: $blockRemovalID, calendar: calendar, today: planning.today,
-                                   onShowDay: showDayAction,
+                                   now: planning.now(), onShowDay: showDayAction,
                                    suggestedMinutes: cachedSuggestedMinutes,
                                    suggestedStart: { day in
                                        suggestedBlockStart(on: day, hours: planning.workHours(on: day),
@@ -244,7 +244,8 @@ struct TaskEditorView: View {
                 if model.reminderFailureAfterSave, let saved = model.saved {
                     onSaved(saved, model.requestedAssignees)
                     applyPendingLoad()
-                    applyPendingPlanning()
+                    // Closing after a reminder failure must not commit a workday change or delete its blocks.
+                    if plannedEdit?.hasWorkdayChange == false { applyPendingPlanning() }
                 }
             }
             .onChange(of: planning?.days) { _, _ in refreshPlanningState() }

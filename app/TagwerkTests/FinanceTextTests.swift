@@ -69,6 +69,12 @@ struct FinanceTextTests {
         #expect(!debt.dropFirst().contains("\u{2212}") && !debt.contains("-"))
     }
 
+    @Test func minimumCentBalanceKeepsItsMagnitudeAndSign() {
+        let digits = "92.233.720.368.547.758,08"
+        #expect(FinanceText.amount(.min, locale: german).hasPrefix("−" + digits))
+        #expect(FinanceText.spokenAmount(.min, locale: german).hasPrefix("minus " + digits))
+    }
+
     @Test func liability_isSpokenAsDebt() {
         let day = PlanDay(year: 2026, month: 12, day: 10)
         let spoken = FinanceText.accountSpoken(name: "Studienkredit", kind: .liability, balance: -320_000, balanceDay: day,

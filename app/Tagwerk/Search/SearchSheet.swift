@@ -589,6 +589,7 @@ struct SearchSheet: View {
         switch row {
         case .event(let eventRow, let match):
             let event = eventRow.event
+            let link = EventWebLink(event.url)
             SearchEventRow(row: eventRow, match: match, calendarName: model.calendarName(of: event),
                            isDeadline: model.deadlineEventIDs.contains(event.id),
                            isPast: EventSeriesGrouping.isPast(event, now: now, calendar: calendar),
@@ -596,10 +597,11 @@ struct SearchSheet: View {
                            // A time block is recognised by its link in the URL: the search knows no plan of the day.
                            reminderMark: environment.planning.reminderMark(for: event, taskID: event.url.flatMap(TaskLinkURL.parse)))
                 .onTapGesture { open(event) }
-                .contextMenu { eventMenu(event) }
+                .contextMenu { eventMenu(event, link: link) }
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(named: Text("Öffnen")) { open(event) }
                 .accessibilityAction(named: Text("Im Plan zeigen")) { showInPlan(event) }
+                .accessibilityActions { eventLinkActions(event, link: link) }
         case .task(let item, let match):
             SearchTaskRow(item: item, match: match, now: now, calendar: calendar,
                           isReadOnly: environment.taskList.sourceStates[item.id.source]?.isOffline == true,
@@ -673,9 +675,33 @@ struct SearchSheet: View {
         }
     }
 
-    @ViewBuilder private func eventMenu(_ event: CalendarEvent) -> some View {
+    @ViewBuilder private func eventLinkActions(_ event: CalendarEvent, link: EventWebLink?) -> some View {
+        if let link {
+            Button("Link öffnen · \(link.host)", systemImage: "arrow.up.right.square") {
+                if let url = confirmedURL(for: event, link: link) { openURL(url) }
+            }
+            Button("Link kopieren · \(link.host)", systemImage: "doc.on.doc") {
+                guard let url = confirmedURL(for: event, link: link) else { return }
+                UIPasteboard.general.url = url
+                AccessibilityNotification.Announcement(String(localized: "Link kopiert")).post()
+            }
+        }
+    }
+
+    private func confirmedURL(for event: CalendarEvent, link: EventWebLink) -> URL? {
+        let current = environment.planning.resolveEvent(matching: event)
+        guard let url = link.confirmedURL(matching: current?.url) else {
+            notice = String(localized: "Der Termin wurde geändert.")
+            Task { await model.refresh() }
+            return nil
+        }
+        return url
+    }
+
+    @ViewBuilder private func eventMenu(_ event: CalendarEvent, link: EventWebLink?) -> some View {
         Button("Öffnen", systemImage: "chevron.right") { open(event) }
         Button("Im Plan zeigen", systemImage: "calendar") { showInPlan(event) }
+        eventLinkActions(event, link: link)
         // The deadline entries need the event as "Planen" knows it.
         if let resolved = environment.planning.resolveEvent(matching: event), !environment.planning.isInDeadlineCalendar(resolved) {
             if environment.planning.isMarkedDeadline(resolved) {

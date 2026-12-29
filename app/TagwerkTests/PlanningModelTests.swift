@@ -2047,18 +2047,38 @@ struct PlanningModelTests {
         #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 19))
     }
 
+    @Test func applyPlanning_workdayChangeMovesFutureBlocksByDefault() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let earlier = try blocks.createBlock(for: task, start: at(18, 8), minutes: 30)
+        let future = try blocks.createBlock(for: task, start: at(18, 14), minutes: 45)
+        var edit = model.plannedEdit(for: task)
+        edit.changeWorkday(to: tomorrow)
+        #expect(edit.offersWorkdayBlockChoice(at: model.now()))
+        #expect(edit.workdayBlockChoice == .move)
+        await model.applyPlanning(edit, for: task)
+        #expect(calendarStore.event(id: earlier.id) == earlier)
+        #expect(calendarStore.event(id: future.id)?.start == at(19, 14))
+        #expect(calendarStore.event(id: future.id)?.end == at(19, 14, 45))
+        #expect(planStore.assignment(for: task.id) == tomorrow)
+    }
+
     @Test func applyPlanning_newBlockAfterDayChangeWithoutMoving_survivesTheDeletionOfOldBlocks() async throws {
         let model = await model()
         let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let earlier = try blocks.createBlock(for: task, start: at(18, 8), minutes: 30)
         let old = try blocks.createBlock(for: task, start: at(19, 9), minutes: 60)
         var edit = model.plannedEdit(for: task)
         #expect(edit.originalDay == PlanDay(year: 2026, month: 11, day: 19))
-        edit.day = PlanDay(year: 2026, month: 11, day: 20)
-        edit.moveBlocks = false
+        edit.changeWorkday(to: PlanDay(year: 2026, month: 11, day: 20))
+        edit.workdayBlockChoice = .delete
         edit.newBlocks = [PlannedEdit.NewBlock(start: at(20, 10), minutes: 60)]
+        #expect(calendarStore.event(id: old.id) == old)
+        #expect(planStore.assignment(for: task.id) == tomorrow)
         await model.applyPlanning(edit, for: task)
+        #expect(calendarStore.event(id: earlier.id) == earlier)
         #expect(calendarStore.event(id: old.id) == nil)  // old future blocks are deleted as chosen
-        #expect(calendarStore.storedEvents.map(\.start) == [at(20, 10)])  // the new one stays
+        #expect(calendarStore.storedEvents.map(\.start) == [at(18, 8), at(20, 10)])
         #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 20))
     }
 

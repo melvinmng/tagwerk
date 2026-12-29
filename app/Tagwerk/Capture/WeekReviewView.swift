@@ -58,6 +58,7 @@ struct WeekReviewView: View {
                     if review.daysWithMeals > 0 { caloriesSection(review) }
                     // Steps can be the only recorded values in a week.
                     if model.showsSteps { stepsSection(review) }
+                    waterSection(review)
                     if !model.isWeekEmpty {
                         weightSection(review)
                         nutrientsSection(review)
@@ -267,6 +268,26 @@ struct WeekReviewView: View {
         }
     }
 
+    @ViewBuilder
+    private func waterSection(_ review: WeekReview) -> some View {
+        let values = review.days.map(\.waterChartValue)
+        if values.contains(where: { $0 != nil }) {
+            Section {
+                GoalBars(days: review.days, values: values,
+                         goals: review.days.map { Double($0.goalWaterMilliliters) }, calendar: model.calendar,
+                         color: { _, _ in .blue },
+                         label: { day, name in day.waterChartLabel(weekday: name) })
+                    .frame(height: 100)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AccessibilityID.WeekReview.waterChart)
+            } header: { header("Wasser") } footer: {
+                Text("Die Striche zeigen das tägliche Trinkziel. Gestrichelte Umrisse markieren Tage ohne Eintrag.")
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+    }
+
     /// ST1: mean and goal days, seven bars with a goal line; days without a value are dashed, never 0.
     private func stepsSection(_ review: WeekReview) -> some View {
         Section {
@@ -371,6 +392,24 @@ struct WeekSummaryRows: View {
         guard let average = review.averageWaterMilliliters else { return String(localized: "Kein Wasser erfasst") }
         let days = review.days.filter { !$0.isFuture }.count
         return String(localized: "Ziel an \(review.waterGoalDays) von \(days) Tagen · Ø \(IntakeFormat.liters(average))")
+    }
+}
+
+extension WeekReview.Day {
+    var waterChartValue: Double? {
+        isFuture ? nil : waterMilliliters.map(Double.init)
+    }
+
+    func waterChartLabel(weekday: String) -> String {
+        let goal = IntakeFormat.grouped(goalWaterMilliliters)
+        if isFuture {
+            return String(localized: "\(weekday), liegt in der Zukunft, Trinkziel \(goal) Milliliter")
+        }
+        guard let waterMilliliters else {
+            return String(localized: "\(weekday), kein Wasser erfasst, Trinkziel \(goal) Milliliter")
+        }
+        let amount = IntakeFormat.grouped(waterMilliliters)
+        return String(localized: "\(weekday), \(amount) Milliliter Wasser, Trinkziel \(goal) Milliliter")
     }
 }
 

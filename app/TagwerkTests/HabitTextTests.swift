@@ -55,6 +55,17 @@ struct HabitTextTests {
         #expect(HabitText.streak(.weeks(4, isCapped: false)) == "Serie 4 Wochen")
     }
 
+    @Test func sourceSubtitle_namesTheOwnerAndPreservesTheMovementExplanation() {
+        var owner = habit(start: today, source: .movement)
+        owner.name = "Runde im Park"
+        #expect(HabitText.sourceSubtitle(.movement, owner: owner)
+                == "Training erfasst oder Schrittziel erreicht\nBelegt durch „Runde im Park“ (aktiv)")
+        owner.source = .water
+        owner.name = "Trinken"
+        owner.pausedSince = today
+        #expect(HabitText.sourceSubtitle(.water, owner: owner) == "Belegt durch „Trinken“ (pausiert)")
+    }
+
     @Test func sourceDetail_water() {
         let water = habit(start: day(11, 1), source: .water)
         var data = HabitFacts.empty

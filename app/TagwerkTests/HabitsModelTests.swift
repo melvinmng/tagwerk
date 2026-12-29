@@ -88,12 +88,15 @@ struct HabitsModelTests {
         #expect(row.isFulfilled && row.isAutomatic)
     }
 
-    @Test func takenSources_movementDoesNotBlockWorkout() {
+    @Test func sourceOwners_onlyReserveTheExactAutomaticSourceForOtherHabits() {
         let movement = addHabit(.movement, name: "Bewegung")
+        let manual = addHabit(.manual)
         let model = makeModel()
-        #expect(model.takenSources(excluding: nil) == [.movement])
-        #expect(!model.takenSources(excluding: nil).contains(.workout) && !model.takenSources(excluding: nil).contains(.steps))
-        #expect(model.takenSources(excluding: movement.id).isEmpty)
+        let owners = model.sourceOwners(excluding: manual.id)
+        #expect(owners[.movement]?.id == movement.id)
+        #expect(owners[.workout] == nil && owners[.steps] == nil)
+        #expect(model.sourceOwners(excluding: nil)[.manual] == nil)
+        #expect(model.sourceOwners(excluding: movement.id).isEmpty)
     }
 
     @Test func migration_formerMovementHabit_becomesTheCombinedSource() {
@@ -276,8 +279,9 @@ struct HabitsModelTests {
 
         model.setPaused(water.id, true)
         #expect(model.todayCounter == HabitCounter(done: 1, total: 10))
-        #expect(model.takenSources(excluding: nil).contains(.water))
-        #expect(!model.takenSources(excluding: water.id).contains(.water))
+        let owner = try #require(model.sourceOwners(excluding: nil)[.water])
+        #expect(owner.id == water.id && owner.pausedSince == today)
+        #expect(model.sourceOwners(excluding: water.id)[.water] == nil)
 
         model.setPaused(water.id, false)
         #expect(model.todayCounter == HabitCounter(done: 1, total: 11))
