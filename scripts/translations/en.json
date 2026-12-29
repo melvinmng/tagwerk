@@ -4486,6 +4486,8 @@
   "%lld → %lld": "%lld → %lld",
   "Auf dem iPhone %lld, in der Sicherung %lld": "%lld on this iPhone, %lld in the backup",
   "Links steht die Anzahl auf dem iPhone, rechts die Anzahl in der Sicherung.": "The count on the left is on this iPhone. The count on the right is in the backup.",
+  "Markierte Bereiche enthalten in der Sicherung weniger Einträge.": "The backup contains fewer entries in the marked areas.",
+  "Weniger Einträge in der Sicherung. Auf dem iPhone %lld, in der Sicherung %lld": "Fewer entries in the backup. %lld on this iPhone, %lld in the backup",
   "Bleibt erhalten": "Kept on this iPhone",
   "Keine Kopie der bisherigen Finanzdaten": "No safety copy of your current financial data",
   "Abbrechen und Verschlüsselung öffnen": "Cancel and open encryption settings",

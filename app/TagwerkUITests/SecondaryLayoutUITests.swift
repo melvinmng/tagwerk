@@ -536,6 +536,10 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
 
     func testRestoreComparison() throws {
         try inspect("restoreComparison", title: "Wiederherstellen")
+        let countWarning = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@", "Weniger Einträge in der Sicherung. Auf dem iPhone 8, in der Sicherung 0"
+        )).firstMatch
+        scrollTo(countWarning)
         let warning = app.descendants(matching: .any)["restore.financeWarning"].firstMatch
         scrollTo(warning)
         let protect = app.buttons["restore.protect"].firstMatch
