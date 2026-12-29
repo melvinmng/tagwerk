@@ -2784,6 +2784,7 @@
   "7-Tage-Mittel %@.": "7-day mean %@.",
   "Dein Trend liegt bei %@ kg Abnahme pro Woche. Tagwerk weist ab dem kleineren Wert von %@ %% des Körpergewichts und %@ kg pro Woche darauf hin. Das ist eine Regel der App, keine Leitlinie; sprich bei Fragen mit einer Ärztin oder einem Arzt.": "Your trend is a loss of %@ kg per week. Tagwerk points this out above the smaller of %@ %% of body weight and %@ kg per week. This is a rule of the app, not a guideline; talk to a doctor if you have questions.",
   "Keine Einträge in diesem Zeitraum.": "No entries in this period.",
+  "Keine Kalorieneinträge in diesem Zeitraum.": "No calorie entries in this period.",
   "Keine Messungen in diesem Zeitraum.": "No measurements in this period.",
   "Tagesmittel etwa %@ Kilokalorien, Budget %@. Einträge an %lld Tagen.": "Daily mean about %@ kilocalories, budget %@. Entries on %lld days.",
   "Trend %@.": "Trend %@.",
