@@ -121,11 +121,14 @@ struct WatchBridgeTests {
 
     @Test func undoThatOvertakesItsAction_skipsTheAction() async throws {
         let executor = CountingExecutor()
-        let bridge = makeBridge(session: FakeWatchSession(), executor: executor)
+        let session = FakeWatchSession()
+        let bridge = makeBridge(session: session, executor: executor)
         let (originalID, original) = try data(.logWater(milliliters: 250, entryID: UUID()))
-        let (_, undo) = try data(.undo(of: originalID))
+        let (undoID, undo) = try data(.undo(of: originalID))
         _ = await bridge.handle(undo)
+        #expect(session.contexts.last.flatMap(WatchSnapshot.decode)?.appliedActionIDs == [undoID])
         _ = await bridge.handle(original)
+        #expect(session.contexts.last.flatMap(WatchSnapshot.decode)?.appliedActionIDs == [undoID, originalID])
         #expect(executor.performed.isEmpty)
     }
 
@@ -247,6 +250,63 @@ struct WatchBridgeTests {
         #expect(!isChecked())
         // A habit that is gone is ignored.
         #expect(await bridge.handle(try data(.checkHabit(id: UUID(), on: true)).1) == .done)
+    }
+
+    @Test func backgroundActions_refreshCachedPlanBeforeReply() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (environment, services) = try makeEnvironment()
+        let habit = Habit(name: "Read", symbol: "book", order: 0, start: environment.habits.today)
+        environment.habits.save(habit)
+        var plan = snapshot()
+        plan.tasks = [WatchTask(key: "local:x", title: "Report", due: nil, hasTime: false,
+                                isDeadline: false, source: .local, version: "1")]
+        plan.entries = [SnapshotEntry(id: "event", title: "Meeting", start: plan.createdAt,
+                                      end: plan.createdAt.addingTimeInterval(600), kind: .event, colorHex: nil, isAllDay: false)]
+        let cached = plan
+        let first = WatchBridge(session: FakeWatchSession(), executor: CountingExecutor(),
+                                snapshotProvider: { _ in cached }, directory: directory)
+        first.sendSnapshot(force: true)
+        let saved = try #require(WatchSnapshot.load(from: directory))
+
+        // A new bridge has only the persisted plan. No task source has loaded yet.
+        let session = FakeWatchSession()
+        let executor = WatchActionExecutor(environment: environment, services: services)
+        let bridge = WatchBridge(session: session, executor: executor, snapshotProvider: { [directory] applied in
+            WatchSnapshotBuilder.make(environment: environment, appliedActionIDs: applied, directory: directory)
+        }, directory: directory, debounce: .seconds(60))
+        #expect(!environment.taskList.allSourcesSettled)
+        let (waterID, water) = try data(.logWater(milliliters: 250, entryID: UUID()))
+        #expect(await bridge.handle(water) == .done)
+        let progress = try #require(session.contexts.last.flatMap(WatchSnapshot.decode))
+        #expect(progress.water?.milliliters == 250)
+        #expect(progress.appliedActionIDs == [waterID])
+        let (checkID, check) = try data(.checkHabit(id: habit.id, on: true))
+        #expect(await bridge.handle(check) == .done)
+        let sent = try #require(session.contexts.last.flatMap(WatchSnapshot.decode))
+        #expect(sent.tasks == saved.tasks && sent.entries == saved.entries)
+        #expect(sent.habits.contains { $0.id == habit.id && $0.done })
+        #expect(sent.habitCounter == environment.habits.todayCounter)
+        #expect(sent.habitCounter?.done == 1)
+        #expect(sent.water == progress.water)
+        #expect(sent.appliedActionIDs == [waterID, checkID])
+        #expect(WatchSnapshot.load(from: directory) == sent)
+        #expect(await bridge.handle(check) == .done)
+        #expect(session.contexts.count == 3)
+    }
+
+    @Test func backgroundSnapshot_requiresSetupAndTodaysCache() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (environment, _) = try makeEnvironment()
+        let cached = snapshot()
+        func make(at now: Date) -> WatchSnapshot? {
+            WatchSnapshotBuilder.make(environment: environment, appliedActionIDs: [], directory: directory, now: now)
+        }
+        #expect(make(at: cached.createdAt) == nil)
+        try cached.write(to: directory)
+        let tomorrow = cached.day.adding(days: 1, calendar: environment.planning.calendar)
+        #expect(make(at: tomorrow.startDate(in: environment.planning.calendar)) == nil)
+        environment.settings.setupCompleted = false
+        #expect(make(at: cached.createdAt) == nil)
     }
 
     @Test func snapshot_isSentAfterChanges_debounced() async throws {
