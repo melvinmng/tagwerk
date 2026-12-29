@@ -228,7 +228,7 @@ struct RootView: View {
         .onOpenURL { url in
             if url.isFileURL && url.pathExtension.lowercased() == "ics" {
                 calendarImport = CalendarImport(url: url)
-            } else if !environment.focus.open(url: url) {
+            } else {
                 environment.router.open(url)
             }
         }
@@ -358,7 +358,9 @@ struct RootView: View {
         environment.routines.sheet = nil
         environment.closeSearch()
         environment.assistant.isPresented = false
-        environment.focus.isPresented = false
+        if request.route != .focus {
+            environment.focus.isPresented = false
+        }
         environment.focus.pendingStart = nil
         endingBibleSession = nil
         environment.goalPlanning.dismissed()
@@ -389,6 +391,10 @@ struct RootView: View {
         case .notesDictate: environment.openDictatedNote()
         case .bibleStudyStart: environment.openBibleStudyStart()
         case .friends: environment.openFriends()
+        case .focus:
+            presentRoutine(afterSheetClosed: hadOpenSheet && !environment.focus.isPresented) {
+                _ = environment.focus.open(url: FocusLink.url)
+            }
         case .routineNow: break  // resolved to the start or the wrap-up by `AppRouter.takeRequest`
         }
     }

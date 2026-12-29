@@ -15,7 +15,7 @@ struct FocusNotificationSchedulerTests {
         #expect(request?.identifier == "focus.phaseEnd")
         #expect(request?.title == "Fokuszeit vorbei")
         #expect(request?.body == "Bericht")
-        #expect(request?.userInfo == ["taskKey": "local:Bericht"])
+        #expect(request?.userInfo == [NotificationPayload.route: "focus", NotificationPayload.taskKey: "local:Bericht"])
     }
 
     @Test func breakEnd_andFreeSession() async {
@@ -23,7 +23,7 @@ struct FocusNotificationSchedulerTests {
         let request = center.requests[FocusNotificationScheduler.identifier]
         #expect(request?.title == "Pause vorbei")
         #expect(request?.body == "")
-        #expect(request?.userInfo.isEmpty == true)
+        #expect(request?.userInfo == [NotificationPayload.route: "focus"])
     }
 
     @Test func scheduling_replacesTheSingleRequest_andCancelRemovesIt() async {

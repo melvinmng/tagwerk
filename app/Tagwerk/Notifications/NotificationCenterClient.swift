@@ -32,7 +32,7 @@ enum NotificationPayload {
     static let taskKey = "taskKey"
     static let eventID = "eventID"
     static let day = "day"
-    /// Path of an `AppRoute`; a routine notification carries this instead of a task or event.
+    /// Path of an `AppRoute`; routine and focus notifications carry this so taps route through `AppRouter`.
     static let route = "route"
 
     static func userInfo(for target: PlannedNotification.Target) -> [String: String] {
