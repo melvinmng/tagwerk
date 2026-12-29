@@ -1,7 +1,7 @@
 import SwiftUI
 import TagwerkCore
 
-/// A manual workout (mockup E5a): type, duration, start, optional calories.
+/// A manual workout with editable start and end times and optional calories.
 struct WorkoutSheet: View {
     let model: CaptureModel
     let existing: WorkoutValue?
@@ -20,6 +20,9 @@ struct WorkoutSheet: View {
 
     var body: some View {
         let energyError = draft.energy.error
+        let now = model.currentDate
+        let startError = draft.startError(at: now)
+        let isValid = energyError == nil && startError == nil
         NavigationStack {
             Form {
                 Section {
@@ -30,21 +33,20 @@ struct WorkoutSheet: View {
                     }
                     .prominentValue()
                     .listRowBackground(Color.teal.opacity(0.1))
-                    FormDateTimePicker(title: "Beginn", selection: $draft.start, latest: model.currentDate)
-                    AdaptiveValueRow {
-                        WrappingTextLabel(text: String(localized: "Ende"))
-                    } value: {
-                        let end = draft.end
-                        WrappingRowLayout(spacing: 6) {
-                            if !Calendar.current.isDate(draft.start, inSameDayAs: end) { Text(end, style: .date) }
-                            Text(end, style: .time).monospacedDigit()
-                        }
-                        .foregroundStyle(.secondaryText)
+                    // Keep calculated times visible even when they exceed the manual entry limit.
+                    FormDateTimePicker(title: "Beginn", selection: $draft.start, latest: max(now, draft.start),
+                                       identifier: AccessibilityID.Capture.workoutStart)
+                        .accessibilityHint(draft.keepsProposedEnd
+                                           ? Text("Aus Ende und Dauer berechnet")
+                                           : Text("Bleibt bei Daueränderungen gleich"))
+                    FormDateTimePicker(title: "Ende", selection: $draft.end, latest: max(now, draft.end),
+                                       identifier: AccessibilityID.Capture.workoutEnd)
+                        .accessibilityHint(draft.keepsProposedEnd
+                                           ? Text("Bleibt bei Daueränderungen gleich")
+                                           : Text("Aus Beginn und Dauer berechnet"))
+                    if let startError {
+                        WrappingTextLabel(text: startError, style: .footnote, color: UIColor(Color.orangeText))
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityHint(draft.keepsProposedEnd
-                                       ? Text("Bleibt bei Daueränderungen gleich")
-                                       : Text("Aus Beginn und Dauer berechnet"))
                     AdaptiveValueRow {
                         WrappingTextLabel(text: String(localized: "Kalorien (optional)"))
                             .accessibilityHidden(true)
@@ -69,7 +71,9 @@ struct WorkoutSheet: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         if draft.keepsProposedEnd {
-                            WrappingTextLabel.footnote("Wenn du die Dauer änderst, bleibt das Ende gleich, bis du den Beginn selbst änderst.")
+                            WrappingTextLabel.footnote("Wenn du die Dauer änderst, bleibt das Ende gleich.")
+                        } else {
+                            WrappingTextLabel.footnote("Wenn du die Dauer änderst, bleibt der Beginn gleich.")
                         }
                         WrappingTextLabel.footnote("Tagwerk schätzt keinen Verbrauch. Ein leeres Feld bleibt leer.")
                     }
@@ -99,17 +103,17 @@ struct WorkoutSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
-                        guard !saving, energyError == nil else { return }
+                        guard !saving, isValid else { return }
                         saving = true
                         let workout = draft.value
                         let isNew = existing == nil
                         Task { await model.saveWorkout(workout, isNew: isNew) }
                         dismiss()
                     }
-                    .disabled(saving || energyError != nil)
+                    .disabled(saving || !isValid)
                 }
             }
-            .onChange(of: energyError) { _, error in
+            .onChange(of: startError ?? energyError) { _, error in
                 if let error { AccessibilityNotification.Announcement(error).post() }
             }
         }
@@ -119,6 +123,7 @@ struct WorkoutSheet: View {
 /// The workout's start or end stays fixed while the duration is edited.
 struct WorkoutDraft {
     private enum TimeAnchor {
+        /// Both the initial suggestion and an end chosen in the picker anchor the duration.
         case proposedEnd(Date)
         case fixedStart(Date)
     }
@@ -171,10 +176,21 @@ struct WorkoutDraft {
     }
 
     var end: Date {
-        switch timeAnchor {
-        case .proposedEnd(let end): end
-        case .fixedStart(let start): start.addingTimeInterval(duration)
+        get {
+            switch timeAnchor {
+            case .proposedEnd(let end): end
+            case .fixedStart(let start): start.addingTimeInterval(duration)
+            }
         }
+        set {
+            guard newValue != end else { return }
+            timeAnchor = .proposedEnd(newValue)
+        }
+    }
+
+    func startError(at now: Date) -> String? {
+        guard start > now else { return nil }
+        return String(localized: "Der Beginn darf nicht in der Zukunft liegen.")
     }
 
     var value: WorkoutValue {
