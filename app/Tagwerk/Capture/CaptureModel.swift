@@ -524,6 +524,10 @@ final class CaptureModel {
         await changed()
     }
 
+    func repeatDrink(_ drink: DrinkValue) async {
+        await addWater(drink.milliliters)
+    }
+
     func updateDrink(_ drink: DrinkValue) async {
         store.updateDrink(drink)
         await changed()

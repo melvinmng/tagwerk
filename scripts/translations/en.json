@@ -5269,5 +5269,7 @@
   "In Apple Karten suchen": "Search in Apple Maps",
   "Ort kopieren": "Copy location",
   "Gespeicherte Rechnungen suchen": "Search saved calculations",
-  "Keine passenden Rechnungen": "No matching calculations"
+  "Keine passenden Rechnungen": "No matching calculations",
+  "Noch einmal": "Log again",
+  "Noch einmal %lld ml von %@ erfassen": "Log %lld ml from %@ again"
 }
