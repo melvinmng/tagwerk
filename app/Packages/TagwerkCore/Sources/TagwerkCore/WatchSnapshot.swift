@@ -134,9 +134,29 @@ public struct WatchSnapshot: Sendable, Hashable, Codable {
                       source: task.id.source, version: task.version)
         }
         return WatchSnapshot(createdAt: now, day: today, entries: entries, tasks: Array(watchTasks),
-                             habits: habits.map { var copy = $0; copy.name = truncated($0.name); return copy },
+                             habits: boundedHabits(habits),
                              habitCounter: widget.habits(at: now, calendar: calendar), water: water,
                              appliedActionIDs: Array(appliedActionIDs.suffix(maximumAppliedActionIDs)))
+    }
+
+    /// Refreshes local progress and acknowledgements while the same day's plan is still loading.
+    public func replacingToday(habits: [WatchHabit], habitCounter: HabitCounter?, water: WatchWater?,
+                               appliedActionIDs: [UUID], createdAt: Date) -> WatchSnapshot {
+        var copy = self
+        copy.createdAt = createdAt
+        copy.habits = Self.boundedHabits(habits)
+        copy.habitCounter = habitCounter
+        copy.water = water
+        copy.appliedActionIDs = Array(appliedActionIDs.suffix(Self.maximumAppliedActionIDs))
+        return copy
+    }
+
+    private static func boundedHabits(_ habits: [WatchHabit]) -> [WatchHabit] {
+        habits.map { habit in
+            var copy = habit
+            copy.name = truncated(habit.name)
+            return copy
+        }
     }
 
     private static func truncated(_ text: String) -> String {
@@ -174,8 +194,7 @@ public struct WatchSnapshot: Sendable, Hashable, Codable {
         return snapshot
     }
 
-    /// The same content without the creation time and the acknowledgements; the phone sends a new context only when
-    /// this changes.
+    /// Ignore only the creation time. New acknowledgements must reach the watch even when no rows changed.
     public func contentFingerprint() -> Data? {
         var copy = self
         copy.createdAt = Date(timeIntervalSince1970: 0)
