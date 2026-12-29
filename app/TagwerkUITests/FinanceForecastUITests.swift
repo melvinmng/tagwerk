@@ -3,7 +3,7 @@ import XCTest
 @MainActor
 class FinanceForecastUITestCase: FinanceUITestCase {
     override var auditLaunchArguments: [String] {
-        if name.contains("PlannedDateNotice") {
+        if name.contains("PlannedDateNotice") || name.contains("testForecastFilterShowsOnlyCountedItems") {
             return ["-TagwerkUITestNow", "2026-12-31T09:30", "-TagwerkUITestFinanceDateNotices"]
         }
         return AuditAllowlist.fixedClockArguments
@@ -138,6 +138,38 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertEqual(include.value as? String, "1")
         flip(include)
         eventually("The planned item remained included") { include.value as? String == "0" }
+    }
+
+    func testForecastFilterShowsOnlyCountedItemsAndUpdatesImmediately() {
+        openForecastArea("forecast")
+        let filter = app.switches["financeForecast.onlyCountedItems"].firstMatch
+        let today = app.buttons["financeForecast.edit.Today Expense"].firstMatch
+        let later = app.buttons["financeForecast.edit.Later Expense"].firstMatch
+        let empty = app.staticTexts["financeForecast.noCountedItems"].firstMatch
+        _ = scrollClearOfTabBar(filter, maxSwipes: 20)
+        XCTAssertEqual(filter.value as? String, "0")
+        flip(filter)
+        eventually("The forecast filter is enabled") { filter.value as? String == "1" }
+
+        for title in ["Laptop", "Urlaub"] {
+            let include = app.switches["financeForecast.include.\(title)"].firstMatch
+            _ = scrollClearOfTabBar(include)
+            XCTAssertEqual(include.value as? String, "1")
+            flip(include)
+            waitUntilGone(include)
+        }
+        dragUntilClearOfBars(empty, towardsTopWhileAbsent: true, what: "Empty filtered list")
+        XCTAssertFalse(today.exists)
+        XCTAssertFalse(later.exists)
+
+        dragUntilClearOfBars(filter, towardsTopWhileAbsent: true, what: "Forecast filter")
+        flip(filter)
+        waitUntilGone(empty)
+        scrollTo(today)
+        let laptop = app.switches["financeForecast.include.Laptop"].firstMatch
+        scrollTo(laptop)
+        XCTAssertEqual(laptop.value as? String, "0")
+        scrollTo(later)
     }
 
     func testPlannedDateNoticeForTodayFollowsTheDraftSwitch() {
