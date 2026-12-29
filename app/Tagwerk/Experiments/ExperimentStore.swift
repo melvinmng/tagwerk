@@ -166,6 +166,16 @@ final class ExperimentStore {
 
     func experiment(_ id: UUID) -> PersonalExperiment? { experiments.first { $0.id == id } }
 
+    func recordable(on day: PlanDay) -> (experiment: PersonalExperiment, entry: ExperimentDay)? {
+        let current = today
+        for experiment in experiments where experiment.canRecord(on: day, today: current) {
+            if let entry = experiment.entry(on: day) {
+                return (experiment, entry)
+            }
+        }
+        return nil
+    }
+
     func buffer(on day: PlanDay) -> Range<Int>? {
         guard day >= calendarDay, let experiment = active, experiment.plan.kind == .buffer else { return nil }
         return experiment.entry(on: day)?.buffer(startMinutes: experiment.plan.lectureEnd, calendar: calendar)

@@ -302,10 +302,6 @@ private struct ExperimentDayReview: View {
     var body: some View {
         Form {
             if let experiment = planning.experiments.experiment(id), let entry = experiment.entry(on: date) {
-                HStack {
-                    ExperimentBadge(arm: entry.arm)
-                    Text(experiment.plan.label(entry.arm))
-                }
                 ExperimentEntrySection(planning: planning, experiment: experiment, entry: entry)
                 if let first = entry.firstEntry, let last = entry.lastEdit {
                     Section {

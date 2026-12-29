@@ -125,6 +125,7 @@ struct ExperimentEntrySection: View {
 
     var body: some View {
         Section {
+            plannedVariant
             if entry.omission != nil {
                 Text(experiment.dayStatus(entry, today: store.today)).foregroundStyle(.secondaryText)
                 Button("Tag wieder aufnehmen") { record(.restore) }
@@ -156,6 +157,28 @@ struct ExperimentEntrySection: View {
                 .foregroundStyle(.secondaryText)
         }
         .alert(ExperimentText.saveError, isPresented: $failed) { Button("OK", role: .cancel) {} }
+    }
+
+    private var plannedVariant: some View {
+        let arm = entry.arm == .a ? "A" : "B"
+        let heading = String(localized: "Geplante Variante")
+        let label = setup.label(entry.arm)
+        return HStack(alignment: .top, spacing: 10) {
+            ExperimentBadge(arm: entry.arm)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: heading)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondaryText)
+                Text(verbatim: label)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(heading): \(arm), \(label)"))
+        .accessibilityIdentifier("experiment.planned")
     }
 
     private var rating: some View {

@@ -22966,6 +22966,16 @@
         }
       }
     },
+    "Geplante Variante": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned option"
+          }
+        }
+      }
+    },
     "Geprüft und verworfen: %@. %@": {
       "localizations": {
         "de": {

@@ -113,6 +113,71 @@ struct ExperimentStoreTests {
         #expect(store.experiment(id)?.rated == 1)
     }
 
+    @Test func recordableFindsActiveAndFinishedExperimentDays() throws {
+        let thursday = start.adding(days: 1, calendar: calendar)
+        let friday = start.adding(days: 2, calendar: calendar)
+        let nextWeek = start.adding(days: 7, calendar: calendar)
+        var twoDayPlan = plan(.focusLength)
+        twoDayPlan.weekdays = [start.weekday(in: calendar), thursday.weekday(in: calendar)]
+        let id = try store.start(twoDayPlan) { true }
+        let last = try #require(store.active?.end)
+
+        clock.now = thursday.date(wallMinutes: 600, calendar: calendar)
+        let todayMatch = try #require(store.recordable(on: thursday))
+        #expect(todayMatch.experiment.id == id && todayMatch.entry.day == thursday && todayMatch.entry.arm == .a)
+        let yesterdayMatch = try #require(store.recordable(on: start))
+        #expect(yesterdayMatch.experiment.id == id && yesterdayMatch.entry.day == start && yesterdayMatch.entry.arm == .a)
+        #expect(store.recordable(on: friday) == nil)
+        #expect(store.recordable(on: nextWeek) == nil)
+
+        clock.now = friday.date(wallMinutes: 600, calendar: calendar)
+        #expect(store.recordable(on: friday) == nil)
+        #expect(store.recordable(on: thursday)?.entry.day == thursday)
+
+        let afterEnd = last.adding(days: 1, calendar: calendar)
+        clock.now = afterEnd.date(wallMinutes: 600, calendar: calendar)
+        #expect(store.active == nil)
+        let finishedMatch = try #require(store.recordable(on: last))
+        #expect(finishedMatch.experiment.id == id && finishedMatch.entry.day == last && finishedMatch.entry.arm == .b)
+        #expect(store.recordable(on: afterEnd) == nil)
+        try store.record(.rating(5), id: finishedMatch.experiment.id, on: finishedMatch.entry.day)
+        #expect(store.recordable(on: last)?.entry.rating == 5)
+    }
+
+    @Test func recordableRespectsStopBoundaryAndPrefersNewerExperiment() throws {
+        let thursday = start.adding(days: 1, calendar: calendar)
+        let nextWeek = start.adding(days: 7, calendar: calendar)
+        var twoDayPlan = plan(.focusLength)
+        twoDayPlan.weekdays = [start.weekday(in: calendar), thursday.weekday(in: calendar)]
+        let stoppedUnrated = try store.start(twoDayPlan) { true }
+
+        clock.now = thursday.date(wallMinutes: 600, calendar: calendar)
+        try store.stop(stoppedUnrated)
+        #expect(store.active == nil)
+        let priorDay = try #require(store.recordable(on: start))
+        #expect(priorDay.experiment.id == stoppedUnrated && priorDay.entry.day == start)
+        #expect(store.recordable(on: thursday) == nil)
+
+        clock.now = nextWeek.date(wallMinutes: 600, calendar: calendar)
+        #expect(store.recordable(on: nextWeek) == nil)
+        #expect(store.recordable(on: start)?.experiment.id == stoppedUnrated)
+
+        var recordedStopPlan = plan(.custom)
+        recordedStopPlan.start = nextWeek
+        recordedStopPlan.weekdays = [nextWeek.weekday(in: calendar)]
+        let stoppedWithEntry = try store.start(recordedStopPlan) { true }
+        try store.record(.rating(4), id: stoppedWithEntry, on: nextWeek)
+        try store.stop(stoppedWithEntry)
+        let editableStopDay = try #require(store.recordable(on: nextWeek))
+        #expect(editableStopDay.experiment.id == stoppedWithEntry && editableStopDay.entry.rating == 4)
+
+        clock.now.addTimeInterval(60)
+        let newer = try store.start(recordedStopPlan) { false }
+        let overlap = try #require(store.recordable(on: nextWeek))
+        #expect(overlap.experiment.id == newer && overlap.entry.arm == .b)
+        #expect(store.recordable(on: start)?.experiment.id == stoppedUnrated)
+    }
+
     @Test func invalidPlansNeverCreatePartialRecords() throws {
         var invalid = plan(.custom)
         invalid.a = " second "
