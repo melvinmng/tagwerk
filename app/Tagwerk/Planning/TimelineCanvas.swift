@@ -65,8 +65,8 @@ struct TimelineCanvas: View {
     var viewport: CGRect = .zero
     /// The recognizer can retain the callback from the beginning of a hold. Read the
     /// live frame on release, even if the finger stayed still while the grid scrolled.
-    @Binding var canvasFrame: CGRect
-    private var stripTop: CGFloat { viewport.minY - canvasFrame.minY }
+    var gridGeometry: DayGridGeometry?
+    private var stripTop: CGFloat { viewport.minY - (gridGeometry?.canvasFrame.minY ?? 0) }
     /// Only the read-only destination canvas shows a projected copy of the held event.
     var destination: EventDayDrag?
 

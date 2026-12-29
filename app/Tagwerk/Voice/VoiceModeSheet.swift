@@ -162,7 +162,7 @@ struct VoiceModePanel: View {
             }
         }
         if let streaming = assistant.conversation?.streamingText, !streaming.isEmpty {
-            ChatMarkdownView(text: streaming).foregroundStyle(.secondaryText)
+            ChatMarkdownView(text: streaming, isStreaming: true).equatable().foregroundStyle(.secondaryText)
         }
     }
 

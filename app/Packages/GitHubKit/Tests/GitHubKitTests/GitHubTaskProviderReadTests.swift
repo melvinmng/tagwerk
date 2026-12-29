@@ -17,12 +17,13 @@ struct GitHubTaskProviderReadTests {
     let cache = MemoryGitHubCache()
     var selection: Set<String>? = nil
 
-    func makeProvider(signedIn: Bool = true, selection: Set<String>? = nil) -> GitHubTaskProvider {
+    func makeProvider(signedIn: Bool = true, selection: Set<String>? = nil,
+                      personalStore: (any PersonalIssuePlanStore)? = nil) -> GitHubTaskProvider {
         let credentials = signedIn ? GitHubCredentials(accessToken: "gho_valid", refreshToken: "ghr", accessExpiresAt: nil, refreshExpiresAt: nil) : nil
         let client = DeviceFlowClient(clientID: "client", transport: transport, sleep: { _ in }, now: { fixedNow })
         let tokens = TokenManager(store: MemoryCredentialStore(credentials), client: client, now: { fixedNow })
         return GitHubTaskProvider(api: GitHubAPI(transport: transport, tokens: tokens), tokens: tokens, cache: cache,
-                                  selectedProjectIDs: { selection }, now: { fixedNow })
+                                  personalStore: personalStore, selectedProjectIDs: { selection }, now: { fixedNow })
     }
 
     private func enqueueAllProjects() {

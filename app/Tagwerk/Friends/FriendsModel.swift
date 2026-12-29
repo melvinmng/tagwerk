@@ -131,6 +131,21 @@ enum SeenTodayResult: Equatable {
 @MainActor
 @Observable
 final class FriendsModel {
+    private struct OverviewKey: Equatable {
+        let revision: Int
+        let today: PlanDay
+        let rhythm: FriendRhythm
+        let timeZone: String
+    }
+
+    private struct Overview {
+        let people: [UUID: FriendRecord]
+        let entries: [UUID: FriendLampEntry]
+        let sections: FriendLampSections
+        let subtitle: String
+    }
+
+    @ObservationIgnored private let overviewCache: RevisionCache<OverviewKey, Overview>
     @ObservationIgnored private let store: FriendsStore
     @ObservationIgnored private let rhythm: () -> FriendRhythm
     @ObservationIgnored private let showNotice: (UndoCenter.Notice) -> Void
@@ -148,6 +163,7 @@ final class FriendsModel {
     /// `rhythm` reads the three circles from the settings each time, so a change there reaches the lamp at once.
     init(store: FriendsStore, rhythm: @escaping () -> FriendRhythm, showNotice: @escaping (UndoCenter.Notice) -> Void,
          locale: Locale = .current, settings: AppSettings? = nil, tasks: FriendTaskAccess? = nil) {
+        self.overviewCache = RevisionCache(context: store.context)
         self.store = store
         self.rhythm = rhythm
         self.showNotice = showNotice
@@ -157,12 +173,31 @@ final class FriendsModel {
     }
 
     var today: PlanDay { store.today }
-    var hasFriends: Bool { !store.friends().isEmpty }
+    var hasFriends: Bool { !overview.people.isEmpty }
+
+    private var overview: Overview {
+        let key = OverviewKey(revision: store.revision, today: today, rhythm: rhythm(), timeZone: store.calendar.timeZone.identifier)
+        return overviewCache.value(for: key) {
+            let people = store.friends()
+            let records = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let inputs = store.lampInputs(rhythm: key.rhythm, people: people)
+            let sections = FriendLamp.sections(inputs, today: key.today, calendar: store.calendar)
+            let all = sections.now + sections.soon + sections.fine + sections.open + sections.paused
+            let entries = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            @MainActor func names(_ group: [FriendLampEntry]) -> [String] {
+                group.compactMap { entry in
+                    guard let friend = records[entry.id] else { return nil }
+                    return Self.firstName(of: friend)
+                }
+            }
+            let subtitle = FriendText.entrySubtitle(hasFriends: !people.isEmpty, redNames: names(sections.now),
+                                                    yellowNames: names(sections.soon))
+            return Overview(people: records, entries: entries, sections: sections, subtitle: subtitle)
+        }
+    }
 
     /// Everybody, split by level and in order (see `FriendLamp.sections`).
-    var sections: FriendLampSections {
-        FriendLamp.sections(store.lampInputs(rhythm: rhythm()), today: store.today, calendar: store.calendar)
-    }
+    var sections: FriendLampSections { overview.sections }
 
     /// All red people; the cap of the list does not change it.
     var redCount: Int { sections.now.count }
@@ -174,8 +209,8 @@ final class FriendsModel {
 
     /// The values of a row; `nil` when the person is gone.
     func rowData(for entry: FriendLampEntry) -> FriendRowData? {
-        guard let friend = store.friend(entry.id) else { return nil }
-        let status = entry.status
+        let overview = self.overview
+        guard let friend = overview.people[entry.id], let status = overview.entries[entry.id]?.status else { return nil }
         let calendar = store.calendar
         // A birthday in the next days leads the line; the history follows it.
         let birthday = status.birthdayInDays.map {
@@ -202,10 +237,7 @@ final class FriendsModel {
 
     // MARK: Row in "Aufgaben"
 
-    var entrySubtitle: String {
-        let sections = self.sections
-        return FriendText.entrySubtitle(hasFriends: hasFriends, redNames: names(of: sections.now), yellowNames: names(of: sections.soon))
-    }
+    var entrySubtitle: String { overview.subtitle }
 
     var entryCount: String? { FriendText.entryCount(redCount: redCount) }
 
@@ -214,16 +246,14 @@ final class FriendsModel {
         [entrySubtitle, FriendText.entryCountSpoken(redCount: redCount)].compactMap { $0 }.joined(separator: ", ")
     }
 
-    private func names(of entries: [FriendLampEntry]) -> [String] {
-        entries.compactMap { store.friend($0.id).map(Self.firstName(of:)) }
-    }
-
     // MARK: Page of a person
 
     func detail(for id: UUID) -> FriendDetailData? {
-        guard let friend = store.friend(id), let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return nil }
+        let overview = self.overview
+        guard let friend = overview.people[id], let entry = overview.entries[id] else { return nil }
+        let input = entry.input
         let calendar = store.calendar
-        let status = FriendLamp.status(input, today: store.today, calendar: calendar)
+        let status = entry.status
         return FriendDetailData(
             id: id, name: friend.displayName, thumbnail: friend.thumbnail, circle: friend.circle,
             circleLine: FriendText.circleLine(friend.circle, rhythmDays: input.rhythmDays), level: status.level,
@@ -280,18 +310,18 @@ final class FriendsModel {
 
     /// The rhythm of one person in days, from the circle or the own interval.
     func rhythmDays(of id: UUID) -> Int? {
-        store.lampInputs(rhythm: rhythm()).first { $0.id == id }?.rhythmDays
+        overview.entries[id]?.input.rhythmDays
     }
 
     /// The day the person is due again when `draft` is saved; `nil` when the person is gone.
     func dueDay(of draft: FriendContactDraft, for id: UUID) -> PlanDay? {
-        guard let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return nil }
+        guard let input = overview.entries[id]?.input else { return nil }
         return draft.dueDay(existing: input, today: store.today, calendar: store.calendar)
     }
 
     /// Whether the person has an entry of the draft's kind on the draft's day already.
     func isDuplicate(_ draft: FriendContactDraft, for id: UUID) -> Bool {
-        guard let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return false }
+        guard let input = overview.entries[id]?.input else { return false }
         return draft.duplicates(in: input.contacts)
     }
 
@@ -356,7 +386,7 @@ final class FriendsModel {
     /// loaded the links count as open, so nothing is suggested twice in the first moments of the app.
     private func friendsWithOpenTask() -> Set<UUID> {
         let open = tasks?.openKeys()
-        return Set(store.friends().compactMap { friend -> UUID? in
+        return Set(overview.people.values.compactMap { friend -> UUID? in
             guard let key = friend.taskKey else { return nil }
             guard let open else { return friend.id }
             return open.contains(key) ? friend.id : nil
@@ -410,12 +440,10 @@ final class FriendsModel {
             return adoptedTitle.map { FriendMorningState.adopted(taskTitle: $0) } ?? FriendMorningState.hidden
         }
         let excluded = friendsWithOpenTask()
-        let inputs = store.lampInputs(rhythm: rhythm())
-        let calendar = store.calendar
-        guard let entry = FriendLamp.suggestion(inputs, today: today, calendar: calendar, excluding: excluded),
+        let waiting = sections.now.filter { !excluded.contains($0.id) }
+        guard let entry = waiting.first,
               let row = rowData(for: entry) else { return .hidden }
-        let others = FriendLamp.sections(inputs, today: today, calendar: calendar).now
-            .filter { $0.id != entry.id && !excluded.contains($0.id) }.count
+        let others = waiting.count - 1
         return .suggestion(FriendMorningSuggestion(row: row, taskTitle: FriendText.taskTitle(firstName: row.firstName), othersWaiting: others))
     }
 

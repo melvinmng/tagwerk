@@ -91,13 +91,14 @@ final class RecurringEffortStore {
 
     struct Snapshot {
         let overridesByKey: [String: Int]
-        let valuesByTaskKey: [String: [RecurringEffortValue]]
+        /// Detached values remain safe while a later edit replaces or deletes stored records.
+        let valuesByTaskKey: [String: [(from: PlanDay, minutes: Int)]]
         let doneKeys: Set<String>
 
         func minutes(for task: TaskID, on day: PlanDay) -> Int? {
             let key = RecurringEffortOverride.key(task.key, day)
             if let override = overridesByKey[key] { return override }
-            return valuesByTaskKey[task.key]?.filter { $0.from <= day }.max { $0.from < $1.from }?.minutes
+            return valuesByTaskKey[task.key]?.lazy.filter { $0.from <= day }.max { $0.from < $1.from }?.minutes
         }
 
         func isDone(task: TaskID, day: PlanDay) -> Bool {
@@ -111,7 +112,9 @@ final class RecurringEffortStore {
         let done = (try? context.fetch(FetchDescriptor<RecurringOccurrenceDone>())) ?? []
         return Snapshot(
             overridesByKey: Dictionary(overrides.map { ($0.key, $0.minutes) }, uniquingKeysWith: { first, _ in first }),
-            valuesByTaskKey: Dictionary(grouping: values, by: \.reminderID),
+            valuesByTaskKey: Dictionary(grouping: values, by: \.reminderID).mapValues { records in
+                records.map { (from: $0.from, minutes: $0.minutes) }
+            },
             doneKeys: Set(done.map(\.key))
         )
     }

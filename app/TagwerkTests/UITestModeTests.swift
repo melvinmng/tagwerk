@@ -89,6 +89,22 @@ struct UITestModeTests {
         #expect(pinned == berlin.date(from: DateComponents(year: 2026, month: 11, day: 27, hour: 9, minute: 30)))
     }
 
+    @Test func pinnedMorningKeepsItsPlanningDayAcrossMidnightWhileAnUnpinnedClockAdvances() throws {
+        let start = try #require(berlin.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 23, minute: 59)))
+        let nextDay = start.addingTimeInterval(120)
+        let morning = try #require(berlin.date(bySettingHour: 9, minute: 30, second: 0, of: start))
+        let arguments = [UITestMode.clockArgument, "09:30"]
+        let fixed = UITestMode.LaunchClock(arguments: arguments, launchedAt: start, calendar: berlin)
+        #expect(fixed.now(realTime: start) == morning)
+        #expect(fixed.now(realTime: nextDay) == morning)
+
+        let live = UITestMode.LaunchClock(arguments: [], launchedAt: start, calendar: berlin)
+        #expect(live.now(realTime: start) == start)
+        #expect(live.now(realTime: nextDay) == nextDay)
+        let relaunched = UITestMode.LaunchClock(arguments: arguments, launchedAt: nextDay, calendar: berlin)
+        #expect(berlin.isDate(relaunched.now(realTime: nextDay), inSameDayAs: nextDay))
+    }
+
     @Test func pinnedClock_withDate_pinsTheDayAndTheTime() {
         let today = berlin.date(from: DateComponents(year: 2026, month: 11, day: 27, hour: 15, minute: 45))!
         let pinned = UITestMode.pinnedClock("2026-11-21T09:30", today: today, calendar: berlin)

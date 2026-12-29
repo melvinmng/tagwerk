@@ -460,6 +460,15 @@ public final class EventKitGateway: ReminderStore {
 
 extension EventKitGateway: CalendarStore {
     public func events(in interval: DateInterval, calendarIDs: Set<String>?) -> [CalendarEvent] {
+        CalendarBlockRules.uniqueIDs(rawEvents(in: interval, calendarIDs: calendarIDs))
+    }
+
+    public func eventWindow(in interval: DateInterval, calendarIDs: Set<String>?) -> CalendarEventWindow {
+        CalendarEventWindow(interval: interval, calendarIDs: calendarIDs, events: rawEvents(in: interval, calendarIDs: calendarIDs))
+    }
+
+    private func rawEvents(in interval: DateInterval, calendarIDs: Set<String>?) -> [CalendarEvent] {
+        guard calendarAccessState == .fullAccess else { return [] }
         var calendars: [EKCalendar]?
         if let calendarIDs {
             let selected = store.calendars(for: .event).filter { calendarIDs.contains($0.calendarIdentifier) }
@@ -467,7 +476,7 @@ extension EventKitGateway: CalendarStore {
             calendars = selected
         }
         let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: calendars)
-        return CalendarBlockRules.uniqueIDs(store.events(matching: predicate).map(Self.calendarEvent))
+        return store.events(matching: predicate).map(Self.calendarEvent)
     }
 
     public func event(id: String) -> CalendarEvent? {

@@ -18,6 +18,14 @@ struct RecurringEffortStoreTests {
         store = RecurringEffortStore(context: container.mainContext)
     }
 
+    @Test func snapshotRetainsValuesWhenTheUnderlyingRecordsChange() {
+        store.setForAll(90, task: k, from: today)
+        let snapshot = store.snapshot()
+        store.setForAll(30, task: k, from: today)
+        #expect(snapshot.minutes(for: k, on: today) == 90)
+        #expect(store.snapshot().minutes(for: k, on: today) == 30)
+    }
+
     @Test func setForAll_fromToday_keepsPastValue() {
         store.setForAll(180, task: karteikarten, from: PlanDay(year: 2026, month: 11, day: 1))
         store.setForAll(120, task: karteikarten, from: today)

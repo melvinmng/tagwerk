@@ -13,7 +13,7 @@ import TagwerkCore
 /// Two more arguments serve the accessibility audit: `-TagwerkUITestTextSize <size>` forces a Dynamic Type size
 /// (e.g. `accessibility5`) and `-TagwerkUITestDark` forces dark mode, both only for the app, not for the simulator.
 /// `-TagwerkUITestScreen <name>` opens a screen directly at launch (see `UITestScreen`).
-/// `-TagwerkUITestNow HH:mm` pins the time of day of the app (the date stays today's); `-TagwerkUITestNow yyyy-MM-ddTHH:mm` pins the
+/// `-TagwerkUITestNow HH:mm` pins the time on the day the app starts; `-TagwerkUITestNow yyyy-MM-ddTHH:mm` pins the
 /// date as well, for the tests whose result depends on the weekday of the shown days. `-TagwerkUITestWeekday <1...7>` (1 = Sunday)
 /// is the weekday that the parts of the app that offer something only on one weekday ("Tagesabschluss" offers the weekly planning
 /// on Sundays) take for the day they show, so they look the same on every day of the run. The date itself does not move: models that
@@ -130,14 +130,11 @@ enum UITestMode {
         return Int(arguments[index + 1])
     }
 
-    /// The current time of the app. `-TagwerkUITestNow HH:mm` pins the time of day (the date stays today's), so a run
-    /// that depends on the position of the "now" marker (the hour grid of "Planen" scrolls to it) gives the same result
-    /// at every hour. Without the argument this is the real time.
-    static func now() -> Date {
-        let arguments = ProcessInfo.processInfo.arguments
-        guard isActive, let index = arguments.firstIndex(of: clockArgument), index + 1 < arguments.count else { return Date() }
-        return pinnedClock(arguments[index + 1], today: Date(), calendar: .tagwerk) ?? Date()
-    }
+    // Resolve a time-only argument once. Crossing midnight must not separate the demo data from its planning day.
+    private static let clock = LaunchClock(arguments: isActive ? ProcessInfo.processInfo.arguments : [],
+                                           launchedAt: Date(), calendar: .tagwerk)
+
+    static func now() -> Date { clock.now(realTime: Date()) }
 
     /// The weekday that `-TagwerkUITestWeekday` names, `nil` without the argument.
     static var weekdayOverride: Int? {
@@ -248,6 +245,20 @@ enum UITestMode {
         print("UITestMode: \(message())")
     }
 
+    struct LaunchClock {
+        private let pinned: Date?
+
+        init(arguments: [String], launchedAt: Date, calendar: Calendar) {
+            guard let index = arguments.firstIndex(of: UITestMode.clockArgument), index + 1 < arguments.count else {
+                pinned = nil
+                return
+            }
+            pinned = UITestMode.pinnedClock(arguments[index + 1], today: launchedAt, calendar: calendar)
+        }
+
+        func now(realTime: @autoclosure () -> Date) -> Date { pinned ?? realTime() }
+    }
+
     /// The date that a value of `-TagwerkUITestNow` names: "HH:mm" is that time on `today`, "yyyy-MM-ddTHH:mm" is that time on that date.
     /// `nil` for a value in any other form.
     static func pinnedClock(_ value: String, today: Date, calendar: Calendar) -> Date? {
@@ -283,7 +294,8 @@ enum UITestMode {
 /// Applies the text size and color scheme of the UI test mode; changes nothing without those launch arguments.
 struct UITestAppearance: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
-        let sized = content.transformEnvironment(\.dynamicTypeSize) { size in
+        let narrow = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestNarrow")
+        let sized = content.frame(width: narrow ? 320 : nil).transformEnvironment(\.dynamicTypeSize) { size in
             if let forced = UITestMode.dynamicTypeSize { size = forced }
         }
         // A nil preference on a cover would clear the screen's own scheme, e.g. the night background of an alarm.

@@ -68,10 +68,44 @@ public struct EventDraft: Sendable, Equatable {
     }
 }
 
+/// One short-lived EventKit read. Resolve duplicate IDs after slicing so a copy
+/// on an adjacent day or in a hidden calendar cannot change a visible event's ID.
+public struct CalendarEventWindow: Sendable {
+    private let interval: DateInterval
+    private let calendarIDs: Set<String>?
+    private let records: [CalendarEvent]
+
+    public init(interval: DateInterval, calendarIDs: Set<String>?, events: [CalendarEvent]) {
+        self.interval = interval
+        self.calendarIDs = calendarIDs
+        self.records = events
+    }
+
+    /// Store decorators can adjust the records without resolving IDs across the entire window.
+    public func mapEvents(_ transform: (CalendarEvent) -> CalendarEvent) -> CalendarEventWindow {
+        CalendarEventWindow(interval: interval, calendarIDs: calendarIDs, events: records.map(transform))
+    }
+
+    /// A missing result means the requested range or calendars need a separate fetch.
+    public func events(in slice: DateInterval, calendarIDs selected: Set<String>?) -> [CalendarEvent]? {
+        guard interval.start <= slice.start, slice.end <= interval.end else { return nil }
+        if let calendarIDs {
+            guard let selected, selected.isSubset(of: calendarIDs) else { return nil }
+        }
+        let matches = records.filter { event in
+            event.start < slice.end && event.end > slice.start && (selected?.contains(event.calendarID) ?? true)
+        }
+        return CalendarBlockRules.uniqueIDs(matches)
+    }
+}
+
 /// Read access to calendar events and write access to every writable calendar (design §13.10).
 @MainActor
 public protocol CalendarStore: AnyObject {
+    var calendarAccessState: AccessState { get }
     func events(in interval: DateInterval, calendarIDs: Set<String>?) -> [CalendarEvent]
+    /// Fetch adjacent periods in one call. Each smaller read resolves its own identifier collisions.
+    func eventWindow(in interval: DateInterval, calendarIDs: Set<String>?) -> CalendarEventWindow
     func event(id: String) -> CalendarEvent?
     /// The plan calendar if it still exists and is writable.
     func planCalendar(id: String?) -> ListInfo?
@@ -97,6 +131,10 @@ public protocol CalendarStore: AnyObject {
 }
 
 public extension CalendarStore {
+    func eventWindow(in interval: DateInterval, calendarIDs: Set<String>?) -> CalendarEventWindow {
+        CalendarEventWindow(interval: interval, calendarIDs: calendarIDs, events: events(in: interval, calendarIDs: calendarIDs))
+    }
+
     /// Stores without alarm support report none.
     func alarms(ofEvent id: String) -> [ReminderOffset] { [] }
 

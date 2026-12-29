@@ -447,16 +447,18 @@ final class CaptureUITests: UITestCase {
     }
 
     private func openWeightHistory(fromEmptyReview: Bool) throws {
+        // The confirmation stays across navigation in UI tests. A row behind it can
+        // still report isHittable even when the capsule intercepts the tap.
+        let confirmation = fromEmptyReview ? nil : undoButtons.firstMatch
         let link = app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.trendLink).firstMatch
-        scrollTo(link)
-        link.tap()
+        scrollClearOfTabBar(link, above: confirmation).tap()
         XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout))
         let weight = app.descendants(matching: .any)[AccessibilityID.Trend.weightRow].firstMatch
-        scrollTo(weight)
+        let weightTarget = scrollClearOfTabBar(weight, above: confirmation)
         waitUntilScreenIsStable()
         let screen = fromEmptyReview ? "Erfassen › Verlauf und Ziele" : "Erfassen › Verlauf und Ziele › Einzelmessung"
         try Self.exportLayout(app, screen: screen)
-        weight.tap()
+        weightTarget.tap()
         XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
     }
 

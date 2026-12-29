@@ -14,12 +14,15 @@ final class FocusShieldController {
         case access, unavailable, storage, schedule, selection, expired
     }
 
-    private(set) var isEnabled = false
+    private var settings = FocusShieldState()
+    var isEnabled: Bool { settings.isEnabled }
+    var isConfigured: Bool { settings.isConfigured }
+    var exceptions: Set<ApplicationToken> { settings.exceptions }
+    var plan: FocusShieldPlan? { settings.plan }
+    private(set) var hasVerifiedAccess = false
     private(set) var isRequesting = false
     private(set) var isScheduling = false
     private(set) var problem: Problem?
-    private(set) var exceptions: Set<ApplicationToken> = []
-    private(set) var plan: FocusShieldPlan?
 
     @ObservationIgnored private let store: FocusShieldStore?
     @ObservationIgnored private let approved: () -> Bool
@@ -31,7 +34,6 @@ final class FocusShieldController {
     @ObservationIgnored private var request: Task<Void, Never>?
     @ObservationIgnored private var observations: Set<AnyCancellable> = []
     @ObservationIgnored private var tokenExpiryObservation: NotificationCenter.ObservationToken?
-    @ObservationIgnored private var hasVerifiedAccess = false
     @ObservationIgnored private var restored = false
 
     static func live() -> FocusShieldController {
@@ -69,25 +71,27 @@ final class FocusShieldController {
         self.register = register
         self.now = now
         do {
-            if let state = try store?.read() {
-                isEnabled = true
-                exceptions = state.exceptions
-                plan = state.plan
-            }
+            if let state = try store?.read() { settings = state }
         } catch {
-            disable(.storage)
+            reset(.storage)
         }
     }
 
     func setEnabled(_ enabled: Bool) {
-        if enabled {
-            guard !isEnabled, !isRequesting else { return }
-            guard store != nil else { problem = .unavailable; return }
-            requestAccess()
-        } else {
-            disable(nil)
+        guard enabled != isEnabled else { return }
+        request?.cancel()
+        isRequesting = false
+        problem = nil
+        if hasVerifiedAccess, !approved() {
+            reset(.access)
+            return
         }
+        settings.setEnabled(enabled)
+        guard save(nil) else { return }
+        if enabled { sync(timer) } else { schedule(nil) }
     }
+
+    func clearSelection() { reset(nil) }
 
     var selection: FamilyActivitySelection {
         var selection = FamilyActivitySelection(includeEntireCategory: false)
@@ -96,17 +100,27 @@ final class FocusShieldController {
     }
 
     static func accepts(apps: Int, categories: Int, websites: Int) -> Bool {
-        categories == 0 && websites == 0 && apps <= FocusShieldState.maximumExceptions
+        categories == 0 && websites == 0 && (1...FocusShieldState.maximumExceptions).contains(apps)
     }
 
     func select(_ selection: FamilyActivitySelection) {
         guard isEnabled, hasVerifiedAccess else { return }
+        guard approved() else { reset(.access); return }
         guard Self.accepts(apps: selection.applicationTokens.count, categories: selection.categoryTokens.count,
                            websites: selection.webDomainTokens.count) else {
             problem = .selection
             return
         }
-        exceptions = selection.applicationTokens
+        settings.select(selection.applicationTokens)
+        problem = nil
+        sync(timer)
+    }
+
+    /// Only the separate confirmation dialog may opt into an empty exception set.
+    func confirmWithoutExceptions() {
+        guard isEnabled, hasVerifiedAccess, !isConfigured else { return }
+        guard approved() else { reset(.access); return }
+        settings.confirmWithoutExceptions()
         problem = nil
         sync(timer)
     }
@@ -116,9 +130,14 @@ final class FocusShieldController {
         timer = state
         let first = !restored
         restored = true
-        guard isEnabled else {
+        if hasVerifiedAccess, !approved() { reset(.access); return }
+        guard isEnabled, isConfigured else {
             if first, let store {
-                store.apply(nil)
+                if plan != nil {
+                    guard save(nil) else { return }
+                } else {
+                    store.apply(nil)
+                }
                 schedule(nil)
             }
             return
@@ -126,7 +145,7 @@ final class FocusShieldController {
         let date = now()
         let work = FocusShieldPolicy.workIntervals(for: state, at: date)
         let unchanged = plan?.work.filter { $0.end > date } == work
-        if work.isEmpty || !unchanged {
+        if work.isEmpty || !unchanged || !hasVerifiedAccess {
             // Invalidate the previous revision before stopping its monitors. iOS
             // may deliver intervalDidEnd as part of stopMonitoring.
             guard save(nil) else { return }
@@ -135,7 +154,6 @@ final class FocusShieldController {
             if !isRequesting { requestAccess() }
             return
         }
-        guard approved() else { disable(.access); return }
         guard !work.isEmpty else { schedule(nil); return }
         guard refreshTokens() else { return }
         if let plan, unchanged, !first {
@@ -157,7 +175,7 @@ final class FocusShieldController {
     func retry() { sync(timer) }
 
     func checkRevocation() {
-        if hasVerifiedAccess, !approved() { disable(.access) }
+        if hasVerifiedAccess, !approved() { reset(.access) }
     }
 
     /// Intents can finish as soon as the timer returns. Let their registrations
@@ -167,23 +185,27 @@ final class FocusShieldController {
         await registration?.value
     }
 
-    private func requestAccess() {
+    /// Unconfigured installations enter here only through the setup button.
+    /// On relaunch iOS requires the same call to revalidate an existing grant.
+    func requestAccess() {
+        guard isEnabled, !isRequesting, !hasVerifiedAccess else { return }
+        guard store != nil else { reset(.unavailable); return }
         isRequesting = true
         problem = nil
         request = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             do {
                 try await authorize()
                 guard !Task.isCancelled else { return }
-                guard approved() else { disable(.access); return }
+                guard approved() else { reset(.access); return }
                 isRequesting = false
                 hasVerifiedAccess = true
-                isEnabled = true
+                guard isConfigured, refreshTokens() else { return }
                 // Re-register on a cold launch, even if a persisted plan matches.
                 restored = false
                 sync(timer)
             } catch {
-                if !Task.isCancelled { disable(.access) }
+                if !Task.isCancelled { reset(.access) }
             }
         }
     }
@@ -197,8 +219,8 @@ final class FocusShieldController {
                 try await register(proposed)
                 guard !Task.isCancelled else { return }
                 isScheduling = false
-                guard let proposed, isEnabled else { return }
-                guard approved() else { disable(.access); return }
+                guard let proposed, isEnabled, isConfigured, hasVerifiedAccess else { return }
+                guard approved() else { reset(.access); return }
                 if problem == .schedule { problem = nil }
                 // A failed or partial registration must never leave a shield
                 // with no scheduled way to release it.
@@ -213,40 +235,43 @@ final class FocusShieldController {
 
     private func refreshTokens() -> Bool {
         do {
-            exceptions = try FocusShieldStore.refresh(exceptions)
+            try settings.refresh(using: FocusShieldStore.refresh)
             return true
         } catch {
-            disable(.expired)
+            reset(.expired)
             return false
         }
     }
 
     private func refreshExceptions() {
-        guard isEnabled, hasVerifiedAccess, refreshTokens() else { return }
-        _ = save(plan)
+        guard !exceptions.isEmpty else { return }
+        if hasVerifiedAccess, !approved() { reset(.access); return }
+        guard refreshTokens() else { return }
+        _ = save(isEnabled && hasVerifiedAccess ? plan : nil)
     }
 
     private func save(_ newPlan: FocusShieldPlan?) -> Bool {
         do {
-            try store?.replace(with: FocusShieldState(exceptions: exceptions, plan: newPlan), now: now)
-            plan = newPlan
+            settings.plan = newPlan
+            try store?.replace(with: settings, now: now)
             return true
         } catch {
-            disable(.storage)
+            reset(.storage)
             return false
         }
     }
 
-    private func disable(_ reason: Problem?) {
+    private func reset(_ reason: Problem?) {
         request?.cancel()
         isRequesting = false
-        isEnabled = false
         hasVerifiedAccess = false
-        exceptions = []
-        plan = nil
+        settings = FocusShieldState(isEnabled: false)
         problem = reason
-        do { try store?.replace(with: nil, now: now) }
-        catch { problem = .storage }
+        do { try store?.replace(with: settings, now: now) }
+        catch {
+            try? store?.replace(with: nil, now: now)
+            problem = .storage
+        }
         schedule(nil)
     }
 }

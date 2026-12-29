@@ -119,8 +119,14 @@ struct PlanStoreTests {
     @Test func reminderEstimates_storeAndClear() {
         let estimates = SwiftDataEstimateStore(context: container.mainContext)
         estimates.setMinutes(180, for: "r1")
+        estimates.setMinutes(30, for: "r2")
+        estimates.setMinutes(90, for: "other")
+        #expect(estimates.minutes(for: []).isEmpty)
+        #expect(estimates.minutes(for: ["r1"]) == ["r1": 180])
+        #expect(estimates.minutes(for: ["r1", "r2", "missing"]) == ["r1": 180, "r2": 30])
         #expect(estimates.minutes(for: "r1") == 180)
         estimates.setMinutes(nil, for: "r1")
         #expect(estimates.minutes(for: "r1") == nil)
+        #expect(estimates.minutes(for: ["r1", "r2"]) == ["r2": 30])
     }
 }

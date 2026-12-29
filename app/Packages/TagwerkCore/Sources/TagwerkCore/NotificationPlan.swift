@@ -142,7 +142,7 @@ public func notificationPlan(tasks: [TaskItem], deadlineEvents: [CalendarEvent],
 ///
 /// `followUps` are the follow-up days of waiting marks. Each plans one notification on its day, at the time of the first
 /// "at the day itself" entry of the default list for all-day tasks of its source (nine o'clock without one), moved out of
-/// quiet hours and Focus like every other reminder. They do not depend on `rules.taskSources`: the mark belongs to Tagwerk,
+/// quiet hours and Focus only within that day. They do not depend on `rules.taskSources`: the mark belongs to Tagwerk,
 /// so the caller decides which follow-ups to pass. They share the limit with all other notifications.
 public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarEvent], eventReminders: [CalendarEvent] = [],
                                    followUps: [FollowUpReminder] = [],
@@ -235,9 +235,9 @@ public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarE
         let original = ReminderOffset.at(daysBefore: 0, hour: clock.hour, minute: clock.minute)
             .fireDate(anchor: followUp.day.startDate(in: calendar), isAllDay: true, calendar: calendar)
         guard let original else { continue }
-        // Quiet hours and Focus move it like any reminder; one that was due before `earliest` is not worth sending.
+        // Check the final day even when planning ahead: an overnight hold must not outlive the follow-up day.
         let fire = rules.deliveryDate(for: original, calendar: calendar)
-        guard fire >= earliest else { continue }
+        guard fire >= earliest, PlanDay(date: fire, calendar: calendar) == followUp.day else { continue }
         result.append(PlannedNotification(
             id: PlannedNotification.identifier(forFollowUpOf: followUp.taskID), fireDate: fire,
             title: texts.followUpTitle(followUp.title), body: texts.followUpBody(since: followUp.since, person: followUp.personName, fire: fire),

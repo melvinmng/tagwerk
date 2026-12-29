@@ -8,6 +8,7 @@ import TagwerkCore
 @MainActor
 final class ReadOnlyCalendarStore: CalendarStore {
     private let store: CalendarStore
+    var calendarAccessState: AccessState { store.calendarAccessState }
     private let calendarTitle: String
 
     init(wrapping store: CalendarStore, calendarTitle: String) {
@@ -24,6 +25,15 @@ final class ReadOnlyCalendarStore: CalendarStore {
 
     func events(in interval: DateInterval, calendarIDs: Set<String>?) -> [CalendarEvent] {
         store.events(in: interval, calendarIDs: calendarIDs).map(readOnly)
+    }
+
+    func eventWindow(in interval: DateInterval, calendarIDs: Set<String>?) -> CalendarEventWindow {
+        let locked = Set(store.eventCalendars().filter { $0.title == calendarTitle }.map(\.id))
+        return store.eventWindow(in: interval, calendarIDs: calendarIDs).mapEvents { event in
+            var result = event
+            if locked.contains(event.calendarID) { result.isEditable = false }
+            return result
+        }
     }
 
     func event(id: String) -> CalendarEvent? { store.event(id: id).map(readOnly) }

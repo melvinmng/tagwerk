@@ -122,11 +122,15 @@ Scheitert die Signierung mit `WATCH_ENABLED=1`, fällt der stündliche Lauf wie 
 
 ## App-Sperre im Fokus-Timer
 
-Unter **Einstellungen → Fokus-Timer → App-Sperre** kannst du Bildschirmzeit für dein eigenes Gerät freigeben. Die Funktion ist anfangs ausgeschaltet. Wähle unter **Erlaubte Apps** bis zu 50 einzelne Ausnahmen aus. Ohne Ausnahmen sperrt iOS während der Arbeitsphasen alle dafür vorgesehenen Apps. Tagwerk bleibt zum Pausieren und Beenden erreichbar. Beim Ausschalten der Funktion löscht Tagwerk die Auswahl.
+Unter **Einstellungen → Fokus-Timer → App-Sperre** ist **Apps während des Fokus sperren** voreingestellt. Der Timer startet ohne Sperre und ohne Nachfrage, bis du Bildschirmzeit für dein Gerät freigibst und deine Auswahl bestätigst. Wähle unter **Erlaubte Apps** einmalig 1 bis 50 einzelne Apps aus. Der Schalter pausiert die Sperre und behält die Auswahl lokal. **App-Sperre zurücksetzen** schaltet die Funktion aus und löscht die Auswahl. Auch bei entzogenem Zugriff oder nicht erneuerbaren Kennungen entfällt die Auswahl. Die Einstellung und die Ausnahmen werden weder gesichert noch synchronisiert.
+
+Tagwerk kann die Liste **Immer erlaubt** aus Bildschirmzeit nicht auslesen. Wenn du **Ohne eigene Ausnahmen fortfahren** bestätigst, fordert Tagwerk eine Sperre aller sperrbaren Apps an. iOS entscheidet, welche Apps erreichbar bleiben. Andere Bildschirmzeit-Regeln gelten weiterhin. [Ausnahmen für App-Kategorien](https://developer.apple.com/documentation/managedsettings/shieldsettings/activitycategorypolicy/all%28except%3A%29) und [Gültigkeit von Managed Settings](https://developer.apple.com/documentation/managedsettings/managedsettingsstore)
+
+Bei einem Update werden vorhandene einzelne Ausnahmen übernommen. Ältere Versionen haben beim Ausschalten den gesamten Eintrag entfernt. Fehlt ein Eintrag oder eine Bestätigung für eine leere Auswahl, bleibt der Timer ohne Sperre. Ein ausdrücklich ausgeschalteter Schalter wird ab dieser Version gespeichert.
 
 Die Erweiterung prüft die Arbeitszeiten auch im Hintergrund. Bei weniger als 15 Minuten Arbeitszeit beginnt das Überwachungsfenster früher. Eine Vorwarnung zum Ende des Fensters markiert den tatsächlichen Arbeitsbeginn. Jede Rückmeldung prüft die aktuelle Uhrzeit und den gespeicherten Plan. Bei gesperrtem Gerät kann iOS die Rückmeldung bis zur nächsten Nutzung verschieben. Kann iOS das Ende nicht einplanen, bleiben die Apps verfügbar. [Zeitfenster in Device Activity](https://developer.apple.com/documentation/deviceactivity/deviceactivityschedule/nextinterval)
 
-Zum Prüfen auf einem signierten iPhone eine App erlauben, eine zweite sperren und beide bei laufendem Timer, in der Pause, nach dem Fortsetzen und nach dem Abbruch öffnen. Auch eine fünfminütige Runde bei geschlossener App, eine zweite Pomodoro-Runde, das Entziehen der Berechtigung in Bildschirmzeit und einen Neustart ohne aktive Sitzung prüfen.
+Für die Geräteprüfung auf einem signierten iPhone zwei entbehrliche Apps ohne andere aktive Einschränkungen wählen, eine davon bereits unter **Immer erlaubt**. Eine fünfminütige Fokuszeit ohne eigene Ausnahmen starten. Beide Apps während der Arbeit, in der Pause, nach dem Fortsetzen und nach dem Ende öffnen. Sind beide gesperrt, die erste App in Tagwerk als Ausnahme wählen und den Test wiederholen. Das Ergebnis gilt für das getestete Gerät und seine iOS-Version. Zusätzlich eine Runde bei geschlossener App, eine zweite Pomodoro-Runde, Abbruch, Entzug der Berechtigung und Neustart ohne aktive Sitzung prüfen.
 
 ## GitHub-Aufgaben verbinden (optional)
 

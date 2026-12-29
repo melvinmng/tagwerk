@@ -59,10 +59,7 @@ private final class JiraBrowser: NSObject, ASWebAuthenticationPresentationContex
 
 extension AppSettings {
     var jiraSelections: [String: [String]] {
-        get {
-            guard let jiraSelectionsData else { return [:] }
-            return (try? JSONDecoder().decode([String: [String]].self, from: jiraSelectionsData)) ?? [:]
-        }
+        get { decodedSettings.jiraSelections.decoded(jiraSelectionsData, default: [:]) }
         set {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]

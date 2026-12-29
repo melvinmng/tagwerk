@@ -85,7 +85,7 @@ struct FinanceOverviewPage: View {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Rechner")
-                            let savedCount = model.store.calculations().count
+                            let savedCount = model.store.calculationCount
                             Text(savedCount == 1 ? "5 Rechner · 1 gespeicherte Rechnung" : "5 Rechner · \(savedCount) gespeicherte Rechnungen")
                                 .font(.footnote).foregroundStyle(.secondaryText)
                         }

@@ -93,9 +93,14 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
         openBoard("Beispiel-Projekt")
         let label = card("Sprachmodell wechseln")
         XCTAssertTrue(label.waitForExistence(timeout: Self.timeout))
-        for part in ["melvinmng", "ai", "Priority: P2", "Spalte Ready"] {
-            XCTAssertTrue(label.label.contains(part), "The card does not name \(part): \(label.label)")
+        let summary = label.label
+        for part in ["Nummer 301", "melvinmng", "Schätzung 2 h", "Priority: P2", "Spalte Ready"] {
+            XCTAssertTrue(summary.contains(part), "The card does not name \(part): \(summary)")
         }
+        // The fixture has the repository label "ai". Only the issue detail should expose it.
+        XCTAssertFalse(summary.components(separatedBy: CharacterSet.alphanumerics.inverted).contains("ai"),
+                       "VoiceOver exposed a repository label on the board: \(summary)")
+        XCTAssertFalse(app.staticTexts["ai"].exists, "The board exposes a repository label")
     }
 
     func testMovingACardChangesBothColumns() {

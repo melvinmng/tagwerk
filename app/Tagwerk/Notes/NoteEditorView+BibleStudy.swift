@@ -16,14 +16,14 @@ extension NoteEditorView {
     func pageMenu(for url: URL) -> UIMenu? {
         if let menu = attachmentMenu(for: url) { return menu }
         guard store.note(id: noteID)?.kind == .bibleStudy, let index = checkboxIndex(of: url),
-              let title = MarkdownText.checkboxTitle(at: index, in: text) else { return nil }
+              let details = MarkdownText.checkboxDetails(at: index, in: text) else { return nil }
         var actions: [UIAction] = []
-        if !hasTaskMarker(at: index) {
+        if !details.marked {
             actions.append(UIAction(title: String(localized: "Als Aufgabe anlegen"), image: UIImage(systemName: "plus.circle")) { _ in
-                checkboxTask = CheckboxTaskDraft(index: index, title: title)
+                checkboxTask = CheckboxTaskDraft(index: index, title: details.title)
             })
         }
-        let isChecked = MarkdownText.isCheckboxChecked(at: index, in: text) ?? false
+        let isChecked = details.checked
         actions.append(UIAction(title: isChecked ? String(localized: "Haken entfernen") : String(localized: "Abhaken"),
                                 image: UIImage(systemName: isChecked ? "circle" : "checkmark.circle")) { _ in
             toggleCheckbox(index)
@@ -31,22 +31,19 @@ extension NoteEditorView {
         return UIMenu(children: actions)
     }
 
-    /// The checkbox line at the cursor as a task draft ("Als Aufgabe" of the bar above the keyboard, #307); `nil` while the cursor
-    /// stands in no checkbox line, in a line that is a task already, or without a cursor.
-    func checkboxDraftAtCursor() -> CheckboxTaskDraft? {
+    /// Only the current line decides whether the toolbar can offer the action.
+    var checkboxTaskTitleAtCursor: String? {
         guard case .selection(let range)? = selection?.indices else { return nil }
-        let offset = text.distance(from: text.startIndex, to: range.lowerBound)
-        let line = text.prefix(offset).filter(\.isNewline).count + 1
-        guard let index = MarkdownText.checkboxIndex(atLine: line, in: text), !hasTaskMarker(at: index),
-              let title = MarkdownText.checkboxTitle(at: index, in: text), !title.isEmpty else { return nil }
-        return CheckboxTaskDraft(index: index, title: title)
+        return MarkdownText.taskTitle(at: range.lowerBound, in: text)
     }
 
     /// "Als Aufgabe" of the bar: saves the text first, so the line the draft points at is the one in the store, and asks for the task.
     func createTaskAtCursor() {
-        guard let draft = checkboxDraftAtCursor() else { return }
+        guard let title = checkboxTaskTitleAtCursor, case .selection(let range)? = selection?.indices else { return }
+        let line = text[..<range.lowerBound].lazy.filter(\.isNewline).count + 1
+        guard let index = MarkdownText.checkboxIndex(atLine: line, in: text) else { return }
         saveText()
-        checkboxTask = draft
+        checkboxTask = CheckboxTaskDraft(index: index, title: title)
     }
 
     /// The task was created: the line gets the marker, saved like every other write of this page. A text that changed meanwhile
@@ -65,10 +62,6 @@ extension NoteEditorView {
         return nil
     }
 
-    /// Whether marking the line would change nothing, because it already ends with the marker.
-    private func hasTaskMarker(at index: Int) -> Bool {
-        MarkdownText.markingCheckboxAsTask(at: index, in: text) == text
-    }
 }
 
 /// "Als Aufgabe anlegen" on a checkbox line: first the hint that the title leaves the private note, then the sheet "Neue Aufgabe"

@@ -1,8 +1,35 @@
 import CoreGraphics
+import Observation
 import Testing
 @testable import Tagwerk
 
 struct TaskGripDragTests {
+    @MainActor @Test func scrollingKeepsGestureCoordinatesLiveWithoutInvalidatingLayout() {
+        let geometry = DayGridGeometry()
+        geometry.canvasFrame = CGRect(x: 0, y: 0, width: 320, height: 2400)
+        geometry.update(.init(y: 0, maxY: 1900), aligningDrop: false)
+        let layout = ChangeFlag()
+        withObservationTracking {
+            _ = geometry.contentLimit
+            _ = geometry.canvasHeight
+            _ = geometry.dropY
+        } onChange: { layout.fire() }
+
+        for offset in stride(from: 10, through: 1800, by: 10) {
+            geometry.canvasFrame.origin.y = -CGFloat(offset)
+            geometry.update(.init(y: CGFloat(offset), maxY: 1900), aligningDrop: false)
+        }
+        #expect(!layout.fired)
+        #expect(geometry.canvasFrame.minY == -1800)
+        #expect(geometry.extent.target(direction: 1, step: 200) == 1900)
+        geometry.update(.init(y: 1840.7, maxY: 1900), aligningDrop: true)
+        #expect(layout.fired)
+        #expect(geometry.dropY == 1841)
+        geometry.update(.init(y: 1850, maxY: 2000), aligningDrop: false)
+        #expect(geometry.dropY == nil)
+        #expect(geometry.contentLimit == 2000)
+    }
+
     @Test func hasStarted_belowDistance_isFalse() {
         #expect(!TaskGripDrag.hasStarted(translation: .zero))
         #expect(!TaskGripDrag.hasStarted(translation: CGSize(width: 5, height: 5)))

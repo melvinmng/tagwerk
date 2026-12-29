@@ -236,19 +236,25 @@ final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testSiri() throws { try inspect(.siri) }
     func testFocus() throws { try inspect(.focus) }
 
-    func testFocusAppLockStartsOffAndRemainsOffWithoutScreenTime() throws {
+    func testFocusAppLockDefaultsOnButWaitsForScreenTimeAndAChoice() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.focus"])
         let toggle = app.switches["focus.shield.toggle"].firstMatch
         scrollTo(toggle)
         if toggle.frame.maxY >= app.tabBars.firstMatch.frame.minY { dragPage(towardsTop: false) }
-        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertEqual(toggle.value as? String, "1")
+        let authorize = app.buttons["focus.shield.authorize"].firstMatch
+        scrollTo(authorize)
+        XCTAssertFalse(app.buttons["focus.shield.exceptions"].exists)
+        XCTAssertFalse(app.buttons["focus.shield.noExceptions"].exists)
+        XCTAssertFalse(app.staticTexts["focus.shield.problem"].exists)
         try Self.exportLayout(app, screen: "Einstellungen › App-Sperre im Fokus")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        authorize.tap()
         let message = app.staticTexts["focus.shield.problem"].firstMatch
         scrollTo(message)
         XCTAssertTrue(message.label.contains("nicht verfügbar"))
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.buttons["focus.shield.exceptions"].exists)
+        XCTAssertFalse(app.buttons["focus.shield.noExceptions"].exists)
     }
     func testReminderDefaults() throws { try inspect(.reminderDefaults) }
     func testQuietHours() throws { try inspect(.quietHours) }
