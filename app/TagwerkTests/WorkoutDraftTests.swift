@@ -72,6 +72,43 @@ struct WorkoutDraftTests {
         #expect(draft.value.end == end)
     }
 
+    @Test func templateFromAnOlderDayCreatesOnlyAnUnsavedDraftUntilConfirmed() async throws {
+        model.day = model.today.adding(days: -14, calendar: calendar)
+        let original = WorkoutValue(id: UUID().uuidString, activity: .cycling, start: model.entryDate,
+                                    minutes: 37, kilocalories: 240, sourceName: nil, isOwn: true)
+        store.addWorkout(original)
+        let end = clock.now
+        let interval = DateInterval(start: original.start, end: end)
+        var draft = try #require(WorkoutDraft(model: model, template: original))
+        #expect(draft.activity == .cycling)
+        #expect(draft.minutes == 37)
+        #expect(draft.value.id != original.id)
+        #expect(draft.value.isOwn)
+        #expect(draft.value.sourceName == nil)
+        #expect(draft.kilocaloriesText.isEmpty)
+        #expect(draft.value.kilocalories == nil)
+        #expect(draft.start == end.addingTimeInterval(-37 * 60))
+        #expect(draft.end == end)
+        #expect(!model.isToday)
+
+        clock.now = end.addingTimeInterval(90)
+        draft.minutes = 50
+        #expect(draft.value.end == end)
+        #expect(store.workouts(in: interval) == [original])
+        #expect(model.undo == nil)
+
+        await model.saveWorkout(draft.value, isNew: true)
+        #expect(store.workouts(in: interval) == [original, draft.value])
+        await model.undoLast()
+        #expect(store.workouts(in: interval) == [original])
+    }
+
+    @Test func importedWorkoutCannotBeUsedAsATemplate() {
+        let imported = WorkoutValue(id: UUID().uuidString, activity: .running, start: clock.now,
+                                    minutes: 30, kilocalories: 220, sourceName: "Apple Watch", isOwn: false)
+        #expect(WorkoutDraft(model: model, template: imported) == nil)
+    }
+
     @Test func siriPrefillUsesItsExactDurationAndKeepsTheProposedEnd() throws {
         let environment = try AppEnvironment(modelContainer: ModelContainerFactory.make(inMemory: true),
                                              notificationCenter: FakeNotificationCenter(), health: FakeHealthStore(),

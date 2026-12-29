@@ -313,6 +313,12 @@ Im Sprechmodus zeigt die Bedienleiste die aktive Erkennungssprache (Deutsch oder
 
 ## Anleitungen für den Alltag
 
+- **Planen und Aufgaben** – [Aufgabentitel kopieren](docs/aufgabentitel-kopieren.md), [Fristen beim Anlegen von Zeitblöcken](docs/zeitblock-aufgabenfrist.md), [Zeitblöcke verschieben](docs/zeitblock-verschieben.md) und [Terminänderungen schützen](docs/termin-aenderungen.md)
+- **Einkauf und Ernährung** – [Einkaufsmengen ändern](docs/einkauf-mengenaenderung.md), [Rezepte nach Zutaten suchen](docs/recipe-ingredient-picker-search.md) und [Mahlzeiten wiederfinden](docs/mahlzeiten-zutatensuche.md)
+- **Finanzen** – [Restzeit bei Sparzielen](docs/sparziele-zieltag.md), [Änderungen im Kontoverlauf](docs/kontostand-aenderung.md) und [wiederkehrende Zahlungen suchen](docs/wiederkehrende-zahlungen-suchen.md)
+- **Training und Routinen** – [Training als Vorlage verwenden](docs/training-vorlage.md) und [Gewohnheiten pausieren](docs/gewohnheiten-pausieren.md)
+- **Chat** – [Mit einem ungesendeten Entwurf schließen](docs/chat-entwurf-schliessen.md)
+
 - [Notizen im Papierkorb](docs/notizen-papierkorb.md) erklärt, welche Notizen bei einer Suche oder Mehrfachauswahl endgültig gelöscht werden.
 - [Weckzeit in der Schlafansicht](docs/schlaf-weckzeit.md) zeigt, wie du den nächsten Alarm und die verbleibende Zeit abliest.
 - [Abfahrtszeit bei fester Fahrdauer](docs/fahrzeit-abfahrt.md) erklärt die Vorschau bei Fahrten über Mitternacht und bei Zeitumstellungen.

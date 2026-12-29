@@ -270,9 +270,15 @@ final class ShoppingUITests: UITestCase {
         let soup = app.buttons["Demo Linsensuppe"].firstMatch
         scrollTo(recipes)
         recipes.tap()
-        recipes.typeText("gemusebruhe\n")
+        recipes.typeText("andunsten\n")
         waitFor("Keine Notizen gefunden.")
         waitUntilGone(soup)
+        tapButton("Suche leeren")
+
+        recipes.tap()
+        recipes.typeText("gemusebruhe\n")
+        scrollTo(soup)
+        XCTAssertTrue(soup.exists)
         tapButton("Suche leeren")
 
         recipes.tap()

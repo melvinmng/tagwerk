@@ -3,6 +3,7 @@ import TagwerkFinance
 
 struct FinanceRecurringPage: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var query = ""
     @State private var sheet: Sheet?
     @State private var newlyAddedID: UUID?
 
@@ -29,6 +30,30 @@ struct FinanceRecurringPage: View {
         }
     }
 
+    struct SearchResults {
+        struct Group: Identifiable {
+            let source: FinanceRecurringGroup
+            let records: [FinanceRecurringRecord]
+
+            var id: FinanceItemDirection { source.id }
+        }
+
+        let search: String
+        let groups: [Group]
+        let deadlines: [CancellationDeadline]
+
+        init(groups: [FinanceRecurringGroup], query: String, today: FinanceDay) {
+            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            search = term
+            self.groups = groups.compactMap { group in
+                guard !term.isEmpty else { return Group(source: group, records: group.records) }
+                let matches = group.records.filter { $0.title.localizedStandardContains(term) }
+                return matches.isEmpty ? nil : Group(source: group, records: matches)
+            }
+            deadlines = CancellationDeadline.upcoming(for: self.groups.flatMap(\.records), today: today)
+        }
+    }
+
     var body: some View {
         ScrollViewReader { reader in
             recurringList
@@ -37,7 +62,10 @@ struct FinanceRecurringPage: View {
                     newlyAddedID = nil
                     withAnimation { reader.scrollTo(id, anchor: .center) }
                 }) { selection in
-                    FinanceRecurringSheet(recordID: selection.recordID) { newlyAddedID = $0 }
+                    FinanceRecurringSheet(recordID: selection.recordID) { id in
+                        query = ""
+                        newlyAddedID = id
+                    }
                 }
         }
     }
@@ -45,12 +73,11 @@ struct FinanceRecurringPage: View {
     private var recurringList: some View {
         let model = environment.finance
         let today = model.forecastDay
-        let groups = model.recurringGroups
-        let deadlines = CancellationDeadline.upcoming(for: groups.flatMap(\.records), today: today)
+        let results = SearchResults(groups: model.recurringGroups, query: query, today: today)
         return List {
-            if !deadlines.isEmpty {
+            if !results.deadlines.isEmpty {
                 Section {
-                    ForEach(deadlines) { deadline in
+                    ForEach(results.deadlines) { deadline in
                         cancellationDeadlineRow(deadline, calendar: model.calendar)
                     }
                 } header: {
@@ -61,7 +88,7 @@ struct FinanceRecurringPage: View {
                         .accessibilityAddTraits(.isHeader)
                 }
             }
-            ForEach(groups) { group in
+            ForEach(results.groups) { group in
                 Section {
                     if group.records.isEmpty {
                         Text("Keine Posten in dieser Gruppe").foregroundStyle(.secondaryText)
@@ -72,22 +99,28 @@ struct FinanceRecurringPage: View {
                 } header: {
                     VStack(alignment: .leading, spacing: 4) {
                         AdaptiveValueRow {
-                            Text(verbatim: group.direction.forecastTitle)
+                            Text(verbatim: group.source.direction.forecastTitle)
                                 .font(.headline)
                                 .foregroundStyle(Color.primary)
                         } value: {
-                            Text("Ø \(FinanceText.forecastAmount(group.monthlyTotal)) je Monat")
+                            monthlyTotal(group.source.monthlyTotal, searching: !results.search.isEmpty)
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondaryText)
-                                .accessibilityIdentifier("financeRecurring.total.\(group.direction.rawValue)")
+                                .accessibilityIdentifier("financeRecurring.total.\(group.source.direction.rawValue)")
                         }
-                        if group.records.contains(where: { !$0.isPaused && $0.intervalMonths > 1 && $0.endDay(before: today) == nil }) {
+                        if group.source.records.contains(where: { !$0.isPaused && $0.intervalMonths > 1 && $0.endDay(before: today) == nil }) {
                             Text("Die Summe je Monat zählt Posten mit längerem Rhythmus anteilig. Die Prognose rechnet sie im Monat der Fälligkeit.").font(.caption).foregroundStyle(.secondaryText)
                         }
                     }
                 }
             }
         }
+        .overlay {
+            if results.groups.isEmpty && !results.search.isEmpty {
+                ContentUnavailableView.search(text: results.search)
+            }
+        }
+        .adaptiveListSearch(text: $query, prompt: Text("Nach Namen suchen"))
         .navigationTitle("Wiederkehrend")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -97,6 +130,11 @@ struct FinanceRecurringPage: View {
                 }
             }
         }
+    }
+
+    private func monthlyTotal(_ total: Money, searching: Bool) -> Text {
+        let amount = FinanceText.forecastAmount(total)
+        return searching ? Text("Gesamte Gruppe: Ø \(amount) je Monat") : Text("Ø \(amount) je Monat")
     }
 
     private func cancellationDeadlineRow(_ deadline: CancellationDeadline, calendar: Calendar) -> some View {

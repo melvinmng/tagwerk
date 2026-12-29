@@ -49,6 +49,25 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         }
     }
 
+    func testRecurringSearchShowsFullGroupTotalAndClears() {
+        openForecastArea("recurring")
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        let query = "studio"
+        field.typeText(query)
+        let salary = app.buttons["financeRecurring.item.Gehalt"]
+        waitUntilGone(salary)
+        let total = app.staticTexts["financeRecurring.total.expense"]
+        XCTAssertTrue(total.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(total.label.hasPrefix("Gesamte Gruppe: Ø 1.024,23"), total.label)
+        XCTAssertTrue(app.buttons["financeRecurring.item.Fitnessstudio"].waitForExistence(timeout: Self.timeout))
+
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: query.count))
+        XCTAssertTrue(salary.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["financeRecurring.total.income"].label.hasPrefix("Ø 2.450,00"))
+    }
+
     func testCancellationDeadlineOpensItsRecurringItemAtLargestTextSize() {
         openForecastArea("recurring")
         let deadline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@",

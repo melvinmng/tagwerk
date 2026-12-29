@@ -214,6 +214,24 @@ final class FinanceModel {
 
     // MARK: Balances
 
+    struct HistoryLine {
+        let balance: FinanceBalanceRecord
+        let changeCents: Decimal?
+    }
+
+    func balanceHistory(of accountID: UUID) -> [HistoryLine] {
+        let balances = store.balances(of: accountID)
+        // The store returns newest first. Subtract in Decimal so even opposite extremes from a backup fit.
+        return balances.indices.map { index in
+            let balance = balances[index]
+            let previous = index + 1
+            let change = previous < balances.count
+                ? Decimal(balance.amountCents) - Decimal(balances[previous].amountCents)
+                : nil
+            return HistoryLine(balance: balance, changeCents: change)
+        }
+    }
+
     struct BalanceEntryLine: Identifiable {
         let id: UUID
         let name: String

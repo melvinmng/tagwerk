@@ -10,6 +10,7 @@ struct ChatView: View {
     @Environment(\.dismiss) private var dismiss
     let assistant: AssistantModel
     @State private var draft = ""
+    @State private var askingDiscard = false
     @State private var replacingDraft: ChatDraftRequest?
     @State private var reusedDraft = false
     @State private var signIn: ChatGPTSignInModel?
@@ -86,7 +87,10 @@ struct ChatView: View {
                 ToolbarItem(placement: .principal) {
                     Label("ChatGPT", systemImage: "sparkles").labelStyle(.titleAndIcon).font(.headline)
                 }
-                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    SheetToolbarButton(.done, action: requestDismissal)
+                        .disabled(dismissal == .waitForVoiceSend)
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button("Verlauf löschen", role: .destructive) { askingClear = true }
@@ -116,6 +120,31 @@ struct ChatView: View {
                                     onConfirm: { Task { await assistant.confirm(request.call) } })
                 }
             }
+        }
+        .interactiveDismissDisabled(dismissal != .close)
+        .alert("Ungesendete Nachricht verwerfen?", isPresented: $askingDiscard) {
+            Button("Verwerfen", role: .destructive) {
+                assistant.composesRevision = false
+                dismiss()
+            }
+            Button("Weiter bearbeiten", role: .cancel) { composing = true }
+        }
+    }
+
+    private var dismissal: ChatDismissal {
+        ChatDismissal(draft: draft, dictation: voice?.machine, voiceMode: environment.voiceMode.machine)
+    }
+
+    private func requestDismissal() {
+        let decision = dismissal
+        guard decision != .waitForVoiceSend else { return }
+        // Stop the countdown before presenting the alert. Ending voice mode moves heard text into the draft.
+        if voiceModeRunning { environment.voiceMode.end() }
+        if decision == .confirmDiscard {
+            if let voice, voice.isRecording { voice.finish() }
+            askingDiscard = true
+        } else {
+            dismiss()
         }
     }
 

@@ -567,6 +567,16 @@
         }
       }
     },
+    "%@ gegenüber dem vorigen Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ since the previous balance"
+          }
+        }
+      }
+    },
     "%@ h": {
       "localizations": {
         "en": {
@@ -778,6 +788,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete %@?"
+          }
+        }
+      }
+    },
+    "%@ mehr als zuvor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up by %@ since the previous balance"
           }
         }
       }
@@ -1172,6 +1192,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ was already checked off today."
+          }
+        }
+      }
+    },
+    "%@ weniger als zuvor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Down by %@ since the previous balance"
           }
         }
       }
@@ -8179,6 +8209,16 @@
         }
       }
     },
+    "Als Vorlage für heute verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as a template for today"
+          }
+        }
+      }
+    },
     "Als Vorlage verwenden": {
       "localizations": {
         "en": {
@@ -10559,6 +10599,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Task details including notes and links"
+          }
+        }
+      }
+    },
+    "Aufgabentitel kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy task titles"
           }
         }
       }
@@ -15497,6 +15547,26 @@
         }
       }
     },
+    "Der Zeitblock überschneidet sich mit %lld Terminen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block overlaps with %lld events."
+          }
+        }
+      }
+    },
+    "Der Zeitblock überschneidet sich mit „%@“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block overlaps with “%@”."
+          }
+        }
+      }
+    },
     "Der Zeitblock „%@“ überschneidet sich %@. Er wird nicht verschoben.": {
       "localizations": {
         "en": {
@@ -18052,6 +18122,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This event repeats"
+          }
+        }
+      }
+    },
+    "Dieser Zeitblock endet nach der Aufgabenfrist (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This time block ends after the task’s deadline (%@)."
           }
         }
       }
@@ -24600,6 +24680,16 @@
         }
       }
     },
+    "Gesamte Gruppe: Ø %@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entire group: average of %@ per month"
+          }
+        }
+      }
+    },
     "Gesamte Liste leeren? %lld Artikel werden gelöscht.": {
       "localizations": {
         "en": {
@@ -29929,6 +30019,16 @@
         }
       }
     },
+    "Kein früherer Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No earlier balance"
+          }
+        }
+      }
+    },
     "Kein gültiger Betrag": {
       "localizations": {
         "en": {
@@ -33530,6 +33630,16 @@
         }
       }
     },
+    "Menge für %@ auf %@ geändert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantity for %@ changed to %@"
+          }
+        }
+      }
+    },
     "Menge von %@": {
       "localizations": {
         "en": {
@@ -35074,6 +35184,16 @@
         }
       }
     },
+    "Nach Namen suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search by name"
+          }
+        }
+      }
+    },
     "Nach dem Sprechen": {
       "localizations": {
         "en": {
@@ -36416,7 +36536,6 @@
       }
     },
     "Noch %lld Tage": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -36432,6 +36551,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap %lld more gold tiles"
+          }
+        }
+      }
+    },
+    "Noch 1 Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 day left"
           }
         }
       }
@@ -37144,16 +37273,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Note folder"
-          }
-        }
-      }
-    },
-    "Notiztitel suchen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search note titles"
           }
         }
       }
@@ -46400,6 +46519,16 @@
         }
       }
     },
+    "Titel oder Zutat suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search by title or ingredient"
+          }
+        }
+      }
+    },
     "Titel → %@": {
       "localizations": {
         "en": {
@@ -47127,6 +47256,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search unplanned"
+          }
+        }
+      }
+    },
+    "Ungesendete Nachricht verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard unsent message?"
           }
         }
       }
@@ -48044,6 +48183,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard"
+          }
+        }
+      }
+    },
+    "Verwerfen und Apple-Editor öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard and open Apple’s editor"
           }
         }
       }
@@ -56489,6 +56638,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Changes"
+          }
+        }
+      }
+    },
+    "Änderungen am Termin verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes to this event?"
           }
         }
       }

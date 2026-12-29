@@ -451,6 +451,30 @@ struct FinanceModelTests {
         #expect(store.balances(of: ids["Girokonto"]!).count == 1)
     }
 
+    @Test func balanceHistory_comparesAdjacentDaysAfterCorrectionDeletionAndUndo() throws {
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let id = account.id
+        func changes() -> [Decimal?] {
+            model.balanceHistory(of: id).map(\.changeCents)
+        }
+
+        #expect(changes().isEmpty)
+        _ = try #require(store.setBalance(accountID: id, day: today, cents: -100))
+        #expect(changes() == [nil])
+        _ = try #require(store.setBalance(accountID: id, day: today.adding(days: -7, calendar: calendar), cents: 200))
+        let middleDay = today.adding(days: -2, calendar: calendar)
+        let middle = try #require(store.setBalance(accountID: id, day: middleDay, cents: -100))
+        #expect(changes() == [0, -300, nil])
+
+        #expect(model.correctBalance(id: middle.id, accountID: id, dayKey: middle.dayKey, text: "3"))
+        #expect(changes() == [-400, 100, nil])
+        let deleted = try #require(model.deleteBalance(middle))
+        #expect(changes() == [-300, nil])
+        model.restore(deleted)
+        #expect(changes() == [-400, 100, nil])
+    }
+
     @Test func correctBalance_changesOnlyTheSelectedRecord_andAcceptsNegativeAndZero() async throws {
         try #require(await lock.unlock())
         let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
@@ -478,6 +502,7 @@ struct FinanceModelTests {
         #expect(corrected.amountCents == 0)
         #expect(corrected.createdAt == createdAt)
         #expect(store.balances(of: account.id).map(\.amountCents) == [200, 0, 100])
+        #expect(model.balanceHistory(of: account.id).map(\.changeCents) == [200, -100, nil])
         #expect(store.latestBalance(of: account.id)?.id == later.id)
         #expect(store.balances(of: otherAccount.id).map(\.id) == [otherBalance.id])
         #expect(store.latestBalance(of: otherAccount.id)?.amountCents == 300)

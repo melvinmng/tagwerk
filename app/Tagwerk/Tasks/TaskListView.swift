@@ -542,9 +542,16 @@ struct TaskListView: View {
         }
     }
 
-    /// Mockup F1 for a selection: planned day, due date, done, delete.
+    /// Actions for the current task selection.
     @ViewBuilder private var bulkMenu: some View {
         let dueCount = model.dueRescheduleIDs(in: selection).count
+        Button("Aufgabentitel kopieren", systemImage: "doc.on.doc") {
+            let expanded = environment.settings.waitingSectionExpanded
+            guard let titles = model.selectedTaskTitles(in: selection, waitingExpanded: expanded) else { return }
+            UIPasteboard.general.string = titles
+            selection.removeAll()
+            isSelecting = false
+        }
         Section("Einplanen · nur in Tagwerk") {
             ControlGroup {
                 Button("Heute", systemImage: "sun.max") { runBulk { ids in await environment.planning.planToday(ids) } }

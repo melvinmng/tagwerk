@@ -196,10 +196,12 @@ final class IntentServices {
         if !added.isEmpty {
             sentences.append(String(localized: "\(added.count) Artikel hinzugefügt:") + " " + added.joined(separator: ", ") + ".")
         }
-        if report.alreadyOnList.count == 1 {
-            sentences.append(String(localized: "\(report.alreadyOnList[0]) steht schon auf der Liste."))
-        } else if !report.alreadyOnList.isEmpty {
-            sentences.append(String(localized: "\(report.alreadyOnList.joined(separator: ", ")) stehen schon auf der Liste."))
+        sentences.append(contentsOf: report.quantityChanges.map { $0.feedback + "." })
+        let unchanged = report.unchanged
+        if unchanged.count == 1 {
+            sentences.append(String(localized: "\(unchanged[0]) steht schon auf der Liste."))
+        } else if !unchanged.isEmpty {
+            sentences.append(String(localized: "\(unchanged.joined(separator: ", ")) stehen schon auf der Liste."))
         }
         if !report.failed.isEmpty {
             sentences.append(String(localized: "Das hat nicht geklappt: \(report.errorMessage ?? report.failed.joined(separator: ", "))"))

@@ -135,11 +135,11 @@ struct RecipeSourceTests {
         #expect(!RecipeNoteSource.isOffered(empty, store: store))
     }
 
-    @Test func titleSearch_matchesDisplayedTitlesInEachSource_andKeepsNewestFirst() throws {
+    @Test func search_matchesTitlesAndIngredientsInEachSource_andKeepsNewestFirst() throws {
         let recipes = try #require(store.folder(role: .recipes))
         let older = try #require(store.create(text: "# Ofen-Kürbis", folderID: recipes.id))
         advance()
-        _ = try #require(store.create(text: "# Nudeln\n\n## Zutaten\n- Kürbis", folderID: recipes.id))
+        let pasta = try #require(store.create(text: "# Nudeln\n\n## Zutaten\n- Kürbis", folderID: recipes.id))
         advance()
         let newer = try #require(store.create(text: "# **Kürbis** mit Reis", folderID: recipes.id))
         let outside = try #require(store.create(text: "Ideen mit Kürbis"))
@@ -147,20 +147,33 @@ struct RecipeSourceTests {
 
         let recipeEntries = RecipeNoteSource.recipeNotes(in: store)
         let otherEntries = RecipeNoteSource.otherNotes(in: store)
-        #expect(RecipeNoteSource.matching(recipeEntries, titleQuery: "  KURBIS\n").map(\.id) == [newer.id, older.id])
-        #expect(RecipeNoteSource.matching(otherEntries, titleQuery: "kurbis").map(\.id) == [outside.id])
-        #expect(RecipeNoteSource.matching(recipeEntries, titleQuery: "unbekannt").isEmpty)
-        #expect(RecipeNoteSource.matching(recipeEntries, titleQuery: "").map(\.id) == recipeEntries.map(\.id))
-        #expect(RecipeNoteSource.matching(otherEntries, titleQuery: " \n  ") == otherEntries)
+        #expect(RecipeNoteSource.matching(recipeEntries, query: "  KURBIS\n").map(\.id) == [newer.id, pasta.id, older.id])
+        #expect(RecipeNoteSource.matching(otherEntries, query: "kurbis").map(\.id) == [outside.id])
+        #expect(RecipeNoteSource.matching(recipeEntries, query: "unbekannt").isEmpty)
+        #expect(RecipeNoteSource.matching(recipeEntries, query: "").map(\.id) == recipeEntries.map(\.id))
+        #expect(RecipeNoteSource.matching(otherEntries, query: " \n  ") == otherEntries)
     }
 
-    @Test func titleSearch_searchesOnlyOfferedNotes() throws {
+    @Test func ingredientSearch_onlyMatchesParsedIngredientsOrTitles() throws {
+        let recipes = try #require(store.folder(role: .recipes))
+        let curry = try #require(store.create(text: "# Curry\n\n## Zutaten\n- Reis\n- 250 g rote Linsen", folderID: recipes.id))
+        let soup = try #require(store.create(text: "# Suppe\n\n## Ingredients\n- Linsen"))
+        _ = try #require(store.create(text: "# Idee\nLinsen kaufen", folderID: recipes.id))
+        _ = try #require(store.create(text: "# Salat\n## Zutaten\n- Gurke\n## Zubereitung\nLinsen dazugeben"))
+        _ = try #require(store.create(text: "# Brot\n## Zutaten\n- Mehl\nQuelle: https://example.org/linsen"))
+
+        let entries = RecipeNoteSource.recipeNotes(in: store)
+        #expect(RecipeNoteSource.matching(entries, query: " LINSEN ").map(\.id) == [curry.id])
+        #expect(RecipeNoteSource.matching(RecipeNoteSource.otherNotes(in: store), query: "linsen").map(\.id) == [soup.id])
+    }
+
+    @Test func search_includesOnlyOfferedNotes() throws {
         let recipes = try #require(store.folder(role: .recipes))
         let recipe = try #require(store.create(text: "Suchwort Rezept", folderID: recipes.id))
         let other = try #require(store.create(text: "Suchwort Notiz"))
-        let locked = try #require(store.create(text: "Suchwort Gesperrt", folderID: recipes.id))
+        let locked = try #require(store.create(text: "Suchwort Gesperrt\n## Zutaten\n- Linsen", folderID: recipes.id))
         store.setLocked([locked.id], true)
-        let trashed = try #require(store.create(text: "Suchwort Gelöscht"))
+        let trashed = try #require(store.create(text: "Suchwort Gelöscht\n## Zutaten\n- Linsen"))
         store.trash(trashed.id)
         store.createBlank(folderID: recipes.id)
         _ = try #require(store.create(text: "Suchwort Tagebuch", kind: .journal))
@@ -171,12 +184,14 @@ struct RecipeSourceTests {
         let privateSubfolder = NoteFolderRecord(name: "Privat", parentID: store.ensureJournalFolder().id)
         container.mainContext.insert(privateSubfolder)
         try container.mainContext.save()
-        _ = try #require(store.create(text: "Suchwort Unterordner", folderID: privateSubfolder.id))
+        _ = try #require(store.create(text: "Suchwort Unterordner\n## Zutaten\n- Linsen", folderID: privateSubfolder.id))
 
-        let recipesFound = RecipeNoteSource.matching(RecipeNoteSource.recipeNotes(in: store), titleQuery: "Suchwort")
-        let otherFound = RecipeNoteSource.matching(RecipeNoteSource.otherNotes(in: store), titleQuery: "Suchwort")
+        let recipesFound = RecipeNoteSource.matching(RecipeNoteSource.recipeNotes(in: store), query: "Suchwort")
+        let otherFound = RecipeNoteSource.matching(RecipeNoteSource.otherNotes(in: store), query: "Suchwort")
         #expect(recipesFound.map(\.id) == [recipe.id])
         #expect(otherFound.map(\.id) == [other.id])
+        #expect(RecipeNoteSource.matching(RecipeNoteSource.recipeNotes(in: store), query: "Linsen").isEmpty)
+        #expect(RecipeNoteSource.matching(RecipeNoteSource.otherNotes(in: store), query: "Linsen").isEmpty)
     }
 
     @Test func withoutARecipesFolder_nothingIsListed() throws {
