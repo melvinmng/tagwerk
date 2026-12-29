@@ -4501,6 +4501,16 @@
         }
       }
     },
+    "%lld von %lld aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld active"
+          }
+        }
+      }
+    },
     "%lld von %lld angewendet": {
       "localizations": {
         "en": {
@@ -34428,16 +34438,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Home · %@"
-          }
-        }
-      }
-    },
-    "Nach Namen suchen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search by name"
           }
         }
       }
