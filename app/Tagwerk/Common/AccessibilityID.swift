@@ -108,6 +108,7 @@ enum AccessibilityID {
         static let contactPromptTitle = "friendContact.promptTitle"
         /// The sheet "Person ohne Kontakt anlegen".
         static let addGivenName = "friendAdd.givenName"
+        static let addNameWarning = "friendAdd.nameWarning"
         static let addFamilyName = "friendAdd.familyName"
         static let addCircle = "friendAdd.circle"
         static let addSave = "friendAdd.save"

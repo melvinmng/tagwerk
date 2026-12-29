@@ -280,6 +280,15 @@ struct FriendsModelTests {
         #expect(model.history(of: jonas.id).count == 1)
     }
 
+    @Test func addPerson_keepsNamesakesSeparate() throws {
+        let original = try add("Jonas", "Weber", circle: .close)
+        #expect(model.addPerson(givenName: "Jonas", familyName: "Weber", circle: .friends))
+        let people = store.friends()
+        #expect(people.count == 2)
+        #expect(people.first { $0.id == original.id }?.circle == .close)
+        #expect(people.first { $0.id != original.id }?.circle == .friends)
+    }
+
     @Test func addPerson_needsAName_andLandsInNoEntryYet() throws {
         #expect(!model.addPerson(givenName: "  ", familyName: "", circle: .friends))
         #expect(model.addPerson(givenName: "Sophie", familyName: "Brandt", circle: .acquaintances))
