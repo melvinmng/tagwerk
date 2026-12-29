@@ -101,9 +101,10 @@ enum BibleReadingPlanText {
 
     /// The state under the passage of a section row: "gelesen", "gelesen bis 9,18", "als Nächstes · heute", "als Nächstes · war für
     /// gestern geplant", "als Nächstes · geplant für Do., 10.12." or "geplant für Fr., 11.12.".
-    static func sectionState(index: Int, plan: BibleReadingPlan, today: PlanDay, calendar: Calendar, locale: Locale) -> String {
+    static func sectionState(index: Int, plan: BibleReadingPlan, isActive: Bool = true, today: PlanDay, calendar: Calendar, locale: Locale) -> String {
         let done = plan.doneCount
         if index < done { return String(localized: "gelesen") }
+        if !isActive { return String(localized: "nicht gelesen") }
         let due = plan.dueDay(ofSection: index, calendar: calendar)
         if index == done {
             if let next = plan.next, next.isRest, let readThrough = plan.readThrough {
