@@ -10,9 +10,11 @@ struct ShareNoteSheet: View {
     let item: ShareInboxItem
     let onFinished: () -> Void
 
-    @State private var text: String
+    private enum Exit { case cancel, discard }
+
+    @State private var draft: ShareNoteDraft
+    @State private var pendingExit: Exit?
     @State private var remaining: [ShareInboxFile]
-    @State private var destination: ShareNoteDestination
     @State private var pickingFolder = false
     @State private var folderUnavailable = false
     @State private var checkpointFailed = false
@@ -23,8 +25,7 @@ struct ShareNoteSheet: View {
         self.item = item
         self.onFinished = onFinished
         _remaining = State(initialValue: item.files)
-        _destination = State(initialValue: ShareNoteDestination(importedNoteID: item.importedNoteID))
-        _text = State(initialValue: Self.initialText(for: item))
+        _draft = State(initialValue: ShareNoteDraft(initialText: Self.initialText(for: item), importedNoteID: item.importedNoteID))
     }
 
     /// Title, text without the title line, and the link; the attachments are added when saving.
@@ -65,10 +66,10 @@ struct ShareNoteSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if case .draft(let folderID) = destination {
+                if case .draft(let folderID) = draft.destination {
                     Section {
                         folderChoice(folderID)
-                        TextEditor(text: $text)
+                        TextEditor(text: $draft.text)
                             .accessibilityLabel("Notiz")
                             .frame(minHeight: 160)
                             .keyboardDoneButton()
@@ -101,23 +102,24 @@ struct ShareNoteSheet: View {
                             .accessibilityElement(children: .combine)
                         }
                     } header: {
-                        if destination.isDraft { Text("Anhänge").foregroundStyle(.secondaryText) }
+                        if draft.destination.isDraft { Text("Anhänge").foregroundStyle(.secondaryText) }
                         else { Text("Fehlende Anhänge").foregroundStyle(.secondaryText) }
                     }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(destination.isDraft ? Text("Neue Notiz") : Text("Anhänge"))
+            .navigationTitle(draft.destination.isDraft ? Text("Neue Notiz") : Text("Anhänge"))
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if destination.isDraft { SheetToolbarButton(.cancel) { dismiss() } }
+                    if draft.destination.isDraft { SheetToolbarButton(.cancel) { requestExit(.cancel) } }
                     else { Button("Später") { dismiss() }.disabled(checkpointFailed || saveFailed) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if destination.isDraft {
-                        SheetToolbarButton(.save) { save() }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if draft.destination.isDraft {
+                        SheetToolbarButton(.save) { save() }
+                            .disabled(draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     } else {
                         Button("Erneut versuchen", systemImage: "arrow.clockwise") { save() }
                             .labelStyle(.iconOnly)
@@ -125,19 +127,16 @@ struct ShareNoteSheet: View {
                     }
                 }
                 ToolbarItem(placement: .bottomBar) {
-                    Button("Verwerfen", role: .destructive) {
-                        environment.shareInbox.discard(item.id, undo: environment.undo)
-                        dismiss()
-                    }
+                    Button("Verwerfen", role: .destructive) { requestExit(.discard) }
                 }
             }
-            .interactiveDismissDisabled(checkpointFailed || saveFailed)
         }
+        .interactiveDismissDisabled(draft.hasChanges || checkpointFailed || saveFailed)
         .sheet(isPresented: $pickingFolder) {
-            if case .draft(let folderID) = destination {
+            if case .draft(let folderID) = draft.destination {
                 NoteFolderPickerSheet(store: environment.notes, title: "Ordner wählen", currentFolderID: folderID,
                                       filterFolders: ShareNoteDestination.allowedFolders) { id in
-                    destination = .draft(folderID: id)
+                    draft.destination = .draft(folderID: id)
                 }
             }
         }
@@ -147,6 +146,38 @@ struct ShareNoteSheet: View {
         } message: {
             Text("Dein Entwurf bleibt erhalten. Wähle einen anderen Ordner.")
         }
+        .alert("Notizentwurf verwerfen?", isPresented: confirmingExit, presenting: pendingExit) { exit in
+            switch exit {
+            case .cancel:
+                Button("Änderungen verwerfen", role: .destructive) { performExit(exit) }
+            case .discard:
+                Button("Aus dem Eingang entfernen", role: .destructive) { performExit(exit) }
+            }
+            Button("Weiter bearbeiten", role: .cancel) {}
+        } message: { exit in
+            switch exit {
+            case .cancel:
+                Text("Deine Änderungen gehen verloren. Der geteilte Inhalt bleibt im Eingang.")
+            case .discard:
+                Text("Deine Änderungen gehen verloren. Der geteilte Inhalt wird mit allen Anhängen aus dem Eingang entfernt.")
+            }
+        }
+    }
+
+    private var confirmingExit: Binding<Bool> {
+        Binding(get: { pendingExit != nil }, set: { if !$0 { pendingExit = nil } })
+    }
+
+    private func requestExit(_ exit: Exit) {
+        if draft.hasChanges { pendingExit = exit }
+        else { performExit(exit) }
+    }
+
+    private func performExit(_ exit: Exit) {
+        if exit == .discard {
+            environment.shareInbox.discard(item.id, undo: environment.undo)
+        }
+        dismiss()
     }
 
     private func folderChoice(_ folderID: UUID?) -> some View {
@@ -175,8 +206,8 @@ struct ShareNoteSheet: View {
 
     private func save() {
         let store = environment.notes
-        guard let note = destination.prepareNote(text: text, in: store, lock: environment.noteLock) else {
-            if destination.isDraft { folderUnavailable = true }
+        guard let note = draft.destination.prepareNote(text: draft.text, in: store, lock: environment.noteLock) else {
+            if draft.destination.isDraft { folderUnavailable = true }
             else { unavailable = true }
             return
         }

@@ -5469,5 +5469,10 @@
   "Ein archiviertes Konto hat bereits diesen Namen. Du kannst trotzdem speichern.": "An archived account already has this name. You can still save.",
   "Aktive und archivierte Konten haben bereits diesen Namen. Du kannst trotzdem speichern.": "Both active and archived accounts already have this name. You can still save.",
   "Keine Kalorieneinträge in diesem Zeitraum.": "No calorie entries in this period.",
-  "Sichere den Posten und öffne ihn erneut, um die Kündigungsaufgabe anzulegen.": "Save and reopen this item to create the cancellation task."
+  "Sichere den Posten und öffne ihn erneut, um die Kündigungsaufgabe anzulegen.": "Save and reopen this item to create the cancellation task.",
+  "Notizentwurf verwerfen?": "Discard note draft?",
+  "Änderungen verwerfen": "Discard changes",
+  "Aus dem Eingang entfernen": "Remove from inbox",
+  "Deine Änderungen gehen verloren. Der geteilte Inhalt bleibt im Eingang.": "Your changes will be lost. The shared item will stay in your inbox.",
+  "Deine Änderungen gehen verloren. Der geteilte Inhalt wird mit allen Anhängen aus dem Eingang entfernt.": "Your changes will be lost. The shared item and all its attachments will be removed from your inbox."
 }
