@@ -191,8 +191,19 @@ final class NoteLockUITests: NoteLockUITestCase {
         tapButton("Alle löschen")
         let question = app.staticTexts["2 Notizen endgültig löschen?"].firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: Self.timeout))
-        tapButton("Abbrechen")
+        let delete = app.buttons["Endgültig löschen"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout))
+        // A toolbar popover uses the area outside its choices as the system cancel action.
+        let dismiss = app.otherElements["PopoverDismissRegion"].firstMatch
+        if dismiss.exists {
+            let outside = dismiss.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75))
+            XCTAssertFalse(delete.frame.contains(outside.screenPoint))
+            outside.tap()
+        } else {
+            tapButton("Abbrechen")
+        }
         XCTAssertTrue(question.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(delete.waitForNonExistence(timeout: Self.timeout))
         XCTAssertTrue(card(Self.giftPreview).waitForExistence(timeout: Self.timeout), "The protected note did not unlock")
         XCTAssertTrue(card("Alte Einkaufsidee").exists)
 
