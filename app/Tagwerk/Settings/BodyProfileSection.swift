@@ -55,6 +55,7 @@ struct BodyProfileSection: View {
                                                   set: { value in Task { await store.updateHeight(value) } }),
                           format: .number.grouping(.never))
                     .keyboardType(.numberPad)
+                    .keyboardDoneButton()
                     .multilineTextAlignment(.trailing)
                     .monospacedDigit()
                     .frame(maxWidth: 80)
@@ -72,6 +73,7 @@ struct BodyProfileSection: View {
             TextField("fehlt", value: Binding(get: { store.profile.birthYear.value }, set: { store.setTypedBirthYear($0) }),
                       format: .number.grouping(.never))
                 .keyboardType(.numberPad)
+                .keyboardDoneButton()
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
                 .frame(maxWidth: 100)
