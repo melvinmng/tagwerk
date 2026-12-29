@@ -74,7 +74,7 @@ struct DayView: View {
         .sheet(item: $blockFor) { task in
             if let plan = model.days.first {
                 BlockSheet(task: task, day: plan.day, hours: model.workHours(on: plan.day), now: model.now(),
-                           minutes: model.suggestedBlockMinutes(for: task), calendar: model.calendar) { start, minutes in
+                           minutes: model.suggestedBlockMinutes(for: task, using: .loaded), calendar: model.calendar) { start, minutes in
                     Task { await model.createBlock(for: task, start: start, minutes: minutes) }
                 }
             }

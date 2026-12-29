@@ -76,7 +76,10 @@ extension ProjectProgressSources {
                     let interval = DateInterval(start: start, end: now().addingTimeInterval(60))
                     let open = await reminderStore.openReminders(in: [reference.id])
                     let completed = await reminderStore.completedReminders(in: interval, listIDs: [reference.id])
-                    let facts = (open + completed).map { ProjectFactsMapping.fact($0, estimateMinutes: estimates.minutes(for: $0.id)) }
+                    guard reminderStore.accessState == .fullAccess else { throw ProjectLoadFailure.noAccess }
+                    let records = open + completed
+                    let durations = estimates.minutes(for: Set(records.map(\.id)))
+                    let facts = records.map { ProjectFactsMapping.fact($0, estimateMinutes: durations[$0.id]) }
                     return ProjectFactsLoad(facts: facts, fetchedAt: now(),
                                             layout: ProjectFactsMapping.completionLayout(for: .remindersList, canMove: true))
                 case .local:

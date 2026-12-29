@@ -9,6 +9,7 @@ final class JiraTaskProvider: TaskProvider {
     let source = TaskSource.jira
     let api: JiraAPI
     let cache: JiraCache
+    let inbox = JiraInbox()
     private(set) var account: JiraAccount
     private(set) var catalog: JiraCatalog
     private(set) var selection: Set<String>?
@@ -54,6 +55,7 @@ final class JiraTaskProvider: TaskProvider {
     func choose(_ ids: Set<String>?, persist: Bool = true) {
         if persist { persistSelection(ids) }
         guard selection != ids else { return }
+        inbox.reset()
         generation += 1
         selection = ids
         scopeWarning = nil
@@ -65,6 +67,7 @@ final class JiraTaskProvider: TaskProvider {
     }
 
     func clear() {
+        inbox.reset()
         api.session.invalidate()
         generation += 1
         cache.clear()
@@ -175,6 +178,7 @@ final class JiraTaskProvider: TaskProvider {
             for scope in catalog.scopes where !fresh.scopes.contains(where: { $0.id == scope.id }) {
                 cache.forgetBoard(scope.reference.key)
             }
+            if Set(catalog.scopes) != Set(fresh.scopes) { inbox.reset() }
             catalog = fresh
             scopeWarning = missing ? String(localized: "Ein Teil deiner Jira-Auswahl ist nicht mehr verfügbar. Prüfe die Quellen.") : nil
             remember(Array(merged.values))
@@ -190,6 +194,7 @@ final class JiraTaskProvider: TaskProvider {
         } catch {
             guard epoch == generation, api.session.active else { return cachedTasks }
             if error as? JiraFailure == .access {
+                inbox.reset()
                 cache.clear()
                 catalog = JiraCatalog()
                 offlineSince = nil
@@ -239,6 +244,7 @@ final class JiraTaskProvider: TaskProvider {
     }
 
     private func removeInaccessibleIssue(_ id: TaskID) {
+        inbox.reset()
         generation += 1
         accessRevision += 1
         revokedAt[id] = accessRevision
@@ -252,7 +258,7 @@ final class JiraTaskProvider: TaskProvider {
 
     /// All mutations obtain their own current copy. A cached task is never a substitute for this check.
     func fresh(_ id: TaskID, transitions: Bool = true, permissions: Bool = true,
-               resolvingBlockers: Bool = true) async throws -> JiraRecord {
+               resolvingBlockers: Bool = true, requireUnassigned: Bool = false) async throws -> JiraRecord {
         let number = try issueID(id)
         let revision = accessRevision
         var rights: Set<String>?
@@ -282,6 +288,7 @@ final class JiraTaskProvider: TaskProvider {
             removeInaccessibleIssue(id)
             throw failure
         }
+        if requireUnassigned, response["fields"].fields?["assignee"] != .null { throw JiraFailure.changed }
         // Keep pre-write version checks adjacent to the write. Resolve names only for displayed results.
         let details: [String: JiraJSON] = resolvingBlockers ? try await api.blockerDetails(for: [response]) : [:]
         guard canUse(id, since: revision) else { throw JiraFailure.missing }
@@ -362,6 +369,30 @@ final class JiraTaskProvider: TaskProvider {
             }
             guard matches else { throw JiraFailure.changed }
         }
+    }
+
+    func assignFromInbox(_ row: JiraRecord, to person: String) async throws {
+        try checkWritable()
+        guard !person.isEmpty, let scope = row.memberships.first, inbox.contains(row),
+              writes.insert(row.taskID.rawValue).inserted else { throw JiraFailure.changed }
+        defer { writes.remove(row.taskID.rawValue) }
+        let revision = inbox.revision
+        let page = try await api.search(scope: scope, condition: "id = \(row.id) AND \(JiraInbox.condition)",
+                                        limit: 1, expand: false)
+        guard page.issues.first?["id"].numericID == row.id, inbox.revision == revision,
+              inbox.contains(row), api.session.active else { throw JiraFailure.changed }
+        let before = try await fresh(row.taskID, transitions: false, resolvingBlockers: false, requireUnassigned: true)
+        try Task.checkCancellation()
+        try checkWritable()
+        guard inbox.revision == revision, inbox.contains(row), before.version == row.version,
+              before.assignee == nil, !before.done else { throw JiraFailure.changed }
+        var edit = TaskEdit()
+        edit.assignees = .set(AssigneeChange(add: [person]))
+        let plan = try JiraWrite.edit(edit, current: before, site: account.site, priorities: catalog.priorities)
+        // An interrupted write has an unknown outcome. Never offer the stale row for a second attempt.
+        defer { inbox.reset() }
+        let actual = try await perform(plan, on: before)
+        guard actual.assignees == [person] else { throw JiraFailure.unknownWrite }
     }
 
     func apply(_ edit: TaskEdit, to id: TaskID, expectedVersion: String?) async throws -> TaskItem {

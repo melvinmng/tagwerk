@@ -39,18 +39,75 @@ public struct MarkdownTable: Sendable, Equatable {
 
     // MARK: Finding
 
+    /// The toolbar only needs to know whether the current line belongs to a table.
+    /// A separator can follow the header or precede a body row (even a row without pipes).
+    /// Parse only the paragraph unless an earlier container can change its meaning.
+    /// The document-wide index and cell contents are resolved when the user taps.
+    public static func isTableLine(at cursor: String.Index, in text: String) -> Bool {
+        guard let context = tableContext(at: cursor, in: text) else { return false }
+        let document = Document(parsing: String(context.source), options: [.disableSmartOpts])
+        return document.children.contains { child in
+            guard let table = child as? Markdown.Table, let lines = tableLines(table) else { return false }
+            return lines.contains(context.line)
+        }
+    }
+
+    static func tableContext(at cursor: String.Index, in text: String) -> (source: Substring, line: Int)? {
+        func isBlank(_ line: Substring) -> Bool {
+            line.allSatisfy { $0 == " " || $0 == "\t" }
+        }
+        func possibleSeparator(_ line: Substring) -> Bool {
+            // A single aligned column can omit both outer pipes.
+            line.contains("-") && (line.contains("|") || line.contains(":")) && line.allSatisfy {
+                $0.isWhitespace || $0 == "|" || $0 == "-" || $0 == ":"
+            }
+        }
+        let current = NoteEditTarget.sourceLine(at: cursor, in: text)
+        guard !isBlank(current) else { return nil }
+        var end = current.endIndex
+        if end < text.endIndex {
+            let next = NoteEditTarget.sourceLine(at: text.index(after: end), in: text)
+            if possibleSeparator(next) { end = next.endIndex }
+        }
+        var hasSeparator = end != current.endIndex || possibleSeparator(current)
+        var start = current.startIndex
+        var line = 1
+        while start > text.startIndex {
+            let previous = NoteEditTarget.sourceLine(at: text.index(before: start), in: text)
+            if isBlank(previous) { break }
+            if !hasSeparator { hasSeparator = possibleSeparator(previous) }
+            line += 1
+            start = previous.startIndex
+        }
+        guard hasSeparator else { return nil }
+        // Lists, fenced code and HTML blocks (including comments) can span blank
+        // lines. Let the parser decide where they end using the original prefix.
+        // No lines after the cursor (apart from a possible separator) are needed.
+        let prefix = text[..<start]
+        if !prefix.isEmpty && (text[start].isWhitespace || prefix.contains("<")
+            || prefix.contains("```") || prefix.contains("~~~")) {
+            return (text[..<end], line + prefix.lazy.filter(NoteEditTarget.isLineBreak).count)
+        }
+        return (text[start..<end], line)
+    }
+
+    /// When a table interrupts a paragraph, the parser can include that paragraph in
+    /// its start position. Count back from the end by the body rows plus header and separator.
+    private static func tableLines(_ table: Markdown.Table) -> ClosedRange<Int>? {
+        guard let range = table.range else { return nil }
+        let last = range.upperBound.line
+        let first = max(range.lowerBound.line, last - table.body.childCount - 1)
+        return first...max(first, last)
+    }
+
     /// The table blocks of a text in order, each with the range of lines it covers (1-based, inclusive). Tables inside
     /// fenced code, quotes and lists are skipped. The count and order match what `NoteHTMLRenderer` numbers.
     public static func blocks(in text: String) -> [(table: MarkdownTable, lines: ClosedRange<Int>)] {
         let document = Document(parsing: text, options: [.disableSmartOpts])
         var found: [ClosedRange<Int>] = []
         for child in document.children {
-            guard let node = child as? Markdown.Table, let range = node.range else { continue }
-            // The parser starts the range of a table that interrupts a paragraph at the first line of that paragraph, but its
-            // end is right. The table is the header, the separator and one line per body row, counted back from the end.
-            let last = range.upperBound.line
-            let first = max(range.lowerBound.line, last - Array(node.body.rows).count - 1)
-            found.append(first...max(first, last))
+            guard let node = child as? Markdown.Table, let lines = tableLines(node) else { continue }
+            found.append(lines)
         }
         guard !found.isEmpty else { return [] }
         let spans = LineSpan.spans(of: text)
@@ -251,8 +308,7 @@ private struct LineSpan {
         var index = text.startIndex
         while index < text.endIndex {
             let next = text.index(after: index)
-            let character = text[index]
-            if character == "\n" || character == "\r" || character == "\r\n" {
+            if NoteEditTarget.isLineBreak(text[index]) {
                 result.append(LineSpan(content: start..<index, terminator: index..<next))
                 start = next
             }

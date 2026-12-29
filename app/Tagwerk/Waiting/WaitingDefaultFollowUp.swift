@@ -13,11 +13,11 @@ enum WaitingDefaultFollowUp {
         options.last { $0 <= stored } ?? 0
     }
 
-    /// The creation day anchors undated tasks and prevents a late reminder from moving forward on every reload.
+    /// Only undated tasks use the creation day. A deadline can put the follow-up before the mark was created.
     static func date(days: Int, due: DueDate?, since: PlanDay, calendar: Calendar) -> PlanDay? {
         guard days > 0 else { return nil }
         guard let due else { return since.adding(days: days, calendar: calendar) }
-        return max(since, PlanDay(due).adding(days: -days, calendar: calendar))
+        return PlanDay(due).adding(days: -days, calendar: calendar)
     }
 
     static func title(days: Int) -> String {

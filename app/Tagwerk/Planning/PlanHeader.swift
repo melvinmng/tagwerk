@@ -207,24 +207,45 @@ struct PlanControlRow: View {
     var body: some View {
         let current = PlanHeaderText.isCurrent(scope: model.scope, anchor: model.anchor, today: model.today, range: model.range)
         let isDay = model.scope == .day
-        // The extra 44-point control and gap must leave room for all three segment titles.
-        let narrow = width > 0 && width < (isDay ? 412 : 360)
-        let separate = !current && (typeSize.isAccessibilitySize || narrow)
-            || (isDay && width > 0 && width < 360)
-        let layout = separate ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+        // Keep the row height independent of the selected date. Four 44 pt actions
+        // leave 144 pt for three labelled choices at the smallest supported width.
+        let separate = typeSize.isAccessibilitySize || (width > 0 && width < 320)
+        let tight = isDay && !separate && width < 370
+        let spacing: CGFloat = tight ? 0 : 4
+        let iconOnly = !separate && (typeSize > .large || width < (isDay ? 390 : 346))
+        let layout = separate ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: spacing))
         layout {
-            AdaptiveSegments(title: "Ansicht", selection: $model.scope, options: PlanScope.allCases, pinned: true) {
+            AdaptiveSegments(title: "Ansicht", selection: $model.scope, options: PlanScope.allCases, pinned: true, compact: tight) {
                 Text($0.title)
             }
-            HStack(spacing: 8) {
-                if !current { PageTodayButton { model.showToday() }.fixedSize() }
+            HStack(spacing: spacing) {
+                if !current {
+                    if iconOnly {
+                        Button {
+                            withAnimation(.snappy) { model.showToday() }
+                        } label: {
+                            Image(systemName: "calendar.circle")
+                                .font(.title2)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Heute")
+                        .accessibilityShowsLargeContentViewer { Text("Heute") }
+                    } else {
+                        PageTodayButton { model.showToday() }
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .fixedSize()
+                            .frame(minWidth: 44)
+                    }
+                }
                 if separate { Spacer(minLength: 0) }
                 if isDay { timelineToggle }
                 PageArrowCapsule(backLabel: PlanHeaderText.stepLabel(scope: model.scope, direction: -1),
                                  forwardLabel: PlanHeaderText.stepLabel(scope: model.scope, direction: 1)) { model.step($0.step) }
             }
         }
-        .padding(.horizontal)
+        .padding(.horizontal, tight ? min(10, max(2, (width - 316) / 2)) : 12)
         .padding(.bottom, 6)
     }
 

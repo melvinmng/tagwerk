@@ -178,7 +178,7 @@ struct PlanView: View {
                 openedProbeScenario = true
                 probe = EventProbeScenario.launch(named: name, planning: model)
             }
-            .refreshable { await model.taskList.reload(); await model.reload() }
+            .refreshable { await model.taskList.reload(); await model.reload(remindersChanged: true) }
             .onChange(of: model.taskList.items) { _, _ in Task { await model.reload() } }
             // A new, changed or ended waiting mark changes what rests and what is due, without a change of the listed tasks.
             .onChange(of: model.taskList.waitingMarks) { _, _ in Task { await model.reload() } }

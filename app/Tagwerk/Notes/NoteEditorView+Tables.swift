@@ -3,18 +3,18 @@ import TagwerkCore
 
 /// The tables of the note editor: which table the cursor is in, opening the grid sheet and writing the table back.
 extension NoteEditorView {
-    /// The number of the table the cursor is in (among the tables of the note), `nil` outside tables. A text without a "|" has
-    /// no table, which spares the parse on most keystrokes.
-    var tableIndexAtCursor: Int? {
-        guard mode == .edit, text.contains("|"), case .selection(let range)? = selection?.indices else { return nil }
-        let offset = text.distance(from: text.startIndex, to: range.lowerBound)
-        return MarkdownTable.blockIndex(containingLine: NoteEditTarget.line(atOffset: offset, in: text), in: text)
+    var isInTableAtCursor: Bool {
+        guard mode == .edit, case .selection(let range)? = selection?.indices else { return false }
+        return MarkdownTable.isTableLine(at: range.lowerBound, in: text)
     }
 
     /// Opens the table with this number in the grid sheet. A table with more columns than the grid takes gets a hint and the
     /// way to the text instead.
     func openTable(at index: Int) {
-        let blocks = MarkdownTable.blocks(in: text)
+        openTable(at: index, in: MarkdownTable.blocks(in: text))
+    }
+
+    private func openTable(at index: Int, in blocks: [(table: MarkdownTable, lines: ClosedRange<Int>)]) {
         guard blocks.indices.contains(index) else { return }
         let block = blocks[index]
         if block.table.columnCount > MarkdownTable.maximumColumns {
@@ -25,7 +25,12 @@ extension NoteEditorView {
     }
 
     func openTableAtCursor() {
-        if let index = tableIndexAtCursor { openTable(at: index) }
+        guard mode == .edit, case .selection(let range)? = selection?.indices else { return }
+        let offset = text.distance(from: text.startIndex, to: range.lowerBound)
+        let line = NoteEditTarget.line(atOffset: offset, in: text)
+        let blocks = MarkdownTable.blocks(in: text)
+        guard let index = blocks.firstIndex(where: { $0.lines.contains(line) }) else { return }
+        openTable(at: index, in: blocks)
     }
 
     /// "Tabelle" of the insert menu: the grid sheet with a new table of three columns. It goes into the note with "Fertig";
@@ -49,7 +54,8 @@ extension NoteEditorView {
         }
         guard table != session.table else { return }
         let updated = MarkdownTable.replacing(blockAt: index, with: table, in: text)
-        let lastLine = MarkdownTable.blocks(in: updated).indices.contains(index) ? MarkdownTable.blocks(in: updated)[index].lines.upperBound : nil
+        let updatedBlocks = MarkdownTable.blocks(in: updated)
+        let lastLine = updatedBlocks.indices.contains(index) ? updatedBlocks[index].lines.upperBound : nil
         text = updated
         if mode == .edit, let lastLine {
             // The cursor of the old text means nothing in the new one: it goes to the end of the table.

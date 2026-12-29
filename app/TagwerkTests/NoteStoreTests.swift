@@ -599,6 +599,31 @@ struct NoteStoreTests {
         #expect(second.id != first.id && store.thoughtNotes().map(\.id) == [second.id])
     }
 
+    @Test func sortingExtractsTitlesOnlyOnceAndOnlyWhenNeeded() throws {
+        let b = try #require(store.create(text: "Banane"))
+        advance()
+        let a = try #require(store.create(text: "Apfel"))
+        advance()
+        let c = try #require(store.create(text: "Clementine"))
+        store.setPinned(c.id, true)
+        let notes = [a, b, c]
+        var titles: [String] = []
+        func sort(_ order: NoteSortOrder, reversed: Bool = false) -> [UUID] {
+            NoteStore.sorted(notes, by: order, ascending: reversed) { text in
+                titles.append(text)
+                return NoteText.title(text)
+            }.map(\.id)
+        }
+        #expect(sort(.created) == [c.id, a.id, b.id])
+        #expect(sort(.modified, reversed: true) == [c.id, b.id, a.id])
+        #expect(titles.isEmpty)
+        #expect(sort(.title) == [c.id, a.id, b.id])
+        #expect(titles == notes.map(\.text))
+        titles.removeAll()
+        #expect(sort(.title, reversed: true) == [c.id, b.id, a.id])
+        #expect(titles.count == notes.count)
+    }
+
     @Test func sorting_byCreatedAndTitle() throws {
         let b = try #require(store.create(text: "Banane")); advance()
         let a = try #require(store.create(text: "Apfel")); advance()

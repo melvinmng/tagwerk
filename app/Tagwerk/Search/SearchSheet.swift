@@ -71,7 +71,7 @@ struct SearchSheet: View {
         }
         .onAppear { fieldFocused = true }
         .onChange(of: phase) { _, phase in
-            if phase == .active { model.retryCalendarAccess() }
+            if phase == .active { model.refreshAccess() }
         }
         .sheet(item: $openTask, onDismiss: refreshAfterSheet) { task in
             AppTaskEditorSheet(item: task, containers: openContainers, allowsComments: true, respectsOffline: true,
@@ -131,7 +131,13 @@ struct SearchSheet: View {
                     Text("Gesperrte Notizen werden nur über den Titel gefunden.")
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }
-                if model.results.isEmpty, model.jiraTargets.isEmpty, model.jiraHits.isEmpty, model.eventState != .loading { noResults }
+                if model.isMatching {
+                    if model.eventState != .loading || model.filter == .tasks {
+                        ProgressView().accessibilityLabel(Text("Suchen"))
+                    }
+                } else if model.results.isEmpty, model.jiraTargets.isEmpty, model.jiraHits.isEmpty, model.eventState != .loading {
+                    noResults
+                }
                 if !model.jiraTargets.isEmpty {
                     JiraTargetResults(model: model, create: { newIssueFor = $0 })
                 }
@@ -192,7 +198,7 @@ struct SearchSheet: View {
 
     /// "Im Plan zeigen" for a planned task, otherwise "In Aufgaben zeigen".
     private func showTask(_ item: TaskItem) {
-        if let day = environment.planning.plannedInfo(for: item.id).day { onShowDay(day) } else { onShowTask(item.id) }
+        if let day = environment.planning.plannedDay(of: item.id) { onShowDay(day) } else { onShowTask(item.id) }
     }
 
     private func showInPlan(_ event: CalendarEvent) {
@@ -232,7 +238,7 @@ struct SearchSheet: View {
 
     private func announcePlanned(_ id: TaskID) {
         let planning = environment.planning
-        guard let day = planning.plannedInfo(for: id).day else { return }
+        guard let day = planning.plannedDay(of: id) else { return }
         AccessibilityNotification.Announcement(
             SearchTaskMenu.plannedAnnouncement(day: day, today: planning.today, calendar: calendar)).post()
     }
@@ -584,7 +590,7 @@ struct SearchSheet: View {
         case .event(let eventRow, let match):
             let event = eventRow.event
             SearchEventRow(row: eventRow, match: match, calendarName: model.calendarName(of: event),
-                           isDeadline: environment.planning.deadlineEventIDs(among: [event]).contains(event.id),
+                           isDeadline: model.deadlineEventIDs.contains(event.id),
                            isPast: EventSeriesGrouping.isPast(event, now: now, calendar: calendar),
                            now: now, calendar: calendar,
                            // A time block is recognised by its link in the URL: the search knows no plan of the day.
@@ -601,7 +607,7 @@ struct SearchSheet: View {
                           waiting: environment.taskList.waitingBadge(for: item), onOpen: { open(item) }) { complete(item) }
                 .contextMenu { taskMenu(item) }
                 .modifier(SearchTaskAccessibilityActions(entries: taskMenuEntries(item).filter { $0 != .complete },
-                                                         isPlanned: environment.planning.plannedInfo(for: item.id).day != nil,
+                                                         isPlanned: model.plannedTaskIDs.contains(item.id),
                                                          isFocusRunning: environment.focus.isRunning,
                                                          actions: taskMenuActions(item)))
         case .completed(let group, let match):
@@ -683,7 +689,7 @@ struct SearchSheet: View {
     }
 
     private func taskMenuEntries(_ item: TaskItem) -> [SearchTaskMenu.Entry] {
-        SearchTaskMenu.entries(for: item, isPlanned: environment.planning.plannedInfo(for: item.id).day != nil,
+        SearchTaskMenu.entries(for: item, isPlanned: model.plannedTaskIDs.contains(item.id),
                                isOffline: environment.taskList.sourceStates[item.id.source]?.isOffline == true,
                                waitingState: environment.taskList.waitingState(of: item),
                                isRecurring: environment.waiting.isRecurring(item))

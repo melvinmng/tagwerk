@@ -29,6 +29,24 @@ struct BlockPlannerTests {
         calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute))!
     }
 
+    @Test func reloadKeepsBothBlockHorizonsIncludingAnOngoingBlock() throws {
+        let blocks = planner()
+        let now = at(18, 12)
+        let start = now.addingTimeInterval(-60 * 86400)
+        for offset in [-30, 0, 90, 130] {
+            _ = try blocks.createBlock(for: issue, start: now.addingTimeInterval(Double(offset) * 86400 - 900), minutes: 45)
+        }
+        let history = blocks.blocksByTask(after: start)
+        let future = blocks.blocksByTask(after: now)
+        #expect(history[issue.id]?.count == 2)
+        #expect(future[issue.id]?.count == 2)
+        let reads = calendarStore.readCount
+        let combined = blocks.blocksForReload(since: start, now: now)
+        #expect(combined.sessions == history)
+        #expect(combined.future == future)
+        #expect(calendarStore.readCount == reads + 1)
+    }
+
     @Test func createBlock_setsDayAssignmentTitleAndLink() throws {
         var github = issue
         github.url = URL(string: "https://github.com/beispiel/app/issues/42")

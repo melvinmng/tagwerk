@@ -131,6 +131,10 @@ final class PlanningModel {
     private(set) var nowAlignmentToken = 0
     /// Bumped whenever the model finishes a reload or rejects a write, clearing pending grid commits.
     var pendingClearToken = 0
+    @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    @ObservationIgnored private var reloadPending = false
+    @ObservationIgnored private var remindersInvalidated = false
+    @ObservationIgnored var previewAccess: PageAccess?
     /// Bumped when a day is opened by a jump (date picker, month, "Zeigen"), never by paging.
     private(set) var dayOpeningToken = 0
     /// The day a jump opened, until its day view took it over to scroll to the first entry (`openingHandled()`).
@@ -204,6 +208,9 @@ final class PlanningModel {
     var toSchedule: [TaskItem] = []
     /// Minutes already in blocks per task (session window), for the AI's remaining effort.
     var blockedMinutesByTask: [TaskID: Int] = [:]
+    /// A different occurrence can have a different effort and session window on each page.
+    var recurringBlocks: [TaskID: [DateInterval]] = [:]
+    var loadedEfforts: RecurringEffortStore.Snapshot?
     /// Repetition rules of repeating tasks, for their session window.
     var recurrenceRules: [TaskID: RecurrenceRule] = [:]
     /// Full recurrences of open repeating tasks, to compare a changed rule with the current one.
@@ -375,11 +382,104 @@ final class PlanningModel {
     /// list is left out, because its entries are not tasks.
     func planningReminders() async -> [ReminderRecord] {
         guard reminderStore.accessState == .fullAccess else { return [] }
+        let records = await reminderStore.openReminders(in: nil)
+        guard reminderStore.accessState == .fullAccess else { return [] }
         let shoppingListID = settings.shoppingListID
-        return await reminderStore.openReminders(in: nil).filter { $0.listID != shoppingListID }
+        return records.filter { $0.listID != shoppingListID }
     }
 
-    func reload() async {
+    struct PageAccess: Equatable {
+        let calendars: Set<String>?
+        let deadlines: Set<String>
+        let shoppingList: String?
+        let calendarAccess: AccessState
+        let reminderAccess: AccessState
+        let timeZone: String
+    }
+
+    /// Valid only for one reload and its immediately following previews.
+    struct PageRead {
+        let anchor: PlanDay
+        let scope: PlanScope
+        let access: PageAccess
+        let events: CalendarEventWindow
+        let series: [RecurringSeries]
+    }
+
+    var pageAccess: PageAccess {
+        PageAccess(calendars: readableCalendarIDs(), deadlines: Set(settings.deadlineCalendarIDs ?? []),
+                   shoppingList: settings.shoppingListID, calendarAccess: calendarStore.calendarAccessState,
+                   reminderAccess: reminderStore.accessState, timeZone: calendar.timeZone.identifier)
+    }
+
+    private func pageRead(series: [RecurringSeries], includeNeighbours: Bool) -> PageRead {
+        let access = pageAccess
+        let shown = range
+        let neighbours = includeNeighbours
+            ? Self.neighbourRanges(scope: scope, anchor: anchor, weekStart: shown.lowerBound, calendar: calendar) : []
+        let first = neighbours.first?.lowerBound ?? shown.lowerBound
+        let last = neighbours.last?.upperBound ?? shown.upperBound
+        // The current deadline panel covers 14 local days. Only daily previews have a panel of their own.
+        let lastPanel = scope == .day ? last : anchor
+        let end = max(last.adding(days: 1, calendar: calendar), lastPanel.adding(days: 14, calendar: calendar))
+        let interval = DateInterval(start: first.startDate(in: calendar), end: end.startDate(in: calendar))
+        let ids = access.calendars.map {
+            $0.union(deadlineMarks.marks().map(\.calendarID)).union(deadlineMarks.allLinks().map(\.calendarID))
+        }
+        let events = access.calendarAccess == .fullAccess
+            ? calendarStore.eventWindow(in: interval, calendarIDs: ids)
+            : CalendarEventWindow(interval: interval, calendarIDs: ids, events: [])
+        return PageRead(anchor: anchor, scope: scope, access: access, events: events, series: series)
+    }
+
+    func neighbourRead() async -> PageRead {
+        let reminders = await planningReminders()
+        let series = recurringSeries(open: taskList.items.filter { !$0.isCompleted }, reminders: reminders)
+        return pageRead(series: series, includeNeighbours: true)
+    }
+
+    /// Each consumer keeps its own calendar selection and local date boundaries.
+    private func events(in interval: DateInterval, calendarIDs: Set<String>?, window: CalendarEventWindow?) -> [CalendarEvent] {
+        guard calendarStore.calendarAccessState == .fullAccess else { return [] }
+        return window?.events(in: interval, calendarIDs: calendarIDs)
+            ?? calendarStore.events(in: interval, calendarIDs: calendarIDs)
+    }
+
+    /// Share the asynchronous reminder read across callers. Page, tasks, waiting marks and
+    /// calendar events are sampled afterwards, so changes during that read are included.
+    func reload(remindersChanged: Bool = false) async {
+        neighbourLoad?.cancel()
+        if let previewAccess, previewAccess != pageAccess {
+            neighbourPlans = [:]
+            neighbourExtras = [:]
+        }
+        if let running = reloadTask {
+            reloadPending = true
+            if remindersChanged { remindersInvalidated = true }
+            await running.value
+            return
+        }
+        let task = Task { @MainActor in
+            defer { reloadTask = nil }
+            repeat {
+                remindersInvalidated = false
+                let before = taskList.items
+                let records = await planningReminders()
+                if remindersInvalidated { continue }
+                if reloadPending, before.filter({ $0.id.source == .reminders }) != taskList.items.filter({ $0.id.source == .reminders }) {
+                    continue
+                }
+                // Requests during the final evening calculation need one more pass.
+                reloadPending = false
+                let read = await applyReload(reminders: records)
+                if !reloadPending { scheduleBackgroundLoads(using: read) }
+            } while reloadPending
+        }
+        reloadTask = task
+        await task.value
+    }
+
+    private func applyReload(reminders: [ReminderRecord]) async -> PageRead {
         let range = self.range
         let open = taskList.items.filter { !$0.isCompleted }
         // The places of "today" read the active view: resting tasks (waiting marks) are left out there. Everything that must keep
@@ -389,10 +489,7 @@ final class PlanningModel {
         // The undo state of the day planner ends with its day. Housekeeping only; it plans nothing.
         appliedPlans.prune(before: today)
 
-        let series = await recurringSeries(open: open)
-        // A page change while the reminders were read: the reload of the new range shows the new page. Everything from
-        // here on writes the shown state without another suspension, so a stale run must not get this far.
-        guard self.range == range else { return }
+        let series = recurringSeries(open: open, reminders: reminders)
         let recurringIDs = Set(series.map(\.id))
         refreshEventReminderLists()
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
@@ -400,7 +497,13 @@ final class PlanningModel {
         // Marks first: follow moved events and report vanished ones before anything reads the marked IDs.
         deadlineMarks.prune(now: now())
         orphanedMarks = resolveDeadlineMarks()
-        let raw = calendarStore.events(in: interval, calendarIDs: readableCalendarIDs())
+        let read = pageRead(series: series, includeNeighbours: runsBackgroundLoads)
+        if previewAccess != read.access {
+            neighbourPlans = [:]
+            neighbourExtras = [:]
+            previewAccess = read.access
+        }
+        let raw = self.events(in: interval, calendarIDs: read.access.calendars, window: read.events)
         let marked = deadlineMarks.markedIDs(in: raw)
         let (events, suggestions) = markedEvents(raw, keeping: marked)
         mergeSuggestions = suggestions
@@ -413,7 +516,12 @@ final class PlanningModel {
         recurringTaskIDs = recurringIDs
         recurrenceRules = Dictionary(series.map { ($0.id, $0.recurrence.rule) }, uniquingKeysWith: { first, _ in first })
         recurrences = Dictionary(series.map { ($0.id, $0.recurrence) }, uniquingKeysWith: { first, _ in first })
-        updateSessions(open: open)
+        let effortSnapshot = efforts.snapshot()
+        loadedEfforts = effortSnapshot
+        let current = now()
+        let sessionStart = self.today.adding(days: -60, calendar: calendar).startDate(in: calendar)
+        let blockRead = blocks.blocksForReload(since: sessionStart, now: current)
+        updateSessions(open: open, all: blockRead.sessions, start: sessionStart)
         let links = resolvedLinks.mapValues(\.taskID)
         let deadlines = importantDeadlines(tasks: open, events: events,
                                            deadlineCalendarIDs: Set(settings.deadlineCalendarIDs ?? []),
@@ -425,7 +533,6 @@ final class PlanningModel {
         let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lunches = marks.lunches(in: range)
         let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
-        let effortSnapshot = efforts.snapshot()
         let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
                                            uniquingKeysWith: { first, _ in first })
 
@@ -452,7 +559,7 @@ final class PlanningModel {
 
         // Left over from a past day ("liegen geblieben") counts as unplanned again, also in week and month.
         unplanned = active.filter { task in UnplannedRule.isUnplanned(assignedDay: allAssignments[task.id], today: self.today) }
-        upcomingDeadlines = loadUpcomingDeadlines(open: open)
+        upcomingDeadlines = loadUpcomingDeadlines(open: open, window: read.events)
         let today = self.today
         // Overdue: due before today, or planned for an earlier day and not due today or later ("liegen geblieben").
         // Planned for today or later, or due today, is not overdue.
@@ -463,42 +570,45 @@ final class PlanningModel {
             if let due { return due < today }
             return allAssignments[task.id].map { $0 < today } ?? false
         }, calendar: calendar)
-        updateWaiting(recurringIDs: recurringIDs, allAssignments: allAssignments)
-        await updateEvening(open: active, allAssignments: allAssignments, recurringIDs: recurringIDs, series: series)
-        scheduleBackgroundLoads()
+        updateWaiting(recurringIDs: recurringIDs, allAssignments: allAssignments, window: read.events)
+        await updateEvening(open: active, allAssignments: allAssignments, recurringIDs: recurringIDs, series: series,
+                            window: read.events, current: current, futureBlocks: blockRead.future)
+        return read
     }
 
     /// Derives `followUps`, `dormantCount` and `nextFollowUpDay` from the waiting marks; the clock decides what is due.
-    private func updateWaiting(recurringIDs: Set<TaskID>, allAssignments: [TaskID: PlanDay]) {
+    private func updateWaiting(recurringIDs: Set<TaskID>, allAssignments: [TaskID: PlanDay], window: CalendarEventWindow) {
         let today = self.today
         let dormant = taskList.dormantItems.filter { !$0.isCompleted }
         dormantCount = dormant.count
         nextFollowUpDay = dormant.compactMap { taskList.waitingMarks[$0.id.key]?.followUp }.min()
         let inOverdue = Set(overdue.map(\.id))
-        let blockedToday = taskIDsWithBlocks(on: today)
-        let due = taskList.items.filter { task in
+        let candidates = taskList.items.filter { task in
             guard !task.isCompleted, !recurringIDs.contains(task.id), taskList.waitingState(of: task) == .followUpDue else { return false }
             // A due day up to today keeps the task in "Heute offen" or "Überfällig", where it carries the waiting badge.
             if let dueDate = task.due, PlanDay(dueDate) <= today { return false }
             if let planned = allAssignments[task.id], planned >= today { return false }
-            return !inOverdue.contains(task.id) && !blockedToday.contains(task.id)
+            return !inOverdue.contains(task.id)
         }
+        guard !candidates.isEmpty else { followUps = []; return }
+        let blockedToday = taskIDsWithBlocks(on: today, window: window)
+        let due = candidates.filter { !blockedToday.contains($0.id) }
         followUps = WaitingRule.followUpOrder(sortedTasks(due, calendar: calendar)) { taskList.waitingMarks[$0.id.key]?.followUp }
     }
 
     /// Open tasks with a time block (own or linked event) on `day`, read without changing what is shown.
-    func taskIDsWithBlocks(on day: PlanDay) -> Set<TaskID> {
+    func taskIDsWithBlocks(on day: PlanDay, window: CalendarEventWindow? = nil) -> Set<TaskID> {
         let open = taskList.items.filter { !$0.isCompleted }
         let interval = DateInterval(start: day.startDate(in: calendar),
                                     end: day.adding(days: 1, calendar: calendar).startDate(in: calendar))
-        let events = calendarStore.events(in: interval, calendarIDs: readableCalendarIDs())
+        let events = self.events(in: interval, calendarIDs: readableCalendarIDs(), window: window)
         return Set(resolveLinks(events: events, tasks: open, manual: blocks.links.manualLinks()).map(\.taskID))
     }
 
     /// The AI view of days outside the shown range (e.g. the next week as targets for moving tasks away
     /// from a full day). Computed like `reload()` without changing what is shown.
     func planInputs(in range: ClosedRange<PlanDay>, preloadedSeries: [RecurringSeries]? = nil,
-                    preloadedAssignments: [TaskID: PlanDay]? = nil) async -> [PlanInputDay] {
+                    preloadedAssignments: [TaskID: PlanDay]? = nil, window: CalendarEventWindow? = nil) async -> [PlanInputDay] {
         let open = taskList.items.filter { !$0.isCompleted }
         let active = taskList.activeItems.filter { !$0.isCompleted }
         let series: [RecurringSeries]
@@ -506,7 +616,7 @@ final class PlanningModel {
         let recurringIDs = Set(series.map(\.id))
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
                                     end: range.upperBound.adding(days: 1, calendar: calendar).startDate(in: calendar))
-        let raw = calendarStore.events(in: interval, calendarIDs: readableCalendarIDs())
+        let raw = self.events(in: interval, calendarIDs: readableCalendarIDs(), window: window)
         let marked = deadlineMarks.markedIDs(in: raw)
         let (events, _) = markedEvents(raw, keeping: marked)
         let deadlineIDs = deadlineIDs(in: events, marked: marked)
@@ -553,16 +663,17 @@ final class PlanningModel {
     /// event IDs and preparation targets. Changes nothing that is shown. `links` are the links of the events of the range
     /// as they were resolved, including those of deadline events (a plan lists only the blocks of its day).
     func dayPlansAndState(in range: ClosedRange<PlanDay>, withDeadlines: Bool = true, hypothetical: [CalendarEvent] = [],
-                          extraTravelOverrides: [TravelOverride] = []) async
+                          extraTravelOverrides: [TravelOverride] = [], pageRead: PageRead? = nil) async
         -> (plans: [DayPlan], mergeSuggestions: [MergeSuggestion], deadlineEventIDs: Set<String>,
             preparationTargets: [String: PreparationTarget], trimmedBlocks: [String: TrimmedBlock], links: [String: TaskID]) {
         let open = taskList.items.filter { !$0.isCompleted }
         let active = taskList.activeItems.filter { !$0.isCompleted }
-        let series = await recurringSeries(open: open)
+        let series: [RecurringSeries]
+        if let pageRead { series = pageRead.series } else { series = await recurringSeries(open: open) }
         let recurringIDs = Set(series.map(\.id))
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
                                     end: range.upperBound.adding(days: 1, calendar: calendar).startDate(in: calendar))
-        let raw = readEvents(in: interval, hypothetical: hypothetical)
+        let raw = readEvents(in: interval, hypothetical: hypothetical, window: pageRead?.events)
         let marked = deadlineMarks.markedIDs(in: raw)
         // Events that exist in memory only must not leave their ID in the state of the shown merges.
         let (events, merges) = markedEvents(raw, keeping: marked, recordsMerges: hypothetical.isEmpty)
@@ -600,9 +711,9 @@ final class PlanningModel {
 
     /// The events the plans are made of: the events of the read calendars in `interval` and, as if they were stored,
     /// `hypothetical` events that lie in `interval` and in a calendar that is read. Reads only.
-    func readEvents(in interval: DateInterval, hypothetical: [CalendarEvent]) -> [CalendarEvent] {
+    func readEvents(in interval: DateInterval, hypothetical: [CalendarEvent], window: CalendarEventWindow? = nil) -> [CalendarEvent] {
         let readable = readableCalendarIDs()
-        var raw = calendarStore.events(in: interval, calendarIDs: readable)
+        var raw = events(in: interval, calendarIDs: readable, window: window)
         raw += hypothetical.filter { event in
             event.end > interval.start && event.start < interval.end && (readable?.contains(event.calendarID) ?? true)
         }
@@ -642,8 +753,8 @@ final class PlanningModel {
     /// The plan of one day with everything its page shows, computed like `reload()` does for the shown day but
     /// without changing what is shown (neighbour pages, #134 follow-up). The open AI suggestions come from the
     /// local store; nothing is asked of the AI.
-    func dayPage(_ day: PlanDay) async -> (plan: DayPlan, extras: DayPageExtras)? {
-        let state = await dayPlansAndState(in: day...day)
+    func dayPage(_ day: PlanDay, using read: PageRead? = nil) async -> (plan: DayPlan, extras: DayPageExtras)? {
+        let state = await dayPlansAndState(in: day...day, pageRead: read)
         guard var plan = state.plans.first else { return nil }
         let batches = suggestionStore?.batches(in: day...day) ?? []
         // A move shows on the day the task leaves, where the user decides about it (as in `reload()`).
@@ -651,7 +762,7 @@ final class PlanningModel {
             (suggestion.kind == .move ? (suggestion.fromDay ?? suggestion.day) : suggestion.day) == day
         }
         let open = taskList.items.filter { !$0.isCompleted }
-        let upcoming = upcomingState(from: day, open: open, refreshesLinks: false)
+        let upcoming = upcomingState(from: day, open: open, refreshesLinks: false, window: read?.events)
         let extras = DayPageExtras(upcomingDeadlines: upcoming.deadlines, deadlineSuggestions: upcoming.suggestions,
                                    preparation: upcoming.preparation, mergeSuggestions: state.mergeSuggestions,
                                    deadlineEventIDs: state.deadlineEventIDs, preparationTargets: state.preparationTargets,
@@ -833,7 +944,8 @@ final class PlanningModel {
     /// The reload that follows computes the same values again.
     @discardableResult
     func adoptCachedPage() -> Bool {
-        guard scope == .day, let plan = neighbourPlans[anchor], let extras = neighbourExtras[anchor] else { return false }
+        guard scope == .day, previewAccess == pageAccess,
+              let plan = neighbourPlans[anchor], let extras = neighbourExtras[anchor] else { return false }
         days = [plan]
         upcomingDeadlines = extras.upcomingDeadlines
         deadlineSuggestions = extras.deadlineSuggestions
@@ -847,7 +959,16 @@ final class PlanningModel {
     }
 
     /// Plans `id` for `day` (Tagwerk only). Future time blocks require a decision first.
+    func canAssign(_ id: TaskID, to day: PlanDay) -> Bool {
+        if id.source == .github, let first = taskList.items.first(where: { $0.id == id })?.earliestStartDay, day < first {
+            lastError = String(localized: "Dieser Tag liegt vor dem persönlichen Startdatum.")
+            return false
+        }
+        return true
+    }
+
     func assign(_ id: TaskID, to day: PlanDay) async {
+        guard canAssign(id, to: day) else { return }
         if !blocks.futureBlocks(for: id, after: now()).isEmpty {
             pendingBlockDecision = PendingBlockDecision(taskID: id, day: day)
             return
@@ -861,6 +982,7 @@ final class PlanningModel {
         let current = now()
         var assignedAny = false
         for id in ids {
+            guard canAssign(id, to: day) else { continue }
             if !blocks.futureBlocks(for: id, after: current).isEmpty {
                 pendingBlockDecision = PendingBlockDecision(taskID: id, day: day)
                 continue
@@ -873,6 +995,7 @@ final class PlanningModel {
 
     /// Assigns with a decision made beforehand (editor switch "Zeitblöcke mitverschieben").
     func assign(_ id: TaskID, to day: PlanDay, moveBlocks: Bool) async {
+        guard canAssign(id, to: day) else { return }
         do {
             if moveBlocks {
                 try blocks.moveFutureBlocks(of: id, to: day, after: now())
@@ -897,6 +1020,13 @@ final class PlanningModel {
 
     /// Writes only what changed: changed blocks first (so moving the day sees their new times), then the day, then new blocks and effort.
     func applyPlanning(_ edit: PlannedEdit, for task: TaskItem) async {
+        if let day = edit.day, day != edit.originalDay, !canAssign(task.id, to: day) { return }
+        for block in edit.blocks where !block.isDeleted && block.start != block.event.start {
+            guard canAssign(task.id, to: PlanDay(date: block.start, calendar: calendar)) else { return }
+        }
+        for block in edit.newBlocks {
+            guard canAssign(task.id, to: PlanDay(date: block.start, calendar: calendar)) else { return }
+        }
         for block in edit.blocks {
             let original = Int(block.event.end.timeIntervalSince(block.event.start) / 60)
             do {
@@ -939,7 +1069,7 @@ final class PlanningModel {
 
     /// Plans a selection for `day`; future blocks move along without asking (one decision for many tasks).
     func plan(_ ids: [TaskID], to day: PlanDay) async {
-        for id in ids {
+        for id in ids where canAssign(id, to: day) {
             do {
                 try blocks.moveFutureBlocks(of: id, to: day, after: now())
             } catch {
@@ -1163,6 +1293,7 @@ final class PlanningModel {
 
     /// Writes a time block for `task` into the plan calendar (and plans the task for that day).
     func createBlock(for task: TaskItem, start: Date, minutes: Int) async {
+        guard canAssign(task.id, to: PlanDay(date: start, calendar: calendar)) else { return }
         do {
             try blocks.createBlock(for: task, start: start, minutes: minutes)
         } catch {
@@ -1312,7 +1443,10 @@ final class PlanningModel {
     /// tasks of other sources with a repetition (local tasks). A reminder counts once even when the task list
     /// carries its rule too.
     private func recurringSeries(open: [TaskItem]) async -> [RecurringSeries] {
-        let reminders = await planningReminders()
+        recurringSeries(open: open, reminders: await planningReminders())
+    }
+
+    private func recurringSeries(open: [TaskItem], reminders: [ReminderRecord]) -> [RecurringSeries] {
         let fromReminders = reminders.compactMap { record in
             record.recurrence.map { RecurringSeries(id: TaskID(source: .reminders, rawValue: record.id), title: record.title, recurrence: $0) }
         }
@@ -1436,8 +1570,8 @@ final class PlanningModel {
 
     /// Deadlines from the shown day over the next 14 days: deadline calendars, marked events (also from calendars that
     /// are not shown) and tasks. Also updates the preparation sums and the keyword suggestions (DL3) of that window.
-    func loadUpcomingDeadlines(open: [TaskItem]) -> [ImportantDeadline] {
-        let state = upcomingState(from: anchor, open: open, refreshesLinks: true)
+    func loadUpcomingDeadlines(open: [TaskItem], window: CalendarEventWindow) -> [ImportantDeadline] {
+        let state = upcomingState(from: anchor, open: open, refreshesLinks: true, window: window)
         deadlineSuggestions = state.suggestions
         preparation = state.preparation
         return state.deadlines
@@ -1446,7 +1580,7 @@ final class PlanningModel {
     /// The deadline card state of the page of `day`: deadlines over the next 14 days, keyword suggestions and
     /// preparation sums. Changes nothing in the model; `refreshesLinks` also keeps the titles and moments on the
     /// preparation links current (the shown page only).
-    func upcomingState(from day: PlanDay, open: [TaskItem], refreshesLinks: Bool)
+    func upcomingState(from day: PlanDay, open: [TaskItem], refreshesLinks: Bool, window: CalendarEventWindow?)
         -> (deadlines: [ImportantDeadline], suggestions: [CalendarEvent], preparation: [String: PreparationSummary]) {
         let range = day...day.adding(days: 13, calendar: calendar)
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
@@ -1454,7 +1588,8 @@ final class PlanningModel {
         let deadlineCalendars = Set(settings.deadlineCalendarIDs ?? [])
         let readable = readableCalendarIDs()
         let markCalendars = Set(deadlineMarks.marks().map(\.calendarID))
-        let events = calendarStore.events(in: interval, calendarIDs: readable.map { $0.union(deadlineCalendars).union(markCalendars) })
+        let ids = readable.map { $0.union(deadlineCalendars).union(markCalendars) }
+        let events = self.events(in: interval, calendarIDs: ids, window: window)
         let marked = deadlineMarks.markedIDs(in: events)
         let deadlines = importantDeadlines(tasks: open, events: events, deadlineCalendarIDs: deadlineCalendars,
                                            markedEventIDs: marked, in: range, calendar: calendar)
@@ -1468,11 +1603,12 @@ final class PlanningModel {
         let suggestions = TagwerkCore.deadlineSuggestions(
             events: suggestionCandidates, excludingEventIDs: marked.union(deadlineMarks.dismissedSuggestionIDs()),
             excludingCalendarIDs: deadlineCalendars.union(settings.planCalendarID.map { [$0] } ?? []))
-        return (deadlines, suggestions, preparationSummaries(for: deadlines, refreshesLinks: refreshesLinks))
+        return (deadlines, suggestions, preparationSummaries(for: deadlines, refreshesLinks: refreshesLinks, window: window))
     }
 
     /// Preparation sums of the deadlines that have linked events; keeps title and moment on their links current.
-    func preparationSummaries(for deadlines: [ImportantDeadline], refreshesLinks: Bool = true) -> [String: PreparationSummary] {
+    func preparationSummaries(for deadlines: [ImportantDeadline], refreshesLinks: Bool = true,
+                                      window: CalendarEventWindow? = nil) -> [String: PreparationSummary] {
         let links = deadlineMarks.allLinks()
         let keys = Set(links.map(\.deadlineKey))
         let linked = deadlines.filter { keys.contains($0.preparationKey) }
@@ -1485,7 +1621,7 @@ final class PlanningModel {
         let current = now()
         let end = linked.map(deadlineMoment).max() ?? current
         guard end > current else { return [:] }
-        let events = calendarStore.events(in: DateInterval(start: current, end: end), calendarIDs: preparationCalendarIDs())
+        let events = self.events(in: DateInterval(start: current, end: end), calendarIDs: preparationCalendarIDs(), window: window)
         var result: [String: PreparationSummary] = [:]
         for deadline in linked {
             let prepared = deadlineMarks.linkedEvents(forDeadline: deadline.preparationKey, among: events)
@@ -1508,6 +1644,7 @@ final class PlanningModel {
     /// Finds the marks of today and later again (±14 days around each), follows moved events and returns the marks that
     /// are gone. Only calendars EventKit lists take part: without calendar access every mark stays as it is.
     func resolveDeadlineMarks() -> [OrphanedMark] {
+        guard calendarStore.calendarAccessState == .fullAccess else { return [] }
         let marks = deadlineMarks.marks()
         guard !marks.isEmpty else { return [] }
         let listed = Set(calendarStore.eventCalendars().map(\.id))

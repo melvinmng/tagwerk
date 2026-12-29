@@ -22,11 +22,13 @@ enum RemoteContactLink: Codable, Equatable {
 extension AppSettings {
     var remoteContactLinks: [String: RemoteContactLink] {
         get {
-            guard let data = gitHubContactLinksData else { return [:] }
-            let decoder = JSONDecoder()
-            if let links = try? decoder.decode([String: RemoteContactLink].self, from: data) { return links }
-            let previous = try? decoder.decode([String: UUID].self, from: data)
-            return previous?.mapValues { .friend($0) } ?? [:]
+            decodedSettings.contacts.value(for: gitHubContactLinksData) { data in
+                guard let data else { return [:] }
+                let decoder = JSONDecoder()
+                if let links = try? decoder.decode([String: RemoteContactLink].self, from: data) { return links }
+                let previous = try? decoder.decode([String: UUID].self, from: data)
+                return previous?.mapValues { .friend($0) } ?? [:]
+            }
         }
         set {
             if let data = try? JSONEncoder().encode(newValue) { gitHubContactLinksData = data }

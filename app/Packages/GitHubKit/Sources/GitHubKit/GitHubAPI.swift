@@ -34,17 +34,33 @@ public struct GitHubAPI: Sendable {
     /// Discover projects from the viewer and their assigned issues. Search for
     /// unassigned work only on these boards or in an explicit project selection.
     public func openProjectIssues(selectedProjectIDs: Set<String>? = nil, knownProjectIDs: Set<String> = []) async throws
-        -> (login: String, projects: [ProjectInfo], issues: [GitHubIssueRecord]) {
+        -> (login: String, projects: [ProjectInfo], issues: [GitHubIssueRecord], viewerID: String?, unplaced: [GitHubIssueRecord]) {
         let (login, ownProjects) = try await viewerProjects()
         var projectsByID = Dictionary(ownProjects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var issues = [String: GitHubIssueRecord]()
+        var unplaced = [String: GitHubIssueRecord]()
+        var viewerID: String?
         var cursor: String?
         for _ in 0..<100 {
             let data: ProjectsQuery.SearchData = try await query(
                 ProjectsQuery.assignedIssues, variables: CursorVariables(cursor: cursor), allowPartial: true
             )
+            if let viewer = data.viewer {
+                guard viewer.login == login, !viewer.id.isEmpty, viewerID == nil || viewer.id == viewerID else {
+                    throw GitHubAPIError.decoding("Inconsistent GitHub account")
+                }
+                viewerID = viewer.id
+            }
             for case let node? in data.search.nodes {
-                guard let record = Self.record(node, projects: projectsByID) else { continue }
+                guard let record = Self.record(node, projects: projectsByID) else {
+                    // Report what the query can see. A hidden project is not proof that none exists.
+                    guard data.viewer != nil, node.content.assignees != nil,
+                          node.projectItems?.nodes.allSatisfy({ !$0.isArchived && $0.project == nil }) == true,
+                          let candidate = node.content.record(placements: []), candidate.isOpen,
+                          AssigneeRules.contains(candidate.assignees, login) else { continue }
+                    unplaced[candidate.issueID] = candidate
+                    continue
+                }
                 for placement in record.placements { projectsByID[placement.project.id] = placement.project }
                 issues[record.issueID] = record
             }
@@ -65,6 +81,7 @@ public struct GitHubAPI: Sendable {
                 // between the board read and this fresh, versioned issue read.
                 guard let id = node.content.id, batch.contains(id) else { continue }
                 issues[id] = nil
+                unplaced[id] = nil
                 guard let record = Self.record(node, projects: projectsByID), record.isOpen,
                       record.assignees.isEmpty || AssigneeRules.contains(record.assignees, login),
                       record.placements.contains(where: { scope.contains($0.project.id) }) else { continue }
@@ -75,7 +92,8 @@ public struct GitHubAPI: Sendable {
             }
         }
         let projects = projectsByID.values.sorted { ($0.number, $0.id) < ($1.number, $1.id) }
-        return (login, projects, issues.values.sorted { $0.issueID < $1.issueID })
+        return (login, projects, issues.values.sorted { $0.issueID < $1.issueID }, viewerID,
+                unplaced.values.filter { issues[$0.issueID] == nil }.sorted { $0.issueID < $1.issueID })
     }
 
     private static func record(_ node: ProjectsQuery.IssueData.IssueNode, projects: [String: ProjectInfo]) -> GitHubIssueRecord? {
@@ -121,8 +139,21 @@ public struct GitHubAPI: Sendable {
 
     /// Fresh state of one issue with its items in open projects, or `nil` if it is gone.
     public func issue(nodeID: String) async throws -> GitHubIssueRecord? {
-        let data: ProjectsQuery.IssueData = try await query(ProjectsQuery.issueNode, variables: ["id": nodeID])
+        try await issue(nodeID: nodeID, labelViewer: nil)
+    }
+
+    /// Check the viewer and label completeness in the same response as the issue.
+    func issue(nodeID: String, labelViewer: (id: String?, login: String)?) async throws -> GitHubIssueRecord? {
+        let document = labelViewer == nil ? ProjectsQuery.issueNode : ProjectsQuery.labelIssueNode
+        let data: ProjectsQuery.IssueData = try await query(document, variables: ["id": nodeID])
         guard let node = data.node else { return nil }
+        if let labelViewer {
+            guard let viewer = data.viewer, !viewer.id.isEmpty, viewer.login == labelViewer.login,
+                  labelViewer.id == nil || viewer.id == labelViewer.id else { throw TaskWriteError.accessDenied }
+            guard let labels = node.content.labels, labels.totalCount == labels.nodes.count else {
+                throw GitHubAPIError.decoding("Incomplete issue labels")
+            }
+        }
         let placements = (node.projectItems?.nodes ?? []).compactMap { item -> ProjectPlacement? in
             guard !item.isArchived, let project = item.project?.node, !project.closed else { return nil }
             return item.placement(in: project.info)
@@ -213,8 +244,12 @@ public struct GitHubAPI: Sendable {
     /// Sends a REST request with an optional JSON body and returns the response body.
     @discardableResult
     func rest(_ method: String, _ path: String, query: [URLQueryItem] = [],
-              body: (any Encodable & Sendable)? = nil) async throws -> Data {
+              body: (any Encodable & Sendable)? = nil, component: String? = nil) async throws -> Data {
         var url = Self.restBaseURL.appending(path: path)
+        if let component {
+            guard !component.isEmpty, component != ".", component != ".." else { throw GitHubAPIError.invalidRepository }
+            url.append(component: component)
+        }
         if !query.isEmpty { url.append(queryItems: query) }
         let data = try body.map { try JSONEncoder().encode($0) }
         return try await send(method: method, url: url, body: data)

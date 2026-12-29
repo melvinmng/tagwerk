@@ -35,9 +35,6 @@ struct GitHubSettingsSection: View {
                 .foregroundStyle(.secondaryText)
         }
         .task { if loginModel == nil { loginModel = environment.makeGitHubLoginModel() } }
-        .onChange(of: settings.selectedProjectIDs) { _, _ in
-            Task { await environment.taskList.reload() }
-        }
     }
 
     private var projectSummary: String {
@@ -51,6 +48,7 @@ struct GitHubSettingsSection: View {
 
 /// The page "Projekte" of the GitHub settings: which projects the task lists show.
 struct GitHubProjectsPage: View {
+    var preferredIDs: Set<String> = []
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
@@ -61,6 +59,9 @@ struct GitHubProjectsPage: View {
                                 selection: $settings.selectedProjectIDs, source: .projects,
                                 reloading: environment.taskList.loadingSources.contains(.github),
                                 onReload: { Task { await environment.taskList.reload(only: [.github]) } })
+                .onChange(of: settings.selectedProjectIDs) { _, _ in
+                    Task { await environment.taskList.reload(only: [.github]) }
+                }
         } else {
             Form { GitHubLoginView(model: environment.makeGitHubLoginModel()) }
                 .navigationTitle("Projekte")
@@ -68,6 +69,7 @@ struct GitHubProjectsPage: View {
     }
 
     private var projectItems: [ListInfo] {
-        environment.gitHub.projects.map { ListInfo(id: $0.id, title: $0.title, colorHex: nil, kind: .other) }
+        environment.gitHub.projects.sorted { preferredIDs.contains($0.id) && !preferredIDs.contains($1.id) }
+            .map { ListInfo(id: $0.id, title: $0.title, colorHex: nil, kind: .other) }
     }
 }

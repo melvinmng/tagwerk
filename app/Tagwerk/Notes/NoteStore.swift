@@ -115,11 +115,20 @@ final class NoteStore {
         if case .trash = filter {
             return matching.sorted { ($0.deletedAt ?? .distantPast) > ($1.deletedAt ?? .distantPast) }
         }
-        return matching.sorted { order.precedes(Self.sortKey($0), Self.sortKey($1), reversed: ascending) }
+        return Self.sorted(matching, by: order, ascending: ascending)
     }
 
-    static func sortKey(_ note: NoteRecord) -> NoteSortKey {
-        NoteSortKey(isPinned: note.isPinned, createdAt: note.createdAt, updatedAt: note.updatedAt, title: NoteText.title(note.text))
+    /// Extract titles once per note for title ordering. Date ordering and grouping never need the text.
+    static func sorted(_ notes: [NoteRecord], by order: NoteSortOrder, ascending: Bool,
+                       title: (String) -> String = { NoteText.title($0) }) -> [NoteRecord] {
+        let keyed = notes.map { note in
+            (note: note, key: sortKey(note, title: order == .title ? title(note.text) : ""))
+        }
+        return keyed.sorted { order.precedes($0.key, $1.key, reversed: ascending) }.map(\.note)
+    }
+
+    static func sortKey(_ note: NoteRecord, title: String = "") -> NoteSortKey {
+        NoteSortKey(isPinned: note.isPinned, createdAt: note.createdAt, updatedAt: note.updatedAt, title: title)
     }
 
     func note(id: UUID) -> NoteRecord? {

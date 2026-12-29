@@ -68,6 +68,21 @@ struct TaskLoadStoreTests {
         #expect(store.stored(for: a)?.source == .ai)
     }
 
+    @Test func requestedRatingsMatchIndividualReadsAndRespectManualPrecedence() {
+        store.setManual(.high, for: a, at: now)
+        store.setEstimate(.low, for: b, at: now)
+        store.setManual(.medium, for: c, at: now)
+        #expect(!store.setEstimate(.low, for: a, at: now))
+        #expect(store.stored(for: []).isEmpty)
+        #expect(store.stored(for: [a])[a] == store.stored(for: a))
+        let selected = store.stored(for: [a, b])
+        #expect(selected.count == 2)
+        #expect(selected[a] == store.stored(for: a))
+        #expect(selected[b] == store.stored(for: b))
+        store.setManual(nil, for: b)
+        #expect(store.stored(for: [a, b]) == store.stored(for: [a]))
+    }
+
     @Test func all_listsEveryRatingByTaskID() {
         store.setManual(.high, for: a, at: now)
         store.setEstimate(.low, for: b, at: now)

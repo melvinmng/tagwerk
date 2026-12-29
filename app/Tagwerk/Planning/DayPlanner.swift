@@ -221,10 +221,14 @@ final class DayPlanner {
         input.days[0] = planning.localPlanningInput(input.days[0])
         let rules = settings.dayPlannerRules
         let ratings = settings.dayPlannerSettings
+        let relevant = ids.union(plan.blocks.compactMap { plan.links[$0.id] })
+        let stored = planning.taskLoads.stored(for: relevant)
+        var levels: [TaskID: CognitiveLoad] = [:]
         var taskLoads: [String: CognitiveLoad] = [:]
-        for item in planning.taskList.items where ids.contains(item.id) {
-            if let rated = ratings.rating(inContainer: item.container.id, stored: planning.taskLoads.stored(for: item.id)) {
-                taskLoads[item.id.key] = rated.level
+        for item in planning.taskList.items where relevant.contains(item.id) {
+            if let rated = ratings.rating(inContainer: item.container.id, stored: stored[item.id]) {
+                levels[item.id] = rated.level
+                if ids.contains(item.id) { taskLoads[item.id.key] = rated.level }
             }
         }
         let dayStart = plan.day.startDate(in: planning.calendar)
@@ -235,11 +239,7 @@ final class DayPlanner {
             let from = max(0, Int(event.start.timeIntervalSince(dayStart) / 60))
             let to = min(dayLength, Int(event.end.timeIntervalSince(dayStart) / 60))
             guard from < to else { continue }
-            let load = plan.links[event.id].flatMap { id in
-                planning.taskList.items.first { $0.id == id }.flatMap { item in
-                    ratings.rating(inContainer: item.container.id, stored: planning.taskLoads.stored(for: item.id))?.level
-                }
-            }
+            let load = plan.links[event.id].flatMap { levels[$0] }
             fixed.append(FixedBlock(range: from..<to, load: load))
         }
         for suggestion in pinned {

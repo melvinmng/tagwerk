@@ -2,10 +2,12 @@ import XCTest
 
 /// Managing "Warte auf" marks beyond the list (#453): the task editor, the selection menu, the hint rows of vanished tasks and the
 /// search. The people in the demo data (`-TagwerkUITestWaiting`) are invented. The tests check identifiers and the beginning of
-/// texts, never a date. Every audit is one test with a fresh start and the fixed clock.
+/// texts. Date assertions and audits use a fixed clock.
 final class WaitingManageUITests: WaitingUITestCase {
     /// The hint row of a handed-over issue only shows while the in-memory GitHub source is registered.
     override var waitingArguments: [String] {
+        // The demo report is due two days before the simulated clock, on December 25.
+        if name.contains("OverdueOffsets") { return ["-TagwerkUITestNow", "2026-12-27T10:00"] }
         if name.contains("JiraDependency") { return ["-TagwerkUITestJiraTasks", "-TagwerkUITestJiraWaiting"] }
         if name.contains("JiraManual") { return ["-TagwerkUITestJiraTasks"] }
         if name.contains("GitHubContact") { return ["-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting"] }
@@ -104,6 +106,22 @@ final class WaitingManageUITests: WaitingUITestCase {
         openEditor(of: title)
         scrollTo(week)
         XCTAssertTrue(week.isSelected)
+    }
+
+    func testEditorOverdueOffsetsShowDistinctFollowUpDays() {
+        openTasks()
+        openEditor(of: "Bericht überarbeiten")
+        turnWaitingSwitchOn()
+        let preview = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "überfällig seit ")).firstMatch
+        for (lead, expected) in [(1, "24"), (3, "22")] {
+            let choice = app.buttons[AccessibilityID.Waiting.followUpChoice("before-\(lead)")].firstMatch
+            dragUntilClearOfBars(choice, towardsTopWhileAbsent: lead == 3, what: "The deadline offset")
+            choice.tap()
+            eventually("The offset should be selected") { choice.isSelected }
+            scrollTo(preview)
+            eventually("Expected the overdue follow-up on December \(expected)") { preview.label.contains(expected) }
+        }
+        tapButton("Abbrechen")
     }
 
     func testEditorSetsMarkOnlyOnSave() {

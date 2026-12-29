@@ -536,6 +536,50 @@ struct WaitingModelTests {
         #expect(caption == "Zurück im Ablauf")
     }
 
+    @Test func overdueLeadSurvivesSavingAndReopeningWithoutDuplicatingThePlannerRow() async throws {
+        local.tasks.append(makeTask("Review", source: .local, due: DueDate(year: 2026, month: 11, day: 15)))
+        let (waiting, planning) = await system()
+        let item = try task("Review")
+        let sheet = entry(for: item, waiting: waiting)
+        sheet.choice = .beforeDue(1)
+        #expect(store.mark(for: item.id) == nil)
+        await waiting.applyEditorResult(sheet, isOn: true, task: item, isListed: true)
+        #expect(store.mark(for: item.id)?.followUp == day(-4))
+        await taskList.reload()
+        await planning.reload()
+        let revision = store.revision
+        let reopened = entry(for: item, waiting: waiting)
+        #expect(reopened.choice == .beforeDue(1))
+        #expect(reopened.followUp == day(-4))
+        #expect(reopened.pickedDate == day(1))
+        #expect(taskList.followUpItems.map(\.id) == [item.id])
+        #expect(taskList.waitingBadge(for: item)?.text.hasPrefix("Nachfassen seit ") == true)
+        #expect(planning.overdue.filter { $0.id == item.id }.count == 1)
+        #expect(!planning.followUps.contains { $0.id == item.id })
+        await waiting.applyEditorResult(reopened, isOn: true, task: item, isListed: true)
+        #expect(store.revision == revision)
+        #expect(local.appliedEdits.isEmpty)
+    }
+
+    @Test func reloadCorrectsOnlyRelativeMarksAndKeepsRemoteOverrides() async throws {
+        github.tasks[0].blockerLogins = ["alex"]
+        github.tasks[0].due = DueDate(year: 2026, month: 11, day: 17)
+        let issue = github.tasks[0]
+        // A previously clamped relative mark still carries its original lead.
+        store.set(WaitingDraft(followUp: today, leadDays: 3), for: issue, isGitHubFollowUp: true)
+        let (waiting, _) = await system()
+        #expect(store.mark(for: issue.id)?.followUp == day(-4))
+        for override in [day(5), nil] {
+            await waiting.moveFollowUp(issue, to: override)
+            await taskList.reload()
+            let mark = try #require(store.mark(for: issue.id))
+            #expect(mark.leadDays == 0 && mark.followUp == override)
+            let reopened = entry(for: issue, waiting: waiting)
+            #expect(reopened.draft.followUp == override && reopened.draft.leadDays == nil)
+        }
+        #expect(github.appliedEdits.isEmpty && github.createdDrafts.isEmpty && github.deleted.isEmpty)
+    }
+
     @Test func editorDraft_unchanged_writesNothing() async throws {
         let (waiting, _) = await system()
         let item = try task("Fahrrad")
@@ -576,7 +620,7 @@ struct WaitingModelTests {
         let sheet = waiting.makeSheetModel(for: request)
         #expect(sheet.skippedText == "1 wiederkehrende Aufgabe wird übersprungen")
         await waiting.save(sheet.draft, for: sheet.tasks, deleteFutureBlocks: false)
-        #expect(store.mark(for: id("Abgabe"))?.followUp == today)
+        #expect(store.mark(for: id("Abgabe"))?.followUp == day(-2))
         #expect(store.mark(for: id("Fahrrad"))?.followUp == day(3))
         #expect(store.mark(for: id("Bericht")) == nil)
     }

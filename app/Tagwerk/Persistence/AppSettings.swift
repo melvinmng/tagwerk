@@ -2,10 +2,49 @@ import Foundation
 import SwiftData
 import TagwerkCore
 
+/// One entry per setting. The key is read from SwiftData on every access, including
+/// after a restore or a direct update that bypassed the computed property's setter.
+final class CachedSetting<Key: Equatable, Value> {
+    private var entry: (key: Key, value: Value)?
+
+    func value(for key: Key, decode: (Key) -> Value) -> Value {
+        if let entry, entry.key == key { return entry.value }
+        let value = decode(key)
+        entry = (key, value)
+        return value
+    }
+}
+
+extension CachedSetting where Key == Data?, Value: Decodable {
+    func decoded(_ data: Data?, default fallback: @autoclosure () -> Value) -> Value {
+        value(for: data) { bytes in
+            bytes.flatMap { try? JSONDecoder().decode(Value.self, from: $0) } ?? fallback()
+        }
+    }
+}
+
+struct DecodedSettings {
+    struct ReminderKey: Equatable {
+        let data: Data?
+        let leadTimeMinutes: Int
+    }
+
+    let reminders = CachedSetting<ReminderKey, ReminderDefaults>()
+    let schedule = CachedSetting<Data?, WeekSchedule>()
+    let dayPlanner = CachedSetting<Data?, DayPlannerSettings>()
+    let contacts = CachedSetting<Data?, [String: RemoteContactLink]>()
+    let languages = CachedSetting<Data?, [String: String]>()
+    let planningRules = CachedSetting<Data?, [String]>()
+    let bibleStudyTimes = CachedSetting<Data?, [BibleStudyReminderTime]>()
+    let jiraSelections = CachedSetting<Data?, [String: [String]]>()
+}
+
 /// User preferences, stored as a single SwiftData object.
 /// Schema rule: later attributes must be optional or have a default value.
 @Model
 final class AppSettings {
+    @Transient private(set) var decodedSettings = DecodedSettings()
+
     var workdayStartMinutes: Int = 540
     var workdayEndMinutes: Int = 1080
     var lunchStartMinutes: Int = 720
@@ -406,7 +445,7 @@ final class AppSettings {
 
     /// The reminder times of Bible Study; an unreadable or missing list is empty.
     var bibleStudyReminderTimes: [BibleStudyReminderTime] {
-        get { bibleStudyReminderTimesData.flatMap { try? JSONDecoder().decode([BibleStudyReminderTime].self, from: $0) } ?? [] }
+        get { decodedSettings.bibleStudyTimes.decoded(bibleStudyReminderTimesData, default: []) }
         set { bibleStudyReminderTimesData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
@@ -423,12 +462,12 @@ final class AppSettings {
     static let maximumPlanningRules = 5
 
     var aiPlanningRules: [String] {
-        get { aiPlanningRulesData.flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? [] }
+        get { decodedSettings.planningRules.decoded(aiPlanningRulesData, default: []) }
         set { aiPlanningRulesData = try? JSONEncoder().encode(Array(newValue.prefix(Self.maximumPlanningRules))) }
     }
 
     var weekSchedule: WeekSchedule {
-        get { weekScheduleData.flatMap { try? JSONDecoder().decode(WeekSchedule.self, from: $0) } ?? .standard }
+        get { decodedSettings.schedule.decoded(weekScheduleData, default: .standard) }
         set { weekScheduleData = try? JSONEncoder().encode(newValue) }
     }
 
@@ -517,7 +556,8 @@ extension AppSettings {
     /// The stored language settings as the rules read them.
     var contentLanguages: ContentLanguages {
         ContentLanguages(dictation: voiceRecognitionLanguage, answer: voiceAnswerLanguage, recipe: recipeLanguage,
-                         shopping: shoppingLanguage, places: ContentLanguages.decodePlaces(dictationPlaceLanguagesData))
+                         shopping: shoppingLanguage,
+                         places: decodedSettings.languages.value(for: dictationPlaceLanguagesData, decode: ContentLanguages.decodePlaces))
     }
 
     /// The dictation language at `place`: the language remembered there, else the dictation setting (shopping: its own language).
@@ -571,7 +611,10 @@ extension AppSettings {
     /// The reminders entries get without a list of their own; `leadTimeMinutes` stays in the schema as the source of the
     /// migrated defaults.
     var reminderDefaults: ReminderDefaults {
-        get { ReminderDefaults.decode(reminderDefaultsData, leadTimeMinutes: leadTimeMinutes) }
+        get {
+            let key = DecodedSettings.ReminderKey(data: reminderDefaultsData, leadTimeMinutes: leadTimeMinutes)
+            return decodedSettings.reminders.value(for: key) { ReminderDefaults.decode($0.data, leadTimeMinutes: $0.leadTimeMinutes) }
+        }
         set { reminderDefaultsData = newValue.encoded() }
     }
 

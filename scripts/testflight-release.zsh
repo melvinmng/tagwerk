@@ -9,7 +9,11 @@ mode=${1:---check}
 scripts=${0:A:h}
 [[ -z ${JIRA_CLIENT_SECRET:-} && -z ${JIRA_CLIENT_ID:-} ]] || fail "Jira OAuth credentials belong on the service, never in the release environment."
 source "$scripts/install-config.zsh"
-unset TAGWERK_WATCH
+unset TAGWERK_WATCH JIRA_OAUTH_ORIGIN
+# The device installer and the release job share a config file. Only an explicit
+# internal upload may supply its own service, independent of the device setting.
+if [[ $mode != --upload-jira-internal ]]; then unset JIRA_ORIGIN; fi
+BUILD_SETTINGS=("${(@)BUILD_SETTINGS:#JIRA_OAUTH_ORIGIN=*}" "JIRA_OAUTH_ORIGIN=${JIRA_ORIGIN:-}")
 [[ $TAGWERK_BUNDLE_ID == com.melvinmng.tagwerk && -n $GITHUB_CLIENT_ID ]] || fail "Check the release bundle ID and client ID."
 require_console() { can_update_provisioning || { print -u2 "Deferred until the console is unlocked."; exit 75; }; }
 [[ $mode == --dry-run ]] || require_console
@@ -29,8 +33,6 @@ if [[ $mode == --upload-jira-internal ]]; then
   [[ ${JIRA_TESTED_MAIN:-} == "$commit" ]] || fail "Check CI and pin the tested origin/main commit in JIRA_TESTED_MAIN."
   [[ -n ${JIRA_ORIGIN:-} ]] || fail "Set the public Jira HTTPS origin for this internal upload."
   internalOnly=true
-  # Apply the private deployment only to this archive. Never change the automatic distribution profile.
-  BUILD_SETTINGS=("${(@)BUILD_SETTINGS:#JIRA_OAUTH_ORIGIN=*}" "JIRA_OAUTH_ORIGIN=$JIRA_ORIGIN")
   check_jira() {
     env -i PATH="$PATH" JIRA_ORIGIN="$JIRA_ORIGIN" JIRA_ISSUE_ACCESS="${JIRA_ISSUE_ACCESS-read}" \
       JIRA_BOARD_ACCESS="${JIRA_BOARD_ACCESS-none}" node "$scripts/../services/jira-oauth/preflight.mjs" ||
@@ -135,9 +137,13 @@ if sys.argv[2] == "app":
     if container not in entitlements.get("com.apple.developer.icloud-container-identifiers", []):
         sys.exit("Missing signed iCloud container")
     with open(sys.argv[3], "rb") as info:
-        if plistlib.load(info).get("TagwerkCloudContainer") != container:
-            sys.exit("Incorrect runtime iCloud container")
-' "$TAGWERK_BUNDLE_ID" "$suffix" "$bundle/Info.plist" || fail "Invalid archive configuration: $bundle"
+        metadata = plistlib.load(info)
+    if metadata.get("TagwerkCloudContainer") != container:
+        sys.exit("Incorrect runtime iCloud container")
+    # A resumed archive can predate the current build settings.
+    if sys.argv[4] != "true" and metadata.get("JiraOAuthOrigin", "") != "":
+        sys.exit("Unexpected Jira origin in shared TestFlight archive")
+' "$TAGWERK_BUNDLE_ID" "$suffix" "$bundle/Info.plist" "$internalOnly" || fail "Invalid archive configuration: $bundle"
   fi
 done
 if [[ $internalOnly == true ]]; then

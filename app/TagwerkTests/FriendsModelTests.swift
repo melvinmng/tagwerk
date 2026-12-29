@@ -41,6 +41,57 @@ struct FriendsModelTests {
 
     // MARK: Sections and counts
 
+    @Test func overviewTracksMidnightEditsDeletionAndExternalReplacement() throws {
+        let friend = try add("Mira", metDaysAgo: 13)
+        let entry = try #require(model.sections.soon.first)
+        #expect(model.redCount == 0)
+        box.now = today.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        #expect(model.redCount == 1)
+        #expect(model.rowData(for: entry)?.level == .red)
+        #expect(store.rename(friend.id, givenName: "Ada", familyName: ""))
+        #expect(model.rowData(for: entry)?.firstName == "Ada")
+        #expect(model.entrySubtitle.contains("Ada"))
+        store.setPaused(friend.id, true)
+        #expect(model.redCount == 0)
+        #expect(model.rowData(for: entry)?.isPaused == true)
+        store.setPaused(friend.id, false)
+        #expect(model.redCount == 1)
+        // A direct save, as during a restore, precedes the store notification.
+        friend.givenName = "Mila"
+        try container.mainContext.save()
+        #expect(model.entrySubtitle.contains("Mila"))
+        store.noteExternalChange()
+        #expect(model.rowData(for: entry)?.firstName == "Mila")
+        store.deleteFriend(friend.id)
+        #expect(!model.hasFriends && model.rowData(for: entry) == nil)
+    }
+
+    @Test func derivedReadsReuseOnlyCleanMatchingRevisions() throws {
+        let friend = try add("Mira")
+        let cache = RevisionCache<Int, String>(context: container.mainContext)
+        var reads = 0
+        func read(cacheable: Bool = true) -> String {
+            cache.value(for: store.revision, cacheable: cacheable) {
+                reads += 1
+                return friend.givenName
+            }
+        }
+        #expect(read() == "Mira")
+        #expect(read() == "Mira")
+        #expect(reads == 1)
+        friend.givenName = "Ada"
+        #expect(read() == "Ada")
+        try container.mainContext.save()
+        #expect(read() == "Ada")
+        #expect(reads == 3)
+        store.noteExternalChange()
+        #expect(read() == "Ada")
+        #expect(reads == 4)
+        #expect(read(cacheable: false) == "Ada")
+        #expect(read() == "Ada")
+        #expect(reads == 6)
+    }
+
     @Test func redCount_countsEveryRedPerson_whileTheListShowsThree() throws {
         // Close circle: 14 days. All four are overdue.
         for (name, days) in [("Jonas", 21), ("David", 20), ("Ben", 19), ("Nina", 16)] { try add(name, metDaysAgo: days) }

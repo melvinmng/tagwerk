@@ -1,4 +1,5 @@
 import Foundation
+import GitHubKit
 import SQLite3
 import SwiftData
 import TagwerkCore
@@ -7,11 +8,12 @@ import Testing
 
 /// Unversioned legacy `3a02f96a` schema fixture: all 62 unchanged model types plus all 179 stored `AppSettings`
 /// properties verbatim from `3a02f96a` (without the 11 newly added fallback and module-selection columns).
-/// Note: After PR #521 merges into `main`, `PersonalIssuePlanRecord` and any #521 `AppSettings` fields
-/// must be mirrored into the pre-upgrade fixture as well.
+/// The following unversioned release adds personal plans, with no change to the persisted settings.
 private enum Legacy3a02f96aStore {
-    static var modelTypes: [any PersistentModel.Type] {
-        [AppSettings.self] + ModelContainerFactory.modelTypes.filter { $0 != Tagwerk.AppSettings.self }
+    static func modelTypes(includingPersonalPlans: Bool) -> [any PersistentModel.Type] {
+        [AppSettings.self] + ModelContainerFactory.modelTypes.filter {
+            $0 != Tagwerk.AppSettings.self && (includingPersonalPlans || $0 != PersonalIssuePlanRecord.self)
+        }
     }
 
     @Model
@@ -211,14 +213,24 @@ struct ModelStoreLocationTests {
     }
 
     @Test @MainActor func legacy3a02f96aFullSchemaStoreMigratesAndPreservesDataAndNoteProtection() throws {
+        try checkLegacyStore(includingPersonalPlans: false)
+    }
+
+    @Test @MainActor func unversionedStorePreservesPersonalPlansAndAccountIsolation() throws {
+        try checkLegacyStore(includingPersonalPlans: true)
+    }
+
+    @MainActor private func checkLegacyStore(includingPersonalPlans: Bool) throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let storeURL = directory.appendingPathComponent("legacy-3a02f96a.store")
+        let storeURL = directory.appendingPathComponent("legacy.store")
+        let plan = try #require(PersonalIssuePlan(start: PlanDay(year: 2027, month: 1, day: 2),
+                                                  due: PlanDay(year: 2027, month: 1, day: 4)))
 
-        // 1. Write a full 63-table, 179-column AppSettings unversioned SQLite store matching `3a02f96a` on disk.
+        // 1. Write the unversioned store with the original 179 settings fields.
         do {
-            let legacySchema = Schema(Legacy3a02f96aStore.modelTypes)
+            let legacySchema = Schema(Legacy3a02f96aStore.modelTypes(includingPersonalPlans: includingPersonalPlans))
             let legacyConfig = ModelConfiguration(schema: legacySchema, url: storeURL, cloudKitDatabase: .none)
             let legacyContainer = try ModelContainer(for: legacySchema, configurations: legacyConfig)
             let legacyContext = legacyContainer.mainContext
@@ -256,11 +268,15 @@ struct ModelStoreLocationTests {
             legacyContext.insert(HabitRecord(habit, createdAt: .now))
             legacyContext.insert(FinanceAccountRecord(name: "Giro", kind: .checking, createdAt: .now))
             try legacyContext.save()
+            if includingPersonalPlans {
+                try SwiftDataPersonalIssuePlans(container: legacyContainer).set(plan, viewerID: "viewer", issueID: "issue")
+            }
         }
 
-        // 2. Verify on raw SQLite that all 63 tables exist and none of the 11 new AppSettings columns exist yet.
+        // 2. Verify on raw SQLite that the expected tables exist and none of the 11 new AppSettings columns exist yet.
         let legacyTables = try Self.tableNames(in: storeURL)
-        #expect(legacyTables.count == 63)
+        #expect(legacyTables.count == (includingPersonalPlans ? 64 : 63))
+        #expect(legacyTables.contains("ZPERSONALISSUEPLANRECORD") == includingPersonalPlans)
         let legacyColumns = try Self.tableColumns(in: storeURL, table: "ZAPPSETTINGS")
         #expect(legacyColumns.count >= 179)
         let newColumns = [
@@ -276,6 +292,14 @@ struct ModelStoreLocationTests {
         // 3. Reopen the exact on-disk file with the current TagwerkSchemaV1 container (no reset, no recovery).
         let upgraded = try ModelContainerFactory.make(url: storeURL)
         let context = upgraded.mainContext
+        let plans = SwiftDataPersonalIssuePlans(container: upgraded)
+        #expect(try plans.plans(viewerID: "other").isEmpty)
+        let expected = includingPersonalPlans ? ["issue": plan] : [:]
+        #expect(try plans.plans(viewerID: "viewer") == expected)
+        if !includingPersonalPlans {
+            try plans.set(plan, viewerID: "viewer", issueID: "issue")
+            #expect(try plans.plans(viewerID: "viewer") == ["issue": plan])
+        }
 
         let tasks = try context.fetch(FetchDescriptor<LocalTask>())
         #expect(tasks.map(\.title) == ["Alt-Aufgabe 3a02f96a"])

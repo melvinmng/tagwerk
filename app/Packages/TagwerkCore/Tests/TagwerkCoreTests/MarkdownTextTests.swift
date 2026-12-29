@@ -208,6 +208,25 @@ struct MarkdownTextTests {
     1. [ ] Gebet notieren   
     """
 
+    @Test func toolbarUsesOnlyAnUnmarkedCheckboxOutsideCodeAtTheCursor() throws {
+        let text = "🧭\r\n- [ ] Erster → Task  \r\n~~~\r\n- [x] Code\r\n~~~\r\n2) [X] Äpfel 🍎  \r\n+ [ ] Letzter → Aufgabe\r\n"
+        let line = try #require(text.range(of: "Äpfel 🍎"))
+        #expect(MarkdownText.taskTitle(at: line.lowerBound, in: text) == "Äpfel 🍎")
+        #expect(MarkdownText.taskTitle(at: line.upperBound, in: text) == "Äpfel 🍎")
+        for word in ["🧭", "Erster", "Code", "Letzter"] {
+            let position = try #require(text.range(of: word)).lowerBound
+            #expect(MarkdownText.taskTitle(at: position, in: text) == nil)
+        }
+        #expect(MarkdownText.taskTitle(at: text.endIndex, in: text) == nil)
+        let details = try #require(MarkdownText.checkboxDetails(at: 1, in: text))
+        #expect(details.title == "Äpfel 🍎")
+        #expect(details.checked && !details.marked)
+        #expect(MarkdownText.checkboxDetails(at: 2, in: text)?.marked == true)
+        let pasted = "Notiz\u{2028}- [ ] Aufgabe"
+        #expect(MarkdownText.taskTitle(at: pasted.endIndex, in: pasted) == "Aufgabe")
+        #expect(MarkdownText.checkboxIndex(atLine: 2, in: pasted) == 0)
+    }
+
     @Test func checkboxTitle_stripsBoxAndMarker() {
         #expect(MarkdownText.checkboxTitle(at: 0, in: checklist) == "Römer 3 nochmal lesen")
         #expect(MarkdownText.checkboxTitle(at: 1, in: checklist) == "Mit Lea sprechen")

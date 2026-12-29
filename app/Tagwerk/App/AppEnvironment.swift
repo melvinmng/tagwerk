@@ -384,6 +384,7 @@ final class AppEnvironment {
             tokens: tokens,
             cache: cache,
             catalogStore: catalogStore,
+            personalStore: SwiftDataPersonalIssuePlans(container: context.container),
             selectedProjectIDs: { settings.selectedProjectIDs.map(Set.init) }
         )
         let ai = AIEnvironment.make(settings: settings)
@@ -738,6 +739,7 @@ final class AppEnvironment {
         WaitingWiring.connect(store: waitingStore, taskList: taskList, defaultDays: { [settings] in settings.waitingDefaultDays })
         taskList.onIssueAccessLost = { [weak self] id in
             if id.source == .jira { self?.assistant.tools.clearJiraResults() }
+            self?.activeSearch?.evaluate()
             projectProgress.removeInaccessibleIssue(id)
             self?.notifications.scheduleSoon()
         }
@@ -745,11 +747,13 @@ final class AppEnvironment {
         taskList.onSignedOut = { [weak self] source in
             if source == .jira {
                 self?.assistant.tools.clearJiraResults()
+                self?.activeSearch?.evaluate()
                 jira.disconnect(expired: true)
                 projectProgress.clearJira()
                 Task { await self?.notifications.removeNotifications(of: .jira) }
             }
             if source == .github {
+                self?.activeSearch?.gitHubSignedOut()
                 self?.gitHub.forgetAccount()
                 cache.clear()
                 catalogStore.clear()
@@ -813,7 +817,7 @@ final class AppEnvironment {
         // Closing the lock rebuilds the rows of an open search, so no passage of a hidden note stays in the model (NL4a).
         noteLock.onLock = { [weak self] in
             self?.notes.attachments?.cleanupExports()
-            self?.activeSearch?.evaluate()
+            self?.activeSearch?.protectionChanged()
         }
         // A locked note is open to the assistant while the lock session is open (NoteStore.lockHoldsBack). When the session ends,
         // the assistant's note session ends with it, so no text of an unlocked note stays in the chat.
@@ -834,7 +838,7 @@ final class AppEnvironment {
             return true
         }
         noteLock.attach(to: noteStore, endingNoteSessionOf: assistant)
-        noteStore.onLockMarksChanged = { [weak self] in self?.activeSearch?.evaluate() }
+        noteStore.onLockMarksChanged = { [weak self] in self?.activeSearch?.protectionChanged() }
     }
 
     /// The model of the sheet "Mail zu Aufgabe" for a shared item: the mail if the extension parsed one, else its text.
@@ -880,7 +884,7 @@ final class AppEnvironment {
             prepare: { [weak self] in
                 // Rejoin a weekly alarm after a skipped or changed day even if no tab was opened.
                 if !UITestMode.isActive { await WakeStore.shared.restoreSeries() }
-                return await self?.registerGitHubIfSignedIn() ?? false  // a registration loads all sources
+                return await self?.registerGitHubIfSignedIn(reloadOnlySource: false) ?? false
             },
             reload: { [weak self] in await self?.taskList.reload() },
             reschedule: { [weak self] in
@@ -895,28 +899,30 @@ final class AppEnvironment {
     /// Loads every source once, registering GitHub first when signed in; for work that runs without the app's first
     /// screen, like a Focus filter. Does not read the GitHub catalog.
     func loadTasksInBackground() async {
-        if await !registerGitHubIfSignedIn() { await taskList.reload() }
+        if await !registerGitHubIfSignedIn(reloadOnlySource: false) { await taskList.reload() }
     }
 
     /// Adds GitHub to the task list when credentials exist.
     func activateGitHubIfSignedIn() async {
         guard modules.isEnabled(.remote) else { return }
-        guard await registerGitHubIfSignedIn() else { return }
-        // Refresh repositories and project links at every start, so creating an issue needs no wait.
-        _ = await gitHub.catalog(maxAge: 0)
+        guard await registerGitHubIfSignedIn(reloadOnlySource: true) else { return }
+        // Warm the catalog for issue creation, reusing a recent load from the task source.
+        _ = await gitHub.catalog(maxAge: Self.catalogMaxAge)
     }
 
     /// Registers GitHub once, also when start, foreground and background refresh ask at the same time.
-    /// Returns `true` only to the caller whose registration loaded the sources.
-    private func registerGitHubIfSignedIn() async -> Bool {
+    /// The foreground has already loaded the other providers. A cold background launch still needs them.
+    /// Returns `true` only to the caller whose registration performed the requested load.
+    private func registerGitHubIfSignedIn(reloadOnlySource: Bool) async -> Bool {
+        guard modules.isEnabled(.remote) else { return false }
         if let running = gitHubRegistration {
             await running.value
             return false
         }
         guard taskList.provider(for: .github) == nil else { return false }
         let registration = Task { @MainActor [weak self] in
-            guard let self, await gitHubTokens.isSignedIn, taskList.provider(for: .github) == nil else { return }
-            await taskList.register(gitHub)
+            guard let self, await gitHubTokens.isSignedIn, modules.isEnabled(.remote), taskList.provider(for: .github) == nil else { return }
+            await taskList.register(gitHub, reloadOnlySource: reloadOnlySource)
         }
         gitHubRegistration = registration
         await registration.value
@@ -926,6 +932,7 @@ final class AppEnvironment {
 
     /// Removes GitHub from the task list after signing out and forgets cached issues.
     func deactivateGitHub() async {
+        activeSearch?.gitHubSignedOut()
         gitHub.forgetAccount()
         gitHubCache.clear()
         gitHubCatalogStore.clear()
@@ -1156,8 +1163,12 @@ final class AppEnvironment {
 
     /// After a restore replaced the data: everything that keeps a copy in memory reads again.
     func reloadAfterRestore() async {
+        // Invalidate derived data before any of the asynchronous reloads can yield to a view.
+        friendsStore.noteExternalChange()
+        financeStore.noteExternalChange()
         if jira.restoreSelection() { projectProgress.clearJira() }
         notes.save()
+        activeSearch?.protectionChanged()
         habits.refreshLocal()
         await taskList.reload()
         await planning.reload()
@@ -1166,8 +1177,6 @@ final class AppEnvironment {
         // The restore wrote routine days, the evening checklist, focus marks and reminder lists straight into the store.
         routineStore.noteExternalChange()
         reminderOverrides.noteExternalChange()
-        friendsStore.noteExternalChange()
-        financeStore.noteExternalChange()
         waitingStore.noteExternalChange()
         routines.refreshFocus()
         // Local notifications were planned from the replaced data.
@@ -1247,7 +1256,7 @@ final class AppEnvironment {
                 self?.isHandlingStoreChange = true
                 // EventKit changes concern Reminders only; GitHub and local tasks stay as they are.
                 await self?.taskList.reload(only: [.reminders])
-                await self?.planning.reload()
+                await self?.planning.reload(remindersChanged: true)
                 // The open search fetches its events again.
                 self?.activeSearch?.eventStoreChanged()
                 // The shopping list follows here, because the stream has room for one consumer only.

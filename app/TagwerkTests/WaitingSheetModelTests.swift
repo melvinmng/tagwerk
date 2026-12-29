@@ -49,10 +49,46 @@ struct WaitingSheetModelTests {
         model.updateEditorDue(task(due: 15).due)
         #expect(model.followUp == day(3))
         #expect(model.draft.leadDays == nil)
-        #expect(make([task(due: 2)]).followUp == today)
-        #expect(make([task(due: -1)]).followUp == today)
+        #expect(make([task(due: 2)]).followUp == day(-1))
+        #expect(make([task(due: -1)]).followUp == day(-4))
         #expect(make([task(due: 15)], defaultDays: 7).followUp == day(8))
         #expect(make([task(due: 15)], defaultDays: 0).followUp == nil)
+    }
+
+    @Test func deadlineOffsetsShowTheActualDayEvenBeforeTheMarkWasCreated() {
+        let now = PlanDay(year: 2026, month: 12, day: 28)
+        let item = makeTask("Review", source: .local, due: DueDate(year: 2026, month: 12, day: 25))
+        let model = WaitingSheetModel(tasks: [item], defaultDays: 3, today: now, calendar: calendar, locale: german)
+        for (lead, expectedDay) in [(1, 24), (3, 22), (7, 18)] {
+            model.choice = .beforeDue(lead)
+            let expected = PlanDay(year: 2026, month: 12, day: expectedDay)
+            #expect(model.draft.followUp == expected)
+            #expect(model.draft.leadDays == lead)
+            #expect(model.chosenDayText == "überfällig seit \(WaitingText.dayText(expected, calendar: calendar, locale: german))")
+            #expect(!model.rests(withDue: item.due))
+        }
+    }
+
+    @Test func unsavedDeadlineChangesOnlyAffectRelativeChoices() {
+        let model = make([task(due: 0)])
+        for lead in [1, 3, 7] {
+            model.choice = .beforeDue(lead)
+            for offset in [0, 1, lead, lead + 1] {
+                let due = task(due: offset).due
+                model.updateEditorDue(due)
+                #expect(model.followUp == day(offset - lead))
+                #expect(model.chosenDayText.hasPrefix("überfällig seit ") == (offset < lead))
+                #expect(model.rests(withDue: due) == (offset > lead))
+            }
+        }
+        model.choice = .date(day(5))
+        model.updateEditorDue(task(due: -1).due)
+        #expect(model.draft.followUp == day(5) && model.draft.leadDays == nil)
+        #expect(model.chosenDayText == WaitingText.dayText(day(5), calendar: calendar, locale: german))
+        model.choice = .none
+        model.updateEditorDue(task(due: 9).due)
+        #expect(model.draft.followUp == nil && model.draft.leadDays == nil)
+        #expect(model.chosenDayText.isEmpty)
     }
 
     @Test func existingMark_fillsTheFields() {

@@ -152,8 +152,7 @@ struct ProjectBoardTextsTests {
         let fact = ProjectItemFact(id: "a", title: "A", values: [ProjectCardValue(fieldID: "F_priority", content: .option(id: "P_2", name: "P2", color: .orange))],
                                    labels: ["ai", "widget"], milestone: "Beta")
         let result = fieldCard(fields, fact)
-        #expect(result == [ProjectBoardTexts.CardFieldText(text: "ai"), ProjectBoardTexts.CardFieldText(text: "widget"),
-                           ProjectBoardTexts.CardFieldText(text: "Priority: P2", color: .orange),
+        #expect(result == [ProjectBoardTexts.CardFieldText(text: "Priority: P2", color: .orange),
                            ProjectBoardTexts.CardFieldText(text: "Milestone: Beta")])
     }
 

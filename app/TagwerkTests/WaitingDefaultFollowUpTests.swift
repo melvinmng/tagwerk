@@ -22,6 +22,17 @@ struct WaitingDefaultFollowUpTests {
         #expect(WaitingDefaultFollowUp.options.dropFirst() == WaitingRule.quickFollowUpDays[...])
     }
 
+    @Test func offsetsCrossDaylightSavingChangesAsLocalCalendarDays() throws {
+        for (zone, month, day) in [("Europe/Berlin", 3, 30), ("Europe/Berlin", 10, 26),
+                                   ("America/New_York", 3, 9), ("America/New_York", 11, 2)] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: zone))
+            let due = DueDate(year: 2026, month: month, day: day, hour: 0, minute: 15)
+            let result = WaitingDefaultFollowUp.date(days: 1, due: due, since: PlanDay(due), calendar: calendar)
+            #expect(result == PlanDay(year: 2026, month: month, day: day - 1))
+        }
+    }
+
     @Test func defaultFollowUpPicker_writesSetting() throws {
         let settings = try makeSettings()
         #expect(settings.waitingDefaultChoice == 3)

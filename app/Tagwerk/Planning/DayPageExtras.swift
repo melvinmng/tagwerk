@@ -53,3 +53,26 @@ extension EnvironmentValues {
 final class ScrollOffsetBox {
     var y: CGFloat = 0
 }
+
+/// Keep live gesture coordinates separate from the layout values the resting grid observes.
+@MainActor @Observable
+final class DayGridGeometry {
+    @ObservationIgnored private(set) var extent = TaskGripDrag.EdgeScrollExtent()
+    private(set) var contentLimit = 0
+    private(set) var dropY: Int?
+    private(set) var canvasHeight: CGFloat = 0
+    /// Only drag previews and the gesture callbacks need the moving frame.
+    var canvasFrame: CGRect = .zero {
+        didSet {
+            if canvasHeight != canvasFrame.height { canvasHeight = canvasFrame.height }
+        }
+    }
+
+    func update(_ extent: TaskGripDrag.EdgeScrollExtent, aligningDrop: Bool) {
+        self.extent = extent
+        let limit = Int(extent.maxY.rounded())
+        if contentLimit != limit { contentLimit = limit }
+        let y = aligningDrop ? Int(extent.y.rounded()) : nil
+        if dropY != y { dropY = y }
+    }
+}

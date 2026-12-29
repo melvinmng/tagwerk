@@ -1,4 +1,5 @@
 import Foundation
+import GitHubKit
 import Observation
 import TagwerkCore
 import TagwerkTelemetry
@@ -783,9 +784,14 @@ final class TaskListModel {
             await settle(created, provider: provider, announce: true)
             // The source may drop people silently (GitHub: logins that cannot be assigned).
             let missing = Self.missingAssignees(requested: draft.assignees ?? [], on: created)
+            var warnings: [String] = []
             if !missing.isEmpty {
-                lastError = Self.unassignedMessage(number: created.issueNumber, created: true, missing: missing)
+                warnings.append(Self.unassignedMessage(number: created.issueNumber, created: true, missing: missing))
             }
+            if source == .github, !Set(draft.labels).isSubset(of: Set(created.labels ?? [])) {
+                warnings.append(String(localized: "Issue angelegt. GitHub hat nicht alle ausgewählten Labels bestätigt. Prüfe deine Rechte im Repository."))
+            }
+            if !warnings.isEmpty { lastError = warnings.joined(separator: " ") }
             return created
         } catch {
             onFailure?(error)
@@ -1030,6 +1036,19 @@ final class TaskListModel {
             return String(localized: "#\(number) angelegt, aber \(names) konnte nicht zugewiesen werden.")
         }
         return String(localized: "\(names) konnte nicht zugewiesen werden.")
+    }
+
+    func setPersonalPlan(_ plan: PersonalIssuePlan?, issue: GitHubInboxIssue, session: UUID) throws {
+        guard let source = provider(for: .github) as? GitHubTaskProvider, !loadingSources.contains(.github)
+        else { throw TaskWriteError.accessDenied }
+        let item = try source.setPersonalPlan(plan, issue: issue, session: session)
+        if let item {
+            replace(item)
+        } else {
+            items.removeAll { $0.id == issue.item.id }
+            refreshReminderMarks()
+            refreshWaitingMarks()
+        }
     }
 
     private func replace(_ item: TaskItem) {

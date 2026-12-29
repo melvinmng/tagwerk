@@ -75,7 +75,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var isDragging = false
     @State private var eventDrag: EventDayDrag?
     @State private var writingEvent = false
-    @State private var canvasFrame: CGRect = .zero
+    @State private var gridGeometry = DayGridGeometry()
     /// The task dragged from the panel. A gesture state: the system resets it when the drag ends or is cancelled (for
     /// example by a context menu or an interruption), so the scroll lock and the edge scrolling cannot get stuck (#304).
     @GestureState private var taskDrag: (task: TaskItem, location: CGPoint)?
@@ -118,8 +118,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     }
 
     @State private var scrollPosition = ScrollPosition()
-    /// Where the grid is and how far it can go, in the coordinates of `scrollTo(y:)` (the content offset starts below the top inset).
-    @State private var scrollExtent = TaskGripDrag.EdgeScrollExtent()
     /// The destination scrolls its own grid while the recognizer stays on the source day.
     private var edgeScroll: Int {
         if let taskDrag {
@@ -146,13 +144,17 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var dropPosition: (minute: Int, screenY: CGFloat)?
 
     private var canAlignGrid: Bool {
-        canvasFrame.height > 0 && visibleHeight > 0 && taskDrag == nil && !isDragging && eventDrag == nil && !writingEvent
+        gridGeometry.canvasHeight > 0 && visibleHeight > 0 && taskDrag == nil && !isDragging && eventDrag == nil && !writingEvent
     }
 
     /// Observe scroll corrections only for the current drop, never during the reader's own scrolling.
+    private var aligningDrop: Bool {
+        dropPosition != nil && openingDay == plan.day && !userScrolled
+    }
+
     private var dropScrollY: Int? {
-        guard dropPosition != nil, openingDay == plan.day, !userScrolled else { return nil }
-        return Int(scrollExtent.y.rounded())
+        guard aligningDrop else { return nil }
+        return gridGeometry.dropY ?? Int(gridGeometry.extent.y.rounded())
     }
 
     var body: some View {
@@ -188,7 +190,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                     .font(.subheadline)
                 }
                 canvas
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { canvasFrame = $0 }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { gridGeometry.canvasFrame = $0 }
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("gridContent")).minY } action: { canvasTopInContent = $0 }
             }
             .padding(.horizontal)
@@ -203,7 +205,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .onScrollGeometryChange(for: TaskGripDrag.EdgeScrollExtent.self) {
             TaskGripDrag.EdgeScrollExtent(contentOffsetY: $0.contentOffset.y, topInset: $0.contentInsets.top,
                                           contentHeight: $0.contentSize.height, containerHeight: $0.containerSize.height)
-        } action: { _, extent in scrollExtent = extent }
+        } action: { _, extent in gridGeometry.update(extent, aligningDrop: aligningDrop) }
         .onChange(of: previewOffset) { _, offset in
             if isPreview, let offset { scrollPosition.scrollTo(y: offset) }
         }
@@ -245,7 +247,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             scrollToNowOnOpening()
         }
         .task(id: OpenKey(day: plan.day, openingMinute: openingMinute, canvasTop: Int(canvasTopInContent.rounded()),
-                          contentLimit: Int(scrollExtent.maxY.rounded()), suggestions: suggestionFrames,
+                          contentLimit: gridGeometry.contentLimit, suggestions: suggestionFrames,
                           canAlign: canAlignGrid, dropScrollY: dropScrollY,
                           viewport: Int(visibleHeight.rounded()), viewportTop: Int(viewportScreenY.rounded()),
                           nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
@@ -256,7 +258,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             guard edgeScroll != 0 else { return }
             userScrolled = true
             // The position is tracked here instead of read back after every step: the scroll geometry follows a frame later.
-            var extent = scrollExtent
+            var extent = gridGeometry.extent
             let clock = ContinuousClock()
             var previous = clock.now.advanced(by: .milliseconds(-16))
             while !Task.isCancelled {
@@ -265,7 +267,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 previous = now
                 // Align the end of the last hour with the panel. The bottom content
                 // margin and extra space for late openings are not drag destinations.
-                extent.maxY = max(0, canvasTopInContent + canvasFrame.height - visibleHeight)
+                extent.maxY = max(0, canvasTopInContent + gridGeometry.canvasHeight - visibleHeight)
                 let step = TaskGripDrag.edgeScrollDistance(elapsed: Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
                 // Stop with midnight in reach below the weekday strip, before scrolling into the day summary.
                 let top = taskDrag == nil ? max(0, canvasTopInContent - HoldMoveState.dayStripHeight - TaskGripDrag.edgeMargin) : 0
@@ -372,7 +374,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         if let dropPosition {
             let top = canvasTopInContent + TimelineCanvas.y(dropPosition.minute, canvas.shownRange)
             if let offset = DayPanelLayout.dropOffset(contentY: top, screenY: dropPosition.screenY,
-                                                       viewportTop: viewportScreenY, currentOffset: scrollExtent.y) {
+                                                       viewportTop: viewportScreenY, currentOffset: gridGeometry.extent.y) {
                 scrollPosition.scrollTo(y: offset)
             }
             return true
@@ -410,7 +412,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         TimelineCanvas(model: model, plan: plan, entries: entries, selectingIDs: selection, taskPreview: taskPreview,
                        onTap: onOpenEntry, onToggleSelection: toggle, onCommit: commit, isDragging: $isDragging,
                        eventDrag: $eventDrag, clearToken: model.pendingClearToken + localClearToken, viewport: eventViewport,
-                       canvasFrame: $canvasFrame)
+                       gridGeometry: gridGeometry)
     }
 
     private func commit(_ change: CanvasCommit) {
@@ -605,7 +607,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @ViewBuilder
     private func panelDetails(_ planned: [TaskItem]) -> some View {
         let count = planned.count
-        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: panelPlan.day) }
+        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: panelPlan.day, using: .loaded) }
         if count > 0 {
             Text(minutes > 0 ? "\(count) · \(CapacityText.duration(minutes))" : "\(count)")
                 .font(.subheadline.monospacedDigit()).foregroundStyle(.secondaryText)
@@ -726,7 +728,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             parts.append(recurring.minutes > 0 ? String(localized: "↻ \(CapacityText.duration(recurring.minutes)) reserviert")
                          : String(localized: "Wiederkehrend"))
         } else {
-            parts.append(CapacityText.duration(model.suggestedBlockMinutes(for: task)))
+            parts.append(CapacityText.duration(model.suggestedBlockMinutes(for: task, using: .loaded)))
         }
         if let due = task.due {
             parts.append(String(localized: "fällig \(DueText.text(due, now: model.now(), calendar: model.calendar))"))
@@ -781,18 +783,18 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     /// Only the visible part of the grid above the panel accepts a drop; the panel's header cancels.
     private func isDropZone(_ point: CGPoint, dragging: Bool = true) -> Bool {
-        canvasFrame.contains(point) && scrollFrame.contains(point) && point.y < dropLimitY(dragging: dragging)
+        gridGeometry.canvasFrame.contains(point) && scrollFrame.contains(point) && point.y < dropLimitY(dragging: dragging)
     }
 
     private func canvasMinutes(atY y: CGFloat) -> Int {
-        TimelineCanvas.minutes(atY: y - canvasFrame.minY)
+        TimelineCanvas.minutes(atY: y - gridGeometry.canvasFrame.minY)
     }
 
     /// The dragged task as a to-scale block at the finger's time (only over the visible grid).
     private var taskPreview: (title: String, startMinutes: Int, minutes: Int)? {
         guard let taskDrag, isDropZone(taskDrag.location) else { return nil }
         let task = taskDrag.task
-        let minutes = model.suggestedBlockMinutes(for: task, on: plan.day)
+        let minutes = model.suggestedBlockMinutes(for: task, on: plan.day, using: .loaded)
         // Mockup ZV1: the preview names the time still open.
         let title = model.sessionProgress[task.id].map { String(localized: "\(task.title) · Rest \(CapacityText.duration($0.remaining))") } ?? task.title
         return (title, canvasMinutes(atY: taskDrag.location.y), minutes)

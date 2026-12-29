@@ -156,6 +156,19 @@ final class FinanceStore {
         balances(of: accountID).first
     }
 
+    /// Same ordering as balances(of:), with a single scan for the whole overview.
+    func latestBalances() -> [UUID: FinanceBalanceRecord] {
+        _ = revision
+        let records = (try? context.fetch(FetchDescriptor<FinanceBalanceRecord>())) ?? []
+        var result: [UUID: FinanceBalanceRecord] = [:]
+        for record in records {
+            if let previous = result[record.accountID],
+               (previous.dayKey, previous.createdAt) >= (record.dayKey, record.createdAt) { continue }
+            result[record.accountID] = record
+        }
+        return result
+    }
+
     /// Writes the balance of an account on a day; an existing balance of that day is replaced. `nil` when the account does not
     /// exist or the day lies after today. With a balance ID, only that existing record can be updated.
     @discardableResult
@@ -367,6 +380,12 @@ final class FinanceStore {
     }
 
     // MARK: Calculations
+
+    /// The overview needs the count without loading the saved calculator inputs.
+    var calculationCount: Int {
+        _ = revision
+        return (try? context.fetchCount(FetchDescriptor<FinanceCalculationRecord>())) ?? 0
+    }
 
     /// Newest first.
     func calculations() -> [FinanceCalculationRecord] {

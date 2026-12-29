@@ -13,6 +13,32 @@ struct TaskEditorModelTests {
         provider = FakeTaskProvider(source: .reminders, tasks: [item])
     }
 
+    @Test func confirmedChipsAdvanceOnlyTheLabelBaselineAndPreserveLocalEdits() {
+        var open = makeTask("Title", source: .github, version: "1")
+        open.labels = ["A"]
+        let model = TaskEditorModel(item: open, provider: FakeTaskProvider(source: .github, tasks: [open]))
+        model.draft.notes = "Pending"
+        var confirmed = open
+        confirmed.labels = ["B", "C"]
+        confirmed.version = "3"
+        model.updateIssueLabels(from: confirmed)
+        #expect(model.original.labels == ["B", "C"])
+        #expect(model.draft.labels == ["B", "C"])
+        #expect(model.draft.notes == "Pending")
+        #expect(model.original.version == "3")
+        #expect(model.conflict == nil)
+        #expect(TaskEdit.diff(from: model.original, to: model.draft).labels.isUnchanged)
+        confirmed.labels = []
+        confirmed.title = "Changed elsewhere"
+        confirmed.version = "4"
+        model.updateIssueLabels(from: confirmed)
+        #expect(model.draft.labels == [])
+        #expect(model.draft.notes == "Pending")
+        #expect(model.original.version == "3")
+        #expect(model.conflict == confirmed)
+        #expect(model.refreshed == confirmed)
+    }
+
     @Test func save_unchangedDraft_doesNotCallProvider() async {
         let model = TaskEditorModel(item: item, provider: provider)
         #expect(await model.save())

@@ -174,8 +174,29 @@ public enum MarkdownText {
     /// without the task marker; `nil` for a position that does not exist.
     public static func checkboxTitle(at index: Int, in markdown: String) -> String? {
         guard let line = checkboxLine(at: index, in: markdown) else { return nil }
-        let withoutBox = line.text.replacingOccurrences(of: #"^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+"#, with: "", options: .regularExpression)
+        return checkboxTitle(in: line.text)
+    }
+
+    private static func checkboxTitle(in line: String) -> String {
+        let withoutBox = line.replacingOccurrences(of: #"^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+"#, with: "", options: .regularExpression)
         return withoutTaskMarker(withoutBox).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The toolbar needs only the current line. Resolve its document-wide checkbox number on tap.
+    public static func taskTitle(at cursor: String.Index, in markdown: String) -> String? {
+        let source = NoteEditTarget.sourceLine(at: cursor, in: markdown, whereSeparator: \.isNewline)
+        let line = String(source)
+        guard matches(checkbox, line), !hasTaskMarker(line), !insideFence(markdown[..<source.startIndex]) else { return nil }
+        let title = checkboxTitle(in: line)
+        return title.isEmpty ? nil : title
+    }
+
+    /// All properties the rendered page's checkbox menu needs from one lookup.
+    public static func checkboxDetails(at index: Int, in markdown: String) -> (title: String, marked: Bool, checked: Bool)? {
+        guard let line = checkboxLine(at: index, in: markdown)?.text,
+              let match = checkbox.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+              let mark = Range(match.range(at: 1), in: line) else { return nil }
+        return (checkboxTitle(in: line), hasTaskMarker(line), line[mark] != " ")
     }
 
     /// Appends the task marker to the checkbox line at `index`. A line that already has it, and a position that does not exist,
@@ -195,10 +216,7 @@ public enum MarkdownText {
 
     /// Whether the checkbox at `index` is ticked; `nil` for a position that does not exist.
     public static func isCheckboxChecked(at index: Int, in markdown: String) -> Bool? {
-        guard let line = checkboxLine(at: index, in: markdown),
-              let match = checkbox.firstMatch(in: line.text, range: NSRange(line.text.startIndex..., in: line.text)),
-              let markRange = Range(match.range(at: 1), in: line.text) else { return nil }
-        return line.text[markRange] != " "
+        checkboxDetails(at: index, in: markdown)?.checked
     }
 
     /// The position among all checkboxes of the checkbox on the 1-based source `line`; `nil` when that line is no checkbox.
@@ -299,6 +317,15 @@ public enum MarkdownText {
     ]
 
     // MARK: Helpers
+
+    private static func insideFence(_ prefix: Substring) -> Bool {
+        guard prefix.contains("```") || prefix.contains("~~~") else { return false }
+        var fenced = false
+        for line in prefix.split(whereSeparator: \.isNewline) where isFence(String(line)) {
+            fenced.toggle()
+        }
+        return fenced
+    }
 
     private static func isFence(_ line: String) -> Bool {
         let trimmed = line.trimmingCharacters(in: .whitespaces)

@@ -50,10 +50,10 @@ final class FriendsStore {
     }
 
     /// People and entries as the rules of the lamp read them. Entries with an unreadable day or kind are left out.
-    func lampInputs(rhythm: FriendRhythm) -> [FriendLampInput] {
+    func lampInputs(rhythm: FriendRhythm, people: [FriendRecord]? = nil) -> [FriendLampInput] {
         _ = revision
         let allContacts = Dictionary(grouping: (try? context.fetch(FetchDescriptor<FriendContactRecord>())) ?? [], by: \.friendID)
-        return friends().map { friend in
+        return (people ?? friends()).map { friend in
             let contacts = (allContacts[friend.id] ?? []).compactMap { record -> FriendContact? in
                 Self.lampContact(record)
             }

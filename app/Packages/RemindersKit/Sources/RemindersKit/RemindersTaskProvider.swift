@@ -5,7 +5,16 @@ import TagwerkCore
 @MainActor
 public protocol EstimateStore: AnyObject {
     func minutes(for reminderID: String) -> Int?
+    func minutes(for reminderIDs: Set<String>) -> [String: Int]
     func setMinutes(_ minutes: Int?, for reminderID: String)
+}
+
+public extension EstimateStore {
+    func minutes(for reminderIDs: Set<String>) -> [String: Int] {
+        var result: [String: Int] = [:]
+        for id in reminderIDs { result[id] = minutes(for: id) }
+        return result
+    }
 }
 
 /// Task source for Apple Reminders with a version check before every write.
@@ -38,12 +47,14 @@ public final class RemindersTaskProvider: TaskProvider {
     public func openTasks() async throws -> [TaskItem] {
         try requireAccess()
         let lists = listsByID()
-        let listIDs = ShoppingListFilter.taskListIDs(selected: selectedListIDs(), all: store.lists().map(\.id),
+        let listIDs = ShoppingListFilter.taskListIDs(selected: selectedListIDs(), all: Array(lists.keys),
                                                      shopping: excludedListID())
         let reminders = await store.openReminders(in: listIDs)
+        try requireAccess()
         // Alarms were written for a due date; one that moved outside Tagwerk takes them along.
         alarmReconciler?.reconcile(loaded: reminders)
-        return reminders.map { map($0, lists: lists) }
+        let durations = estimates?.minutes(for: Set(reminders.map(\.id)))
+        return reminders.map { map($0, lists: lists, durations: durations) }
     }
 
     /// Reminders completed within `interval` in the lists that feed tasks (without the shopping list),
@@ -51,11 +62,14 @@ public final class RemindersTaskProvider: TaskProvider {
     public func completedTasks(in interval: DateInterval) async -> [CompletedTask] {
         guard store.accessState == .fullAccess else { return [] }
         let lists = listsByID()
-        let all = store.lists().map(\.id)
+        let all = Array(lists.keys)
         let listIDs = ShoppingListFilter.taskListIDs(selected: selectedListIDs(), all: all, shopping: excludedListID())
             ?? Set(all)
-        return await store.completedReminders(in: interval, listIDs: listIDs).map { record in
-            CompletedTask(item: map(record, lists: lists), completedAt: record.completedAt)
+        let records = await store.completedReminders(in: interval, listIDs: listIDs)
+        guard store.accessState == .fullAccess else { return [] }
+        let durations = estimates?.minutes(for: Set(records.map(\.id)))
+        return records.map { record in
+            CompletedTask(item: map(record, lists: lists, durations: durations), completedAt: record.completedAt)
         }
     }
 
@@ -147,11 +161,15 @@ public final class RemindersTaskProvider: TaskProvider {
         Dictionary(store.lists().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    private func map(_ record: ReminderRecord, lists: [String: ListInfo]) -> TaskItem {
+    private func map(_ record: ReminderRecord, lists: [String: ListInfo], durations: [String: Int]? = nil) -> TaskItem {
         let list = lists[record.listID] ?? ListInfo(id: record.listID, title: String(localized: "Erinnerungen", bundle: .module), colorHex: nil, kind: .other)
         var item = ReminderMapping.taskItem(record, list: list)
         if let estimates {
-            item.estimateMinutes = estimates.minutes(for: record.id)
+            if let durations {
+                item.estimateMinutes = durations[record.id]
+            } else {
+                item.estimateMinutes = estimates.minutes(for: record.id)
+            }
             item.editableFields.insert(.estimate)
         }
         return item

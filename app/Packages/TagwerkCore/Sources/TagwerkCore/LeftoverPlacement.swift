@@ -10,7 +10,10 @@ public enum LeftoverPlacement {
         public var due: PlanDay?
         public var priority: Priority?
 
-        public init(taskKey: String, minutes: Int, due: PlanDay?, priority: Priority?) {
+        public var earliestStartDay: PlanDay?
+
+        public init(taskKey: String, minutes: Int, due: PlanDay?, priority: Priority?, earliestStartDay: PlanDay? = nil) {
+            self.earliestStartDay = earliestStartDay
             self.taskKey = taskKey
             self.minutes = minutes
             self.due = due
@@ -58,6 +61,7 @@ public enum LeftoverPlacement {
         for task in ordered {
             func slot(in index: Int) -> Range<Int>? {
                 let day = sortedDays[index]
+                if let first = task.earliestStartDay, day.day < first { return nil }
                 // Elapsed minutes, like the blocks and events of the day and `nowMinutes`.
                 guard let hours = day.elapsedHours, hours.minutes > 0 else { return nil }
                 let from = day.day == today ? nowMinutes : nil

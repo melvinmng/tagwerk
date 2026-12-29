@@ -7,11 +7,13 @@ struct AdaptiveSegments<Option: Hashable>: View {
     @Binding var selection: Option
     let options: [Option]
     var pinned = false
+    /// Use the labelled buttons even at standard sizes when the native picker would truncate.
+    var compact = false
     let label: (Option) -> Text
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        if typeSize.isAccessibilitySize {
+        if typeSize.isAccessibilitySize || compact {
             let layout = pinned ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(ActionGridLayout(gap: 6))
             layout {
                 ForEach(options, id: \.self) { option in
@@ -30,17 +32,18 @@ struct AdaptiveSegments<Option: Hashable>: View {
 
     private func choice(_ option: Option) -> some View {
         let selected = option == selection
+        let maximumSize: DynamicTypeSize = pinned ? .xxxLarge : .accessibility5
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return Button {
             if !selected { selection = option }
         } label: {
             label(option)
-                .font(.subheadline.weight(selected ? .bold : .medium))
+                .font((compact ? Font.footnote : .subheadline).weight(selected ? .bold : .medium))
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.center)
                 .lineLimit(pinned ? 1 : nil)
                 .minimumScaleFactor(pinned ? 0.75 : 1)
-                .dynamicTypeSize(...(pinned ? DynamicTypeSize.xxxLarge : .accessibility5))
+                .dynamicTypeSize(...(compact ? DynamicTypeSize.large : maximumSize))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, pinned ? 2 : 8)
                 .padding(.vertical, 5)

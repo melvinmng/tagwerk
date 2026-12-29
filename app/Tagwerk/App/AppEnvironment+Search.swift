@@ -27,10 +27,13 @@ extension AppEnvironment {
     /// The friends of the app search: the name and the name of the circle, in alphabetical order. Only the search sheet reads them;
     /// the assistant builds its own sources (`AppTools+Search`) and gets no friends.
     static func searchFriendsSource(store: FriendsStore) -> @MainActor () -> [FriendSearchItem] {
-        {
-            store.friends()
-                .sorted { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
-                .map { FriendSearchItem(id: $0.id, name: $0.displayName, detail: FriendText.circleName($0.circle)) }
+        let cache = RevisionCache<Int, [FriendSearchItem]>(context: store.context)
+        return {
+            cache.value(for: store.revision) {
+                store.friends()
+                    .sorted { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
+                    .map { FriendSearchItem(id: $0.id, name: $0.displayName, detail: FriendText.circleName($0.circle)) }
+            }
         }
     }
 
@@ -156,8 +159,12 @@ extension AppEnvironment {
                                           settings: AppSettings) -> @MainActor (DateInterval) async -> [CalendarEvent]? {
         { interval in
             guard store.calendarAccessState == .fullAccess else { return nil }
-            let raw = await searcher.events(in: interval, calendarIDs: planning.readableCalendarIDs())
-            return SearchEvents.prepare(raw, planCalendarID: settings.planCalendarID, merge: settings.mergeDuplicateEvents)
+            let selected = planning.readableCalendarIDs()
+            let raw = await searcher.events(in: interval, calendarIDs: selected)
+            guard store.calendarAccessState == .fullAccess else { return nil }
+            let current = planning.readableCalendarIDs()
+            let visible = current == selected ? raw : raw.filter { current?.contains($0.calendarID) ?? true }
+            return SearchEvents.prepare(visible, planCalendarID: settings.planCalendarID, merge: settings.mergeDuplicateEvents)
         }
     }
 
@@ -214,32 +221,43 @@ extension AppEnvironment {
         var cachedNoteKey: NoteSearchCacheKey?
         var cachedNoteItems: [NoteSearchItem] = []
         let modules = self.modules!
+        let friends = friendsStore
+        let friendItems = Self.searchFriendsSource(store: friends)
+        let noteKey: @MainActor () -> NoteSearchCacheKey = {
+            let protection = noteLock.protection
+            let notesOn = modules.isEnabled(.notes)
+            let journalOn = modules.isEnabled(.journal)
+            let bibleOn = modules.isEnabled(.bibleStudy)
+            let shoppingOn = modules.isEnabled(.shopping)
+            return NoteSearchCacheKey(
+                notesRevision: notes.revision,
+                attachmentsRevision: notes.attachments?.revision ?? 0,
+                routinesRevision: routines.revision,
+                isUnlocked: noteLock.isUnlocked,
+                isEnabled: protection.isEnabled,
+                locksPrivateFolders: protection.locksPrivateFolders,
+                canAuthenticate: protection.canAuthenticate,
+                calendarID: planning.calendar.identifier,
+                timeZoneID: planning.calendar.timeZone.identifier,
+                notesModule: notesOn,
+                journalModule: journalOn,
+                bibleStudyModule: bibleOn,
+                shoppingModule: shoppingOn
+            )
+        }
         var sources = SearchSources(
-            openTasks: { sortedTasks(taskList.items, calendar: planning.calendar) },
+            openTasks: { taskList.items },
             events: Self.searchEventSource(searcher: searcher, store: reminderStore, planning: planning, settings: settings),
             calendarNames: Self.searchCalendarNames(planning: planning),
             completedTasks: Self.searchCompletedSource(reminders: reminders, taskList: taskList),
+            deadlineEventIDs: { planning.deadlineEventIDs(among: $0) },
+            plannedTaskIDs: { planning.planStore.assignedTaskIDs() },
             notes: {
-                let protection = noteLock.protection
-                let notesOn = modules.isEnabled(.notes)
-                let journalOn = modules.isEnabled(.journal)
-                let bibleOn = modules.isEnabled(.bibleStudy)
-                let shoppingOn = modules.isEnabled(.shopping)
-                let key = NoteSearchCacheKey(
-                    notesRevision: notes.revision,
-                    attachmentsRevision: notes.attachments?.revision ?? 0,
-                    routinesRevision: routines.revision,
-                    isUnlocked: noteLock.isUnlocked,
-                    isEnabled: protection.isEnabled,
-                    locksPrivateFolders: protection.locksPrivateFolders,
-                    canAuthenticate: protection.canAuthenticate,
-                    calendarID: planning.calendar.identifier,
-                    timeZoneID: planning.calendar.timeZone.identifier,
-                    notesModule: notesOn,
-                    journalModule: journalOn,
-                    bibleStudyModule: bibleOn,
-                    shoppingModule: shoppingOn
-                )
+                let key = noteKey()
+                let notesOn = key.notesModule
+                let journalOn = key.journalModule
+                let bibleOn = key.bibleStudyModule
+                let shoppingOn = key.shoppingModule
                 if let cachedNoteKey, cachedNoteKey == key {
                     return cachedNoteItems
                 }
@@ -271,11 +289,35 @@ extension AppEnvironment {
                 return items
             },
             shopping: { modules.isEnabled(.shopping) ? Self.searchShoppingSource(shopping: shopping)() : [] },
-            friends: { [friendsStore = self.friendsStore] in modules.isEnabled(.friends) ? Self.searchFriendsSource(store: friendsStore)() : [] },
+            friends: { modules.isEnabled(.friends) ? friendItems() : [] },
             settings: { SettingsSearchIndex.searchItems(for: $0) },
             githubTargets: githubTargets,
             jira: { [weak taskList] in taskList?.provider(for: .jira) as? JiraTaskProvider },
             searchOnline: searchOnline)
+        sources.forgetNotes = {
+            cachedNoteKey = nil
+            cachedNoteItems = []
+        }
+        sources.calendarAccess = { reminderStore.calendarAccessState == .fullAccess }
+        sources.remindersAccess = { reminderStore.accessState == .fullAccess }
+        sources.selectedCalendars = { planning.readableCalendarIDs() }
+        sources.snapshotValidator = {
+            let key = noteKey()
+            let items = taskList.items
+            let friendRevision = friends.revision
+            let friendsEnabled = modules.isEnabled(.friends)
+            let shoppingState = shopping.state
+            let shoppingItems = shopping.openItems
+            let calendarAccess = reminderStore.calendarAccessState
+            let reminderAccess = reminderStore.accessState
+            let calendars = planning.readableCalendarIDs()
+            return {
+                noteKey() == key && modules.isEnabled(.friends) == friendsEnabled && items == taskList.items && friends.revision == friendRevision
+                    && shopping.state == shoppingState && shopping.openItems == shoppingItems
+                    && reminderStore.calendarAccessState == calendarAccess && reminderStore.accessState == reminderAccess
+                    && planning.readableCalendarIDs() == calendars
+            }
+        }
         if settings.shoppingListID != nil {
             // A failed write leaves the item on the list; the model reads the rows again either way.
             sources.checkOffShopping = { id in try? await shopping.checkOff(id: id) }

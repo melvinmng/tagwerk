@@ -71,6 +71,7 @@ struct NewTaskSheet: View {
     @State private var catalog: GitHubCatalog?
     @State private var editingAssignment = false
     @State private var repository: String?
+    @State private var selectedLabels: [String] = []
     @State private var projectIDs: Set<String> = []
     @State private var projectsEdited = false
     /// The repository that came with the project: the projects were filled in with it, so its change must not preselect them again.
@@ -263,6 +264,7 @@ struct NewTaskSheet: View {
                     }
                     .task(id: repository) { await loadAssignees() }
                     .onChange(of: repository) { _, repo in
+                        selectedLabels = []
                         if let skipped = skipPreselectFor {
                             skipPreselectFor = nil
                             if repo == skipped { return }
@@ -274,6 +276,18 @@ struct NewTaskSheet: View {
                     }
                 }
 
+                if target == .github, let gitHub, let repository, !editingAssignment {
+                    Section {
+                        GitHubLabelPicker(source: gitHub, repository: repository, selection: selectedLabels,
+                                          creating: true, readOnly: false, toggle: { label, selected, session in
+                            guard session == gitHub.account, self.repository == repository else { throw CancellationError() }
+                            selectedLabels.removeAll { $0 == label.name }
+                            if selected { selectedLabels.append(label.name) }
+                        }, deleted: { _ in })
+                        .id(repository)
+                        .onChange(of: gitHub.account) { _, _ in selectedLabels = [] }
+                    }
+                }
                 if target == .jira, let jira {
                     JiraCreationFields(source: jira, destination: destination, form: jiraForm)
                     if let meta = jiraForm.fields,
@@ -428,6 +442,7 @@ struct NewTaskSheet: View {
             assignees: target == .github ? AssigneeSelection.draftAssignees(selected: selectedAssignees, chosen: assigneesChosen) : nil,
             startStatus: target == .github && !projectIDs.isEmpty ? startStatus : nil
         )
+        if target == .github { draft.labels = selectedLabels }
         if target == .jira { jiraForm.configure(&draft) }
         let destination = target
         let attempt = fromTaskList ? AppTelemetry.client.begin() : nil
