@@ -120,8 +120,11 @@ final class BlockPlanner {
     /// Moves every future block of the task to `day`, keeping time of day and duration.
     func moveFutureBlocks(of taskID: TaskID, to day: PlanDay, after date: Date) throws {
         for block in futureBlocks(for: taskID, after: date) {
+            // Keep the exact instant if the block already falls in a repeated hour on the target day.
+            guard PlanDay(date: block.start, calendar: calendar) != day else { continue }
             let time = calendar.dateComponents([.hour, .minute], from: block.start)
-            let start = calendar.date(byAdding: time, to: day.startDate(in: calendar)) ?? block.start
+            let wallMinutes = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+            let start = day.date(wallMinutes: wallMinutes, calendar: calendar)
             try moveBlock(block, to: start)
         }
     }
