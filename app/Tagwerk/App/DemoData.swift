@@ -276,6 +276,11 @@ enum DemoData {
                   category: .saving, goalID: goal.id),
         ]
         for draft in drafts { store.addRecurring(draft) }
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceTemplate") {
+            store.addPlannedItem(FinancePlannedItemDraft(title: "Erstattung", direction: .income, amountCents: 2_475,
+                                                        dayKey: dayKey(15, in: month.adding(months: 1)),
+                                                        isIncluded: false, note: "Beleg aufheben"))
+        }
         store.addPlannedItem(FinancePlannedItemDraft(title: "Laptop", amountCents: 140_000,
                                                     dayKey: dayKey(15, in: month.adding(months: 3))))
         store.addPlannedItem(FinancePlannedItemDraft(title: "Urlaub", amountCents: 120_000,
