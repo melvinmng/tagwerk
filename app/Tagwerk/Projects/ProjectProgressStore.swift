@@ -175,6 +175,14 @@ final class ProjectProgressStore {
             states[key] = nil
             sources.jiraCache()?.forgetBoard(key)
         }
+        if result.gitHubConnected {
+            let available = Set(result.references.map(\.key))
+            for reference in catalog.references where reference.kind.isGitHub && !available.contains(reference.key) {
+                running[reference.key]?.cancel()
+                running[reference.key] = nil
+                states[reference.key] = nil
+            }
+        }
         catalog = result
         isCatalogLoaded = true
         // A project that left the list (closed, no longer chosen) takes its stored state with it. Without a GitHub connection the list

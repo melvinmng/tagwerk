@@ -65,7 +65,9 @@ final class AppSettings {
     /// `nil` means all reminder lists.
     var selectedReminderListIDs: [String]? = nil
     var setupCompleted: Bool = false
-    /// `nil` means the default project selection (projects with assigned open issues).
+    /// Last manual choices per remote account. This has no effect on the active selection.
+    var remoteManualSelectionsData: Data? = nil
+    /// Automatic when absent. An empty array explicitly excludes every project.
     var selectedProjectIDs: [String]? = nil
     /// Original storage name retained for migration. Unprefixed keys are GitHub logins, Jira keys are site-scoped.
     var gitHubContactLinksData: Data? = nil

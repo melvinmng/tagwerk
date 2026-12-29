@@ -372,17 +372,23 @@ struct BackupTests {
 
     @Test func backup_keepsJiraAndGitHubSelectionsSeparateAndReadsPreJiraSettings() throws {
         sourceSettings.selectedProjectIDs = ["existing-project"]
+        sourceSettings.rememberSelection(["shared"], for: "github:viewer")
+        sourceSettings.rememberSelection([], for: "jira:site")
         sourceSettings.jiraSelections = ["siteA-userA": ["siteA:project:42"], "siteB-userB": []]
         sourceSettings.jiraTaskNotifications = false
         let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
         let target = try makeTarget()
         try JSONDecoder().decode(AppSettingsBackup.self, from: data).apply(to: target.settings)
         #expect(target.settings.selectedProjectIDs == ["existing-project"])
+        #expect(target.settings.rememberedSelection(for: "github:viewer") == ["shared"])
+        #expect(target.settings.rememberedSelection(for: "jira:site") == [])
+        #expect(target.settings.rememberedSelection(for: "jira:other") == nil)
         #expect(target.settings.jiraSelections == sourceSettings.jiraSelections)
         #expect(!target.settings.jiraTaskNotifications)
 
         var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         object["jiraSelectionsData"] = nil
+        object["remoteManualSelectionsData"] = nil
         object["jiraTaskNotifications"] = nil
         let older = try JSONDecoder().decode(AppSettingsBackup.self, from: JSONSerialization.data(withJSONObject: object))
         let fresh = try makeTarget()

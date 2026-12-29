@@ -29,7 +29,7 @@ public final class GitHubTaskProvider: TaskProvider {
     @ObservationIgnored var labelCatalogs: [String: (date: Date, labels: [RepositoryLabel])] = [:]
 
     @ObservationIgnored private let personalStore: (any PersonalIssuePlanStore)?
-    private var viewerID: String?
+    public private(set) var viewerID: String?
     private var personalPlans: [String: PersonalIssuePlan] = [:]
     private var assignedIDs = Set<String>()
 
@@ -116,9 +116,11 @@ public final class GitHubTaskProvider: TaskProvider {
             let mapped = Self.taskError(error)
             guard currentRead == read else { return displayed() }
             if mapped == .signedOut { forgetAccount(); throw mapped }
-            if case GitHubAPIError.http(let code) = error, code == 403 || code == 404 {
-                assignedIDs.removeAll()
-                records.removeAll()
+            let status = error as? GitHubAPIError
+            if mapped == .accessDenied || status == .http(403) || status == .http(404) {
+                forgetAccount()
+                cache.store([], fetchedAt: now())
+                throw TaskWriteError.accessDenied
             }
             guard let cached = cache.load() else {
                 throw mapped == .offline ? TaskWriteError.failed(String(localized: "Keine Verbindung zu GitHub.", bundle: .module)) : mapped

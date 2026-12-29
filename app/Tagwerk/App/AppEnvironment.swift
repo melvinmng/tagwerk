@@ -366,7 +366,7 @@ final class AppEnvironment {
             taskProviders.append(jira.installDemo())
         }
         #endif
-        if let demoGitHubIssues { taskProviders.append(DemoGitHubTaskProvider(issues: demoGitHubIssues)) }
+        if let demoGitHubIssues { taskProviders.append(DemoGitHubTaskProvider(issues: demoGitHubIssues, settings: settings)) }
         let taskList = TaskListModel(providers: taskProviders, now: { UITestMode.now() })
         self.taskList = taskList
         let planStore = PlanStore(context: context)

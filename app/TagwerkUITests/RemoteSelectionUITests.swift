@@ -1,0 +1,88 @@
+import XCTest
+
+final class RemoteSelectionUITests: UITestCase {
+    override var extraLaunchArguments: [String] {
+        ["-TagwerkUITestJiraTasks", "-TagwerkUITestGitHubTasks"]
+    }
+
+    private func openSources() {
+        tab("Einstellungen")
+        let disclosure = app.buttons["Quellen und Zugriff"].firstMatch
+        scrollClearOfTabBar(disclosure).tap()
+        eventually("Source settings did not expand") { disclosure.value as? String == "Aufgeklappt" }
+    }
+
+    private func openSelection(_ name: String, mode: String) {
+        let link = app.buttons[name + ".selection"].firstMatch
+        scrollClearOfTabBar(link, maxSwipes: 14).tap()
+        let segment = app.buttons[mode].firstMatch
+        eventually("The stored selection mode is missing") { segment.exists && segment.isSelected }
+    }
+
+    private func check(_ title: String, selected: Bool) {
+        let row = app.buttons[title].firstMatch
+        _ = scrollClearOfTabBar(row)
+        eventually("Unexpected selection for " + title) { row.exists && row.isSelected == selected }
+    }
+
+    private func finish() {
+        app.navigationBars.buttons["Fertig"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testJiraBackSwipeAndDonePreserveIndependentScopes() throws {
+        openSources()
+        openSelection("jira", mode: "Automatisch")
+        selectSegment("Manuell")
+        check("APP · Entwicklung", selected: false)
+        app.buttons["APP · Entwicklung"].firstMatch.tap()
+        app.navigationBars["Jira"].buttons.element(boundBy: 0).tap()
+        openSelection("jira", mode: "Manuell")
+        check("APP · Entwicklung", selected: true)
+        app.buttons["Sprint"].firstMatch.tap()
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.45))
+        edge.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.45)))
+        XCTAssertTrue(app.navigationBars["Einstellungen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        openSelection("jira", mode: "Manuell")
+        check("Sprint", selected: true)
+        check("Wichtig", selected: false)
+        app.buttons["Wichtig"].firstMatch.tap()
+        finish()
+        openSelection("jira", mode: "Manuell")
+        for title in ["APP · Entwicklung", "Sprint", "Wichtig"] { check(title, selected: true) }
+        try Self.exportLayout(app, screen: "Jira · Manuelle Auswahl")
+        selectSegment("Automatisch")
+        finish()
+        openSelection("jira", mode: "Automatisch")
+        selectSegment("Manuell")
+        for title in ["APP · Entwicklung", "Sprint", "Wichtig"] { check(title, selected: true) }
+    }
+
+    func testGitHubEmptySelectionAndAutomaticRecoveryLeaveJiraAlone() throws {
+        openSources()
+        openSelection("github", mode: "Automatisch")
+        try Self.exportLayout(app, screen: "GitHub · Automatische Auswahl")
+        selectSegment("Manuell")
+        check("Beispiel-Projekt", selected: false)
+        finish()
+        tab("Aufgaben")
+        selectSegment("Remote")
+        let github = app.buttons[AccessibilityID.Tasks.row("Sprachmodell wechseln")].firstMatch
+        let jira = app.buttons[AccessibilityID.Tasks.row("Beispielvorgang")].firstMatch
+        XCTAssertTrue(jira.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(github.exists)
+        tab("Einstellungen")
+        openSelection("github", mode: "Manuell")
+        check("Beispiel-Projekt", selected: false)
+        app.buttons["Beispiel-Projekt"].firstMatch.tap()
+        selectSegment("Automatisch")
+        finish()
+        tab("Aufgaben")
+        XCTAssertTrue(github.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jira.exists)
+        tab("Einstellungen")
+        openSelection("github", mode: "Automatisch")
+        selectSegment("Manuell")
+        check("Beispiel-Projekt", selected: true)
+    }
+}

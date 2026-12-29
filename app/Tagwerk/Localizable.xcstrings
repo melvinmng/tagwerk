@@ -16073,6 +16073,16 @@
         }
       }
     },
+    "Die Auswahl lässt sich ändern, sobald dein Konto geladen ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change your selection once your account has loaded."
+          }
+        }
+      }
+    },
     "Die Auswahl wird beim Erstellen des Issues gespeichert.": {
       "localizations": {
         "en": {
@@ -18233,6 +18243,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You don’t have permission for this action in Jira."
+          }
+        }
+      }
+    },
+    "Dir zugewiesene Aufgaben aus allen zugänglichen Projekten. Neue Projekte kommen beim Aktualisieren automatisch hinzu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks assigned to you across all accessible projects. New projects are included automatically when you refresh."
           }
         }
       }
@@ -23875,6 +23895,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save for later"
+          }
+        }
+      }
+    },
+    "Für unzugewiesene Vorgänge wählst du im Jira-Posteingang eine Quelle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a source in the Jira inbox to see unassigned issues."
           }
         }
       }
@@ -30019,6 +30049,16 @@
         }
       }
     },
+    "Keine Auswahl. Aufgaben aus Projekten bleiben ausgeblendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing selected. Tasks from projects stay hidden."
+          }
+        }
+      }
+    },
     "Keine Bewegung bekannt": {
       "localizations": {
         "en": {
@@ -30812,6 +30852,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No unassigned issues"
+          }
+        }
+      }
+    },
+    "Keine verfügbaren Quellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sources available"
           }
         }
       }
@@ -33090,12 +33140,32 @@
         }
       }
     },
+    "Manuell": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual"
+          }
+        }
+      }
+    },
     "Manuell · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Manual · %@"
+          }
+        }
+      }
+    },
+    "Manuell · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual · %lld"
           }
         }
       }
@@ -33840,16 +33910,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assigned to me"
-          }
-        }
-      }
-    },
-    "Mir zugewiesene Vorgänge aus allen Projekten": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Issues assigned to me across all projects"
           }
         }
       }
@@ -36179,6 +36239,16 @@
         }
       }
     },
+    "Nicht verfügbar, aber weiterhin ausgewählt · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable but still selected · %lld"
+          }
+        }
+      }
+    },
     "Nicht verfügbare Einträge aus der Auswahl entfernen": {
       "localizations": {
         "en": {
@@ -37355,6 +37425,16 @@
         }
       }
     },
+    "Nur ausgewählte Quellen zählen. Aufgaben erscheinen auch bei mehreren Treffern nur einmal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only selected sources are included. Tasks appear once even if they match multiple sources."
+          }
+        }
+      }
+    },
     "Nur deine Änderungen werden gesichert.": {
       "localizations": {
         "en": {
@@ -38419,16 +38499,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No exercise is suggested when no weekdays are selected."
-          }
-        }
-      }
-    },
-    "Ohne diese Option zählen die ausgewählten Projekte, Boards und Filter zusammen. Ein Vorgang erscheint nur einmal.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When this is off, the selected projects, boards and filters are combined. Each issue appears only once."
           }
         }
       }
@@ -39914,6 +39984,16 @@
         }
       }
     },
+    "Projektauswahl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project selection"
+          }
+        }
+      }
+    },
     "Projekte": {
       "localizations": {
         "en": {
@@ -40382,6 +40462,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sources"
+          }
+        }
+      }
+    },
+    "Quellen konnten nicht aktualisiert werden. Deine Auswahl bleibt gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t refresh sources. Your selection is saved."
           }
         }
       }
@@ -47228,6 +47318,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unassigned"
+          }
+        }
+      }
+    },
+    "Unzugewiesene Issues bleiben in den Aufgaben und im GitHub-Posteingang sichtbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unassigned issues remain visible in Tasks and in the GitHub inbox."
           }
         }
       }

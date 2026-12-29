@@ -243,6 +243,8 @@ struct ModelStoreLocationTests {
             legacySettings.adviceEnabled = true
             legacySettings.bibleStudyOfferRaw = "routineEvening"
             legacySettings.bufferMinutes = 25
+            legacySettings.selectedProjectIDs = includingPersonalPlans ? [] : ["shared"]
+            legacySettings.jiraSelectionsData = try JSONEncoder().encode(["site": includingPersonalPlans ? ["site:board:7"] : []])
             legacyContext.insert(legacySettings)
 
             let legacyTask = LocalTask(title: "Alt-Aufgabe 3a02f96a")
@@ -328,6 +330,11 @@ struct ModelStoreLocationTests {
         #expect(settings.financeEnabled)
         #expect(settings.adviceEnabled)
         #expect(settings.bufferMinutes == 25)
+        #expect(settings.selectedProjectIDs == (includingPersonalPlans ? [] : ["shared"]))
+        #expect(settings.jiraSelections["site"] == (includingPersonalPlans ? ["site:board:7"] : []))
+        #expect(settings.remoteManualSelectionsData == nil)
+        #expect(RemoteSelection(active: settings.selectedProjectIDs.map(Set.init), remembered: nil).mode == .manual)
+        #expect(RemoteSelection(active: settings.jiraSelections["site"].map(Set.init), remembered: nil).mode == .manual)
         #expect(settings.appleModelFallbackEnabled)
         #expect(settings.moduleSetupVersion == 0)
 

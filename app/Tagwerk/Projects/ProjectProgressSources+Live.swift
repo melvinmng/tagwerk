@@ -20,7 +20,18 @@ extension ProjectProgressSources {
                 if taskList.provider(for: .github) != nil {
                     catalog.gitHubConnected = true
                     let chosen = settings.selectedProjectIDs.map(Set.init)
-                    let projects = (await gitHub.catalog(maxAge: AppEnvironment.catalogMaxAge))?.projects ?? gitHub.projects
+                    // The creation catalog only lists owned projects. Use the complete live
+                    // directory once available, including shared boards and access removals.
+                    let projects: [ProjectInfo]
+                    if taskList.sourceStates[.github] == .noAccess {
+                        projects = []
+                    } else if gitHub.login != nil {
+                        projects = gitHub.projects
+                    } else {
+                        let owned = (await gitHub.catalog(maxAge: AppEnvironment.catalogMaxAge))?.projects ?? []
+                        let ownedIDs = Set(owned.map(\.id))
+                        projects = gitHub.login == nil ? owned + gitHub.projects.filter { !ownedIDs.contains($0.id) } : gitHub.projects
+                    }
                     catalog.references += projects.filter { chosen?.contains($0.id) ?? true }.map {
                         ProjectProgressReference(kind: .gitHubProject, id: $0.id, title: $0.title)
                     }

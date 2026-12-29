@@ -147,3 +147,25 @@ struct SwiftDataCatalogStoreTests {
         #expect(store.load()?.assignable["beispiel/app"]?.fetchedAt == Date(timeIntervalSince1970: 5))
     }
 }
+
+extension AppSettingsGitHubTests {
+    @Test func automaticAndManualRestoreExplicitEmptyAndHiddenChoicesPerAccount() {
+        let settings = AppSettings()
+        let first = "github:one"
+        let second = "github:two"
+        let jira = "jira:one"
+        settings.rememberSelection(["hidden", "visible"], for: first)
+        settings.rememberSelection([], for: jira)
+        var draft = RemoteSelection(active: nil, remembered: settings.rememberedSelection(for: first))
+        #expect(draft.mode == .automatic && draft.active == nil)
+        draft.mode = .manual
+        #expect(draft.active == ["hidden", "visible"])
+        draft.manual.remove("visible")
+        draft.mode = .automatic
+        #expect(draft.active == nil && draft.manual == ["hidden"])
+        #expect(settings.rememberedSelection(for: second) == nil)
+        #expect(settings.rememberedSelection(for: jira) == [])
+        let empty = RemoteSelection(active: [], remembered: settings.rememberedSelection(for: first))
+        #expect(empty.mode == .manual && empty.active == [] && empty.manual.isEmpty)
+    }
+}

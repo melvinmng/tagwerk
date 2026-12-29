@@ -19,10 +19,10 @@ struct JiraSettingsSection: View {
                     JiraSelectionView(provider: provider)
                 } label: {
                     LabeledContent("Projekte, Boards und Filter") {
-                        if let ids = provider.selection { Text(verbatim: String(ids.count)) }
-                        else { Text("Alle") }
+                        Text(verbatim: RemoteSelection.summary(provider.selection))
                     }
                 }
+                .accessibilityIdentifier("jira.selection")
                 if !environment.isGitHubActive {
                     NavigationLink("Jira-Kontakte") { RemoteContactLinksPage() }
                 }
@@ -103,70 +103,39 @@ extension JiraScope.Kind {
 
 struct JiraSelectionView: View {
     let provider: JiraTaskProvider
-    @State private var selected: Set<String>
-    @State private var all: Bool
-    @State private var query = ""
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.dismiss) private var dismiss
-
-    init(provider: JiraTaskProvider) {
-        self.provider = provider
-        _all = State(initialValue: provider.selection == nil)
-        _selected = State(initialValue: provider.selection ?? [])
-    }
 
     var body: some View {
-        List {
-            Section {
-                Toggle("Mir zugewiesene Vorgänge aus allen Projekten", isOn: $all)
-            } footer: {
-                Text("Ohne diese Option zählen die ausgewählten Projekte, Boards und Filter zusammen. Ein Vorgang erscheint nur einmal.")
-            }
-            if !all {
-                ForEach(JiraScope.Kind.allCases, id: \.self) { kind in
-                    Section {
-                        let scopes = provider.catalog.scopes.filter {
-                            $0.kind == kind && (query.isEmpty || $0.title.localizedStandardContains(query))
-                        }
-                        if provider.catalog.unavailable.contains(kind) {
-                            Text("Diese Auswahl ist für deine Jira-Instanz gerade nicht verfügbar.").foregroundStyle(.secondaryText)
-                        } else if scopes.isEmpty {
-                            Text("Keine Einträge").foregroundStyle(.secondaryText)
-                        } else if kind == .board && !provider.account.site.canReadBoardConfiguration {
-                            Text("Ohne Zugriff auf die Board-Konfiguration zeigt Tagwerk den Status der Vorgänge. Die Board-Schätzung fehlt.")
-                                .font(.footnote).foregroundStyle(.secondaryText)
-                        }
-                        ForEach(scopes) { entry in
-                            Toggle(isOn: Binding(get: { selected.contains(entry.id) }, set: { include in
-                                if include { selected.insert(entry.id) } else { selected.remove(entry.id) }
-                            })) {
-                                Text(verbatim: entry.title)
-                            }
-                        }
-                    } header: { Text(kind.heading) }
-                }
-                let missing = selected.subtracting(provider.catalog.scopes.map(\.id))
-                if !missing.isEmpty {
-                    Button("Nicht verfügbare Einträge aus der Auswahl entfernen") { selected.subtract(missing) }
-                }
-            }
-        }
-        .searchable(text: $query)
-        .navigationTitle("Jira")
-        .refreshable { await environment.taskList.reload(only: [.jira]) }
-        .onDisappear {
-            JiraSelectionCommit.apply(all ? nil : selected, to: provider) {
+        let key = "jira:" + provider.account.namespace
+        let selection = RemoteSelection(active: provider.selection, remembered: environment.settings.rememberedSelection(for: key))
+        RemoteSelectionPage(source: .jira, groups: JiraScope.Kind.allCases.map(group), selection: selection) {
+            provider.invalidateDirectory()
+            await environment.taskList.reload(only: [.jira])
+        } commit: { original, draft in
+            guard environment.jira.provider === provider, provider.api.session.active,
+                  provider.selection == original.active else { return }
+            environment.settings.rememberSelection(draft.manual, for: key)
+            JiraSelectionCommit.apply(draft.active, to: provider) {
                 Task {
                     await environment.taskList.reload(only: [.jira])
                     await environment.projectProgress.reloadCatalog()
                 }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                SheetToolbarButton(.done) { dismiss() }
-            }
+        .id(ObjectIdentifier(provider))
+    }
+
+    private func group(_ kind: JiraScope.Kind) -> RemoteSelectionPage.Group {
+        let entries = provider.catalog.scopes.filter { $0.kind == kind }.map {
+            RemoteSelectionPage.Entry(id: $0.id, title: $0.title)
         }
+        var notice: String?
+        if provider.catalog.unavailable.contains(kind) {
+            notice = String(localized: "Diese Auswahl ist für deine Jira-Instanz gerade nicht verfügbar.")
+        } else if kind == .board && !entries.isEmpty && !provider.account.site.canReadBoardConfiguration {
+            notice = String(localized: "Ohne Zugriff auf die Board-Konfiguration zeigt Tagwerk den Status der Vorgänge. Die Board-Schätzung fehlt.")
+        }
+        return .init(id: kind.rawValue, title: kind.heading, entries: entries, notice: notice)
     }
 }
 

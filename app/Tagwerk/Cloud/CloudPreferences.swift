@@ -52,6 +52,7 @@ struct CloudPreferences {
         add("selectedCalendarIDs", \.selectedCalendarIDs)
         add("selectedReminderListIDs", \.selectedReminderListIDs)
         add("selectedProjectIDs", \.selectedProjectIDs)
+        addOptional("remoteManualSelectionsData", \.remoteManualSelectionsData)
         add("weekScheduleData", \.weekScheduleData)
         add("planCalendarID", \.planCalendarID)
         add("deadlineCalendarIDs", \.deadlineCalendarIDs)
