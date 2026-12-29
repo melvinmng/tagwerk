@@ -5,6 +5,7 @@ import TagwerkCore
 struct FinanceBalancesSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
+    @State private var showsDiscardConfirmation = false
     @State private var date: Date?
     @State private var texts: [UUID: String] = [:]
     @State private var lines: [FinanceModel.BalanceEntryLine] = []
@@ -62,10 +63,15 @@ struct FinanceBalancesSheet: View {
             .modifier(FinanceSheetActions(title: Text("Stände eintragen"),
                                           cancelID: AccessibilityID.Finance.balancesCancel,
                                           saveID: AccessibilityID.Finance.balancesSave, canSave: !isConcealed && canSave,
-                                          save: { save(chosen) }))
+                                          save: { save(chosen) }, cancel: cancel))
             .onChange(of: PreviewKey(day: chosen, revision: model.store.revision, isConcealed: isConcealed), initial: true) { _, key in
                 lines = model.balanceEntryLines(on: key.day)
             }
+        }
+        .interactiveDismissDisabled(needsDiscardConfirmation)
+        .alert("Ungesicherte Änderungen verwerfen?", isPresented: $showsDiscardConfirmation) {
+            Button("Verwerfen", role: .destructive) { dismiss() }
+            Button("Weiter bearbeiten", role: .cancel) {}
         }
         .modifier(UITestAppearance())
     }
@@ -113,6 +119,23 @@ struct FinanceBalancesSheet: View {
             }
         } else {
             Text("Kein Stand bis zu diesem Datum. Kein Eintrag.")
+        }
+    }
+
+    private var needsDiscardConfirmation: Bool {
+        !environment.finance.lock.isConcealed && Self.hasEntries(in: texts)
+    }
+
+    /// Even a partial or invalid amount is user input. Carry-forward previews never enter the text fields.
+    nonisolated static func hasEntries(in texts: [UUID: String]) -> Bool {
+        texts.values.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private func cancel() {
+        if needsDiscardConfirmation {
+            showsDiscardConfirmation = true
+        } else {
+            dismiss()
         }
     }
 
