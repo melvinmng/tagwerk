@@ -93,6 +93,56 @@ struct AssigneeSelectionTests {
     }
 }
 
+struct AssigneeSearchTests {
+    private let options: [AssigneeSelection.Option] = [
+        .init(login: "Octo", label: "Ich (Octo)"),
+        .init(login: "dev-42", label: "Léa Müller · dev-42"),
+        .init(login: "team-lead", label: "Léa Müller · team-lead"),
+        .init(login: "sam", label: "sam")
+    ]
+
+    private func logins(_ query: String) -> [String] {
+        AssigneeSelection.matching(options, query: query).map(\.login)
+    }
+
+    @Test func searchIsOnlyOfferedForLargeLoadedLists() {
+        let loaded = AssigneeLoad.loaded(repository: "org/app", logins: [])
+        #expect(!loaded.offersSearch(candidateCount: 10))
+        #expect(loaded.offersSearch(candidateCount: 11))
+        #expect(!AssigneeLoad.idle.offersSearch(candidateCount: 11))
+        #expect(!AssigneeLoad.loading(repository: "org/app").offersSearch(candidateCount: 11))
+        #expect(!AssigneeLoad.failed(repository: "org/app").offersSearch(candidateCount: 11))
+    }
+
+    @Test func findsLoginsAndDisplayedNamesWithoutMergingNamesakes() {
+        #expect(logins("  @OCTO ") == ["Octo"])
+        #expect(logins("EV-4") == ["dev-42"])
+        #expect(logins("lea MULLER") == ["dev-42", "team-lead"])
+        #expect(logins("müller @TEAM") == ["team-lead"])
+        #expect(logins("unknown").isEmpty)
+        #expect(logins("  ") == ["Octo", "dev-42", "team-lead", "sam"])
+    }
+
+    @Test func changingQueryKeepsHiddenSelectionsAndRepositorySpelling() throws {
+        var draft = AssigneeSelection.canonicalSelection(["octo"], candidates: logins(""))
+        let first = try #require(logins("dev").first)
+        draft = AssigneeSelection.toggled(first, in: draft)
+        let second = try #require(logins("sam").first)
+        draft = AssigneeSelection.toggled(second, in: draft)
+        #expect(logins("").filter(draft.contains) == ["Octo", "dev-42", "sam"])
+        #expect(AssigneeSelection.toggled("Octo", in: draft) == ["dev-42", "sam"])
+    }
+
+    @Test func hiddenSelectionsCountTowardLimitButCanStillBeRemoved() throws {
+        let options = (1...11).map { AssigneeSelection.Option(login: "user-\($0)", label: "user-\($0)") }
+        let full = Set(options.prefix(10).map(\.login))
+        let match = try #require(AssigneeSelection.matching(options, query: "user-11").first)
+        #expect(AssigneeSelection.toggled(match.login, in: full) == full)
+        let reduced = AssigneeSelection.toggled("user-1", in: full)
+        #expect(AssigneeSelection.toggled(match.login, in: reduced) == Set(options.dropFirst().map(\.login)))
+    }
+}
+
 struct AssigneeLoadTests {
     @Test func staleResultIsDiscarded() {
         #expect(AssigneeLoad.loading(repository: "a/x").adopting(["lea-m"], for: "a/x", selected: "a/y")

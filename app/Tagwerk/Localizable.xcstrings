@@ -30849,6 +30849,16 @@
         }
       }
     },
+    "Login oder Kontaktname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login or contact name"
+          }
+        }
+      }
+    },
     "Lokal": {
       "localizations": {
         "en": {

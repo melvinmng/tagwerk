@@ -1346,6 +1346,8 @@
     "other": "%lld people"
   },
   "Mehrere möglich · höchstens 10": "Multiple allowed · up to 10",
+  "Mehrfachauswahl": "Multiple selection",
+  "Login oder Kontaktname": "Login or contact name",
   "Personen werden geladen …": "Loading people …",
   "Personen konnten nicht geladen werden": "Could not load people",
   "Das Issue wird %@ zugewiesen.": "The issue will be assigned to %@.",
