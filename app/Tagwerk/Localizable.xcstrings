@@ -4070,6 +4070,16 @@
         }
       }
     },
+    "%lld min über das Blockende hinaus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min past the end of the time block"
+          }
+        }
+      }
+    },
     "%lld mit Standarddauer berechnet": {
       "localizations": {
         "en": {
