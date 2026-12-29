@@ -237,6 +237,7 @@ struct SleepView: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sleep.nextAlarm")
     }
 
     private func nightRow(_ night: Night, scale: TimeInterval) -> some View {
