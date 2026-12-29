@@ -6268,6 +6268,16 @@
         }
       }
     },
+    "Ab heute übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use from today"
+          }
+        }
+      }
+    },
     "Ab hier wieder öffnen": {
       "localizations": {
         "en": {
@@ -16262,6 +16272,16 @@
         }
       }
     },
+    "Die ausgewählten Ziele gelten ab heute. Frühere Tage behalten ihren Zielstand.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected goals apply from today. Earlier days keep the goal plan that was in effect then."
+          }
+        }
+      }
+    },
     "Die beiden Eingaben stimmen nicht überein.": {
       "localizations": {
         "en": {
@@ -21639,6 +21659,16 @@
         }
       }
     },
+    "Früherer Zielstand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier goal plan"
+          }
+        }
+      }
+    },
     "Frühester Beginn": {
       "localizations": {
         "en": {
@@ -23661,6 +23691,16 @@
         }
       }
     },
+    "Gewichtsänderung pro Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly weight change"
+          }
+        }
+      }
+    },
     "Gewohnheit": {
       "localizations": {
         "en": {
@@ -23955,6 +23995,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Also applies if only “Add Events” is allowed."
+          }
+        }
+      }
+    },
+    "Gilt bis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valid through"
           }
         }
       }
@@ -48649,6 +48699,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Target bedtime · %@"
+          }
+        }
+      }
+    },
+    "Zielstand übernehmen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this goal plan?"
           }
         }
       }
