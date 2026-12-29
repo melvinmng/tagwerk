@@ -5292,5 +5292,8 @@
   "Mehrfachauswahl": "Multiple selection",
   "Login oder Kontaktname": "Login or contact name",
   "Lebensmittel konnte nicht gesichert werden.": "Couldn’t save the food.",
-  "Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.": "Your entries are still in the form. Tap “Save” to try again."
+  "Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.": "Your entries are still in the form. Tap “Save” to try again.",
+  "Spalte nach links verschieben": "Move column left",
+  "Spalte nach rechts verschieben": "Move column right",
+  "Verschiebt die Spalte zurück": "Moves the column back"
 }

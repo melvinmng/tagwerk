@@ -40868,6 +40868,26 @@
         }
       }
     },
+    "Spalte nach links verschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move column left"
+          }
+        }
+      }
+    },
+    "Spalte nach rechts verschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move column right"
+          }
+        }
+      }
+    },
     "Spalten und Felder wie in der Ansicht „%@“ auf GitHub.": {
       "localizations": {
         "en": {
@@ -45424,6 +45444,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moves the tasks and their time blocks back"
+          }
+        }
+      }
+    },
+    "Verschiebt die Spalte zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moves the column back"
           }
         }
       }

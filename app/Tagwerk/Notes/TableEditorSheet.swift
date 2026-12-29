@@ -21,7 +21,7 @@ final class TableEditorModel {
     var table: MarkdownTable
     /// The cell with the cursor; row 0 is the header, the body rows follow.
     var focus: (row: Int, column: Int)
-    @ObservationIgnored private var dismissRemoval: (@MainActor () -> Void)?
+    @ObservationIgnored private var dismissUndo: (@MainActor () -> Void)?
 
     init(table: MarkdownTable) {
         self.table = table
@@ -35,6 +35,8 @@ final class TableEditorModel {
     var canInsertRowAbove: Bool { focus.row > 0 }
     var canMoveRowUp: Bool { focus.row > 1 }
     var canMoveRowDown: Bool { focus.row > 0 && focus.row < table.rows.count }
+    var canMoveColumnLeft: Bool { focus.column > 0 && focus.column < table.columnCount }
+    var canMoveColumnRight: Bool { focus.column >= 0 && focus.column < table.columnCount - 1 }
 
     func text(row: Int, column: Int) -> String {
         guard column >= 0, column < table.columnCount else { return "" }
@@ -94,35 +96,64 @@ final class TableEditorModel {
     /// "＋ Spalte": a column behind the last one; nothing at the limit.
     func addColumn() {
         guard canAddColumn else { return }
-        finishRemoval()
+        finishUndo()
         table.insertColumn(at: table.columnCount)
         focus = (focus.row, table.columnCount - 1)
     }
 
     func insertRowAbove() {
         guard canInsertRowAbove else { return }
-        finishRemoval()
+        finishUndo()
         table.insertRow(at: focus.row - 1)
     }
 
     func insertColumnLeft() {
         guard canAddColumn else { return }
-        finishRemoval()
+        finishUndo()
         table.insertColumn(at: focus.column)
     }
 
     func moveRowUp() {
         guard canMoveRowUp else { return }
-        finishRemoval()
+        finishUndo()
         table.moveRow(from: focus.row - 1, to: focus.row - 2)
         focus.row -= 1
     }
 
     func moveRowDown() {
         guard canMoveRowDown else { return }
-        finishRemoval()
+        finishUndo()
         table.moveRow(from: focus.row - 1, to: focus.row)
         focus.row += 1
+    }
+
+    func moveColumnLeft(undo: UndoCenter? = nil) {
+        guard canMoveColumnLeft else { return }
+        moveColumn(to: focus.column - 1, undo: undo)
+    }
+
+    func moveColumnRight(undo: UndoCenter? = nil) {
+        guard canMoveColumnRight else { return }
+        moveColumn(to: focus.column + 1, undo: undo)
+    }
+
+    private func moveColumn(to destination: Int, undo: UndoCenter?) {
+        finishUndo()
+        let position = focus
+        table.moveColumn(from: position.column, to: destination)
+        focus.column = destination
+        guard let undo else { return }
+        var notice = UndoCenter.Notice(title: String(localized: "Spalte \(destination + 1)")) { [weak self] in
+            guard let self else { return }
+            dismissUndo = nil
+            table.moveColumn(from: destination, to: position.column)
+            focus = position
+        }
+        notice.caption = "Verschoben"
+        notice.symbol = "arrow.left.arrow.right"
+        notice.actionHint = "Verschiebt die Spalte zurück"
+        undo.show(notice)
+        trackUndo(in: undo)
     }
 
     func setAlignment(_ alignment: MarkdownTable.Alignment) {
@@ -135,7 +166,7 @@ final class TableEditorModel {
 
     func deleteRow(undo: UndoCenter? = nil) {
         guard canDeleteRow, table.rows.indices.contains(focus.row - 1) else { return }
-        finishRemoval()
+        finishUndo()
         let position = focus
         let values = table.rows[position.row - 1]
         table.removeRow(at: position.row - 1)
@@ -148,7 +179,7 @@ final class TableEditorModel {
 
     func deleteColumn(undo: UndoCenter? = nil) {
         guard canDeleteColumn, table.header.indices.contains(focus.column) else { return }
-        finishRemoval()
+        finishUndo()
         let position = focus
         let column = position.column
         let header = table.header[column]
@@ -172,17 +203,21 @@ final class TableEditorModel {
         guard let undo else { return }
         undo.showDeletion(title) { [weak self] in
             guard let self else { return }
-            dismissRemoval = nil
+            dismissUndo = nil
             restore(self)
         }
+        trackUndo(in: undo)
+    }
+
+    private func trackUndo(in undo: UndoCenter) {
         guard let id = undo.notice?.id else { return }
-        dismissRemoval = { [weak undo] in undo?.dismiss(id) }
+        dismissUndo = { [weak undo] in undo?.dismiss(id) }
     }
 
     /// End this draft's undo when the sheet closes or another command remaps rows or columns.
-    func finishRemoval() {
-        dismissRemoval?()
-        dismissRemoval = nil
+    func finishUndo() {
+        dismissUndo?()
+        dismissUndo = nil
     }
 }
 
@@ -251,7 +286,7 @@ struct TableEditorSheet: View {
                 if let cell { model.focus = (cell.row, cell.column) }
             }
         }
-        .onDisappear { model.finishRemoval() }
+        .onDisappear { model.finishUndo() }
     }
 
     /// Keep a full column in view even if the preferred text size would make it wider than the sheet.
@@ -393,6 +428,14 @@ struct TableEditorSheet: View {
             Menu {
                 Button { model.insertColumnLeft() } label: { Label("Spalte links einfügen", systemImage: "arrow.left.to.line") }
                     .disabled(!model.canAddColumn)
+                Button { model.moveColumnLeft(undo: environment.undo) } label: {
+                    Label("Spalte nach links verschieben", systemImage: "arrow.left")
+                }
+                .disabled(!model.canMoveColumnLeft)
+                Button { model.moveColumnRight(undo: environment.undo) } label: {
+                    Label("Spalte nach rechts verschieben", systemImage: "arrow.right")
+                }
+                .disabled(!model.canMoveColumnRight)
                 Menu("Ausrichtung") {
                     Picker("Ausrichtung", selection: Binding(get: { model.alignmentOfFocusedColumn }, set: { model.setAlignment($0) })) {
                         Text("Links").tag(MarkdownTable.Alignment.left)
