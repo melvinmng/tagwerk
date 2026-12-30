@@ -2,7 +2,7 @@
 
 Stand 30. Dezember 2026. Der [Betriebs- und Freigabeplan](../services/telemetry/PILOT.md) gilt für das reguläre Projekt. Die lokale Release-Konfiguration bestimmt den Pi als Ziel. Ohne die separate Freigabe des konkreten Archivs bleibt die Telemetrie inaktiv. Die beiden Schalter sind ausgeschaltet und gesperrt.
 
-[Einrichtung und Betrieb](../services/telemetry/README.md) · [Swift-Paket](../app/Packages/TagwerkTelemetry/) · [Datenvertrag](../services/telemetry/telemetry/contract.py) · [Datenschutz DE](../website/privacy/de.html) · [Privacy EN](../website/privacy/index.html)
+[Außenabnahme für Schema 1](telemetry-aussenabnahme-v1.md) · [Einrichtung und Betrieb](../services/telemetry/README.md) · [Swift-Paket](../app/Packages/TagwerkTelemetry/) · [Datenvertrag](../services/telemetry/telemetry/contract.py) · [Datenschutz DE](../website/privacy/de.html) · [Privacy EN](../website/privacy/index.html)
 
 Der Betreiber hat am 30. Dezember 2026 beide Sprachfassungen und den Empfang für den ersten Telemetrie-Build nach Build 22 freigegeben. Vor der Aktivierung beide veröffentlichten Seiten mit dem Release-Stand vergleichen und die konkrete Version samt Buildnummer und Commit prüfen. Jede Person entscheidet für jeden Zweck selbst. Aus der Betriebsfreigabe folgt keine Einwilligung.
 
