@@ -99,7 +99,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: showsSetup) {
             SetupView(model: environment.makeSetupModel(), loginModel: environment.makeGitHubLoginModel(),
                       chatGPTSignIn: ChatGPTSignInModel(ai: environment.ai)) {
-                await environment.taskList.reload()
+                await environment.loadInitialSources()
             }
         }
     }

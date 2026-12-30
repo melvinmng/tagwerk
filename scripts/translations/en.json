@@ -5574,5 +5574,7 @@
   "Keine passenden Issues": "No matching issues",
   "Titel, Repository oder #Nummer": "Title, repository or #number",
   "Experimententwurf verwerfen?": "Discard experiment draft?",
-  "Entwurf verwerfen": "Discard draft"
+  "Entwurf verwerfen": "Discard draft",
+  "Eingeschränkt": "Restricted",
+  "Nur Schreibzugriff · Einstellungen öffnen": "Write only · Open Settings"
 }

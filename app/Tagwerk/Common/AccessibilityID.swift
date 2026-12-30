@@ -250,6 +250,8 @@ enum AccessibilityID {
     }
 
     enum SettingsAccess {
+        static let calendars = "settings.access.calendars"
+        static let reminders = "settings.access.reminders"
         static let health = "settings.access.health"
     }
 
