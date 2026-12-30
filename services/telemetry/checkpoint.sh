@@ -13,9 +13,11 @@ flock -n 9
 file=tagwerk.pgdump.age
 partial=.partial
 fresh() {
-    local age
-    [[ -f $file && ! -L $file ]]
-    age=$(( $(date +%s) - $(stat -c %Y "$file") ))
+    # Callers use this as an if condition, so Bash disables errexit throughout this function.
+    local age modified
+    [[ -f $file && ! -L $file ]] || return 1
+    modified=$(stat -c %Y "$file") || return 1
+    age=$(( $(date +%s) - modified ))
     (( age >= 0 && age < 43200 ))
 }
 if [[ ${1:-} == scheduled ]]; then

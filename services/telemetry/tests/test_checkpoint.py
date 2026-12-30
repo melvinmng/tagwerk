@@ -10,6 +10,32 @@ import pytest
 from conftest import ROOT, WIRE, headers
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux checkpoint timer")
+def test_first_timer_tick_after_install_and_discard(tmp_path):
+    script = ROOT / "checkpoint.sh"
+    tmp_path.chmod(0o700)
+    env = dict(os.environ, CHECKPOINT_DIR=str(tmp_path), PATH=f"{tmp_path}:{os.environ['PATH']}")
+    for tool, command in {
+        "systemctl": "exit 0",
+        "docker": "printf synthetic",
+        "age": "cat > .partial",
+    }.items():
+        stub = tmp_path / tool
+        stub.write_text(f"#!/bin/sh\n{command}\n")
+        stub.chmod(0o700)
+    (tmp_path / "recipient").write_text("synthetic")
+    sealed = tmp_path / "tagwerk.pgdump.age"
+    for _ in range(2):
+        assert not sealed.exists()
+        for operation in ("expire", "scheduled"):
+            subprocess.run([script, operation], env=env, check=True)
+        assert sealed.read_bytes() == b"synthetic"
+        timestamp = sealed.stat().st_mtime_ns
+        subprocess.run([script, "scheduled"], env=env, check=True)
+        assert sealed.stat().st_mtime_ns == timestamp
+        subprocess.run([script, "discard"], env=env, check=True)
+
+
 @pytest.mark.skipif(sys.platform != "linux" or not shutil.which("age-keygen"), reason="Linux with age")
 def test_encrypted_restore_and_expiry(database, ingest, tmp_path):
     script = ROOT / "checkpoint.sh"
