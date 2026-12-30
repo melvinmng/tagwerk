@@ -141,7 +141,9 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         XCTAssertFalse(sameTitle.exists)
         XCTAssertFalse(noMatches.exists)
 
-        tapButton("Abbrechen")
+        let clear = search.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: Self.timeout) && clear.isHittable)
+        clear.tap()
         XCTAssertTrue(storedFirst.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(sameTitle.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(selected.exists)

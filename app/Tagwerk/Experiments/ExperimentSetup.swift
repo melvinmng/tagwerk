@@ -59,6 +59,14 @@ struct ExperimentSetup: View {
     }
 
     var body: some View {
+        // Attach the dismissal policy to the presented stack, outside its navigation content.
+        NavigationStack { form }
+            .dismissalConfirmationDialog(discardTitle, shouldPresent: hasChanges) {
+                discardActions {}
+            }
+    }
+
+    private var form: some View {
         Form {
             templateSection
             questionSection
@@ -81,9 +89,6 @@ struct ExperimentSetup: View {
                     discardActions { dismiss() }
                 }
             }
-        }
-        .dismissalConfirmationDialog(discardTitle, shouldPresent: hasChanges) {
-            discardActions {} // The system dismisses the sheet after the destructive action.
         }
         .alert("Experiment konnte nicht starten", isPresented: $failed) {
             Button("OK", role: .cancel) {}

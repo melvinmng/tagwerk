@@ -72,9 +72,15 @@ struct RestoreComparisonSheet: View {
                     Text("Links steht die Anzahl auf dem iPhone, rechts die Anzahl in der Sicherung.")
                         .font(.footnote).foregroundStyle(.secondaryText)
                     if rows.contains(where: \.hasFewerEntriesInBackup) {
-                        Label("Markierte Bereiche enthalten in der Sicherung weniger Einträge.",
-                              systemImage: "exclamationmark.triangle")
-                            .font(.footnote).foregroundStyle(.orangeText)
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle")
+                                .font(.footnote).foregroundStyle(.orangeText)
+                                .accessibilityHidden(true)
+                            WrappingTextLabel(
+                                text: String(localized: "Markierte Bereiche enthalten in der Sicherung weniger Einträge."),
+                                style: .footnote, color: UIColor(Color.orangeText)
+                            )
+                        }
                     }
                     ForEach(rows.filter { $0.file != nil }, id: \.title) { row in
                         if let count = row.file {

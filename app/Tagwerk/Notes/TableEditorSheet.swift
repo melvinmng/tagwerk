@@ -239,6 +239,7 @@ struct TableEditorSheet: View {
 
     @State private var model: TableEditorModel
     @FocusState private var focusedCell: Cell?
+    @State private var movedCell: Cell?
     @ScaledMetric(relativeTo: .body) private var scaledColumnWidth: CGFloat = 96
 
     private struct Cell: Hashable {
@@ -289,10 +290,20 @@ struct TableEditorSheet: View {
             .onAppear { focusedCell = Cell(row: model.focus.row, column: model.focus.column) }
             // The model moves the cursor (Weiter, a new row); a tap on a cell moves it the other way.
             .onChange(of: Cell(row: model.focus.row, column: model.focus.column)) { _, cell in
-                if focusedCell != cell { focusedCell = cell }
+                if movedCell != cell, focusedCell != cell { focusedCell = cell }
             }
             .onChange(of: focusedCell) { _, cell in
                 if let cell { model.focus = (cell.row, cell.column) }
+            }
+            // The menu can resign the first responder after its action. Reapply the
+            // destination after that transition unless the user has selected another cell.
+            .task(id: movedCell) {
+                guard let target = movedCell else { return }
+                await Task.yield()
+                guard !Task.isCancelled, target == movedCell else { return }
+                movedCell = nil
+                guard model.focus == (target.row, target.column) else { return }
+                focusedCell = target
             }
         }
         .onDisappear { model.finishUndo() }
@@ -439,11 +450,17 @@ struct TableEditorSheet: View {
             Menu {
                 Button { model.insertColumnLeft() } label: { Label("Spalte links einfügen", systemImage: "arrow.left.to.line") }
                     .disabled(!model.canAddColumn)
-                Button { model.moveColumnLeft(undo: environment.undo) } label: {
+                Button {
+                    model.moveColumnLeft(undo: environment.undo)
+                    movedCell = Cell(row: model.focus.row, column: model.focus.column)
+                } label: {
                     Label("Spalte nach links verschieben", systemImage: "arrow.left")
                 }
                 .disabled(!model.canMoveColumnLeft)
-                Button { model.moveColumnRight(undo: environment.undo) } label: {
+                Button {
+                    model.moveColumnRight(undo: environment.undo)
+                    movedCell = Cell(row: model.focus.row, column: model.focus.column)
+                } label: {
                     Label("Spalte nach rechts verschieben", systemImage: "arrow.right")
                 }
                 .disabled(!model.canMoveColumnRight)

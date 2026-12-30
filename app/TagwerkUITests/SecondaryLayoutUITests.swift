@@ -280,7 +280,7 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         field.tap()
         field.typeText("statistik")
         XCTAssertTrue(exam.waitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(task.exists)
+        XCTAssertTrue(task.waitForNonExistence(timeout: Self.timeout))
 
         replaceText(of: field, with: "zzznichtgefunden")
         let noResults = app.staticTexts["Keine Treffer für „zzznichtgefunden“."].firstMatch
@@ -290,7 +290,7 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
 
         replaceText(of: field, with: "demo uni")
         XCTAssertTrue(exam.waitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(task.exists)
+        XCTAssertTrue(task.waitForNonExistence(timeout: Self.timeout))
 
         let clear = field.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch
         XCTAssertTrue(clear.isHittable)

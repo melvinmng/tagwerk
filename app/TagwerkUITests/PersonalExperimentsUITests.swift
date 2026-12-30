@@ -116,8 +116,13 @@ final class PersonalExperimentsUITests: UITestCase {
                      ("experiment.variant.a", "Lesen"),
                      ("experiment.variant.b", "Schreiben")]
         for (identifier, value) in edits {
-            scrollTo(app.descendants(matching: .any)[identifier].firstMatch)
+            let field = app.descendants(matching: .any)[identifier].firstMatch
+            dragUntilClearOfBars(field, towardsTopWhileAbsent: false, what: identifier)
             typeIn(identifier, text: value)
+            eventually("The field did not retain the edit") { field.value as? String == value }
+            // Dismiss by tapping outside the input before scrolling to the next field.
+            setupBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            waitUntilGone(app.keyboards.firstMatch)
         }
 
         selectTemplate("buffer")
