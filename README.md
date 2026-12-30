@@ -321,7 +321,7 @@ Im Sprechmodus zeigt die Bedienleiste die aktive Erkennungssprache (Deutsch oder
 
 ## Tagwerk verbessern
 
-Das reguläre Projekt hat kein Telemetrieziel. Unter **Einstellungen → Datenschutz → Tagwerk verbessern** stehen die beiden freiwilligen Freigaben, die Datenvorschau und der Widerruf. Die Einrichtung lässt sich jederzeit ohne Freigabe fortsetzen. Die gesonderte Testkonfiguration akzeptiert nur eine lokale HTTPS-Verbindung im Debug-Simulator.
+Ein konfiguriertes Telemetrieziel allein aktiviert keine Erfassung. Die [Funktionsinventur](docs/telemetry-features.md) beschreibt Zählweise und Grenzen. Unter **Einstellungen → Datenschutz → Tagwerk verbessern** stehen die beiden freiwilligen Freigaben, die Datenvorschau und der Widerruf. Die Einrichtung lässt sich jederzeit ohne Freigabe fortsetzen. Die gesonderte Testkonfiguration akzeptiert nur eine lokale HTTPS-Verbindung im Debug-Simulator.
 
 [Datengrenzen, Kennzahlen und App-Store-Prüfung](docs/telemetry.md) · [Privates Dashboard, synthetische Tests und Betrieb](services/telemetry/README.md)
 
