@@ -54,6 +54,10 @@ final class FinanceTasksUITests: FinanceUITestCase {
         let title = app.textFields["financeRecurring.title"]
         eventually("The saved title did not load") { title.exists && title.value as? String == "Fitnessstudio" }
         replaceText(of: title, with: "Sportverein")
+        // The default drag starts inside the software keyboard on compact displays.
+        title.typeText("\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        XCTAssertEqual(title.value as? String, "Sportverein")
         let prompt = element("financeRecurring.cancelTaskSaveFirst")
         scrollTo(prompt, maxSwipes: 20)
         let create = app.buttons["financeRecurring.cancelTask"]

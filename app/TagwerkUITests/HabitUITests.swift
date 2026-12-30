@@ -47,7 +47,7 @@ final class HabitUITests: UITestCase {
         XCTAssertFalse(done.isEnabled)
         let manual = app.buttons["Von Hand abhaken"]
         XCTAssertTrue(manual.waitForExistence(timeout: Self.timeout) && manual.isEnabled && manual.isSelected)
-        let movement = app.buttons["Bewegung"]
+        let movement = app.buttons["habit.source.movement"]
         XCTAssertTrue(movement.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(movement.isEnabled)
         XCTAssertTrue(stateValue(of: movement).contains("Belegt durch „Bewegung“ (aktiv)"))

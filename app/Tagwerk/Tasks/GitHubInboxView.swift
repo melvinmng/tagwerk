@@ -186,8 +186,12 @@ private struct InboxIssueRow: View {
                 } label: {
                     Group {
                         if stacked {
-                            Label("Issue-Link", systemImage: "link")
-                                .fixedSize(horizontal: false, vertical: true)
+                            HStack(spacing: 8) {
+                                Image(systemName: "link").accessibilityHidden(true)
+                                WrappingTextLabel(text: String(localized: "Issue-Link"), compact: true)
+                                    .layoutPriority(1)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
                         } else {
                             Image(systemName: "link")
                         }

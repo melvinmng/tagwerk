@@ -53,6 +53,7 @@ struct HabitSheet: View {
                             }
                             .multilineTextAlignment(.leading)
                         }
+                        .accessibilityIdentifier("habit.source.\(candidate.rawValue)")
                         .accessibilityLabel(title)
                         .accessibilityValue(subtitle ?? "")
                         .disabled(owner != nil)
