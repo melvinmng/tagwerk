@@ -5134,6 +5134,16 @@
         }
       }
     },
+    "%lld übernommen, %lld fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld added, %2$lld failed."
+          }
+        }
+      }
+    },
     "%lld übersprungen": {
       "localizations": {
         "en": {
@@ -10920,6 +10930,16 @@
         }
       }
     },
+    "Aus Ende und Dauer berechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculated from the end time and duration"
+          }
+        }
+      }
+    },
     "Aus Finanzen": {
       "localizations": {
         "en": {
@@ -15140,6 +15160,16 @@
         }
       }
     },
+    "Der Beginn darf nicht in der Zukunft liegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The start time can’t be in the future."
+          }
+        }
+      }
+    },
     "Der Beginn fehlt.": {
       "localizations": {
         "en": {
@@ -15350,6 +15380,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The name can have at most 30 characters."
+          }
+        }
+      }
+    },
+    "Der Name konnte nicht geändert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t change the name."
           }
         }
       }
@@ -15602,6 +15642,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The event costs no working time. No overlap, no deadline affected."
+          }
+        }
+      }
+    },
+    "Der Termin wurde geändert oder ist nicht mehr verfügbar. Prüfe den Link im Kalender.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event has changed or is no longer available. Check the link in your calendar."
           }
         }
       }
@@ -16970,6 +17020,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The break stays as free time."
+          }
+        }
+      }
+    },
+    "Die Person wurde inzwischen geändert oder gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This person has been updated or deleted since you opened the editor."
           }
         }
       }
@@ -19248,6 +19308,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Part of the active energy from Health raises your daily budget. Devices tend to overestimate it, so half counts by default. The calorie goal applies to a day without credited activity."
+          }
+        }
+      }
+    },
+    "Ein Vorname oder ein Nachname genügt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A first name or a last name is enough."
           }
         }
       }
@@ -31020,6 +31090,16 @@
         }
       }
     },
+    "Keine Zutat wurde übernommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No ingredients were added."
+          }
+        }
+      }
+    },
     "Keine aktive Gewohnheit.": {
       "localizations": {
         "en": {
@@ -35794,6 +35874,16 @@
         }
       }
     },
+    "Nachname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last name"
+          }
+        }
+      }
+    },
     "Nachname (optional)": {
       "localizations": {
         "en": {
@@ -35860,6 +35950,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meal name"
+          }
+        }
+      }
+    },
+    "Name oder Quelle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name or source"
+          }
+        }
+      }
+    },
+    "Name ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit name"
           }
         }
       }
@@ -36745,6 +36855,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Files excluded: %lld"
+          }
+        }
+      }
+    },
+    "Nicht übernommene Zutaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingredients that couldn’t be added"
           }
         }
       }
@@ -47850,6 +47970,16 @@
         }
       }
     },
+    "Ungesicherte Änderungen verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard unsaved changes?"
+          }
+        }
+      }
+    },
     "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": {
       "localizations": {
         "en": {
@@ -50936,12 +51066,22 @@
         }
       }
     },
-    "Wenn du die Dauer änderst, bleibt das Ende gleich, bis du den Beginn selbst änderst.": {
+    "Wenn du die Dauer änderst, bleibt das Ende gleich.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Until you set a start time, changing the duration keeps the suggested end time fixed."
+            "value": "Changing the duration keeps the end time fixed."
+          }
+        }
+      }
+    },
+    "Wenn du die Dauer änderst, bleibt der Beginn gleich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the duration keeps the start time fixed."
           }
         }
       }

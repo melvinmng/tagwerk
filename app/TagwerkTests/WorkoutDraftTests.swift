@@ -152,6 +152,79 @@ struct WorkoutDraftTests {
         #expect(!draft.keepsProposedEnd)
     }
 
+    @Test func onlyChangingAnEndpointSwitchesWhichTimeStaysFixed() {
+        var draft = WorkoutDraft(model: model, existing: nil, initialMinutes: 37)
+        let end = clock.now.addingTimeInterval(-2 * 3_600)
+        draft.end = end
+        #expect(draft.minutes == 37)
+        #expect(draft.start == end.addingTimeInterval(-37 * 60))
+
+        let calculatedStart = draft.start
+        draft.start = calculatedStart
+        draft.minutes = 60
+        #expect(draft.end == end)
+        #expect(draft.start == end.addingTimeInterval(-3_600))
+
+        let start = end.addingTimeInterval(-45 * 60)
+        draft.start = start
+        let calculatedEnd = draft.end
+        draft.end = calculatedEnd
+        draft.minutes = 20
+        #expect(draft.start == start)
+        #expect(draft.end == start.addingTimeInterval(20 * 60))
+
+        draft.end = end
+        draft.minutes = 30
+        #expect(draft.value.start == end.addingTimeInterval(-30 * 60))
+        #expect(draft.value.end == end)
+    }
+
+    @Test func shorteningAWorkoutWithAFutureEndRequiresAValidStart() {
+        var draft = WorkoutDraft(model: model, existing: nil, initialMinutes: 45)
+        draft.start = clock.now.addingTimeInterval(-15 * 60)
+        #expect(draft.end == clock.now.addingTimeInterval(30 * 60))
+        #expect(draft.startError(at: clock.now) == nil)
+
+        draft.end = clock.now.addingTimeInterval(10 * 60)
+        draft.minutes = 5
+        #expect(draft.startError(at: clock.now) != nil)
+        draft.minutes = 10
+        #expect(draft.start == clock.now)
+        #expect(draft.startError(at: clock.now) == nil)
+    }
+
+    @Test func chosenEndAcrossMidnightSurvivesSavingAndEditing() async throws {
+        let midnight = calendar.startOfDay(for: clock.now)
+        let locale = Locale(identifier: "de_DE")
+        var draft = WorkoutDraft(model: model, existing: nil, initialActivity: .running, initialMinutes: 45, locale: locale)
+        draft.kilocaloriesText = "239,006"
+        draft.end = midnight.addingTimeInterval(10 * 60)
+        #expect(draft.start == midnight.addingTimeInterval(-35 * 60))
+        await model.saveWorkout(draft.value, isNew: true)
+
+        let reader = IntakeStore(context: ModelContext(container))
+        let saved = try #require(reader.latestWorkout())
+        var reopened = WorkoutDraft(model: model, existing: saved, locale: locale)
+        #expect(reopened.value == draft.value)
+        #expect(reopened.start == draft.start)
+        #expect(reopened.end == draft.end)
+
+        reopened.end = midnight.addingTimeInterval(5 * 60)
+        reopened.minutes = 25
+        await model.saveWorkout(reopened.value, isNew: false)
+        let interval = DateInterval(start: midnight.addingTimeInterval(-3_600), end: clock.now)
+        let records = IntakeStore(context: ModelContext(container)).workouts(in: interval)
+        #expect(records.count == 1)
+        let edited = try #require(records.first)
+        let finalDraft = WorkoutDraft(model: model, existing: edited, locale: locale)
+        #expect(finalDraft.value.id == saved.id)
+        #expect(finalDraft.activity == .running)
+        #expect(finalDraft.kilocaloriesText == "239,006")
+        #expect(finalDraft.minutes == 25)
+        #expect(finalDraft.start == midnight.addingTimeInterval(-20 * 60))
+        #expect(finalDraft.end == midnight.addingTimeInterval(5 * 60))
+    }
+
     @Test func durationChangesCanMoveTheStartAcrossMidnightInBothDirections() {
         let midnight = calendar.startOfDay(for: clock.now)
         let end = midnight.addingTimeInterval(10 * 60)

@@ -84,6 +84,61 @@ struct PlanningModelTests {
         #expect(model.resolveEvent(matching: elsewhere) == nil)   // "other" is not a readable calendar
     }
 
+    @Test func eventLink_rechecksTheFullURLOnEveryActionWithoutReloadingThePlan() async throws {
+        var opened = timedEvent("meeting", at(18, 9), at(18, 10))
+        opened.url = URL(string: "https://meet.example.com/room?code=a%2Fb#join")
+        opened.isEditable = false
+        let link = try #require(EventWebLink(opened.url))
+        calendarStore.storedEvents = [opened]
+        let model = await model()
+        calendarStore.storedEvents[0].version = "2"
+        #expect(model.confirmedEventLink(link, for: opened) == link.url)
+
+        calendarStore.storedEvents[0].url = URL(string: "https://meet.example.com/room?code=new#join")
+        #expect(model.confirmedEventLink(link, for: opened) == nil)
+        // Even if the sheet has redrawn, the replacement link on the same host needs a newly opened detail.
+        let replacement = try #require(EventWebLink(calendarStore.storedEvents[0].url))
+        #expect(model.confirmedEventLink(replacement, for: opened) == nil)
+        #expect(model.confirmedEventLink(replacement, for: calendarStore.storedEvents[0]) == replacement.url)
+        calendarStore.storedEvents[0].url = URL(string: "https://meet.example.com/room?code=a%2Fb#other")
+        #expect(model.confirmedEventLink(link, for: opened) == nil)
+        calendarStore.storedEvents[0].url = nil
+        #expect(model.confirmedEventLink(link, for: opened) == nil)
+        calendarStore.storedEvents = []
+        #expect(model.confirmedEventLink(link, for: opened) == nil)
+    }
+
+    @Test func eventLink_rejectsMovedCancelledAndDeletedOccurrencesEvenWithTheSameURL() async throws {
+        let model = await model()
+        var opened = timedEvent("series|1", at(18, 9), at(18, 10))
+        opened.isRecurring = true
+        opened.url = URL(string: "https://meet.example.com/room")
+        opened.mergedCalendarIDs = ["copy"]
+        let link = try #require(EventWebLink(opened.url))
+        var current = opened
+        current.id = "series#work|1"
+        current.mergedCalendarIDs = []
+        calendarStore.storedEvents = [current]
+        #expect(model.confirmedEventLink(link, for: opened) == link.url)
+
+        calendarStore.storedEvents[0].start = at(18, 9, 15)
+        #expect(model.confirmedEventLink(link, for: opened) == nil)
+        calendarStore.storedEvents = [current]
+        calendarStore.storedEvents[0].isCancelled = true
+        #expect(model.confirmedEventLink(link, for: opened) == nil)
+        calendarStore.storedEvents = [current]
+        calendarStore.storedEvents[0].calendarID = "copy"
+        #expect(model.confirmedEventLink(link, for: opened) == nil)
+        // A detached occurrence now starts at the same time. Only the original occurrence counts.
+        var other = current
+        other.id = "series|2"
+        other.isRecurring = false
+        calendarStore.storedEvents = [other, current]
+        #expect(model.confirmedEventLink(link, for: opened) == link.url)
+        calendarStore.storedEvents = [other]
+        #expect(model.confirmedEventLink(link, for: opened) == nil)
+    }
+
     @Test func didHandOver_removesDayAndFutureBlocks_keepsPastBlocks() async throws {
         let model = await model()
         let issue = github.tasks[0]

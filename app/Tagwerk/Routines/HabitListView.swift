@@ -7,8 +7,15 @@ struct HabitListView: View {
     @State private var sheet: Habit?
     @State private var creating = false
     @State private var adoptingSuggestions = false
+    @State private var searchText = ""
+    @State private var editMode: EditMode = .inactive
+
+    private var search: HabitListSearch {
+        HabitListSearch(habits: model.habits, query: searchText)
+    }
 
     var body: some View {
+        let search = self.search
         List {
             Section {
                 Text("\(model.todayCounter?.total ?? 0) aktiv")
@@ -18,7 +25,11 @@ struct HabitListView: View {
                 }
             }
             Section {
-                ForEach(model.habits) { habit in
+                if search.results.isEmpty && !search.query.isEmpty {
+                    ContentUnavailableView.search(text: search.query)
+                        .listRowBackground(Color.clear)
+                }
+                ForEach(search.results) { habit in
                     Button { sheet = habit } label: {
                         HStack(spacing: 12) {
                             Image(systemName: habit.symbol).frame(width: 28).foregroundStyle(.secondaryText)
@@ -38,16 +49,22 @@ struct HabitListView: View {
                         pauseButton(for: habit).tint(.indigo)
                     }
                 }
-                .onMove { source, destination in
-                    var ids = model.habits.map(\.id)
-                    ids.move(fromOffsets: source, toOffset: destination)
-                    model.reorder(ids)
-                }
+                .onMove(perform: search.canReorder ? moveHabits : nil)
             }
         }
+        .environment(\.editMode, $editMode)
+        .onChange(of: search.canReorder) { _, canReorder in
+            if !canReorder { editMode = .inactive }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .adaptiveListSearch(text: $searchText, prompt: Text("Name oder Quelle"))
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
         .navigationTitle("Gewohnheiten")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if model.habits.count > 1 { EditButton() } }
+        .toolbar {
+            if search.canReorder { EditButton().environment(\.editMode, $editMode) }
+        }
         .sheet(item: $sheet) { habit in HabitSheet(model: model, habit: habit) }
         .sheet(isPresented: $creating) { HabitSheet(model: model, habit: nil) }
         .sheet(isPresented: $adoptingSuggestions) { HabitSuggestionSheet(model: model) }
@@ -70,5 +87,13 @@ struct HabitListView: View {
             parts.append(String(localized: "Aktiv"))
         }
         return parts.joined(separator: " · ")
+    }
+
+    private func moveHabits(from source: IndexSet, to destination: Int) {
+        // A drag started before the first keystroke can finish after the filter changed.
+        guard search.canReorder else { return }
+        var ids = model.habits.map(\.id)
+        ids.move(fromOffsets: source, toOffset: destination)
+        model.reorder(ids)
     }
 }

@@ -562,42 +562,77 @@ final class ShoppingModel {
     /// The start of "all time" for completed items. Not `Date.distantPast`: EventKit may refuse a range that wide.
     private static let beginningOfTime = Date(timeIntervalSince1970: 0)
 
-    /// Every completed reminder of the shopping list, however long ago it was completed; empty without a usable list.
-    private func allCompletedRecords() async -> [ReminderRecord] {
-        guard store.accessState == .fullAccess, let listID = settings.shoppingListID,
-              store.lists().contains(where: { $0.id == listID }) else { return [] }
+    private func allCompletedRecords(in listID: String) async -> [ReminderRecord] {
         let interval = DateInterval(start: Self.beginningOfTime, end: now().addingTimeInterval(60))
         return await store.completedReminders(in: interval, listIDs: [listID])
     }
 
     /// How many completed items the shopping list holds, also those older than the "Erledigt" section shows.
     func allCompletedCount() async -> Int {
-        await allCompletedRecords().count
+        guard store.accessState == .fullAccess, let listID = settings.shoppingListID,
+              store.lists().contains(where: { $0.id == listID }) else { return 0 }
+        return await allCompletedRecords(in: listID).count
     }
 
-    /// Deletes every completed item of the shopping list, also those completed longer ago than the "Erledigt" section
-    /// shows. Each one is checked against the shopping list first, so no other list is touched. Returns the number deleted.
+    enum DeletionScope {
+        case completed
+        case entireList
+    }
+
+    /// The question and the destructive button must refer to the same set, even across a reload.
+    struct DeletionPlan {
+        let scope: DeletionScope
+        let listID: String
+        let itemIDs: Set<String>
+        let completedCount: Int
+
+        var count: Int { itemIDs.count }
+    }
+
+    private func canDelete(in listID: String) -> Bool {
+        loadedListID == listID && settings.shoppingListID == listID && store.accessState == .fullAccess
+            && store.lists().contains { $0.id == listID && $0.isWritable }
+    }
+
+    /// Read both sets from the original list. An item checked off between reads can occur in both.
+    func prepareDeletion(_ scope: DeletionScope, in listID: String) async -> DeletionPlan? {
+        guard canDelete(in: listID) else { return nil }
+        var ids = Set<String>()
+        if scope == .entireList {
+            let open = await store.openReminders(in: [listID])
+            guard canDelete(in: listID) else { return nil }
+            ids.formUnion(open.map(\.id))
+        }
+        let completed = await allCompletedRecords(in: listID)
+        guard canDelete(in: listID) else { return nil }
+        ids.formUnion(completed.map(\.id))
+        return DeletionPlan(scope: scope, listID: listID, itemIDs: ids, completedCount: completed.count)
+    }
+
+    /// Immediate actions for callers without a confirmation dialog.
     @discardableResult
     func removeAllCompleted(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
-        let records = await allCompletedRecords()
-        return await remove(records, completedOnly: true, undo: undo, didRestore: didRestore)
+        guard let listID = settings.shoppingListID else { return 0 }
+        if state != .ready { await reload() }
+        guard let plan = await prepareDeletion(.completed, in: listID) else { return 0 }
+        return await remove(plan, undo: undo, didRestore: didRestore)
     }
 
-    /// The list, its categories and all name assignments stay in place.
     @discardableResult
     func clearList(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
-        guard state == .ready, let listID = settings.shoppingListID else { return 0 }
-        let records = await store.openReminders(in: [listID]) + (await allCompletedRecords())
-        guard settings.shoppingListID == listID else { return 0 }
-        return await remove(records, completedOnly: false, undo: undo, didRestore: didRestore)
+        guard state == .ready, let listID = settings.shoppingListID,
+              let plan = await prepareDeletion(.entireList, in: listID) else { return 0 }
+        return await remove(plan, undo: undo, didRestore: didRestore)
     }
 
-    private func remove(_ records: [ReminderRecord], completedOnly: Bool, undo: UndoCenter?,
-                        didRestore: @escaping @MainActor () -> Void) async -> Int {
+    @discardableResult
+    func remove(_ plan: DeletionPlan, undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
+        guard canDelete(in: plan.listID) else { return 0 }
         var deleted: [ReminderRecord] = []
-        for record in records {
-            guard let fresh = try? shoppingRecord(record.id), !completedOnly || fresh.isCompleted else { continue }
-            if (try? store.delete(id: fresh.id)) != nil { deleted.append(fresh) }
+        for id in plan.itemIDs {
+            guard let fresh = try? shoppingRecord(id), fresh.id == id, fresh.listID == plan.listID,
+                  plan.scope == .entireList || fresh.isCompleted else { continue }
+            if (try? store.delete(id: id)) != nil { deleted.append(fresh) }
         }
         offerDeletionUndo(deleted, undo: undo, didRestore: didRestore)
         await reload()
