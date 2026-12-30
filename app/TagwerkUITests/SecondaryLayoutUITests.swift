@@ -273,8 +273,10 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestScreen", "layout.linkDeadline"])
         let field = adaptiveListSearchField
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
-        let exam = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Klausur Statistik")).firstMatch
-        let task = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pretest vorbereiten")).firstMatch
+        // Planning may still expose a button for the same task behind the picker.
+        let results = app.buttons.matching(identifier: "deadlinePicker.result")
+        let exam = results.matching(NSPredicate(format: "label BEGINSWITH %@", "Klausur Statistik")).firstMatch
+        let task = results.matching(NSPredicate(format: "label BEGINSWITH %@", "Pretest vorbereiten")).firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: Self.timeout))
 
         field.tap()
@@ -285,7 +287,7 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         replaceText(of: field, with: "zzznichtgefunden")
         let noResults = app.staticTexts["Keine Treffer für „zzznichtgefunden“."].firstMatch
         XCTAssertTrue(noResults.waitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(exam.exists)
+        XCTAssertTrue(exam.waitForNonExistence(timeout: Self.timeout))
         XCTAssertFalse(app.staticTexts["Keine Deadline nach diesem Termin"].exists)
 
         replaceText(of: field, with: "demo uni")
@@ -296,7 +298,7 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertTrue(clear.isHittable)
         clear.tap()
         XCTAssertTrue(task.waitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(noResults.exists)
+        XCTAssertTrue(noResults.waitForNonExistence(timeout: Self.timeout))
     }
 
     func testLinkDeadlineShowsMissingTargetsEvenWithAQuery() {
