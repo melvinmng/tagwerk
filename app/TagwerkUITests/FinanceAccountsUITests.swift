@@ -197,6 +197,48 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "financeHistory.row."))
     }
 
+    func testBalanceEntryProtectsInvalidInputAndDiscardsOnlyAfterConfirmation() {
+        openFinance()
+        let original = netWorthLabel()
+        tapButton(AccessibilityID.Finance.balances)
+        let field = app.textFields[AccessibilityID.Finance.balancesField("Girokonto")]
+        let save = app.buttons[AccessibilityID.Finance.balancesSave]
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        enter("12,345", into: field)
+        eventually("An invalid balance must block saving") { !save.isEnabled }
+
+        app.navigationBars["Stände eintragen"].swipeDown()
+        XCTAssertEqual(field.value as? String, "12,345")
+        tapButton(AccessibilityID.Finance.balancesCancel)
+        let prompt = app.alerts["Ungesicherte Änderungen verwerfen?"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        prompt.buttons["Weiter bearbeiten"].firstMatch.tap()
+        waitUntilGone(prompt)
+        XCTAssertEqual(field.value as? String, "12,345")
+        XCTAssertFalse(save.isEnabled)
+
+        replaceText(of: field, with: "12,34")
+        eventually("The corrected balance must be valid") { save.isEnabled }
+        tapButton(AccessibilityID.Finance.balancesCancel)
+        XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        prompt.buttons["Verwerfen"].firstMatch.tap()
+        waitUntilGone(save)
+        XCTAssertEqual(netWorthLabel(), original)
+    }
+
+    func testBalanceEntryCancelsDirectlyAfterClearingTheLastField() {
+        openFinance()
+        tapButton(AccessibilityID.Finance.balances)
+        let field = app.textFields[AccessibilityID.Finance.balancesField("Girokonto")]
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        enter("0", into: field)
+        field.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(text(beginningWith: "Übernimmt 2.340,18").waitForExistence(timeout: Self.timeout))
+        tapButton(AccessibilityID.Finance.balancesCancel)
+        waitUntilGone(app.buttons[AccessibilityID.Finance.balancesSave])
+        XCTAssertFalse(app.alerts["Ungesicherte Änderungen verwerfen?"].exists)
+    }
+
     func testRecordBalancesUpdatesNetWorth() {
         openFinance()
         let before = text(beginningWith: "Stände vom")

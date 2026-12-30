@@ -11,12 +11,10 @@ struct ShoppingListView: View {
     @State private var searchText = ""
     @State private var editing: ShoppingItem?
     @State private var showsCompleted = false
-    @State private var confirmsRemoveCompleted = false
-    @State private var confirmsClearList = false
-    /// Completed items of the whole list (not only those of the last seven days), loaded when the page appears and when a
-    /// confirmation opens.
+    @State private var preparingDeletion: Task<Void, Never>?
+    @State private var pendingDeletion: ShoppingModel.DeletionPlan?
+    /// The menu count includes completed items older than seven days. A confirmation has its own fixed count.
     @State private var completedTotal = 0
-    @State private var clearListTotal = 0
     @State private var showsCategories = false
     /// The line above the input field: feedback after adding or the text of a write error.
     @State private var notice: String?
@@ -62,28 +60,20 @@ struct ShoppingListView: View {
                 Button("Anlegen", action: createCategory)
                 Button("Abbrechen", role: .cancel) {}
             }
-            .confirmationDialog(Self.removeCompletedQuestion(count: completedTotal), isPresented: $confirmsRemoveCompleted,
-                                titleVisibility: .visible) {
-                Button("Entfernen", role: .destructive) {
-                    Task {
-                        await model.removeAllCompleted(undo: environment.undo, didRestore: refreshCompletedTotal)
-                        completedTotal = await model.allCompletedCount()
-                    }
+            .confirmationDialog(deletionQuestion, isPresented: deletionPresented, titleVisibility: .visible,
+                                presenting: pendingDeletion) { plan in
+                if plan.scope == .completed {
+                    Button("Entfernen", role: .destructive) { confirmDeletion(plan) }
+                } else {
+                    Button("Liste leeren", role: .destructive) { confirmDeletion(plan) }
                 }
                 Button("Abbrechen", role: .cancel) {}
-            } message: {
-                Text(Self.remindersNotice(count: completedTotal))
+            } message: { plan in
+                Text(Self.remindersNotice(count: plan.count))
             }
-            .confirmationDialog(Self.clearListQuestion(count: clearListTotal), isPresented: $confirmsClearList, titleVisibility: .visible) {
-                Button("Liste leeren", role: .destructive) {
-                    Task {
-                        await model.clearList(undo: environment.undo, didRestore: refreshCompletedTotal)
-                        completedTotal = await model.allCompletedCount()
-                    }
-                }
-                Button("Abbrechen", role: .cancel) {}
-            } message: {
-                Text(Self.remindersNotice(count: clearListTotal))
+            .onChange(of: environment.settings.shoppingListID) {
+                cancelDeletion()
+                refreshCompletedTotal()
             }
             .task {
                 // A reason that arrived while the page was not shown is stale by now.
@@ -132,6 +122,7 @@ struct ShoppingListView: View {
                 }
             }
             .onDisappear {
+                cancelDeletion()
                 cancelSorting()
                 translation?.cancel()
             }
@@ -456,6 +447,7 @@ struct ShoppingListView: View {
         let busy = sorting != nil || translation?.isTranslating == true
         let completedCount = Self.completedCount(total: completedTotal, shown: model.completedItems.count)
         let listCount = model.openItems.count + completedCount
+        let listID = environment.settings.shoppingListID
         return Menu {
             Section {
                 Button { showsRecipe = true } label: {
@@ -495,15 +487,15 @@ struct ShoppingListView: View {
                 Button { showsCategories = true } label: { Label("Kategorien verwalten", systemImage: "list.bullet.indent") }
             }
             Section {
-                Button(action: askRemoveCompleted) {
+                Button { askDeletion(.completed, in: listID) } label: {
                     Label(Self.removeCompletedTitle(count: completedCount), systemImage: "checkmark.circle")
                 }
-                .disabled(completedCount == 0)
+                .disabled(completedCount == 0 || preparingDeletion != nil)
                 .accessibilityIdentifier(AccessibilityID.Shopping.removeCompleted)
-                Button(role: .destructive, action: askClearList) {
+                Button(role: .destructive) { askDeletion(.entireList, in: listID) } label: {
                     Label(Self.clearListTitle(count: listCount), systemImage: "trash")
                 }
-                .disabled(listCount == 0)
+                .disabled(listCount == 0 || preparingDeletion != nil)
                 .accessibilityIdentifier(AccessibilityID.Shopping.clearList)
             }
         } label: {
@@ -548,19 +540,45 @@ struct ShoppingListView: View {
         Task { completedTotal = await model.allCompletedCount() }
     }
 
-    /// Reads the number first, so the question names what is really deleted, including items older than seven days.
-    private func askRemoveCompleted() {
-        Task {
-            completedTotal = await model.allCompletedCount()
-            if completedTotal > 0 { confirmsRemoveCompleted = true } else { notice = String(localized: "Es gibt keine erledigten Artikel.") }
+    private var deletionPresented: Binding<Bool> {
+        Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } })
+    }
+
+    private var deletionQuestion: String {
+        guard let plan = pendingDeletion else { return "" }
+        return plan.scope == .completed ? Self.removeCompletedQuestion(count: plan.count) : Self.clearListQuestion(count: plan.count)
+    }
+
+    private func askDeletion(_ scope: ShoppingModel.DeletionScope, in listID: String?) {
+        guard let listID, preparingDeletion == nil, pendingDeletion == nil else { return }
+        preparingDeletion = Task {
+            let plan = await model.prepareDeletion(scope, in: listID)
+            guard !Task.isCancelled else { return }
+            preparingDeletion = nil
+            guard let plan else {
+                notice = String(localized: "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar.")
+                return
+            }
+            completedTotal = plan.completedCount
+            guard plan.count > 0 else {
+                notice = scope == .completed ? String(localized: "Es gibt keine erledigten Artikel.")
+                    : String(localized: "Die Liste ist schon leer.")
+                return
+            }
+            pendingDeletion = plan
         }
     }
 
-    private func askClearList() {
+    private func cancelDeletion() {
+        preparingDeletion?.cancel()
+        preparingDeletion = nil
+        pendingDeletion = nil
+    }
+
+    private func confirmDeletion(_ plan: ShoppingModel.DeletionPlan) {
         Task {
+            await model.remove(plan, undo: environment.undo, didRestore: refreshCompletedTotal)
             completedTotal = await model.allCompletedCount()
-            clearListTotal = model.openItems.count + completedTotal
-            if clearListTotal > 0 { confirmsClearList = true } else { notice = String(localized: "Die Liste ist schon leer.") }
         }
     }
 

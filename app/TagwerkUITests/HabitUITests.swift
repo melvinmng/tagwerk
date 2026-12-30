@@ -61,7 +61,7 @@ final class HabitUITests: UITestCase {
         for (shouldPause, expectedCount) in [(true, 10), (false, 11)] {
             let firstHabit = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tag reflektieren")).firstMatch
             eventually("The first suggestion is missing from the list") { firstHabit.exists && firstHabit.isHittable }
-            XCTAssertEqual(firstHabit.label.contains("pausiert"), !shouldPause)
+            XCTAssertEqual(self.stateValue(of: firstHabit).hasSuffix("pausiert"), !shouldPause)
             firstHabit.tap()
             let editor = app.navigationBars["Gewohnheit"]
             XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
@@ -75,8 +75,42 @@ final class HabitUITests: UITestCase {
             waitUntilGone(editor)
             XCTAssertTrue(app.staticTexts["\(expectedCount) aktiv"].waitForExistence(timeout: Self.timeout))
             eventually("The saved pause state is missing from the habit row") {
-                firstHabit.exists && firstHabit.label.contains("pausiert") == shouldPause
+                firstHabit.exists && self.stateValue(of: firstHabit).hasSuffix("pausiert") == shouldPause
             }
+        }
+    }
+
+    func testSearchingWhileEditingAllowsPausingAndRestoresTheListOrder() {
+        openListWithAllSuggestions()
+        let first = app.buttons["Tag reflektieren"].firstMatch
+        let second = app.buttons["Bett machen"].firstMatch
+        let field = adaptiveListSearchField
+        XCTAssertTrue(second.waitForExistence(timeout: Self.timeout))
+        tapButton("Bearbeiten")
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("abschluss\n")
+        waitUntilGone(second)
+        eventually("The automatic source should match the first habit") { first.exists && first.isHittable }
+
+        waitUntilScreenIsStable()
+        XCTAssertFalse(app.buttons["Bearbeiten"].exists)
+        first.swipeLeft()
+        tapButton("Pausieren")
+        eventually("The paused habit should stay in the results") {
+            first.exists && self.stateValue(of: first).hasSuffix("pausiert")
+        }
+        replaceText(of: field, with: "zzzx")
+        waitUntilGone(first)
+        let empty = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "zzzx")).firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+
+        replaceText(of: field, with: "reflekt")
+        XCTAssertTrue(first.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(second.exists)
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "reflekt".count))
+        eventually("Clearing the query should restore both habits in their original order") {
+            first.exists && second.exists && first.frame.minY < second.frame.minY
         }
     }
 

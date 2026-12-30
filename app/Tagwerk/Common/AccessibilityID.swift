@@ -94,6 +94,7 @@ enum AccessibilityID {
         static let detailCircle = "friendDetail.circle"
         static let detailCustomToggle = "friendDetail.customToggle"
         static let detailCustomStepper = "friendDetail.customStepper"
+        static let detailRename = "friendDetail.rename"
         static let detailRefresh = "friendDetail.refresh"
         static let detailDelete = "friendDetail.delete"
         static let detailDeleteConfirm = "friendDetail.deleteConfirm"
@@ -120,6 +121,11 @@ enum AccessibilityID {
         static let addCircle = "friendAdd.circle"
         static let addSave = "friendAdd.save"
         static let addCancel = "friendAdd.cancel"
+        /// The name editor for a person without a linked contact.
+        static let renameGivenName = "friendRename.givenName"
+        static let renameFamilyName = "friendRename.familyName"
+        static let renameSave = "friendRename.save"
+        static let renameCancel = "friendRename.cancel"
         /// The page Einstellungen › Freunde.
         /// `circle` is the raw value of the circle: close, friends or acquaintances.
         static func settingsCircle(_ circle: String) -> String { "friendsSettings.circle.\(circle)" }
@@ -386,6 +392,8 @@ enum AccessibilityID {
         static let quickWeight = "capture.quickWeight"
         static let weightField = "capture.weightField"
         static let weightSave = "capture.weightSave"
+        static let workoutStart = "capture.workoutStart"
+        static let workoutEnd = "capture.workoutEnd"
         /// The weight row of the morning start.
         static let morningWeight = "capture.morningWeight"
         static let earlierGoalPlan = "capture.earlierGoalPlan"

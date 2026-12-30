@@ -22,6 +22,7 @@ struct EntrySheet: View {
     @State private var savingTime = false
     @State private var timeError: String?
     @State private var copiedEventLink: URL?
+    @State private var showingStaleEventLink = false
     @State private var editing = false
     @State private var usingTemplate = false
     @State private var movingDay = false
@@ -55,6 +56,11 @@ struct EntrySheet: View {
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
+            .alert("Hinweis", isPresented: $showingStaleEventLink) {
+                Button("OK") {}
+            } message: {
+                Text("Der Termin wurde geändert oder ist nicht mehr verfügbar. Prüfe den Link im Kalender.")
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.done) {
@@ -641,10 +647,19 @@ struct EntrySheet: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func withConfirmedLink(_ link: EventWebLink, perform: (URL) -> Void) {
+        guard let opened = entry.calendarEvent, let url = model.confirmedEventLink(link, for: opened) else {
+            copiedEventLink = nil
+            showingStaleEventLink = true
+            return
+        }
+        perform(url)
+    }
+
     @ViewBuilder
     private func eventLinkRows(_ link: EventWebLink) -> some View {
         Button {
-            openURL(link.url)
+            withConfirmedLink(link) { openURL($0) }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Link öffnen")
@@ -661,9 +676,11 @@ struct EntrySheet: View {
         .accessibilityIdentifier(AccessibilityID.EventLink.open)
 
         Button {
-            UIPasteboard.general.url = link.url
-            copiedEventLink = link.url
-            AccessibilityNotification.Announcement(String(localized: "Link kopiert")).post()
+            withConfirmedLink(link) { url in
+                UIPasteboard.general.url = url
+                copiedEventLink = url
+                AccessibilityNotification.Announcement(String(localized: "Link kopiert")).post()
+            }
         } label: {
             FormActionLabel("Link kopieren", systemImage: "doc.on.doc")
         }

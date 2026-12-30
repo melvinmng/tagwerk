@@ -87,6 +87,95 @@ struct FriendsStoreTests {
         #expect(friend.snoozedUntilKey == nil)
     }
 
+    @Test func undoLogKeepsANewerBackdatedContactEvenWithTheSameTimestamp() throws {
+        let friend = try addJonas()
+        store.snooze(friend.id, until: ago(-7))
+        let undo = try #require(store.logContactWithUndo(FriendContactDraft(day: today), for: friend))
+        let writer = FriendsStore(context: container.mainContext, now: { clock.now }, calendar: calendar)
+        let later = try #require(writer.logContact(friendID: friend.id, day: ago(5), kind: .wrote, source: .evening))
+        undo()
+        #expect(store.contacts(of: friend.id).map(\.id) == [later.id])
+        #expect(friend.snoozedUntilKey == nil)
+    }
+
+    @Test func undoLogPreservesANewerSnoozeEvenIfItWasCancelled() throws {
+        let friend = try addJonas()
+        let draft = FriendContactDraft(kind: .wrote, day: today)
+        store.snooze(friend.id, until: ago(-2))
+        let undo = try #require(store.logContactWithUndo(draft, for: friend))
+        store.snooze(friend.id, until: ago(-7))
+        undo()
+        #expect(friend.snoozedUntilKey == "2026-11-25")
+        #expect(store.contacts(of: friend.id).isEmpty)
+
+        let secondUndo = try #require(store.logContactWithUndo(draft, for: friend))
+        store.snooze(friend.id, until: ago(-5))
+        friend.snoozedUntilKey = nil
+        try container.mainContext.save()
+        secondUndo()
+        #expect(friend.snoozedUntilKey == nil)
+        #expect(store.contacts(of: friend.id).isEmpty)
+    }
+
+    @Test func undoLogDoesNotRestoreASnoozeOnItsDueDay() throws {
+        let friend = try addJonas()
+        store.snooze(friend.id, until: ago(-1))
+        let undo = try #require(store.logContactWithUndo(FriendContactDraft(day: today), for: friend))
+        clock.now = ago(-1).startDate(in: calendar)
+        undo()
+        #expect(friend.snoozedUntilKey == nil)
+        #expect(store.contacts(of: friend.id).isEmpty)
+    }
+
+    @Test(arguments: ["2026-11-17", "2026-11-31", "invalid"])
+    func undoLogDiscardsExpiredAndInvalidSnoozeKeys(_ key: String) throws {
+        let friend = try addJonas()
+        friend.snoozedUntilKey = key
+        let undo = try #require(store.logContactWithUndo(FriendContactDraft(day: today), for: friend))
+        undo()
+        #expect(friend.snoozedUntilKey == nil)
+        #expect(store.contacts(of: friend.id).isEmpty)
+    }
+
+    @Test func undoLogRespectsChangesToEarlierHistory() throws {
+        let friend = try addJonas()
+        let earlier = try #require(store.logContact(friendID: friend.id, day: ago(21), kind: .met))
+        store.snooze(friend.id, until: ago(-7))
+        let undo = try #require(store.logContactWithUndo(FriendContactDraft(day: today), for: friend))
+        #expect(store.updateContact(earlier.id, day: ago(1), kind: .called, note: "Workshop"))
+        undo()
+        #expect(store.contacts(of: friend.id).map(\.id) == [earlier.id])
+        #expect(earlier.kind == .called && earlier.note == "Workshop")
+        #expect(friend.snoozedUntilKey == nil)
+    }
+
+    @Test func undoLogIgnoresAReplacementWithTheSameValues() throws {
+        let friend = try addJonas()
+        store.snooze(friend.id, until: ago(-7))
+        let undo = try #require(store.logContactWithUndo(FriendContactDraft(day: today), for: friend))
+        let original = try #require(store.contacts(of: friend.id).first)
+        let copy = FriendContactBackup(original)
+        store.deleteContact(copy.id)
+        container.mainContext.insert(copy.makeRecord())
+        try container.mainContext.save()
+        undo()
+        #expect(store.contacts(of: friend.id).map(FriendContactBackup.init) == [copy])
+        #expect(friend.snoozedUntilKey == nil)
+    }
+
+    @Test func undoLogDoesNotChangeAReplacementPerson() throws {
+        let friend = try addJonas()
+        store.snooze(friend.id, until: ago(-7))
+        let undo = try #require(store.logContactWithUndo(FriendContactDraft(day: today), for: friend))
+        let replacement = FriendBackup(friend).makeRecord()
+        container.mainContext.delete(friend)
+        container.mainContext.insert(replacement)
+        try container.mainContext.save()
+        undo()
+        #expect(store.contacts(of: replacement.id).count == 1)
+        #expect(replacement.snoozedUntilKey == nil)
+    }
+
     @Test func contacts_newestFirst() throws {
         let friend = try addJonas()
         let older = try #require(store.logContact(friendID: friend.id, day: ago(10), kind: .met))
