@@ -8,6 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from deploy import PREFIX, audit
 from pilot import ROOT, RUNTIME, STORAGE, encrypted_store, output, require, supported_host, verify
 
 MAPPER = "tagwerk-telemetry"
@@ -26,6 +27,8 @@ COMPOSE = (
     "compose.yaml",
     "-f",
     "compose.pilot.yaml",
+    "-f",
+    "images.json",
     "-p",
     "tagwerk-pilot",
 )
@@ -67,7 +70,7 @@ def secure(path):
     return path.resolve() == path and path.stat().st_uid == 0 and not path.stat().st_mode & 0o077
 
 
-def unlock():
+def unlock(*, initialize=False):
     require(IMAGE.is_file() and secure(IMAGE) and secure(IMAGE.parent), "Missing protected volume")
     require(CREDENTIAL.is_file() and secure(CREDENTIAL), "Missing key")
     require(output("cryptsetup", "luksUUID", IMAGE) == os.environ["PILOT_VOLUME_UUID"], "Wrong volume")
@@ -88,10 +91,9 @@ def unlock():
     STORAGE.mkdir(mode=0o700, exist_ok=True)
     require(secure(STORAGE), "Unsafe mount point")
     run("mount", "-t", "ext4", "-o", "nodev,nosuid,noexec", DEVICE, STORAGE)
-    require(
-        encrypted_store() and (STORAGE / "pgdata/PG_VERSION").read_text().strip() == "16",
-        "Missing initialized database",
-    )
+    require(encrypted_store(), "Encrypted volume required")
+    if not initialize:
+        require((STORAGE / "pgdata/PG_VERSION").read_text().strip() == "16", "Missing initialized database")
 
 
 def healthy():
@@ -119,6 +121,23 @@ def prepare():
     run("./init-pilot.sh")
     (RUNTIME / "started").touch()
     run(*COMPOSE, "up", "--pull", "never", "--no-build", "--wait", "db")
+    run(
+        *COMPOSE,
+        "exec",
+        "-T",
+        "db",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        "DO $$ BEGIN IF EXISTS (SELECT FROM pg_database WHERE datname IN ('tagwerk_previous','tagwerk_restore')) "
+        "THEN RAISE EXCEPTION 'Unresolved recovery'; END IF; END $$",
+    )
     run(
         *COMPOSE,
         "exec",
@@ -218,12 +237,13 @@ def stop():
 
 
 if __name__ == "__main__":
-    require(os.getuid() == 0 and Path("/opt/tagwerk-telemetry") == ROOT, "Requires system installation")
+    require(os.getuid() == 0 and ROOT.parent == PREFIX, "Requires system installation")
     RUNTIME.mkdir(mode=0o700, exist_ok=True)
     require(secure(RUNTIME), "Unsafe runtime path")
     if sys.argv[1:] == ["--stop"]:
         stop()
     elif len(sys.argv) == 1:
+        audit(os.environ["PILOT_COMMIT"])
         supervise()
     else:
         raise SystemExit(2)

@@ -3,6 +3,7 @@
 import os
 import plistlib
 import re
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -33,11 +34,22 @@ def write(path, data):
     os.replace(temporary, path)
 
 
+def local_file(source):
+    require(not LOCAL.is_symlink() and LOCAL.stat().st_uid == os.getuid())
+    require(stat.S_IMODE(LOCAL.stat().st_mode) == 0o700)
+    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as stream:
+        metadata = os.fstat(descriptor)
+        require(stat.S_ISREG(metadata.st_mode) and metadata.st_nlink == 1)
+        require(metadata.st_uid == os.getuid() and stat.S_IMODE(metadata.st_mode) == 0o600)
+        return plistlib.load(stream)
+
+
 def destination(required):
     source = LOCAL / "target.plist"
-    if not required and not source.exists():
+    if not required and not os.path.lexists(source):
         return {}
-    target = read(source)
+    target = local_file(source)
     require(isinstance(target, dict) and set(target) == {"host"})
     require(re.fullmatch(LABEL + r"\." + LABEL + r"\.ts\.net", target["host"]))
     return target
@@ -46,12 +58,16 @@ def destination(required):
 def release_configuration(commit, version, build, internal):
     target = destination(required=True)
     approval = LOCAL / "approval.plist"
-    if approval.exists() and internal == "false":
+    mandatory = LOCAL / "require-approval.plist"
+    if internal == "false" and os.path.lexists(mandatory):
+        require(local_file(mandatory) == {"policy": "funnel-v1"})
+        require(os.path.lexists(approval))
+    if os.path.lexists(approval) and internal == "false":
         require(re.fullmatch(r"[a-f0-9]{40}", commit))
         require(re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?", version))
         require(re.fullmatch(r"[1-9][0-9]{0,5}", build))
         target.update(approval="funnel-v1", release=version + ":" + build)
-        require(read(approval) == dict(target, commit=commit))
+        require(local_file(approval) == dict(target, commit=commit))
     return target
 
 

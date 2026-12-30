@@ -19,3 +19,7 @@ app/build/
 
 # Local pilot release approval (outside the shipping target)
 /app/TelemetryPilot.plist
+/app/TelemetryTarget.plist
+/app/target.plist
+/app/approval.plist
+/app/require-approval.plist
