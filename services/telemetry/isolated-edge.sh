@@ -56,7 +56,15 @@ touch "$runtime/ready"
 for ((i=0;i<60;i++)); do
     if test -S "$runtime/tailscaled.sock"; then
         chmod 0600 "$runtime/tailscaled.sock"
-        exit 0
+        if test "$1" = enroll; then exit 0; fi
+        # The local socket precedes the control connection on cold starts.
+        for ((attempt=0;attempt<45;attempt++)); do
+            if timeout 3 tailscale --socket="$runtime/tailscaled.sock" status --json |
+                python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["BackendState"] != "Running")'
+            then exit 0; fi
+            sleep 1
+        done
+        break
     fi
     sleep 0.25
 done
