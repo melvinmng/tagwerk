@@ -5,7 +5,6 @@
   "Anmeldung abgebrochen.": "Sign-in canceled.",
   "Auf Deutsch": "In German",
   "Britisches Englisch": "British English",
-  "ChatGPT hat die Anmeldung abgelehnt: %@": "ChatGPT rejected the sign-in: %@",
   "ChatGPT hat einen Fehler gemeldet (HTTP %lld).": "ChatGPT reported an error (HTTP %lld).",
   "ChatGPT hat keine Änderung vorgeschlagen.": "ChatGPT suggested no change.",
   "Das Nutzungslimit deines ChatGPT-Abos ist erreicht. Versuche es später erneut.": "You’ve reached the usage limit of your ChatGPT plan. Try again later.",
@@ -13,8 +12,6 @@
   "Der Text passt nicht mehr zum Rezept: Abschnitte, Zutaten und Schritte müssen in denselben Zeilen stehen.": "The text no longer fits the recipe: sections, ingredients and steps must stay in the same lines.",
   "Die Anmeldung braucht Port 1455, der gerade belegt ist. Schließe andere Apps mit ChatGPT-Anmeldung und versuche es erneut.": "Signing in needs port 1455, which is currently in use. Close other apps that use ChatGPT sign-in and try again.",
   "Die Anmeldung hat zu lange gedauert. Versuche es erneut.": "Signing in took too long. Try again.",
-  "Die Anmeldung ist fehlgeschlagen (HTTP %lld).": "Sign-in failed (HTTP %lld).",
-  "Die Anmeldung ist fehlgeschlagen (HTTP %lld, %@).": "Sign-in failed (HTTP %1$lld, %2$@).",
   "Die Anmeldung ist fehlgeschlagen. Versuche es erneut.": "Sign-in failed. Try again.",
   "Die Antwort passt nicht zur Notiz. Es wurde nichts geändert.": "The answer does not fit the note. Nothing was changed.",
   "Die Antwort von ChatGPT wurde unterbrochen.": "The response from ChatGPT was interrupted.",
@@ -32,7 +29,6 @@
   "Jede Zeile braucht einen Text und darf keinen Zeilenumbruch enthalten.": "Every line needs a text and must not contain a line break.",
   "Kategorie wählen": "Choose category",
   "Keine neuen Kategorien": "No new categories",
-  "Keine Verbindung zu ChatGPT.": "No connection to ChatGPT.",
   "Keine Fahrzeit für diesen Termin": "No travel time for this event",
   "Keine Änderung.": "No change.",
   "Kleinere Portion": "Smaller portion",
@@ -5576,5 +5572,11 @@
   "Experimententwurf verwerfen?": "Discard experiment draft?",
   "Entwurf verwerfen": "Discard draft",
   "Eingeschränkt": "Restricted",
-  "Nur Schreibzugriff · Einstellungen öffnen": "Write only · Open Settings"
+  "Nur Schreibzugriff · Einstellungen öffnen": "Write only · Open Settings",
+  "Anmeldung fehlgeschlagen. Melde dich erneut an (HTTP %lld).": "Sign-in failed. Try signing in again (HTTP %lld).",
+  "Anmeldung fehlgeschlagen. Melde dich erneut an (HTTP %lld, %@).": "Sign-in failed. Try signing in again (HTTP %1$lld, %2$@).",
+  "ChatGPT hat die Anmeldung abgelehnt. Prüfe dein Konto und versuche es erneut. Details: %@": "ChatGPT rejected the sign-in. Check your account and try again. Details: %@",
+  "Die Freigabe für KI-Anfragen fehlt. Prüfe, ob dein Plus- oder Pro-Tarif dafür berechtigt ist. Wenn ja, melde dich erneut an und erlaube Tagwerk die Nutzung deines Tarifs.": "Permission to use your plan for AI requests is missing. Check whether your Plus or Pro plan is eligible. If it is, sign in again and allow Tagwerk to use your plan.",
+  "Keine Verbindung zu ChatGPT. Prüfe deine Internetverbindung und versuche es erneut.": "Can’t connect to ChatGPT. Check your internet connection and try again.",
+  "Für KI-Anfragen über ChatGPT brauchst du einen berechtigten Plus- oder Pro-Tarif. ChatGPT Free unterstützt diese Funktion nicht. Tagwerk und den Kalender kannst du ohne ChatGPT nutzen.": "AI requests through ChatGPT require an eligible Plus or Pro plan. ChatGPT Free doesn’t support this feature. You can use Tagwerk and its calendar without ChatGPT."
 }

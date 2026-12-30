@@ -50,6 +50,7 @@ struct SetupView: View {
                             // Mockup T1: the privacy notice sits above the button, where the decision is made.
                             WrappingTextLabel(text: AIStatusMessage.privacyNotice, style: .subheadline)
                                 .listRowSeparator(.hidden, edges: .bottom)
+                            ChatGPTPlanNotice()
                             if let message = chatGPTSignIn.message { AIStatusRow(message: message) }
                             if chatGPTSignIn.isSigningIn {
                                 HStack(spacing: 8) {

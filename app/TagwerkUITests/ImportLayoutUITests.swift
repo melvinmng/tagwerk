@@ -276,6 +276,10 @@ final class SetupLayoutUITests: UITestCase {
                 XCTAssertTrue(app.staticTexts["Erlaubt"].firstMatch.waitForExistence(timeout: Self.timeout))
                 XCTAssertFalse(app.buttons["Erlauben"].exists)
             }
+            if number == 5 {
+                scrollTo(app.buttons["Mit ChatGPT anmelden"].firstMatch)
+                assertChatGPTPlanNotice()
+            }
             let skip = app.buttons[number <= 2 ? "Weiter" : "Überspringen"].firstMatch
             scrollTo(skip)
             if number == 1 {

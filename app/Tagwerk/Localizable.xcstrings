@@ -23443,6 +23443,16 @@
         }
       }
     },
+    "Für KI-Anfragen über ChatGPT brauchst du einen berechtigten Plus- oder Pro-Tarif. ChatGPT Free unterstützt diese Funktion nicht. Tagwerk und den Kalender kannst du ohne ChatGPT nutzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI requests through ChatGPT require an eligible Plus or Pro plan. ChatGPT Free doesn’t support this feature. You can use Tagwerk and its calendar without ChatGPT."
+          }
+        }
+      }
+    },
     "Für KI-Funktionen gehen die benötigten Termine, Aufgaben und Einkaufsartikel an OpenAI. Dazu können Repo-Inhalte, GitHub-Benutzernamen zuweisbarer und zugewiesener Personen sowie Jira-Vorgänge, Kommentare und Anzeigenamen gehören. Wenn du Notizen freigibst, können auch Titel, Ausschnitte und Texte übermittelt werden.": {
       "localizations": {
         "en": {

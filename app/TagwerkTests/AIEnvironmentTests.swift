@@ -155,6 +155,23 @@ final class MutableClock: @unchecked Sendable {
 }
 
 struct AIStatusMessageTests {
+    @Test func missingPlanPermissionIsDistinctFromOtherFailures() {
+        let permission = AIStatusMessage.signInFailure(ChatGPTAuthError.planPermissionMissing)
+        #expect(permission.isWarning)
+        #expect(permission.text.contains("Plus") && permission.text.contains("Pro"))
+        #expect(permission.text.contains("erlaube"))
+        let failures: [ChatGPTAuthError] = [
+            .network, .authorizationFailed("access_denied"),
+            .tokenExchangeFailed(status: 401, code: nil), .tokenExchangeFailed(status: 403, code: "denied")
+        ]
+        for failure in failures {
+            let message = AIStatusMessage.signInFailure(failure)
+            #expect(message.isWarning)
+            #expect(!message.text.contains("Plus") && !message.text.contains("Free"))
+        }
+        #expect(AIStatusMessage.signInFailure(ChatGPTAuthError.network).text.contains("Internetverbindung"))
+    }
+
     @Test func cancelled_isGreyNotWarning() {
         #expect(AIStatusMessage.signInFailure(ChatGPTAuthError.cancelled) == AIStatusMessage(text: "Anmeldung abgebrochen.", isWarning: false))
     }
