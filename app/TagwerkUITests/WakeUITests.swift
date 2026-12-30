@@ -87,9 +87,14 @@ final class WakeUITests: UITestCase {
         daily.tap()
         eventually("Daily was not selected") { daily.value as? String == "1" }
         eventually("Changing weekdays should reactivate the alarm") { active.value as? String == "1" }
-        replaceText(of: app.textFields["Titel"].firstMatch, with: name)
-        tapSettingsSwitch(active)
-        eventually("Explicitly disabling the edited alarm should stick") { active.value as? String == "0" }
+        let title = app.textFields["Titel"].firstMatch
+        replaceText(of: title, with: name)
+        // Finish the title edit before switching off. A late edit reactivates the draft.
+        app.navigationBars["Neuer Wecker"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitUntilGone(app.keyboards.firstMatch)
+        XCTAssertEqual(title.value as? String, name)
+        setSwitchByDragging(active, to: false)
+        XCTAssertEqual(active.value as? String, "0", "Explicitly disabling the edited alarm should stick")
         tapButton("Sichern")
         waitUntilGone(active)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch

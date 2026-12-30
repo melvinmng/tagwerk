@@ -179,6 +179,28 @@ class UITestCase: XCTestCase {
         return app.searchFields.firstMatch
     }
 
+    /// The bottom menu row can be clipped by the preview even when UIKit reports it as hittable.
+    /// Start inside the visible rows, away from the clipped edge and the due-date submenu.
+    func dragTaskMenuUp(containing label: String) {
+        let menu = app.collectionViews.containing(NSPredicate(format: "label == %@", label)).firstMatch
+        guard menu.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("The task menu containing \(label) is missing")
+            return
+        }
+        let visible = menu.frame.intersection(app.frame)
+        let rows = menu.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
+            .map { $0.frame.intersection(visible) }.filter { !$0.isEmpty }
+        guard let bottom = rows.map(\.maxY).max(), bottom - visible.minY > 80 else {
+            XCTFail("The task menu has no usable scrolling area")
+            return
+        }
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let height = bottom - visible.minY
+        let start = origin.withOffset(CGVector(dx: visible.minX + visible.width * 0.3,
+                                               dy: visible.minY + height * 0.70))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -min(250, height * 0.52))))
+    }
+
     /// Scrolls a list or form up until the element exists and is hittable.
     func scrollTo(_ element: XCUIElement, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) {
         var swipes = 0

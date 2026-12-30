@@ -445,13 +445,17 @@ final class FriendsManageUITests: FriendsUITestCase {
         openFriends()
         let jonas = row("Jonas")
         XCTAssertTrue(jonas.waitForExistence(timeout: Self.timeout), "Jonas is missing")
+        dragUntilClearOfBars(jonas, towardsTopWhileAbsent: false, what: "Active contact")
         jonas.swipeLeft()
         let pause = app.buttons["Pausieren"].firstMatch
         XCTAssertTrue(pause.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Pausieren\"")
         pause.tap()
-        scrollTo(row("Jonas"))
+        // Pausing moves the row to another section. A partially visible row can
+        // send a horizontal swipe to the tab bar instead of the contact.
+        waitUntilScreenIsStable()
+        dragUntilClearOfBars(jonas, towardsTopWhileAbsent: false, what: "Paused contact")
         eventually("Jonas is not paused") { self.row("Jonas").label.contains("Pausiert") }
-        row("Jonas").swipeLeft()
+        jonas.swipeLeft()
         let resume = app.buttons["Fortsetzen"].firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Fortsetzen\"")
         resume.tap()

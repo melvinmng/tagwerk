@@ -82,8 +82,8 @@ struct FinanceOverviewPage: View {
                         ForEach(archivedLines) { accountRow($0) }
                     } label: {
                         Text("Archivierte Konten (\(archivedLines.count))")
+                            .accessibilityIdentifier(AccessibilityID.Finance.archivedSection)
                     }
-                    .accessibilityIdentifier(AccessibilityID.Finance.archivedSection)
                 }
             }
 

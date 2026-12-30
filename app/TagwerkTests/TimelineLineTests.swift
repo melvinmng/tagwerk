@@ -12,6 +12,15 @@ struct TimelineLineTests {
 
     @Test(arguments: [402, 320])
     func clockFollowsContentHeightAndStacksAtAccessibilitySizes(screenWidth: Int) throws {
+        // SwiftUI can measure a detached row without mounting its UIKit labels.
+        // A child controller keeps the test width independent of the scene's screen width.
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let container = UIViewController()
+        window.rootViewController = container
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let width = CGFloat(screenWidth) - 64
         for size in [DynamicTypeSize.large, .accessibility5] {
             for expanded in [false, true] {
                 let title = expanded ? "Review the updated schedule and confirm all remaining appointments" : "Call"
@@ -22,13 +31,23 @@ struct TimelineLineTests {
                     if expanded { WrappingTextLabel(text: "Return trip", style: .caption1) }
                 }
                 let host = UIHostingController(rootView: row.dynamicTypeSize(size))
-                let width = CGFloat(screenWidth) - 64
+                host.safeAreaRegions = []
+                container.addChild(host)
+                container.view.addSubview(host.view)
+                host.didMove(toParent: container)
+                defer {
+                    host.willMove(toParent: nil)
+                    host.view.removeFromSuperview()
+                    host.removeFromParent()
+                }
                 let fitted = host.sizeThatFits(in: CGSize(width: width, height: 2000))
                 host.view.frame = CGRect(x: 0, y: 0, width: width, height: fitted.height)
+                host.view.setNeedsLayout()
                 host.view.layoutIfNeeded()
                 let labels = labels(in: host.view)
                 func frame(_ text: String) throws -> CGRect {
-                    let label = try #require(labels.first { $0.text == text })
+                    let label = try #require(labels.first { $0.text == text },
+                                             "Missing \(text) at \(size), expanded: \(expanded). Found \(labels.compactMap(\.text))")
                     return label.convert(label.bounds, to: host.view)
                 }
                 let start = try frame("10:00")

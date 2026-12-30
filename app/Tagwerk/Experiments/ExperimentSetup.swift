@@ -1,5 +1,6 @@
 import SwiftUI
 import TagwerkCore
+import UIKit
 
 struct ExperimentBadge: View {
     let arm: ExperimentArm
@@ -59,6 +60,21 @@ struct ExperimentSetup: View {
     }
 
     var body: some View {
+        let edited = hasChanges
+        NavigationStack { form }
+            .interactiveDismissDisabled(edited)
+            .background {
+                ExperimentDismissalGuard(edited: edited) { confirmsDiscard = true }
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
+            }
+            .alert(discardTitle, isPresented: $confirmsDiscard) {
+                Button("Entwurf verwerfen", role: .destructive) { dismiss() }
+                Button("Weiterbearbeiten", role: .cancel) {}
+            }
+    }
+
+    private var form: some View {
         Form {
             templateSection
             questionSection
@@ -77,25 +93,13 @@ struct ExperimentSetup: View {
                 Button("Abbrechen") {
                     if hasChanges { confirmsDiscard = true } else { dismiss() }
                 }
-                .confirmationDialog(discardTitle, isPresented: $confirmsDiscard, titleVisibility: .visible) {
-                    discardActions { dismiss() }
-                }
             }
-        }
-        .dismissalConfirmationDialog(discardTitle, shouldPresent: hasChanges) {
-            discardActions {} // The system dismisses the sheet after the destructive action.
         }
         .alert("Experiment konnte nicht starten", isPresented: $failed) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Prüfe das Startdatum und ob schon ein Experiment läuft. Deine Eingaben bleiben im Formular.")
         }
-    }
-
-    @ViewBuilder
-    private func discardActions(onDiscard: @escaping () -> Void) -> some View {
-        Button("Entwurf verwerfen", role: .destructive, action: onDiscard)
-        Button("Weiterbearbeiten", role: .cancel) {}
     }
 
     private var templateSection: some View {
@@ -310,5 +314,61 @@ private extension ExperimentPlan {
         result.weekdays = other.weekdays
         result.weeks = other.weeks
         return result
+    }
+}
+
+/// SwiftUI blocks the swipe, but has no callback for an attempted dismissal.
+/// Intercept only this edited sheet and return clean dismissals to its original delegate.
+private struct ExperimentDismissalGuard: UIViewControllerRepresentable {
+    let edited: Bool
+    let onAttempt: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.onAttempt = edited ? onAttempt : nil
+        controller.updateDelegate()
+        // SwiftUI can install its presentation delegate later in the same update.
+        Task { @MainActor [weak controller] in controller?.updateDelegate() }
+    }
+
+    static func dismantleUIViewController(_ controller: Controller, coordinator: ()) {
+        controller.onAttempt = nil
+        controller.updateDelegate()
+    }
+
+    final class Controller: UIViewController, UIAdaptivePresentationControllerDelegate {
+        var onAttempt: (() -> Void)?
+        private weak var sheet: UIPresentationController?
+        private weak var original: UIAdaptivePresentationControllerDelegate?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            updateDelegate()
+        }
+
+        func updateDelegate() {
+            if onAttempt == nil {
+                if sheet?.delegate === self { sheet?.delegate = original }
+                sheet = nil
+                original = nil
+                return
+            }
+            var host: UIViewController = self
+            while let container = host.parent { host = container }
+            guard host.presentingViewController != nil, let presentation = host.presentationController,
+                  presentation.delegate !== self else { return }
+            sheet = presentation
+            original = presentation.delegate
+            presentation.delegate = self
+        }
+
+        func presentationControllerShouldDismiss(_ presentationController: UIPresentationController) -> Bool {
+            onAttempt == nil
+        }
+
+        func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) {
+            onAttempt?()
+        }
     }
 }

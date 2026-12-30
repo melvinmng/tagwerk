@@ -75,12 +75,19 @@ final class DayWaitingPreviewUITests: DayPlannerUITestCase {
 }
 
 final class DayPlannerUITests: DayPlannerUITestCase {
-    func testMovementWeekdayPresetsAndEmptySelection() {
+    private func enableMovement() {
         tab("Einstellungen")
         openSettingsRow("Tagesplaner", fromTop: false)
         let movement = app.switches["dayPlanner.movement"].firstMatch
-        scrollTo(movement)
-        enableSwitchByDragging(movement)
+        dragUntilClearOfBars(movement, towardsTopWhileAbsent: false, what: "Movement switch")
+        XCTAssertEqual(movement.value as? String, "0")
+        // A rightward drag can trigger back navigation on this settings page.
+        tapSettingsSwitch(movement)
+        eventually("Movement did not turn on") { movement.exists && movement.value as? String == "1" }
+    }
+
+    func testMovementWeekdayPresetsAndEmptySelection() {
+        enableMovement()
 
         func selectPreset(_ name: String, expected: Set<Int>) {
             let button = app.buttons["dayPlanner.movement.preset.\(name)"].firstMatch
@@ -118,11 +125,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
     }
 
     func testMovementSettingsAndRejection() {
-        tab("Einstellungen")
-        openSettingsRow("Tagesplaner", fromTop: false)
-        let toggle = app.switches["dayPlanner.movement"].firstMatch
-        scrollTo(toggle)
-        enableSwitchByDragging(toggle)
+        enableMovement()
         let duration = app.buttons["dayPlanner.movement.duration"].firstMatch
         scrollTo(duration)
         XCTAssertEqual(duration.label, "Dauer")
@@ -135,11 +138,11 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         // The Sunday override affects weekly prompts only. Enable both weekend days for the actual date.
         for weekday in [7, 1] {
             let option = app.switches["dayPlanner.movement.weekday.\(weekday)"].firstMatch
-            scrollTo(option)
             dragUntilClearOfBars(option, towardsTopWhileAbsent: false, what: "Movement weekday")
-            waitUntilScreenIsStable()
-            if option.value as? String != "1" { enableSwitchByDragging(option) }
-            eventually("Movement weekday is disabled") { option.value as? String == "1" }
+            if option.value as? String == "0" { tapSettingsSwitch(option) }
+            eventually("Movement weekday \(weekday) is disabled") {
+                option.exists && option.value as? String == "1"
+            }
         }
         openPlannerDay()
         planTheDay()

@@ -481,6 +481,7 @@ struct DeadlinePicker: View {
             ForEach(items) { deadline in
                 Button { pick(deadline) } label: { DeadlineRowLabel(deadline: deadline, model: model) }
                     .foregroundStyle(.primary)
+                    .accessibilityIdentifier("deadlinePicker.result")
             }
             if deadlines.isEmpty {
                 Text("Keine Deadline nach diesem Termin").foregroundStyle(.secondaryText)

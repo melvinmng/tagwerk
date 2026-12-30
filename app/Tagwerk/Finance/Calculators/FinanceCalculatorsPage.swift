@@ -22,11 +22,13 @@ struct FinanceCalculatorsPage: View {
 
             Section {
                 HStack {
-                    TextField("Gespeicherte Rechnungen suchen", text: $searchText)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .submitLabel(.search)
-                        .accessibilityIdentifier("financeCalculator.search")
+                    WrappingFieldPrompt("Gespeicherte Rechnungen suchen", isEmpty: searchText.isEmpty) {
+                        TextField("", text: $searchText)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .submitLabel(.search)
+                            .accessibilityIdentifier("financeCalculator.search")
+                    }
                     if !searchText.isEmpty {
                         Button { searchText = "" } label: {
                             Image(systemName: "xmark.circle.fill").minimumTapTarget()

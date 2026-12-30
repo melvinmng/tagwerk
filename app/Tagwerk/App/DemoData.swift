@@ -20,6 +20,12 @@ enum DemoData {
 
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) || UITestMode.isActive }
 
+    private static var isBusyAgenda: Bool {
+        UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda")
+    }
+
+    private static var seedPretestWithReminder: Bool { UITestMode.probeScenario != nil || isBusyAgenda }
+
     /// Creates the sample data. Returns `true` when it exists; the caller reports the app as ready (`isDemoDataReady`)
     /// only after the rest of the start, so the UI tests never see a screen that is still changing.
     static func seedIfRequested(_ environment: AppEnvironment) async -> Bool {
@@ -525,7 +531,7 @@ enum DemoData {
         let planning = environment.planning
         let tomorrow = planning.today.adding(days: 1, calendar: planning.calendar)
         let items = environment.taskList.items
-        if UITestMode.probeScenario == nil, let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
+        if !seedPretestWithReminder, let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(14 * 3600)
             await planning.createBlock(for: pretest, start: start, minutes: 60)
         }
@@ -702,7 +708,7 @@ enum DemoData {
         if !plannerDay {
             try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
         }
-        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda") {
+        if isBusyAgenda {
             try event("Übergabe für die nächste Schicht im Empfangsbereich", work, at(0, 16), at(0, 16, 15))
             try event("Rückruf beim Team", work, at(0, 16, 15), at(0, 16, 45))
             try event("Abstimmung zum Jahresabschluss mit dem gesamten Projektteam", uni, at(0, 17), at(0, 18))
@@ -762,7 +768,7 @@ enum DemoData {
         }
         try reminder("Einkaufen", due: nil)
         try store.commit()
-        if UITestMode.probeScenario != nil {
+        if seedPretestWithReminder {
             // Use the committed reminder ID before the first provider reload. A concurrent reload
             // can otherwise leave the reminder out of the initial task list used by planSamples.
             let block = EKEvent(eventStore: store)

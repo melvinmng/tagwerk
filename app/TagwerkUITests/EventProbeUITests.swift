@@ -3,6 +3,12 @@ import XCTest
 /// The common base of the event probe tests: the scenario of `-TagwerkUITestProbe` follows from the name of the test method (see
 /// `scenarios`), so every test starts with the sheet the plan names for it and a fixed clock (9:30).
 class EventProbeUITestCase: UITestCase {
+    /// The shortened system clock can omit the leading zero of a single-digit hour.
+    func clockValue(_ button: XCUIElement) -> String? {
+        guard let value = button.value as? String else { return nil }
+        return value.count == 4 && value.dropFirst().first == ":" ? "0" + value : value
+    }
+
     /// Test method → scenario of `-TagwerkUITestProbe`. A method that is not listed starts the app without a probe.
     static let scenarios: [String: String] = [
         "testDisplacedBlockIsNamed": "displaced", "testDiscardAndAcceptSitInDifferentBars": "displaced",
@@ -339,9 +345,9 @@ final class EventProbeUITests: EventProbeUITestCase {
             let preset = app.buttons[AccessibilityID.EventEdit.duration(minutes)]
             scrollTo(preset)
             preset.tap()
-            eventually("The \(minutes)-minute choice did not update the end") { end.value as? String == endTime }
+            eventually("The \(minutes)-minute choice did not update the end") { self.clockValue(end) == endTime }
             XCTAssertTrue(preset.isSelected)
-            XCTAssertEqual(start.value as? String, "08:45")
+            XCTAssertEqual(clockValue(start), "08:45")
             let message = minutes <= 45 ? "passt in die freie Zeit" : "überschneidet „Teamtreffen“"
             eventually("The overlap hint did not update for \(minutes) minutes") { overlap.exists && overlap.label == message }
         }
@@ -627,14 +633,14 @@ final class EventProbeLargeTextUITests: EventProbeUITestCase {
         dragUntilClearOfBars(endDay, towardsTopWhileAbsent: true, what: "End date after choosing a duration")
         let nextDay = try XCTUnwrap(endDay.value as? String)
         XCTAssertNotEqual(nextDay, sameDay)
-        XCTAssertEqual(endTime.value as? String, "00:50")
+        XCTAssertEqual(clockValue(endTime), "00:50")
         tapButton("Übernehmen")
         waitUntilGone(bar)
         waitForProbe()
         openEventFormDetails()
         scrollTo(endTime)
         XCTAssertEqual(endDay.value as? String, nextDay)
-        XCTAssertEqual(endTime.value as? String, "00:50")
+        XCTAssertEqual(clockValue(endTime), "00:50")
     }
 
     private func audit(_ screen: String) throws {

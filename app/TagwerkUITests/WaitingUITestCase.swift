@@ -62,17 +62,7 @@ class WaitingUITestCase: UITestCase {
             if let entry = entries.allElementsBoundByIndex.first(where: { $0.exists && $0.frame.width > 100 && $0.isHittable }) {
                 return entry
             }
-            let menu = app.collectionViews.containing(NSPredicate(format: "label == %@", label)).firstMatch
-            guard menu.exists,
-                  let lowest = menu.buttons.allElementsBoundByIndex.filter({ $0.exists && $0.isHittable }).max(by: { $0.frame.midY < $1.frame.midY })
-            else {
-                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-                continue
-            }
-            let distance = min(250, lowest.frame.midY - menu.frame.minY - 20)
-            guard distance > 40 else { break }
-            let start = lowest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)))
+            dragTaskMenuUp(containing: label)
         }
         XCTFail("The menu entry \"\(label)\" could not be scrolled into reach", file: file, line: line)
         return entries.firstMatch

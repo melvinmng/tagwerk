@@ -187,8 +187,11 @@ final class HabitUITests: UITestCase {
         for offset in [CGVector(dx: -20, dy: -20), CGVector(dx: 20, dy: 20)] {
             let row = captureButton("Lesen")
             let initialState = stateValue(of: row)
-            let info = row.images["info.circle"]
-            XCTAssertTrue(info.exists, "The habit info icon is missing")
+            let info = row.buttons["info.circle"]
+            XCTAssertTrue(info.exists, "The habit info button is missing")
+            dragUntilClearOfBars(info, towardsTopWhileAbsent: false, what: "Habit info button")
+            XCTAssertGreaterThanOrEqual(info.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(info.frame.height, 44)
             info.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(offset).tap()
             XCTAssertTrue(app.navigationBars["Gewohnheit"].waitForExistence(timeout: Self.timeout),
                           "Tapping inside the info target must open the habit")

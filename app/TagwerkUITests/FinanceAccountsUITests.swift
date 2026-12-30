@@ -381,7 +381,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertTrue(archive.waitForExistence(timeout: Self.timeout))
         archive.tap()
         XCTAssertTrue(element(AccessibilityID.Finance.emptyState).waitForExistence(timeout: Self.timeout))
-        let section = element(AccessibilityID.Finance.archivedSection)
+        let section = app.buttons["Archivierte Konten (1)"].firstMatch
         dragUntilClearOfBars(section, towardsTopWhileAbsent: false, what: "Archived accounts")
         XCTAssertFalse(element(AccessibilityID.Finance.accountRow("Reserve")).exists)
         section.tap()
