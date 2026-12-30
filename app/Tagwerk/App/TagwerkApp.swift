@@ -119,18 +119,15 @@ struct TagwerkApp: App {
                 #else
                 let demoDataCreated = false
                 #endif
-                // Reads the keychain only; nothing is sent to OpenAI at start (§8.4).
-                await environment.ai.refreshAccount()
                 // Notes in "Zuletzt gelöscht" go for good after 30 days.
                 environment.notes.purgeExpired(calendar: environment.planning.calendar)
                 environment.startObservingChanges()
                 // The "Planen" tab is shown first; it needs the tasks without waiting for the task tab.
                 if environment.settings.setupCompleted {
-                    await environment.taskList.reload()
-                    await environment.planning.reload()
-                    await environment.shopping.reload()
+                    await environment.loadInitialSources()
                     environment.eventAlarmDefaults.requestRun()
                 }
+                await environment.ai.refreshAccount()
                 await environment.activateGitHubIfSignedIn()
                 environment.startReconnectWatch()
                 environment.startNotificationUpdates()
@@ -159,6 +156,7 @@ struct TagwerkApp: App {
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .active:
+                    Task { await environment.refreshDeviceSources() }
                     environment.noteLock.refresh()
                     environment.financeLock.refresh()
                     // Items shared from other apps; the root view opens their sheets once nothing else is open.

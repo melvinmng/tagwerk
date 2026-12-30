@@ -5580,5 +5580,7 @@
   "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben, Kalender, Erinnerungen, Suche, GitHub, Jira, Projekten, Fokus, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Suchbegriffe, Inhalte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.": "Usage statistics count visits and actions in Plan, Tasks, Calendar, Reminders, Search, GitHub, Jira, projects, Focus, alarms, shopping, the assistant, setup, plugins, settings and backup. No search terms, content, module choices or events from Log, sleep, notes, religion or finances.",
   "Die Nutzungsstatistik umfasst jetzt mehr Funktionen. Bitte entscheide neu. Deine Wahl zur Fehlerdiagnose bleibt unverändert.": "Usage statistics now cover more features. Please choose again. Your diagnostics choice stays the same.",
   "Nutzung erlauben": "Allow usage statistics",
-  "Nutzung ablehnen": "Decline usage statistics"
+  "Nutzung ablehnen": "Decline usage statistics",
+  "Eingeschränkt": "Restricted",
+  "Nur Schreibzugriff · Einstellungen öffnen": "Write only · Open Settings"
 }

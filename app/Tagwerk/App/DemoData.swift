@@ -30,6 +30,12 @@ enum DemoData {
     /// only after the rest of the start, so the UI tests never see a screen that is still changing.
     static func seedIfRequested(_ environment: AppEnvironment) async -> Bool {
         guard isRequested else { return false }
+        // A second process can read the prior run's synthetic EventKit data through the
+        // normal startup path, without requesting permissions, seeding or resetting the store.
+        if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestReuseEventKit") {
+            environment.settings.setupCompleted = true
+            return true
+        }
         let store = EKEventStore()
         let handledBeforeSeed = environment.storeChangesHandled
         do {

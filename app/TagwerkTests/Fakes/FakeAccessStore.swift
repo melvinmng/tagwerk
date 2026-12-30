@@ -9,6 +9,9 @@ final class FakeAccessStore: ReminderStore {
     var calendarAccessState: AccessState = .notDetermined
     var reminderAnswer: AccessState = .fullAccess
     var calendarAnswer: AccessState = .fullAccess
+    var listInfos: [ListInfo] = []
+    private(set) var listReads = 0
+    private(set) var calendarReads = 0
     var calendarInfos: [ListInfo] = []
     var openRecords: [ReminderRecord] = []
     var reminderGate: Gate?
@@ -28,8 +31,8 @@ final class FakeAccessStore: ReminderStore {
         return calendarAccessState
     }
 
-    func lists() -> [ListInfo] { [] }
-    func calendars() -> [ListInfo] { calendarInfos }
+    func lists() -> [ListInfo] { listReads += 1; return listInfos }
+    func calendars() -> [ListInfo] { calendarReads += 1; return calendarInfos }
     func openReminders(in listIDs: Set<String>?) async -> [ReminderRecord] {
         reminderReads += 1
         let snapshot = openRecords

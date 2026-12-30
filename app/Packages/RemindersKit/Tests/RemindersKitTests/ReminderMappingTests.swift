@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 import Testing
 import TagwerkCore
@@ -5,6 +6,14 @@ import TagwerkCore
 
 struct ReminderMappingTests {
     let list = ListInfo(id: "studium", title: "Studium", colorHex: "#FF9500", kind: .calDAV)
+
+    @Test func eventKitAuthorization_mapsOnlyFullAccessToReadPermission() {
+        #expect(EventKitGateway.accessState(.fullAccess) == .fullAccess)
+        #expect(EventKitGateway.accessState(.notDetermined) == .notDetermined)
+        #expect(EventKitGateway.accessState(.restricted) == .restricted)
+        #expect(EventKitGateway.accessState(.denied) == .denied)
+        #expect(EventKitGateway.accessState(.writeOnly) == .writeOnly)
+    }
 
     /// The Reminders app shows 1 as "!!!", 5 as "!!", 9 as "!" and 0 without marks;
     /// the user's levels are critical, high, medium and low (= no marks).

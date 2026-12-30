@@ -175,6 +175,50 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
 }
 
 final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testEventKitRelaunchAndReturnFromSettings() {
+        print("Simulator runtime: \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        launchApp()
+        app.terminate()
+        launchApp(extraArguments: ["-TagwerkUITestReuseEventKit"])
+        waitFor("Sprechstunde")
+        // The fresh settings have no plan calendar. Open the system default without saving.
+        app.buttons[AccessibilityID.EventProbe.plusMenu].firstMatch.tap()
+        let newEvent = app.buttons["Neuer Termin"].firstMatch
+        XCTAssertTrue(newEvent.waitForExistence(timeout: Self.timeout))
+        newEvent.tap()
+        waitForSystemEventEditor().tap()
+        tab("Aufgaben")
+        let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout))
+
+        tab("Einstellungen")
+        let disclosure = app.buttons["Quellen und Zugriff"].firstMatch
+        scrollClearOfTabBar(disclosure).tap()
+        let calendar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kalender")).firstMatch
+        scrollClearOfTabBar(calendar).tap()
+        let source = app.buttons["Demo Uni"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(source.isSelected)
+        source.tap()
+        eventually("The calendar was not deselected") { !source.isSelected }
+        XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
+        app.activate()
+        XCTAssertTrue(source.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(source.isSelected)
+        app.navigationBars["Kalender"].buttons.firstMatch.tap()
+        let lists = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Erinnerungslisten")).firstMatch
+        scrollClearOfTabBar(lists).tap()
+        let reminder = app.buttons["Demo Aufgaben"].firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(reminder.isSelected)
+        app.navigationBars["Erinnerungslisten"].buttons.firstMatch.tap()
+        for identifier in [AccessibilityID.SettingsAccess.reminders, AccessibilityID.SettingsAccess.calendars] {
+            let status = app.staticTexts[identifier].firstMatch
+            scrollTo(status, maxSwipes: 15)
+            XCTAssertEqual(status.label, "erlaubt")
+        }
+    }
+
     func testAccessRowsAtLargeText() throws {
         launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
         tab("Einstellungen")

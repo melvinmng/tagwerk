@@ -19293,6 +19293,16 @@
         }
       }
     },
+    "Eingeschränkt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restricted"
+          }
+        }
+      }
+    },
     "Einheit": {
       "localizations": {
         "en": {
@@ -37385,6 +37395,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only calories are required. Empty fields aren’t written to Health."
+          }
+        }
+      }
+    },
+    "Nur Schreibzugriff · Einstellungen öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write only · Open Settings"
           }
         }
       }

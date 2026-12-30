@@ -65,17 +65,16 @@ final class SetupModel {
     private(set) var skipped: Set<SetupStep> = []
     private(set) var calendarFailed = false
     private(set) var busy = false
-    private(set) var access: AccessState
+    var access: AccessState { results[.calendar] ?? .notDetermined }
 
-    func refreshCalendarAccess() {
-        guard current == .planCalendar else { return }
-        access = store.calendarAccessState
-        if access == .fullAccess {
-            results[.calendar] = .fullAccess
-            skipped.remove(.calendar)
-        } else if results[.calendar] == .fullAccess {
-            results[.calendar] = access
-        }
+    func refreshDeviceAccess() {
+        update(.reminders, with: store.accessState)
+        update(.calendar, with: store.calendarAccessState)
+    }
+
+    private func update(_ step: SetupStep, with state: AccessState) {
+        results[step] = state == .notDetermined ? nil : state
+        if state == .fullAccess { skipped.remove(step) }
     }
 
     private let store: any ReminderStore
@@ -92,7 +91,6 @@ final class SetupModel {
          onConfirmModules: ((Set<AppModule>) -> Void)? = nil,
          requestNotifications: @escaping () async -> Bool = { false }) {
         self.store = store
-        access = store.calendarAccessState
         self.settings = settings
         self.calendarStore = calendarStore
         self.requestNotifications = requestNotifications
@@ -102,6 +100,7 @@ final class SetupModel {
         self.visibleSteps = steps
         self.phase = showsModuleSelection ? .modules : .permissions
         self.current = showsModuleSelection ? nil : steps.first
+        refreshDeviceAccess()
         // After "Einrichtung erneut starten" an existing ChatGPT sign-in or permission counts as done.
         if isChatGPTSignedIn { results[.chatGPT] = .fullAccess }
         if notificationsAllowed { results[.notifications] = .fullAccess }
@@ -127,29 +126,31 @@ final class SetupModel {
         visibleSteps = Self.steps(includingRemote: draftModules.contains(.remote))
         phase = .permissions
         current = visibleSteps.first
-        refreshCalendarAccess()
+        refreshDeviceAccess()
     }
 
     /// Requests access for the current step, records the answer and moves on.
     func grant() async {
         guard let step = current, !busy else { return }
         busy = true
-        defer { busy = false; access = store.calendarAccessState }
+        defer { busy = false; refreshDeviceAccess() }
         do {
             switch step {
-            case .reminders: results[step] = try await store.requestAccess()
-            case .calendar: results[step] = try await store.requestCalendarAccess()
+            case .reminders:
+                if store.accessState == .notDetermined { _ = try await store.requestAccess() }
+            case .calendar:
+                if store.calendarAccessState == .notDetermined { _ = try await store.requestCalendarAccess() }
             case .planCalendar:
                 calendarFailed = false
-                refreshCalendarAccess()
+                // A tap on the permission button must never double as consent to create a calendar.
+                let wasAuthorized = access == .fullAccess
+                refreshDeviceAccess()
                 if access == .notDetermined {
-                    results[.calendar] = try await store.requestCalendarAccess()
+                    _ = try await store.requestCalendarAccess()
                     skipped.remove(.calendar)
                     return
                 }
-                guard access == .fullAccess else {
-                    return
-                }
+                guard wasAuthorized, access == .fullAccess else { return }
                 guard let calendarStore else { calendarFailed = true; return }
                 if calendarStore.planCalendar(id: settings.planCalendarID) == nil {
                     settings.planCalendarID = try calendarStore.createPlanCalendar(named: "Tagwerk").id
@@ -167,7 +168,7 @@ final class SetupModel {
 
     func skip() {
         guard let current, !busy else { return }
-        skipped.insert(current)
+        if results[current] != .fullAccess { skipped.insert(current) }
         advance()
     }
 
@@ -189,7 +190,7 @@ final class SetupModel {
         guard let step = current, let index = visibleSteps.firstIndex(of: step) else { return }
         let next = visibleSteps.index(after: index)
         current = next < visibleSteps.endIndex ? visibleSteps[next] : nil
-        refreshCalendarAccess()
+        refreshDeviceAccess()
         // A ChatGPT step that is already signed in, or a permission already given, needs no action.
         if let next = current, next == .chatGPT || next == .notifications, results[next] == .fullAccess {
             advance()
@@ -203,9 +204,11 @@ final class SetupModel {
 
     private func finish() {
         // Only store a default when calendars are visible; an empty list would hide all calendars later.
-        let calendars = store.calendars()
-        if settings.selectedCalendarIDs == nil, !calendars.isEmpty {
-            settings.selectedCalendarIDs = CalendarSelection.defaultSelected(calendars).sorted()
+        if settings.selectedCalendarIDs == nil, store.calendarAccessState == .fullAccess {
+            let calendars = store.calendars()
+            if !calendars.isEmpty {
+                settings.selectedCalendarIDs = CalendarSelection.defaultSelected(calendars).sorted()
+            }
         }
         settings.setupCompleted = true
     }
