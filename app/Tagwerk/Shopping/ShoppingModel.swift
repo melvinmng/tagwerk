@@ -78,8 +78,12 @@ final class ShoppingModel {
         let current = now()
         // The end lies slightly ahead, so an item completed this very moment is not cut off by clock rounding.
         let window = DateInterval(start: current.addingTimeInterval(-Self.completedWindow), end: current.addingTimeInterval(60))
-        openRecords = await store.openReminders(in: [listID])
-        completedRecords = await store.completedReminders(in: window, listIDs: [listID])
+        let open = await store.openReminders(in: [listID])
+        let completed = await store.completedReminders(in: window, listIDs: [listID])
+        guard store.accessState == .fullAccess else { return clear(.accessDenied) }
+        guard settings.shoppingListID == listID else { return }
+        openRecords = open
+        completedRecords = completed
             .sorted { ($0.completedAt ?? .distantPast, $0.id) > ($1.completedAt ?? .distantPast, $1.id) }
         state = .ready
         listTitle = list.title

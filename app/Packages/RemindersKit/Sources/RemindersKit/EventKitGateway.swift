@@ -44,19 +44,24 @@ public final class EventKitGateway: ReminderStore {
     public var calendarAccessState: AccessState { Self.accessState(EKEventStore.authorizationStatus(for: .event)) }
 
     public func requestAccess() async throws -> AccessState {
+        guard accessState == .notDetermined else { return accessState }
         _ = try await store.requestFullAccessToReminders()
         return accessState
     }
 
     public func requestCalendarAccess() async throws -> AccessState {
+        guard calendarAccessState == .notDetermined else { return calendarAccessState }
         _ = try await store.requestFullAccessToEvents()
         return calendarAccessState
     }
 
     // MARK: Lists and calendars
 
+    // A fetch before authorization can leave EventKit empty until reset. Guard every
+    // entry point here, including callers outside setup. Reset would invalidate a live editor.
     public func lists() -> [ListInfo] {
-        store.calendars(for: .reminder).map(Self.listInfo)
+        guard accessState == .fullAccess else { return [] }
+        return store.calendars(for: .reminder).map(Self.listInfo)
     }
 
     /// Drops cached calendars and items, e.g. after another `EKEventStore` created calendars.
@@ -65,12 +70,14 @@ public final class EventKitGateway: ReminderStore {
     }
 
     public func calendars() -> [ListInfo] {
-        store.calendars(for: .event).map(Self.listInfo)
+        guard calendarAccessState == .fullAccess else { return [] }
+        return store.calendars(for: .event).map(Self.listInfo)
     }
 
     // MARK: Reminders
 
     public func openReminders(in listIDs: Set<String>?) async -> [ReminderRecord] {
+        guard accessState == .fullAccess else { return [] }
         var calendars: [EKCalendar]?
         if let listIDs {
             let selected = store.calendars(for: .reminder).filter { listIDs.contains($0.calendarIdentifier) }
@@ -79,11 +86,12 @@ public final class EventKitGateway: ReminderStore {
         }
         let calendar = self.calendar
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: calendars)
-        return await withCheckedContinuation { continuation in
+        let result = await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
                 continuation.resume(returning: Self.records(reminders, calendar: calendar))
             }
         }
+        return accessState == .fullAccess ? result : []
     }
 
     public func completionDates(in interval: DateInterval, listIDs: Set<String>?) async -> [Date] {
@@ -96,12 +104,13 @@ public final class EventKitGateway: ReminderStore {
         }
         let predicate = store.predicateForCompletedReminders(withCompletionDateStarting: interval.start, ending: interval.end,
                                                              calendars: calendars)
-        return await withCheckedContinuation { continuation in
+        let result = await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
                 // Only dates leave the callback; titles are not needed for counting.
                 continuation.resume(returning: (reminders ?? []).compactMap(\.completionDate))
             }
         }
+        return accessState == .fullAccess ? result : []
     }
 
     public func completedReminders(in interval: DateInterval, listIDs: Set<String>) async -> [ReminderRecord] {
@@ -111,15 +120,17 @@ public final class EventKitGateway: ReminderStore {
         let calendar = self.calendar
         let predicate = store.predicateForCompletedReminders(withCompletionDateStarting: interval.start, ending: interval.end,
                                                              calendars: calendars)
-        return await withCheckedContinuation { continuation in
+        let result = await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
                 continuation.resume(returning: Self.records(reminders, calendar: calendar))
             }
         }
+        return accessState == .fullAccess ? result : []
     }
 
     public func defaultListID() -> String? {
-        store.defaultCalendarForNewReminders()?.calendarIdentifier
+        guard accessState == .fullAccess else { return nil }
+        return store.defaultCalendarForNewReminders()?.calendarIdentifier
     }
 
     public func reminder(id: String) -> ReminderRecord? {
@@ -157,6 +168,7 @@ public final class EventKitGateway: ReminderStore {
 
     public func create(title: String, notes: String?, due: DueDate?, ekPriority: Int, listID: String?,
                        recurrence: Recurrence?) throws -> ReminderRecord {
+        guard accessState == .fullAccess else { throw TaskWriteError.accessDenied }
         let reminder = EKReminder(eventStore: store)
         reminder.title = title
         reminder.notes = notes
@@ -165,7 +177,8 @@ public final class EventKitGateway: ReminderStore {
             reminder.addAlarm(EKAlarm(absoluteDate: alarmDate))
         }
         reminder.priority = ekPriority
-        guard let list = listID.flatMap({ store.calendar(withIdentifier: $0) }) ?? store.defaultCalendarForNewReminders() else {
+        let target = if let listID { store.calendar(withIdentifier: listID) } else { store.defaultCalendarForNewReminders() }
+        guard let list = target, list.allowedEntityTypes.contains(.reminder) else {
             throw TaskWriteError.failed(String(localized: "Keine Erinnerungsliste gefunden", bundle: .module))
         }
         reminder.calendar = list
@@ -176,6 +189,7 @@ public final class EventKitGateway: ReminderStore {
 
     /// Undo must never fall back to the default list or add the automatic due-time alarm of a new reminder.
     public func restoreDeleted(_ record: ReminderRecord) throws {
+        guard accessState == .fullAccess else { throw TaskWriteError.accessDenied }
         guard let list = store.calendar(withIdentifier: record.listID) else { throw TaskWriteError.notFound }
         let reminder = EKReminder(eventStore: store)
         reminder.calendar = list
@@ -367,6 +381,7 @@ public final class EventKitGateway: ReminderStore {
     }
 
     private func ekReminder(id: String) -> EKReminder? {
+        guard accessState == .fullAccess else { return nil }
         guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { return nil }
         reminder.refresh()
         return reminder
@@ -484,12 +499,14 @@ extension EventKitGateway: CalendarStore {
     }
 
     public func planCalendar(id: String?) -> ListInfo? {
-        guard let id, let calendar = store.calendar(withIdentifier: id), calendar.allowsContentModifications else { return nil }
+        guard calendarAccessState == .fullAccess, let id, let calendar = store.calendar(withIdentifier: id),
+              calendar.allowedEntityTypes.contains(.event), calendar.allowsContentModifications else { return nil }
         return Self.listInfo(calendar)
     }
 
     /// New calendar in iCloud when available (visible on Mac and Watch), otherwise on the device.
     public func createPlanCalendar(named name: String) throws -> ListInfo {
+        guard calendarAccessState == .fullAccess else { throw TaskWriteError.accessDenied }
         let sources = store.sources
         guard let source = sources.first(where: { $0.sourceType == .calDAV && $0.title == "iCloud" })
             ?? sources.first(where: { $0.sourceType == .local }) else {
@@ -511,6 +528,7 @@ extension EventKitGateway: CalendarStore {
     }
 
     public func calendarAccounts() -> [CalendarAccount] {
+        guard calendarAccessState == .fullAccess else { return [] }
         let preferred = store.defaultCalendarForNewEvents?.source.sourceIdentifier
         return calendarSources.map { CalendarAccount(id: $0.sourceIdentifier, title: $0.title) }
             .sorted { $0.id == preferred && $1.id != preferred }
@@ -540,6 +558,7 @@ extension EventKitGateway: CalendarStore {
     }
 
     public func createBlock(_ draft: BlockDraft, in calendarID: String) throws -> CalendarEvent {
+        guard calendarAccessState == .fullAccess else { throw TaskWriteError.accessDenied }
         guard let calendar = store.calendar(withIdentifier: calendarID), calendar.allowsContentModifications else {
             throw TaskWriteError.failed(String(localized: "Kein Plan-Kalender", bundle: .module))
         }
@@ -567,19 +586,29 @@ extension EventKitGateway: CalendarStore {
     }
 
     /// The store and event for Apple's event editor ("Weitere Optionen …"); a new event when `id` is nil.
-    public func eventForSystemEditor(id: String?, draft: EventDraft) -> (store: EKEventStore, event: EKEvent) {
-        if let id, let event = ekEvent(id: id) { return (store, event) }
+    public func eventForSystemEditor(id: String?, draft: EventDraft) -> (store: EKEventStore, event: EKEvent)? {
+        guard calendarAccessState == .fullAccess else { return nil }
+        if let id {
+            guard let existing = ekEvent(id: id) else { return nil }
+            return (store, existing)
+        }
+        // An empty ID means the user has no plan calendar. Never substitute a different
+        // calendar for an explicit ID that disappeared while the form was open.
+        let target = draft.calendarID.isEmpty ? store.defaultCalendarForNewEvents : store.calendar(withIdentifier: draft.calendarID)
+        guard let target, target.allowedEntityTypes.contains(.event), target.allowsContentModifications else { return nil }
         let event = EKEvent(eventStore: store)
-        event.calendar = store.calendar(withIdentifier: draft.calendarID) ?? store.defaultCalendarForNewEvents
+        event.calendar = target
         Self.apply(draft, to: event, calendar: calendar)
         return (store, event)
     }
 
     public func writableCalendars() -> [ListInfo] {
-        store.calendars(for: .event).filter(\.allowsContentModifications).map(Self.listInfo)
+        guard calendarAccessState == .fullAccess else { return [] }
+        return store.calendars(for: .event).filter(\.allowsContentModifications).map(Self.listInfo)
     }
 
     public func createEvent(_ draft: EventDraft) throws -> CalendarEvent {
+        guard calendarAccessState == .fullAccess else { throw TaskWriteError.accessDenied }
         guard let ekCalendar = store.calendar(withIdentifier: draft.calendarID), ekCalendar.allowsContentModifications else {
             throw TaskWriteError.failed(String(localized: "Dieser Kalender kann nicht geändert werden.", bundle: .module))
         }
@@ -752,6 +781,7 @@ extension EventKitGateway: CalendarStore {
     }
 
     private func ekEvent(id: String) -> EKEvent? {
+        guard calendarAccessState == .fullAccess else { return nil }
         let (scopedIdentifier, occurrence) = CalendarBlockRules.parseOccurrenceID(id)
         let (identifier, calendarID) = CalendarBlockRules.parseCalendarScope(scopedIdentifier)
         guard let occurrence else {

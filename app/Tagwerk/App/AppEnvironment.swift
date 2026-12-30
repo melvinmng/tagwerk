@@ -14,6 +14,7 @@ import TagwerkCore
 final class AppEnvironment {
     let modelContainer: ModelContainer
     let gateway: EventKitGateway
+    private(set) var deviceSources: DeviceSources
     /// Reminders for tasks, planning, the weekly review and the shopping list; the gateway unless a test passes a fake.
     let reminderStore: any ReminderStore
     let settings: AppSettings
@@ -325,6 +326,7 @@ final class AppEnvironment {
         self.settings = settings
         self.gateway = gateway
         self.reminderStore = reminderStore
+        self.deviceSources = DeviceSources(store: reminderStore)
         let searcher: any EventSearching = eventSearcher ?? EventSearchReader()
         self.eventSearcher = searcher
         self.remindersProvider = reminders
@@ -1021,7 +1023,33 @@ final class AppEnvironment {
     func requestAccess(for source: TaskSource) async {
         guard source == .reminders else { return }
         _ = try? await reminderStore.requestAccess()
+        await refreshDeviceSources(forceReload: true)
+    }
+
+    /// Startup and setup completion also need the local and connected task providers.
+    func loadInitialSources() async {
+        deviceSources = DeviceSources(store: reminderStore)
         await taskList.reload()
+        await planning.reload(remindersChanged: true)
+        await shopping.reload()
+    }
+
+    /// The system can change authorization without sending an EventKit change notification.
+    /// Publish metadata before suspending and invalidate any reminder read already in flight.
+    func refreshDeviceSources(forceReload: Bool = false) async {
+        let current = DeviceSources(store: reminderStore)
+        let changed = current != deviceSources
+        if changed { deviceSources = current }
+        guard changed || forceReload else { return }
+        await taskList.reload(only: [.reminders])
+        await planning.reload(remindersChanged: true)
+        activeSearch?.eventStoreChanged()
+        await shopping.reload()
+    }
+
+    func requestCalendarAccess() async {
+        _ = try? await reminderStore.requestCalendarAccess()
+        await refreshDeviceSources(forceReload: true)
     }
 
     // MARK: Shopping list (phase 5)
@@ -1271,13 +1299,7 @@ final class AppEnvironment {
         changeObservation = Task { [weak self] in
             for await _ in changes {
                 self?.isHandlingStoreChange = true
-                // EventKit changes concern Reminders only; GitHub and local tasks stay as they are.
-                await self?.taskList.reload(only: [.reminders])
-                await self?.planning.reload(remindersChanged: true)
-                // The open search fetches its events again.
-                self?.activeSearch?.eventStoreChanged()
-                // The shopping list follows here, because the stream has room for one consumer only.
-                await self?.shopping.reload()
+                await self?.refreshDeviceSources(forceReload: true)
                 // Deadline calendar events may have changed; this is the only consumer of `changes`.
                 self?.notifications.scheduleSoon()
                 // New events get the default alarms; the writes of this very pass echo back and find nothing left to do.

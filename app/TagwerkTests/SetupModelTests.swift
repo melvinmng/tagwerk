@@ -2,6 +2,7 @@ import Foundation
 import RemindersKit
 import SwiftData
 import Testing
+import TagwerkCore
 import UIKit
 @testable import Tagwerk
 
@@ -26,6 +27,94 @@ struct SetupModelTests {
         #expect(SetupStep.github.explanation.contains("unzugewiesene Issues"))
         #expect(SetupStep.github.explanation.contains("Jira Cloud"))
         #expect(!SetupStep.github.explanation.contains("Project"))
+    }
+
+    @Test func restartAndReturnFromSettings_trackBothPermissionsWithoutCreatingCalendars() async {
+        store.accessState = .fullAccess
+        store.calendarAccessState = .fullAccess
+        let calendars = FakeCalendarStore()
+        let model = SetupModel(store: store, settings: settings, calendarStore: calendars)
+        #expect(model.results[.reminders] == .fullAccess)
+        #expect(model.results[.calendar] == .fullAccess)
+        await model.grant()
+        store.accessState = .denied
+        store.calendarAccessState = .writeOnly
+        model.refreshDeviceAccess()
+        #expect(model.results[.reminders] == .denied)
+        #expect(model.access == .writeOnly)
+        model.skip()
+        store.calendarAccessState = .fullAccess
+        model.refreshDeviceAccess()
+        #expect(model.access == .fullAccess)
+        #expect(!model.skipped.contains(.calendar))
+        #expect(model.current == .planCalendar)
+        #expect(settings.planCalendarID == nil)
+        #expect(calendars.calendars.count == 1)
+        #expect(store.calendarRequests == 0 && store.reminderRequests == 0)
+    }
+
+    @Test func finishWithoutReadAccess_neverQueriesSources() {
+        for state in [AccessState.notDetermined, .denied, .restricted, .writeOnly] {
+            store.accessState = state
+            store.calendarAccessState = state
+            let model = SetupModel(store: store, settings: settings)
+            for _ in model.visibleSteps { model.skip() }
+            #expect(model.isFinished)
+            #expect(settings.selectedCalendarIDs == nil)
+        }
+        #expect(store.calendarReads == 0 && store.listReads == 0)
+    }
+
+    @Test func deviceSources_distinguishEmptyAccountsFromMissingPermission() {
+        store.calendarInfos = []
+        store.calendarAccessState = .fullAccess
+        store.accessState = .fullAccess
+        let empty = DeviceSources(store: store)
+        #expect(empty.calendars.isEmpty && empty.reminderLists.isEmpty)
+        #expect(empty.calendarAccess == .fullAccess && empty.reminderAccess == .fullAccess)
+        for state in [AccessState.notDetermined, .denied, .restricted, .writeOnly] {
+            store.calendarAccessState = state
+            store.accessState = state
+            let blocked = DeviceSources(store: store)
+            #expect(blocked.calendarAccess == state && blocked.reminderAccess == state)
+            #expect(blocked != empty)
+        }
+        #expect(store.calendarReads == 1 && store.listReads == 1)
+    }
+
+    @Test func deviceSources_revokeAndRestoreIndependentlyPreservingIDsAndTasks() async throws {
+        store.listInfos = [ListInfo(id: "tasks", title: "Work", colorHex: nil, kind: .local)]
+        store.openRecords = [ReminderRecord(id: "item", title: "Review", notes: nil, due: nil, ekPriority: 0,
+                                            isCompleted: false, listID: "tasks", lastModified: nil)]
+        let environment = try AppEnvironment(modelContainer: container, notificationCenter: FakeNotificationCenter(),
+                                             health: FakeHealthStore(), reminderStore: store)
+        settings.selectedCalendarIDs = ["work", "unavailable"]
+        settings.deadlineCalendarIDs = ["holidays"]
+        settings.planCalendarID = "plan"
+        settings.selectedReminderListIDs = ["tasks"]
+        await environment.requestAccess(for: .reminders)
+        #expect(environment.deviceSources.reminderLists == store.listInfos)
+        #expect(environment.deviceSources.calendars.isEmpty)
+        #expect(environment.taskList.items.contains { $0.title == "Review" })
+        store.accessState = .denied
+        store.calendarAccessState = .fullAccess
+        await environment.refreshDeviceSources()
+        #expect(environment.deviceSources.reminderLists.isEmpty)
+        #expect(environment.deviceSources.calendars == store.calendarInfos)
+        #expect(environment.taskList.items.isEmpty)
+        store.accessState = .fullAccess
+        store.calendarAccessState = .restricted
+        await environment.refreshDeviceSources()
+        #expect(environment.deviceSources.calendars.isEmpty)
+        #expect(environment.taskList.items.map(\.title) == ["Review"])
+        store.calendarAccessState = .fullAccess
+        await environment.refreshDeviceSources()
+        #expect(environment.deviceSources.calendars == store.calendarInfos)
+        #expect(settings.selectedCalendarIDs == ["work", "unavailable"])
+        #expect(settings.deadlineCalendarIDs == ["holidays"])
+        #expect(settings.planCalendarID == "plan")
+        #expect(settings.selectedReminderListIDs == ["tasks"])
+        #expect(store.calendarRequests == 0 && store.reminderRequests == 1)
     }
 
     @Test func grant_reminders_advancesToCalendar() async {

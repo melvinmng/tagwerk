@@ -113,7 +113,7 @@ final class TelemetryUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "Einrichtung › Tagwerk verbessern", for: [.textClipped])
         page.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Willkommen"].waitForExistence(timeout: Self.timeout))
-        let skip = app.buttons["Überspringen"].firstMatch
+        let skip = app.buttons["Weiter"].firstMatch
         for _ in 0..<5 where !skip.isHittable { dragPage(towardsTop: true) }
         skip.tap()
         XCTAssertTrue(app.staticTexts["setup.title.2"].firstMatch.waitForExistence(timeout: Self.timeout))

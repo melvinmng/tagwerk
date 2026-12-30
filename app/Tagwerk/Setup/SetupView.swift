@@ -64,6 +64,8 @@ struct SetupView: View {
                             }
                         } else if step == .planCalendar {
                             planCalendarActions
+                        } else if step == .calendar || step == .reminders {
+                            deviceAccessActions(model.results[step] ?? .notDetermined)
                         } else {
                             primaryAction("Erlauben") { Task { await model.grant() } }
                         }
@@ -74,7 +76,8 @@ struct SetupView: View {
                             }
                             model.skip()
                         } label: {
-                            Text("Überspringen").frame(maxWidth: .infinity, minHeight: 44)
+                            let granted = (step == .calendar || step == .reminders) && isDone(step)
+                            (granted ? Text("Weiter") : Text("Überspringen")).frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.borderless)
                         .disabled(step == .github && environment.jira.working)
@@ -103,9 +106,10 @@ struct SetupView: View {
                     }
                 }
             }
-            .onChange(of: phase) { _, value in
-                if value == .active { model.refreshCalendarAccess() }
+            .onChange(of: phase, initial: true) { _, value in
+                if value == .active { model.refreshDeviceAccess() }
             }
+            .onChange(of: environment.deviceSources) { _, _ in model.refreshDeviceAccess() }
             .navigationTitle("Willkommen")
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
@@ -208,6 +212,21 @@ struct SetupView: View {
                 .frame(maxWidth: .infinity, minHeight: 34)
         }
         .primaryFormAction()
+    }
+
+    @ViewBuilder private func deviceAccessActions(_ state: AccessState) -> some View {
+        switch state {
+        case .fullAccess:
+            Text("Erlaubt").foregroundStyle(.secondaryText)
+        case .notDetermined:
+            primaryAction("Erlauben") { Task { await model.grant() } }
+        case .restricted:
+            Text("Eingeschränkt")
+        case .denied, .writeOnly:
+            primaryAction("Einstellungen öffnen") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+        }
     }
 
     @ViewBuilder private var planCalendarActions: some View {

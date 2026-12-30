@@ -33,8 +33,11 @@ struct NewEventSheet: View {
         } else if environment.gateway.calendarAccessState == .fullAccess, !model.writableCalendars.isEmpty {
             ProgressView().onAppear {
                 guard request == nil else { return }
+                guard let pair = environment.gateway.eventForSystemEditor(id: nil, draft: draft) else {
+                    dismiss()
+                    return
+                }
                 creation = AppTelemetry.client.begin()
-                let pair = environment.gateway.eventForSystemEditor(id: nil, draft: draft)
                 request = SystemEditorRequest(store: pair.store, event: pair.event)
             }
         } else {
@@ -389,7 +392,10 @@ struct EventEditSheet: View {
     private func openSystemEditor() {
         guard hasValidRange else { return }
         draft.alarms = alarmsToWrite()
-        let pair = environment.gateway.eventForSystemEditor(id: existing?.id, draft: draft)
+        guard let pair = environment.gateway.eventForSystemEditor(id: existing?.id, draft: draft) else {
+            saveError = TaskListModel.message(for: TaskWriteError.notFound)
+            return
+        }
         systemEditor = SystemEditorRequest(store: pair.store, event: pair.event)
     }
 }

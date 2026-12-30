@@ -5571,6 +5571,8 @@
   "Titel, Repository oder #Nummer": "Title, repository or #number",
   "Experimententwurf verwerfen?": "Discard experiment draft?",
   "Entwurf verwerfen": "Discard draft",
+  "Eingeschränkt": "Restricted",
+  "Nur Schreibzugriff · Einstellungen öffnen": "Write only · Open Settings",
   "Anmeldung fehlgeschlagen. Melde dich erneut an (HTTP %lld).": "Sign-in failed. Try signing in again (HTTP %lld).",
   "Anmeldung fehlgeschlagen. Melde dich erneut an (HTTP %lld, %@).": "Sign-in failed. Try signing in again (HTTP %1$lld, %2$@).",
   "ChatGPT hat die Anmeldung abgelehnt. Prüfe dein Konto und versuche es erneut. Details: %@": "ChatGPT rejected the sign-in. Check your account and try again. Details: %@",

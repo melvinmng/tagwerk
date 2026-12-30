@@ -5,7 +5,6 @@ import TagwerkCore
 /// "Planen" settings: working hours per weekday, plan calendar, deadline calendars, default duration.
 struct PlanningSettingsSection: View {
     @Environment(AppEnvironment.self) private var environment
-    @Binding var calendars: [ListInfo]
     @State private var calendarError: String?
 
     var body: some View {
@@ -52,13 +51,21 @@ struct PlanningSettingsSection: View {
     }
 
     @ViewBuilder private var planCalendarRow: some View {
+        let writable = environment.deviceSources.calendars.filter(\.isWritable)
+        if environment.deviceSources.calendarAccess != .fullAccess {
+            Text("Für Zeitblöcke braucht Tagwerk vollen Kalenderzugriff.").foregroundStyle(.secondaryText)
+        } else {
+            calendarPicker(writable: writable)
+        }
+    }
+
+    @ViewBuilder private func calendarPicker(writable: [ListInfo]) -> some View {
         @Bindable var settings = environment.settings
-        let writable = calendars.filter { environment.gateway.planCalendar(id: $0.id) != nil }
         if environment.gateway.planCalendar(id: settings.planCalendarID) == nil {
             Button("Plan-Kalender „Tagwerk“ anlegen") {
                 do {
                     settings.planCalendarID = try environment.gateway.createPlanCalendar(named: "Tagwerk").id
-                    calendars = environment.gateway.calendars()
+                    Task { await environment.refreshDeviceSources(forceReload: true) }
                 } catch {
                     calendarError = TaskListModel.message(for: error)
                 }
