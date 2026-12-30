@@ -52,7 +52,7 @@ export const catalog: Group[] = [
   { key: 'planning', title: 'Planning tools', schema: 2, items: [
     { kind: 'planning_assign', label: 'Assign a day', unit: 'request' },
     { kind: 'planning_workday', label: 'Change work hours', unit: 'request' },
-    { kind: 'planning_block', label: 'Move block to day', unit: 'request' },
+    { kind: 'planning_block', label: 'Place or move block', unit: 'request' },
     { kind: 'planning_travel', label: 'Travel override', unit: 'request' },
     { kind: 'planning_probe', label: 'Confirm preview', unit: 'request' },
     { kind: 'planning_assisted', label: 'Assisted period or task', unit: 'request' },

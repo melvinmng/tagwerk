@@ -212,6 +212,21 @@ def recover(operation):
     swap(operation)
 
 
+def migrate_usage(operation):
+    scripts = {"upgrade-usage": "usage-v2.sql", "rollback-usage": "usage-v2-down.sql"}
+    require(os.getenv("PILOT_REPORTS", "held") == "held", "Pause reporting before migration")
+    require(not (STORAGE / "restored-generation").exists(), "Resolve pending recovery first")
+    run(
+        *sql(
+            "postgres",
+            "DO $$ BEGIN IF EXISTS (SELECT FROM pg_database WHERE datname IN ('tagwerk_previous','tagwerk_restore')) "
+            "THEN RAISE EXCEPTION 'Unresolved recovery'; END IF; END $$",
+        )
+    )
+    # The reviewed bundle determines both scripts. Never accept a path or SQL from configuration.
+    run(*sql("tagwerk", (ROOT / scripts[operation]).read_text()))
+
+
 def offline(operation):
     require(os.environ["PILOT_APPROVAL"] == "funnel-v1", "Missing operator approval")
     require(not os.getenv("PILOT_INITIALIZE"), "Unexpected bootstrap override")
@@ -226,7 +241,9 @@ def offline(operation):
         run("./init-pilot.sh")
         (RUNTIME / "started").touch()
         run(*COMPOSE, "up", "--pull", "never", "--no-build", "--wait", "db")
-        if operation in ("restore", "promote", "revert"):
+        if operation in ("upgrade-usage", "rollback-usage"):
+            migrate_usage(operation)
+        elif operation in ("restore", "promote", "revert"):
             recover(operation)
         elif operation in ("discard-candidate", "discard-previous"):
             database = "tagwerk_restore" if operation == "discard-candidate" else "tagwerk_previous"
@@ -245,6 +262,8 @@ def main():
         choices=(
             "create",
             "initialize",
+            "upgrade-usage",
+            "rollback-usage",
             "restore",
             "promote",
             "revert",

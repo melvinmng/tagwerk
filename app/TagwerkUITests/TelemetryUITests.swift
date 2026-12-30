@@ -74,14 +74,19 @@ final class TelemetryUITests: UITestCase {
         scrollTo(diagnostics)
         tapSettingsSwitch(diagnostics)
         eventually("Diagnostics did not opt in") { diagnostics.value as? String == "1" }
-        tab("Aufgaben")
+        // Repeat both general destinations and visit the excluded Log tab.
+        for _ in 0..<2 {
+            tab("Plugins")
+            tab("Erfassen")
+            tab("Aufgaben")
+        }
         tapButton("Neue Aufgabe")
         tapButton("Abbrechen")
         tab("Einstellungen")
         XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
         let pending = app.staticTexts["telemetry.pending.usage"].firstMatch
         scrollTo(pending)
-        eventually("The cancelled task was not queued") { pending.label.contains("3") }
+        eventually("Expected three distinct tabs and one cancellation") { pending.label.contains("4") }
         for _ in 0..<4 where !usage.isHittable { dragPage(towardsTop: true) }
         tapSettingsSwitch(usage)
         eventually("Usage did not withdraw") { usage.value as? String == "0" }

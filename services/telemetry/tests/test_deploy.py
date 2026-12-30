@@ -186,3 +186,39 @@ def test_recovery_rejects_stale_or_discarded_generations(monkeypatch, tmp_path):
     with pytest.raises(ValueError):
         storage.recover("revert")
     storage.swap.assert_not_called()
+
+
+def test_select_previous_bundle_without_rewriting_published_migrations(tmp_path):
+    prefix, units = tmp_path / "releases", tmp_path / "units"
+    units.mkdir()
+    one, two, three = ("1" * 40, "2" * 40, "3" * 40)
+    for sha, content in ((one, None), (two, "migration"), (three, "unexpected")):
+        source = fixture(tmp_path / sha, sha)
+        if content is None:
+            (source / "usage-v2.sql").unlink()
+        else:
+            (source / "usage-v2.sql").write_text(content)
+        (source / "release.json").write_text(json.dumps({"commit": sha, "files": deploy.inventory(source)}))
+        deploy.stage(source, prefix, sha)
+    for sha in (one, two, one, two):
+        deploy.select(prefix, units, sha)
+    with pytest.raises(ValueError, match="Published migration"):
+        deploy.select(prefix, units, three)
+
+
+def test_usage_migration_requires_held_reports_and_resolved_recovery(monkeypatch, tmp_path):
+    monkeypatch.setattr(storage, "STORAGE", tmp_path)
+    monkeypatch.setattr(storage, "run", Mock())
+    monkeypatch.setenv("PILOT_REPORTS", "approved")
+    with pytest.raises(ValueError, match="Pause reporting"):
+        storage.migrate_usage("upgrade-usage")
+    monkeypatch.setenv("PILOT_REPORTS", "held")
+    receipt = tmp_path / "restored-generation"
+    receipt.touch()
+    with pytest.raises(ValueError, match="pending recovery"):
+        storage.migrate_usage("rollback-usage")
+    storage.run.assert_not_called()
+    receipt.unlink()
+    for operation, filename in (("upgrade-usage", "usage-v2.sql"), ("rollback-usage", "usage-v2-down.sql")):
+        storage.migrate_usage(operation)
+        assert storage.run.call_args.args == storage.sql("tagwerk", (storage.ROOT / filename).read_text())

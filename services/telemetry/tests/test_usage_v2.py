@@ -94,6 +94,8 @@ def test_legacy_migration_and_safe_rollback(database, ingest, maintenance, repor
     with pytest.raises(NotReady):
         store.require_usage_v2()
     assert ingest.get("/ready").status_code == 503
+    body = sample("focus_start", None)
+    assert ingest.post("/v1/events", content=body, headers=headers(body)).status_code == 503
     for _ in range(10):
         body = json.dumps({**json.loads(WIRE), "session": str(uuid4()).upper()}).encode()
         assert ingest.post("/v1/events", content=body, headers=headers(body)).status_code == 204
@@ -116,3 +118,12 @@ def test_legacy_migration_and_safe_rollback(database, ingest, maintenance, repor
     assert [b["usageSchemas"] for b in window["builds"]] == [[2], [1]]
     assert window["builds"][0]["outcomes"] == {"tabs_plan": 10}
     assert "focus" not in json.dumps(window)
+
+
+def test_external_check_fixtures_are_distinct_and_version_bound():
+    from external_check import synthetic_batch
+
+    releases = allowed_releases("1.0:42,1.0:43:v2")
+    old, new = (parse(synthetic_batch(schema), releases) for schema in (1, 2))
+    assert old.schema == 1 and new.schema == 2 and old.session != new.session
+    assert old.build == 42 and new.build == 43 and new.events[-1]["kind"] == "focus_start"

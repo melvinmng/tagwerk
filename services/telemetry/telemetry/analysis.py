@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from math import ceil
 
-from .contract import DIAGNOSTICS, DURATIONS, FAMILIES, TIMED, USAGE
+from .contract import DIAGNOSTICS, DURATIONS, FAMILIES, LEGACY_USAGE, TIMED, USAGE
 from .database import Snapshot
 
 RATE_MINIMUM = 30
@@ -39,7 +39,9 @@ def summarize(rows: list[dict]) -> dict:
         if row["channel"] == "diagnostics" and kind in DIAGNOSTICS:
             errors[kind] += count
             error_days[kind].add(row["period"])
-        elif row["channel"] == "usage" and kind.removeprefix("v2") in USAGE:
+        elif row["channel"] == "usage" and (
+            kind in LEGACY_USAGE or (kind.startswith("v2") and kind[2:] in USAGE)
+        ):
             schemas.add(2 if kind.startswith("v2") else 1)
             kind = kind.removeprefix("v2")
             usage[kind] += count

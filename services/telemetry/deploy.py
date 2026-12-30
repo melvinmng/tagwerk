@@ -71,6 +71,9 @@ def container_modes(release):
     package = release / "telemetry"
     yield package, 0o755
     for name in CONTAINER_MOUNTS:
+        # A reviewed v1 bundle predates the additive migration and must remain selectable.
+        if name == "usage-v2.sql" and not (release / name).exists():
+            continue
         yield release / name, 0o644
     for path in package.glob("*.py"):
         yield path, 0o644
@@ -178,6 +181,12 @@ def select(prefix, units, sha):
                 (release / file).read_bytes() == (old / file).read_bytes(),
                 "Schema migration review required",
             )
+        for file in ("usage-v2.sql", "usage-v2-down.sql"):
+            if (old / file).exists() and (release / file).exists():
+                require(
+                    (old / file).read_bytes() == (release / file).read_bytes(),
+                    "Published migration changed",
+                )
     resume = os.path.lexists(pending)
     if resume:
         require(

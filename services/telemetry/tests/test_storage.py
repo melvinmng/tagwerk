@@ -73,6 +73,8 @@ def test_concurrent_reports_share_one_snapshot_and_never_serve_a_cached_result(
     database, reporting, tmp_path
 ):
     # Stress the report with every kind and build, even above the daily intake quota.
+    usage = {"v2" + kind for kind in USAGE}
+    timed = sorted("v2" + kind for kind in TIMED)
     with database() as conn:
         conn.execute(
             """
@@ -83,7 +85,7 @@ def test_concurrent_reports_share_one_snapshot_and_never_serve_a_cached_result(
                    CASE WHEN kind = ANY(%s) THEN ARRAY[10,10,10,10,10] END
             FROM generate_series(1,88) AS age, generate_series(1,32) AS build, unnest(%s::text[]) AS kind
             """,
-            (sorted(USAGE), sorted(TIMED), sorted(TIMED), sorted(USAGE | DIAGNOSTICS)),
+            (sorted(usage), timed, timed, sorted(usage | DIAGNOSTICS)),
         )
         conn.execute("""
             INSERT INTO metrics.monthly
@@ -104,7 +106,7 @@ def test_concurrent_reports_share_one_snapshot_and_never_serve_a_cached_result(
             assert len({response.content for response in responses}) == 1
             assert observed.snapshot.call_count == 1
             result = responses[0].json()
-            day_total = (10 * len(USAGE) + 40 * len(TIMED)) * 32
+            day_total = (10 * len(usage) + 40 * len(TIMED)) * 32
             assert len(result["windows"]["84"]["builds"]) == 32
             assert result["windows"]["84"]["summary"]["actions"] == 84 * day_total
             assert len(result["months"]) == 22

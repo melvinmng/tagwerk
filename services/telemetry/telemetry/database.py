@@ -40,12 +40,16 @@ class Store:
 
     def require_usage_v2(self):
         with self.transaction() as cursor:
-            cursor.execute(
-                "SELECT 1 FROM pg_constraint WHERE conrelid = 'metrics.samples'::regclass "
-                "AND conname = 'samples_usage_v2' AND convalidated"
-            )
-            if not cursor.fetchone():
-                raise NotReady
+            self._check_usage_v2(cursor)
+
+    @staticmethod
+    def _check_usage_v2(cursor):
+        cursor.execute(
+            "SELECT 1 FROM pg_constraint WHERE conrelid = 'metrics.samples'::regclass "
+            "AND conname = 'samples_usage_v2' AND convalidated"
+        )
+        if not cursor.fetchone():
+            raise NotReady
 
     def accept(self, batch: Batch):
         # Keep schema provenance through existing daily/monthly rollups without adding an identifier.
@@ -53,6 +57,8 @@ class Store:
         if batch.schema == 2:
             events = [{**event, "kind": "v2" + event["kind"]} for event in events]
         with self.transaction() as cursor:
+            if batch.schema == 2:
+                self._check_usage_v2(cursor)
             cursor.execute(
                 "SELECT metrics.accept_batch(%s, %s, %s, %s, %s) AS accepted",
                 (

@@ -194,7 +194,10 @@ struct EntrySheet: View {
                     dismiss()
                     onShowTask(task.id)
                 }
-                Button("Erledigt") { Task { await model.taskList.complete(task.id); await model.reload() } }
+                Button("Erledigt") {
+                    AppTelemetry.client.record(.tasksComplete)
+                    Task { await model.taskList.complete(task.id); await model.reload() }
+                }
                 if model.linkOrigin(eventID: event.id) == .manual {
                     Button("Verknüpfung lösen", role: .destructive) { Task { await model.unlink(eventID: event.id) } }
                 }

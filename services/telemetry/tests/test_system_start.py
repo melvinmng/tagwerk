@@ -184,3 +184,40 @@ def test_extra_routes_fail_readiness_and_supervision(monkeypatch):
     config["TCP"] = {"443": {"HTTPS": True}}
     with pytest.raises(ValueError):
         operate.active_edge(dns)
+
+
+def test_current_ingest_readiness_blocks_funnel_even_during_watchdog_grace(
+    monkeypatch, tmp_path, database, ingest
+):
+    from conftest import ROOT
+
+    from telemetry import watchdog
+
+    setup(monkeypatch, tmp_path)
+    monkeypatch.setenv("PILOT_RELEASES", "1.0:42,1.0:45:v2")
+    monkeypatch.setattr(operate, "unlock", Mock())
+    monkeypatch.setattr(operate, "healthy", Mock())
+    for _ in range(2):
+        watchdog.update(tmp_path, {"ingest": False, "report": True, "edge": True})
+    assert watchdog.status(tmp_path) == []
+
+    def probe(connection, path, expected):
+        assert connection.host == "ingest" and path == "/ready" and expected == 204
+        return ingest.get(path).status_code == expected
+
+    monkeypatch.setattr(watchdog, "probe", probe)
+
+    def invoke(*args, **kwargs):
+        if "--require-ingest" in args and not watchdog.available("ingest"):
+            raise subprocess.CalledProcessError(1, args)
+
+    operate.run.side_effect = invoke
+    with database() as db:
+        db.execute((ROOT / "usage-v2-down.sql").read_text())
+    with pytest.raises(subprocess.CalledProcessError):
+        operate.supervise()
+    operate.subprocess.Popen.assert_not_called()
+    with database() as db:
+        db.execute((ROOT / "usage-v2.sql").read_text())
+    operate.prepare()
+    assert sum("--require-ingest" in item.args for item in operate.run.call_args_list) == 2

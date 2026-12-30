@@ -66,14 +66,20 @@ struct TelemetryBoundaryTests {
             "Tagwerk/Jira/JiraSettingsSection.swift",
             "Tagwerk/Planning/BlockDaySheet.swift",
             "Tagwerk/Planning/CalendarExchange.swift",
+            "Tagwerk/Planning/DayGridScreen.swift",
             "Tagwerk/Planning/DayOverrideSheet.swift",
             "Tagwerk/Planning/DayPlanner.swift",
+            "Tagwerk/Planning/DayView.swift",
             "Tagwerk/Planning/EntrySheet.swift",
             "Tagwerk/Planning/EventEditSheet.swift",
             "Tagwerk/Planning/EventProbeSheet.swift",
+            "Tagwerk/Planning/FollowUpSection.swift",
+            "Tagwerk/Planning/MonthView.swift",
             "Tagwerk/Planning/PlanHeader.swift",
             "Tagwerk/Planning/PlanView.swift",
             "Tagwerk/Planning/TravelOverrideView.swift",
+            "Tagwerk/Planning/UnplannedDrawer.swift",
+            "Tagwerk/Planning/WeekView.swift",
             "Tagwerk/Projects/ProjectBoardView.swift",
             "Tagwerk/Reminders/ReminderSelection.swift",
             "Tagwerk/Search/SearchSheet.swift",
@@ -89,7 +95,7 @@ struct TelemetryBoundaryTests {
             "Tagwerk/Tasks/TaskListView.swift",
             "Tagwerk/Telemetry/AppTelemetry.swift",
             "Tagwerk/Telemetry/TelemetrySettingsView.swift",
-            "Tagwerk/Waiting/WaitingSheet.swift"
+            "Tagwerk/Waiting/WaitingSheet.swift",
         ]
         let folders = ["Tagwerk", "TagwerkShare", "TagwerkWidget", "TagwerkWatch", "TagwerkWatchWidget", "TagwerkFocusMonitor", "Packages"]
         var found: Set<String> = []

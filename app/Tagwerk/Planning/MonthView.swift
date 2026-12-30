@@ -229,6 +229,7 @@ struct PlanTaskPicker: View {
             let sections = model.unplannedSections(search: search)
             List(sections.dueInRange + sections.other) { task in
                 Button {
+                    AppTelemetry.client.record(.planningAssign)
                     Task { await model.assign(task.id, to: day) }
                     dismiss()
                 } label: { TaskChoiceLabel(task: task, symbol: "calendar.badge.plus") }

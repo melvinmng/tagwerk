@@ -104,6 +104,10 @@ def test_restore_candidate_and_atomic_swap(database, ingest, monkeypatch, tmp_pa
         wrapper.chmod(0o700)
         monkeypatch.setattr(storage, "COMPOSE", (str(wrapper),))
         monkeypatch.setenv("PGHOST", directory)
+        monkeypatch.setenv("PILOT_REPORTS", "held")
+        monkeypatch.setattr(storage, "STORAGE", tmp_path)
+        storage.migrate_usage("rollback-usage")
+        storage.migrate_usage("upgrade-usage")
         assert ingest.post("/v1/events", content=WIRE, headers=headers(WIRE)).status_code == 204
         archive = subprocess.check_output(
             [
