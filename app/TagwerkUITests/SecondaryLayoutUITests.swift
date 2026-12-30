@@ -409,7 +409,8 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
     func testFoodPortion() throws { try inspect("foodPortion", title: "Menge", largeText: true) }
     func testWaterEdit() throws {
         try inspect("waterEdit", title: "Wasser", largeText: true)
-        for id in ["moment.date", "moment.time"] {
+        let pickerID = AccessibilityID.Capture.drinkDate
+        for id in ["\(pickerID).date", "\(pickerID).time"] {
             let control = app.datePickers[id].firstMatch.buttons.firstMatch
             scrollTo(control)
             XCTAssertTrue(control.isEnabled, "\(id) must be editable")
