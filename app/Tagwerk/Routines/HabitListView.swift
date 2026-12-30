@@ -49,7 +49,7 @@ struct HabitListView: View {
                         pauseButton(for: habit).tint(.indigo)
                     }
                 }
-                .onMove(perform: search.canReorder ? moveHabits : nil)
+                .onMove(perform: search.canReorder ? { from, to in moveHabits(from: from, to: to) } : nil)
             }
         }
         .environment(\.editMode, $editMode)

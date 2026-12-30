@@ -269,7 +269,8 @@ final class WaitingManageUITests: WaitingUITestCase {
         hit.press(forDuration: 1.0)
         let edit = onScreen(label: "Vermerk bearbeiten …")
         for label in ["Heute", "Morgen", "Anderer Tag …"] {
-            XCTAssertFalse(app.buttons[label].allElementsBoundByIndex.contains { $0.isHittable },
+            let actions = app.buttons.matching(NSPredicate(format: "label == %@", label))
+            XCTAssertFalse(actions.allElementsBoundByIndex.contains { $0.isHittable },
                            "The resting task still offers \(label)")
         }
         edit.tap()
