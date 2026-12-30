@@ -14,6 +14,13 @@ stop)
     if docker inspect "$name" >/dev/null 2>&1; then
         test "$(docker inspect -f '{{index .Config.Labels "tagwerk.edge"}}' "$name")" = isolated-v1
         docker stop -t 15 "$name" >/dev/null
+        # Auto-removal may still own the container name after stop returns.
+        for ((attempt=0;attempt<100;attempt++)); do
+            remaining=$(docker ps -aq --filter "name=^/${name}$")
+            if test -z "$remaining"; then exit 0; fi
+            sleep 0.1
+        done
+        exit 1
     fi
     exit 0 ;;
 start) test -s "$state/tailscaled.state" ;;
