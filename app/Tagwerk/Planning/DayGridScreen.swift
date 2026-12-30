@@ -30,6 +30,15 @@ enum DayPanelLayout {
         return abs(target - currentOffset) > 0.5 ? target : nil
     }
 
+    /// A reported scroll offset can already equal the requested one while the canvas still
+    /// occupies its old position. Verify the rendered slot after the page unlocks.
+    static func unfulfilledDrop(contentY: CGFloat, screenY: CGFloat, viewportTop: CGFloat,
+                                renderedY: CGFloat) -> CGFloat? {
+        let renderedOffset = contentY - (renderedY - viewportTop)
+        return dropOffset(contentY: contentY, screenY: screenY, viewportTop: viewportTop,
+                          currentOffset: renderedOffset)
+    }
+
     /// Only adjust the initial alignment when its top edge would split a decision.
     /// Reveal a nearby heading, otherwise start immediately below the card so
     /// large text never pushes the current time out of the visible schedule.
@@ -251,9 +260,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .task(id: OpenKey(day: plan.day, openingMinute: openingMinute, canvasTop: Int(canvasTopInContent.rounded()),
                           contentLimit: gridGeometry.contentLimit, suggestions: suggestionFrames,
                           canAlign: canAlignGrid, dropScrollY: dropScrollY,
+                          dropCanvasY: aligningDrop ? Int(gridGeometry.canvasFrame.minY.rounded()) : nil,
                           viewport: Int(visibleHeight.rounded()), viewportTop: Int(viewportScreenY.rounded()),
                           nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
             scrollToNowOnOpening()
+            await verifyDropAfterLayout()
         }
         .task(id: edgeScroll) {
             // Scroll while an event or task rests near a vertical edge.
@@ -315,6 +326,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         /// A page can finish layout while the gesture is still locking its scroll view.
         let canAlign: Bool
         let dropScrollY: Int?
+        let dropCanvasY: Int?
         /// A relayout of the controls changes the space available for alignment.
         let viewport: Int
         let viewportTop: Int
@@ -322,6 +334,22 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let nowToken: Int
         /// A jump to a day that is not today: the day to open.
         let opening: PlanDay?
+    }
+
+    private func verifyDropAfterLayout() async {
+        // The first scroll can coincide with unlocking and resizing the destination.
+        // Verify once after layout. Changes to the request or geometry cancel this task.
+        guard !isPreview, aligningDrop, canAlignGrid else { return }
+        try? await Task.sleep(for: .milliseconds(100))
+        guard !Task.isCancelled, aligningDrop, canAlignGrid, plan.day == model.anchor,
+              Date.now < openingEnds, let dropPosition else { return }
+        let slot = TimelineCanvas.y(dropPosition.minute, canvas.shownRange)
+        let rendered = viewportScreenY + gridGeometry.canvasFrame.minY - scrollFrame.minY + slot
+        if let offset = DayPanelLayout.unfulfilledDrop(contentY: canvasTopInContent + slot,
+                                                       screenY: dropPosition.screenY,
+                                                       viewportTop: viewportScreenY, renderedY: rendered) {
+            scrollPosition.scrollTo(y: offset)
+        }
     }
 
     /// A late calendar load can move the grid or reveal a running appointment.

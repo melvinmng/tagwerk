@@ -54,6 +54,17 @@ struct DayPanelTextTests {
         #expect(DayPanelLayout.dropOffset(contentY: 20, screenY: screenY, viewportTop: 166, currentOffset: 100) == 0)
     }
 
+    @Test func aReturnDropChecksTheRenderedSlotEvenIfTheOffsetWasAlreadyReported() {
+        let target: CGFloat = 414
+        let requested: CGFloat = 1600 - (target - 166)
+        #expect(DayPanelLayout.dropOffset(contentY: 1600, screenY: target, viewportTop: 166,
+                                          currentOffset: requested) == nil)
+        #expect(DayPanelLayout.unfulfilledDrop(contentY: 1600, screenY: target, viewportTop: 166,
+                                               renderedY: target + 263) == requested)
+        #expect(DayPanelLayout.unfulfilledDrop(contentY: 1600, screenY: target, viewportTop: 166,
+                                               renderedY: target - 0.25) == nil)
+    }
+
     @Test func aLateAppointmentKeepsItsDurationWhileLunchAndTaskBlocksStayOnTheDay() {
         let twoHours = 900..<1020
         #expect(TimelineGridMetrics.movedRange(twoHours, by: 480, dayLength: 1440, canSpanMidnight: true) == 1380..<1500)
