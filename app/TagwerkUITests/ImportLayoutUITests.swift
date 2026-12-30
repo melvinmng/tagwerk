@@ -272,6 +272,10 @@ final class SetupLayoutUITests: UITestCase {
             if number >= 5 && !title.waitForExistence(timeout: 2) { continue }
             XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "Missing setup step \(number)")
             try AuditAllowlist.audit(app, screen: "Einrichtung \(number)", for: [.textClipped])
+            if number == 5 {
+                scrollTo(app.buttons["Mit ChatGPT anmelden"].firstMatch)
+                assertChatGPTPlanNotice()
+            }
             let skip = app.buttons["Überspringen"].firstMatch
             scrollTo(skip)
             if number == 1 {

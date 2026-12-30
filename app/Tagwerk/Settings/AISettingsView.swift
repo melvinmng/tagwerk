@@ -71,6 +71,7 @@ struct AISettingsView: View {
                     Task { await ai.signOut() }
                 }
             } else {
+                ChatGPTPlanNotice()
                 if let message = signIn?.message { AIStatusRow(message: message) }
                 if signIn?.isSigningIn == true {
                     HStack(spacing: 8) {

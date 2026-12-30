@@ -6,6 +6,17 @@ import XCTest
 /// The simulator needs calendar and reminder access before the run (`app/test-all.sh` grants it with `simctl privacy`).
 @MainActor
 class UITestCase: XCTestCase {
+    func assertChatGPTPlanNotice() {
+        let notice = app.staticTexts["chatGPT.planNotice"].firstMatch
+        guard notice.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing plan notice") }
+        for phrase in ["Plus", "Pro", "ChatGPT Free", "Kalender", "ohne ChatGPT"] {
+            XCTAssertTrue(notice.label.contains(phrase), "Missing information: \(phrase)")
+        }
+        let login = app.buttons["Mit ChatGPT anmelden"].firstMatch
+        XCTAssertTrue(login.waitForExistence(timeout: Self.timeout))
+        XCTAssertLessThanOrEqual(notice.frame.maxY, login.frame.minY)
+    }
+
     private(set) var app: XCUIApplication!
 
     /// Optional manual CI artifact. Never capture a live account, another app or system UI.

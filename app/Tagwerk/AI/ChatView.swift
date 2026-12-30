@@ -123,6 +123,7 @@ struct ChatView: View {
 
     private var signInPanel: some View {
         VStack(spacing: 8) {
+            ChatGPTPlanNotice()
             if let message = signIn?.message { AIStatusRow(message: message) }
             if signIn?.isSigningIn == true {
                 ProgressView("Anmeldung läuft …")

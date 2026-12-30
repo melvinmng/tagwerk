@@ -11,12 +11,38 @@
         }
       }
     },
-    "ChatGPT hat die Anmeldung abgelehnt: %@" : {
+    "Anmeldung fehlgeschlagen. Melde dich erneut an (HTTP %lld)." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ChatGPT rejected the sign-in: %@"
+            "value" : "Sign-in failed. Try signing in again (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "Anmeldung fehlgeschlagen. Melde dich erneut an (HTTP %lld, %@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Anmeldung fehlgeschlagen. Melde dich erneut an (HTTP %1$lld, %2$@)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in failed. Try signing in again (HTTP %1$lld, %2$@)."
+          }
+        }
+      }
+    },
+    "ChatGPT hat die Anmeldung abgelehnt. Prüfe dein Konto und versuche es erneut. Details: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT rejected the sign-in. Check your account and try again. Details: %@"
           }
         }
       }
@@ -71,32 +97,6 @@
         }
       }
     },
-    "Die Anmeldung ist fehlgeschlagen (HTTP %lld)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign-in failed (HTTP %lld)."
-          }
-        }
-      }
-    },
-    "Die Anmeldung ist fehlgeschlagen (HTTP %lld, %@)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Die Anmeldung ist fehlgeschlagen (HTTP %1$lld, %2$@)."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign-in failed (HTTP %1$lld, %2$@)."
-          }
-        }
-      }
-    },
     "Die Anmeldung ist fehlgeschlagen. Versuche es erneut." : {
       "localizations" : {
         "en" : {
@@ -117,22 +117,22 @@
         }
       }
     },
-    "Die Nutzung deines ChatGPT-Tarifs wurde nicht freigegeben. Melde dich erneut an und erlaube den Zugriff." : {
+    "Die Freigabe für KI-Anfragen fehlt. Prüfe, ob dein Plus- oder Pro-Tarif dafür berechtigt ist. Wenn ja, melde dich erneut an und erlaube Tagwerk die Nutzung deines Tarifs." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ChatGPT plan access was not granted. Sign in again and allow access."
+            "value" : "Permission to use your plan for AI requests is missing. Check whether your Plus or Pro plan is eligible. If it is, sign in again and allow Tagwerk to use your plan."
           }
         }
       }
     },
-    "Keine Verbindung zu ChatGPT." : {
+    "Keine Verbindung zu ChatGPT. Prüfe deine Internetverbindung und versuche es erneut." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No connection to ChatGPT."
+            "value" : "Can’t connect to ChatGPT. Check your internet connection and try again."
           }
         }
       }
