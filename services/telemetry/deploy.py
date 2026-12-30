@@ -18,6 +18,7 @@ UNITS = Path("/etc/systemd/system")
 SYSTEM = "tagwerk-telemetry.service"
 FILES = (SYSTEM, "tagwerk-checkpoint.service", "tagwerk-checkpoint.timer")
 LOCAL = {"release.json", "images.json", "installed.json"}
+CONTAINER_MOUNTS = ("schema.sql", "bootstrap.sql", "nginx.conf", "pilot-nginx.conf")
 DOCKER = ("docker", "--host", "unix:///var/run/docker.sock")
 
 
@@ -65,6 +66,25 @@ def validate(root, sha):
     require(all((root / name).is_file() for name in FILES), "Missing service unit")
 
 
+def container_modes(release):
+    yield release, 0o700
+    package = release / "telemetry"
+    yield package, 0o755
+    for name in CONTAINER_MOUNTS:
+        yield release / name, 0o644
+    for path in package.glob("*.py"):
+        yield path, 0o644
+
+
+def validate_installation(release, sha):
+    validate(release, sha)
+    for path, expected in container_modes(release):
+        require(
+            stat.S_IMODE(path.stat().st_mode) == expected,
+            f"Container access mode changed for {path.relative_to(release)} (expected {expected:04o})",
+        )
+
+
 def stage(source, prefix, sha):
     validate(source, sha)
     require(
@@ -78,8 +98,12 @@ def stage(source, prefix, sha):
             candidate = Path(tmp) / "release"
             shutil.copytree(source, candidate)
             validate(candidate, sha)
+            # Private archives lose checkout read bits. Only these files cross the root-only
+            # release boundary as individual bind mounts or as code copied into the image.
+            for path, mode in container_modes(candidate):
+                path.chmod(mode)
             candidate.rename(release)
-    validate(release, sha)
+    validate_installation(release, sha)
     require(
         (release / "release.json").read_bytes() == (source / "release.json").read_bytes(),
         "Manifest changed",
@@ -139,7 +163,7 @@ def check_images(release):
 
 def select(prefix, units, sha):
     release = prefix / sha
-    validate(release, sha)
+    validate_installation(release, sha)
     current = prefix / "current"
     require(not prefix.is_symlink() and not units.is_symlink(), "Invalid installation root")
     pending = prefix / ".installing"
@@ -195,7 +219,7 @@ def select(prefix, units, sha):
 
 def audit(sha, *, prefix=PREFIX, units=UNITS):
     release = prefix / sha
-    validate(release, sha)
+    validate_installation(release, sha)
     require(not os.path.lexists(prefix / ".installing"), "Incomplete installation")
     require((prefix / "current").resolve(strict=True) == release, "Wrong active release")
     require(all((release / f).read_bytes() == (units / f).read_bytes() for f in FILES), "Unit drift")

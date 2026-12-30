@@ -5,8 +5,37 @@ Diese Anleitung gilt für den [Betriebsplan](PILOT.md). Jede öffentliche Aktivi
 ## 1. Voraussetzungen und Grenzen
 
 * Ubuntu Server 26.04 LTS auf ARM64, synchronisierte Uhr, Stromversorgung ohne Unterspannung, geprüfter Startweg über microSD und getrennte SSD unter `/data`. Bei einem Bootfehler können Monitor, Tastatur, Kartenleser und Raspberry Pi Imager erforderlich sein. Eine Bootloader-Reparaturkarte enthält kein Betriebssystem. Nur eine ausdrücklich entbehrliche Karte beschreiben. Die vorherige Systemsicherung ist eine gesonderte Sicherung ohne Telemetrie.
-* Vor einer Paketinstallation auf dem gewarteten Host die Auswirkungen mit `apt-get -s install docker.io docker-compose-v2 cryptsetup age openssl python3 util-linux e2fsprogs` prüfen. Nur die geprüften Pakete mit `apt-get install` installieren. Erforderlich sind Docker Engine ab 28, lokaler Unix-Socket, Compose ab 2.24.4, systemd-creds, GNU coreutils, OpenSSL 3 und Tailscale mit Funnel über HTTPS und Unix-Socket. Keine neue Gruppe, kein unauthentifizierter Docker-Socket, keine globalen Firewall-Ausnahmen. Keine Änderung fremder Dienste. Den Host mit `python3 -B pilot.py` prüfen. Der Speichertest bleibt vor dem Öffnen des Volumes gesperrt. Bei Swap oder einer globalen Crash-Pipeline kein Betrieb. Keine globale Änderung als Nebenwirkung der Installation.
+* Erforderlich sind Docker Engine ab 28, lokaler Unix-Socket, Compose ab 2.24.4, systemd-creds, GNU coreutils, OpenSSL 3 und Tailscale mit Funnel über HTTPS und Unix-Socket. Keine zusätzlichen Gruppenrechte, kein unauthentifizierter Docker-Socket, keine globalen Firewall-Ausnahmen. Keine Änderung fremder Dienste. Den Host mit `python3 -B pilot.py` prüfen. Der Speichertest bleibt vor dem Öffnen des Volumes gesperrt. Bei Swap oder einer globalen Crash-Pipeline kein Betrieb. Keine globale Änderung als Nebenwirkung der Installation.
 * Die folgenden Befehle setzen eine geprüfte administrative Linux-Shell für Installation und Betrieb voraus. `umask 077` und `set -euo pipefail` verwenden. Keine Shell-Aufzeichnung, kein `set -x`. Schlüssel, Freigaben, Adressen und Archive liegen außerhalb der Versionsverwaltung.
+
+### Host vorbereiten
+
+Die folgenden Schritte setzen die gesonderte Zustimmung zum Abschalten von Speicherabbildern **für den ganzen Host** und zur Einrichtung lokaler Docker-Netze voraus. Nur auf einem frisch geprüften Ubuntu-Host ohne vorhandene Docker-Konfiguration anwenden. Die Installation des Dienstes selbst ändert diese Einstellungen nie.
+
+1. Vor dem Abschalten den Status von `apport.service` und die Werte von `kernel.core_pattern`, `kernel.core_pipe_limit`, `kernel.core_uses_pid` und `fs.suid_dumpable` mit `sysctl -n` im geschützten Administrationsbereich sichern. Beim aktiven Ubuntu-Apport-Dienst mit Standardkonfiguration `systemctl mask --now apport.service` verwenden. In einer **neuen** Datei `/etc/sysctl.d/99-zz-tagwerk-core.conf` die folgenden Werte setzen. Nur diese Datei mit `/usr/lib/systemd/systemd-sysctl /etc/sysctl.d/99-zz-tagwerk-core.conf` anwenden. Auch nach dem Neustart die leere Einstellung und alle drei Nullen prüfen. Bei Abweichung keine Aktivierung. [Linux core(5)](https://man7.org/linux/man-pages/man5/core.5.html) beschreibt das Zusammenspiel der leeren Einstellung und der ausgeschalteten PID-Erweiterung.
+
+```ini
+kernel.core_uses_pid = 0
+kernel.core_pipe_limit = 0
+fs.suid_dumpable = 0
+kernel.core_pattern =
+```
+
+2. Bei bisher inaktiver Weiterleitung und bestehender Sperre in INPUT und FORWARD die Regeln und den Zustand von VPN, UFW und Tailscale vorher dokumentieren. Die folgenden Werte vor der Erstinstallation in einer **neuen** `/etc/docker/daemon.json` hinterlegen. [Docker](https://docs.docker.com/engine/network/port-publishing/) beschränkt damit die Standardbindung auf Loopback. Docker erzeugt weiterhin eigene Filter- und NAT-Regeln und kann IP-Weiterleitung einschalten. Niemals UFW deaktivieren, fremde Regeln leeren oder ausgehende VPN-Sperren umgehen.
+
+```json
+{
+    "ip": "127.0.0.1",
+    "default-network-opts": {
+        "bridge": { "com.docker.network.bridge.host_binding_ipv4": "127.0.0.1" }
+    },
+    "ip-forward-no-drop": false,
+    "log-driver": "none"
+}
+```
+
+3. Mit `apt-get -s install --no-install-recommends docker.io docker-compose-v2 docker-buildx cryptsetup age openssl python3 util-linux e2fsprogs` prüfen und erst danach denselben Aufruf ohne `-s` ausführen. `dockerd --validate --config-file=/etc/docker/daemon.json`, Unix-Socket, Gruppe, Richtlinien, Ports und bestehende Dienste prüfen. Keinen Benutzer in die Docker-Gruppe aufnehmen. Nach dem Start alle veröffentlichten Containerports kontrollieren. Nur der Dashboard-Port auf 127.0.0.1 ist vorgesehen. Der öffentliche Eingang verwendet ausschließlich den Unix-Socket.
+4. Zum Rückbau zuerst den Dienst wie in Abschnitt 5 stilllegen. Nur auf einem weiterhin exklusiven Docker-Host ohne andere Nutzer und Container Docker samt Socket stoppen. Ausschließlich die selbst angelegten Konfigurationsdateien zurücknehmen, vorherige Filter- und Weiterleitungsregeln kontrolliert wiederherstellen und prüfen. Apport erst nach Stilllegung des geschützten Betriebs mit `systemctl unmask apport.service` und entsprechend dem gesicherten Startstatus wiederherstellen. Die vier gesicherten Kernelwerte mit dem Ausgangszustand vergleichen. Den Ausfall anderer Dienste ausschließen.
 
 ## 2. Eine geprüfte Revision installieren
 
@@ -40,7 +69,7 @@ python3 -B deploy.py audit "$revision"
 systemd-analyze verify --man=no /etc/systemd/system/tagwerk-{telemetry.service,checkpoint.service,checkpoint.timer}
 ```
 
-Die Installation schaltet weder Netzwerk noch Empfang ein. Sie speichert die aufgelösten Image-Identitäten pro Commit und prüft sie vor jedem Start. Upstream-Basistags können sich zwischen Erstinstallationen ändern. Die geprüften Image-IDs separat dokumentieren. Geänderte Binaries erfordern eine neue Abnahme. Bei einer unterbrochenen Unit-Installation genau dieselbe Revision wiederholen. Keine fremden Units oder defekten Links überschreiben. Der Commit wird als Verzeichnisname verwendet. Ein wiederholter Lauf mit demselben Paket erhält die Images und fasst den Datenbestand nicht an.
+Das Installationsverzeichnis bleibt für root reserviert (0700). Für die vier einzeln eingebundenen SQL- und Nginx-Dateien sowie die Python-Quellen im Image setzt der Installer beim ersten Kopieren 0644 und für den Python-Paketordner 0755. Eine spätere Abweichung stoppt Wiederholung, Auswahl und Audit. Die Installation veröffentlicht keinen Port und aktiviert keinen Empfang. Sie speichert die aufgelösten Image-Identitäten pro Commit und prüft sie vor jedem Start. Upstream-Basistags können sich zwischen Erstinstallationen ändern. Die geprüften Image-IDs separat dokumentieren. Geänderte Binaries erfordern eine neue Abnahme. Bei einer unterbrochenen Unit-Installation genau dieselbe Revision wiederholen. Keine fremden Units oder defekten Links überschreiben. Der Commit wird als Verzeichnisname verwendet. Ein wiederholter Lauf mit demselben Paket erhält die Images und fasst den Datenbestand nicht an.
 
 ## 3. Schlüssel und Erstinitialisierung
 
