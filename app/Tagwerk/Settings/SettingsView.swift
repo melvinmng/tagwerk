@@ -359,6 +359,20 @@ struct SettingsView: View {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private func recordEntry(_ destination: SettingsDestination) {
+        switch destination {
+        case .modules: AppTelemetry.client.record(.settingsModules)
+        case .languages: AppTelemetry.client.record(.settingsLanguage)
+        case .workSchedule: AppTelemetry.client.record(.settingsSchedule)
+        case .reminderDefaults: AppTelemetry.client.record(.settingsReminders)
+        case .quietHours: AppTelemetry.client.record(.settingsQuiet)
+        case .dayPlanner: AppTelemetry.client.record(.settingsPlanner)
+        case .siri: AppTelemetry.client.record(.settingsShortcuts)
+        case .backup: AppTelemetry.client.record(.settingsBackup)
+        default: break
+        }
+    }
+
     @ViewBuilder
     private func destinationView(_ destination: SettingsDestination) -> some View {
         switch destination {
@@ -480,20 +494,6 @@ struct SettingsView: View {
 
     private func openHealth() {
         if let url = URL(string: "x-apple-health://") { openURL(url) }
-    }
-
-    private func recordEntry(_ destination: SettingsDestination) {
-        switch destination {
-        case .modules: AppTelemetry.client.record(.settingsModules)
-        case .languages: AppTelemetry.client.record(.settingsLanguage)
-        case .workSchedule: AppTelemetry.client.record(.settingsSchedule)
-        case .reminderDefaults: AppTelemetry.client.record(.settingsReminders)
-        case .quietHours: AppTelemetry.client.record(.settingsQuiet)
-        case .dayPlanner: AppTelemetry.client.record(.settingsPlanner)
-        case .siri: AppTelemetry.client.record(.settingsShortcuts)
-        case .backup: AppTelemetry.client.record(.settingsBackup)
-        default: break
-        }
     }
 
     private func loadSources() {
