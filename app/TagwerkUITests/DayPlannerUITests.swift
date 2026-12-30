@@ -135,11 +135,12 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         // The Sunday override affects weekly prompts only. Enable both weekend days for the actual date.
         for weekday in [7, 1] {
             let option = app.switches["dayPlanner.movement.weekday.\(weekday)"].firstMatch
-            scrollTo(option)
             dragUntilClearOfBars(option, towardsTopWhileAbsent: false, what: "Movement weekday")
-            waitUntilScreenIsStable()
-            if option.value as? String != "1" { enableSwitchByDragging(option) }
-            eventually("Movement weekday is disabled") { option.value as? String == "1" }
+            // A rightward drag can navigate back to Settings instead of toggling the weekday.
+            if option.value as? String == "0" { tapSettingsSwitch(option) }
+            eventually("Movement weekday \(weekday) is disabled") {
+                option.exists && option.value as? String == "1"
+            }
         }
         openPlannerDay()
         planTheDay()
