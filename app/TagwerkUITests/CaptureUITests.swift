@@ -263,13 +263,20 @@ final class CaptureUITests: UITestCase {
             XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
             let date = app.datePickers[AccessibilityID.Capture.drinkDate].firstMatch.buttons.firstMatch
             XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
-            let originalDate = [date.label, date.value as? String ?? ""]
             date.tap()
-            let yesterday = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label == %@", "23. Dez", "23")).firstMatch
+            let yesterday = app.buttons["Mittwoch, 23. Dezember"].firstMatch
             XCTAssertTrue(yesterday.waitForExistence(timeout: Self.timeout))
             yesterday.tap()
-            eventually("The date picker did not select yesterday") {
-                date.exists && [date.label, date.value as? String ?? ""] != originalDate
+            // The compact calendar can stay over the sheet toolbar after a day is selected.
+            waitUntilScreenIsStable()
+            if yesterday.exists {
+                let backdrop = app.buttons["PopoverDismissRegion"].firstMatch
+                XCTAssertTrue(backdrop.waitForExistence(timeout: Self.timeout))
+                backdrop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+                waitUntilGone(yesterday)
+            }
+            eventually("The drink must be dated December 23 before committing or cancelling") {
+                date.exists && date.label == "23.12.2026" && editSheet.buttons[action].isHittable
             }
             editSheet.buttons[action].tap()
             waitUntilGone(editSheet)
