@@ -15,8 +15,53 @@ def fixture(root, sha, schema="v1"):
         (root / unit).write_text(sha)
     (root / "schema.sql").write_text(schema)
     (root / "bootstrap.sql").write_text("role setup")
+    (root / "nginx.conf").write_text("proxy")
+    (root / "pilot-nginx.conf").write_text("pilot")
+    (root / "telemetry").mkdir()
+    (root / "telemetry/server.py").write_text("pass")
     (root / "release.json").write_text(json.dumps({"commit": sha, "files": deploy.inventory(root)}))
     return root
+
+
+def test_private_archive_allows_unprivileged_container_reads_only_where_needed(tmp_path):
+    sha = "f" * 40
+    source = fixture(tmp_path / "source", sha)
+    for path in source.rglob("*"):
+        path.chmod(0o700 if path.is_dir() else 0o600)
+    release = deploy.stage(source, tmp_path / "releases", sha)
+    assert release.stat().st_mode & 0o777 == 0o700
+    assert (release / "telemetry").stat().st_mode & 0o777 == 0o755
+    for name in ("nginx.conf", "pilot-nginx.conf", "schema.sql", "bootstrap.sql", "telemetry/server.py"):
+        assert (release / name).stat().st_mode & 0o777 == 0o644
+        assert (source / name).stat().st_mode & 0o777 == 0o600
+    assert (release / "release.json").stat().st_mode & 0o777 == 0o600
+    deploy.validate(release, sha)
+
+
+@pytest.mark.parametrize(
+    "relative,mode",
+    [
+        ("schema.sql", 0o600),
+        ("pilot-nginx.conf", 0o600),
+        ("telemetry", 0o700),
+        ("telemetry/server.py", 0o600),
+    ],
+)
+def test_install_and_audit_reject_permission_drift_without_repair(tmp_path, relative, mode):
+    sha = "e" * 40
+    prefix, units = tmp_path / "releases", tmp_path / "units"
+    units.mkdir()
+    source = fixture(tmp_path / "source", sha)
+    path = deploy.stage(source, prefix, sha) / relative
+    deploy.select(prefix, units, sha)
+    path.chmod(mode)
+    with pytest.raises(ValueError, match="Container access mode"):
+        deploy.stage(source, prefix, sha)
+    with pytest.raises(ValueError, match="Container access mode"):
+        deploy.audit(sha, prefix=prefix, units=units)
+    with pytest.raises(ValueError, match="Container access mode"):
+        deploy.select(prefix, units, sha)
+    assert path.stat().st_mode & 0o777 == mode
 
 
 def test_repeated_install_update_and_rollback_preserve_state(tmp_path):
