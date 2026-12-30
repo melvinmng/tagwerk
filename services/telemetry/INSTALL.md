@@ -18,11 +18,15 @@ test -z "$(git status --porcelain -- .)"
 python3 -B deploy.py bundle "$HOME/tagwerk-$revision"
 cd "$HOME/tagwerk-$revision"
 python3 -B deploy.py check "$revision"
-tar -czf "$HOME/tagwerk-$revision.tar.gz" .
+if test "$(uname)" = Darwin; then
+  COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -czf "$HOME/tagwerk-$revision.tar.gz" .
+else
+  tar -czf "$HOME/tagwerk-$revision.tar.gz" .
+fi
 shasum -a 256 "$HOME/tagwerk-$revision.tar.gz"
 ```
 
-Diese Archivdatei enthält ausschließlich den Quellstand. Über den vorhandenen SSH-Zugang übertragen. Den Wert des vollständigen Commits als `revision` und den unabhängig überprüften Archivhash als `expected` in der administrativen Shell setzen. Den Pfad des übertragenen Pakets als `archive` setzen. Ein bloßer Vergleich mit einem Manifest aus derselben ungeprüften Quelle ist kein Herkunftsnachweis.
+Diese Archivdatei enthält ausschließlich den Quellstand. Über den vorhandenen SSH-Zugang übertragen. Auf macOS keine zusätzlichen AppleDouble-Dateien übernehmen. Die Bestandsprüfung weist auch unerwartete Metadaten-Dateien ab. Den Wert des vollständigen Commits als `revision` und den unabhängig überprüften Archivhash als `expected` in der administrativen Shell setzen. Den Pfad des übertragenen Pakets als `archive` setzen. Ein bloßer Vergleich mit einem Manifest aus derselben ungeprüften Quelle ist kein Herkunftsnachweis.
 
 ```bash
 test "$(sha256sum "$archive" | cut -d' ' -f1)" = "$expected"
@@ -68,7 +72,7 @@ Bei der ersten Initialisierung richtet PostgreSQL 16 [Schema](schema.sql) und [R
 
 Nach Netz- und Betriebsfreigabe `systemctl enable --now tagwerk-telemetry.service tagwerk-checkpoint.timer` ausführen. `systemctl is-active tagwerk-telemetry.service tagwerk-checkpoint.timer` und `python3 -B deploy.py audit "$PILOT_COMMIT"` prüfen. Im Fehlerfall die Checks aus [PILOT.md](PILOT.md) einzeln ausführen. Der öffentliche Eingang wird ausschließlich durch die Unit verwaltet. Dashboard nur über den dort beschriebenen SSH-Tunnel und mit geprüfter TLS-Kette öffnen. TLS-Schlüssel und Dashboard-Zugang werden beim Boot aus dem verschlüsselten Volume geladen. Vor Ablauf des lokalen Zertifikats eine isolierte Erneuerung mit neuem Schlüsselpaar und erneuter Vertrauensprüfung vorsehen.
 
-Vor dem ersten Login von einem autorisierten externen Netz ohne Tailnet gegen den isolierten Testbestand `python3 external_check.py --isolated-synthetic-only /geschuetzter/pfad/target.plist` ausführen. Die Datei enthält ausschließlich den geprüften Host. Das Skript verwendet keine private Erweiterungsroute und gibt den Namen nicht aus. Zwei neue Zeilen trotz Wiederholung, keine Auswertung einer einzelnen Sitzung, Zugangssperren und Rücknahme kontrollieren. Für die vollständige lokale Kette im frischen Checkout die [Tests](README.md) mit Swift-Fixture, PostgreSQL, Nginx und Dashboard verwenden. Keine Testdaten mit dem echten Bestand zusammenführen.
+Vor dem ersten Login von einem autorisierten externen Netz ohne Tailnet gegen den isolierten Testbestand `python3 external_check.py --isolated-synthetic-only /geschuetzter/pfad/target.plist` ausführen. Die Datei enthält ausschließlich den geprüften Host. Das Skript verwendet keine private Erweiterungsroute und gibt den Namen nicht aus. Zwei neue Zeilen trotz Wiederholung, keine Auswertung einer einzelnen Sitzung, Zugangssperren und Rücknahme kontrollieren. Für die vollständige lokale Kette im frischen Checkout zuerst in `dashboard` mit Node 24 `npm ci --ignore-scripts --no-audit --no-fund`, `npm test` und `npm run build` ausführen. Danach die [Tests](README.md) mit Swift-Fixture, PostgreSQL, Nginx und gebautem Dashboard verwenden. Keine Testdaten mit dem echten Bestand zusammenführen.
 
 ## 5. Betriebswechsel und Rücknahme
 
