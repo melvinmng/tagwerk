@@ -261,7 +261,7 @@ final class CaptureUITests: UITestCase {
             scrollTo(row)
             row.tap()
             XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
-            let date = app.datePickers["Datum und Uhrzeit"].firstMatch.buttons.firstMatch
+            let date = app.datePickers[AccessibilityID.Capture.drinkDate].firstMatch.buttons.firstMatch
             XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
             let originalDate = [date.label, date.value as? String ?? ""]
             date.tap()

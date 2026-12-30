@@ -197,7 +197,8 @@ struct DrinkEditSheet: View {
         NavigationStack {
             Form {
                 ValueStepper("Menge", value: $draft.milliliters, in: DrinkPresets.range, unit: "ml", buttonStep: 50) { "\($0) ml" }
-                FormDateTimePicker(title: "Datum und Uhrzeit", selection: $draft.date, latest: latest)
+                FormDateTimePicker(title: "Datum und Uhrzeit", selection: $draft.date, latest: latest,
+                                   identifier: AccessibilityID.Capture.drinkDate)
                     .datePickerStyle(.compact)
                     .environment(\.calendar, calendar)
                     .environment(\.timeZone, calendar.timeZone)

@@ -330,7 +330,10 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitUntilGone(details)
         waitForProbe()
         XCTAssertEqual(titleField.value as? String, "Zahnarzt")
-        XCTAssertNotEqual(app.textFields[AccessibilityID.EventProbe.location].value as? String, "Praxis Weber")
+        let probeLocation = app.textFields[AccessibilityID.EventProbe.location].firstMatch
+        revealResultRow(probeLocation)
+        XCTAssertTrue(probeLocation.isHittable, "The probe location must be visible after discarding details")
+        XCTAssertNotEqual(probeLocation.value as? String, "Praxis Weber")
     }
 
     func testEventDurationPresetsUpdateEndAndOverlap() {
