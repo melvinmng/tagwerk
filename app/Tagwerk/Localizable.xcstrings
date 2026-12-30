@@ -10491,6 +10491,7 @@
       }
     },
     "Aufgabe suchen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -46695,6 +46696,7 @@
       }
     },
     "Termin suchen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
