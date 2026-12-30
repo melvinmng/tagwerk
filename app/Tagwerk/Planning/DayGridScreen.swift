@@ -1,6 +1,7 @@
 import RemindersKit
 import SwiftUI
 import TagwerkCore
+import UIKit
 
 enum DayPanelLayout {
     /// Leave the hour label and the current-time capsule fully visible below the controls.
@@ -30,13 +31,12 @@ enum DayPanelLayout {
         return abs(target - currentOffset) > 0.5 ? target : nil
     }
 
-    /// A reported scroll offset can already equal the requested one while the canvas still
-    /// occupies its old position. Verify the rendered slot after the page unlocks.
-    static func unfulfilledDrop(contentY: CGFloat, screenY: CGFloat, viewportTop: CGFloat,
-                                renderedY: CGFloat) -> CGFloat? {
-        let renderedOffset = contentY - (renderedY - viewportTop)
-        return dropOffset(contentY: contentY, screenY: screenY, viewportTop: viewportTop,
-                          currentOffset: renderedOffset)
+    /// Correct the displacement in window coordinates against the actual scroll offset,
+    /// including the negative top inset and the bottom limit of the scroll view.
+    static func correctedDropOffset(current: CGFloat, renderedY: CGFloat, targetY: CGFloat,
+                                    minimum: CGFloat, maximum: CGFloat) -> CGFloat? {
+        let target = min(max(minimum, maximum), max(minimum, current + (renderedY - targetY)))
+        return abs(target - current) > 0.5 ? target : nil
     }
 
     /// Only adjust the initial alignment when its top edge would split a decision.
@@ -198,6 +198,15 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                     .font(.subheadline)
                 }
                 canvas
+                    .background {
+                        if !isPreview, aligningDrop, let dropPosition {
+                            DropSlotAlignment(slot: TimelineCanvas.y(dropPosition.minute, canvas.shownRange),
+                                              targetY: dropPosition.screenY, deadline: openingEnds)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { gridGeometry.canvasFrame = $0 }
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("gridContent")).minY } action: { canvasTopInContent = $0 }
             }
@@ -264,7 +273,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                           viewport: Int(visibleHeight.rounded()), viewportTop: Int(viewportScreenY.rounded()),
                           nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
             scrollToNowOnOpening()
-            await verifyDropAfterLayout()
         }
         .task(id: edgeScroll) {
             // Scroll while an event or task rests near a vertical edge.
@@ -334,22 +342,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let nowToken: Int
         /// A jump to a day that is not today: the day to open.
         let opening: PlanDay?
-    }
-
-    private func verifyDropAfterLayout() async {
-        // The first scroll can coincide with unlocking and resizing the destination.
-        // Verify once after layout. Changes to the request or geometry cancel this task.
-        guard !isPreview, aligningDrop, canAlignGrid else { return }
-        try? await Task.sleep(for: .milliseconds(100))
-        guard !Task.isCancelled, aligningDrop, canAlignGrid, plan.day == model.anchor,
-              Date.now < openingEnds, let dropPosition else { return }
-        let slot = TimelineCanvas.y(dropPosition.minute, canvas.shownRange)
-        let rendered = viewportScreenY + gridGeometry.canvasFrame.minY - scrollFrame.minY + slot
-        if let offset = DayPanelLayout.unfulfilledDrop(contentY: canvasTopInContent + slot,
-                                                       screenY: dropPosition.screenY,
-                                                       viewportTop: viewportScreenY, renderedY: rendered) {
-            scrollPosition.scrollTo(y: offset)
-        }
     }
 
     /// A late calendar load can move the grid or reveal a running appointment.
@@ -987,5 +979,55 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         }
         .padding(12)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// A programmatic scroll issued during a page change can be lost when the viewport
+/// unlocks. Measure the saved slot in its own window, independent of SwiftUI's
+/// cached content offset. This probe exists only for a cross-day drop.
+private struct DropSlotAlignment: UIViewRepresentable {
+    let slot: CGFloat
+    let targetY: CGFloat
+    let deadline: Date
+
+    func makeUIView(context: Context) -> Probe { Probe() }
+
+    func updateUIView(_ view: Probe, context: Context) {
+        view.align(slot: slot, targetY: targetY, deadline: deadline)
+    }
+
+    static func dismantleUIView(_ view: Probe, coordinator: ()) {
+        view.correction?.cancel()
+    }
+
+    final class Probe: UIView {
+        var correction: Task<Void, Never>?
+
+        func align(slot: CGFloat, targetY: CGFloat, deadline: Date) {
+            correction?.cancel()
+            guard deadline > .now else { return }
+            correction = Task { @MainActor [weak self] in
+                // Check the initial layout and follow the end of the page transition.
+                // A new geometry update or the reader taking over ends this request.
+                for delay in [0, 16, 50, 150, 300] {
+                    if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+                    guard !Task.isCancelled, let self, Date.now < deadline else { return }
+                    guard let window, bounds.height > 0 else { continue }
+                    var parent = superview
+                    while let view = parent, !(view is UIScrollView) { parent = view.superview }
+                    guard let scroll = parent as? UIScrollView else { continue }
+                    guard !scroll.isTracking, !scroll.isDragging, !scroll.isDecelerating else { return }
+                    guard scroll.isScrollEnabled else { continue }
+                    let renderedY = convert(CGPoint(x: 0, y: slot), to: window).y
+                    let insets = scroll.adjustedContentInset
+                    let maximum = scroll.contentSize.height + insets.bottom - scroll.bounds.height
+                    if let y = DayPanelLayout.correctedDropOffset(current: scroll.contentOffset.y,
+                                                                 renderedY: renderedY, targetY: targetY,
+                                                                 minimum: -insets.top, maximum: maximum) {
+                        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: y), animated: false)
+                    }
+                }
+            }
+        }
     }
 }

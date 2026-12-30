@@ -59,10 +59,16 @@ struct DayPanelTextTests {
         let requested: CGFloat = 1600 - (target - 166)
         #expect(DayPanelLayout.dropOffset(contentY: 1600, screenY: target, viewportTop: 166,
                                           currentOffset: requested) == nil)
-        #expect(DayPanelLayout.unfulfilledDrop(contentY: 1600, screenY: target, viewportTop: 166,
-                                               renderedY: target + 263) == requested)
-        #expect(DayPanelLayout.unfulfilledDrop(contentY: 1600, screenY: target, viewportTop: 166,
-                                               renderedY: target - 0.25) == nil)
+        func correction(_ current: CGFloat, by displacement: CGFloat) -> CGFloat? {
+            DayPanelLayout.correctedDropOffset(current: current, renderedY: target + displacement,
+                                               targetY: target, minimum: -166, maximum: 1800)
+        }
+        #expect(correction(requested - 263, by: 263) == requested)
+        #expect(correction(requested + 215, by: -215) == requested)
+        #expect(correction(requested, by: -0.25) == nil)
+        #expect(correction(-100, by: -215) == -166)
+        #expect(correction(1720, by: 263) == 1800)
+        #expect(correction(1800, by: 263) == nil)
     }
 
     @Test func aLateAppointmentKeepsItsDurationWhileLunchAndTaskBlocksStayOnTheDay() {
