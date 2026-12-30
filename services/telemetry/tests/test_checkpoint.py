@@ -62,3 +62,51 @@ def test_encrypted_restore_and_expiry(database, ingest, tmp_path):
             db.autocommit = True
             db.execute("DROP DATABASE IF EXISTS restored")
             db.execute("DROP DATABASE IF EXISTS tagwerk")
+
+
+def test_restore_candidate_and_atomic_swap(database, ingest, monkeypatch, tmp_path):
+    import storage
+
+    with database() as db:
+        directory = db.info.host
+        db.autocommit = True
+        db.execute("CREATE DATABASE tagwerk TEMPLATE postgres")
+    try:
+        # A local executable shim replaces only docker exec. All SQL, pg_dump and pg_restore are real.
+        wrapper = tmp_path / "postgres-command"
+        wrapper.write_text('#!/bin/sh\nset -eu\nshift 3\nexec "$@"\n')
+        wrapper.chmod(0o700)
+        monkeypatch.setattr(storage, "COMPOSE", (str(wrapper),))
+        monkeypatch.setenv("PGHOST", directory)
+        assert ingest.post("/v1/events", content=WIRE, headers=headers(WIRE)).status_code == 204
+        archive = subprocess.check_output(
+            [
+                "pg_dump",
+                "-U",
+                "postgres",
+                "-d",
+                "postgres",
+                "--schema=metrics",
+                "--data-only",
+                "--format=custom",
+                "--exclude-table=metrics.health",
+            ]
+        )
+        archive_path = tmp_path / "synthetic.pgdump"
+        archive_path.write_bytes(archive)
+        with archive_path.open("rb") as stream:
+            storage.restore(stream)
+
+        def count(name):
+            return storage.output(*storage.sql(name, "SELECT count(*) FROM metrics.samples"))
+
+        assert count("tagwerk") == "0" and count("tagwerk_restore") == "2"
+        storage.swap("promote")
+        assert count("tagwerk") == "2" and count("tagwerk_previous") == "0"
+        storage.swap("revert")
+        assert count("tagwerk") == "0" and count("tagwerk_restore") == "2"
+    finally:
+        with database() as db:
+            db.autocommit = True
+            for name in ("tagwerk_restore", "tagwerk_previous", "tagwerk"):
+                db.execute("DROP DATABASE IF EXISTS " + name)

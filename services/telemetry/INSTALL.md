@@ -1,0 +1,87 @@
+# Installation und Wiederherstellung auf dem Pi
+
+Diese Anleitung gilt für den [Betriebsplan](PILOT.md). Jede öffentliche Aktivierung und jeder Datenbestand benötigen eine eigene Abnahme. Ein Build, ein Systemstart oder ein synthetischer Lauf bewirken keine Einwilligung.
+
+## 1. Voraussetzungen und Grenzen
+
+* Ubuntu Server 26.04 LTS auf ARM64, synchronisierte Uhr, Stromversorgung ohne Unterspannung, geprüfter Startweg über microSD und getrennte SSD unter `/data`. Bei einem Bootfehler können Monitor, Tastatur, Kartenleser und Raspberry Pi Imager erforderlich sein. Eine Bootloader-Reparaturkarte enthält kein Betriebssystem. Nur eine ausdrücklich entbehrliche Karte beschreiben. Die vorherige Systemsicherung ist eine gesonderte Sicherung ohne Telemetrie.
+* Vor einer Paketinstallation auf dem gewarteten Host die Auswirkungen mit `apt-get -s install docker.io docker-compose-v2 cryptsetup age openssl python3 util-linux e2fsprogs` prüfen. Nur die geprüften Pakete mit `apt-get install` installieren. Erforderlich sind Docker Engine ab 28, lokaler Unix-Socket, Compose ab 2.24.4, systemd-creds, GNU coreutils, OpenSSL 3 und Tailscale mit Funnel über HTTPS und Unix-Socket. Keine neue Gruppe, kein unauthentifizierter Docker-Socket, keine globalen Firewall-Ausnahmen. Keine Änderung fremder Dienste. Den Host mit `python3 -B pilot.py` prüfen. Der Speichertest bleibt vor dem Öffnen des Volumes gesperrt. Bei Swap oder einer globalen Crash-Pipeline kein Betrieb. Keine globale Änderung als Nebenwirkung der Installation.
+* Die folgenden Befehle setzen eine geprüfte administrative Linux-Shell für Installation und Betrieb voraus. `umask 077` und `set -euo pipefail` verwenden. Keine Shell-Aufzeichnung, kein `set -x`. Schlüssel, Freigaben, Adressen und Archive liegen außerhalb der Versionsverwaltung.
+
+## 2. Eine geprüfte Revision installieren
+
+Im sauberen Git-Checkout unter `services/telemetry` auf dem Build-Rechner arbeiten. `bundle` liest nur den Git-Baum von HEAD. Der Zielordner muss neu sein. Die Installation enthält Backend, Nginx, Dashboard-Quellen, Abhängigkeitssperren, SQL, Units und Werkzeuge. Das Produktions-Dashboard entsteht im Docker-Build.
+
+```bash
+revision=$(git rev-parse HEAD)
+test -z "$(git status --porcelain -- .)"
+python3 -B deploy.py bundle "$HOME/tagwerk-$revision"
+cd "$HOME/tagwerk-$revision"
+python3 -B deploy.py check "$revision"
+tar -czf "$HOME/tagwerk-$revision.tar.gz" .
+shasum -a 256 "$HOME/tagwerk-$revision.tar.gz"
+```
+
+Diese Archivdatei enthält ausschließlich den Quellstand. Über den vorhandenen SSH-Zugang übertragen. Den Wert des vollständigen Commits als `revision` und den unabhängig überprüften Archivhash als `expected` in der administrativen Shell setzen. Den Pfad des übertragenen Pakets als `archive` setzen. Ein bloßer Vergleich mit einem Manifest aus derselben ungeprüften Quelle ist kein Herkunftsnachweis.
+
+```bash
+test "$(sha256sum "$archive" | cut -d' ' -f1)" = "$expected"
+stage=$(mktemp -d /var/tmp/tagwerk-release.XXXXXXXX)
+tar --no-same-owner -xzf "$archive" -C "$stage"
+cd "$stage"
+python3 -B deploy.py check "$revision"
+python3 -B deploy.py install "$revision"
+cd /opt/tagwerk-telemetry/current
+python3 -B deploy.py audit "$revision"
+systemd-analyze verify --man=no /etc/systemd/system/tagwerk-{telemetry.service,checkpoint.service,checkpoint.timer}
+```
+
+Die Installation schaltet weder Netzwerk noch Empfang ein. Sie speichert die aufgelösten Image-Identitäten pro Commit und prüft sie vor jedem Start. Upstream-Basistags können sich zwischen Erstinstallationen ändern. Die geprüften Image-IDs separat dokumentieren. Geänderte Binaries erfordern eine neue Abnahme. Bei einer unterbrochenen Unit-Installation genau dieselbe Revision wiederholen. Keine fremden Units oder defekten Links überschreiben. Der Commit wird als Verzeichnisname verwendet. Ein wiederholter Lauf mit demselben Paket erhält die Images und fasst den Datenbestand nicht an.
+
+## 3. Schlüssel und Erstinitialisierung
+
+Auf einem getrennten, vertrauenswürdigen Rechner mit age einen eigenen Wiederherstellungsschlüssel für diese Datenbank erzeugen. Die Datei nicht in das Projekt legen. Private Identität in zwei unabhängigen geschützten Speicherorten verwahren. Nur den öffentlichen Empfänger auf den Host übertragen. Vorher anhand einer Testdatei die Entschlüsselung mit der zweiten Kopie nachweisen. Den Pfad der öffentlichen Datei als `recipient` setzen.
+
+```bash
+install -d -m 0700 /etc/tagwerk-telemetry
+install -m 0600 "$recipient" /etc/tagwerk-telemetry/recipient
+export PILOT_COMMIT="$revision"
+python3 -B storage.py create
+```
+
+`create` legt eine neue 4-GiB-Datei auf der separaten SSD an und formatiert ausschließlich den daraus geöffneten neuen Mapper. Es gibt keinen Parameter für eine existierende Blockpartition. Bei vorhandenem Volume erfolgt eine Prüfung. Bei unvollständiger Erstellung abbrechen und kontrolliert untersuchen. `/data/tagwerk-telemetry/unlock.age` getrennt sichern und entschlüsselt nur per Pipe mit `cryptsetup open --test-passphrase --type luks2 --key-file - /data/tagwerk-telemetry/database.luks` prüfen. Nach Verlust der Systemkarte den verifizierten Strom auf dem neu geprüften Host an `systemd-creds encrypt --with-key=host --name=tagwerk-telemetry - /etc/credstore.encrypted/tagwerk-telemetry` leiten und die Rechte auf 0600 setzen. Weder Schlüssel noch entschlüsselten Strom ausgeben. Ein verlorener oder nicht entschlüsselbarer Schlüssel darf keine Neuanlage auslösen.
+
+Aus [approved.env.example](approved.env.example) außerhalb des Quellbaums eine root-eigene Datei mit Modus 0600 unter `/etc/tagwerk-telemetry/approved.env` erstellen. Die UUID ergibt sich aus `cryptsetup luksUUID /data/tagwerk-telemetry/database.luks`. Den freigegebenen Servercommit, die konkrete Versionsliste und zunächst `held` eintragen. Nur für die getrennte synthetische Abnahme `1.0:42` zulassen. Vor jedem Einlesen die fünf Zuweisungen prüfen. Keine Shellausdrücke oder zusätzlichen Variablen zulassen.
+
+```bash
+cd /opt/tagwerk-telemetry/current
+set -a
+. /etc/tagwerk-telemetry/approved.env
+set +a
+python3 -B storage.py initialize
+python3 -B storage.py initialize
+```
+
+Bei der ersten Initialisierung richtet PostgreSQL 16 [Schema](schema.sql) und [Rollen](bootstrap.sql) auf dem leeren Volume ein. Weitere Aufrufe prüfen den vorhandenen Bestand. Ein abgebrochener Erststart mit unvollständigem Datenverzeichnis erfordert Prüfung. Das vorhandene Schema ist Version 1. Der Installer blockiert Schemawechsel und Wechsel der Rolleninitialisierung, bis für eine neue Version ein geprüfter Migrationsweg existiert. Keine Wiederverwendung einer alten Testdatenbank mit echten Meldungen.
+
+## 4. Abnahme und Anmeldung
+
+Nach Netz- und Betriebsfreigabe `systemctl enable --now tagwerk-telemetry.service tagwerk-checkpoint.timer` ausführen. `systemctl is-active tagwerk-telemetry.service tagwerk-checkpoint.timer` und `python3 -B deploy.py audit "$PILOT_COMMIT"` prüfen. Im Fehlerfall die Checks aus [PILOT.md](PILOT.md) einzeln ausführen. Der öffentliche Eingang wird ausschließlich durch die Unit verwaltet. Dashboard nur über den dort beschriebenen SSH-Tunnel und mit geprüfter TLS-Kette öffnen. TLS-Schlüssel und Dashboard-Zugang werden beim Boot aus dem verschlüsselten Volume geladen. Vor Ablauf des lokalen Zertifikats eine isolierte Erneuerung mit neuem Schlüsselpaar und erneuter Vertrauensprüfung vorsehen.
+
+Vor dem ersten Login von einem autorisierten externen Netz ohne Tailnet gegen den isolierten Testbestand `python3 external_check.py --isolated-synthetic-only /geschuetzter/pfad/target.plist` ausführen. Die Datei enthält ausschließlich den geprüften Host. Das Skript verwendet keine private Erweiterungsroute und gibt den Namen nicht aus. Zwei neue Zeilen trotz Wiederholung, keine Auswertung einer einzelnen Sitzung, Zugangssperren und Rücknahme kontrollieren. Für die vollständige lokale Kette im frischen Checkout die [Tests](README.md) mit Swift-Fixture, PostgreSQL, Nginx und Dashboard verwenden. Keine Testdaten mit dem echten Bestand zusammenführen.
+
+## 5. Betriebswechsel und Rücknahme
+
+1. Im gesunden Zustand `systemctl start tagwerk-checkpoint.service` und den letzten erfolgreichen Lauf kontrollieren. Für eine unmittelbare Sicherung `CHECKPOINT_DIR=/data/tagwerk-telemetry/checkpoints ./checkpoint.sh save-compose` ausführen. Eine eigenständige Kopie nach dem geprüften Löschkonzept auf getrenntem verschlüsseltem Speicher vorhalten, ältere Generationen verwerfen. Die Uhr und Löschung unabhängig überwachen.
+2. `systemctl stop tagwerk-checkpoint.timer tagwerk-checkpoint.service tagwerk-telemetry.service` ausführen. Prüfen, dass nur der Telemetrieeingang geschlossen, die Datenbank gestoppt und der Mapper geschlossen ist. Vorherigen Commit festhalten. Bei einem Rollout die neue Revision gemäß Abschnitt 2 installieren, den freigegebenen Commit anpassen und einmal `storage.py initialize` zur Prüfung ausführen. Bei Rücknahme mit `python3 -B deploy.py select "$previous"` auf die vorherige installierte Revision mit identischem Schema wechseln und die Freigabe zurücksetzen. Keinen früheren Datenbestand durch einen Codewechsel zurückspielen.
+3. Audit und Freigabe erneut prüfen. Zuerst Dienst, dann Timer starten. Erneut Erreichbarkeit, echten Archivstand, Dashboard-Zugriff, Wartung und unveränderte Bestandsdienste prüfen. Zur dauerhaften Abschaltung beide Units mit `systemctl disable --now tagwerk-telemetry.service tagwerk-checkpoint.timer` deaktivieren und die Freigabedatei aus dem aktiven Pfad nehmen.
+
+## 6. Wiederherstellung und Löschung
+
+Die stündliche System-Unit entfernt abgelaufene Kopien und erneuert sie bei aktivem Dienst nach vier Stunden. Das Skript hält eine verschlüsselte Generation für höchstens zwölf Stunden zur Wiederherstellung zugelassen. Bei einem Ausfall erfolgt die physische Bereinigung beim nächsten Lauf. Keine späteren Systemabbilder, Datei-Snapshots, unkontrollierten Dumps oder WAL-Archive des Telemetriespeichers, der Wiederherstellungsdateien oder der Entsperrmaterialien. Ein leerer Neuaufbau aus Git enthält weder Meldungen noch Schlüssel.
+
+Die Wiederherstellung ist nur aus der letzten gültigen Generation möglich. Niemals eine Datei anhand eines alten Dateinamens oder geänderter Zeitstempel neu zulassen. Beim Verlust des ganzen Mediums ohne verifizierbare aktuelle Generation mit leerem Bestand beginnen. Bei einem Defekt am Betriebssystem mit intaktem Volume dieses öffnen und prüfen, statt es neu anzulegen.
+
+1. Empfang, Timer und Sicherungsdienst anhalten. Die administrative Umgebungsdatei wie in Abschnitt 3 einlesen. Nur die vertrauenswürdige aktuelle Generation zulassen. Auf dem Host `export CHECKPOINT_DIR=/data/tagwerk-telemetry/checkpoints` setzen. Bei einer Löschung zuerst `./checkpoint.sh discard` und alle getrennten Kopien dieser Generation verwerfen. Vor einer Wiederfreigabe eine ausstehende Ersatzdatenbank oder vorherige Datenbank nach Prüfung mit `storage.py discard-candidate` bzw. `storage.py discard-previous` entfernen. Einen betroffenen noch zu löschenden Bestand niemals wieder freigeben. Ein Widerruf auf dem Gerät beendet den weiteren Versand. Es gibt keinen Personenindex für eine automatische rückwirkende Zuordnung.
+2. Für den zulässigen Restore die age-Identität ausschließlich über die geschützte Standardeingabe an `./checkpoint.sh verify` und danach erneut an `python3 -B storage.py restore` leiten. Bei Einsatz von SSH ein authentisiertes, nicht protokolliertes Administrationsverfahren verwenden. Kein Schlüssel in der Umgebung oder auf dem Datenbankhost ablegen. Die Prüfung umfasst Frist und Generation. Der Datenstrom wird nur innerhalb des LUKS-Mounts verarbeitet. Die Ersatzdatenbank bleibt getrennt. Wartung, Fristen, Summen und Plausibilität kontrollieren. Vor Freigabe bei Unsicherheit abbrechen.
+3. `python3 -B storage.py promote` schaltet die Datenbanken innerhalb einer Transaktion um. Bis zum Abschluss der Prüfung erlaubt `python3 -B storage.py revert` die Rücknahme derselben noch zulässigen Generation. Die jeweils inaktive Datenbank nach der Entscheidung innerhalb der Frist ausdrücklich entfernen. Der Server startet mit einer ausstehenden Ersatz- oder Vorgängerdatenbank nicht. Die logische Löschung ersetzt keine physische Überschreibung von SSD-Blöcken. Zur endgültigen Stilllegung müssen auch Wiederherstellungskopien und Schlüssel kontrolliert vernichtet werden.

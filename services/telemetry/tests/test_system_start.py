@@ -49,7 +49,7 @@ def test_failed_sweep_blocks_ingress_and_next_start_can_resume(monkeypatch, tmp_
     monkeypatch.setattr(operate, "unlock", lambda: (tmp_path / "opened").touch())
 
     def fail_sweep(*args, **kwargs):
-        if "psql" in args:
+        if "SELECT metrics.maintain()" in args:
             raise subprocess.CalledProcessError(1, args)
 
     operate.run.side_effect = fail_sweep
@@ -66,7 +66,7 @@ def test_failed_sweep_blocks_ingress_and_next_start_can_resume(monkeypatch, tmp_
         operate.prepare()
         operate.stop()
     assert operate.healthy.call_count == 2
-    assert sum("psql" in item.args for item in operate.run.call_args_list) == 2
+    assert sum("SELECT metrics.maintain()" in item.args for item in operate.run.call_args_list) == 2
     assert not list(tmp_path.iterdir())
 
 

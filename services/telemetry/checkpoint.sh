@@ -18,20 +18,27 @@ fresh() {
     age=$(( $(date +%s) - $(stat -c %Y "$file") ))
     (( age >= 0 && age < 43200 ))
 }
+if [[ ${1:-} == scheduled ]]; then
+    systemctl is-active --quiet tagwerk-telemetry.service || exit 0
+    if fresh && (( $(date +%s) - $(stat -c %Y "$file") < 14400 )); then exit 0; fi
+    set -- save-compose
+fi
 case "${1:-}" in
     expire)
         rm -f -- "$partial"
-        if ! fresh; then rm -f -- "$file"; fi
+        if ! fresh; then rm -f -- "$file" .generation; fi
         ;;
     discard)
-        rm -f -- "$partial" "$file"
+        rm -f -- "$partial" "$file" .generation
         ;;
     save|save-compose)
         # Run pg_dump here so a failed producer cannot replace the last usable generation.
         if [[ $1 == save-compose ]]; then
             [[ -z ${DOCKER_HOST:-} && -z ${COMPOSE_PROJECT_NAME:-} ]]
             docker=(docker --host unix:///var/run/docker.sock compose --env-file /dev/null
-                    -f "$root/compose.yaml" -f "$root/compose.pilot.yaml" -p tagwerk-pilot)
+                    -f "$root/compose.yaml" -f "$root/compose.pilot.yaml" -f "$root/images.json" -p tagwerk-pilot)
+            "${docker[@]}" exec -T db psql -X -U postgres -d tagwerk -Atq -v ON_ERROR_STOP=1 \
+                -c "SELECT metrics.maintain()" >/dev/null
             dump=("${docker[@]}" exec -T db pg_dump)
         else
             : "${PGHOST:?Specify the local PostgreSQL socket directory}"
@@ -45,7 +52,9 @@ case "${1:-}" in
           --schema=metrics --exclude-table=metrics.health 2>/dev/null |
           age -R recipient -o "$partial"
         sync -f "$partial"
+        sha256sum "$partial" | cut -d' ' -f1 > .generation.partial
         mv -f -- "$partial" "$file"
+        mv -f -- .generation.partial .generation
         sync -f .
         ;;
     verify)
