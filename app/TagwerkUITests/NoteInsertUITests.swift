@@ -211,6 +211,7 @@ final class NoteInsertUITests: UITestCase {
         openRenderedTable(columns: 3)
         let done = app.buttons[AccessibilityID.NoteEditor.tableDone]
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(tableCell(6).exists, "The fixture must start with one body row")
         tapButton("Zeile hinzufügen")
         XCTAssertTrue(tableCell(6).waitForExistence(timeout: Self.timeout))
         let bar = app.navigationBars["Tabelle"]
@@ -327,7 +328,7 @@ final class NoteInsertUITests: UITestCase {
         let header = (1...columns).map { String($0) }.joined(separator: "|")
         let separator = String(repeating: "-|", count: columns)
         let row = "a|" + String(repeating: "b|", count: columns - 1)
-        app.typeText("\n\n|\(header)|\n|\(separator)\n|\(row)")
+        app.typeText("\n\n|\(header)|\n|\(separator)\n|\(row)\n\n")
         tapButton("Fertig")
         let cell = pageText("a")
         XCTAssertTrue(cell.waitForExistence(timeout: 3 * Self.timeout), "The page shows no table cell")

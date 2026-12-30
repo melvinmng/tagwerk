@@ -206,7 +206,6 @@ struct NotesListView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Fertig") { endSelection() }.fontWeight(.semibold)
                 }
-                ToolbarItemGroup(placement: .bottomBar) { selectionActions(chosen) }
             } else {
                 if isTrash, !isSearching, !notes.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
@@ -223,10 +222,26 @@ struct NotesListView: View {
         .undoCapsuleHost(.sheet)
         .safeAreaInset(edge: .bottom) {
             if allowsCapture, !editMode.isEditing { captureBar }
-            if editMode.isEditing && !isTrash && !chosen.isEmpty {
-                VStack(spacing: 4) { lockSelectionButton(chosen) }
-                    .buttonStyle(.borderedProminent)
-                    .padding(.horizontal).padding(.vertical, 6).background(.bar)
+            if editMode.isEditing {
+                // A bottom toolbar can overlap the tab bar and route taps to a different tab.
+                VStack(spacing: 4) {
+                    if !isTrash && !chosen.isEmpty {
+                        lockSelectionButton(chosen)
+                            .buttonStyle(.borderedProminent)
+                    }
+                    ViewThatFits(in: .horizontal) {
+                        HStack { selectionActions(chosen) }
+                            .labelStyle(.titleOnly)
+                            .fixedSize(horizontal: true, vertical: false)
+                        HStack { selectionActions(chosen) }
+                            .labelStyle(.iconOnly)
+                            .imageScale(.large)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(.horizontal).padding(.vertical, 6).background(.bar)
             }
         }
         .noteTrashConfirmation($deletingForGood) { deletion in

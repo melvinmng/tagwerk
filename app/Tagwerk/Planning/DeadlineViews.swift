@@ -202,6 +202,7 @@ private struct MarkReassignSheet: View {
                             dismiss()
                         } label: { EventPickRow(event: event, model: model) }
                             .foregroundStyle(.primary)
+                            .accessibilityIdentifier("eventPicker.result")
                     }
                 } header: {
                     Text("Neuer Termin").foregroundStyle(.secondaryText)
@@ -406,6 +407,7 @@ struct EventLinkPicker: View {
                         EventPickRow(event: event, model: model, isLinked: linkedIDs.contains(event.id))
                     }
                     .foregroundStyle(.primary)
+                    .accessibilityIdentifier("eventPicker.result")
                 }
                 if items.isEmpty && query.isEmpty {
                     Text("Keine Termine bis zur Deadline").foregroundStyle(.secondaryText)

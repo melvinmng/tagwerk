@@ -315,7 +315,8 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     }
 
     private func eventChoice(containing title: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        app.buttons.matching(identifier: "eventPicker.result")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
     }
 
     func testLinkDeadline() throws {

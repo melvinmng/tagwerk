@@ -135,20 +135,20 @@ extension NotesListView {
     /// The bottom bar of the selection mode.
     @ViewBuilder func selectionActions(_ chosen: [NoteRecord]) -> some View {
         if isTrash {
-            Button("Wiederherstellen") {
+            Button("Wiederherstellen", systemImage: "arrow.uturn.backward") {
                 for note in selectedNotes { store.restore(note.id) }
                 selection = []
             }
             .disabled(chosen.isEmpty)
             Spacer()
-            Button("Löschen", role: .destructive) {
+            Button("Löschen", systemImage: "trash", role: .destructive) {
                 requestTrashDeletion(.selected(Set(selectedNotes.map(\.id))))
             }
             .disabled(chosen.isEmpty)
         } else {
             // The entries of a routine folder belong there; moving them is not offered.
             if folderRole?.noteKind == nil {
-                Button("Bewegen") {
+                Button("Bewegen", systemImage: "folder") {
                     withUnlockedNoteIDs(selectedNotes) { movingNoteIDs = $0 }
                 }
                 .disabled(chosen.isEmpty)
@@ -156,13 +156,13 @@ extension NotesListView {
             }
             let pins = Self.shouldPin(chosen)
             let pinTitle: LocalizedStringKey = pins ? "Anheften" : "Lösen"
-            Button(pinTitle) {
+            Button(pinTitle, systemImage: pins ? "pin" : "pin.slash") {
                 for note in selectedNotes { store.setPinned(note.id, pins) }
                 selection = []
             }
             .disabled(chosen.isEmpty)
             Spacer()
-            Button("Löschen", role: .destructive) {
+            Button("Löschen", systemImage: "trash", role: .destructive) {
                 withUnlockedNoteIDs(selectedNotes) { store.trash($0, undo: environment.undo) }
                 selection = []
             }

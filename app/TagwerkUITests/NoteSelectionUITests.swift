@@ -10,7 +10,7 @@ final class NoteSelectionUITests: NoteLockUITestCase {
 
     func testClearingFilterDoesNotRestoreSelectionAndPinOnlyAffectsResults() {
         openOwnNotes()
-        choose("Anheftung lösen", onCard: Self.ideasTitle)
+        choose("Lösen", onCard: Self.ideasTitle)
         selectBothNotes()
         filterForGift()
 
@@ -32,11 +32,11 @@ final class NoteSelectionUITests: NoteLockUITestCase {
         tapButton("Alle auswählen")
         assertSelectionCount(2)
         filterForGift()
-        tapButton("Anheften")
+        tapSelectionAction("Anheften")
         assertSelectionCount(0)
         tapButton("Suche leeren")
         tapButton("Fertig")
-        choose("Anheftung lösen", onCard: Self.giftTitle)
+        choose("Lösen", onCard: Self.giftTitle)
         assertCardOffers("Anheften", for: Self.ideasTitle)
     }
 
@@ -47,7 +47,7 @@ final class NoteSelectionUITests: NoteLockUITestCase {
         selectBothNotes()
         filterForGift()
 
-        tapButton("Löschen")
+        tapSelectionAction("Löschen")
         assertSelectionCount(0)
         XCTAssertTrue(app.buttons["Rückgängig"].firstMatch.waitForExistence(timeout: Self.timeout))
         tapButton("Suche leeren")
@@ -62,7 +62,7 @@ final class NoteSelectionUITests: NoteLockUITestCase {
         selectBothNotes()
         filterForGift()
 
-        tapButton("Bewegen")
+        tapSelectionAction("Bewegen")
         let picker = app.navigationBars["Bewegen nach"]
         XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
         let destination = app.buttons["Haushalt"].firstMatch
@@ -96,6 +96,14 @@ final class NoteSelectionUITests: NoteLockUITestCase {
         closeLock(onCard: Self.giftTitle)
         eventually("The visible note was not locked") { self.card(Self.giftTitle).label.contains("Gesperrt") }
         assertCardOffers("Sperren", for: Self.ideasTitle)
+    }
+
+    private func tapSelectionAction(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let action = app.buttons[title].firstMatch
+        eventually("The selection action must be reachable above the tabs", file: file, line: line) {
+            action.exists && action.isHittable && action.frame.maxY <= self.app.tabBars.firstMatch.frame.minY
+        }
+        action.tap()
     }
 
     private func selectBothNotes() {
