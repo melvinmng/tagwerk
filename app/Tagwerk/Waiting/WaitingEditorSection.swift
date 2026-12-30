@@ -12,6 +12,9 @@ struct WaitingEditorSection: View {
             WrappingToggle("Wartet", isOn: $isOn)
                 .disabled(entry.isGitHubFollowUp)
                 .accessibilityIdentifier(AccessibilityID.Waiting.editorToggle)
+                .onChange(of: isOn) { _, enabled in
+                    if !enabled { entry.deleteFutureBlocks = false }
+                }
         } header: {
             Text("Warte auf · nur in Tagwerk").foregroundStyle(.secondaryText)
         }

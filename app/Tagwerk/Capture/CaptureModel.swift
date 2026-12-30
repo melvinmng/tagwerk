@@ -62,7 +62,14 @@ final class CaptureModel {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var deletedEntries: [UUID: IntakeStore.Deleted] = [:]
 
-    var day: PlanDay
+    var day: PlanDay {
+        didSet {
+            guard day != oldValue else { return }
+            invalidateReload()
+            // Navigation can precede its reload. A failed read may only retain this day's count.
+            steps = day == today ? todaySteps : healthCache?.steps[day]
+        }
+    }
     private(set) var meals: [MealValue] = []
     private(set) var drinks: [DrinkValue] = []
     /// Own and Health workouts of the day, by start.
@@ -119,6 +126,7 @@ final class CaptureModel {
     /// The read of the neighbouring weeks runs after `reload()` has returned, so the day is on screen without waiting for it. A newer
     /// reload cancels it.
     @ObservationIgnored private var prefetch: Task<Void, Never>?
+    @ObservationIgnored private var reloadID = 0
     /// The neighbour pages built since the model last changed: the preview asks for them on every body evaluation, and each one is a
     /// set of SwiftData fetches. Emptied by every change (`refreshLocal`) and by the arrival of the prefetch.
     @ObservationIgnored private var pageCache: [PlanDay: CaptureDay] = [:]
@@ -229,14 +237,23 @@ final class CaptureModel {
 
     // MARK: Loading
 
+    /// Also invalidate on navigation: a swipe back to the same date can precede the next reload.
+    private func invalidateReload() {
+        reloadID &+= 1
+        prefetch?.cancel()
+    }
+
     /// Reloads the day; reads Health workouts only when access was asked before, and steps only after the step sheet.
     /// `refreshingLocalFirst: false` after `show(_:)`, which already read the store for the new day.
     func reload(refreshingLocalFirst: Bool = true) async {
         let today = self.today
-        // Kept when a step read fails; only valid while the day stays the same.
-        let shownBefore = day, stepsBefore = steps, todayStepsBefore = todaySteps
         if day > today || (day == lastToday && lastToday != today) { day = today }
         lastToday = today
+        invalidateReload()
+        let currentReloadID = reloadID
+        func isCurrent() -> Bool {
+            currentReloadID == reloadID && today == self.today && !Task.isCancelled
+        }
         if refreshingLocalFirst { refreshLocal() }
         let requestedDay = day
         let weekStart = IntakeRules.weekStart(containing: day.startDate(in: calendar), calendar: calendar)
@@ -254,40 +271,46 @@ final class CaptureModel {
         async let heightWriteRead = health.writeAccess(for: .height)
         let access = await accessRead
         let stepsAccess = await stepsAccessRead
+        guard isCurrent() else { return }
+        self.access = access
+        healthConnected = access.wasAsked
+        self.stepsAccess = stepsAccess
+        if stepsAccess != .asked {
+            steps = nil
+            todayStepsValue = nil
+            healthCache?.steps.removeAll()
+            invalidatePages()
+        }
         // The reads that follow depend on the statuses; the workouts of the week and the steps of the day and of today go together.
         async let foreignRead = foreignWorkouts(in: week, access: access)
         async let stepsRead = readSteps(requestedDay: requestedDay, today: today, stepsAccess: stepsAccess)
-        self.access = access
-        self.stepsAccess = stepsAccess
-        self.activeEnergyAccess = await activeEnergyRead
-        self.furtherNutrientsAccess = await furtherNutrientsRead
-        self.foreignNutritionAccess = await foreignNutritionRead
-        self.bodyAccess = await bodyRead
-        self.weightWriteAccess = await weightWriteRead
-        self.heightWriteAccess = await heightWriteRead
-        self.healthConnected = access.wasAsked
+        let groups = await (activeEnergyRead, furtherNutrientsRead, foreignNutritionRead, bodyRead)
+        let writes = await (weightWriteRead, heightWriteRead)
+        guard isCurrent() else { return }
+        (activeEnergyAccess, furtherNutrientsAccess, foreignNutritionAccess, bodyAccess) = groups
+        (weightWriteAccess, heightWriteAccess) = writes
         let foreignOfWeek = await foreignRead
         let stepReads = await stepsRead
-        var stepsOfDay: Int?
-        if stepReads.asked {
-            // A failed read (Health is locked while the phone is locked) keeps the last value instead of clearing it.
-            stepsOfDay = stepReads.day ?? (shownBefore == requestedDay ? stepsBefore : nil)
-            // Today's count is current even when a later navigation discards the displayed day's result below.
-            let stepsOfToday = stepReads.today ?? todayStepsBefore
-            todayStepsValue = stepsOfToday.map { DaySteps(day: today, count: $0) }
-        } else {
-            todayStepsValue = nil
+        guard isCurrent() else { return }
+        // A failed read leaves the current value alone. A successful read without statistics clears it.
+        if let count = stepReads.day {
+            steps = count
+            // A swipe back can reuse the preview before the new prefetch finishes.
+            if let cache = healthCache, cache.interval.start <= week.start, week.end <= cache.interval.end {
+                healthCache?.steps[requestedDay] = count
+            }
         }
-        // A later navigation already moved on; its own reload applies its week.
-        guard day == requestedDay else { return }
+        if let count = stepReads.today {
+            todayStepsValue = count.map { DaySteps(day: today, count: $0) }
+            if requestedDay != today { invalidatePages() }
+        }
         weekForeign = foreignOfWeek
-        steps = stepsOfDay
         // The day sums of the active energy and of other apps' nutrition go into the store; the figures read them from there.
         await budgets.refreshHealth(in: week)
-        guard day == requestedDay else { return }
+        guard isCurrent() else { return }
         refreshLocal(week: week)
         await refreshWeightOverview()
-        prefetch?.cancel()
+        guard isCurrent() else { return }
         let run = Task { await prefetchNeighbourHealth() }
         prefetch = run
         // Tests wait for it; the app does not: the page is complete without the neighbours' Health numbers.
@@ -307,7 +330,6 @@ final class CaptureModel {
 
     /// What the step reads of a reload brought. `day` and `today` are `.some(nil)` for "no statistics" and `nil` for a failed read.
     private struct StepReads {
-        var asked: Bool
         var day: Int??
         var today: Int??
     }
@@ -315,12 +337,12 @@ final class CaptureModel {
     /// The steps of the shown day and of today, read together; nothing is read before the step sheet was shown. When the shown day
     /// is today, one read serves both.
     private func readSteps(requestedDay: PlanDay, today: PlanDay, stepsAccess: StepsAccess) async -> StepReads {
-        guard stepsAccess == .asked else { return StepReads(asked: false, day: nil, today: nil) }
+        guard stepsAccess == .asked else { return StepReads() }
         async let dayRead = dailySteps(on: requestedDay)
         async let otherRead: Int?? = requestedDay == today ? nil : dailySteps(on: today)
         let readOfDay = await dayRead
         let readOfToday = requestedDay == today ? readOfDay : await otherRead
-        return StepReads(asked: true, day: readOfDay, today: readOfToday)
+        return StepReads(day: readOfDay, today: readOfToday)
     }
 
     /// The weight figures from own entries and, once the group "body" was asked, the measurements of other apps.
@@ -354,7 +376,8 @@ final class CaptureModel {
             foreign = read.map(Self.workoutValue)
         }
         var steps: [PlanDay: Int] = [:]
-        if await health.stepsAccess() == .asked {
+        if stepsAccess == .asked, await health.stepsAccess() == .asked {
+            guard !Task.isCancelled else { return }
             guard let sums = try? await health.dailySteps(in: interval, calendar: calendar) else { return }
             steps = Dictionary(sums.map { (PlanDay(date: $0.start, calendar: calendar), $0.count) }) { first, _ in first }
         }
@@ -495,9 +518,6 @@ final class CaptureModel {
         let nextWeekEnd = PlanDay(date: nextWeekStart, calendar: calendar).adding(days: 7, calendar: calendar).startDate(in: calendar)
         if let cache = healthCache, nextWeekStart >= cache.interval.start && nextWeekEnd <= cache.interval.end {
             weekForeign = cache.foreign
-            steps = next == today ? todaySteps : cache.steps[next]
-        } else {
-            steps = next == today ? todaySteps : nil
         }
         refreshLocal()
         return true

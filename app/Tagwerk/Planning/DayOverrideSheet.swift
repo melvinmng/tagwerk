@@ -109,20 +109,19 @@ struct BlockTiming {
 /// Time and duration for a new block in the plan calendar.
 struct BlockSheet: View {
     let task: TaskItem
-    let day: PlanDay
-    let calendar: Calendar
+    let model: PlanningModel
+    private var calendar: Calendar { model.calendar }
     let onCreate: (Date, Int) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var start: Date
     @State private var minutes: Int?
 
-    init(task: TaskItem, day: PlanDay, hours: WorkHours?, now: Date, minutes: Int, calendar: Calendar,
+    init(task: TaskItem, day: PlanDay, hours: WorkHours?, now: Date, minutes: Int, model: PlanningModel,
          onCreate: @escaping (Date, Int) -> Void) {
         self.task = task
-        self.day = day
-        self.calendar = calendar
+        self.model = model
         self.onCreate = onCreate
-        _start = State(initialValue: suggestedBlockStart(on: day, hours: hours, minutes: minutes, now: now, calendar: calendar))
+        _start = State(initialValue: suggestedBlockStart(on: day, hours: hours, minutes: minutes, now: now, calendar: model.calendar))
         _minutes = State(initialValue: minutes)
     }
 
@@ -148,6 +147,12 @@ struct BlockSheet: View {
                     Label("Dieser Zeitblock endet nach der Aufgabenfrist (\(deadline)).", systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(Color.redText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let warning = model.newBlockWarning(start: start, end: timing.end) {
+                    Label(warning, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(Color.orangeText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if minutes == nil {

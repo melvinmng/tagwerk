@@ -15,13 +15,21 @@ final class ProductSearchModel {
         case failed(String)
     }
 
-    var query: String
+    var query: String {
+        didSet {
+            guard let search = activeSearch, trimmedQuery != search.query else { return }
+            activeSearch = nil
+            resetPages()
+            phase = .idle
+        }
+    }
     private(set) var phase: Phase = .idle
     /// The hits of all pages loaded so far.
     private(set) var candidates: [ProductCandidate] = []
     private(set) var hasMore = false
     @ObservationIgnored private var loadedPages = 0
-    @ObservationIgnored private var lastQuery = ""
+    /// A new submission of the same words must not accept a reply from an earlier search.
+    @ObservationIgnored private var activeSearch: (query: String, id: UUID)?
     @ObservationIgnored private let lookup: any ProductLookingUp
     @ObservationIgnored private let isOnline: () -> Bool
 
@@ -45,10 +53,8 @@ final class ProductSearchModel {
     /// Searches for the words in `query` (page 1). The only way a search starts, besides `loadMore()`.
     func submit() async {
         guard canSubmit else { return }
-        lastQuery = trimmedQuery
-        loadedPages = 0
-        candidates = []
-        hasMore = false
+        activeSearch = (trimmedQuery, UUID())
+        resetPages()
         await load(page: 1)
     }
 
@@ -59,21 +65,31 @@ final class ProductSearchModel {
         await load(page: loadedPages + 1)
     }
 
+    private func resetPages() {
+        loadedPages = 0
+        candidates = []
+        hasMore = false
+    }
+
     private func load(page: Int) async {
+        guard let search = activeSearch else { return }
         phase = .loading
         do {
-            let result = try await lookup.search(lastQuery, page: page)
+            let result = try await lookup.search(search.query, page: page)
+            guard activeSearch?.id == search.id else { return }
             loadedPages = page
             let known = Set(candidates.map(\.id))
             candidates += result.candidates.filter { !known.contains($0.id) }
             hasMore = result.hasMore
             phase = candidates.isEmpty ? .empty : .results
-        } catch is CancellationError {
-            phase = candidates.isEmpty ? .idle : .results
-        } catch let error as ProductLookupError {
-            phase = .failed(error.message)
         } catch {
-            phase = .failed(ProductLookupError.failed.message)
+            guard activeSearch?.id == search.id else { return }
+            if error is CancellationError {
+                phase = candidates.isEmpty ? .idle : .results
+            } else {
+                let failure = error as? ProductLookupError ?? .failed
+                phase = .failed(failure.message)
+            }
         }
     }
 }

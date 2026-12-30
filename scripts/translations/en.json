@@ -5660,5 +5660,14 @@
   "Deine Änderungen gehen verloren. Der geteilte Inhalt wird mit allen Anhängen aus dem Eingang entfernt.": "Your changes will be lost. The shared item and all its attachments will be removed from your inbox.",
   "Issue-Link": "Issue link",
   "Issue-Link für %@": "Issue link for %@",
-  "Mit dem Linksymbol öffnest oder kopierst du den Issue-Link. Tippe zum Zuweisen auf ein Issue mit Personensymbol.": "Use the link icon to open or copy the issue link. To assign an issue, tap one marked with a person icon."
+  "Mit dem Linksymbol öffnest oder kopierst du den Issue-Link. Tippe zum Zuweisen auf ein Issue mit Personensymbol.": "Use the link icon to open or copy the issue link. To assign an issue, tap one marked with a person icon.",
+  "Tabellenänderungen verwerfen?": "Discard changes to the table?",
+  "Nicht zugeordnet": "Unlinked",
+  "Person oder Konto filtern": "Filter by person or account",
+  "Übersprungen: %lld von %lld. Noch ausgewählt: %lld.": "Skipped %lld of %lld alarms. Still selected: %lld.",
+  "Veraltete Weckzeiten wurden abgewählt. Bitte prüfe die Auswahl.": "Alarms that changed or have already passed were deselected. Check your selection.",
+  "Weckzeit nicht mehr aktuell. Zum Abwählen tippen.": "This alarm time is no longer current. Tap to deselect.",
+  "Ungesicherte Änderungen verwerfen?": "Discard unsaved changes?",
+  "Neu verteilt": "Rescheduled",
+  "Stellt die vorherigen Lesetermine wieder her": "Restores the previous reading dates"
 }
