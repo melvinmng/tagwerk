@@ -5,7 +5,11 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
     override var extraLaunchArguments: [String] {
         let appearance = name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let now = name.contains("RunningWeek") ? "2026-12-14T10:30" : "2026-12-14T09:30"
-        return ["-TagwerkUITestNow", now, "-TagwerkDemoAI", "-TagwerkUITestBusyAgenda"] + appearance
+        var arguments = ["-TagwerkUITestNow", now, "-TagwerkDemoAI", "-TagwerkUITestBusyAgenda"] + appearance
+        if name.contains("WeekOrders") {
+            arguments += ["-TagwerkUITestTimedDeadline", name.contains("Narrow") ? "-TagwerkUITestNarrow" : "-TagwerkUITestWidth402"]
+        }
+        return arguments
     }
 
     private func checkGroup(_ identifier: String, screen: String) throws {
@@ -50,6 +54,42 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         try Self.exportLayout(app, screen: "Planen › Datum wählen")
         month.tap()
         XCTAssertTrue(app.buttons["planning.assistant.month"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testWeekOrdersDateOnlyAndTimedDeadlines() { checkWeekOrder() }
+
+    func testNarrowWeekOrdersDateOnlyAndTimedDeadlines() { checkWeekOrder() }
+
+    private func checkWeekOrder() {
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        XCTAssertTrue(app.buttons["planning.assistant.week"].firstMatch.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        func row(_ title: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        }
+        let deadline = row("Anmeldung Abschlussarbeit")
+        let timedDeadline = row("Abstimmung zum Jahresabschluss")
+        let allDay = row("Aktionstag des Teams")
+        let seminar = row("Seminar")
+        for element in [deadline, allDay, seminar] {
+            guard element.waitForExistence(timeout: Self.timeout) else {
+                XCTFail("Missing week row: \(element)")
+                return
+            }
+        }
+        XCTAssertLessThanOrEqual(deadline.frame.maxY, allDay.frame.minY + 1)
+        XCTAssertLessThanOrEqual(allDay.frame.maxY, seminar.frame.minY + 1)
+        scrollTo(timedDeadline)
+        let call = row("Rückruf beim Team")
+        let report = row("Projektbericht abgeben")
+        XCTAssertTrue(call.exists)
+        XCTAssertTrue(report.exists)
+        XCTAssertTrue(report.label.contains("16:50"))
+        XCTAssertLessThanOrEqual(call.frame.maxY, report.frame.minY + 1)
+        XCTAssertLessThanOrEqual(report.frame.maxY, timedDeadline.frame.minY + 1)
+        XCTAssertTrue(timedDeadline.label.contains("17:00"))
+        XCTAssertTrue(timedDeadline.label.contains("18:00"))
     }
 
     func testRunningWeekEventAndTaskBlockKeepBothTimes() throws {

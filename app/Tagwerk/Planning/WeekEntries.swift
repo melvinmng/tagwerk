@@ -17,14 +17,47 @@ struct WeekEntry: Identifiable, Equatable {
     var isBlock: Bool { taskID != nil }
 }
 
-/// What the week shows of one day besides suggestions and tasks without a time: all-day events on top, then the timed
-/// entries in the order of the day list, then the deadlines that are not already one of those entries.
+/// Calendar and deadline groups shared with the month detail.
 struct WeekDayContent: Equatable {
     let allDay: [CalendarEvent]
     let timed: [WeekEntry]
     let deadlines: [ImportantDeadline]
 
     var hasEntries: Bool { !allDay.isEmpty || !timed.isEmpty }
+}
+
+/// Shared by the visible week and its swipe preview.
+enum WeekRow: Identifiable, Equatable {
+    case deadline(ImportantDeadline)
+    case allDay(CalendarEvent)
+    case timed(WeekEntry)
+
+    var id: String {
+        switch self {
+        case .deadline(let deadline): "deadline:\(deadline.id)"
+        case .allDay(let event): "allDay:\(event.id)"
+        case .timed(let entry): "timed:\(entry.id)"
+        }
+    }
+}
+
+extension WeekDayContent {
+    /// Event deadlines already have a timed row. Merge only standalone deadlines into the calendar order,
+    /// keeping events and blocks first at equal times and preserving the order of tied deadlines.
+    var weekRows: [WeekRow] {
+        var rows = deadlines.filter { $0.time == nil }.map(WeekRow.deadline)
+        rows += allDay.map(WeekRow.allDay)
+        var remaining = timed[...]
+        for deadline in deadlines {
+            guard let time = deadline.time else { continue }
+            while let entry = remaining.first, entry.event.start <= time {
+                rows.append(.timed(remaining.removeFirst()))
+            }
+            rows.append(.deadline(deadline))
+        }
+        rows += remaining.map(WeekRow.timed)
+        return rows
+    }
 }
 
 extension PlanningModel {

@@ -295,7 +295,8 @@ enum UITestMode {
 struct UITestAppearance: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         let narrow = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestNarrow")
-        let sized = content.frame(width: narrow ? 320 : nil).transformEnvironment(\.dynamicTypeSize) { size in
+        let width402 = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestWidth402")
+        let sized = content.frame(width: narrow ? 320 : width402 ? 402 : nil).transformEnvironment(\.dynamicTypeSize) { size in
             if let forced = UITestMode.dynamicTypeSize { size = forced }
         }
         // A nil preference on a cover would clear the screen's own scheme, e.g. the night background of an alarm.
