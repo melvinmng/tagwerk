@@ -592,7 +592,10 @@ extension EventKitGateway: CalendarStore {
             guard let existing = ekEvent(id: id) else { return nil }
             return (store, existing)
         }
-        guard let target = store.calendar(withIdentifier: draft.calendarID), target.allowsContentModifications else { return nil }
+        // An empty ID means the user has no plan calendar. Never substitute a different
+        // calendar for an explicit ID that disappeared while the form was open.
+        let target = draft.calendarID.isEmpty ? store.defaultCalendarForNewEvents : store.calendar(withIdentifier: draft.calendarID)
+        guard let target, target.allowedEntityTypes.contains(.event), target.allowsContentModifications else { return nil }
         let event = EKEvent(eventStore: store)
         event.calendar = target
         Self.apply(draft, to: event, calendar: calendar)

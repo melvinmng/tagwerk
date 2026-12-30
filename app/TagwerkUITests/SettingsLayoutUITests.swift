@@ -181,6 +181,12 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         app.terminate()
         launchApp(extraArguments: ["-TagwerkUITestReuseEventKit"])
         waitFor("Sprechstunde")
+        // The fresh settings have no plan calendar. Open the system default without saving.
+        app.buttons[AccessibilityID.EventProbe.plusMenu].firstMatch.tap()
+        let newEvent = app.buttons["Neuer Termin"].firstMatch
+        XCTAssertTrue(newEvent.waitForExistence(timeout: Self.timeout))
+        newEvent.tap()
+        waitForSystemEventEditor().tap()
         tab("Aufgaben")
         let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")].firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: Self.timeout))
