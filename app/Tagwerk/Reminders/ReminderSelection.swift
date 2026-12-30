@@ -9,6 +9,7 @@ struct ReminderSelectionRows: View {
     @Bindable var model: ReminderListModel
     /// What the reminders count from; decides the wording of the distance 0.
     let subject: ReminderSubject
+    let measuresUsage: Bool
     /// Title of the switch for the default list; `nil` for lists that have no default behind them.
     var defaultSwitchTitle: LocalizedStringKey? = "Standard verwenden"
     /// Title of the row that opens the page for an own distance.
@@ -51,7 +52,7 @@ struct ReminderSelectionRows: View {
         ForEach(model.choiceRows, id: \.self) { offset in
             let isSelected = model.isSelected(offset)
             Button {
-                AppTelemetry.client.record(.remindersEdit)
+                if measuresUsage { AppTelemetry.client.record(.remindersEdit) }
                 model.toggle(offset)
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -86,7 +87,7 @@ struct ReminderSelectionRows: View {
         NavigationLink {
             ReminderOffsetPicker(isAllDay: model.isAllDay, subject: subject, calendar: calendar,
                                  calendarAlarmStart: calendarAlarmStart) { offset in
-                AppTelemetry.client.record(.remindersEdit)
+                if measuresUsage { AppTelemetry.client.record(.remindersEdit) }
                 model.add(offset)
             }
         } label: {
@@ -104,6 +105,7 @@ struct ReminderSelectionRows: View {
 struct ReminderSelectionPage: View {
     @Bindable var model: ReminderListModel
     let subject: ReminderSubject
+    let measuresUsage: Bool
     /// The title of the page; "Erinnerungen" unless the page belongs to a named list (the default for time blocks).
     var title: LocalizedStringKey = "Erinnerungen"
     var defaultSwitchTitle: LocalizedStringKey? = "Standard verwenden"
@@ -117,7 +119,7 @@ struct ReminderSelectionPage: View {
     var body: some View {
         Form {
             Section {
-                ReminderSelectionRows(model: model, subject: subject, defaultSwitchTitle: defaultSwitchTitle, calendar: calendar,
+                ReminderSelectionRows(model: model, subject: subject, measuresUsage: measuresUsage, defaultSwitchTitle: defaultSwitchTitle, calendar: calendar,
                                       quietContext: quietContext, calendarAlarmStart: calendarAlarmStart)
             } footer: {
                 Text(footerText)

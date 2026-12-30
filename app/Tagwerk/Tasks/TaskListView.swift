@@ -292,7 +292,7 @@ struct TaskListView: View {
                 await model.reload()
                 await environment.shopping.reload()
             }
-            .sheet(isPresented: $isCreating) { NewTaskSheet(model: model, fromTaskList: true) }
+            .sheet(isPresented: $isCreating) { NewTaskSheet(model: model, usageSource: .taskList) }
             .sheet(isPresented: $showsParkedShares, onDismiss: { environment.shareInbox.requestRefresh() }) { ParkedShareSheet() }
             .sheet(item: $clipboardMail) { mail in
                 MailTaskFlow(model: environment.makeMailTaskModel(text: mail.text), onFinished: {})

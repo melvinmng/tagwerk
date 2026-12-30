@@ -163,7 +163,7 @@ struct EventEditSheet: View {
                     WrappingTextLabel(text: String(localized: "Notiz"), style: .headline).accessibilityAddTraits(.isHeader)
                 }
                 Section {
-                    ReminderSelectionRows(model: reminderList, subject: .event, defaultSwitchTitle: nil, customTitle: "Hinweis hinzufügen",
+                    ReminderSelectionRows(model: reminderList, subject: .event, measuresUsage: true, defaultSwitchTitle: nil, customTitle: "Hinweis hinzufügen",
                                           calendar: model.calendar, calendarAlarmStart: draft.start)
                 } header: {
                     WrappingTextLabel(text: String(localized: "Hinweise im Kalender"), style: .headline).accessibilityAddTraits(.isHeader)

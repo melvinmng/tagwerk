@@ -98,6 +98,12 @@ struct TelemetryBoundaryTests {
             "Tagwerk/Waiting/WaitingSheet.swift",
         ]
         let folders = ["Tagwerk", "TagwerkShare", "TagwerkWidget", "TagwerkWatch", "TagwerkWatchWidget", "TagwerkFocusMonitor", "Packages"]
+        let taskEntryPoints: Set<String> = [
+            "Tagwerk/Tasks/TaskListView.swift",
+            "Tagwerk/Projects/ProjectProgressDetailView.swift",
+            "Tagwerk/Search/SearchSheet.swift"
+        ]
+        var measuredTaskForms: Set<String> = []
         var found: Set<String> = []
         for folder in folders {
             let root = appRoot.appendingPathComponent(folder)
@@ -106,12 +112,16 @@ struct TelemetryBoundaryTests {
                 let relative = String(file.path.dropFirst(appRoot.path.count + 1))
                 if relative.contains("/Tests/") || relative.hasPrefix("Packages/TagwerkTelemetry/") { continue }
                 let source = try String(contentsOf: file, encoding: .utf8)
+                if source.contains("NewTaskSheet(") && source.contains("usageSource:") {
+                    measuredTaskForms.insert(relative)
+                }
                 if source.contains("AppTelemetry") || source.contains("import TagwerkTelemetry") {
                     found.insert(relative)
                 }
             }
         }
         #expect(found == allowed)
+        #expect(measuredTaskForms == taskEntryPoints)
     }
 
     @Test func testAndShippingManifestsDescribeTheirActualCollection() throws {

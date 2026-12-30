@@ -470,7 +470,7 @@ struct TaskEditorView: View {
                     .accessibilityElement(children: .combine)
             } else {
                 NavigationLink {
-                    ReminderSelectionPage(model: reminders.list, subject: .task, calendar: calendar,
+                    ReminderSelectionPage(model: reminders.list, subject: .task, measuresUsage: true, calendar: calendar,
                                           footer: remindersFooter(reminders), quietContext: quietContext(reminders))
                 } label: {
                     LabeledContent("Erinnerungen") {

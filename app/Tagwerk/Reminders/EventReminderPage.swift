@@ -77,7 +77,7 @@ struct EventReminderPage: View {
             }
         }
         Section {
-            ReminderSelectionRows(model: deadline.list, subject: .deadline, calendar: calendar, quietContext: quietContext,
+            ReminderSelectionRows(model: deadline.list, subject: .deadline, measuresUsage: true, calendar: calendar, quietContext: quietContext,
                                   duplicateOffsets: Set(matches.map(\.offset)))
         } header: {
             reminderHeader("Tagwerk-Mitteilungen", symbol: "bell")
@@ -91,7 +91,7 @@ struct EventReminderPage: View {
         }
         Section {
             if deadline.canEditCalendarAlarms {
-                ReminderSelectionRows(model: deadline.calendarAlarms, subject: .deadline, defaultSwitchTitle: nil,
+                ReminderSelectionRows(model: deadline.calendarAlarms, subject: .deadline, measuresUsage: true, defaultSwitchTitle: nil,
                                       customTitle: "Hinweis hinzufügen", calendar: calendar, calendarAlarmStart: start,
                                       duplicateOffsets: duplicateAlarms)
             } else {
@@ -119,7 +119,7 @@ struct EventReminderPage: View {
     /// The alarms of the calendar event, to set and remove.
     private var editableAlarmsSection: some View {
         Section {
-            ReminderSelectionRows(model: model.calendarAlarms, subject: .event, defaultSwitchTitle: nil, calendar: calendar,
+            ReminderSelectionRows(model: model.calendarAlarms, subject: .event, measuresUsage: true, defaultSwitchTitle: nil, calendar: calendar,
                                   calendarAlarmStart: start)
         } header: {
             Text("Hinweise im Kalender").foregroundStyle(.secondaryText)
@@ -153,7 +153,7 @@ struct EventReminderPage: View {
         if model.showsNotifications, let notifications = model.notifications {
             let quietContext: (anchor: Date, quietHours: QuietHours?) = (start, environment.settings.quietHours)
             Section {
-                ReminderSelectionRows(model: notifications.list, subject: .event, defaultSwitchTitle: nil, calendar: calendar,
+                ReminderSelectionRows(model: notifications.list, subject: .event, measuresUsage: true, defaultSwitchTitle: nil, calendar: calendar,
                                       quietContext: quietContext)
             } header: {
                 reminderHeader("Tagwerk-Mitteilungen", symbol: "bell")

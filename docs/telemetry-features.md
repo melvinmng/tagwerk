@@ -30,7 +30,7 @@ Die verlinkten Dateien enthalten die Einstiege oder die abschließende Entscheid
 | `inbox` | Einstieg in GitHub-Projekte, persönlichen GitHub-Eingang oder Jira-Eingang | [PluginHome](../app/Tagwerk/App/PluginHome.swift) |
 | `remote` | Auftrag zur Zuordnung, persönlichen Planung oder Anlage aus Projekt oder Suche. Keine Ticket- oder Projektkennung | [GitHubInboxView](../app/Tagwerk/Tasks/GitHubInboxView.swift), [GitHubPersonalInboxView](../app/Tagwerk/Tasks/GitHubPersonalInboxView.swift), [JiraInboxView](../app/Tagwerk/Jira/JiraInboxView.swift), [NewTaskSheet](../app/Tagwerk/Tasks/NewTaskSheet.swift) |
 | `events` | Auftrag für Terminerinnerungen, Fristmarkierung, Zeitänderung einschließlich Drag-and-drop, Löschen, Kalenderanlage und Import | [EntrySheet](../app/Tagwerk/Planning/EntrySheet.swift), [DayGridScreen](../app/Tagwerk/Planning/DayGridScreen.swift), [SourceSelectionView](../app/Tagwerk/Settings/SourceSelectionView.swift), [CalendarExchange](../app/Tagwerk/Planning/CalendarExchange.swift) |
-| `reminders` | Einstieg durch Änderung eines Erinnerungsabstands ohne Zeitwert oder Bezug | [ReminderSelection](../app/Tagwerk/Reminders/ReminderSelection.swift) |
+| `reminders` | Einstieg durch Änderung eines Erinnerungsabstands ohne Zeitwert oder Bezug. Keine Erfassung im gemeinsamen Aufgabenformular aus Notizen, Routinen, E-Mail oder Teilen | [ReminderSelection](../app/Tagwerk/Reminders/ReminderSelection.swift) |
 | `focus` | Auftrag für Start, Pause, Fortsetzung oder Ende. Keine Dauer, Sperrauswahl oder Bildschirmzeit | [FocusStartSheet](../app/Tagwerk/Focus/FocusStartSheet.swift), [FocusPlanButton](../app/Tagwerk/Focus/FocusPlanButton.swift), [FocusAccessoryBar](../app/Tagwerk/Focus/FocusAccessoryBar.swift), [FocusTimerView](../app/Tagwerk/Focus/FocusTimerView.swift) |
 | `alarm` | Auftrag für Speichern, Umschalten und Löschen. Keine Weckzeit, Auslösung, Mission oder Schlafmessung | [WakeViews](../app/Tagwerk/Alarm/WakeViews.swift) |
 | `shopping` | Einstieg in Liste. Auftrag für Hinzufügen, Abhaken, Sortieren und Übersetzen ohne Artikel und Kategorien | [ShoppingInputBar](../app/Tagwerk/Shopping/ShoppingInputBar.swift), [ShoppingListView](../app/Tagwerk/Shopping/ShoppingListView.swift) |
@@ -66,7 +66,18 @@ scripts/ci-remote-test.py --where github --fast no TelemetryUITests TelemetryLau
   ShoppingUITests/testAddSortAndCheckOffItem ProjectBoardGitHubUITests/testClaimFromInboxKeepsTheTaskWithoutItsBadge \
   JiraRemoteUITests/testJiraOnlyOpensAnIssueAndSavesTheTitle \
   SourceSettingsLayoutUITests/testCalendars SourceSettingsLayoutUITests/testReminderLists
-scripts/ci-remote-test.py --where github --fast no TelemetryUITests/testIndependentConsentSearchAndWithdrawal \
+scripts/ci-remote-test.py --where github --fast no \
+  TelemetryUITests/testIndependentConsentSearchAndWithdrawal \
+  TelemetryUITests/testSetupOffersBothChoicesWithoutBlockingSkip \
   DayGridDragUITests/testTaskDraggedToTheEndOfTheDayLandsAfterWorkAndTheGridStays \
-  DayGridDragUITests/testEventDraggedToTomorrowKeepsTheDestinationSlotInView
+  DayGridDragUITests/testEventDraggedToTomorrowKeepsTheDestinationSlotInView \
+  SourceSettingsLayoutUITests/testCalendars \
+  SourceSettingsLayoutUITests/testReminderLists
+scripts/ci-remote-test.py --where github --fast no \
+  TaskFlowUITests/testNewTaskOffersRemindersOnceDueIsSet \
+  EventReminderUITests/testEventRowOpensThePageAndStoresAChoice \
+  ReminderDefaultsUITests/testTimeBlocksRowOpensTheSelectionDirectly \
+  ProjectProgressUITests/testProjectPageOfAReminderListCreatesAReminder \
+  GitHubSearchUITests/testContextMenuOfARepositoryHitCreatesAnIssueForIt \
+  BibleStudyTasksUITests/testCancelLeavesLineUnmarked
 ```

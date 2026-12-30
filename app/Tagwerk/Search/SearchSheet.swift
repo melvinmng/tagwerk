@@ -92,7 +92,7 @@ struct SearchSheet: View {
             ShoppingListSheet()
         }
         .sheet(item: $newIssueFor, onDismiss: refreshAfterSheet) { destination in
-            NewTaskSheet(model: environment.taskList, destination: destination)
+            NewTaskSheet(model: environment.taskList, usageSource: .projectOrSearch, destination: destination)
         }
         .sheet(item: $planningDateFor) { item in
             RescheduleDateSheet(item: item, planning: true, plannedDay: environment.planning.plannedDay(of: item.id),
