@@ -73,7 +73,7 @@ Das Installationsverzeichnis bleibt für root reserviert (0700). Für die vier e
 
 ## 3. Schlüssel und Erstinitialisierung
 
-Auf einem getrennten, vertrauenswürdigen Rechner mit age einen eigenen Wiederherstellungsschlüssel für diese Datenbank erzeugen. Die Datei nicht in das Projekt legen. Private Identität in zwei unabhängigen geschützten Speicherorten verwahren. Nur den öffentlichen Empfänger auf den Host übertragen. Vorher anhand einer Testdatei die Entschlüsselung mit der zweiten Kopie nachweisen. Den Pfad der öffentlichen Datei als `recipient` setzen.
+Auf einem getrennten, vertrauenswürdigen Rechner mit age einen eigenen Wiederherstellungsschlüssel für diese Datenbank erzeugen. Das Schlüsselformat muss auf **beiden** Rechnern funktionieren. Ubuntu mit age 1.2.1 unterstützt den neueren Hybridempfänger von age 1.4 ohne Zusatzprogramm nicht. Bei dieser Kombination auf dem getrennten Rechner mit age 1.4 für eine neue Installation `age-keygen -pq=false -o telemetry.agekey` und `age-keygen -y telemetry.agekey > telemetry.recipient` verwenden. Das klassische X25519-Format bietet keinen Post-Quanten-Schutz. Vor dem Anlegen des Volumes auf dem Pi mit `printf 'recovery-check' | age -R telemetry.recipient` eine Probe verschlüsseln, den verschlüsselten Strom per SSH auf dem getrennten Rechner mit `age -d -i telemetry.agekey` entschlüsseln und den Inhalt kontrollieren. Bestehende Schlüssel nie überschreiben. Die Datei nicht in das Projekt legen. Private Identität in zwei unabhängigen geschützten Speicherorten verwahren. Nur den öffentlichen Empfänger auf den Host übertragen. Vorher anhand einer Testdatei die Entschlüsselung mit der zweiten Kopie nachweisen. Den Pfad der öffentlichen Datei als `recipient` setzen.
 
 ```bash
 install -d -m 0700 /etc/tagwerk-telemetry
@@ -110,6 +110,8 @@ Vor dem ersten Login von einem autorisierten externen Netz ohne Tailnet gegen de
 3. Audit und Freigabe erneut prüfen. Zuerst Dienst, dann Timer starten. Erneut Erreichbarkeit, echten Archivstand, Dashboard-Zugriff, Wartung und unveränderte Bestandsdienste prüfen. Zur dauerhaften Abschaltung beide Units mit `systemctl disable --now tagwerk-telemetry.service tagwerk-checkpoint.timer` deaktivieren und die Freigabedatei aus dem aktiven Pfad nehmen.
 
 ## 6. Wiederherstellung und Löschung
+
+Den ersten Sicherungslauf mit leerem Sicherungsordner (nur Empfänger und gegebenenfalls Sperrdatei) bei laufendem Dienst prüfen. Dazu `systemctl start tagwerk-checkpoint.service` ausführen und mit `systemctl show -p Result tagwerk-checkpoint.service` den erfolgreichen Abschluss und anschließend die neue verschlüsselte Datei sowie die Generationsmarke kontrollieren. Eine zweite Ausführung innerhalb von vier Stunden muss beide Dateien unverändert lassen. Niemals für diese Prüfung eine bestehende Sicherung löschen.
 
 Die stündliche System-Unit entfernt abgelaufene Kopien und erneuert sie bei aktivem Dienst nach vier Stunden. Das Skript hält eine verschlüsselte Generation für höchstens zwölf Stunden zur Wiederherstellung zugelassen. Bei einem Ausfall erfolgt die physische Bereinigung beim nächsten Lauf. Keine späteren Systemabbilder, Datei-Snapshots, unkontrollierten Dumps oder WAL-Archive des Telemetriespeichers, der Wiederherstellungsdateien oder der Entsperrmaterialien. Ein leerer Neuaufbau aus Git enthält weder Meldungen noch Schlüssel.
 

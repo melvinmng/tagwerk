@@ -18,8 +18,8 @@ def probe(host):
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     route = "/v1/events"
 
-    def send(body=b"{}", token="request", path=route, method="POST"):
-        connection = http.client.HTTPSConnection(host, 10000, timeout=10, context=context)
+    def send(body=b"{}", token="request", path=route, method="POST", *, reuse=None):
+        connection = reuse or http.client.HTTPSConnection(host, 10000, timeout=10, context=context)
         try:
             headers = {"Content-Type": "application/json"}
             if token:
@@ -29,7 +29,8 @@ def probe(host):
             response.read(8192)
             return response.status, response.getheader("X-Tagwerk-Ticket")
         finally:
-            connection.close()
+            if reuse is None:
+                connection.close()
 
     def ticket():
         code, token = send()
@@ -64,13 +65,20 @@ def probe(host):
         "Verified HTTPS, isolated paths, validation and single-use tickets. Check two new rows privately."
     )
     # A slow link may stay below the rate limit. Never increase the traffic budget to force a result.
-    start = time.monotonic()
-    for _ in range(16):
-        if time.monotonic() - start > 8:
-            break
-        if send()[0] == 429:
-            print("Observed rate limiting.")
-            return
+    connection = http.client.HTTPSConnection(host, 10000, timeout=8, context=context)
+    try:
+        connection.connect()
+        start = time.monotonic()
+        for _ in range(16):
+            if time.monotonic() - start > 8:
+                break
+            code, _ = send(reuse=connection)
+            if code == 429:
+                print("Observed rate limiting.")
+                return
+            assert code == 200
+    finally:
+        connection.close()
     raise RuntimeError("Rate limiting not observed in the bounded probe")
 
 
