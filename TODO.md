@@ -238,11 +238,11 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 ### Nicht zugeordnet (0)
 
 ### Zuletzt erledigt (10)
-- [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden · @melvinmng
-- [#489](https://github.com/melvinmng/tagwerk/issues/489) Kalender: Termine durch langes Drücken und Ziehen anlegen · @melvinmng
 - [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · nicht umgesetzt
-- [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng
 - [#490](https://github.com/melvinmng/tagwerk/issues/490) Wecker-Plugin mit Alarmy-Funktionsumfang, Abendabschluss und Plugin-Navigation · @melvinmng
+- [#489](https://github.com/melvinmng/tagwerk/issues/489) Kalender: Termine durch langes Drücken und Ziehen anlegen · @melvinmng
+- [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng
+- [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden · @melvinmng
 - [#492](https://github.com/melvinmng/tagwerk/issues/492) TestFlight-Build für alle Testpersonen abschließen und die Verfügbarkeit in Tagwerk intern, Tagwerk Friends & Family und Tagwerk Beta prüfen. · @melvinmng
 - [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) · @melvinmng
 - [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten · @melvinmng
