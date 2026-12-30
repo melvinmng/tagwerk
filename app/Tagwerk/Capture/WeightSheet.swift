@@ -7,7 +7,7 @@ struct WeightSheet: View {
     let model: CaptureModel
     /// The entry that is edited; `nil` for a new one.
     let existing: WeightValue?
-    /// Called after the entry was saved (the morning start refreshes its row).
+    /// Called after the entry was saved or deleted so the presenting view can refresh.
     var onSaved: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
@@ -64,6 +64,17 @@ struct WeightSheet: View {
                     Text("Für den Verlauf zählt die früheste Messung des Tages. Weitere Messungen am selben Tag bleiben in der Liste.")
                         .foregroundStyle(.secondaryText)
                 }
+                if let existing {
+                    Section {
+                        Button("Gewicht löschen", role: .destructive) {
+                            Task {
+                                await model.delete(existing.id)
+                                onSaved()
+                            }
+                            dismiss()
+                        }
+                    }
+                }
             }
             .navigationTitle("Gewicht")
             .navigationBarTitleDisplayMode(.inline)
@@ -84,7 +95,7 @@ struct WeightSheet: View {
                 if kilograms == prefilled { kilograms = known }
             }
         }
-        .formSheetPresentation(requiresFullHeight: model.settings.bodyFatEnabled)
+        .formSheetPresentation(requiresFullHeight: existing != nil || model.settings.bodyFatEnabled)
     }
 
     private func save() {

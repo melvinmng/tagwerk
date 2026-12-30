@@ -8,12 +8,15 @@ struct ProjectProgressDetailView: View {
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openURL) private var openURL
     @State private var showsProjectHeading = false
     @State private var choice = ProjectPeriodChoice.fourWeeks
     @State private var customStart = Calendar.tagwerk.date(byAdding: .weekOfYear, value: -8, to: UITestMode.now()) ?? UITestMode.now()
     @State private var customEnd = UITestMode.now()
     @State private var shownEvents = Self.eventPageSize
     @State private var expandedGroups = Set<String>()
+    @State private var showsAllTransitions = false
+    @State private var showsAllDurations = false
     /// The time of the page, read on the device for the period it was read for (see `TimeLoad`).
     @State private var time: (load: TimeLoad, summary: ProjectTimeSummary)?
     /// The evaluation of the activity log for the same period, read together with the time (the log only grows, so it is not read while
@@ -21,6 +24,9 @@ struct ProjectProgressDetailView: View {
     @State private var statusHistory: (load: TimeLoad, value: ProjectStatusHistory)?
     /// The "Neue Aufgabe" sheet opened with "+" for this project (#348).
     @State private var creating: NewTaskDestination?
+    @State private var editing: TaskItem?
+    @State private var editingContainers: [TaskContainer] = []
+    @State private var editingMark: ProjectProgressStore.EditMark?
 
     /// Entries of the history added by each tap on "Weitere zeigen", and rows shown per group of open items at first.
     static let eventPageSize = 25
@@ -81,6 +87,10 @@ struct ProjectProgressDetailView: View {
         .refreshable { await store.load(reference, force: true) }
         .task { await store.load(reference) }
         .task(id: timeLoad) { readTime() }
+        .onChange(of: period) {
+            showsAllTransitions = false
+            showsAllDurations = false
+        }
         .toolbar {
             if destination.isAvailable(in: environment.taskList) {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -93,6 +103,9 @@ struct ProjectProgressDetailView: View {
         .sheet(item: $creating) { destination in
             NewTaskSheet(model: environment.taskList, onCreated: { Task { await store.load(reference, force: true) } },
                          destination: destination)
+        }
+        .sheet(item: $editing, onDismiss: reloadAfterEditing) { item in
+            AppTaskEditorSheet(item: item, containers: editingContainers, allowsComments: true, respectsOffline: true)
         }
     }
 
@@ -292,7 +305,7 @@ struct ProjectProgressDetailView: View {
         } header: {
             ProgressSectionHeader(title: "Änderungen in Tagwerk")
         }
-        if let statusHistory {
+        if let statusHistory, statusHistory.load == timeLoad {
             Section {
                 Text(ProjectProgressTexts.statusHistoryNote(since: statusHistory.value.loggedSince))
                     .accessibilityIdentifier(AccessibilityID.ProjectProgress.statusNote)
@@ -305,7 +318,7 @@ struct ProjectProgressDetailView: View {
     @ViewBuilder
     private func statusHistoryRows(_ history: ProjectStatusHistory) -> some View {
         Group {
-            if history.isEmpty {
+            if history.isEmpty && history.durations.isEmpty {
                 Text("Im Zeitraum wurde keine Änderung aus Tagwerk protokolliert.").foregroundStyle(.secondaryText)
                     .accessibilityIdentifier(AccessibilityID.ProjectProgress.statusEmpty)
             } else {
@@ -313,13 +326,21 @@ struct ProjectProgressDetailView: View {
                     valueRow(id: AccessibilityID.ProjectProgress.statusRow("changes"), String(localized: "Statuswechsel"),
                              "\(history.statusChanges)")
                 }
-                ForEach(history.transitions.prefix(Self.groupLimit)) { transition in
+                ForEach(showsAllTransitions ? history.transitions : Array(history.transitions.prefix(Self.groupLimit))) { transition in
                     valueRow(id: AccessibilityID.ProjectProgress.statusRow("transition.\(transition.from)>\(transition.to)"),
                              ProjectProgressTexts.transitionText(transition), "\(transition.count)×")
                 }
-                ForEach(history.durations.prefix(Self.groupLimit)) { duration in
+                if history.transitions.count > Self.groupLimit && !showsAllTransitions {
+                    Button("Alle Statuswechsel zeigen (\(history.transitions.count))") { showsAllTransitions = true }
+                        .accessibilityIdentifier("project.status.showTransitions")
+                }
+                ForEach(showsAllDurations ? history.durations : Array(history.durations.prefix(Self.groupLimit))) { duration in
                     valueRow(id: AccessibilityID.ProjectProgress.statusRow("duration.\(duration.status)"), duration.status,
                              ProjectProgressTexts.statusDurationText(duration.seconds))
+                }
+                if history.durations.count > Self.groupLimit && !showsAllDurations {
+                    Button("Alle Statusdauern zeigen (\(history.durations.count))") { showsAllDurations = true }
+                        .accessibilityIdentifier("project.status.showDurations")
                 }
                 if history.reopenCount > 0 {
                     valueRow(id: AccessibilityID.ProjectProgress.statusRow("reopened"), String(localized: "Wieder geöffnet"),
@@ -378,11 +399,41 @@ struct ProjectProgressDetailView: View {
             let detail = ProjectProgressTexts.itemDetail(item, now: now, calendar: calendar)
             if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondaryText) }
         }
-        if let url = item.url {
+        let taskList = environment.taskList
+        let loaded = item.taskKey.flatMap { key in taskList.items.first { $0.id.key == key } }
+        switch ProjectBoardOpening.action(for: item, kind: reference.kind, hasLoadedTask: loaded != nil,
+                                          hasProvider: { taskList.provider(for: $0) != nil }) {
+        case .openLoaded:
+            if let loaded {
+                Button { Task { await edit(loaded) } } label: { label }.foregroundStyle(.primary)
+            }
+        case .fetch(let id, let fallback):
+            Button {
+                Task {
+                    if let task = try? await taskList.provider(for: id.source)?.task(id: id) {
+                        await edit(task)
+                    } else if let fallback {
+                        openURL(fallback)
+                    }
+                }
+            } label: { label }
+                .foregroundStyle(.primary)
+        case .openURL(let url):
             Link(destination: url) { label }.foregroundStyle(.primary)
-        } else {
+        case nil:
             label
         }
+    }
+
+    private func edit(_ item: TaskItem) async {
+        editingContainers = item.editableFields.contains(.container) ? await environment.taskList.containers(for: item.id.source) : []
+        editingMark = store.editMark(of: reference, task: item.id.rawValue)
+        editing = item
+    }
+
+    private func reloadAfterEditing() {
+        guard let editingMark else { return }
+        Task { await store.reloadAfterEditing(reference, since: editingMark) }
     }
 
     // MARK: History

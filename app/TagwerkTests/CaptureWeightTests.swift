@@ -120,6 +120,26 @@ struct CaptureWeightTests {
         #expect(health.weights.map(\.version) == [1, 2])
     }
 
+    @Test func deleteAndUndoWeight_refreshTheDailyWeightOverview() async {
+        let model = make(FakeHealthStore(access: .notDetermined))
+        let first = WeightValue(id: UUID(), date: clock.now.addingTimeInterval(-3600), kilograms: 82.1, bodyFatPercent: 20)
+        let later = weight(81.8)
+        await model.saveWeight(first, isNew: true)
+        await model.saveWeight(later, isNew: true)
+        #expect(model.weightOverview.today == first.kilograms)
+
+        await model.delete(first.id)
+        #expect(store.weight(first.id) == nil)
+        #expect(model.undo?.action == .restore(first.id))
+        #expect(model.weightOverview.today == later.kilograms)
+        #expect(model.weightOverview.latest == later.kilograms)
+
+        await model.undoLast()
+        #expect(store.weight(first.id) == first)
+        #expect(model.weightOverview.today == first.kilograms)
+        #expect(model.weightOverview.latest == first.kilograms)
+    }
+
     @Test func latestKnownKilograms_takesTheNewestOwnOrForeignValue() async {
         let health = FakeHealthStore()
         health.setGroupAccess(.asked, for: .body)

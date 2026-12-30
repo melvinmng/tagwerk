@@ -74,6 +74,28 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         waitUntilGone(reset)
     }
 
+    func testInboxSearchUsesExactIssueNumberAndOpensAssignment() {
+        tab("Aufgaben")
+        let inbox = app.buttons["github.inbox"].firstMatch
+        scrollTo(inbox)
+        inbox.tap()
+
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("#34")
+        let empty = app.descendants(matching: .any)["github.inbox.empty"].firstMatch
+        let issue = app.buttons["github.inbox.issue.t10"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(issue.exists)
+
+        field.typeText("1")
+        XCTAssertTrue(issue.waitForExistence(timeout: Self.timeout))
+        issue.tap()
+        XCTAssertTrue(app.navigationBars["Zuweisen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["github.inbox.claim"].waitForExistence(timeout: Self.timeout))
+    }
+
     private func openInboxIssue() {
         tab("Aufgaben")
         let inbox = app.buttons["github.inbox"].firstMatch

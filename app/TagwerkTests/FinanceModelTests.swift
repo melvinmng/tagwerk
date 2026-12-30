@@ -234,15 +234,72 @@ struct FinanceModelTests {
     }
 
     @Test func archivedAccounts_doNotCount() {
+        settings.financeLockEnabled = false
         let ids = addDemoAccounts()
         store.archive(ids["Depot"]!)
         #expect(model.netWorthCents == 2_185_018 - 1_421_000)
         // The oldest balance is now the one of two days ago.
         #expect(model.balancesDay == today.adding(days: -2, calendar: calendar))
         #expect(model.accountLines.map(\.name) == ["Girokonto", "Tagesgeld", "Studienkredit"])
+        #expect(model.archivedAccountLines.map(\.name) == ["Depot"])
+    }
+
+    @Test func archivingAndReactivatingTheOnlyAccountMovesItsLatestBalance() throws {
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        store.setBalance(accountID: account.id, day: today.adding(days: -30, calendar: calendar), cents: 90_000)
+        store.setBalance(accountID: account.id, day: today, cents: 30_000)
+        let line = try #require(model.accountLines.first)
+        #expect(model.archivedAccountLines.isEmpty)
+        #expect(model.variableSpendingSuggestion != nil)
+        #expect(model.forecastSnapshot?.input.liquidStart.cents == 30_000)
+
+        store.archive(account.id)
+        #expect(model.archivedAccountLines == [line])
+        #expect(model.archivedAccountLines.first?.balanceCents == 30_000)
+        #expect(model.archivedAccountLines.first?.balanceDay == today)
+        #expect(model.accountLines.isEmpty)
+        #expect(!model.hasBalances)
+        #expect(model.netWorthCents == 0)
+        #expect(model.forecastSnapshot == nil)
+        #expect(model.variableSpendingSuggestion == nil)
+
+        store.archive(account.id, false)
+        #expect(model.archivedAccountLines.isEmpty)
+        #expect(model.accountLines == [line])
+        #expect(model.netWorthCents == 30_000)
+        #expect(model.forecastSnapshot?.input.liquidStart.cents == 30_000)
+    }
+
+    @Test func lockingHidesPreviouslyVisibleArchivedAccounts() async throws {
+        model.completeIntro()
+        let account = try #require(store.addAccount(name: "Reserve", kind: .savings))
+        store.archive(account.id)
+        #expect(await lock.unlock())
+        #expect(model.archivedAccountLines.map(\.id) == [account.id])
+        lock.lockNow()
+        #expect(lock.isConcealed)
+        #expect(model.archivedAccountLines.isEmpty)
+    }
+
+    @Test func undoRestoresDeletedAccountAndBalanceToTheArchive() throws {
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Reserve", kind: .savings))
+        let id = account.id
+        store.setBalance(accountID: id, day: today, cents: 12_345)
+        store.archive(id)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        store.deleteAccount(id, undo: undo)
+        #expect(model.archivedAccountLines.isEmpty)
+        undo.perform()
+        #expect(model.archivedAccountLines.map(\.id) == [id])
+        #expect(model.archivedAccountLines.first?.balanceCents == 12_345)
+        #expect(model.accountLines.isEmpty)
     }
 
     @Test func saveAccount_createsWithLiquidFlagNoteAndFirstBalance() throws {
+        settings.financeLockEnabled = false
+        clock.now = today.startDate(in: calendar).addingTimeInterval(15 * 60)
         #expect(model.saveAccount(id: nil, name: "  Bausparer ", kind: .savings, countsAsLiquid: false, note: "Vertrag 2", firstBalanceCents: 123_456))
         let line = try #require(model.accountLines.first)
         #expect(line.name == "Bausparer" && !line.countsAsLiquid && line.balanceCents == 123_456 && line.balanceDay == today)
@@ -250,10 +307,64 @@ struct FinanceModelTests {
         // An empty name is rejected and creates nothing.
         #expect(!model.saveAccount(id: nil, name: "  ", kind: .cash, countsAsLiquid: true, note: ""))
         #expect(model.accountLines.count == 1)
-        // Changing keeps the balance.
-        #expect(model.saveAccount(id: line.id, name: "Bausparer neu", kind: .savings, countsAsLiquid: true, note: ""))
+        // Editing never adds or replaces a balance.
+        let earlier = today.adding(days: -2, calendar: calendar)
+        #expect(model.saveAccount(id: line.id, name: "Bausparer neu", kind: .savings, countsAsLiquid: true, note: "",
+                                  firstBalanceCents: 0, firstBalanceDay: earlier))
         #expect(model.accountLines.first?.balanceCents == 123_456)
         #expect(model.accountLines.first?.name == "Bausparer neu")
+        #expect(store.balances(of: line.id).map(\.dayKey) == [NoteDayKey.string(today)])
+    }
+
+    @Test func saveAccount_backdatesTheFirstBalanceWithoutATodayEntry() throws {
+        settings.financeLockEnabled = false
+        let earlier = today.adding(days: -2, calendar: calendar)
+        #expect(model.saveAccount(id: nil, name: "Kredit", kind: .liability, countsAsLiquid: false, note: "",
+                                  firstBalanceCents: -123_456, firstBalanceDay: earlier))
+        let line = try #require(model.accountLines.first)
+        let history = store.balances(of: line.id)
+        #expect(history.map(\.dayKey) == [NoteDayKey.string(earlier)])
+        #expect(history.map(\.amountCents) == [-123_456])
+        #expect(line.balanceDay == earlier)
+    }
+
+    @Test func saveAccount_distinguishesAnEmptyBalanceFromZero() throws {
+        settings.financeLockEnabled = false
+        let earlier = today.adding(days: -2, calendar: calendar)
+        #expect(model.saveAccount(id: nil, name: "Neu", kind: .cash, countsAsLiquid: true, note: "",
+                                  firstBalanceDay: earlier))
+        #expect(model.saveAccount(id: nil, name: "Leer", kind: .cash, countsAsLiquid: true, note: "",
+                                  firstBalanceCents: 0, firstBalanceDay: earlier))
+        let withoutBalance = try #require(model.accountLines.first { $0.name == "Neu" })
+        let withZero = try #require(model.accountLines.first { $0.name == "Leer" })
+        #expect(store.balances(of: withoutBalance.id).isEmpty)
+        #expect(store.balances(of: withZero.id).map(\.amountCents) == [0])
+        #expect(withZero.balanceDay == earlier)
+    }
+
+    @Test func saveAccount_rejectsInvalidBalanceDatesBeforeCreatingTheAccount() {
+        settings.financeLockEnabled = false
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        let invalid = PlanDay(year: today.year - 1, month: 2, day: 30)
+        for day in [tomorrow, invalid] {
+            #expect(!model.saveAccount(id: nil, name: "Neu", kind: .cash, countsAsLiquid: true, note: "",
+                                       firstBalanceCents: 0, firstBalanceDay: day))
+        }
+        #expect(!store.hasData)
+    }
+
+    @Test func saveAccount_requiresAnOpenFinanceSessionWhenProtected() async throws {
+        settings.financeLockEnabled = true
+        #expect(!model.saveAccount(id: nil, name: "Neu", kind: .cash, countsAsLiquid: true, note: "",
+                                   firstBalanceCents: 0, firstBalanceDay: today))
+        #expect(!store.hasData)
+        #expect(await lock.unlock())
+        #expect(model.saveAccount(id: nil, name: "Neu", kind: .cash, countsAsLiquid: true, note: "",
+                                  firstBalanceCents: 0, firstBalanceDay: today))
+        let account = try #require(store.accounts().first)
+        lock.lockNow()
+        #expect(!model.saveAccount(id: account.id, name: "Geändert", kind: .cash, countsAsLiquid: true, note: ""))
+        #expect(account.name == "Neu")
     }
 
     // MARK: Recording, correcting and deleting balances

@@ -240,7 +240,8 @@ final class RecipeImporter {
             throw Failure.failed
         }
         var result = try Self.validate(Data(answer.utf8), categoryNames: names, openItemKeys: openItemKeys, language: language,
-                                       shoppingLanguage: shoppingLanguage, sourceURL: current.sourceURL)
+                                       shoppingLanguage: shoppingLanguage, sourceURL: current.sourceURL,
+                                       currentListNames: Set(current.candidates.map(\.listName)))
         result.sourceText = current.sourceText
         return result
     }
@@ -384,21 +385,27 @@ final class RecipeImporter {
     /// that language are kept (empty ones are ignored, a name is cut at the limit); duplicates, the marks for items on the list
     /// and the categories then go by the name that goes on the list.
     static func validate(_ answer: Data, categoryNames: [String], openItemKeys: Set<String>, language: VoiceLanguage = .german,
-                         shoppingLanguage: VoiceLanguage? = nil, sourceURL: URL? = nil) throws -> Result {
+                         shoppingLanguage: VoiceLanguage? = nil, sourceURL: URL? = nil, currentListNames: Set<String> = []) throws -> Result {
         guard let decoded = try? JSONDecoder().decode(Answer.self, from: answer) else { throw Failure.failed }
+        // A follow-up can echo a longer name the user already approved. New suggestions keep the import limit.
+        func checkedName(_ value: String) -> String {
+            let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if currentListNames.contains(name) { return name }
+            return String(name.prefix(ShoppingInputParser.maxNameLength))
+        }
+
         let other = categoryNames.last ?? ShoppingSorter.otherName
         let known = Dictionary(categoryNames.map { ($0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), $0) },
                                uniquingKeysWith: { first, _ in first })
         var candidates: [Candidate] = []
         var indexByKey: [String: Int] = [:]
         for entry in decoded.items {
-            let name = String(entry.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ShoppingInputParser.maxNameLength))
+            let name = checkedName(entry.name)
             guard !ShoppingName.key(name).isEmpty else { continue }
             var shoppingName: String?
             var shoppingUnit: String?
             if shoppingLanguage != nil {
-                shoppingName = entry.shopping_name.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ShoppingInputParser.maxNameLength)) }
-                    .flatMap { ShoppingName.key($0).isEmpty ? nil : $0 }
+                shoppingName = entry.shopping_name.map { checkedName($0) }.flatMap { ShoppingName.key($0).isEmpty ? nil : $0 }
                 shoppingUnit = entry.shopping_unit.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(15)) }
                     .flatMap { $0.isEmpty ? nil : $0 }
             }

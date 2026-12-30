@@ -280,6 +280,16 @@
         }
       }
     },
+    "%@ unter dem Ziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ below the target"
+          }
+        }
+      }
+    },
     "%@ von %lld Gramm": {
       "localizations": {
         "de": {
@@ -360,6 +370,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ over goal"
+          }
+        }
+      }
+    },
+    "%@ über dem Ziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ above the target"
           }
         }
       }
@@ -1124,6 +1144,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "On the day at %@"
+          }
+        }
+      }
+    },
+    "Auf Zielniveau": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At target weight"
           }
         }
       }

@@ -4,7 +4,13 @@ import TagwerkFinance
 import UIKit
 
 struct FinancePlannedSheet: View {
-    let recordID: UUID?
+    enum Mode {
+        case create
+        case edit(UUID)
+        case template(FinancePlannedItemDraft)
+    }
+
+    let mode: Mode
     let dateWindow: FinancePlannedDateWindow?
 
     @Environment(AppEnvironment.self) private var environment
@@ -13,6 +19,13 @@ struct FinancePlannedSheet: View {
     @State private var amount = ""
     @State private var date = Date.now
     @State private var loaded = false
+
+    private var title: Text {
+        switch mode {
+        case .edit: Text("Einmalposten ändern")
+        case .create, .template: Text("Neuer Einmalposten")
+        }
+    }
 
     private var canSave: Bool {
         loaded && !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -55,21 +68,29 @@ struct FinancePlannedSheet: View {
                 }
                 Section {
                     TextField(form: "Notiz", text: $draft.note, axis: .vertical)
+                        .accessibilityIdentifier("financePlanned.note")
                 }
             }
             .environment(\.calendar, model.calendar)
             .scrollDismissesKeyboard(.interactively)
-            .modifier(FinanceSheetActions(title: recordID == nil ? Text("Neuer Einmalposten") : Text("Einmalposten ändern"),
+            .modifier(FinanceSheetActions(title: title,
                                           cancelID: "financePlanned.cancel", saveID: "financePlanned.save",
                                           canSave: canSave, save: save))
             .onAppear {
                 guard !loaded else { return }
                 loaded = true
                 date = model.store.today.adding(days: 1, calendar: model.calendar).startDate(in: model.calendar)
-                guard let record = model.store.plannedItems().first(where: { $0.id == recordID }) else { return }
-                draft = record.editDraft
-                amount = FinanceText.fieldText(record.amountCents)
-                if let day = NoteDayKey.day(record.dayKey) { date = day.startDate(in: model.calendar) }
+                switch mode {
+                case .create:
+                    return
+                case .edit(let recordID):
+                    guard let record = model.store.plannedItems().first(where: { $0.id == recordID }) else { return }
+                    draft = record.editDraft
+                    if let day = NoteDayKey.day(draft.dayKey) { date = day.startDate(in: model.calendar) }
+                case .template(let template):
+                    draft = template
+                }
+                amount = FinanceText.fieldText(draft.amountCents)
             }
         }
         .modifier(UITestAppearance())
@@ -80,7 +101,7 @@ struct FinancePlannedSheet: View {
         guard canSave, let cents = MoneyField.cents(from: amount, allowsNegative: false) else { return }
         draft.amountCents = cents
         draft.dayKey = NoteDayKey.string(PlanDay(date: date, calendar: model.calendar))
-        if let recordID {
+        if case .edit(let recordID) = mode {
             guard model.store.update(plannedItem: recordID, draft) else { return }
         } else {
             model.store.addPlannedItem(draft)

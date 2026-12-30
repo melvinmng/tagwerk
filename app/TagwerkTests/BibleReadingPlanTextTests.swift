@@ -97,6 +97,18 @@ struct BibleReadingPlanTextTests {
         #expect(state(10) == "geplant für Do., 10.12.")
     }
 
+    @Test func sectionState_inactive_keepsReadSectionsAndMarksUnreadWithoutSchedule() {
+        let value = plan(readThrough: ref(8, 39))
+        func state(_ index: Int) -> String {
+            BibleReadingPlanText.sectionState(index: index, plan: value, isActive: false, today: day(12, 9), calendar: calendar, locale: locale)
+        }
+        #expect(state(7) == "gelesen")
+        #expect(state(8) == "nicht gelesen")
+        #expect(state(9) == "nicht gelesen")
+        let partial = plan(readThrough: ref(9, 18))
+        #expect(BibleReadingPlanText.sectionState(index: 8, plan: partial, isActive: false, today: day(12, 9), calendar: calendar, locale: locale) == "nicht gelesen")
+    }
+
     @Test func sectionState_next_wasPlannedYesterday() {
         let value = plan(readThrough: ref(8, 39))
         #expect(BibleReadingPlanText.sectionState(index: 8, plan: value, today: day(12, 9), calendar: calendar, locale: locale)

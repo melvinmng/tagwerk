@@ -31,7 +31,14 @@ struct PreviewFollowUpSection<Item: Identifiable & Equatable & Sendable>: View w
     /// The chip text for the focused item, e.g. "Zu: Feta".
     let focusLabel: (Item) -> String
     let onSend: (String) -> Void
+    /// A preview that owns additional fields restores them together with the rows.
+    var onUndo: (() -> Void)? = nil
     @FocusState private var focused: Bool
+
+    var undoAction: (() -> Void)? {
+        guard model.canUndo else { return nil }
+        return onUndo ?? { model.undo() }
+    }
 
     private var scope: FollowUpScope? {
         guard let id = model.focus, let item = model.items.first(where: { $0.id == id }) else { return nil }
@@ -46,7 +53,7 @@ struct PreviewFollowUpSection<Item: Identifiable & Equatable & Sendable>: View w
                         onRetry: { onSend(model.lastMessage) }) {
                 if !model.reply.isEmpty || model.canUndo {
                     FollowUpAnswerRow(reply: model.reply, mark: model.canUndo ? .byAssistant : nil,
-                                      onUndo: model.canUndo ? { model.undo() } : nil)
+                                      onUndo: undoAction)
                 }
                 if !model.overwritten.isEmpty {
                     Label("Von dir geänderte Zeilen wurden überschrieben. „Rückgängig“ bringt sie zurück.", systemImage: "exclamationmark.triangle")

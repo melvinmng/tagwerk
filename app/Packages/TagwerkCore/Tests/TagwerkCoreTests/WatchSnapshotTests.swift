@@ -43,6 +43,28 @@ struct WatchSnapshotTests {
         #expect(decoded.habitCounter == SnapshotHabits(done: 1, total: 2))
     }
 
+    @Test func replacingToday_preservesPlanAndBoundsProgress() {
+        let cached = make(tasks: [task("Report", hour: 10)], entries: [entry("Meeting", 11)],
+                          tomorrow: [entry("Trip", day: 21, 8)], counter: SnapshotHabits(done: 0, total: 1), applied: [UUID()])
+        let habit = WatchHabit(id: UUID(), name: String(repeating: "A", count: 150), symbol: "book", done: true, isAutomatic: false)
+        let water = WatchWater(milliliters: 250, goalMilliliters: 2000, showsInComplication: true)
+        let ids = (0...WatchSnapshot.maximumAppliedActionIDs).map { _ in UUID() }
+        let updated = cached.replacingToday(habits: [habit], habitCounter: HabitCounter(done: 1, total: 1), water: water,
+                                            appliedActionIDs: ids, createdAt: now.addingTimeInterval(60))
+        #expect(updated.createdAt == now.addingTimeInterval(60))
+        #expect(updated.day == cached.day)
+        #expect(updated.entries == cached.entries)
+        #expect(updated.tasks == cached.tasks)
+        #expect(updated.habits.first?.id == habit.id)
+        #expect(updated.habits.first?.name.count == WatchSnapshot.maximumTitleLength)
+        #expect(updated.habitCounter == HabitCounter(done: 1, total: 1))
+        #expect(updated.water == water)
+        #expect(updated.appliedActionIDs == Array(ids.dropFirst()))
+        let cleared = updated.replacingToday(habits: [], habitCounter: nil, water: nil, appliedActionIDs: [], createdAt: now)
+        #expect(cleared.habits.isEmpty && cleared.habitCounter == nil)
+        #expect(cleared.water == nil && cleared.appliedActionIDs.isEmpty)
+    }
+
     @Test func unknownVersion_decodesAsNil() throws {
         var snapshot = make()
         snapshot.schemaVersion = WatchSnapshot.currentSchemaVersion + 1

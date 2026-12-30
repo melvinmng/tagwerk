@@ -14,6 +14,9 @@
 # new classes; refresh it from the "started"/"passed" lines of a run when the shards drift apart (compare the shard durations in the
 # job summaries).
 # WaitingToday and the changed PR weights use the measured test times from runs 49396508410 and 49396528638.
+# PR runs 52610373548, 52649280657 and 52681946642: refresh classes drifting by at least 125 weighted seconds.
+# Use the median of complete first passes, normalize to the existing PR total, then scale back to the full
+# class by method count and round to five seconds. The interrupted WakeUITests pass is excluded from the median.
 AccessibilityAuditDayListLargeTextUITests 235
 AccessibilityAuditAdviceUITests 160
 AccessibilityAuditDayListUITests 370
@@ -28,12 +31,12 @@ AccessibilityAuditUITests 765
 # AdviceLawUITests took 60.9 seconds in run 49939377741.
 AdviceLawUITests 61
 AdviceUITests 280
-DayPlannerUITests 515
+DayPlannerUITests 650
 DayWaitingPreviewUITests 45
 AssistantBatchLayoutUITests 70
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
-AssistantCardUITests 75
+AssistantCardUITests 200
 AssistantReviseAllUITests 70
 BackupUITests 145
 BibleReadingPlanLargeTextUITests 250
@@ -41,7 +44,7 @@ BibleReadingPlanProgressUITests 590
 BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
-CaptureUITests 755
+CaptureUITests 1295
 # All three consent dialogs, measured on xcode-27 in run 52265445441.
 ChatSharingUITests 195
 EventReminderUITests 800
@@ -54,17 +57,19 @@ ExperimentResultsUITests 145
 FoodLookupUITests 410
 GitHubProjectPickerUITests 55
 GitHubRepositoryPickerUITests 70
-GitHubSearchUITests 450
+GitHubSearchUITests 300
 # Initial estimate for preview, cancellation and confirmed adoption of historical goals.
 GoalPlanHistoryUITests 90
 # Initial estimate for four source, editor and workflow flows.
 # Run 51908509107 measured 562 seconds for all nine Remote cases.
-JiraRemoteUITests 565
+JiraRemoteUITests 790
 GoalPlanningUITests 95
-HabitUITests 65
+HabitUITests 205
 KeyboardDismissalUITests 75
+# Initial estimate for two find flows based on the editor and lock tests.
+NoteEditorFindUITests 140
 NoteEditorUITests 395
-NoteInsertUITests 795
+NoteInsertUITests 670
 NoteLockDeniedUITests 200
 NoteLockUITests 440
 NotesUITests 240
@@ -73,10 +78,10 @@ PagedNeighboursAccessibilityUITests 180
 # Full setup, planning and report journey plus template selection in run 52093045274.
 PersonalExperimentsUITests 259
 # Day controls: 146.5 s in 52346934118 and 219 s at the year boundary in 52353317033.
-PlanDayControlsUITests 366
+PlanDayControlsUITests 225
 PlanUITests 355
-ProjectBoardGitHubUITests 290
-ProjectBoardUITests 660
+ProjectBoardGitHubUITests 630
+ProjectBoardUITests 450
 ProjectProgressPageUITests 530
 ProjectProgressUITests 400
 ReminderDefaultsUITests 215
@@ -84,8 +89,10 @@ RoutineUITests 435
 SearchUITests 245
 SettingsNavigationUITests 150
 ShoppingTranslateUITests 165
-ShoppingUITests 295
-TaskFlowUITests 345
+ShoppingUITests 525
+TaskFlowUITests 560
+# Initial estimate for two remote task title copy and paste flows.
+TaskTitleCopyUITests 100
 TaskLoadUITests 375
 # Three consent, withdrawal and setup tests measured in run 52144652306.
 TelemetryUITests 250
@@ -102,7 +109,7 @@ PlanOverlapUITests 50
 ReminderDefaultsLargeTextUITests 70
 TravelContrastUITests 35
 # Run 51951946524 measured 300 seconds for all five grid gestures, including both day changes.
-DayGridDragUITests 300
+DayGridDragUITests 530
 FriendsUITests 475
 FriendsManageUITests 1005
 FriendsMorningUITests 450
@@ -110,15 +117,15 @@ FriendsLargeTextUITests 400
 FriendsMorningLargeTextUITests 160
 EventProbeUITests 1445
 EventProbeLargeTextUITests 580
-EventProbeAlternativesUITests 895
+EventProbeAlternativesUITests 485
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
 FriendsCalendarUITests 245
 FriendsCalendarLargeTextUITests 75
 WaitingListUITests 1270
-WaitingManageUITests 740
+WaitingManageUITests 895
 WaitingLargeTextUITests 420
-WaitingTodayUITests 1050
+WaitingTodayUITests 590
 WaitingTodayLargeTextUITests 230
 FinanceUITests 200
 FinanceLockUITests 250
@@ -127,13 +134,15 @@ FinanceSettingsLockUITests 75
 FinanceLargeTextUITests 250
 FinanceCalculatorUITests 485
 FinanceCalculatorLargeTextUITests 120
-FinanceForecastUITests 400
+FinanceForecastUITests 540
 FinanceForecastLargeTextUITests 250
+# Initial estimate for opening, canceling, and saving one-off item templates.
+FinancePlannedTemplateUITests 130
 FinanceTasksUITests 295
 
 # Includes the tone picker, the schedule confirmation and the stop-intent handoff.
 WakeHandoffUITests 245
-WakeUITests 705
+WakeUITests 995
 
 # Current layout, alarm and audit weights use the sum of median per-test watchdog times from the complete
 # runs 51250176786 and 51325921930 and focused selections. Recent alarm and layout samples include
@@ -148,13 +157,13 @@ MainTabLayoutUITests 145
 ModuleSettingsLayoutUITests 305
 ModuleToolsLayoutUITests 860
 # Ready and unavailable states for steps and speech. The two previews took 65 s and 55 s in 51474971188.
-PhysicalChallengeLayoutUITests 740
+PhysicalChallengeLayoutUITests 550
 PlanningChoicesUITests 200
-PlanningSettingsLayoutUITests 230
-PluginLayoutUITests 685
+PlanningSettingsLayoutUITests 360
+PluginLayoutUITests 470
 PreferenceSettingsLayoutUITests 355
 PrivacyLayoutUITests 755
-ProposalLayoutUITests 425
+ProposalLayoutUITests 265
 PuzzleLayoutUITests 390
 SetupLayoutUITests 130
 SourceSettingsLayoutUITests 390

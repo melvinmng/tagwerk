@@ -92,15 +92,16 @@ struct VoiceRecordingBar: View {
                     }
                     .buttonStyle(.bordered)
                     .accessibilityLabel("Aufnahme beenden")
-                    Button { voice.send() } label: {
-                        Image(systemName: "arrow.up.circle.fill").font(.title)
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    if canSend {
+                        Button { voice.send() } label: {
+                            Image(systemName: "arrow.up.circle.fill").font(.title)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(tint)
+                        .accessibilityLabel("Senden")
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(tint)
-                    .accessibilityLabel("Senden")
-                    .disabled(!canSend)
                 }
             }
         }

@@ -82,6 +82,10 @@ struct RoutineSettingsView: View {
                 Toggle("Erinnerung", isOn: $settings.morningReminderEnabled)
                 if settings.morningReminderEnabled {
                     DatePicker("Uhrzeit", selection: $settings.morningReminderMinutes.asTime(), displayedComponents: .hourAndMinute)
+                    if Self.showsMorningNotificationHint(enabled: settings.morningReminderEnabled,
+                                                         authorization: environment.routineNotifications.authorization) {
+                        RoutineNotificationHint()
+                    }
                 }
                 Toggle("Gewicht abfragen", isOn: $settings.morningWeightEnabled)
             } header: {
@@ -186,6 +190,10 @@ struct RoutineSettingsView: View {
             // Reads the permission; the hint above follows it.
             await environment.routineNotifications.reschedule()
         }
+    }
+
+    static func showsMorningNotificationHint(enabled: Bool, authorization: NotificationAuthorization) -> Bool {
+        enabled && authorization != .authorized
     }
 
     /// "Jeden Tag eine Karte von Carnegie, Clear oder Greene in fester Reihenfolge. Heute: Karte 7 von 30."; without a card (the deck

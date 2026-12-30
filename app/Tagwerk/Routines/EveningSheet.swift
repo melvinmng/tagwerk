@@ -60,10 +60,8 @@ struct EveningSheet: View {
                 }
 
                 if environment.modules.isEnabled(.experiments),
-                   let experiment = environment.planning.experiments.active,
-                   let entry = experiment.entry(on: day),
-                   experiment.canRecord(on: day, today: environment.planning.experiments.today) {
-                    ExperimentEntrySection(planning: environment.planning, experiment: experiment, entry: entry)
+                   let match = environment.planning.experiments.recordable(on: day) {
+                    ExperimentEntrySection(planning: environment.planning, experiment: match.experiment, entry: match.entry)
                 }
 
                 Section {

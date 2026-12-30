@@ -40,9 +40,12 @@ private struct Night: Identifiable, Codable {
 
 @MainActor @Observable final class SleepSession {
     static let shared = SleepSession()
-    var start: Date?
-    fileprivate var nights: [Night] = UserDefaults.standard.data(forKey: "wake.nights").flatMap { try? JSONDecoder().decode([Night].self, from: $0) } ?? [] {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(nights), forKey: "wake.nights") }
+    private static let startKey = "wake.sleepStart"
+    private static let nightsKey = "wake.nights"
+    private let defaults: UserDefaults
+    private(set) var start: Date?
+    fileprivate var nights: [Night] {
+        didSet { defaults.set(try? JSONEncoder().encode(nights), forKey: Self.nightsKey) }
     }
     var error: String?
     var recording = false
@@ -53,6 +56,19 @@ private struct Night: Identifiable, Codable {
     private var player: AVAudioPlayer?
     private var engine: AVAudioEngine?
     private var analyzer: SnoreAnalyzer?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        nights = defaults.data(forKey: Self.nightsKey).flatMap {
+            try? JSONDecoder().decode([Night].self, from: $0)
+        } ?? []
+        // Restore only the timer. Audio requires a fresh, explicit session start.
+        if let savedStart = defaults.object(forKey: Self.startKey) as? Date, savedStart <= .now {
+            start = savedStart
+        } else {
+            defaults.removeObject(forKey: Self.startKey)
+        }
+    }
 
     func begin(requestPermission: @MainActor () async -> Bool = { await AVAudioApplication.requestRecordPermission() }) async {
         guard start == nil, !busy else { return }
@@ -97,7 +113,9 @@ private struct Night: Identifiable, Codable {
                 player.play()
                 self.player = player
             }
-            start = .now
+            let startedAt = Date.now
+            defaults.set(startedAt, forKey: Self.startKey)
+            start = startedAt
         } catch { stop(); self.error = error.localizedDescription }
     }
 
@@ -112,6 +130,7 @@ private struct Night: Identifiable, Codable {
         ownsAudio = false
         if let start {
             nights.insert(Night(start: start, end: .now, snores: analyzer?.count), at: 0)
+            defaults.removeObject(forKey: Self.startKey)
         }
         player = nil
         engine = nil

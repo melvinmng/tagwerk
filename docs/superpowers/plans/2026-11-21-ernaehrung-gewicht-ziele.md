@@ -603,7 +603,7 @@ Gegenüber dem Entwurf entfällt damit der Einwand „Summen ohne Health nicht w
 | Tageswechsel | Um Mitternacht und bei Zeitzonenwechsel: Aktivität, fremde Einträge und Budget gehören zum richtigen Tag. |
 | Nährwerte | Alte Mahlzeit ohne Ballaststoffe: Zeile nennt die Abdeckung; in Health kein 0-Eintrag. |
 | Online-Suche | Ohne Einwilligung, im Flugmodus und beim Tippen im Suchfeld kein Netzverkehr (Diagnose). Schnelles mehrfaches Tippen löst die Wartemeldung aus. Übernommenes Produkt trägt den Quellenhinweis; nach Neustart sind keine Treffer gespeichert. |
-| Gewicht | Eintrag, Widerrufen innerhalb von 4 s, Eintrag aus einer anderen App erscheint mit Quellenname; Diagramm bei 1, 2 und 100 Messungen. |
+| Gewicht | Eintrag und Widerrufen innerhalb von 4 s. Einen eigenen Eintrag öffnen und „Gewicht löschen“ wählen. Nach dem Löschen und nach „Widerrufen“ aktualisiert sich die Gewichtsübersicht sofort. Eintrag aus einer anderen App erscheint mit Quellenname. Diagramm bei 1, 2 und 100 Messungen. |
 | Schrift | Vier Knöpfe der Schnellerfassung und die Rechenzeile bei größter Schriftstufe. |
 | Zielchat | Ohne Einwilligung kein Netzverkehr (Diagnose). Auswahl abgeschaltet → Antwort des Assistenten nennt die Werte nicht. Karte mit Warnung verlangt zweite Bestätigung. „Alle bestätigen“ lässt Zielkarten offen. Nach „Anpassen“ zeigt die Karte die neue Gegenrechnung. Nach Neustart steht im Verlauf nur „Gelesen: …“. Widerruf während einer laufenden Antwort. |
 | Sicherung | Sichern und Wiederherstellen mit Zielständen, Lebensmitteln, Gewicht und Tageswerten; alte Sicherung ohne diese Listen öffnet. |

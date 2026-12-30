@@ -82,6 +82,25 @@ struct RecipeListedItemsTests {
         #expect(records(titled: "Kokosmilch").map(\.notes) == ["1 Dose"])
     }
 
+    @Test func apply_keepsLongEditedNamesDistinctThroughSavingAndQuantityChanges() async throws {
+        let prefix = String(repeating: "a", count: 249)
+        let first = prefix + "1", second = prefix + "2"
+        var translated = candidate("Eggs", "2", onList: false)
+        translated.shoppingName = "Eier"
+        let recipe = draft([candidate("Milch", "1", onList: false), translated])
+        recipe.edit(recipe.rows[0].edited(name: first, category: "Sonstiges"))
+        recipe.edit(recipe.rows[1].edited(name: second, category: "Sonstiges"))
+        #expect(recipe.rows[1].candidate.name == "Eggs")
+
+        let chosen = RecipeResultView.effective(recipe.rows, base: 4, target: 8, locale: german, overrides: [:]).map(\.1)
+        let report = await RecipeImporter.apply(chosen, model: model, categories: categories, locale: german)
+        #expect(report.added == [first, second])
+        #expect(records(titled: first).count == 1)
+        let saved = try #require(records(titled: second).first)
+        try await model.update(id: saved.id, name: saved.title, quantity: "5")
+        #expect(records(titled: second).map(\.notes) == ["5"])
+    }
+
     @Test func apply_secondEntry_isFoundByTheInputBarAsTheFirst() async {
         // The input bar still dedups by name: it changes the first entry, never a third one.
         _ = await RecipeImporter.apply([candidate("Salz", "2")], model: model, categories: categories, locale: german)

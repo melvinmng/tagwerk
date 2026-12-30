@@ -25,9 +25,10 @@ final class ShareInboxImporterTests {
     }
 
     @discardableResult
-    private func put(_ title: String, target: ShareTarget = .task) throws -> ShareInboxItem {
+    private func put(_ title: String, target: ShareTarget = .task, url: URL? = nil, parked: Bool = false) throws -> ShareInboxItem {
         clock = clock.addingTimeInterval(1)
-        return try inbox.write(ShareInboxItem(createdAt: clock, target: target, title: title))
+        return try inbox.write(ShareInboxItem(createdAt: clock, target: target, title: title, url: url,
+                                              offeredCount: parked ? ShareInbox.maximumOffers : 0))
     }
 
     @Test func threeItems_areOfferedInOrder() throws {
@@ -95,6 +96,29 @@ final class ShareInboxImporterTests {
         model.appBecameActive()
         model.refresh()
         #expect(model.current?.title == "neu")
+    }
+
+    @Test func savedShoppingDraftReopensWithOnlyCorrectedAndWaitingLines() throws {
+        let model = makeModel()
+        let lines = (1...ShoppingInputParser.maxItems).map { "Artikel \($0)" } + ["Brot", "Tee"]
+        let item = try inbox.write(ShareInboxItem(createdAt: .now, target: .shopping, title: "Einkauf",
+                                                  text: lines.joined(separator: "\n")))
+        model.refresh()
+        var draft = ShareShoppingDraft(text: try #require(model.current?.text))
+        func persist(_ lines: [String]) throws { try model.retainShoppingLines(lines, for: item.id) }
+        _ = draft.beginAdding(hasList: true)
+        _ = draft.completeAddition(failedIndices: [1], errorMessage: "Failed", using: persist)
+        draft.text = "1,5 l Milch"
+        let saved = draft.save(.forLater, using: persist)
+        #expect(saved)
+        model.dismissCurrent()
+        model.refresh()
+        #expect(model.current == nil)
+        model.appBecameActive()
+        model.refresh()
+        let reopened = try #require(model.current)
+        #expect(reopened.id == item.id && reopened.offeredCount == 1)
+        #expect(reopened.text == "1,5 l Milch\nBrot\nTee")
     }
 
     @Test func nothingBeforeSetup() throws {
@@ -236,6 +260,64 @@ final class ShareInboxImporterTests {
         model.refresh()
         #expect(model.current?.id == parked.id)
         #expect(model.parked.isEmpty)
+    }
+
+    @Test func parkedSearch_matchesTitleHostAndDisplayedTarget() throws {
+        let link = try put("Café am Markt", target: .note, url: URL(string: "https://stadt.example/kalender"), parked: true)
+        let mail = try put("Einladung", target: .mailTask, parked: true)
+        let model = makeModel()
+        model.refresh()
+
+        func search(_ query: String, mailTargetName: String = "Mail zu Aufgabe") -> ParkedShareSheet.SearchResults {
+            ParkedShareSheet.SearchResults(parked: model.parked, query: query) { target in
+                target == .mailTask ? mailTargetName : "Notiz"
+            }
+        }
+
+        #expect(search("  CAFE ").items.map(\.id) == [link.id])
+        #expect(search("STADT.EXAMPLE").items.map(\.id) == [link.id])
+        #expect(search("zu Aufgabe").items.map(\.id) == [mail.id])
+        #expect(search("to task", mailTargetName: "Mail to task").items.map(\.id) == [mail.id])
+        #expect(search("zu Aufgabe", mailTargetName: "Mail to task") == .noMatches)
+        #expect(search(" \n ") == .matches(model.parked))
+        #expect(search("unbekannt") == .noMatches)
+        #expect(ParkedShareSheet.SearchResults(parked: [], query: "unbekannt") { _ in "Notiz" } == .emptyInbox)
+    }
+
+    @Test func acceptingFilteredShare_usesTheMatchingID() throws {
+        let other = try put("Einladung", parked: true)
+        let match = try put("Einladung", url: URL(string: "https://kalender.example/termin"), parked: true)
+        let model = makeModel()
+        model.refresh()
+        let results = ParkedShareSheet.SearchResults(parked: model.parked, query: "kalender.example") { _ in "Aufgabe" }
+        let selected = try #require(results.items.first)
+
+        model.accept(selected.id)
+        model.refresh()
+
+        #expect(model.current?.id == match.id)
+        #expect(model.parked.map(\.id) == [other.id])
+    }
+
+    @Test func discardingFilteredShare_usesTheMatchingIDAndUndoRestoresIt() throws {
+        let other = try put("Einladung", parked: true)
+        let match = try put("Einladung", url: URL(string: "https://kalender.example/termin"), parked: true)
+        let model = makeModel()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.refresh()
+
+        func search() -> ParkedShareSheet.SearchResults {
+            ParkedShareSheet.SearchResults(parked: model.parked, query: "kalender.example") { _ in "Aufgabe" }
+        }
+
+        let selected = try #require(search().items.first)
+        model.discard(selected.id, undo: undo)
+
+        #expect(search() == .noMatches)
+        #expect(inbox.pending().map(\.id) == [other.id])
+        undo.perform()
+        #expect(search().items.map(\.id) == [match.id])
+        #expect(Set(model.parked.map(\.id)) == [other.id, match.id])
     }
 
     @Test func withoutInbox_nothingHappens() {

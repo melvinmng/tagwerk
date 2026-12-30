@@ -6,11 +6,11 @@ struct ReminderOffsetPicker: View {
     let isAllDay: Bool
     let subject: ReminderSubject
     var calendar: Calendar = .tagwerk
-    /// The start of the entry when the reminder is written as a calendar alarm; with it the preview names the distance the
-    /// calendar stores for a time of day. `nil` for Tagwerk notifications and the default settings.
+    /// The start of the entry used to preview when a calendar alarm fires. `nil` for Tagwerk notifications and defaults.
     var calendarAlarmStart: Date? = nil
     let onAdd: (ReminderOffset) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
 
     private enum Mode: Hashable { case before, atTime }
 
@@ -51,7 +51,23 @@ struct ReminderOffsetPicker: View {
                 }
             }
             Section {
-                Text(preview)
+                if let fireDate = calendarAlarmFireDate {
+                    let format = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale, calendar: calendar,
+                                                  timeZone: calendar.timeZone)
+                    TimelineView(.everyMinute) { _ in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(fireDate.formatted(format))
+                                .accessibilityIdentifier(AccessibilityID.EventReminders.fireDatePreview)
+                            if fireDate < UITestMode.now() {
+                                Text("Der Hinweis liegt in der Vergangenheit.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.orangeText)
+                            }
+                        }
+                    }
+                } else {
+                    Text(ReminderText.describe(offset, subject: subject, isAllDay: isAllDay, locale: locale, calendar: calendar))
+                }
             } header: {
                 Text("Vorschau").foregroundStyle(.secondaryText)
             } footer: {
@@ -93,10 +109,14 @@ struct ReminderOffsetPicker: View {
     /// The sentence under the preview: the stored distance, or why a moment after the start cannot be added.
     private var storedNote: String? {
         guard let calendarAlarmStart else { return nil }
-        return ReminderStoredDistance.note(for: offset, start: calendarAlarmStart, isAllDay: isAllDay, subject: subject, calendar: calendar)
+        return ReminderStoredDistance.note(for: offset, start: calendarAlarmStart, isAllDay: isAllDay, subject: subject,
+                                           locale: locale, calendar: calendar)
     }
 
-    private var preview: String { ReminderText.describe(offset, subject: subject, isAllDay: isAllDay, locale: .current, calendar: calendar) }
+    private var calendarAlarmFireDate: Date? {
+        guard let calendarAlarmStart, storedDistance != .afterStart else { return nil }
+        return offset.fireDate(anchor: calendarAlarmStart, isAllDay: isAllDay, calendar: calendar)
+    }
 
     static func name(of unit: ReminderUnit) -> LocalizedStringKey {
         switch unit {

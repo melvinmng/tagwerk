@@ -13,6 +13,8 @@ struct WakeTicket: Codable, Equatable {
     var override: WakeOptions?
     var followUp = false
     var snoozed: Bool?
+    // Absent on older tickets. Never repair a follow-up once cancellation was requested.
+    var cancellationRequested: Bool?
     var recovery: Bool?
     // Older registrations played the system sound for the default choice and stopped without confirmation.
     var deliveryVersion: Int? = 1

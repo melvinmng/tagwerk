@@ -59,9 +59,21 @@ struct WeightFormatTests {
 
     // MARK: Weekly review
 
-    @Test func targetLine_namesTheDistanceOnlyWhenTheMeanIsKnown() {
-        #expect(WeightFormat.targetLine(targetKg: 78, remaining: -3.4, locale: de) == "78,0 kg · noch 3,4 kg")
-        #expect(WeightFormat.targetLine(targetKg: 78, remaining: 2, locale: de) == "78,0 kg · noch 2,0 kg")
+    @Test(arguments: [-0.049, 0, 0.049])
+    func targetStatus_isNeutralWhenTheDisplayedDistanceIsZero(remaining: Double) {
+        #expect(WeightFormat.targetStatus(remaining: remaining, locale: de) == "Auf Zielniveau")
+        #expect(WeightFormat.targetLine(targetKg: 78, remaining: remaining, locale: de) == "78,0 kg · Auf Zielniveau")
+    }
+
+    @Test func targetStatus_namesTheDirectionWhenTheDisplayedDistanceIsNonzero() {
+        #expect(WeightFormat.targetStatus(remaining: -0.051, locale: de) == "0,1 kg über dem Ziel")
+        #expect(WeightFormat.targetStatus(remaining: 0.051, locale: de) == "0,1 kg unter dem Ziel")
+        #expect(WeightFormat.targetLine(targetKg: 78, remaining: -3.4, locale: de) == "78,0 kg · 3,4 kg über dem Ziel")
+        #expect(WeightFormat.targetLine(targetKg: 78, remaining: 2, locale: de) == "78,0 kg · 2,0 kg unter dem Ziel")
+    }
+
+    @Test func targetStatus_isAbsentWhenTheMeanIsUnknown() {
+        #expect(WeightFormat.targetStatus(remaining: nil, locale: de) == nil)
         #expect(WeightFormat.targetLine(targetKg: 78, remaining: nil, locale: de) == "78,0 kg")
     }
 

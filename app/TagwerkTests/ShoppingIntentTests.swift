@@ -34,6 +34,32 @@ struct ShoppingIntentTests {
         #expect(await add("kaffee, reis") == "Kaffee, Reis stehen schon auf der Liste.")
     }
 
+    @Test func addToShopping_reportsOnlyItemsBeyondTheLimit() async throws {
+        environment.settings.shoppingListID = "shop"
+        let names = (1...23).map { "Artikel\($0)" }
+        let reply = await add(names.joined(separator: ", "))
+        #expect(reply == "20 Artikel hinzugefügt: " + names.prefix(20).joined(separator: ", ")
+                + ". 3 Artikel ausgelassen. Höchstens 20 Artikel auf einmal.")
+        #expect(store.createCount == 20)
+        #expect(!store.records.values.contains { $0.title == names[20] })
+    }
+
+    @Test func addToShopping_atLimitDoesNotReportOverflow() async throws {
+        environment.settings.shoppingListID = "shop"
+        let names = (1...20).map { "Artikel\($0)" }
+        #expect(await add(names.joined(separator: ", ")) == "20 Artikel hinzugefügt: " + names.joined(separator: ", ") + ".")
+        #expect(store.createCount == 20)
+    }
+
+    @Test func shoppingReply_reportsOverflowAlongsideSuccessAndFailure() {
+        let report = ShoppingModel.AddReport(added: ["Reis"], alreadyOnList: ["Kaffee"], failed: ["Milch"],
+                                             errorMessage: "Kein Zugriff.")
+        #expect(IntentServices.shoppingReply(report, droppedCount: 1) ==
+                "1 Artikel hinzugefügt: Reis. Kaffee steht schon auf der Liste. Das hat nicht geklappt: Kein Zugriff. 1 Artikel ausgelassen. Höchstens 20 Artikel auf einmal.")
+        #expect(IntentServices.shoppingReply(report, droppedCount: 3).hasSuffix(
+                "3 Artikel ausgelassen. Höchstens 20 Artikel auf einmal."))
+    }
+
     @Test func addToShopping_singleItem_usesSingular() async throws {
         environment.settings.shoppingListID = "shop"
         #expect(await add("Hefe") == "1 Artikel hinzugefügt: Hefe.")

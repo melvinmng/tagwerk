@@ -34,6 +34,13 @@ extension FinanceCategory {
     }
 }
 
+extension FinanceRecurringRecord {
+    func endDay(before day: FinanceDay) -> FinanceDay? {
+        guard let end = endDayKey.flatMap(FinanceDay.init(key:)), end < day else { return nil }
+        return end
+    }
+}
+
 extension FinanceText {
     static func forecastAmount(_ value: Money, estimate: Bool = false) -> String {
         amount(Int(value.cents), wholeEuros: estimate)
@@ -47,7 +54,7 @@ extension FinanceText {
 
     static func fullDate(_ day: FinanceDay, calendar: Calendar) -> String {
         let start = PlanDay(year: day.year, month: day.month, day: day.day).startDate(in: calendar)
-        return start.formatted(.dateTime.day().month(.wide).year())
+        return start.formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.wide).year())
     }
 
     static func plannedDateNotice(_ exclusion: FinancePlannedDateWindow.Exclusion, calendar: Calendar) -> String {
@@ -75,7 +82,15 @@ extension FinanceText {
         return String(localized: "Start \(start). Ende etwa \(end). Tiefster Monat \(month) mit etwa \(low). \(status)")
     }
 
+    static func recurringMonthlyLine(_ monthly: Money, for record: FinanceRecurringRecord, today: FinanceDay) -> String? {
+        guard !record.isPaused, record.endDay(before: today) == nil, monthly.cents != Int64(record.amountCents) else { return nil }
+        return String(localized: "Ø \(forecastAmount(monthly)) je Monat")
+    }
+
     static func rhythmLine(_ record: FinanceRecurringRecord, today: FinanceDay, calendar: Calendar) -> String {
+        if let end = record.endDay(before: today) {
+            return String(localized: "Beendet am \(fullDate(end, calendar: calendar))")
+        }
         guard let item = record.forecastItem else { return String(localized: "Fälligkeit fehlt") }
         var pieces: [String] = []
         if item.intervalMonths == 1 {
@@ -90,6 +105,9 @@ extension FinanceText {
             let date = day.startDate(in: calendar)
                 .formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated).year())
             pieces.append(String(localized: "fällig \(date)"))
+        }
+        if item.end == today {
+            pieces.append(String(localized: "Endet heute"))
         }
         if let adjustment = item.adjustBasisPointsPerYear, adjustment != 0 {
             let formatted = (Decimal(adjustment) / 10_000).formatted(.percent.precision(.fractionLength(0...2)))

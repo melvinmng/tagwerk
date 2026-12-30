@@ -23,7 +23,7 @@ final class FinanceModel {
         let buffer: Int
     }
 
-    @ObservationIgnored private let accountsCache: RevisionCache<OverviewKey, [AccountLine]>
+    @ObservationIgnored private let accountsCache: RevisionCache<OverviewKey, AccountLists>
     @ObservationIgnored let forecastCache: RevisionCache<ForecastKey, FinanceForecastSnapshot?>
     @ObservationIgnored let store: FinanceStore
     @ObservationIgnored let lock: FinanceLock
@@ -135,18 +135,42 @@ final class FinanceModel {
         let balanceDay: PlanDay?
     }
 
-    /// The accounts that are not archived, with their latest balances, in the order of the list.
-    var accountLines: [AccountLine] {
+    func balanceCents(for accountID: UUID, on day: PlanDay) -> Int? {
+        let key = NoteDayKey.string(day)
+        return store.balances(of: accountID).first { $0.dayKey == key }?.amountCents
+    }
+
+    private struct AccountLists {
+        var active: [AccountLine] = []
+        var archived: [AccountLine] = []
+    }
+
+    /// Both lists share the store order and one scan of the balance history per revision.
+    private var accountLists: AccountLists {
         accountsCache.value(for: overviewKey, cacheable: !lock.isConcealed) {
-            let accounts = store.accounts()
-            guard !accounts.isEmpty else { return [] }
+            let accounts = store.accounts(includingArchived: true)
+            var lists = AccountLists()
+            guard !accounts.isEmpty else { return lists }
             let balances = store.latestBalances()
-            return accounts.map { account in
+            for account in accounts {
                 let latest = balances[account.id]
-                return AccountLine(id: account.id, name: account.name, kind: account.kind, countsAsLiquid: account.countsAsLiquid,
-                                   balanceCents: latest?.amountCents, balanceDay: latest.flatMap { NoteDayKey.day($0.dayKey) })
+                let line = AccountLine(id: account.id, name: account.name, kind: account.kind, countsAsLiquid: account.countsAsLiquid,
+                                       balanceCents: latest?.amountCents, balanceDay: latest.flatMap { NoteDayKey.day($0.dayKey) })
+                if account.isArchived {
+                    lists.archived.append(line)
+                } else {
+                    lists.active.append(line)
+                }
             }
+            return lists
         }
+    }
+
+    var accountLines: [AccountLine] { accountLists.active }
+
+    var archivedAccountLines: [AccountLine] {
+        guard !lock.isConcealed else { return [] }
+        return accountLists.archived
     }
 
     /// The sum of the latest balances of the accounts that are not archived; a liability counts with its negative balance. An account
@@ -175,18 +199,17 @@ final class FinanceModel {
 
     // MARK: Writing accounts
 
-    /// Creates an account (`id == nil`) or changes one. A new account may get a first balance of today. `false` when the name is
-    /// empty or the account does not exist.
+    /// Creates an account (`id == nil`) or changes one. A new account may get a first balance, dated today by default.
+    /// Returns `false` while locked or when the store rejects the change.
     @discardableResult
     func saveAccount(id: UUID?, name: String, kind: FinanceAccountKind, countsAsLiquid: Bool, note: String,
-                     firstBalanceCents: Int? = nil) -> Bool {
+                     firstBalanceCents: Int? = nil, firstBalanceDay: PlanDay? = nil) -> Bool {
+        guard !lock.isConcealed else { return false }
         if let id {
             return store.updateAccount(id, name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note)
         }
-        guard let record = store.addAccount(name: name, kind: kind) else { return false }
-        store.updateAccount(record.id, name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note)
-        if let firstBalanceCents { store.setBalance(accountID: record.id, day: store.today, cents: firstBalanceCents) }
-        return true
+        let firstBalance = firstBalanceCents.map { (cents: $0, day: firstBalanceDay) }
+        return store.addAccount(name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note, firstBalance: firstBalance) != nil
     }
 
     // MARK: Balances

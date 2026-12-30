@@ -44,6 +44,90 @@ struct BibleStudyStoreTests {
         #expect(second.note.id == started.note.id && second.note.text.contains("4,1-8") && store.sessions().count == 2)
     }
 
+    @Test func trash_hidesOpenSessionsUntilTheNoteIsRestored() {
+        let earlier = store.startSession(book: john, passage: "1,1", dayKey: "2026-11-19", dateText: "19.11.2026")
+        clock.now = clock.now.addingTimeInterval(60)
+        let latest = store.startSession(book: romans, passage: "3,21", dayKey: "2026-11-19", dateText: "19.11.2026")
+        let latestID = latest.session.id
+        #expect(store.latestOpenSession?.id == latestID)
+
+        store.trash(latest.note.id)
+
+        #expect(store.openSession(noteID: latest.note.id) == nil)
+        #expect(store.openSessions().map(\.id) == [earlier.session.id])
+        #expect(store.latestOpenSession?.id == earlier.session.id)
+        #expect(store.lastSession(bookKey: romans.key) == nil)
+        store.completeSession(latestID)
+        #expect(latest.session.completedAt == nil)
+
+        store.restore(latest.note.id)
+
+        #expect(store.openSession(noteID: latest.note.id)?.id == latestID)
+        #expect(store.latestOpenSession?.id == latestID)
+    }
+
+    enum PermanentDeletion: CaseIterable {
+        case deleteNote, emptyTrash, purgeExpired
+    }
+
+    @Test(arguments: PermanentDeletion.allCases)
+    func permanentDeletion_removesOnlyOpenSessionsForTheDeletedNote(_ deletion: PermanentDeletion) throws {
+        let completed = store.startSession(book: romans, passage: "3,21", dayKey: "2026-11-19", dateText: "19.11.2026")
+        store.completeSession(completed.session.id)
+        let open = store.startSession(book: romans, passage: "3,22", dayKey: "2026-11-19", dateText: "19.11.2026")
+        let other = store.startSession(book: john, passage: "1,1", dayKey: "2026-11-19", dateText: "19.11.2026")
+        let noteID = open.note.id
+        let expectedIDs = Set([completed.session.id, other.session.id])
+
+        switch deletion {
+        case .deleteNote:
+            store.delete(noteID)
+        case .emptyTrash:
+            store.trash(noteID)
+            let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+            let batch = try #require(NoteTrashDeletion(notes: store.notes(.trash), scope: .all, isSearching: false))
+            #expect(store.deleteFromTrash(batch, lock: lock) == [noteID])
+        case .purgeExpired:
+            store.trash(noteID)
+            let afterRetention = clock.now.addingTimeInterval(31 * 86_400)
+            #expect(store.purgeExpired(now: afterRetention) == 1)
+        }
+
+        let persisted = try container.mainContext.fetch(FetchDescriptor<BibleStudySessionRecord>())
+        #expect(Set(persisted.map(\.id)) == expectedIDs)
+        #expect(store.note(id: noteID) == nil)
+        #expect(store.openSessions().map(\.id) == [other.session.id])
+        #expect(store.completedSessionStartTimes() == [completed.session.startedAt])
+        let day = PlanDay(year: 2026, month: 11, day: 19)
+        #expect(store.completedSessionDays(in: day...day) == [day])
+    }
+
+    @Test func staleTrashConfirmationKeepsTheRestoredSession() throws {
+        let open = store.startSession(book: romans, passage: "3,22", dayKey: "2026-11-19", dateText: "19.11.2026")
+        let noteID = open.note.id
+        let sessionID = open.session.id
+        let lock = NoteLock(settings: try AppSettings.current(in: container.mainContext), authenticator: FakeDeviceOwnerAuthenticator())
+        store.trash(noteID)
+        let batch = try #require(NoteTrashDeletion(notes: store.notes(.trash), scope: .all, isSearching: false))
+        store.restore(noteID)
+        clock.now = clock.now.addingTimeInterval(60)
+        store.trash(noteID)
+        #expect(store.deleteFromTrash(batch, lock: lock).isEmpty)
+        store.restore(noteID)
+        #expect(store.openSession(noteID: noteID)?.id == sessionID)
+    }
+
+    @Test func openSessionWithMissingNote_isHidden() throws {
+        let legacy = BibleStudySessionRecord(dayKey: "2026-11-19", book: romans.key, passage: "3,21",
+                                             noteID: UUID(), startedAt: clock.now)
+        container.mainContext.insert(legacy)
+        try container.mainContext.save()
+
+        #expect(store.openSession(noteID: legacy.noteID) == nil)
+        #expect(store.latestOpenSession == nil)
+        #expect(store.lastSession == nil)
+    }
+
     @Test func sessionChanges_tellTheReminder() {
         var changes = 0
         store.onBibleStudyChanged = { changes += 1 }

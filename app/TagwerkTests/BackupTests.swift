@@ -2161,7 +2161,9 @@ struct BackupTests {
         let without = try backup.inspect(try backup.makeBackupData(includePrivate: false))
         let rows = RestoreComparison.rows(device: device, inspection: without)
         #expect(rows.map(\.title) == ["Aufgaben", "Notizen", "Gewohnheiten", "Mahlzeiten", "Freunde", "Tagebuch, Bible Study"])
-        #expect(rows.last?.device == device.privateNotes && rows.last?.file == nil)
+        let privateNotes = try #require(rows.last)
+        #expect(privateNotes.device == device.privateNotes && privateNotes.file == nil)
+        #expect(!privateNotes.hasFewerEntriesInBackup)
         #expect(rows.dropLast().allSatisfy { $0.file != nil })
         let with = try backup.inspect(try backup.makeBackupData(includePrivate: true))
         #expect(RestoreComparison.rows(device: device, inspection: with).last?.file == with.counts.privateNotes)
@@ -2178,6 +2180,19 @@ struct BackupTests {
         oldFile.entities.friendContacts = []
         let oldRow = try #require(RestoreComparison.rows(device: device, inspection: oldFile).first { $0.title == "Freunde" })
         #expect(oldRow.device == 1 && oldRow.file == 0)
+    }
+
+    @Test(arguments: [0, 7, 8, 9])
+    func comparison_marksOnlySmallerBackupCounts(friendCount: Int) throws {
+        var device = backup.currentCounts()
+        device.friends = 8
+        var inspection = try backup.inspect(try backup.makeBackupData(includePrivate: false))
+        let friend = try #require(inspection.entities.friends.first)
+        inspection.entities.friends = Array(repeating: friend, count: friendCount)
+
+        let row = try #require(RestoreComparison.rows(device: device, inspection: inspection).first { $0.title == "Freunde" })
+        #expect(row.device == 8 && row.file == friendCount)
+        #expect(row.hasFewerEntriesInBackup == (friendCount < 8))
     }
 
     // MARK: Encryption

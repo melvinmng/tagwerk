@@ -81,6 +81,7 @@ struct HabitSheet: View {
                 if habit != nil {
                     Section {
                         Toggle("Pausieren", isOn: $isPaused)
+                            .accessibilityIdentifier("habit.pause")
                         Button("Gewohnheit löschen", role: .destructive) { confirmsDeletion = true }
                     } footer: {
                         Text("Pausierte Tage zählen weder in die Quote noch brechen sie eine Serie.")

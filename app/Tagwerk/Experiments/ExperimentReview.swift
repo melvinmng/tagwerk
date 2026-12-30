@@ -61,14 +61,16 @@ struct ExperimentSheet: View {
     private var store: ExperimentStore { planning.experiments }
 
     var body: some View {
-        NavigationStack {
-            switch destination {
-            case .create:
-                ExperimentSetup(planning: planning)
-            case .report(let id):
+        switch destination {
+        case .create:
+            ExperimentSetup(planning: planning)
+        case .report(let id):
+            NavigationStack {
                 ExperimentReport(planning: planning, id: id)
                     .toolbar { closeButton }
-            case .history:
+            }
+        case .history:
+            NavigationStack {
                 List(history) { experiment in
                     NavigationLink {
                         ExperimentReport(planning: planning, id: experiment.id)
@@ -302,10 +304,6 @@ private struct ExperimentDayReview: View {
     var body: some View {
         Form {
             if let experiment = planning.experiments.experiment(id), let entry = experiment.entry(on: date) {
-                HStack {
-                    ExperimentBadge(arm: entry.arm)
-                    Text(experiment.plan.label(entry.arm))
-                }
                 ExperimentEntrySection(planning: planning, experiment: experiment, entry: entry)
                 if let first = entry.firstEntry, let last = entry.lastEdit {
                     Section {

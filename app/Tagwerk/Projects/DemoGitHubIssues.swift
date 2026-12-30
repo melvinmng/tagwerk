@@ -132,10 +132,12 @@ final class DemoGitHubIssues {
 @MainActor
 final class DemoGitHubTaskProvider: TaskProvider {
     let source: TaskSource = .github
+    let offlineSince: Date?
     private let issues: DemoGitHubIssues
 
     init(issues: DemoGitHubIssues) {
         self.issues = issues
+        offlineSince = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubOffline") ? UITestMode.now() : nil
     }
 
     var login: String? { DemoGitHubIssues.login }

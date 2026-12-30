@@ -74,7 +74,7 @@ struct WorkoutSheet: View {
                         WrappingTextLabel.footnote("Tagwerk schätzt keinen Verbrauch. Ein leeres Feld bleibt leer.")
                     }
                 }
-                if let warning = model.overlapWarning(start: draft.start, minutes: draft.minutes) {
+                if let warning = model.overlapWarning(start: draft.start, minutes: draft.minutes, excluding: existing?.id) {
                     Section {
                         Label(warning, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orangeText)

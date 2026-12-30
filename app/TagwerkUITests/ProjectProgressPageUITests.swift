@@ -5,6 +5,37 @@ import XCTest
 /// to reach a project are in `ProjectProgressUITestCase`. Same demo projects as there (`ProjectProgressSources.demo`).
 @MainActor
 final class ProjectProgressPageUITests: ProjectProgressUITestCase {
+    override var extraLaunchArguments: [String] {
+        if name.contains("testLongStatusLists") { return ["-TagwerkUITestManyStatusGroups"] }
+        return name.contains("testCompletingAnOpenIssueFromProjectProgress") ? ["-TagwerkUITestGitHubTasks"] : []
+    }
+
+    func testCompletingAnOpenIssueFromProjectProgress() {
+        openOverview()
+        openProject("Beispiel-Projekt")
+        let openCount = app.buttons["project.showOpen"].firstMatch
+        scrollTo(openCount, what: "The open issue count")
+        XCTAssertEqual(openCount.value as? String, "5")
+        let title = "Sprachmodell wechseln"
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        scrollTo(row, what: "The open issue")
+        row.tap()
+
+        let editorTitle = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
+        XCTAssertTrue(editorTitle.waitForExistence(timeout: Self.timeout), "The issue editor did not open")
+        XCTAssertEqual(editorTitle.value as? String, title)
+        let completed = app.switches["Erledigt"].firstMatch
+        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout))
+        completed.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        eventually("The issue was not marked as completed") { (completed.value as? String) == "1" }
+        app.buttons["Sichern"].firstMatch.tap()
+
+        XCTAssertTrue(editorTitle.waitForNonExistence(timeout: Self.timeout), "The editor did not close")
+        XCTAssertTrue(row.waitForNonExistence(timeout: Self.timeout), "The completed issue is still listed as open")
+        scrollTo(openCount, what: "The refreshed open issue count")
+        eventually("The project still counts the completed issue as open") { (openCount.value as? String) == "4" }
+    }
+
     private func timeRow(_ name: String) -> XCUIElement {
         app.descendants(matching: .any)[AccessibilityID.ProjectProgress.timeRow(name)].firstMatch
     }
@@ -49,10 +80,36 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
             dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: "Project status \(name)")
             XCTAssertEqual(row.value as? String, value, "Incorrect status value for \(name)")
         }
+        XCTAssertFalse(app.buttons["project.status.showTransitions"].exists)
+        XCTAssertFalse(app.buttons["project.status.showDurations"].exists)
         let note = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.statusNote].firstMatch
         dragUntilClearOfBars(note, towardsTopWhileAbsent: false, what: "The note about what the log covers")
         try Self.exportLayout(app, screen: "Projekte › Statusverlauf")
         XCTAssertTrue(note.label.contains("in Tagwerk auf diesem Gerät"), "The note does not say what the log covers: \(note.label)")
+    }
+
+    func testLongStatusListsExpandIndependentlyAndResetWhenPeriodChanges() {
+        openOverview()
+        openProject("Beispiel-Projekt")
+        let transitions = app.buttons["project.status.showTransitions"]
+        let durations = app.buttons["project.status.showDurations"]
+        scrollTo(transitions, what: "The action for additional transitions")
+        XCTAssertFalse(statusRow("transition.Extra 7>Phase 7").exists)
+        transitions.tap()
+        let extraTransition = statusRow("transition.Extra 7>Phase 7")
+        scrollTo(extraTransition, what: "A transition beyond the first five")
+        XCTAssertEqual(extraTransition.value as? String, "1×")
+        scrollTo(durations, what: "The separate action for additional durations")
+        durations.tap()
+        let extraDuration = statusRow("duration.Phase 6")
+        scrollTo(extraDuration, what: "A duration beyond the initial groups")
+        XCTAssertTrue(extraDuration.exists)
+        dragUntilClearOfBars(app.buttons["3 Monate"].firstMatch, towardsTopWhileAbsent: true, what: "Period picker")
+        selectSegment("3 Monate")
+        scrollTo(transitions, what: "The transitions action after changing the period")
+        XCTAssertTrue(transitions.exists)
+        scrollTo(durations, what: "The durations action after changing the period")
+        XCTAssertTrue(durations.exists)
     }
 
     func testProjectWithoutLogEntriesSaysSoAndStillShowsTheNote() {

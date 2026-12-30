@@ -268,6 +268,51 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         cancel.tap()
         XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
     }
+
+    func testLinkDeadlineSearchesTitlesAndCalendarsAndRestoresTargetsWhenCleared() {
+        launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestScreen", "layout.linkDeadline"])
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        // Planning may still expose a button for the same task behind the picker.
+        let results = app.buttons.matching(identifier: "deadlinePicker.result")
+        let exam = results.matching(NSPredicate(format: "label BEGINSWITH %@", "Klausur Statistik")).firstMatch
+        let task = results.matching(NSPredicate(format: "label BEGINSWITH %@", "Pretest vorbereiten")).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout))
+
+        field.tap()
+        field.typeText("statistik")
+        XCTAssertTrue(exam.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(task.waitForNonExistence(timeout: Self.timeout))
+
+        replaceText(of: field, with: "zzznichtgefunden")
+        let noResults = app.staticTexts["Keine Treffer für „zzznichtgefunden“."].firstMatch
+        XCTAssertTrue(noResults.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(exam.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts["Keine Deadline nach diesem Termin"].exists)
+
+        replaceText(of: field, with: "demo uni")
+        XCTAssertTrue(exam.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(task.waitForNonExistence(timeout: Self.timeout))
+
+        let clear = field.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch
+        XCTAssertTrue(clear.isHittable)
+        clear.tap()
+        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(noResults.waitForNonExistence(timeout: Self.timeout))
+    }
+
+    func testLinkDeadlineShowsMissingTargetsEvenWithAQuery() {
+        launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestScreen", "layout.linkDeadlineWithoutTargets"])
+        let noTargets = app.staticTexts["Keine Deadline nach diesem Termin"].firstMatch
+        XCTAssertTrue(noTargets.waitForExistence(timeout: Self.timeout))
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("statistik")
+        XCTAssertTrue(noTargets.exists)
+        XCTAssertFalse(app.staticTexts["Keine Treffer für „statistik“."].exists)
+    }
+
     func testLinkTask() throws { try inspect("linkTask", title: "Aufgabe wählen") }
     func testRecurringEffort() throws { try inspect("recurringEffort", title: "Aufwand", largeText: true) }
     func testRecurrence() throws {
@@ -476,8 +521,15 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         try AuditAllowlist.audit(app, screen: "GitHub › Kontakt zuordnen", for: [.textClipped])
         choose.tap()
         XCTAssertTrue(app.navigationBars["Kontakte"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Mia Sommer"].firstMatch.waitForExistence(timeout: Self.timeout))
+        let mia = app.buttons["Mia Sommer"].firstMatch
+        XCTAssertTrue(mia.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts["contacts.selectionCount"].exists)
+        XCTAssertFalse(app.switches["contacts.selectedOnly"].exists)
+        XCTAssertFalse(app.buttons["contacts.confirm"].exists)
         try AuditAllowlist.audit(app, screen: "GitHub › Kontakt wählen", for: [.textClipped])
+        mia.tap()
+        XCTAssertTrue(app.navigationBars["Kontakte"].waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Mia Sommer"].waitForExistence(timeout: Self.timeout))
     }
     func testLoanSchedule() throws { try inspect("loanSchedule", title: "Tilgungsplan", largeText: true) }
     func testCalculator() throws { try inspect("calculator", title: "Rechner") }
@@ -604,6 +656,10 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
 
     func testRestoreComparison() throws {
         try inspect("restoreComparison", title: "Wiederherstellen")
+        let countWarning = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@", "Weniger Einträge in der Sicherung. Auf dem iPhone 8, in der Sicherung 0"
+        )).firstMatch
+        scrollTo(countWarning)
         let warning = app.descendants(matching: .any)["restore.financeWarning"].firstMatch
         scrollTo(warning)
         let protect = app.buttons["restore.protect"].firstMatch

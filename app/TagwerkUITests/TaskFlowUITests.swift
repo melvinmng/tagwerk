@@ -6,7 +6,30 @@ final class TaskFlowUITests: UITestCase {
     override var extraLaunchArguments: [String] {
         if name.contains("DueShortcutKeepsTime") { return ["-TagwerkUITestNow", "2026-12-28T09:30"] }
         let largeText = name.contains("DueShortcutsAtLargestText") ? ["-TagwerkUITestTextSize", "accessibility5"] : []
-        return Self.morningClockArguments + largeText
+        // The probe seeds tomorrow's block with the committed reminder ID before the first task reload.
+        let probe = name.contains("TodaySwipe") ? ["-TagwerkUITestProbe", "displaced"] : []
+        return Self.morningClockArguments + largeText + probe
+    }
+
+    func testTodaySwipeAsksBeforeRemovingFutureBlocks() {
+        tapButton(AccessibilityID.EventProbe.discard)
+        waitUntilGone(app.navigationBars["Terminprobe"])
+        tab("Aufgaben")
+        let title = "Pretest vorbereiten"
+        let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(title)].firstMatch
+        _ = scrollClearOfTabBar(row)
+        row.swipeRight()
+        onScreen(label: "Heute").tap()
+
+        let move = onScreen(label: "Mitverschieben")
+        onScreen(label: "Blöcke löschen").tap()
+        waitUntilGone(move)
+
+        // The task is due tomorrow. Only today's new assignment puts it in today's untimed list.
+        tab("Planen")
+        showDayListFromControls()
+        waitForDayCaption("Heute")
+        revealPlannedTitle(title)
     }
 
     func testCompletionInSelectionModeKeepsOtherSelectionAndOffersUndo() throws {
@@ -35,6 +58,36 @@ final class TaskFlowUITests: UITestCase {
         eventually("Undo should restore the task without discarding the selection") {
             row.exists && count.exists && selected.exists && !undo.exists
         }
+    }
+
+    func testNewTaskProtectsTextFromSwipeAndKeepsBothFieldsWhenEditingContinues() {
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+        typeIn("Titel", text: "Picknick")
+        typeIn("Notiz", text: "Obst mitbringen")
+        tapButton("Tastatur ausblenden")
+        waitUntilGone(app.keyboards.firstMatch)
+
+        let bar = app.navigationBars["Neue Aufgabe"].firstMatch
+        let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        let cancel = bar.buttons["Abbrechen"].firstMatch
+        eventually("The swipe dismissed the draft") { cancel.exists && cancel.isHittable }
+        cancel.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["Weiterbearbeiten"].tap()
+        waitUntilGone(alert)
+        XCTAssertEqual(app.textFields["Titel"].firstMatch.value as? String, "Picknick")
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Obst mitbringen")).firstMatch
+        XCTAssertTrue(note.exists, "The note was lost")
+        XCTAssertTrue(app.buttons["Lokal"].firstMatch.isSelected)
+
+        cancel.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["Verwerfen"].tap()
+        waitUntilGone(bar)
     }
 
     func testCreateEditCompleteUndo() throws {

@@ -103,10 +103,17 @@ struct WakeList: View {
         }
     }
 
+    /// Keep a pending follow-up cancellable even when another alarm rings first.
+    static func header(regular: Date?, follow: WakeStore.FollowUp?, hasWarning: Bool)
+        -> (regular: Date?, follow: WakeStore.FollowUp?) {
+        let earlier = regular.flatMap { $0 <= (follow?.date ?? .distantFuture) ? $0 : nil }
+        return (hasWarning ? nil : earlier, follow)
+    }
+
     private func alarmList(at now: Date) -> some View {
         let entries = WakeListEntry.ordered(store.plans, after: now)
-        let follow = store.nextFollowUp(after: now)
-        let regular = entries.first?.fire
+        let (regular, follow) = Self.header(regular: entries.first?.fire, follow: store.nextFollowUp(after: now),
+                                            hasWarning: store.warning != nil)
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
         let tomorrowPlan = store.next(on: tomorrow)?.0
         return List {
@@ -124,15 +131,18 @@ struct WakeList: View {
                             .disabled(store.busy)
                     }
                 }
-            } else if !selecting, regular != nil || follow != nil {
+            }
+            if !selecting, regular != nil || follow != nil {
                 Section {
-                    if let follow, follow.date < (regular ?? .distantFuture) {
-                        DaylightHeader(title: follow.title, detail: WakeFireText.detail(follow.date, now: now))
-                    } else if let regular {
+                    if let regular {
                         DaylightHeader(title: String(localized: "Nächster Alarm"), detail: WakeFireText.remaining(regular, now: now))
                     }
+                    if let follow {
+                        DaylightHeader(title: follow.title, detail: WakeFireText.detail(follow.date, now: now))
+                        cancelFollowUpButton(follow)
+                    }
                 } footer: {
-                    if let checked = store.lastVerified {
+                    if store.warning == nil, let checked = store.lastVerified {
                         let time = checked.formatted(date: Calendar.current.isDate(checked, inSameDayAs: now) ? .omitted : .abbreviated,
                                                      time: .shortened)
                         Label {
@@ -249,6 +259,25 @@ struct WakeList: View {
         )) { Button("OK") {} } message: { Text(alarmFailure ?? "") }
         .sheet(item: $draft) { WakeEditor(plan: $0).modifier(UITestAppearance()) }
         .sheet(item: $tomorrowDraft) { WakeEditor(plan: $0, once: true).modifier(UITestAppearance()) }
+    }
+
+    private func cancelFollowUpButton(_ follow: WakeStore.FollowUp) -> some View {
+        let title = switch follow.snoozed {
+        case true?: String(localized: "Schlummern beenden")
+        case false?: String(localized: "Wach-Prüfung abbrechen")
+        case nil: String(localized: "Abbrechen")
+        }
+        return Button(role: .destructive) {
+            Task {
+                if !(await store.cancelFollowUp(follow.id)) {
+                    alarmFailure = store.error ?? String(localized: "Unbekannter Fehler")
+                }
+            }
+        } label: {
+            FormActionLabel(verbatim: title, systemImage: "xmark.circle", destructive: true)
+        }
+        .disabled(store.busy)
+        .accessibilityIdentifier(AccessibilityID.Wake.cancelFollowUp)
     }
 
     private func alarmRow(_ plan: WakePlan, fire: Date?, now: Date) -> some View {

@@ -19,7 +19,8 @@ final class CaptureUITests: UITestCase {
         let large = name.contains("NutrientCard") || name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let history = name.contains("WeightAndBodyFat") ? ["-TagwerkUITestWeightHistory"] : []
         let sparse = name.contains("WeightOnPreviousDay") ? ["-TagwerkUITestSparseLog"] : []
-        return Self.morningClockArguments + large + history + sparse
+        let foodSaveFailure = name.contains("FoodSaveFailure") ? ["-TagwerkUITestFailFirstFoodSave"] : []
+        return Self.morningClockArguments + large + history + sparse + foodSaveFailure
     }
 
     /// The budget line of the day head, one element: "Noch etwa 1.480 Kilokalorien: Ziel 2.300, plus 260 aktiv, minus etwa 1.340 gegessen".
@@ -238,6 +239,31 @@ final class CaptureUITests: UITestCase {
         eventually("The drink did not come back after \"Rückgängig\"") { rows.count == before }
     }
 
+    func testDrinkSheet_repeatOffersUndoInsideTheSheet() {
+        tab("Erfassen")
+        onScreen(label: "Trinken").tap()
+        let rows = app.buttons.matching(NSPredicate(format: "label MATCHES %@", #"[0-9]{1,2}[:.][0-9]{2}, [0-9]+ ml"#))
+        let original = rows.matching(NSPredicate(format: "label MATCHES %@", #"0?9[:.]10, 500 ml"#)).firstMatch
+        let copy = rows.matching(NSPredicate(format: "label MATCHES %@", #"0?9[:.]30, 500 ml"#)).firstMatch
+        let repeatButton = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Noch einmal 500 ml von "
+        )).firstMatch
+        scrollTo(repeatButton)
+        XCTAssertTrue(original.exists)
+        XCTAssertFalse(copy.exists)
+        repeatButton.tap()
+
+        let undo = undoButtons.firstMatch
+        eventually("The repeat action did not offer reachable undo inside the sheet") {
+            undo.exists && undo.isHittable
+        }
+        XCTAssertTrue(copy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(original.exists)
+        undo.tap()
+        XCTAssertTrue(copy.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(original.exists)
+    }
+
     /// Decision BU4b: the head reads "Ziel + Aktiv − Gegessen = Noch" as one element, and a tap on it opens the breakdown.
     func testCaptureHead_showsBudgetEquation() throws {
         tab("Erfassen")
@@ -264,6 +290,34 @@ final class CaptureUITests: UITestCase {
         settings.tap()
         XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testMealSheet_itemDeletionCanBeUndoneAndClearsOnDismissal() {
+        tab("Erfassen")
+        let log = app.buttons["Tagesprotokoll"].firstMatch
+        scrollClearOfTabBar(log, maxSwipes: 16).tap()
+        let meal = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2 Brötchen mit Käse")).firstMatch
+        eventually("The breakfast is missing from the daily log") { meal.exists && meal.isHittable }
+        meal.tap()
+
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Brötchen")).firstMatch
+        scrollTo(item)
+        item.swipeLeft()
+        tapButton("Entfernen")
+
+        let undo = undoButtons.firstMatch
+        eventually("Undo is missing from the meal sheet") { undo.exists && undo.isHittable }
+        XCTAssertFalse(item.exists, "The removed item is still in the meal")
+        undo.tap()
+        eventually("Undo did not restore the meal item") { item.exists && item.isHittable }
+
+        item.swipeLeft()
+        tapButton("Entfernen")
+        eventually("Undo is missing after the second removal") { undo.exists && undo.isHittable }
+        tapButton("Abbrechen")
+        let sheet = app.navigationBars["Essen"]
+        eventually("The meal sheet did not close") { !sheet.exists }
+        XCTAssertFalse(undo.exists, "The discarded meal draft left an Undo action on the capture tab")
     }
 
     func testMealSheet_furtherNutrients_expandAndSave() {
@@ -654,5 +708,36 @@ final class CaptureUITests: UITestCase {
         let name = app.textFields[AccessibilityID.Food.nameField].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue((name.value as? String ?? "").isEmpty || name.value as? String == name.placeholderValue)
+    }
+
+    func testFoodSaveFailure_keepsFormAndRetryCreatesOneFood() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        selectSegment("Meine Lebensmittel")
+        tapButton(AccessibilityID.Food.newButton)
+
+        let foodName = "Haferflocken zum Frühstück"
+        typeIn(AccessibilityID.Food.nameField, text: foodName)
+        let nameField = app.textFields[AccessibilityID.Food.nameField].firstMatch
+        let kcal = app.textFields["Kalorien"].firstMatch
+        XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout))
+        kcal.tap()
+        kcal.typeText("372")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        tapButton(AccessibilityID.Food.saveButton)
+
+        let alert = app.alerts["Lebensmittel konnte nicht gesichert werden."].firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["OK"].tap()
+        waitUntilGone(alert)
+        XCTAssertEqual(nameField.value as? String, foodName)
+        XCTAssertEqual(kcal.value as? String, "372")
+
+        tapButton(AccessibilityID.Food.saveButton)
+        waitUntilGone(nameField)
+        let rows = app.buttons.matching(identifier: AccessibilityID.Food.row)
+            .matching(NSPredicate(format: "label CONTAINS %@", foodName))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(rows.count, 1)
     }
 }

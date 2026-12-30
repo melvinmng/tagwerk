@@ -98,10 +98,10 @@ struct RootView: View {
         }
     }
 
-    private var tabsWithNavigation: some View {
+    private var mainTabs: some View {
         TabView(selection: tabSelection) {
             Tab("Planen", systemImage: "calendar", value: 0) {
-                PlanView(model: environment.planning,
+                PlanView(model: environment.planning, isActive: selectedTab == 0,
                          onOpenTask: { id in
                              // The calendar behind the voice mode only scrolls; no second sheet (plan stage 2, point 17).
                              guard !environment.voiceMode.isRunning else { return }
@@ -115,7 +115,7 @@ struct RootView: View {
             }
 
             Tab("Aufgaben", systemImage: "checklist", value: 1) {
-                TaskListView(model: environment.taskList, onShowDay: showDay,
+                TaskListView(model: environment.taskList, isActive: selectedTab == 1, onShowDay: showDay,
                              onEditRecurring: { item, day in recurringEdit = RecurringEdit(item: item, day: day) })
             }
 
@@ -133,8 +133,11 @@ struct RootView: View {
             Tab("Einstellungen", systemImage: "gearshape", value: 2) {
                 SettingsView()
             }
-
         }
+    }
+
+    private var tabsWithAccessories: some View {
+        mainTabs
         // FO5b: the running focus session sits in the accessory of the tab bar, in every tab. A running Bible Study session takes
         // the place when no focus session runs (the tab bar has one accessory; the focus timer counts down, so it wins).
         .tabViewBottomAccessory(isEnabled: UndoCapsuleMetrics.isAccessoryVisible(focusRunning: environment.focus.isRunning,
@@ -163,6 +166,10 @@ struct RootView: View {
             }
         }
         .uiTestSheets()
+    }
+
+    private var tabsWithTools: some View {
+        tabsWithAccessories
         .sheet(isPresented: assistantPresented) {
             ChatView(assistant: environment.assistant)
                 .modifier(UITestAppearance())
@@ -214,6 +221,10 @@ struct RootView: View {
                     .modifier(UITestAppearance())
             }
         }
+    }
+
+    private var tabsWithNavigation: some View {
+        tabsWithTools
         .background(KeyboardDismissalInstaller())
         // The Return key of every single-line field reads "Fertig" (#188 TA1a); fields with their own value keep it.
         .submitLabel(.done)
@@ -237,7 +248,7 @@ struct RootView: View {
         .onOpenURL { url in
             if url.isFileURL && url.pathExtension.lowercased() == "ics" {
                 calendarImport = CalendarImport(url: url)
-            } else if !environment.focus.open(url: url) {
+            } else {
                 environment.router.open(url)
             }
         }
@@ -380,7 +391,9 @@ struct RootView: View {
         environment.routines.sheet = nil
         environment.closeSearch()
         environment.assistant.isPresented = false
-        environment.focus.isPresented = false
+        if request.route != .focus {
+            environment.focus.isPresented = false
+        }
         environment.focus.pendingStart = nil
         endingBibleSession = nil
         environment.goalPlanning.dismissed()
@@ -415,6 +428,10 @@ struct RootView: View {
         case .notesDictate: environment.openDictatedNote()
         case .bibleStudyStart: environment.openBibleStudyStart()
         case .friends: environment.openFriends()
+        case .focus:
+            presentRoutine(afterSheetClosed: hadOpenSheet && !environment.focus.isPresented) {
+                _ = environment.focus.open(url: FocusLink.url)
+            }
         case .routineNow: break  // resolved to the start or the wrap-up by `AppRouter.takeRequest`
         }
     }

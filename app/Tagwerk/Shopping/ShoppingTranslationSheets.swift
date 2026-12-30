@@ -100,17 +100,7 @@ struct ShoppingTranslationResultSheet: View {
                 if applicable.isEmpty { Section { translationNotice } }
                 if !blocked.isEmpty {
                     Section {
-                        ForEach(blocked) { change in
-                            HStack(spacing: 12) {
-                                Image(systemName: "minus").foregroundStyle(Color.secondaryText).accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(change.oldName)
-                                    Text(reason(change)).font(.subheadline).foregroundStyle(Color.secondaryText)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
+                        ForEach(blocked) { change in blockedRow(change) }
                     } header: {
                         Text("Bleibt unverändert")
                             .foregroundStyle(.secondaryText)
@@ -185,17 +175,37 @@ struct ShoppingTranslationResultSheet: View {
             .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
             HStack(spacing: 8) {
                 if stacked { Spacer(minLength: 0) }
-                Button("Neuen Namen eingeben", systemImage: "pencil") {
-                    newName = change.newName
-                    renamedID = change.id
-                }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
+                renameButton(change)
                 if draft.hasFollowUp {
                     Button("Mit ChatGPT zu diesem Artikel schreiben", systemImage: "sparkles") { draft.followUp.focus = change.id }
                         .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.assistantAccent).minimumTapTarget()
                 }
             }
         }
+    }
+
+    private func blockedRow(_ change: ShoppingTranslationPlan.Change) -> some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 12) {
+                Image(systemName: "minus").foregroundStyle(Color.secondaryText).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(change.oldName)
+                    Text(reason(change)).font(.subheadline).foregroundStyle(Color.secondaryText)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .combine)
+            if draft.canRename(change) { renameButton(change) }
+        }
+    }
+
+    private func renameButton(_ change: ShoppingTranslationPlan.Change) -> some View {
+        Button("Neuen Namen für „\(change.oldName)“ eingeben", systemImage: "pencil") {
+            newName = change.newName
+            renamedID = change.id
+        }
+        .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
     }
 
     private var followUpSection: some View {
@@ -221,8 +231,10 @@ struct ShoppingTranslationResultSheet: View {
 
     private func reason(_ change: ShoppingTranslationPlan.Change) -> String {
         switch change.blocked {
-        case .alreadyOnList, .sameTranslationTwice:
-            String(localized: "„\(change.newName)“ steht dann schon auf der Liste")
+        case .alreadyOnList:
+            String(localized: "„\(change.newName)“ steht bereits auf der Einkaufsliste.")
+        case .sameTranslationTwice:
+            String(localized: "„\(change.newName)“ ist bereits für einen anderen Artikel vorgeschlagen.")
         case nil:
             ""
         }

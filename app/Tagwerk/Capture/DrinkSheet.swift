@@ -47,19 +47,7 @@ struct DrinkSheet: View {
                 if !model.drinks.isEmpty {
                     Section {
                         ForEach(model.drinks) { drink in
-                            Button { editing = drink } label: {
-                                AdaptiveValueRow {
-                                    Text(CaptureText.time(drink.date, calendar: model.calendar))
-                                } value: {
-                                    Text("\(drink.milliliters) ml").monospacedDigit().foregroundStyle(.secondaryText)
-                                }
-                            }
-                            .tint(.primary)
-                            .swipeActions {
-                                Button(role: .destructive) { Task { await model.delete(drink.id) } } label: {
-                                    Label("Löschen", systemImage: "trash")
-                                }
-                            }
+                            drinkRow(drink)
                         }
                     } header: {
                         Text("Eigene Einträge · \(IntakeFormat.liters(model.intake.waterMilliliters))")
@@ -80,7 +68,7 @@ struct DrinkSheet: View {
                 DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
             }
         }
-        // Deleting here must be undoable here: the capsule of the tab is hidden behind this sheet.
+        // The tab's undo capsule is hidden behind this sheet.
         .undoCapsuleHost(.sheet)
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large], selection: $detent)
         .presentationBackground(Color(.systemGroupedBackground))
@@ -115,6 +103,38 @@ struct DrinkSheet: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(AccessibilityID.Capture.drinkBalance)
+    }
+
+    private func drinkRow(_ drink: DrinkValue) -> some View {
+        let time = CaptureText.time(drink.date, calendar: model.calendar)
+        return AdaptiveValueRow {
+            Button { editing = drink } label: {
+                AdaptiveValueRow {
+                    Text(time)
+                } value: {
+                    Text("\(drink.milliliters) ml").monospacedDigit().foregroundStyle(.secondaryText)
+                }
+                .minimumTapTarget()
+            }
+            .buttonStyle(.borderless)
+            .tint(.primary)
+        } value: {
+            Button {
+                Task { await model.repeatDrink(drink) }
+            } label: {
+                Text("Noch einmal")
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .minimumTapTarget()
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Noch einmal \(drink.milliliters) ml von \(time) erfassen")
+        }
+        .swipeActions {
+            Button(role: .destructive) { Task { await model.delete(drink.id) } } label: {
+                Label("Löschen", systemImage: "trash")
+            }
+        }
     }
 
     /// The chosen clock time on the shown day.

@@ -451,6 +451,33 @@ struct WaitingModelTests {
         #expect(taskList.waitingState(of: item) == .dormant)
     }
 
+    @Test(arguments: [TaskSource.local, .github])
+    func clearingRelativeFollowUpKeepsTheMarkAndUndoRestoresTheRule(source: TaskSource) async throws {
+        github.tasks[0].blockerLogins = ["anna"]
+        github.tasks[0].due = DueDate(year: 2026, month: 11, day: 19)
+        taskList.blockerContact = { _ in ("contact:1", "Anna") }
+        let (waiting, _) = await system()
+        let item = try task(source.isRemote ? "Export" : "Abgabe", source)
+        let provider = source.isRemote ? github : local
+        let index = try #require(provider.tasks.firstIndex { $0.id == item.id })
+        let draft = WaitingDraft(personName: "Anna", friendID: UUID(), note: "Angebot", followUp: today, leadDays: 1)
+        let original = store.set(draft, for: item, isGitHubFollowUp: source.isRemote)
+
+        await waiting.moveFollowUp(item, to: nil)
+        #expect(caption == "Ohne Nachfassdatum")
+        provider.tasks[index].due = DueDate(year: 2026, month: 11, day: 23)
+        await taskList.reload(only: [source])
+        let cleared = try #require(store.mark(for: item.id))
+        #expect(cleared.followUp == nil && cleared.leadDays == (source.isRemote ? 0 : nil))
+        #expect(cleared.personName == draft.personName && cleared.friendID == draft.friendID && cleared.note == draft.note)
+
+        await performUndo { store.mark(for: item.id) == original }
+        #expect(store.mark(for: item.id) == original)
+        await taskList.reload(only: [source])
+        #expect(store.mark(for: item.id)?.followUp == day(4))
+        #expect(provider.appliedEdits.isEmpty)
+    }
+
     @Test func moveFollowUp_withoutAMark_doesNothing() async throws {
         let (waiting, _) = await system()
         await waiting.moveFollowUp(try task("Fahrrad"), to: day(3))

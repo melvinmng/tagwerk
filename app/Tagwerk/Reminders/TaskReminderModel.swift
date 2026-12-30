@@ -125,9 +125,11 @@ final class TaskReminderModel {
         case .custom(let offsets):
             let dropped = previous?.offsets.filter { old in !offsets.contains { $0.isEquivalent(to: old) } } ?? []
             try reminderStore.replaceAlarms(removing: dropped, adding: offsets, forReminder: id)
-            // "Zur Fälligkeitszeit" is the fixed alarm at the due time (the Reminders app and a new reminder carry it), which a
-            // removal by distance leaves alone. Taking the entry off the list takes this alarm off as well.
-            if dropped.contains(where: { $0.isEquivalent(to: Self.atDueTime) }) {
+            // Offset removal leaves the fixed due-time alarm alone. A first custom list can replace that alarm
+            // even though it has no previous override to record it.
+            let removedDueTime = dropped.contains { $0.isEquivalent(to: Self.atDueTime) }
+            let firstListOmitsDueTime = previous == nil && !offsets.contains { $0.isEquivalent(to: Self.atDueTime) }
+            if removedDueTime || firstListOmitsDueTime {
                 try reminderStore.removeDueTimeAlarm(forReminder: id)
             }
             do {

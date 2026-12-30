@@ -26,6 +26,8 @@ struct NoteEditorView: View {
     @State var wasDeleted = false
     @State var selection: TextSelection?
     @State var mode: Mode = .edit
+    @State private var isFinding = false
+    @State private var pendingFind = false
     @FocusState var isTextFocused: Bool
     @State var isChoosingPhotos = false
     @State var photoItems: [PhotosPickerItem] = []
@@ -75,6 +77,13 @@ struct NoteEditorView: View {
         }
         // The app switcher shows no text of a protected note.
         .overlay { if isProtected, scenePhase != .active { LockCoverView() } }
+        // The system find field can sit above the cover. Close it even when the editor is already off screen.
+        .onChange(of: isConcealed || (isProtected && scenePhase != .active)) { _, hidden in
+            if hidden {
+                pendingFind = false
+                isFinding = false
+            }
+        }
         // A hidden note asks once when it appears; a failed or cancelled check leaves the lock screen standing (the system
         // sheet may move the scene to inactive, so the scene phase is not part of the task id).
         .task(id: isConcealed) {
@@ -122,7 +131,7 @@ struct NoteEditorView: View {
             // The running Bible Study session of this note (BS1b); it takes no space without one.
             .safeAreaInset(edge: .top, spacing: 0) { BibleSessionBar(noteID: noteID, store: store, saveText: saveText) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if mode == .edit, isTextFocused { formattingBar(isBibleStudy: note?.kind == .bibleStudy) }
+                if mode == .edit, isTextFocused, !isFinding { formattingBar(isBibleStudy: note?.kind == .bibleStudy) }
             }
             .toolbar {
                 if Self.usesTapToEdit {
@@ -206,7 +215,7 @@ struct NoteEditorView: View {
                 if isRunningSession { selection = TextSelection(insertionPoint: text.endIndex) }
                 resumeTextRecognition()
             }
-            .onChange(of: text) { _, value in inserts.finishDrawingUndo(environment.undo, unlessUnchanged: value) }
+            .onChange(of: text) { _, value in inserts.finishAttachmentUndo(environment.undo, unlessUnchanged: value) }
             // Debounced saving: every keystroke restarts the wait.
             .task(id: text) {
                 guard isLoaded, !wasDeleted else { return }
@@ -217,7 +226,7 @@ struct NoteEditorView: View {
             // otherwise the delayed save above would write the old text over it.
             .onChange(of: store.revision) { adoptStoredText() }
             .onDisappear {
-                inserts.finishDrawingUndo(environment.undo)
+                inserts.finishAttachmentUndo(environment.undo)
                 NotesNavigationLog.editorDisappeared(noteID: noteID, pathHoldsNote: environment.pluginPath.contains(.note(noteID)))
                 store.unregisterFlush(id: flushID)
                 guard isLoaded, !wasDeleted else { return }
@@ -284,6 +293,21 @@ struct NoteEditorView: View {
                 gratitudeHeader
                 TextEditor(text: $text, selection: $selection)
                     .focused($isTextFocused)
+                    .replaceDisabled()
+                    .findNavigator(isPresented: $isFinding)
+                    // A request from the rendered page needs a mounted text view first.
+                    .task(id: pendingFind) {
+                        guard pendingFind else { return }
+                        await Task.yield()
+                        guard !Task.isCancelled, pendingFind else { return }
+                        pendingFind = false
+                        guard scenePhase == .active, mode == .edit, mayFind else { return }
+                        isFinding = true
+                    }
+                    .onDisappear {
+                        pendingFind = false
+                        isFinding = false
+                    }
                     .submitLabel(.return)
                     .padding(.horizontal, 12)
             }
@@ -372,6 +396,21 @@ struct NoteEditorView: View {
         case .selection(let range): text.distance(from: text.startIndex, to: range.lowerBound)
         default: nil
         }
+    }
+
+    private var mayFind: Bool {
+        guard isLoaded, !wasDeleted, let note = store.note(id: noteID), note.deletedAt == nil else { return false }
+        return !environment.noteLock.isConcealed(note, in: store)
+    }
+
+    /// Search the current draft. Unlike a tap on the page, find gives the keyboard to the system search field.
+    func findInNote() {
+        guard mayFind else { return }
+        if mode == .view {
+            selection = nil
+            mode = .edit
+        }
+        pendingFind = true
     }
 
     /// Opens the editor with the cursor at the end of the source line (`nil`: end of the text) and focuses it. The page

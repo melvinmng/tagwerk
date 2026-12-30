@@ -40,7 +40,7 @@ final class NoteStore {
     @ObservationIgnored private var pendingFlushes: [UUID: @MainActor () -> Void] = [:]
     @ObservationIgnored nonisolated(unsafe) private var didSaveObserver: (any NSObjectProtocol)?
 
-    /// Called after a Bible Study session was started or completed: the reminder names the next verse and drops the day of a
+    /// Called when Bible Study sessions or their availability change: the reminder names the next verse and drops the day of a
     /// completed session, so the app plans it again (BS7). Set by the app environment; the store knows nothing of notifications.
     @ObservationIgnored var onBibleStudyChanged: (() -> Void)?
 
@@ -348,9 +348,7 @@ final class NoteStore {
     /// Removes a note for good, without a trip through "Zuletzt gelöscht".
     func delete(_ id: UUID) {
         guard let record = note(id: id) else { return }
-        attachments?.deleteAll(of: id)
-        context.delete(record)
-        save()
+        deletePermanently([record])
     }
 
     /// Removes a note that holds only whitespace, e.g. when the editor closes. A journal entry that still holds only
@@ -361,9 +359,7 @@ final class NoteStore {
         // A journal entry or a recipe that is still the untouched template counts as empty.
         guard isBlank || (record.kind == .journal && JournalTemplate.isOnlyTemplate(record.text))
                 || (record.kind == .free && RecipeNote.isOnlyTemplate(record.text)) else { return }
-        attachments?.deleteAll(of: id)
-        context.delete(record)
-        save()
+        deletePermanently([record])
     }
 
     // MARK: Trash
@@ -385,7 +381,7 @@ final class NoteStore {
         guard let record = note(id: id), record.deletedAt != nil else { return }
         record.deletedAt = nil
         if let folderID = record.folderID, folder(id: folderID) == nil { record.folderID = nil }
-        save()
+        save(affectsBibleStudy: record.kind == .bibleStudy)
     }
 
     /// Recheck the whole batch before touching any attachments. The lock may have closed while the dialog was open.
@@ -401,8 +397,10 @@ final class NoteStore {
             logger.error("Reading attachments before trash deletion failed: \(error.localizedDescription, privacy: .public)")
             return []
         }
+        let affectsBibleStudy = records.contains { $0.kind == .bibleStudy }
+        deleteOpenSessions(noteIDs: ids)
         for record in records { context.delete(record) }
-        guard save() else { return [] }
+        guard save(affectsBibleStudy: affectsBibleStudy) else { return [] }
         attachments?.finishTrashDeletion(at: files)
         return ids
     }
@@ -414,13 +412,19 @@ final class NoteStore {
         let expired = all().filter { record in
             record.deletedAt.map { NoteFolderRules.isExpired(deletedAt: $0, now: reference, calendar: calendar) } ?? false
         }
-        guard !expired.isEmpty else { return 0 }
-        for record in expired {
+        deletePermanently(expired)
+        return expired.count
+    }
+
+    private func deletePermanently(_ records: [NoteRecord]) {
+        guard !records.isEmpty else { return }
+        let affectsBibleStudy = records.contains { $0.deletedAt == nil && $0.kind == .bibleStudy }
+        deleteOpenSessions(noteIDs: Set(records.map(\.id)))
+        for record in records {
             attachments?.deleteAll(of: record.id)
             context.delete(record)
         }
-        save()
-        return expired.count
+        save(affectsBibleStudy: affectsBibleStudy)
     }
 
     // MARK: Folders
@@ -557,7 +561,7 @@ final class NoteStore {
     /// `habitRevision` alone (see there).
     /// A failed write is logged and leaves both revisions alone: nothing was persisted, so views must not announce a change.
     @discardableResult
-    func save(affectsHabits: Bool = true) -> Bool {
+    func save(affectsHabits: Bool = true, affectsBibleStudy: Bool = false) -> Bool {
         do {
             try context.save()
         } catch {
@@ -567,6 +571,7 @@ final class NoteStore {
         invalidateCaches()
         revision += 1
         if affectsHabits { habitRevision += 1 }
+        if affectsBibleStudy { onBibleStudyChanged?() }
         return true
     }
 }

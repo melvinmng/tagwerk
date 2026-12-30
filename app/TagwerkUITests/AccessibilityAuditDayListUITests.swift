@@ -67,9 +67,10 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
     }
 
-    // The upcoming event card also says "Seminar"; only the schedule rows include the end.
+    // The upcoming card also names the seminar. Only the two schedule rows name their source.
     private var seminarRows: XCUIElementQuery {
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Seminar", "bis 12:30"))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND (label CONTAINS %@ OR label CONTAINS %@)",
+                                         "Seminar", "Demo Termine", "Demo Freigabe"))
     }
 
     private func showSchedule() {
@@ -78,8 +79,16 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         let seminar = seminarRows.firstMatch
         dragUntilClearOfBars(seminar, towardsTopWhileAbsent: false, what: "Seminar row")
         waitUntilScreenIsStable()
-        let captions = app.staticTexts.matching(NSPredicate(format: "label == %@", "bis 12:30")).allElementsBoundByIndex
-        XCTAssertTrue(captions.contains { isClearOfBars($0) }, "Missing visible seminar end time")
+        let ends = app.staticTexts.matching(identifier: "planning.timeline.end").allElementsBoundByIndex
+        let starts = app.staticTexts.matching(NSPredicate(format: "label == %@", "10:00")).allElementsBoundByIndex
+        let frame = seminar.frame
+        let start = starts.first { frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        let end = ends.first { frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        guard let start, let end else { return XCTFail("Missing seminar clock") }
+        XCTAssertTrue(isClearOfBars(end))
+        XCTAssertTrue(end.label.contains("12:30"))
+        XCTAssertEqual(start.frame.minX, end.frame.minX, accuracy: 1)
+        XCTAssertLessThanOrEqual(start.frame.maxY, end.frame.minY)
         XCTAssertTrue(isClearOfBars(seminar) && seminar.frame.minY >= controlRowBottom)
     }
 
@@ -87,6 +96,8 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         showSchedule()
         let labels = seminarRows.allElementsBoundByIndex.map(\.label)
         XCTAssertEqual(labels.count, 2)
+        for label in labels { XCTAssertEqual(label.components(separatedBy: "12:30").count, 2) }
+        try Self.exportLayout(app, screen: "Planen › Listenuhr")
         for source in ["Demo Termine", "Demo Freigabe"] {
             XCTAssertEqual(labels.filter { $0.contains(source) }.count, 1)
         }

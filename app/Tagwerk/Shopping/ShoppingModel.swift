@@ -363,8 +363,11 @@ final class ShoppingModel {
     /// Renames the item and sets its quantity. The quantity is ignored when the notes hold more than one line.
     func update(id: String, name: String, quantity: String?) async throws {
         var record = try shoppingRecord(id)
-        let trimmedName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ShoppingInputParser.maxNameLength))
-        if !trimmedName.isEmpty { record.title = trimmedName }
+        // A quantity-only edit must preserve the full title of a manually named recipe ingredient.
+        if name != record.title {
+            let trimmedName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ShoppingInputParser.maxNameLength))
+            if !trimmedName.isEmpty { record.title = trimmedName }
+        }
         if !ShoppingItem.quantity(fromNotes: record.notes).hasLongNotes {
             let trimmedQuantity = quantity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             record.notes = trimmedQuantity.isEmpty ? nil : trimmedQuantity

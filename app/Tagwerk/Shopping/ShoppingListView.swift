@@ -8,6 +8,7 @@ struct ShoppingListView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let model: ShoppingModel
 
+    @State private var searchText = ""
     @State private var editing: ShoppingItem?
     @State private var showsCompleted = false
     @State private var confirmsRemoveCompleted = false
@@ -46,6 +47,8 @@ struct ShoppingListView: View {
     }
 
     private var categories: [ShoppingCategoryInfo] { environment.shoppingCategories.categories() }
+
+    private var searchTerm: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var siriTipDone: Binding<Bool> {
         let settings = environment.settings
@@ -158,7 +161,8 @@ struct ShoppingListView: View {
             .opaqueNavigationBar()
             .scrollEdgeEffectStyle(.hard, for: .top)
             .toolbar {
-                if model.state == .ready {
+                // Menu actions affect the whole shopping list, so they are available from the full list.
+                if model.state == .ready && searchTerm.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) { menu }
                 }
                 AssistantToolbarItems { .tasks }
@@ -213,6 +217,7 @@ struct ShoppingListView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     ShoppingInputBar(model: model, notice: $notice)
                 }
+                .adaptiveListSearch(text: $searchText, prompt: Text("Artikel suchen"))
         case .accessDenied:
             ContentUnavailableView {
                 Label("Kein Zugriff auf Erinnerungen", systemImage: "lock")
@@ -248,68 +253,20 @@ struct ShoppingListView: View {
         ScrollViewReader { reader in
             shoppingSections
                 .onChange(of: translation?.offer?.language) { _, language in
-                    if language != nil { reader.scrollTo(ListAnchor.translationOffer, anchor: .top) }
+                    if language != nil && searchTerm.isEmpty {
+                        reader.scrollTo(ListAnchor.translationOffer, anchor: .top)
+                    }
                 }
         }
     }
 
     private var shoppingSections: some View {
         List {
-            if let translation, let offer = translation.offer, translation.preview == nil {
-                Section {
-                    ShoppingTranslationCard(offer: offer, isSignedIn: environment.ai.isSignedIn, onTranslate: startTranslating,
-                                            onKeep: { translation.keepAsIs() })
-                        .id(ListAnchor.translationOffer)
-                }
-            }
-            Section {
-                // SI3: shown once; renders nothing, and takes no height, when the shortcuts are not registered.
-                if SiriTipPolicy.isVisible(done: environment.settings.siriTipShoppingDone) {
-                    SiriTip(intent: AddShoppingArticleIntent(), isDone: siriTipDone)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .environment(\.defaultMinListRowHeight, 0)
-                }
-                if model.openItems.isEmpty && model.completedItems.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .center, spacing: 10) {
-                            Image(systemName: "basket.fill")
-                                .font(.title3)
-                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                .foregroundStyle(.teal)
-                                .accessibilityHidden(true)
-                            WrappingTextLabel(text: String(localized: "Was fehlt noch?"), style: .headline)
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                        WrappingTextLabel(text: String(localized: "Artikel eingeben und auf Plus tippen."),
-                                          style: .subheadline, color: UIColor(Color.secondaryText))
-                        WrappingTextLabel(text: String(localized: "\(model.listTitle ?? "") · Erinnerungen"),
-                                          style: .footnote, color: UIColor(Color.secondaryText), identifier: "shopping.source")
-                    }
-                    .listRowInsets(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18))
-                } else {
-                    WrappingTextLabel(text: String(localized: "\(model.openItems.count) offen · Liste „\(model.listTitle ?? "")“ in Erinnerungen"),
-                                      style: .subheadline, color: UIColor(Color.secondaryText), identifier: "shopping.source")
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                }
-            }
-            ForEach(model.sections) { section in
-                Section {
-                    ForEach(section.items) { row($0) }
-                } header: {
-                    sectionHeader(section)
-                }
-            }
-            if !model.completedItems.isEmpty {
-                Section {
-                    DisclosureGroup(isExpanded: $showsCompleted) {
-                        ForEach(model.completedItems) { row($0) }
-                    } label: {
-                        Text("Erledigt · \(model.completedItems.count)").foregroundStyle(.secondaryText)
-                    }
-                }
+            let term = searchTerm
+            if term.isEmpty {
+                groupedSections
+            } else {
+                searchResults(for: term)
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -317,6 +274,84 @@ struct ShoppingListView: View {
         .refreshable {
             await model.reload()
             completedTotal = await model.allCompletedCount()
+        }
+    }
+
+    @ViewBuilder private func searchResults(for term: String) -> some View {
+        let open = model.openItems.filter { $0.name.localizedStandardContains(term) }
+        let completed = model.completedItems.filter { $0.name.localizedStandardContains(term) }
+        if open.isEmpty && completed.isEmpty {
+            ContentUnavailableView("Keine Artikel gefunden", systemImage: "magnifyingglass")
+        } else {
+            if !open.isEmpty {
+                Section("Offen") {
+                    ForEach(open) { row($0) }
+                }
+            }
+            if !completed.isEmpty {
+                Section("Erledigt") {
+                    ForEach(completed) { row($0) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var groupedSections: some View {
+        if let translation, let offer = translation.offer, translation.preview == nil {
+            Section {
+                ShoppingTranslationCard(offer: offer, isSignedIn: environment.ai.isSignedIn, onTranslate: startTranslating,
+                                        onKeep: { translation.keepAsIs() })
+                    .id(ListAnchor.translationOffer)
+            }
+        }
+        Section {
+            // SI3: shown once; renders nothing, and takes no height, when the shortcuts are not registered.
+            if SiriTipPolicy.isVisible(done: environment.settings.siriTipShoppingDone) {
+                SiriTip(intent: AddShoppingArticleIntent(), isDone: siriTipDone)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .environment(\.defaultMinListRowHeight, 0)
+            }
+            if model.openItems.isEmpty && model.completedItems.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center, spacing: 10) {
+                        Image(systemName: "basket.fill")
+                            .font(.title3)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .foregroundStyle(.teal)
+                            .accessibilityHidden(true)
+                        WrappingTextLabel(text: String(localized: "Was fehlt noch?"), style: .headline)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    WrappingTextLabel(text: String(localized: "Artikel eingeben und auf Plus tippen."),
+                                      style: .subheadline, color: UIColor(Color.secondaryText))
+                    WrappingTextLabel(text: String(localized: "\(model.listTitle ?? "") · Erinnerungen"),
+                                      style: .footnote, color: UIColor(Color.secondaryText), identifier: "shopping.source")
+                }
+                .listRowInsets(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18))
+            } else {
+                WrappingTextLabel(text: String(localized: "\(model.openItems.count) offen · Liste „\(model.listTitle ?? "")“ in Erinnerungen"),
+                                  style: .subheadline, color: UIColor(Color.secondaryText), identifier: "shopping.source")
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            }
+        }
+        ForEach(model.sections) { section in
+            Section {
+                ForEach(section.items) { row($0) }
+            } header: {
+                sectionHeader(section)
+            }
+        }
+        if !model.completedItems.isEmpty {
+            Section {
+                DisclosureGroup(isExpanded: $showsCompleted) {
+                    ForEach(model.completedItems) { row($0) }
+                } label: {
+                    Text("Erledigt · \(model.completedItems.count)").foregroundStyle(.secondaryText)
+                }
+            }
         }
     }
 

@@ -6,12 +6,12 @@ import Testing
 @MainActor
 struct GitHubInboxTests {
     private func issue(_ number: Int, repository: String = "team/app", assignees: [String]? = [],
-                       projects: [String] = ["App"]) -> TaskItem {
+                       projects: [String] = ["App"], title: String? = nil) -> TaskItem {
         let statuses = projects.map {
             SubContainerStatus(subContainerID: $0, subContainerName: $0, current: "Ready", options: [], isWritable: false)
         }
         let container = TaskContainer(id: repository, name: repository, colorHex: nil)
-        return TaskItem(id: TaskID(source: .github, rawValue: "\(repository)/\(number)"), title: "Test \(number)",
+        return TaskItem(id: TaskID(source: .github, rawValue: "\(repository)/\(number)"), title: title ?? "Test \(number)",
                         notes: nil, due: nil, priority: nil, estimateMinutes: nil, isCompleted: false, container: container,
                         url: URL(string: "https://github.com/\(repository)/issues/\(number)"), version: "v1",
                         editableFields: [.assignees], assignees: assignees, statuses: statuses)
@@ -56,6 +56,42 @@ struct GitHubInboxTests {
         #expect(empty.repositories == ["team/app", "team/web"])
         #expect(empty.groups.isEmpty)
         #expect(GitHubInbox(issues: remaining).groups.flatMap(\.issues) == remaining)
+    }
+
+    @Test func searchMatchesTitleRepositoryAndExactIssueNumber() {
+        let target = issue(42, repository: "team/mobile-app", projects: [], title: "Größe prüfen")
+        #expect(GitHubInboxSearch("GROSSE").matches(target))
+        #expect(GitHubInboxSearch("TEAM/mobile").matches(target))
+        #expect(GitHubInboxSearch("  mobile PRUFEN #42\n").matches(target))
+        #expect(GitHubInboxSearch("42").matches(target))
+        #expect(!GitHubInboxSearch("#4").matches(target))
+        #expect(!GitHubInboxSearch("mobile missing").matches(target))
+
+        var noNumber = issue(43, title: "Mention #42")
+        noNumber.url = nil
+        #expect(GitHubInboxSearch("mention").matches(noNumber))
+        #expect(!GitHubInboxSearch("#42").matches(noNumber))
+    }
+
+    @Test func searchIntersectsFiltersAndKeepsTheirOptionsForEmptyResults() throws {
+        let target = issue(42)
+        let sameNumberElsewhere = issue(42, repository: "team/web", projects: ["App", "Website"])
+        let wrongNumber = issue(420)
+        var doneInApp = issue(42, projects: ["App", "Website"])
+        doneInApp.statuses[0].current = "Done"
+        let issues = [target, sameNumberElsewhere, wrongNumber]
+        let initial = GitHubInbox(issues: issues)
+        let project = try #require(initial.projects.first)
+        let search = GitHubInboxSearch("#42")
+        let filtered = GitHubInbox(issues: issues, project: project, repository: "team/app", search: search)
+        #expect(filtered.groups.flatMap(\.issues) == [target])
+        let empty = GitHubInbox(issues: [doneInApp, sameNumberElsewhere, wrongNumber], project: project,
+                                repository: "team/app", search: search)
+        #expect(empty.groups.isEmpty)
+        #expect(empty.projects == initial.projects)
+        #expect(empty.repositories == initial.repositories)
+        let cleared = GitHubInbox(issues: issues, project: project, repository: "team/app", search: GitHubInboxSearch(" \n"))
+        #expect(cleared.groups.flatMap(\.issues) == [target, wrongNumber])
     }
 
     @Test func claimStaysInListAndUndoReturnsItToTheInbox() async throws {
@@ -134,6 +170,7 @@ struct GitHubInboxTests {
         let list = TaskListModel(providers: [github])
         await list.reload()
         #expect(list.unassignedIssues == [original])
+        #expect(GitHubInbox(issues: list.unassignedIssues, search: GitHubInboxSearch("#1")).groups.flatMap(\.issues) == [original])
         await #expect(throws: TaskWriteError.offline) { try await list.assignFromInbox(original, to: "octo") }
         #expect(github.appliedEdits.isEmpty)
         let spoken = TaskRowText.accessibilityLabel(item: original, isRecurring: false, now: testNow(),

@@ -15,7 +15,6 @@ final class WeekPlanningModel {
         var id: String { "\(day.dayKey)|\(title)" }
     }
 
-    let today: PlanDay
     let reviewedWeek: PlanDay
     let plannedWeek: PlanDay
     /// The weekly review, moved to the reviewed week: it carries the numbers and the reflection of that week.
@@ -28,15 +27,16 @@ final class WeekPlanningModel {
     private(set) var isLoaded = false
 
     let calendar: Calendar
+    @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let tasks: () -> [TaskItem]
     @ObservationIgnored private let loadDeadlineEvents: (ClosedRange<PlanDay>) async -> [DeadlineEvent]
 
-    init(weekReview: WeekReviewModel, calendar: Calendar = .tagwerk, now: () -> Date = Date.init,
+    init(weekReview: WeekReviewModel, calendar: Calendar = .tagwerk, now: @escaping () -> Date = Date.init,
          tasks: @escaping () -> [TaskItem], deadlineEvents: @escaping (ClosedRange<PlanDay>) async -> [DeadlineEvent]) {
         let today = PlanDay(date: now(), calendar: calendar)
-        self.today = today
         self.weekReview = weekReview
         self.calendar = calendar
+        self.now = now
         self.tasks = tasks
         self.loadDeadlineEvents = deadlineEvents
         reviewedWeek = WeekPlanningRules.reviewedWeekStart(today: today, calendar: calendar)
@@ -115,17 +115,42 @@ final class WeekPlanningModel {
     }
 
     struct Deadline {
+        enum Status: Equatable {
+            case overdue, overdueToday, upcoming
+        }
+
         let title: String
         let day: PlanDay
+        let time: Date?
         let isEvent: Bool
+        let status: Status
+
+        init(title: String, day: PlanDay, time: Date? = nil, isEvent: Bool, today: PlanDay, now: Date) {
+            self.title = title
+            self.day = day
+            self.time = time
+            self.isEvent = isEvent
+            if day < today {
+                status = .overdue
+            } else if day == today, let time, time < now {
+                status = .overdueToday
+            } else {
+                status = .upcoming
+            }
+        }
     }
 
     var deadlines: [Deadline] {
-        let tasks = deadlineTasks.compactMap { task in
-            task.due.map { Deadline(title: task.title, day: PlanDay($0), isEvent: false) }
+        let now = self.now()
+        let today = PlanDay(date: now, calendar: calendar)
+        let tasks = deadlineTasks.compactMap { task -> Deadline? in
+            guard let due = task.due else { return nil }
+            let time = due.hasTime ? due.startDate(in: calendar) : nil
+            return Deadline(title: task.title, day: PlanDay(due), time: time, isEvent: false, today: today, now: now)
         }
-        let events = deadlineEvents.map { Deadline(title: $0.title, day: $0.day, isEvent: true) }
-        return (tasks + events).sorted { $0.day < $1.day }
+        let events = deadlineEvents.map { Deadline(title: $0.title, day: $0.day, isEvent: true, today: today, now: now) }
+        // The sort is stable: tasks with a time keep their chronological order from deadlineTasks.
+        return (tasks + events).sorted { ($0.day, $0.time == nil ? 1 : 0) < ($1.day, $1.time == nil ? 1 : 0) }
     }
 
     /// Opens the calendar for the planned week.

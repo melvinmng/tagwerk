@@ -202,19 +202,22 @@ struct DayView: View {
                 if rows.isEmpty { Text("Keine Termine").foregroundStyle(.secondaryText) }
                 ForEach(rows.prefix(nowIndex ?? rows.count)) { row in
                     timelineRow(row, plan: plan, marks: marks)
+                        .planningListRow()
                         .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
                         .id(row.id)
                 }
                 NowRowSlot(model: model, day: plan.day, isShown: nowIndex != nil)
                 ForEach(rows.dropFirst(nowIndex ?? rows.count)) { row in
                     timelineRow(row, plan: plan, marks: marks)
+                        .planningListRow()
                         .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
                         .id(row.id)
                 }
                 // Open AI suggestions in list mode (mockup W3).
                 ForEach(plan.suggestions.filter { $0.kind == .block }.sorted { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }) { suggestion in
                     SuggestionRow(suggestion: suggestion)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                        .listRowInsets(.vertical, 4)
+                        .planningListRow()
                 }
             } header: {
                 timelineHeader.textCase(nil)
@@ -356,6 +359,9 @@ struct CapacityCard: View {
                     if let note = CapacityText.estimateNote(displayCapacity) {
                         WrappingTextLabel(text: note, style: .caption1, color: UIColor(Color.secondaryText))
                     }
+                }
+                if !plan.isPast, let hint = CapacityText.recurringHint(plan.recurring) {
+                    WrappingTextLabel(text: hint, style: .caption1, color: UIColor(Color.secondaryText))
                 }
                 if suggestedMinutes > 0 {
                     let suggested = CapacityText.duration(suggestedMinutes)

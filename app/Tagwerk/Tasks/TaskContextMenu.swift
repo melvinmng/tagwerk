@@ -96,6 +96,11 @@ struct TaskContextMenu: View {
         if Self.showsFocusStart(for: item) {
             Section { FocusStartButton(task: item) }
         }
+        Section {
+            Button("Titel kopieren", systemImage: "doc.on.doc") {
+                UIPasteboard.general.string = item.title
+            }
+        }
         // Bring the waiting actions into the first screen of the long menu at accessibility sizes.
         if typeSize.isAccessibilitySize {
             WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)

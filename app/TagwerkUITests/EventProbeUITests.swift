@@ -3,6 +3,12 @@ import XCTest
 /// The common base of the event probe tests: the scenario of `-TagwerkUITestProbe` follows from the name of the test method (see
 /// `scenarios`), so every test starts with the sheet the plan names for it and a fixed clock (9:30).
 class EventProbeUITestCase: UITestCase {
+    /// The shortened system clock can omit the leading zero of a single-digit hour.
+    func clockValue(_ button: XCUIElement) -> String? {
+        guard let value = button.value as? String else { return nil }
+        return value.count == 4 && value.dropFirst().first == ":" ? "0" + value : value
+    }
+
     /// Test method → scenario of `-TagwerkUITestProbe`. A method that is not listed starts the app without a probe.
     static let scenarios: [String: String] = [
         "testDisplacedBlockIsNamed": "displaced", "testDiscardAndAcceptSitInDifferentBars": "displaced",
@@ -15,6 +21,8 @@ class EventProbeUITestCase: UITestCase {
         "testProbeDeadlineAuditLargestTextAndDark": "deadline",
         "testFitsWithoutConsequences": "free", "testAllDayHidesDurationAndTravel": "travel", "testProbeFitsAudit": "free",
         "testManualTravelAcceptsTheSharedRangeAndReturnsToAutomatic": "travel",
+        "testEventDurationPresetsUpdateEndAndOverlap": "durationOverlap",
+        "testEventDurationCrossesMidnightAtLargestText": "overnightDuration",
         "testProbeFitsAuditLargestTextAndDark": "free",
         "testDayOffSaysItCostsNoWorkingTime": "dayOff", "testProbeDayOffAudit": "dayOff",
         "testCappedRangeNamesTheUncheckedDeadlines": "capped", "testFarDraftNamesTheUncheckedDeadlines": "far",
@@ -117,6 +125,10 @@ class EventProbeUITestCase: UITestCase {
 
     func openNewEventForm(file: StaticString = #filePath, line: UInt = #line) {
         openProbeFromTheMenu(file: file, line: line)
+        openEventFormDetails(file: file, line: line)
+    }
+
+    func openEventFormDetails(file: StaticString = #filePath, line: UInt = #line) {
         tapButton("Details", file: file, line: line)
         XCTAssertTrue(app.textFields[AccessibilityID.EventEdit.title].waitForExistence(timeout: Self.timeout), "The event form did not open", file: file, line: line)
     }
@@ -311,6 +323,77 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitForProbe()
         XCTAssertEqual(titleField.value as? String, "Zahnarzt")
         XCTAssertNotEqual(app.textFields[AccessibilityID.EventProbe.location].value as? String, "Praxis Weber")
+    }
+
+    func testEventDurationPresetsUpdateEndAndOverlap() {
+        waitForProbe()
+        openEventFormDetails()
+        let start = app.buttons[AccessibilityID.EventEdit.startTime]
+        let end = app.buttons[AccessibilityID.EventEdit.endTime]
+        let overlap = app.staticTexts[AccessibilityID.EventEdit.overlap]
+        let expectedTimes = [(15, "09:00"), (30, "09:15"), (45, "09:30"), (60, "09:45"), (90, "10:15")]
+
+        for (minutes, endTime) in expectedTimes {
+            let preset = app.buttons[AccessibilityID.EventEdit.duration(minutes)]
+            scrollTo(preset)
+            preset.tap()
+            eventually("The \(minutes)-minute choice did not update the end") { self.clockValue(end) == endTime }
+            XCTAssertTrue(preset.isSelected)
+            XCTAssertEqual(clockValue(start), "08:45")
+            let message = minutes <= 45 ? "passt in die freie Zeit" : "überschneidet „Teamtreffen“"
+            eventually("The overlap hint did not update for \(minutes) minutes") { overlap.exists && overlap.label == message }
+        }
+
+        app.buttons[AccessibilityID.EventEdit.duration(45)].tap()
+        eventually("Shortening the event did not clear the overlap") { overlap.label == "passt in die freie Zeit" }
+    }
+
+    func testEventDurationCanBeOverriddenAndHidesForAllDay() throws {
+        waitFor("Sprechstunde")
+        let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde")).firstMatch
+        guard revealInDayView(entry) else { return }
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Termin"].waitForExistence(timeout: Self.timeout))
+        let edit = app.buttons["Bearbeiten …"].firstMatch
+        scrollClearOfNotice(edit, inHalfSheet: true)
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["Termin bearbeiten"].waitForExistence(timeout: Self.timeout))
+
+        let preset = app.buttons[AccessibilityID.EventEdit.duration(45)]
+        let end = app.buttons[AccessibilityID.EventEdit.endTime]
+        scrollTo(preset)
+        preset.tap()
+        eventually("The event did not end at 15:45") { end.value as? String == "15:45" }
+
+        end.tap()
+        let minuteWheel = app.pickerWheels.element(boundBy: 1)
+        scrollTo(minuteWheel)
+        let center = minuteWheel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        center.press(forDuration: 0.12, thenDragTo: center.withOffset(CGVector(dx: 0, dy: -45)),
+                     withVelocity: .slow, thenHoldForDuration: 0.35)
+        eventually("The end time could not be changed manually") {
+            guard let value = end.value as? String else { return false }
+            return value != "15:45"
+        }
+        let manualEnd = try XCTUnwrap(end.value as? String)
+        dragUntilHittable(end)
+        end.tap()
+        scrollTo(preset)
+        XCTAssertFalse(preset.isSelected)
+
+        let allDay = app.switches[AccessibilityID.EventEdit.allDay]
+        dragUntilClearOfBars(allDay, towardsTopWhileAbsent: true, what: "All-day switch")
+        setSwitchByDragging(allDay, to: true)
+        waitUntilGone(end)
+        XCTAssertFalse(app.staticTexts["Termindauer"].exists)
+        XCTAssertFalse(preset.exists)
+        let lastDay = app.datePickers[AccessibilityID.EventEdit.endDate].firstMatch
+        XCTAssertTrue(lastDay.waitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(allDay, towardsTopWhileAbsent: true, what: "Active all-day switch")
+        setSwitchByDragging(allDay, to: false)
+        waitUntilGone(lastDay)
+        XCTAssertTrue(end.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(end.value as? String, manualEnd)
     }
 
     func testWriteFailureKeepsTheInput() {
@@ -512,6 +595,38 @@ final class EventProbeUITests: EventProbeUITestCase {
 /// The event probe in the largest text size (AX5) and dark mode: clipped text and contrast. Nightly only, like the other AX5 variants.
 final class EventProbeLargeTextUITests: EventProbeUITestCase {
     override var sizeArguments: [String] { ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] }
+
+    func testEventDurationCrossesMidnightAtLargestText() throws {
+        waitForProbe()
+        openEventFormDetails()
+        let bar = app.navigationBars["Details"]
+        let endDay = app.buttons[AccessibilityID.EventEdit.endDate]
+        let endTime = app.buttons[AccessibilityID.EventEdit.endTime]
+        scrollTo(endDay)
+        let sameDay = try XCTUnwrap(endDay.value as? String)
+        let first = app.buttons[AccessibilityID.EventEdit.duration(15)]
+        let last = app.buttons[AccessibilityID.EventEdit.duration(90)]
+        scrollTo(last)
+        guard reveal(last, bounds: { (bar.frame.maxY, app.frame.maxY) }) else { return }
+        XCTAssertTrue(first.exists)
+        XCTAssertGreaterThan(last.frame.minY, first.frame.minY)
+        XCTAssertGreaterThanOrEqual(last.frame.height, Self.minimumTapTarget)
+        XCTAssertEqual(last.label, "90 Minuten")
+        last.tap()
+        XCTAssertTrue(last.isSelected)
+
+        dragUntilClearOfBars(endDay, towardsTopWhileAbsent: true, what: "End date after choosing a duration")
+        let nextDay = try XCTUnwrap(endDay.value as? String)
+        XCTAssertNotEqual(nextDay, sameDay)
+        XCTAssertEqual(clockValue(endTime), "00:50")
+        tapButton("Übernehmen")
+        waitUntilGone(bar)
+        waitForProbe()
+        openEventFormDetails()
+        scrollTo(endTime)
+        XCTAssertEqual(endDay.value as? String, nextDay)
+        XCTAssertEqual(clockValue(endTime), "00:50")
+    }
 
     private func audit(_ screen: String) throws {
         try AuditAllowlist.audit(app, screen: "AX5/dark " + screen, for: [.textClipped, .contrast])

@@ -54,6 +54,23 @@ struct DayPanelTextTests {
         #expect(DayPanelLayout.dropOffset(contentY: 20, screenY: screenY, viewportTop: 166, currentOffset: 100) == 0)
     }
 
+    @Test func aReturnDropChecksTheRenderedSlotEvenIfTheOffsetWasAlreadyReported() {
+        let target: CGFloat = 414
+        let requested: CGFloat = 1600 - (target - 166)
+        #expect(DayPanelLayout.dropOffset(contentY: 1600, screenY: target, viewportTop: 166,
+                                          currentOffset: requested) == nil)
+        func correction(_ current: CGFloat, by displacement: CGFloat) -> CGFloat? {
+            DayPanelLayout.correctedDropOffset(current: current, renderedY: target + displacement,
+                                               targetY: target, minimum: -166, maximum: 1800)
+        }
+        #expect(correction(requested - 263, by: 263) == requested)
+        #expect(correction(requested + 215, by: -215) == requested)
+        #expect(correction(requested, by: -0.25) == nil)
+        #expect(correction(-100, by: -215) == -166)
+        #expect(correction(1720, by: 263) == 1800)
+        #expect(correction(1800, by: 263) == nil)
+    }
+
     @Test func aLateAppointmentKeepsItsDurationWhileLunchAndTaskBlocksStayOnTheDay() {
         let twoHours = 900..<1020
         #expect(TimelineGridMetrics.movedRange(twoHours, by: 480, dayLength: 1440, canSpanMidnight: true) == 1380..<1500)
@@ -101,6 +118,28 @@ struct DayPanelTextTests {
         #expect(DayPanelText.lunchLine(nil, day: today, today: today, calendar: calendar) == "Heute keine Pause")
         #expect(DayPanelText.lunchLine(nil, day: tomorrow, today: today, calendar: calendar) == "Morgen keine Pause")
         #expect(DayPanelText.lunchLine(nil, day: friday, today: today, calendar: calendar) == "Fr. keine Pause")
+    }
+
+    @Test func lunchActionsUseTheEntryDayAndShowTheProposedEndTime() {
+        let yesterday = today.adding(days: -1, calendar: calendar)
+        #expect(DayPanelText.removeLunchTitle(day: today, today: today) == "Heute keine Pause")
+        #expect(DayPanelText.removeLunchTitle(day: tomorrow, today: today) == "An diesem Tag keine Pause")
+        #expect(DayPanelText.removeLunchTitle(day: yesterday, today: today) == "An diesem Tag keine Pause")
+        #expect(DayPanelText.lunchLine(nil, day: yesterday, today: today, calendar: calendar) == "Di. keine Pause")
+        #expect(DayPanelText.lunchDefaultTime(1425..<1440, calendar: calendar) == "Neuer Standard von 23:45 bis 00:00")
+    }
+
+    @Test func lunchBarPausesTheTimeoutForConfirmationAndRenewsItForANewOffer() {
+        let proposal = LunchDefaultProposal(day: tomorrow, range: 780..<825)
+        var offer = LunchBarOffer(proposal: proposal)
+        let firstTimeout = offer.timeoutID
+        #expect(firstTimeout != nil)
+        offer.isConfirming = true
+        #expect(offer.timeoutID == nil)
+        #expect(offer.proposal == proposal)
+        let renewed = LunchBarOffer(proposal: offer.proposal)
+        #expect(renewed.timeoutID != nil)
+        #expect(renewed.timeoutID != firstTimeout)
     }
 
     @Test func planTitle_identifiesThePlannerAndRetainsTheCarryoverCount() {

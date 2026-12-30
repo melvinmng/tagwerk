@@ -3,24 +3,25 @@ import TagwerkCore
 
 /// The morning start (design §7.4): a gentle start, from the most fleeting to the most elaborate thing: the dream log, up to
 /// three things to be grateful for, the brain dump (RO1b). The last row points to the daily focus, which is chosen in "Planen"
-/// (RO3b). Everything is optional. "Abschließen" saves and marks the start as done; swiping the sheet away saves the input
-/// without completing.
+/// (RO3b). Everything is optional. Gratitude saves after 500 ms of typing inactivity. Leaving the sheet or backgrounding
+/// the app flushes pending edits. "Abschließen" also marks the start as done.
 struct MorningSheet: View {
     let model: RoutinesModel
     let day: PlanDay
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
 
     init(model: RoutinesModel, day: PlanDay, notes: NoteStore, isSignedIn: @escaping () -> Bool,
          isConcealed: @escaping @MainActor (NoteRecord) -> Bool = { _ in false }) {
         self.model = model
         self.day = day
+        _gratitude = State(initialValue: MorningGratitudeDraft(model: model, day: day))
         _note = State(initialValue: NoteFieldModel(store: notes, kind: .morning, day: day, isSignedIn: isSignedIn,
                                                    isConcealed: isConcealed))
         // The dream log is never sent anywhere, so it gets no sign-in check to begin with.
         _dream = State(initialValue: NoteFieldModel(store: notes, kind: .dream, day: day, isConcealed: isConcealed))
     }
-    @State private var gratitude: [String] = ["", "", ""]
-    @State private var isLoaded = false
+    @State private var gratitude: MorningGratitudeDraft
     @State private var note: NoteFieldModel
     @State private var dream: NoteFieldModel
     /// The sheets and clean-up of the two fields hang on the stack below, not on their rows.
@@ -34,7 +35,7 @@ struct MorningSheet: View {
 
     /// The first field, then one more each time the previous one is filled (at most three).
     private var visibleFields: Int {
-        let filled = gratitude.prefix(RoutineDayValue.maximumGratitude).lastIndex { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let filled = gratitude.entries.lastIndex { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         return min(RoutineDayValue.maximumGratitude, (filled ?? -1) + 2)
     }
 
@@ -55,7 +56,11 @@ struct MorningSheet: View {
                         HStack(spacing: 10) {
                             Text(verbatim: "\(index + 1)").font(.body.monospacedDigit()).foregroundStyle(.secondaryText)
                                 .accessibilityHidden(true)
-                            TextField(form: "Dankbar für", text: $gratitude[index])
+                            TextField(form: "Dankbar für", text: Binding(
+                                get: { gratitude.entries[index] },
+                                set: { gratitude.edit($0, at: index) }
+                            ))
+                            .disabled(!gratitude.isLoaded)
                         }
                     }
                 } header: {
@@ -79,20 +84,16 @@ struct MorningSheet: View {
                     RoutineFinishButton {
                         note.flush()
                         dream.flush()
-                        model.setGratitude(gratitude, on: day)
+                        gratitude.flush()
                         model.finishStart(day)
                     }
                 }
             }
-            .task {
-                if !isLoaded {
-                    isLoaded = true
-                    let stored = model.value(day).gratitude
-                    gratitude = stored + Array(repeating: "", count: max(0, RoutineDayValue.maximumGratitude - stored.count))
-                }
+            .task { gratitude.load() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { gratitude.flush() }
             }
-            // Swiping the sheet away: what was typed stays, the start is not marked as done.
-            .onDisappear { if isLoaded { model.setGratitude(gratitude, on: day) } }
+            .onDisappear { gratitude.flush() }
             .sheet(isPresented: $isStartingBibleStudy) {
                 BibleStudyStartSheet(store: environment.notes) { noteID in bibleSheet = JournalSheetTarget(id: noteID) }
             }
@@ -198,7 +199,7 @@ struct MorningSheet: View {
     private func openPlan() {
         note.flush()
         dream.flush()
-        model.setGratitude(gratitude, on: day)
+        gratitude.flush()
         environment.planning.scope = .day
         environment.planning.jump(to: model.today)
         environment.requestedTab = 0

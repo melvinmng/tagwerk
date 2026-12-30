@@ -25,7 +25,6 @@ struct NewTaskSheet: View {
     private let destination: NewTaskDestination?
     /// Keep a reviewed note draft on the exact connection the user opened.
     private let jiraReviewSource: JiraTaskProvider?
-    private let hasPrefilledTitle: Bool
 
     /// `prefilledTitle` only fills the title; source and the other fields stay as in any new task. Shared content and mails
     /// also fill the notes (the link goes on its own last line) and the due date; a date without a time sets no time.
@@ -40,9 +39,7 @@ struct NewTaskSheet: View {
         self.onDiscard = onDiscard
         self.destination = destination
         self.jiraReviewSource = jiraReviewSource
-        hasPrefilledTitle = prefilledTitle?.isEmpty == false
-        _title = State(initialValue: prefilledTitle ?? "")
-        _notes = State(initialValue: NewTaskPrefill.notes(text: prefilledNotes, url: prefilledURL) ?? "")
+        _text = State(initialValue: NewTaskText(title: prefilledTitle, notes: prefilledNotes, url: prefilledURL))
         let dueFields = NewTaskPrefill.dueFields(prefilledDue, calendar: model.calendar, fallback: model.now())
         _hasDue = State(initialValue: dueFields.hasDue)
         _dueDate = State(initialValue: dueFields.date)
@@ -58,8 +55,9 @@ struct NewTaskSheet: View {
         let login = (model.provider(for: .github) as? GitHubTaskProvider)?.login
         _assignees = State(initialValue: Set([login].compactMap { $0 }))
     }
-    @State private var title: String
-    @State private var notes = ""
+    @State private var text: NewTaskText
+    private enum ExitAction { case cancel, discardShare }
+    @State private var pendingExit: ExitAction?
     @State private var hasDue = false
     @State private var hasTime = false
     @State private var dueDate: Date
@@ -126,6 +124,12 @@ struct NewTaskSheet: View {
         }
     }
 
+    private var alreadyCreated: Bool { jiraCreated || remindersError != nil }
+
+    private var dismissal: NewTaskText.Dismissal {
+        text.dismissal(isSaving: isSaving, alreadyCreated: alreadyCreated)
+    }
+
     private var canUseDueShortcuts: Bool {
         guard Self.availableTargets(in: model).contains(target) else { return false }
         guard target == .jira else { return true }
@@ -134,14 +138,14 @@ struct NewTaskSheet: View {
 
     private var canSave: Bool {
         let whitespace: CharacterSet = validateCreation == nil ? .whitespaces : .whitespacesAndNewlines
-        guard !isSaving, !title.trimmingCharacters(in: whitespace).isEmpty else { return false }
+        guard !isSaving, !alreadyCreated, !text.title.trimmingCharacters(in: whitespace).isEmpty else { return false }
         if let jiraReviewSource, jira !== jiraReviewSource || model.sourceStates[.jira] != .loaded { return false }
         if target == .jira {
-            guard !jiraCreated, !jiraUnconfirmed || jiraChecked else { return false }
-            return jira?.account.site.canWrite == true && jiraForm.ready && (notes.isEmpty || jiraForm.fields?.permits("description") == true)
+            guard !jiraUnconfirmed || jiraChecked else { return false }
+            return jira?.account.site.canWrite == true && jiraForm.ready && (text.notes.isEmpty || jiraForm.fields?.permits("description") == true)
                 && (!hasDue || jiraForm.fields?.permits("duedate") == true)
                 && (hasDue || jiraForm.fields?.requiredWithoutDefault.contains("duedate") != true)
-                && (!notes.isEmpty || jiraForm.fields?.requiredWithoutDefault.contains("description") != true)
+                && (!text.notes.isEmpty || jiraForm.fields?.requiredWithoutDefault.contains("description") != true)
         }
         // A GitHub issue needs a repository; a project is optional (#153).
         return target != .github || repository != nil
@@ -192,17 +196,17 @@ struct NewTaskSheet: View {
                 }
 
                 Section {
-                    if hasPrefilledTitle {
-                        TextField(form: "Titel", text: $title, axis: .vertical)
+                    if text.hasPrefilledTitle {
+                        TextField(form: "Titel", text: $text.title, axis: .vertical)
                             .accessibilityLabel("Titel")
                             .accessibilityIdentifier(AccessibilityID.Tasks.sharedTitle)
                             .lineLimit(1...4)
                             .keyboardDoneButton()
                     } else {
-                        TextField(form: "Titel", text: $title)
+                        TextField(form: "Titel", text: $text.title)
                     }
-                    if !target.isRemote || (target == .jira && (jiraForm.fields?.permits("description") == true || !notes.isEmpty)) {
-                        TextField(form: "Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                    if !target.isRemote || (target == .jira && (jiraForm.fields?.permits("description") == true || !text.notes.isEmpty)) {
+                        TextField(form: "Notiz", text: $text.notes, axis: .vertical).keyboardDoneButton()
                     }
                 }
 
@@ -291,7 +295,7 @@ struct NewTaskSheet: View {
                 if target == .jira, let jira {
                     JiraCreationFields(source: jira, destination: destination, form: jiraForm)
                     if let meta = jiraForm.fields,
-                       (!notes.isEmpty && !meta.permits("description")) || (hasDue && !meta.permits("duedate")) {
+                       (!text.notes.isEmpty && !meta.permits("description")) || (hasDue && !meta.permits("duedate")) {
                         Text("Dieses Projekt erlaubt die Notiz oder Fälligkeit nicht. Entferne den Wert oder wähle ein anderes Projekt.")
                             .foregroundStyle(.secondaryText)
                     }
@@ -331,32 +335,33 @@ struct NewTaskSheet: View {
                 }
                 if target == .github {
                     Section {
-                        TextField(form: "Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                        TextField(form: "Notiz", text: $text.notes, axis: .vertical).keyboardDoneButton()
                     }
                 }
             }
-            .disabled(isSaving || jiraCreated)
+            .disabled(isSaving || alreadyCreated)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Neue Aufgabe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    SheetToolbarButton(.cancel) { dismiss() }
+                if !alreadyCreated {
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetToolbarButton(.cancel) { requestExit(.cancel) }
+                            .disabled(isSaving)
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if remindersError != nil || jiraCreated {
+                    if alreadyCreated {
                         SheetToolbarButton(.done) { dismiss() }
                     } else {
                         SheetToolbarButton(.add) { Task { await save() } }
                             .disabled(!canSave)
                     }
                 }
-                if let onDiscard {
+                if onDiscard != nil, !alreadyCreated {
                     ToolbarItem(placement: .bottomBar) {
-                        Button("Verwerfen", role: .destructive) {
-                            onDiscard()
-                            dismiss()
-                        }
+                        Button("Verwerfen", role: .destructive) { requestExit(.discardShare) }
+                            .disabled(isSaving)
                     }
                 }
             }
@@ -378,6 +383,19 @@ struct NewTaskSheet: View {
                 }
                 // A rule chosen before switching to a source that cannot repeat is not taken over (mockup RK3).
                 if RecurrenceAvailability.forNewTask(newTarget) != .available { recurrence = nil }
+            }
+        }
+        .interactiveDismissDisabled(dismissal != .immediate)
+        .alert("Änderungen verwerfen?", isPresented: Binding(
+            get: { pendingExit != nil }, set: { if !$0 { pendingExit = nil } }
+        ), presenting: pendingExit) { action in
+            Button("Verwerfen", role: .destructive) { exitSheet(action) }
+            Button("Weiterbearbeiten", role: .cancel) {}
+        } message: { action in
+            if action == .discardShare {
+                Text("Der geteilte Inhalt wird ebenfalls aus dem Eingang entfernt.")
+            } else if onDiscard != nil {
+                Text("Der geteilte Inhalt bleibt im Eingang.")
             }
         }
         .onAppear {
@@ -421,17 +439,31 @@ struct NewTaskSheet: View {
         .secondaryFormAction()
     }
 
+    private func requestExit(_ action: ExitAction) {
+        switch dismissal {
+        case .blocked: return
+        case .confirm: pendingExit = action
+        case .immediate: exitSheet(action)
+        }
+    }
+
+    private func exitSheet(_ action: ExitAction) {
+        guard !isSaving else { return }
+        if action == .discardShare, !alreadyCreated { onDiscard?() }
+        dismiss()
+    }
+
     private func save() async {
         guard canSave else { return }
-        if let problem = validateCreation?(title) {
+        if let problem = validateCreation?(text.title) {
             saveError = problem
             return
         }
         isSaving = true
         saveError = nil
         var draft = TaskDraft(
-            title: title.trimmingCharacters(in: .whitespaces),
-            notes: notes.isEmpty ? nil : notes,
+            title: text.title.trimmingCharacters(in: .whitespaces),
+            notes: text.notes.isEmpty ? nil : text.notes,
             due: hasDue ? DueDate(date: dueDate, includeTime: hasTime && !target.isRemote, calendar: model.calendar) : nil,
             priority: priority,
             containerID: target == .reminders ? listID : target == .github ? repository : nil,

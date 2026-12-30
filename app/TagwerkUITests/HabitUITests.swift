@@ -30,18 +30,25 @@ final class HabitUITests: UITestCase {
         waitUntilGone(app.navigationBars["Neue Gewohnheit"])
         XCTAssertTrue(app.staticTexts["11 aktiv"].waitForExistence(timeout: Self.timeout))
 
-        for expectedCount in [10, 11] {
+        for (shouldPause, expectedCount) in [(true, 10), (false, 11)] {
             let firstHabit = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tag reflektieren")).firstMatch
             eventually("The first suggestion is missing from the list") { firstHabit.exists && firstHabit.isHittable }
+            XCTAssertEqual(firstHabit.label.contains("pausiert"), !shouldPause)
             firstHabit.tap()
             let editor = app.navigationBars["Gewohnheit"]
             XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
-            let pause = app.switches["Pausieren"].firstMatch
+            let pause = app.switches["habit.pause"].firstMatch
             dragUntilClearOfBars(pause, towardsTopWhileAbsent: false, what: "Pause switch")
-            tapSettingsSwitch(pause)
-            tapButton("Fertig")
+            XCTAssertEqual(pause.label, "Pausieren")
+            setSwitchByDragging(pause, to: shouldPause)
+            let save = editor.buttons["Fertig"]
+            XCTAssertTrue(save.waitForExistence(timeout: Self.timeout) && save.isEnabled)
+            save.tap()
             waitUntilGone(editor)
             XCTAssertTrue(app.staticTexts["\(expectedCount) aktiv"].waitForExistence(timeout: Self.timeout))
+            eventually("The saved pause state is missing from the habit row") {
+                firstHabit.exists && firstHabit.label.contains("pausiert") == shouldPause
+            }
         }
     }
 
@@ -93,5 +100,42 @@ final class HabitUITests: UITestCase {
         let hint = app.staticTexts["Automatisch erfüllt durch den Tagesabschluss. Lässt sich nicht abwählen."]
         XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout), "The hint did not show")
         XCTAssertTrue(stateValue(of: captureButton("Tag abschließen")).hasPrefix("automatisch erfüllt"), "The check must stay")
+    }
+
+    func testInfoTapTargetAtNormalTextSize() {
+        launchApp()
+        checkInfoTapTarget()
+    }
+
+    func testInfoTapTargetAtLargeTextSize() {
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3"])
+        checkInfoTapTarget()
+    }
+
+    private func checkInfoTapTarget() {
+        tab("Erfassen")
+        captureButton("Gewohnheit anlegen").tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
+        name.tap()
+        name.typeText("Lesen\n")
+        tapButton("Fertig")
+        waitUntilGone(app.navigationBars["Neue Gewohnheit"])
+
+        for offset in [CGVector(dx: -20, dy: -20), CGVector(dx: 20, dy: 20)] {
+            let row = captureButton("Lesen")
+            let initialState = stateValue(of: row)
+            let info = row.buttons["info.circle"]
+            XCTAssertTrue(info.exists, "The habit info button is missing")
+            dragUntilClearOfBars(info, towardsTopWhileAbsent: false, what: "Habit info button")
+            XCTAssertGreaterThanOrEqual(info.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(info.frame.height, 44)
+            info.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(offset).tap()
+            XCTAssertTrue(app.navigationBars["Gewohnheit"].waitForExistence(timeout: Self.timeout),
+                          "Tapping inside the info target must open the habit")
+            tapButton("Abbrechen")
+            waitUntilGone(app.navigationBars["Gewohnheit"])
+            XCTAssertEqual(stateValue(of: captureButton("Lesen")), initialState, "Opening the habit must not toggle it")
+        }
     }
 }

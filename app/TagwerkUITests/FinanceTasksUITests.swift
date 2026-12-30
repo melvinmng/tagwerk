@@ -52,8 +52,7 @@ final class FinanceTasksUITests: FinanceUITestCase {
     func testDisablingTheCancellationOfferHidesTheButton() {
         let setting = app.switches["financeTasks.offerCancellation"]
         dragUntilClearOfBars(setting, towardsTopWhileAbsent: false, what: "Cancellation task switch")
-        tapSettingsSwitch(setting)
-        eventually("The cancellation offer stayed on") { setting.value as? String == "0" }
+        setSwitchByDragging(setting, to: false)
         openRecurringItem()
         XCTAssertTrue(app.textFields["financeRecurring.title"].waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["financeRecurring.cancelTask"].exists)

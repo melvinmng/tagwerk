@@ -637,6 +637,17 @@ struct RecipeInputView: View {
 
 // MARK: Result
 
+/// Both recipe previews undo the complete draft, including changes outside the ingredient rows.
+extension PreviewFollowUpSection where Item == RecipeRow {
+    init(draft: RecipeDraftModel, availability: FollowUpAvailability, place: DictationPlace, footer: LocalizedStringResource) {
+        self.init(model: draft.followUp, availability: availability, place: place,
+                  quickReplies: [String(localized: "Ohne Gewürze"), String(localized: "Mengen runden"), String(localized: "Fehlt etwas?")],
+                  placeholder: "Zum Rezept etwas sagen …", footer: footer,
+                  focusLabel: { String(localized: "Zu: \($0.candidate.listName)") },
+                  onSend: { message in Task { await draft.send(message) } }, onUndo: draft.undo)
+    }
+}
+
 /// The ingredients found: a checkmark per row. New items come first and start selected; items that are on the list already stand
 /// in their own section, start unselected and say what checking them does (EK4b). At the top the question for how many servings
 /// to buy; the amounts follow it, and each amount can be changed with a tap.
@@ -654,7 +665,7 @@ struct RecipeResultView: View {
     /// The row whose small sheet "Zutat" is open.
     @State private var editedRowID: UUID?
     /// "Rezept für": the servings the recipe is written for; `nil` when the recipe names none, then it has to be set.
-    @State private var baseServings: Int?
+    private var baseServings: Int? { draft.servings }
     /// "Ich koche für"; `nil` follows "Rezept für".
     @State private var cookingServings: Int?
     @State private var savesNote: Bool
@@ -673,7 +684,6 @@ struct RecipeResultView: View {
         self.onAdded = onAdded
         self.onDiscard = onDiscard
         _draft = State(initialValue: RecipeDraftModel(result: result, reviser: reviser))
-        _baseServings = State(initialValue: result.servings)
         _savesNote = State(initialValue: Self.defaultSavesNote(fromNote: fromNote))
     }
 
@@ -784,10 +794,21 @@ struct RecipeResultView: View {
     static func defaultSavesNote(fromNote: Bool) -> Bool { !fromNote }
 
     /// The recipe note "hinzufügen" saves along with the items; `nil` when the switch is off or the recipe came from a note
-    /// already. It holds the recipe as it was read, with the servings it is written for.
+    /// already. It holds the confirmed recipe with its base servings.
     static func noteToSave(_ result: RecipeImporter.Result, fromNote: Bool, savesNote: Bool, servings: Int?) -> RecipeNote? {
         guard savesNote, !fromNote else { return nil }
         return RecipeNoteWriter.recipeNote(from: result, title: result.title, servings: servings)
+    }
+
+    /// Capture both outputs together before adding items asynchronously. Only the list uses scaled or typed amounts.
+    static func addition(for draft: RecipeDraftModel, cookingServings: Int?, overrides: [UUID: String],
+                         fromNote: Bool, savesNote: Bool) -> (items: [RecipeImporter.Candidate], note: RecipeNote?) {
+        let recipe = draft.current
+        let selected = draft.rows.filter { draft.isSelected($0.id) }
+        let target = targetServings(base: recipe.servings, cooking: cookingServings)
+        let items = effective(selected, base: recipe.servings, target: target, locale: recipe.language.locale, overrides: overrides)
+        let note = noteToSave(recipe, fromNote: fromNote, savesNote: savesNote, servings: recipe.servings)
+        return (items.map(\.1), note)
     }
 
     // MARK: Body
@@ -866,7 +887,7 @@ struct RecipeResultView: View {
     private var servingsSection: some View {
         Section {
             if result.servings == nil {
-                ValueStepper("Rezept für", value: $baseServings, start: Self.startServings, in: Self.servingsRange)
+                ValueStepper("Rezept für", value: $draft.servings, start: Self.startServings, in: Self.servingsRange)
             }
             ValueStepper("Ich koche für", value: Binding(get: { target }, set: { cookingServings = $0 }),
                          start: Self.startServings, in: Self.servingsRange)
@@ -889,14 +910,11 @@ struct RecipeResultView: View {
     /// user and the message go out; the shopping list and everything else stay on the device.
     private var recipeFollowUp: some View {
         PreviewFollowUpSection(
-            model: draft.followUp,
+            draft: draft,
             availability: FollowUpAvailability.state(hasConsent: environment.settings.shoppingRecipeConsent,
                                                      isSignedIn: environment.ai.isSignedIn, isOffline: false),
             place: .shopping,
-            quickReplies: [String(localized: "Ohne Gewürze"), String(localized: "Mengen runden"), String(localized: "Fehlt etwas?")],
-            placeholder: "Zum Rezept etwas sagen …",
-            footer: "Senden gibt das Rezept (Text, Fotos oder der gelesene Text der Seite), die Zutaten mit deinen Änderungen und deine Nachricht an ChatGPT. Deine Liste und Mengen darauf gehen nicht mit.",
-            focusLabel: { String(localized: "Zu: \($0.candidate.listName)") }, onSend: { message in Task { await draft.send(message) } })
+            footer: "Senden gibt das Rezept (Text, Fotos oder der gelesene Text der Seite), die Zutaten mit deinen Änderungen und deine Nachricht an ChatGPT. Deine Liste und Mengen darauf gehen nicht mit.")
     }
 
     @ViewBuilder private var categoryFooter: some View {
@@ -990,10 +1008,8 @@ struct RecipeResultView: View {
     private func add() {
         guard Self.canAdd(base: baseServings, selectedCount: selected.count) else { return }
         isAdding = true
-        let selectedRows = draft.rows.filter { draft.isSelected($0.id) }
-        let chosen = Self.effective(selectedRows, base: baseServings, target: target, locale: locale, overrides: quantityOverrides).map(\.1)
-        // The note keeps the title, the servings and the amounts of the recipe, not the scaled ones.
-        let note = Self.noteToSave(draft.current, fromNote: fromNote, savesNote: savesNote, servings: baseServings)
+        let (chosen, note) = Self.addition(for: draft, cookingServings: cookingServings, overrides: quantityOverrides,
+                                           fromNote: fromNote, savesNote: savesNote)
         Task {
             let report = await RecipeImporter.apply(chosen, model: model, categories: environment.shoppingCategories, locale: listLocale)
             var line = Self.resultLine(report)

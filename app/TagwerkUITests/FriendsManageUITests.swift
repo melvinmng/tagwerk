@@ -25,6 +25,59 @@ final class FriendsManageUITests: FriendsUITestCase {
         try AuditAllowlist.audit(app, screen: "Freunde › Kontakte", for: [.textClipped])
     }
 
+    func testContactPickerReviewsAndClearsSelectionsAcrossSearches() {
+        openFriends()
+        tapButton(AccessibilityID.Friends.addMenu)
+        tapButton(AccessibilityID.Friends.addFromContacts)
+
+        let search = app.textFields["contacts.search"].firstMatch
+        let count = app.staticTexts["contacts.selectionCount"].firstMatch
+        let selectedOnly = app.switches["contacts.selectedOnly"].firstMatch
+        let done = app.buttons["contacts.confirm"].firstMatch
+        let mia = app.buttons["Mia Sommer"].firstMatch
+        let noah = app.buttons["Noah Berg"].firstMatch
+        let lea = app.buttons["Lea Hoffmann-Berg"].firstMatch
+
+        XCTAssertTrue(mia.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(count.label, "0 ausgewählt")
+        XCTAssertFalse(done.isEnabled)
+
+        search.tap()
+        search.typeText("somm")
+        tapButton("Mia Sommer")
+        XCTAssertEqual(count.label, "1 ausgewählt")
+        tapButton("contacts.clear")
+        search.tap()
+        search.typeText("berg")
+        tapButton("Noah Berg")
+        XCTAssertFalse(mia.exists)
+        XCTAssertEqual(count.label, "2 ausgewählt")
+        XCTAssertTrue(done.isEnabled)
+
+        tapSettingsSwitch(selectedOnly)
+        XCTAssertTrue(mia.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(noah.isSelected)
+        XCTAssertTrue(mia.isSelected)
+        XCTAssertFalse(lea.exists)
+
+        tapSettingsSwitch(selectedOnly)
+        XCTAssertTrue(lea.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(mia.exists)
+        XCTAssertEqual(search.value as? String, "berg")
+        XCTAssertEqual(count.label, "2 ausgewählt")
+
+        tapSettingsSwitch(selectedOnly)
+        tapButton("Noah Berg")
+        XCTAssertTrue(noah.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertEqual(count.label, "1 ausgewählt")
+        XCTAssertTrue(done.isEnabled)
+        tapButton("Mia Sommer")
+        XCTAssertTrue(app.staticTexts["Keine Kontakte ausgewählt"].waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(count.label, "0 ausgewählt")
+        XCTAssertFalse(done.isEnabled)
+    }
+
     func testAddPersonWithoutContact() {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)
@@ -232,17 +285,45 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue((row("Jonas").value as? String ?? "").contains("Später bis"), "The row does not say until when")
     }
 
+    func testCancelPostponementUpdatesTheOpenDetail() {
+        openFriends()
+        openFriend("Jonas")
+        dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Contact status")
+        let originalStatus = statusText.label
+        let later = app.buttons[AccessibilityID.Friends.detailLater]
+        let cancel = app.buttons[AccessibilityID.Friends.detailCancelPostponement]
+        dragUntilClearOfBars(later, towardsTopWhileAbsent: false, what: "Postpone button")
+        XCTAssertFalse(cancel.exists)
+        later.tap()
+
+        dragUntilClearOfBars(cancel, towardsTopWhileAbsent: false, what: "Cancel postponement button")
+        XCTAssertFalse(later.exists)
+        dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Postponed contact status")
+        XCTAssertTrue(statusText.label.contains("Später bis"))
+        dragUntilClearOfBars(cancel, towardsTopWhileAbsent: false, what: "Cancel postponement button")
+        cancel.tap()
+
+        dragUntilClearOfBars(later, towardsTopWhileAbsent: false, what: "Restored postpone button")
+        XCTAssertFalse(cancel.exists)
+        dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Restored contact status")
+        XCTAssertEqual(statusText.label, originalStatus)
+    }
+
     func testPauseAndResume() {
         openFriends()
         let jonas = row("Jonas")
         XCTAssertTrue(jonas.waitForExistence(timeout: Self.timeout), "Jonas is missing")
+        dragUntilClearOfBars(jonas, towardsTopWhileAbsent: false, what: "Active contact")
         jonas.swipeLeft()
         let pause = app.buttons["Pausieren"].firstMatch
         XCTAssertTrue(pause.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Pausieren\"")
         pause.tap()
-        scrollTo(row("Jonas"))
+        // Pausing moves the row to another section. A partially visible row can
+        // send a horizontal swipe to the tab bar instead of the contact.
+        waitUntilScreenIsStable()
+        dragUntilClearOfBars(jonas, towardsTopWhileAbsent: false, what: "Paused contact")
         eventually("Jonas is not paused") { self.row("Jonas").label.contains("Pausiert") }
-        row("Jonas").swipeLeft()
+        jonas.swipeLeft()
         let resume = app.buttons["Fortsetzen"].firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Fortsetzen\"")
         resume.tap()

@@ -55,18 +55,24 @@ final class ExperimentResultsUITests: UITestCase {
 
     func testAllMarkedCanBeHiddenAndRestored() throws {
         open(allMarked: true)
-        let message = app.staticTexts["Alle vollständigen Paare haben eine Markierung."].firstMatch
+        let message = app.staticTexts["experiment.allMarked"].firstMatch
         let higherA = heading("A höher · 30 Min. freihalten")
-        scrollTo(filter)
-        tapSettingsSwitch(filter)
+        dragUntilClearOfBars(filter, towardsTopWhileAbsent: false, what: "Comparison filter")
+        XCTAssertFalse(message.exists)
+        setSwitchByDragging(filter, to: true)
         XCTAssertTrue(message.waitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(message, towardsTopWhileAbsent: false, what: "All marked pairs message")
+        XCTAssertEqual(message.label, "Alle vollständigen Paare haben eine Markierung.")
         XCTAssertFalse(higherA.exists)
         XCTAssertFalse(ratings("2027-01-11").exists)
         XCTAssertEqual(app.staticTexts["experiment.coverage"].firstMatch.label, "11 von 12 Tagen bewertet")
         try Self.exportLayout(app, screen: "Experiment › Alle markiert")
-        tapSettingsSwitch(filter)
+        dragUntilClearOfBars(filter, towardsTopWhileAbsent: true, what: "Active comparison filter")
+        setSwitchByDragging(filter, to: false)
         XCTAssertTrue(higherA.waitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(higherA, towardsTopWhileAbsent: false, what: "Restored comparison")
         XCTAssertEqual(higherA.value as? String, "3 von 5")
+        XCTAssertEqual(ratings("2027-01-11").label, "A, 30 Min. freihalten, 4. B, Wie üblich planen, 3. Besonderheit")
         XCTAssertFalse(message.exists)
     }
 

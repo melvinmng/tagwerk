@@ -125,6 +125,23 @@ struct IntakeTests {
         #expect(IntakeRules.overlappingWorkout(adjacent, in: [watch]) == nil)
     }
 
+    @Test func overlap_skipsOnlyEditedWorkoutEvenWhenTimesMatch() {
+        let edited = workout(start: now, minutes: 30)
+        let duplicate = workout(start: now, minutes: 30)
+        #expect(IntakeRules.overlappingWorkout(edited.interval, in: [edited], excluding: edited.id) == nil)
+        #expect(IntakeRules.overlappingWorkout(edited.interval, in: [edited, duplicate], excluding: edited.id) == duplicate)
+    }
+
+    @Test func overlap_checksBothEdgesAcrossMidnight() {
+        let run = workout(start: instant(2026, 11, 15, 23, 45, in: calendar), minutes: 30)
+        let before = DateInterval(start: run.start.addingTimeInterval(-900), end: run.start)
+        let after = DateInterval(start: run.end, duration: 900)
+        let midnight = DateInterval(start: instant(2026, 11, 16, in: calendar), duration: 900)
+        #expect(IntakeRules.overlappingWorkout(before, in: [run]) == nil)
+        #expect(IntakeRules.overlappingWorkout(after, in: [run]) == nil)
+        #expect(IntakeRules.overlappingWorkout(midnight, in: [run]) == run)
+    }
+
     // MARK: Repeat suggestions
 
     @Test func repeatSuggestions_rankByCountThenRecency_hiddenExcluded_filtered_limited() {

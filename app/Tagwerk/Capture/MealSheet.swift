@@ -129,6 +129,10 @@ struct MealSheet: View {
                 }
             }
         }
+        .undoCapsuleHost(.sheet)
+        .onDisappear {
+            if let itemUndoID { environment.undo.dismiss(itemUndoID) }
+        }
     }
 
     // MARK: Input
@@ -253,11 +257,7 @@ struct MealSheet: View {
                 voice = model
             }
         }
-        .undoCapsuleHost(.sheet)
-        .onDisappear {
-            voice?.cancel()
-            if let itemUndoID { environment.undo.dismiss(itemUndoID) }
-        }
+        .onDisappear { voice?.cancel() }
     }
 
     private var hasInput: Bool {
@@ -941,14 +941,16 @@ struct DecimalField: View {
     }
 
     var body: some View {
-        TextField(form: "–", text: $text)
+        // Publish the edit in the same event, before a label response can rebuild the field.
+        TextField(form: "–", text: Binding(get: { text }, set: { newText in
+            guard newText != text else { return }
+            text = newText
+            value = Self.parse(newText)
+        }))
             .keyboardType(.decimalPad)
             .keyboardDoneButton()
             .multilineTextAlignment(.trailing)
             .frame(maxWidth: fieldWidth)
-            .onChange(of: text) { _, newText in
-                value = Self.parse(newText)
-            }
     }
 
     /// The value of typed text: comma or point, empty or unreadable text is unknown.

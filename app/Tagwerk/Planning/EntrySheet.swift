@@ -11,12 +11,10 @@ struct EntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
-    /// The alarms of the open event or block while its page "Erinnerungen" is edited (plan KE1b); loaded once per opened event.
+    @State private var updatedEvent: CalendarEvent?
     @State private var eventReminders: EventReminderModel?
     @State private var showingReminders = false
-    /// What the model above was loaded for (`reminderLoadKey`): coming back from the page runs `.task` again and must not replace
-    /// the model (a write that is still running would be shown as the old list).
-    @State private var eventRemindersLoadKey: String?
+    @State private var savingReminders = false
     @State private var askingReminderReach = false
     /// Why the last write of the alarms failed; the change stays in the model for a second attempt.
     @State private var reminderError: String?
@@ -32,6 +30,7 @@ struct EntrySheet: View {
     /// Deadline marking (DL2): series question and removal with preparation links.
     @State private var askingMarkSeries = false
     @State private var confirmingUnmark: CalendarEvent?
+    @State private var pendingLunchDefault: LunchDefaultProposal?
 
     /// A change of a series occurrence waiting for "Nur diesen / alle folgenden".
     private enum SeriesChange: Identifiable {
@@ -49,7 +48,7 @@ struct EntrySheet: View {
         NavigationStack {
             eventPresentations(Form {
                 switch current {
-                case .lunch(let day, let range): lunchContent(day: day, range: range)
+                case .lunch(let day, _): lunchContent(day: day, range: model.lunch(on: day))
                 case .event(let event, let taskID): eventContent(event, taskID: taskID)
                 }
             })
@@ -73,14 +72,15 @@ struct EntrySheet: View {
         .formSheetPresentation()
     }
 
-    /// The entry as the model shows it now (times change while the sheet is open).
+    /// Refresh the event while the sheet is open. The lunch form reads its day directly.
     private var current: DayEntry {
         switch entry {
-        case .lunch(let day, let range):
-            return .lunch(day: day, range: model.lunch(on: day) ?? range)
+        case .lunch:
+            return entry
         case .event(let event, let taskID):
-            let fresh = model.days.lazy.flatMap { $0.events + $0.blocks }.first { $0.id == event.id }
-            return .event(fresh ?? event, taskID)
+            let known = updatedEvent ?? event
+            let fresh = model.days.lazy.flatMap { $0.events + $0.blocks }.first { $0.id == known.id }
+            return .event(fresh ?? model.event(id: known.id) ?? known, taskID)
         }
     }
 
@@ -120,8 +120,14 @@ struct EntrySheet: View {
             if event.isRecurring {
                 Label("Wiederholt sich", systemImage: "arrow.trianglehead.2.clockwise").foregroundStyle(.secondaryText)
             }
-            if let location = event.location, !location.isEmpty {
-                eventAttribute("Ort", value: location)
+            if let location = EventLocation(event.location) {
+                eventAttribute("Ort", value: location.text)
+                Button("Ort kopieren", systemImage: "document.on.document") {
+                    UIPasteboard.general.string = location.text
+                }
+                Button("In Apple Karten suchen", systemImage: "map") {
+                    if let url = location.mapsSearchURL { openURL(url) }
+                }
             }
             if let link = EventWebLink(event.url) {
                 eventLinkRows(link)
@@ -230,6 +236,7 @@ struct EntrySheet: View {
             if isBlock { Button("Auf anderen Tag …") { movingDay = true } }
             if event.isEditable && !event.isInvitation {
                 Button("Bearbeiten …") { editing = true }
+                    .disabled(savingReminders)
                 Button(isBlock ? "Zeitblock löschen" : "Termin löschen", role: .destructive) { askingDelete = true }
             }
             Button(event.isInvitation ? "In Kalender-App antworten" : "Im Kalender öffnen") {
@@ -244,9 +251,10 @@ struct EntrySheet: View {
     @ViewBuilder
     private func eventPresentations(_ content: some View) -> some View {
         if case .event(let event, _) = current {
+            let reminderSource = self.reminderSource(for: event)
             content
                 .sheet(isPresented: $editing) {
-                    EventEditSheet(model: model, existing: event)
+                    EventEditSheet(model: model, existing: event) { updatedEvent = $0 }
                 }
                 .sheet(isPresented: $usingTemplate) {
                     let day = max(model.today, PlanDay(date: event.start, calendar: model.calendar))
@@ -254,9 +262,11 @@ struct EntrySheet: View {
                 }
                 .sheet(isPresented: $movingDay) { BlockDaySheet(block: event, model: model) { dismiss() } }
                 .navigationDestination(isPresented: $showingReminders) {
-                    if let eventReminders { EventReminderPage(model: eventReminders, calendar: model.calendar, start: event.start, title: event.title) }
+                    if let eventReminders { EventReminderPage(model: eventReminders, calendar: model.calendar) }
                 }
-                .task(id: reminderLoadKey(for: event)) { loadEventReminders(for: event) }
+                .task(id: reminderSource) {
+                    if !Task.isCancelled, let reminderSource { loadEventReminders(from: reminderSource) }
+                }
                 .onChange(of: showingReminders) { _, showing in if !showing { finishEditingReminders() } }
                 .confirmationDialog(ReminderReachText.title(.event), isPresented: $askingReminderReach, titleVisibility: .visible) {
                     let day = PlanDay(date: event.start, calendar: model.calendar)
@@ -280,6 +290,19 @@ struct EntrySheet: View {
                 }
         } else {
             content
+                .alert("Mittagspause als Standard übernehmen?", isPresented: hasLunchDefault,
+                       presenting: pendingLunchDefault) { proposal in
+                    Button("Als Standard übernehmen") { Task { await model.applyLunchDefault(proposal) } }
+                    Button("Abbrechen", role: .cancel) {}
+                } message: { proposal in
+                    let date = DateText.numericDate(proposal.day, calendar: model.calendar)
+                    let time = DayPanelText.lunchDefaultTime(proposal.range, calendar: model.calendar)
+                    Text(verbatim: "\(date)\n\(time)")
+                }
+                .onChange(of: pendingLunchDefault.flatMap { model.lunchDefaultProposal(on: $0.day) }) { _, current in
+                    if pendingLunchDefault != current { pendingLunchDefault = nil }
+                }
+                .onChange(of: model.anchor) { _, _ in pendingLunchDefault = nil }
         }
     }
 
@@ -291,21 +314,18 @@ struct EntrySheet: View {
         environment.settings.deadlineCalendarNotifications && (model.isInDeadlineCalendar(event) || model.isMarkedDeadline(event))
     }
 
-    /// The model is loaded again when the event changes or becomes a deadline (or stops being one) while the sheet is open.
-    private func reminderLoadKey(for event: CalendarEvent) -> String {
-        "\(event.id)|\(showsDeadlineReminders(event))"
+    /// Returning to the form or finishing a write can restart the task. Reuse the edit model for the same source.
+    private func reminderSource(for event: CalendarEvent) -> EventReminderModel.Source? {
+        guard !showingReminders, !savingReminders, eventReminders?.hasChanges != true else { return nil }
+        return .init(event: event, isDeadline: showsDeadlineReminders(event))
     }
 
-    /// One EventKit read per opened event, not per drawing of the sheet. The row exists for every event and block: for a deadline
-    /// the page shows its two lists (`DeadlineReminderModel`), for the others the alarms of the calendar or the notifications of
-    /// Tagwerk (KE4b).
-    private func loadEventReminders(for event: CalendarEvent) {
-        let key = reminderLoadKey(for: event)
-        guard eventRemindersLoadKey != key || eventReminders == nil else { return }
-        eventRemindersLoadKey = key
+    private func loadEventReminders(from source: EventReminderModel.Source) {
+        guard eventReminders?.needsReload(from: source) != false else { return }
+        let event = source.event
         reminderError = nil
         let alarms = model.alarms(ofEvent: event.id)
-        if showsDeadlineReminders(event) {
+        if source.isDeadline {
             let environment = environment
             let calendar = model.calendar
             eventReminders = EventReminderModel(event: event, alarms: alarms) { alarms in
@@ -321,7 +341,12 @@ struct EntrySheet: View {
 
     /// "Erinnerungen" with the short form of the alarms; opens the page in the navigation stack of the sheet.
     private func eventRemindersRow(_ reminders: EventReminderModel) -> some View {
-        Button { showingReminders = true } label: {
+        Button {
+            if case .event(let event, _) = current, let source = reminderSource(for: event) {
+                loadEventReminders(from: source)
+            }
+            showingReminders = true
+        } label: {
             AdaptiveValueRow {
                 WrappingTextLabel(text: String(localized: "Erinnerungen"))
             } value: {
@@ -339,6 +364,7 @@ struct EntrySheet: View {
             .contentShape(Rectangle())
         }
         .foregroundStyle(.primary)
+        .disabled(savingReminders)
         // One element for VoiceOver: "Erinnerungen, 15 Minuten vorher + 1 weitere, Taste".
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Erinnerungen")
@@ -354,16 +380,18 @@ struct EntrySheet: View {
 
     /// Writes the alarms with the current state of the event, so a version changed in the meantime causes no conflict.
     private func saveReminders(span: EventSpan) {
-        guard let reminders = eventReminders else { return }
+        guard !savingReminders, let reminders = eventReminders else { return }
+        savingReminders = true
         let notificationsChanged = reminders.notificationsChanged
         let addsNotifications = reminders.addsNotifications
         Task {
+            defer { savingReminders = false }
             do {
                 try await reminders.commit(span: span) { alarms, span in
                     guard case .event(let fresh, _) = current else { return }
                     var draft = EventDraft(fresh)
                     draft.alarms = alarms
-                    _ = try await model.updateEventReportingErrors(fresh, with: draft, span: span)
+                    updatedEvent = try await model.updateEventReportingErrors(fresh, with: draft, span: span)
                 }
                 reminderError = nil
                 if notificationsChanged { environment.notifications.scheduleSoon() }
@@ -506,29 +534,43 @@ struct EntrySheet: View {
     // MARK: Lunch
 
     @ViewBuilder
-    private func lunchContent(day: PlanDay, range: Range<Int>) -> some View {
+    private func lunchContent(day: PlanDay, range: Range<Int>?) -> some View {
+        let hasOwnLunch = model.hasOwnLunch(on: day)
         Section {
             Text("Mittagspause").font(.headline)
-            Text(model.hasOwnLunch(on: day) ? "Nur an diesem Tag geändert" : "Standard aus den Einstellungen")
+            Text(DateText.numericDate(day, calendar: model.calendar))
+            Text(hasOwnLunch ? "Nur an diesem Tag geändert" : "Standard aus den Einstellungen")
                 .foregroundStyle(.secondaryText)
         }
-        Section {
-            DatePicker("Beginn", selection: lunchStart(range, on: day), displayedComponents: .hourAndMinute)
-            ValueStepper("Dauer", value: lunchDuration(range, on: day), in: 15...max(15, 24 * 60 - range.lowerBound), step: 15,
-                         kind: .durationMinutes, unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
-        } footer: {
-            Text("Änderungen gelten nur für diesen Tag.").foregroundStyle(.secondaryText)
+        if let range {
+            Section {
+                DatePicker("Beginn", selection: lunchStart(range, on: day), displayedComponents: .hourAndMinute)
+                ValueStepper("Dauer", value: lunchDuration(range, on: day), in: 15...max(15, 24 * 60 - range.lowerBound), step: 15,
+                             kind: .durationMinutes, unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
+            } footer: {
+                Text("Änderungen gelten nur für diesen Tag.").foregroundStyle(.secondaryText)
+            }
+        } else {
+            Text(DayPanelText.removeLunchTitle(day: day, today: model.today))
         }
         Section {
-            if model.hasOwnLunch(on: day) {
-                Button("Für alle Tage übernehmen") { Task { await model.applyLunchToAllDays(from: day) } }
+            if hasOwnLunch {
+                if range != nil {
+                    Button("Für alle Tage übernehmen") { pendingLunchDefault = model.lunchDefaultProposal(on: day) }
+                }
                 Button("Standard wiederherstellen") { Task { await model.resetLunch(on: day) } }
             }
-            Button("Heute keine Pause", role: .destructive) {
-                Task { await model.removeLunch(on: day) }
-                dismiss()
+            if range != nil {
+                Button(DayPanelText.removeLunchTitle(day: day, today: model.today), role: .destructive) {
+                    Task { await model.removeLunch(on: day) }
+                    dismiss()
+                }
             }
         }
+    }
+
+    private var hasLunchDefault: Binding<Bool> {
+        Binding(get: { pendingLunchDefault != nil }, set: { if !$0 { pendingLunchDefault = nil } })
     }
 
     // MARK: Helpers
@@ -539,9 +581,11 @@ struct EntrySheet: View {
         return Binding(
             get: { day.date(wallMinutes: range.lowerBound, calendar: calendar) },
             set: { date in
+                guard let current = model.lunch(on: day) else { return }
                 let parts = calendar.dateComponents([.hour, .minute], from: date)
                 let start = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-                Task { await model.setLunch(startMinutes: start, minutes: range.count, on: day) }
+                model.storeLunch(startMinutes: start, minutes: current.count, on: day)
+                Task { await model.reload() }
             }
         )
     }
@@ -550,7 +594,11 @@ struct EntrySheet: View {
     private func lunchDuration(_ range: Range<Int>, on day: PlanDay) -> Binding<Int> {
         Binding(
             get: { range.count },
-            set: { minutes in Task { await model.setLunch(startMinutes: range.lowerBound, minutes: minutes, on: day) } }
+            set: { minutes in
+                guard let current = model.lunch(on: day) else { return }
+                model.storeLunch(startMinutes: current.lowerBound, minutes: minutes, on: day)
+                Task { await model.reload() }
+            }
         )
     }
 

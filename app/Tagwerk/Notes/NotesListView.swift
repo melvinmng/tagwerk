@@ -269,7 +269,7 @@ struct NotesListView: View {
             }
             .buttonStyle(.plain)
             readingPlanRow
-            ForEach(store.sessions().filter { $0.completedAt == nil }.sorted { $0.startedAt > $1.startedAt }, id: \.id) { session in
+            ForEach(store.openSessions().sorted { $0.startedAt > $1.startedAt }, id: \.id) { session in
                 HStack {
                     Button { environment.pluginPath.append(.note(session.noteID)) } label: {
                         VStack(alignment: .leading, spacing: 2) {

@@ -135,15 +135,41 @@ struct LeftoverSheet: View {
     // MARK: One by one
 
     private var individualSection: some View {
-        Section {
+        let next = planning.nextPlanDay
+        let today = planning.today
+        let calendar = planning.calendar
+        return Section {
             ForEach(tasks) { task in
-                HStack {
-                    Text(task.title).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
+                let warning = LeftoverSheetText.singleMoveWarning(due: task.due, day: next, today: today, calendar: calendar)
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(task.title)
+                        Text(LeftoverSheetText.dueLabel(task.due, today: today, calendar: calendar))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondaryText)
+                        Text(LeftoverSheetText.durationLabel(estimate: task.estimateMinutes, defaultMinutes: planning.defaultTaskMinutes))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondaryText)
+                        if let warning {
+                            Label {
+                                Text(warning)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle")
+                                    .accessibilityHidden(true)
+                            }
+                            .font(.subheadline)
+                            .foregroundStyle(.orangeText)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 0)
                     Menu {
-                        if let next = planning.nextPlanDay {
-                            Button(LeftoverSheetText.singleMoveTitle(day: next, today: planning.today, calendar: planning.calendar),
-                                   systemImage: "arrow.right.circle") { Task { await move(task.id, to: next) } }
+                        if let next {
+                            Button(warning ?? LeftoverSheetText.singleMoveTitle(day: next, today: today, calendar: calendar),
+                                   systemImage: warning == nil ? "arrow.right.circle" : "exclamationmark.triangle") {
+                                Task { await move(task.id, to: next) }
+                            }
                         }
                         Button("Nächster freier Block", systemImage: "calendar.badge.clock") { Task { await place(task.id) } }
                         Button("Datum …", systemImage: "calendar") { pickingDateFor = DateTarget(taskID: task.id) }
@@ -151,7 +177,7 @@ struct LeftoverSheet: View {
                     } label: {
                         Image(systemName: "ellipsis.circle").font(.title3).minimumTapTarget()
                     }
-                    .accessibilityLabel("Verschieben")
+                    .accessibilityLabel("\(task.title) verschieben")
                 }
             }
         } header: {
@@ -235,6 +261,26 @@ enum LeftoverSheetText {
     static func singleMoveTitle(day: PlanDay, today: PlanDay, calendar: Calendar) -> String {
         DayPanelText.relation(of: day, today: today, calendar: calendar) == .tomorrow
             ? String(localized: "Morgen") : dayName(day, today: today, calendar: calendar)
+    }
+
+    static func dueLabel(_ due: DueDate?, today: PlanDay, calendar: Calendar, locale: Locale = .current) -> String {
+        guard let due else { return String(localized: "Ohne Fälligkeit") }
+        let date = DueText.text(due, now: today.startDate(in: calendar), calendar: calendar, locale: locale)
+        return String(localized: "Fälligkeit: \(date)")
+    }
+
+    static func durationLabel(estimate: Int?, defaultMinutes: Int) -> String {
+        if let estimate {
+            return String(localized: "Geschätzte Dauer: \(CapacityText.duration(estimate))")
+        }
+        return String(localized: "Standarddauer: \(CapacityText.duration(defaultMinutes))")
+    }
+
+    /// An assignment to a day can only predict a missed deadline when the target day is later than the due day.
+    static func singleMoveWarning(due: DueDate?, day: PlanDay?, today: PlanDay, calendar: Calendar) -> String? {
+        guard let due, let day, PlanDay(due) < day else { return nil }
+        let target = singleMoveTitle(day: day, today: today, calendar: calendar)
+        return String(localized: "\(target) · nach Fälligkeit")
     }
 
     static func forceMoveTitle(day: PlanDay, today: PlanDay, calendar: Calendar) -> String {

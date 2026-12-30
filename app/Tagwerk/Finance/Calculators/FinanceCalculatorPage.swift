@@ -7,6 +7,7 @@ struct FinanceCalculatorPage: View {
     @State private var showsSave = false
     @State private var showsSaveError = false
     @State private var savedTitle = ""
+    @State private var currentSavedID: UUID?
     @State private var loaded = false
     @State private var showsUnreadableNotice = false
 
@@ -81,9 +82,17 @@ struct FinanceCalculatorPage: View {
         }
         .alert("Rechnung sichern", isPresented: $showsSave) {
             TextField("Titel", text: $savedTitle)
-            Button("Abbrechen", role: .cancel) {}
-            Button("Sichern") { save() }
-                .disabled(savedTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if currentSavedID != nil {
+                Button("Änderungen sichern") { saveChanges() }
+                    .disabled(!canSaveTitle)
+                Button("Als Kopie sichern") { saveAsNew() }
+                    .disabled(!canSaveTitle)
+                Button("Abbrechen", role: .cancel) {}
+            } else {
+                Button("Abbrechen", role: .cancel) {}
+                Button("Sichern") { saveAsNew() }
+                    .disabled(!canSaveTitle)
+            }
         }
         .alert("Die Rechnung konnte nicht gesichert werden.", isPresented: $showsSaveError) {
             Button("OK", role: .cancel) {}
@@ -329,6 +338,10 @@ struct FinanceCalculatorPage: View {
         Binding(get: { draft.fields[field, default: ""] }, set: { draft.fields[field] = $0 })
     }
 
+    private var canSaveTitle: Bool {
+        !savedTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private func load() {
         guard !loaded else { return }
         loaded = true
@@ -340,15 +353,38 @@ struct FinanceCalculatorPage: View {
         }
         draft = FinanceCalculatorDraft(parameters: parameters)
         savedTitle = record.title
+        currentSavedID = record.id
     }
 
-    private func save() {
+    private func encodedParameters() -> (title: String, data: Data)? {
         let title = savedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, case .success(let parameters) = evaluation, let data = try? JSONEncoder().encode(parameters) else {
             showsSaveError = true
+            return nil
+        }
+        return (title, data)
+    }
+
+    private func saveChanges() {
+        guard let payload = encodedParameters() else { return }
+        if let id = currentSavedID,
+           environment.financeStore.updateCalculation(id, title: payload.title, parameters: payload.data,
+                                                      version: FinanceCalculatorParameters.version) {
+            savedTitle = payload.title
             return
         }
-        environment.financeStore.saveCalculation(kind: kind, title: title, parameters: data, version: FinanceCalculatorParameters.version)
+        let record = environment.financeStore.saveCalculation(kind: kind, title: payload.title, parameters: payload.data,
+                                                              version: FinanceCalculatorParameters.version)
+        currentSavedID = record.id
+        savedTitle = record.title
+    }
+
+    private func saveAsNew() {
+        guard let payload = encodedParameters() else { return }
+        let record = environment.financeStore.saveCalculation(kind: kind, title: payload.title, parameters: payload.data,
+                                                              version: FinanceCalculatorParameters.version)
+        currentSavedID = record.id
+        savedTitle = record.title
     }
 }
 

@@ -11,7 +11,7 @@ struct CheckboxTaskDraft: Identifiable, Equatable {
 }
 
 extension NoteEditorView {
-    /// Long presses on the box (`tagwerk-toggle:<index>`) and on its text (`tagwerk-edit:<line>`) share the same action.
+    /// Attachments have their own menu. Checkbox labels and boxes share the same actions.
     func pageMenu(for url: URL) -> UIMenu? {
         if let menu = attachmentMenu(for: url) { return menu }
         if store.note(id: noteID)?.kind == .free {

@@ -469,17 +469,27 @@ struct DeadlinePicker: View {
     let event: CalendarEvent
     let model: PlanningModel
     let onDone: () -> Void
+    @State private var search = ""
     @State private var askingSeries: ImportantDeadline?
     @State private var deadlines: [ImportantDeadline] = []
 
     var body: some View {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let items = matchingDeadlines(query)
         List {
-            ForEach(deadlines) { deadline in
+            ForEach(items) { deadline in
                 Button { pick(deadline) } label: { DeadlineRowLabel(deadline: deadline, model: model) }
                     .foregroundStyle(.primary)
+                    .accessibilityIdentifier("deadlinePicker.result")
             }
-            if deadlines.isEmpty { Text("Keine Deadline nach diesem Termin").foregroundStyle(.secondaryText) }
+            if deadlines.isEmpty {
+                Text("Keine Deadline nach diesem Termin").foregroundStyle(.secondaryText)
+            } else if items.isEmpty {
+                Text("Keine Treffer für „\(query)“.").foregroundStyle(.secondaryText)
+            }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .adaptiveListSearch(text: $search, prompt: Text("Deadline suchen"))
         .navigationTitle("Deadline wählen")
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
@@ -489,6 +499,17 @@ struct DeadlinePicker: View {
                             titleVisibility: .visible, presenting: askingSeries) { deadline in
             Button("Nur diesen Termin") { link(to: deadline, series: false) }
             Button("Alle bis zur Deadline") { link(to: deadline, series: true) }
+        }
+    }
+
+    private func matchingDeadlines(_ query: String) -> [ImportantDeadline] {
+        guard !query.isEmpty else { return deadlines }
+        let matchingCalendarIDs = Set(deadlines.compactMap(\.calendarID)).filter { id in
+            model.calendarTitle(id)?.localizedCaseInsensitiveContains(query) == true
+        }
+        return deadlines.filter { deadline in
+            deadline.title.localizedCaseInsensitiveContains(query)
+                || deadline.calendarID.map { matchingCalendarIDs.contains($0) } == true
         }
     }
 

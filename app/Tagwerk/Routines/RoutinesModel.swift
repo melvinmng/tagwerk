@@ -285,7 +285,9 @@ extension RoutinesModel {
     }
 
     func setGratitude(_ entries: [String], on day: PlanDay) {
-        store.update(day) { $0.gratitude = entries }
+        let normalized = RoutineDayValue.normalizedGratitude(entries)
+        guard store.day(day).gratitude != normalized else { return }
+        store.update(day) { $0.gratitude = normalized }
         revision += 1
     }
 
@@ -460,5 +462,57 @@ extension RoutinesModel {
     func syncFocusToPlan() {
         let open = Set(store.focusMarks(on: today).filter { $0.doneAt == nil }.compactMap(\.taskID))
         if planning.focusTaskIDs != open { planning.focusTaskIDs = open }
+    }
+}
+
+/// Owns the editable slots for one presentation of the morning sheet.
+@MainActor
+@Observable
+final class MorningGratitudeDraft {
+    private(set) var entries = Array(repeating: "", count: RoutineDayValue.maximumGratitude)
+    private(set) var isLoaded = false
+
+    private let model: RoutinesModel
+    private let day: PlanDay
+    private let sleep: (Duration) async -> Void
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+
+    init(model: RoutinesModel, day: PlanDay,
+         sleep: @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {
+        self.model = model
+        self.day = day
+        self.sleep = sleep
+    }
+
+    func load() {
+        guard !isLoaded else { return }
+        let stored = model.value(day).gratitude.prefix(entries.count)
+        entries.replaceSubrange(stored.indices, with: stored)
+        isLoaded = true
+    }
+
+    func edit(_ text: String, at index: Int) {
+        guard isLoaded, entries[index] != text else { return }
+        entries[index] = text
+        pendingSave?.cancel()
+        let sleep = self.sleep
+        pendingSave = Task { [weak self] in
+            await sleep(.milliseconds(500))
+            guard !Task.isCancelled else { return }
+            self?.persist()
+        }
+    }
+
+    func flush() {
+        pendingSave?.cancel()
+        persist()
+    }
+
+    func waitForSave() async { await pendingSave?.value }
+
+    private func persist() {
+        guard pendingSave != nil else { return }
+        pendingSave = nil
+        model.setGratitude(entries, on: day)
     }
 }

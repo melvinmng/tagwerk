@@ -13,6 +13,8 @@ enum EventProbeScenario {
         case "deadline": draft(planning, daysAhead: 3, hour: 10, minute: 30, minutes: 60)
         case "free": draft(planning, daysAhead: 1, hour: 15, minute: 30, minutes: 30)
         case "travel": draft(planning, daysAhead: 1, hour: 15, minute: 30, minutes: 30, location: "Praxis Weber, Berlin")
+        case "durationOverlap": draft(planning, daysAhead: 1, hour: 8, minute: 45, minutes: 30)
+        case "overnightDuration": draft(planning, daysAhead: 1, hour: 23, minute: 20, minutes: 30)
         case "noAlternative":
             // Overlaps the demo block but exceeds every uninterrupted stretch of working time.
             draft(planning, daysAhead: 1, hour: 14, minute: 0, minutes: 540)

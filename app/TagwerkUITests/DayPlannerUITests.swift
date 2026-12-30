@@ -75,12 +75,57 @@ final class DayWaitingPreviewUITests: DayPlannerUITestCase {
 }
 
 final class DayPlannerUITests: DayPlannerUITestCase {
-    func testMovementSettingsAndRejection() {
+    private func enableMovement() {
         tab("Einstellungen")
         openSettingsRow("Tagesplaner", fromTop: false)
-        let toggle = app.switches["dayPlanner.movement"].firstMatch
-        scrollTo(toggle)
-        enableSwitchByDragging(toggle)
+        let movement = app.switches["dayPlanner.movement"].firstMatch
+        dragUntilClearOfBars(movement, towardsTopWhileAbsent: false, what: "Movement switch")
+        XCTAssertEqual(movement.value as? String, "0")
+        // A rightward drag can trigger back navigation on this settings page.
+        tapSettingsSwitch(movement)
+        eventually("Movement did not turn on") { movement.exists && movement.value as? String == "1" }
+    }
+
+    func testMovementWeekdayPresetsAndEmptySelection() {
+        enableMovement()
+
+        func selectPreset(_ name: String, expected: Set<Int>) {
+            let button = app.buttons["dayPlanner.movement.preset.\(name)"].firstMatch
+            dragUntilClearOfBars(button, towardsTopWhileAbsent: name != "weekdays", what: name)
+            button.tap()
+            for day in [2, 3, 4, 5, 6, 7, 1] {
+                let toggle = app.switches["dayPlanner.movement.weekday.\(day)"].firstMatch
+                dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Weekday switch")
+                XCTAssertEqual(toggle.value as? String, expected.contains(day) ? "1" : "0", "Unexpected weekday \(day) after \(name)")
+            }
+        }
+
+        selectPreset("weekdays", expected: [2, 3, 4, 5, 6])
+        selectPreset("all", expected: [1, 2, 3, 4, 5, 6, 7])
+        selectPreset("weekend", expected: [1, 7])
+        for day in [1, 7] {
+            let toggle = app.switches["dayPlanner.movement.weekday.\(day)"].firstMatch
+            dragUntilClearOfBars(toggle, towardsTopWhileAbsent: true, what: "Weekend switch")
+            tapSettingsSwitch(toggle)
+            eventually("Weekday did not turn off") { toggle.value as? String == "0" }
+        }
+        let emptyNotice = element("dayPlanner.movement.noWeekdays")
+        scrollTo(emptyNotice)
+        XCTAssertTrue(emptyNotice.exists)
+        let monday = app.switches["dayPlanner.movement.weekday.2"].firstMatch
+        dragUntilClearOfBars(monday, towardsTopWhileAbsent: true, what: "Monday switch")
+        tapSettingsSwitch(monday)
+        eventually("Weekday did not turn on") { monday.value as? String == "1" }
+        XCTAssertFalse(emptyNotice.exists)
+        for day in [3, 4, 5, 6, 7, 1] {
+            let toggle = app.switches["dayPlanner.movement.weekday.\(day)"].firstMatch
+            dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Weekday switch")
+            XCTAssertEqual(toggle.value as? String, "0")
+        }
+    }
+
+    func testMovementSettingsAndRejection() {
+        enableMovement()
         let duration = app.buttons["dayPlanner.movement.duration"].firstMatch
         scrollTo(duration)
         XCTAssertEqual(duration.label, "Dauer")
@@ -93,11 +138,11 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         // The Sunday override affects weekly prompts only. Enable both weekend days for the actual date.
         for weekday in [7, 1] {
             let option = app.switches["dayPlanner.movement.weekday.\(weekday)"].firstMatch
-            scrollTo(option)
             dragUntilClearOfBars(option, towardsTopWhileAbsent: false, what: "Movement weekday")
-            waitUntilScreenIsStable()
-            if option.value as? String != "1" { enableSwitchByDragging(option) }
-            eventually("Movement weekday is disabled") { option.value as? String == "1" }
+            if option.value as? String == "0" { tapSettingsSwitch(option) }
+            eventually("Movement weekday \(weekday) is disabled") {
+                option.exists && option.value as? String == "1"
+            }
         }
         openPlannerDay()
         planTheDay()

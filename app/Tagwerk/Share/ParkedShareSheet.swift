@@ -7,6 +7,32 @@ struct ParkedShareSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
 
+    enum SearchResults: Equatable {
+        case emptyInbox
+        case noMatches
+        case matches([ShareInboxItem])
+
+        init(parked: [ShareInboxItem], query: String, targetName: (ShareTarget) -> String) {
+            guard !parked.isEmpty else {
+                self = .emptyInbox
+                return
+            }
+            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            let matches = parked.filter { item in
+                term.isEmpty
+                    || item.title.localizedStandardContains(term)
+                    || item.url?.host()?.localizedStandardContains(term) == true
+                    || targetName(item.target).localizedStandardContains(term)
+            }
+            self = matches.isEmpty ? .noMatches : .matches(matches)
+        }
+
+        var items: [ShareInboxItem] {
+            guard case .matches(let items) = self else { return [] }
+            return items
+        }
+    }
+
     var body: some View {
         let model = environment.shareInbox
         ParkedShareList(items: model.parked, onAccept: { id in
@@ -27,6 +53,7 @@ struct ParkedShareList: View {
     let items: [ShareInboxItem]
     let onAccept: (UUID) -> Void
     let onDiscard: (UUID) -> Void
+    @State private var query = ""
 
     private func targetName(_ target: ShareTarget) -> String {
         switch target {
@@ -39,13 +66,14 @@ struct ParkedShareList: View {
     }
 
     var body: some View {
+        let results = ParkedShareSheet.SearchResults(parked: items, query: query, targetName: targetName)
         NavigationStack {
             TimelineView(.everyMinute) { _ in
                 let now = UITestMode.now()
                 List {
-                    if !items.isEmpty {
+                    if !results.items.isEmpty {
                         Section {
-                            ForEach(items) { item in row(item, now: now) }
+                            ForEach(results.items) { item in row(item, now: now) }
                         } footer: {
                             Text(ParkedShareExpiry.retentionText(locale: locale))
                                 .foregroundStyle(.secondaryText)
@@ -54,17 +82,18 @@ struct ParkedShareList: View {
                     }
                 }
             }
-            .undoCapsuleHost(.sheet)
             .overlay {
-                if items.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "tray").font(.largeTitle).foregroundStyle(.secondaryText).accessibilityHidden(true)
-                        WrappingTextLabel(text: String(localized: "Nichts geteilt"), style: .title3,
-                                          bold: true, alignment: .center)
-                    }
-                    .padding()
+                switch results {
+                case .emptyInbox:
+                    emptyMessage(String(localized: "Nichts geteilt"), systemImage: "tray")
+                case .noMatches:
+                    emptyMessage(String(localized: "Keine passenden geteilten Inhalte"), systemImage: "magnifyingglass")
+                case .matches:
+                    EmptyView()
                 }
             }
+            .undoCapsuleHost(.sheet)
+            .adaptiveListSearch(text: $query, prompt: Text("Geteilte Inhalte durchsuchen"))
             .navigationTitle("Geteilt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -74,6 +103,14 @@ struct ParkedShareList: View {
             }
         }
         .formSheetPresentation()
+    }
+
+    private func emptyMessage(_ text: String, systemImage: String) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: systemImage).font(.largeTitle).foregroundStyle(.secondaryText).accessibilityHidden(true)
+            WrappingTextLabel(text: text, style: .title3, bold: true, alignment: .center)
+        }
+        .padding()
     }
 
     private func row(_ item: ShareInboxItem, now: Date) -> some View {

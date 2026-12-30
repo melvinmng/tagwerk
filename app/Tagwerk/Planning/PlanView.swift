@@ -4,6 +4,7 @@ import TagwerkCore
 /// The "Planen" tab: Tag / Woche / Monat with navigation (design §7).
 struct PlanView: View {
     @Bindable var model: PlanningModel
+    var isActive: Bool = true
     let onOpenTask: (TaskID) -> Void
     let onOpenEvent: (CalendarEvent) -> Void
     let onShowTask: (TaskID) -> Void
@@ -188,8 +189,9 @@ struct PlanView: View {
         NavigationStack {
             livePage
                 .confirmationDialog("Zeitblöcke mitverschieben?", isPresented: hasPendingDecision, titleVisibility: .visible) {
-                    Button("Mitverschieben") { Task { await model.resolveBlocks(move: true) } }
-                    Button("Blöcke löschen", role: .destructive) { Task { await model.resolveBlocks(move: false) } }
+                    // Consume the decision before SwiftUI resets the presentation binding on dismissal.
+                    Button("Mitverschieben") { Task.immediate { await model.resolveBlocks(move: true) } }
+                    Button("Blöcke löschen", role: .destructive) { Task.immediate { await model.resolveBlocks(move: false) } }
                     Button("Abbrechen", role: .cancel) { model.cancelBlockDecision() }
                 } message: {
                     Text("Für diese Aufgabe gibt es geplante Zeitblöcke im Kalender.")
@@ -260,13 +262,14 @@ struct PlanView: View {
     }
 
     private var hasPendingDecision: Binding<Bool> {
-        Binding(get: { model.pendingBlockDecision != nil }, set: { if !$0 { model.cancelBlockDecision() } })
+        Binding(get: { isActive && !environment.isSearchPresented && model.pendingBlockDecision != nil },
+                set: { if !$0 { model.cancelBlockDecision() } })
     }
 
     /// The errors of the plan and those of the task list: a failed "Rückgängig", "Erledigt" or reschedule from the plan reports in the
     /// task list, which `PlanView` did not show (the search and the task list do).
     private var hasError: Binding<Bool> {
-        Binding(get: { model.lastError != nil || environment.taskList.lastError != nil },
+        Binding(get: { isActive && !environment.isSearchPresented && (model.lastError != nil || environment.taskList.lastError != nil) },
                 set: { if !$0 { model.clearError(); environment.taskList.clearError() } })
     }
 }

@@ -110,10 +110,10 @@ struct WaitingFormSections: View {
             if !suggestions.isEmpty {
                 WaitingChips {
                     ForEach(suggestions, id: \.self) { suggestion in
-                        Button { model.pick(suggestion) } label: { chip(suggestion.name, isSelected: false) }
+                        Button { model.pick(suggestion) } label: { chip(suggestion.label, isSelected: false) }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(suggestion.name)
-                            .accessibilityIdentifier(AccessibilityID.Waiting.suggestion(suggestion.name))
+                            .accessibilityLabel(suggestion.label)
+                            .accessibilityIdentifier(AccessibilityID.Waiting.suggestion(suggestion.label))
                     }
                 }
             }

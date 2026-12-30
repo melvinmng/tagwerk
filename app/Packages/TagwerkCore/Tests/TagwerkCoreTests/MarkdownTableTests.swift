@@ -326,6 +326,31 @@ struct MarkdownTableTests {
         #expect(table.rows == [["1"], ["2"], ["3"]])
     }
 
+    @Test func moveColumn_keepsHeadersAlignmentsAndCellsTogether() {
+        let original = MarkdownTable(
+            header: ["A", "**B**", "C"],
+            alignments: [.left, .center, .right],
+            rows: [["1|2", "3", "4"], ["5", "6"]]
+        )
+        var table = original
+        table.moveColumn(from: 0, to: 2)
+        #expect(table.header == ["**B**", "C", "A"])
+        #expect(table.alignments == [.center, .right, .left])
+        #expect(table.rows == [["3", "4", "1|2"], ["6", "", "5"]])
+        #expect(MarkdownTable.blocks(in: table.markdown()).first?.table == table)
+        table.moveColumn(from: 2, to: 0)
+        #expect(table == original)
+    }
+
+    @Test func moveColumn_ignoresSameOrInvalidIndices() {
+        let original = MarkdownTable(header: ["A", "B"], alignments: [.left, .right], rows: [["1", "2"]])
+        var table = original
+        for (source, destination) in [(0, 0), (-1, 0), (2, 0), (0, -1), (0, 2)] {
+            table.moveColumn(from: source, to: destination)
+            #expect(table == original)
+        }
+    }
+
     // MARK: Cursor
 
     @Test func blockIndex_forCursorLine() {

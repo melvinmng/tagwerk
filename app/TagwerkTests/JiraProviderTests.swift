@@ -9,6 +9,24 @@ struct JiraProviderTests {
     private let network = JiraFixture()
     private var site: JiraSite { DemoJira.site }
 
+    @Test func selectionCommitPersistsChangesAndReloadsOnlyOnce() {
+        let fixture = DemoJira.provider(transport: network)
+        var saved: [Set<String>?] = []
+        var reloads = 0
+        let source = JiraTaskProvider(api: fixture.api, cache: fixture.cache, persistSelection: { saved.append($0) })
+        let selection: Set<String> = ["\(site.id):project:10", "\(site.id):board:10", "\(site.id):filter:10"]
+
+        JiraSelectionCommit.apply(nil, to: source) { reloads += 1 }
+        #expect(saved.isEmpty && reloads == 0)
+        JiraSelectionCommit.apply(selection, to: source) { reloads += 1 }
+        JiraSelectionCommit.apply(selection, to: source) { reloads += 1 }
+        #expect(source.selection == selection && saved.count == 1 && saved[0] == selection && reloads == 1)
+        JiraSelectionCommit.apply([], to: source) { reloads += 1 }
+        JiraSelectionCommit.apply(nil, to: source) { reloads += 1 }
+        JiraSelectionCommit.apply(nil, to: source) { reloads += 1 }
+        #expect(source.selection == nil && saved.count == 3 && saved[1] == [] && saved[2] == nil && reloads == 3)
+    }
+
     @Test func cloudScopedKeysKeepGitHubProjectAndTaskIdentitiesIntact() async throws {
         let source = DemoJira.provider(transport: network)
         let items = try await source.openTasks()

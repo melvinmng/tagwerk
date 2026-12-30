@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RemindersKit
 import SwiftData
 import TagwerkCore
@@ -76,8 +77,11 @@ struct CalendarDiagnostic: Identifiable, Equatable {
 
 /// Tagwerk's own marks on calendar events: lunch per day, availability and merge decisions.
 @MainActor
+@Observable
 final class EventMarkStore {
     private let context: ModelContext
+    /// Lets views observe changes when an override is inserted or removed.
+    private var lunchRevision = 0
 
     init(context: ModelContext) {
         self.context = context
@@ -89,7 +93,8 @@ final class EventMarkStore {
     // MARK: Lunch
 
     func lunch(on day: PlanDay) -> (startMinutes: Int, minutes: Int)? {
-        lunchRecord(day).map { ($0.startMinutes, $0.minutes) }
+        _ = lunchRevision
+        return lunchRecord(day).map { ($0.startMinutes, $0.minutes) }
     }
 
     func lunches(in range: ClosedRange<PlanDay>) -> [PlanDay: (startMinutes: Int, minutes: Int)] {
@@ -114,11 +119,13 @@ final class EventMarkStore {
             context.insert(DayLunchRecord(day: day, startMinutes: startMinutes, minutes: minutes))
         }
         try? context.save()
+        lunchRevision += 1
     }
 
     func clearLunch(on day: PlanDay) {
         if let record = lunchRecord(day) { context.delete(record) }
         try? context.save()
+        lunchRevision += 1
     }
 
     private func lunchRecord(_ day: PlanDay) -> DayLunchRecord? {

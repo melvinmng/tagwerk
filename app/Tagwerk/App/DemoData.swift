@@ -20,6 +20,12 @@ enum DemoData {
 
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) || UITestMode.isActive }
 
+    private static var isBusyAgenda: Bool {
+        UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda")
+    }
+
+    private static var seedPretestWithReminder: Bool { UITestMode.probeScenario != nil || isBusyAgenda }
+
     /// Creates the sample data. Returns `true` when it exists; the caller reports the app as ready (`isDemoDataReady`)
     /// only after the rest of the start, so the UI tests never see a screen that is still changing.
     static func seedIfRequested(_ environment: AppEnvironment) async -> Bool {
@@ -79,6 +85,9 @@ enum DemoData {
             if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
                 UITestLayoutSheet.seedSuggestions(environment.planning, withUnscheduled: page == .planResult)
             }
+            if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMergeRules") {
+                seedMergeRules(environment.planning.marks, calendars: ids)
+            }
             await environment.planning.reload()
             try seedIntake(environment)
             if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGoalHistory") {
@@ -112,6 +121,16 @@ enum DemoData {
         } catch {
             print("DemoData: seeding failed: \(error)")
             return false
+        }
+    }
+
+    private static func seedMergeRules(_ marks: EventMarkStore, calendars: SeededIDs) {
+        for (title, calendarID, merges) in [("Ablage", calendars.planCalendar, true),
+                                            ("Übergabe", calendars.planCalendar, true),
+                                            ("Übergabe", calendars.deadlineCalendar, false)] {
+            let suggestion = MergeSuggestion(placeholderID: "", keptID: "", placeholderTitle: title,
+                                             placeholderCalendarID: calendarID)
+            marks.decide(suggestion, merge: merges, always: true)
         }
     }
 
@@ -285,6 +304,11 @@ enum DemoData {
                   category: .saving, goalID: goal.id),
         ]
         for draft in drafts { store.addRecurring(draft) }
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceTemplate") {
+            store.addPlannedItem(FinancePlannedItemDraft(title: "Erstattung", direction: .income, amountCents: 2_475,
+                                                        dayKey: dayKey(15, in: month.adding(months: 1)),
+                                                        isIncluded: false, note: "Beleg aufheben"))
+        }
         store.addPlannedItem(FinancePlannedItemDraft(title: "Laptop", amountCents: 140_000,
                                                     dayKey: dayKey(15, in: month.adding(months: 3))))
         store.addPlannedItem(FinancePlannedItemDraft(title: "Urlaub", amountCents: 120_000,
@@ -499,7 +523,7 @@ enum DemoData {
         let planning = environment.planning
         let tomorrow = planning.today.adding(days: 1, calendar: planning.calendar)
         let items = environment.taskList.items
-        if UITestMode.probeScenario == nil, let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
+        if !seedPretestWithReminder, let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(14 * 3600)
             await planning.createBlock(for: pretest, start: start, minutes: 60)
         }
@@ -676,7 +700,7 @@ enum DemoData {
         if !plannerDay {
             try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
         }
-        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda") {
+        if isBusyAgenda {
             try event("Übergabe für die nächste Schicht im Empfangsbereich", work, at(0, 16), at(0, 16, 15))
             try event("Rückruf beim Team", work, at(0, 16, 15), at(0, 16, 45))
             try event("Abstimmung zum Jahresabschluss mit dem gesamten Projektteam", uni, at(0, 17), at(0, 18))
@@ -736,7 +760,7 @@ enum DemoData {
         }
         try reminder("Einkaufen", due: nil)
         try store.commit()
-        if UITestMode.probeScenario != nil {
+        if seedPretestWithReminder {
             // Use the committed reminder ID before the first provider reload. A concurrent reload
             // can otherwise leave the reminder out of the initial task list used by planSamples.
             let block = EKEvent(eventStore: store)

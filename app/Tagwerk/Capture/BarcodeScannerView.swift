@@ -206,6 +206,7 @@ struct BarcodeScannerSheet: View {
                         .monospacedDigit()
                         .keyboardType(.numberPad)
                         .focused($manualFocused)
+                        .keyboardDoneButton(focus: $manualFocused)
                         .padding(.horizontal, 10)
                         .frame(minHeight: 44)
                         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))

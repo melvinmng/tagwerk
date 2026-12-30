@@ -52,8 +52,6 @@ struct RecipeNoteSaveView: View {
     let onSaved: (UUID) -> Void
     let onDiscard: () -> Void
 
-    @State private var title: String
-    @State private var servings: Int?
     @State private var isSaving = false
     /// The ingredients as the user and ChatGPT left them (plan ki-vorschlaege-anpassen, task D2); what is saved is this state.
     @State private var draft: RecipeDraftModel
@@ -65,8 +63,6 @@ struct RecipeNoteSaveView: View {
         self.onSaved = onSaved
         self.onDiscard = onDiscard
         _draft = State(initialValue: RecipeDraftModel(result: result, reviser: reviser))
-        _title = State(initialValue: result.title)
-        _servings = State(initialValue: result.servings)
     }
 
     /// Saving needs a title; without servings a recipe is still saved (the question comes when it goes to the list).
@@ -83,18 +79,18 @@ struct RecipeNoteSaveView: View {
             Section {
                 if dynamicTypeSize.isAccessibilitySize {
                     // A single line cuts a long title at accessibility sizes.
-                    TextField(form: "Titel", text: $title, axis: .vertical).lineLimit(1...5)
+                    TextField(form: "Titel", text: $draft.title, axis: .vertical).lineLimit(1...5)
                 } else {
-                    TextField(form: "Titel", text: $title)
+                    TextField(form: "Titel", text: $draft.title)
                 }
             } header: {
                 Text("Titel")
                     .foregroundStyle(.secondaryText)
             }
             Section {
-                ValueStepper("Portionen", value: $servings, start: RecipeResultView.startServings, in: RecipeResultView.servingsRange)
+                ValueStepper("Portionen", value: $draft.servings, start: RecipeResultView.startServings, in: RecipeResultView.servingsRange)
             } footer: {
-                if servings == nil { Text("Im Rezept steht keine Portionszahl. Du kannst sie später in der Notiz ergänzen.").foregroundStyle(.secondaryText) }
+                if draft.servings == nil { Text("Im Rezept steht keine Portionszahl. Du kannst sie später in der Notiz ergänzen.").foregroundStyle(.secondaryText) }
             }
             Section {
                 ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
@@ -104,14 +100,11 @@ struct RecipeNoteSaveView: View {
             }
             if draft.hasFollowUp {
                 PreviewFollowUpSection(
-                    model: draft.followUp,
+                    draft: draft,
                     availability: FollowUpAvailability.state(hasConsent: environment.settings.shoppingRecipeConsent,
                                                              isSignedIn: environment.ai.isSignedIn, isOffline: false),
                     place: .notes,
-                    quickReplies: [String(localized: "Ohne Gewürze"), String(localized: "Mengen runden"), String(localized: "Fehlt etwas?")],
-                    placeholder: "Zum Rezept etwas sagen …",
-                    footer: "Senden gibt das Rezept (Text, Fotos oder der gelesene Text der Seite), die Zutaten mit deinen Änderungen und deine Nachricht an ChatGPT.",
-                    focusLabel: { String(localized: "Zu: \($0.candidate.listName)") }, onSend: { message in Task { await draft.send(message) } })
+                    footer: "Senden gibt das Rezept (Text, Fotos oder der gelesene Text der Seite), die Zutaten mit deinen Änderungen und deine Nachricht an ChatGPT.")
             }
             if !draft.result.steps.isEmpty {
                 Section {
@@ -130,8 +123,6 @@ struct RecipeNoteSaveView: View {
         }
         .navigationTitle("Rezept speichern")
         .navigationBarTitleDisplayMode(.inline)
-        // An answer that changes the title replaces the one the user did not touch.
-        .onChange(of: draft.result.title) { old, new in if title == old { title = new } }
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Verwerfen", action: onDiscard) }
@@ -142,16 +133,16 @@ struct RecipeNoteSaveView: View {
             }
             .primaryFormAction()
             .controlSize(.large)
-            .disabled(!Self.canSave(title: title) || isSaving)
+            .disabled(!Self.canSave(title: draft.title) || isSaving)
             .padding()
             .background(.bar)
         }
     }
 
     private func save() {
-        guard Self.canSave(title: title), !isSaving else { return }
+        guard Self.canSave(title: draft.title), !isSaving else { return }
         isSaving = true
-        let note = RecipeNoteWriter.recipeNote(from: draft.current, title: title, servings: servings)
+        let note = draft.note
         if let record = RecipeNoteWriter.save(note, language: result.language, store: store) {
             onSaved(record.id)
         } else {
