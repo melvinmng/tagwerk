@@ -24,6 +24,7 @@ struct SettingsView: View {
                     if isShowingSearchResults {
                         // The list is not part of the screen while hits are shown: only the hits are read, audited and focused.
                         SettingsSearchResults(query: searchText) { hit in
+                            AppTelemetry.client.record(.searchSettings)
                             searchText = ""
                             environment.openSettings(hit.target)
                         }
@@ -55,6 +56,7 @@ struct SettingsView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: SettingsDestination.self) { destination in
                     destinationView(destination)
+                        .onAppear { recordEntry(destination) }
                         .navigationBarTitleDisplayMode(.inline)
                         .opaqueNavigationBar()
                         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -478,6 +480,20 @@ struct SettingsView: View {
 
     private func openHealth() {
         if let url = URL(string: "x-apple-health://") { openURL(url) }
+    }
+
+    private func recordEntry(_ destination: SettingsDestination) {
+        switch destination {
+        case .modules: AppTelemetry.client.record(.settingsModules)
+        case .languages: AppTelemetry.client.record(.settingsLanguage)
+        case .workSchedule: AppTelemetry.client.record(.settingsSchedule)
+        case .reminderDefaults: AppTelemetry.client.record(.settingsReminders)
+        case .quietHours: AppTelemetry.client.record(.settingsQuiet)
+        case .dayPlanner: AppTelemetry.client.record(.settingsPlanner)
+        case .siri: AppTelemetry.client.record(.settingsShortcuts)
+        case .backup: AppTelemetry.client.record(.settingsBackup)
+        default: break
+        }
     }
 
     private func loadSources() {

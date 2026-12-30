@@ -476,6 +476,7 @@ struct NewTaskSheet: View {
         )
         if target == .github { draft.labels = selectedLabels }
         if target == .jira { jiraForm.configure(&draft) }
+        if self.destination != nil && jiraReviewSource == nil { AppTelemetry.client.record(.remoteCreate) }
         let destination = target
         let attempt = fromTaskList ? AppTelemetry.client.begin() : nil
         creation = nil

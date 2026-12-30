@@ -119,7 +119,10 @@ struct SetupView: View {
             if connected, model.current == .github { model.markSignedIn() }
         }
         .onChange(of: model.isFinished) { _, finished in
-            if finished { Task { await onFinish() } }
+            if finished {
+                AppTelemetry.client.record(.setupFinish)
+                Task { await onFinish() }
+            }
         }
     }
 

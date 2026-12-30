@@ -53,6 +53,20 @@ struct DestinationPage: View {
     @Environment(AppEnvironment.self) private var environment
     let destination: TasksDestination
     var body: some View {
+        page.onAppear {
+            switch destination {
+            case .projectProgressOverview: AppTelemetry.client.record(.projectsOverview)
+            case .projectProgress: AppTelemetry.client.record(.projectsDetail)
+            case .projectBoard: AppTelemetry.client.record(.projectsBoard)
+            case .gitHubInbox where environment.isGitHubActive: AppTelemetry.client.record(.inboxGithub)
+            case .gitHubPersonalInbox where environment.isGitHubActive: AppTelemetry.client.record(.inboxPersonal)
+            case .jiraInbox where environment.activeJiraInboxSource != nil: AppTelemetry.client.record(.inboxJira)
+            default: break
+            }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         switch destination {
         case .shopping: ShoppingListView(model: environment.shopping)
         case .shoppingSettings: ShoppingSettingsView()

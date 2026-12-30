@@ -39,8 +39,9 @@ final class TelemetryUITests: UITestCase {
         XCTAssertEqual(Set(batch.keys), ["schema", "version", "build", "channel", "session", "events"])
         XCTAssertEqual(batch["channel"] as? String, "usage")
         let events = try XCTUnwrap(batch["events"] as? [[String: Any]])
-        XCTAssertEqual(events.count, 1)
-        let event = try XCTUnwrap(events.first)
+        XCTAssertEqual(batch["schema"] as? Int, 2)
+        XCTAssertEqual(events.compactMap { $0["kind"] as? String }, ["tabs_tasks", "task_saved", "tabs_settings"])
+        let event = try XCTUnwrap(events.first { $0["kind"] as? String == "task_saved" })
         XCTAssertEqual(Set(event.keys), ["seq", "offset", "kind", "duration"])
         XCTAssertEqual(event["kind"] as? String, "task_saved")
         for _ in 0..<6 where !usage.isHittable { dragPage(towardsTop: true) }
@@ -80,7 +81,7 @@ final class TelemetryUITests: UITestCase {
         XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
         let pending = app.staticTexts["telemetry.pending.usage"].firstMatch
         scrollTo(pending)
-        eventually("The cancelled task was not queued") { pending.label.contains("1") }
+        eventually("The cancelled task was not queued") { pending.label.contains("3") }
         for _ in 0..<4 where !usage.isHittable { dragPage(towardsTop: true) }
         tapSettingsSwitch(usage)
         eventually("Usage did not withdraw") { usage.value as? String == "0" }
@@ -173,6 +174,21 @@ final class TelemetryLaunchUITests: UITestCase {
         scrollTo(save)
         save.tap()
         waitUntilGone(save)
+    }
+
+    func testEarlierPermissionRequiresANewDecisionForExpandedUse() {
+        launchApp(extraArguments: fresh + ["-TagwerkUITestTelemetryUpgrade"])
+        let coverage = app.staticTexts["telemetry.start.coverage"].firstMatch
+        scrollTo(coverage)
+        XCTAssertTrue(coverage.label.contains("GitHub"))
+        XCTAssertTrue(coverage.label.contains("Wecker"))
+        let decline = app.buttons["Nutzung ablehnen"].firstMatch
+        scrollTo(decline, maxSwipes: 15)
+        XCTAssertFalse(app.buttons["Beide erlauben"].exists)
+        decline.tap()
+        waitUntilGone(decline)
+        launchApp(extraArguments: ["-TagwerkUITestTelemetryLaunch"])
+        XCTAssertFalse(app.staticTexts["telemetry.start.coverage"].firstMatch.exists)
     }
 
     func testAlarmCanCoverPendingChoice() throws {

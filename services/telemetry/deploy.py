@@ -18,7 +18,7 @@ UNITS = Path("/etc/systemd/system")
 SYSTEM = "tagwerk-telemetry.service"
 FILES = (SYSTEM, "tagwerk-checkpoint.service", "tagwerk-checkpoint.timer")
 LOCAL = {"release.json", "images.json", "installed.json"}
-CONTAINER_MOUNTS = ("schema.sql", "bootstrap.sql", "nginx.conf", "pilot-nginx.conf")
+CONTAINER_MOUNTS = ("schema.sql", "bootstrap.sql", "usage-v2.sql", "nginx.conf", "pilot-nginx.conf")
 DOCKER = ("docker", "--host", "unix:///var/run/docker.sock")
 
 

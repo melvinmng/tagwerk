@@ -381,6 +381,7 @@ struct EntrySheet: View {
     /// Writes the alarms with the current state of the event, so a version changed in the meantime causes no conflict.
     private func saveReminders(span: EventSpan) {
         guard !savingReminders, let reminders = eventReminders else { return }
+        AppTelemetry.client.record(.eventsRemind)
         savingReminders = true
         let notificationsChanged = reminders.notificationsChanged
         let addsNotifications = reminders.addsNotifications
@@ -437,6 +438,7 @@ struct EntrySheet: View {
     }
 
     private func setMarked(_ event: CalendarEvent, _ mark: Bool) {
+        AppTelemetry.client.record(.eventsDeadline)
         if mark {
             if event.isRecurring { askingMarkSeries = true } else { Task { await model.markDeadline(event, series: false) } }
         } else if model.needsUnmarkConfirmation(event) {
@@ -479,6 +481,7 @@ struct EntrySheet: View {
 
     private func writeTime(_ draft: EventDraft, event: CalendarEvent, span: EventSpan) {
         guard !savingTime, draft.end > draft.start else { return }
+        AppTelemetry.client.record(.eventsTime)
         savingTime = true
         Task {
             defer { savingTime = false }
@@ -519,6 +522,7 @@ struct EntrySheet: View {
     }
 
     private func delete(_ event: CalendarEvent, _ span: EventSpan) {
+        AppTelemetry.client.record(.eventsDelete)
         Task {
             await model.deleteEvent(event, span: span)
             dismiss()

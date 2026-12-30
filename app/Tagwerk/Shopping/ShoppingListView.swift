@@ -157,6 +157,7 @@ struct ShoppingListView: View {
     private var pageWithSheets: some View {
         content
             .navigationTitle("Einkaufsliste")
+            .onAppear { AppTelemetry.client.record(.shoppingOpen) }
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
             .scrollEdgeEffectStyle(.hard, for: .top)
@@ -567,6 +568,7 @@ struct ShoppingListView: View {
     // MARK: Actions
 
     private func toggle(_ item: ShoppingItem) {
+        AppTelemetry.client.record(.shoppingCheck)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         perform {
             if item.isCompleted { try await model.reopen(id: item.id) } else { try await model.checkOff(id: item.id) }
@@ -633,6 +635,7 @@ struct ShoppingListView: View {
         }
         let current = ShoppingSorter.currentCategories(sections: model.sections, categories: categories, otherName: otherName)
         let id = UUID()
+        AppTelemetry.client.record(.shoppingSort)
         sortingID = id
         sorting = Task {
             defer { if sortingID == id { sorting = nil } }
@@ -694,6 +697,7 @@ struct ShoppingListView: View {
     }
 
     private func translate() {
+        AppTelemetry.client.record(.shoppingTranslate)
         Task { await translation?.translate() }
     }
 

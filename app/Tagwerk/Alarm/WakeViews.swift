@@ -355,6 +355,7 @@ struct WakeList: View {
 
     private func toggle(_ plan: WakePlan, enabled: Bool) {
         guard switching == nil, !store.busy else { return }
+        AppTelemetry.client.record(.alarmToggle)
         switching = plan.id
         Task {
             defer { switching = nil }
@@ -391,6 +392,7 @@ struct WakeList: View {
 
     private func deleteAlarm(_ plan: WakePlan) -> some View {
         Button("Löschen", systemImage: "trash", role: .destructive) {
+            AppTelemetry.client.record(.alarmDelete)
             Task { _ = await store.delete(plan.id, undo: environment.undo) }
         }
         .disabled(store.busy)
@@ -917,6 +919,7 @@ struct WakeEditor: View {
             issue = String(localized: "Bitte eine zukünftige Uhrzeit wählen.")
             return
         }
+        AppTelemetry.client.record(.alarmSave)
         if result.enabled, let problem = await WakeRequirements.problem(for: result.requiredSteps) {
             issue = problem
             return

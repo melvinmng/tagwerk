@@ -14,6 +14,7 @@ def fixture(root, sha, schema="v1"):
     for unit in deploy.FILES:
         (root / unit).write_text(sha)
     (root / "schema.sql").write_text(schema)
+    (root / "usage-v2.sql").write_text("usage migration")
     (root / "bootstrap.sql").write_text("role setup")
     (root / "nginx.conf").write_text("proxy")
     (root / "pilot-nginx.conf").write_text("pilot")

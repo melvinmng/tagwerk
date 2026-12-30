@@ -47,6 +47,7 @@ struct FocusAccessoryBar: View {
                 .layoutPriority(1)
             if !isCompact && snapshot.phase != .finished {
                 Button {
+                    AppTelemetry.client.record(snapshot.isPaused ? .focusResume : .focusPause)
                     Task { await snapshot.isPaused ? focus.resume() : focus.pause() }
                 } label: {
                     Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
@@ -66,6 +67,7 @@ struct FocusAccessoryBar: View {
                                                                  remainingSeconds: snapshot.remainingSeconds, phase: snapshot.phase)))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: Text(snapshot.isPaused ? "Fortsetzen" : "Pausieren")) {
+            AppTelemetry.client.record(snapshot.isPaused ? .focusResume : .focusPause)
             Task { await snapshot.isPaused ? focus.resume() : focus.pause() }
         }
     }

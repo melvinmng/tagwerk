@@ -28,6 +28,7 @@ def quantile(histogram: list[int], percentile: int) -> str:
 
 
 def summarize(rows: list[dict]) -> dict:
+    schemas = set()
     usage = Counter()
     errors = Counter()
     error_days = defaultdict(set)
@@ -38,7 +39,9 @@ def summarize(rows: list[dict]) -> dict:
         if row["channel"] == "diagnostics" and kind in DIAGNOSTICS:
             errors[kind] += count
             error_days[kind].add(row["period"])
-        elif row["channel"] == "usage" and kind in USAGE:
+        elif row["channel"] == "usage" and kind.removeprefix("v2") in USAGE:
+            schemas.add(2 if kind.startswith("v2") else 1)
+            kind = kind.removeprefix("v2")
             usage[kind] += count
             activity[row["period"]] += count
             if kind in TIMED and row["histogram"]:
@@ -60,6 +63,7 @@ def summarize(rows: list[dict]) -> dict:
         if sum(hist) >= TIMING_MINIMUM
     ]
     return {
+        "usageSchemas": sorted(schemas),
         "actions": usage.total(),
         "features": [{"key": name, "n": n} for name, n in counts.items() if n],
         "outcomes": dict(usage),
@@ -69,7 +73,9 @@ def summarize(rows: list[dict]) -> dict:
         "rates": {
             "planning": ratio(generated, counts["day"] + counts["assisted"]),
             "adoption": ratio(accepted, accepted + usage["proposal_discarded"]),
-            "cancellation": ratio(cancelled, usage.total() - counts["proposal"]),
+            "cancellation": ratio(
+                cancelled, sum(counts[name] for name in ("day", "assisted", "task", "calendar", "sync"))
+            ),
         },
         "timings": timings,
         "activity": [{"date": day.isoformat(), "n": n} for day, n in sorted(activity.items())],

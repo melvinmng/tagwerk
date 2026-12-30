@@ -50,6 +50,7 @@ services:
       - database:/var/lib/postgresql/data
       - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./bootstrap.sql:/docker-entrypoint-initdb.d/02-credentials.sql:ro
+      - ./usage-v2.sql:/docker-entrypoint-initdb.d/03-usage-v2.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "tagwerk"]
       interval: 10s
@@ -62,7 +63,7 @@ services:
     <<: *service
     environment:
       ROLE: ingest
-      RELEASES: ${RELEASES:-1.0:42,1.0:43}
+      RELEASES: ${RELEASES:-1.0:42,1.0:43:v2}
     secrets: [admission, db_ingest]
 
   report:

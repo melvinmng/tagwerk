@@ -156,6 +156,7 @@ struct JiraSelectionView: View {
         .refreshable { await environment.taskList.reload(only: [.jira]) }
         .onDisappear {
             JiraSelectionCommit.apply(all ? nil : selected, to: provider) {
+                AppTelemetry.client.record(.sourcesJira)
                 Task {
                     await environment.taskList.reload(only: [.jira])
                     await environment.projectProgress.reloadCatalog()

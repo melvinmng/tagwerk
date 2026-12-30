@@ -50,11 +50,48 @@ struct TelemetryBoundaryTests {
 
     @Test func collectionIsRestrictedToReviewedCallSites() throws {
         let allowed: Set<String> = [
-            "Tagwerk/AI/AIPlanner.swift", "Tagwerk/App/TagwerkApp.swift", "Tagwerk/Planning/DayPlanner.swift",
-            "Tagwerk/Planning/EventEditSheet.swift", "Tagwerk/Tasks/TaskListModel.swift", "Tagwerk/Tasks/NewTaskSheet.swift",
-            "Tagwerk/Telemetry/AppTelemetry.swift", "Tagwerk/Telemetry/TelemetrySettingsView.swift"
+            "Tagwerk/AI/AIPlanner.swift",
+            "Tagwerk/AI/AssistantButton.swift",
+            "Tagwerk/Alarm/WakeViews.swift",
+            "Tagwerk/App/PluginHome.swift",
+            "Tagwerk/App/RootView.swift",
+            "Tagwerk/App/TagwerkApp.swift",
+            "Tagwerk/Backup/BackupSettingsView.swift",
+            "Tagwerk/Editor/TaskEditorView.swift",
+            "Tagwerk/Focus/FocusAccessoryBar.swift",
+            "Tagwerk/Focus/FocusPlanButton.swift",
+            "Tagwerk/Focus/FocusStartSheet.swift",
+            "Tagwerk/Focus/FocusTimerView.swift",
+            "Tagwerk/Jira/JiraInboxView.swift",
+            "Tagwerk/Jira/JiraSettingsSection.swift",
+            "Tagwerk/Planning/BlockDaySheet.swift",
+            "Tagwerk/Planning/CalendarExchange.swift",
+            "Tagwerk/Planning/DayOverrideSheet.swift",
+            "Tagwerk/Planning/DayPlanner.swift",
+            "Tagwerk/Planning/EntrySheet.swift",
+            "Tagwerk/Planning/EventEditSheet.swift",
+            "Tagwerk/Planning/EventProbeSheet.swift",
+            "Tagwerk/Planning/PlanHeader.swift",
+            "Tagwerk/Planning/PlanView.swift",
+            "Tagwerk/Planning/TravelOverrideView.swift",
+            "Tagwerk/Projects/ProjectBoardView.swift",
+            "Tagwerk/Reminders/ReminderSelection.swift",
+            "Tagwerk/Search/SearchSheet.swift",
+            "Tagwerk/Settings/SettingsView.swift",
+            "Tagwerk/Settings/SourceSelectionView.swift",
+            "Tagwerk/Setup/SetupView.swift",
+            "Tagwerk/Shopping/ShoppingInputBar.swift",
+            "Tagwerk/Shopping/ShoppingListView.swift",
+            "Tagwerk/Tasks/GitHubInboxView.swift",
+            "Tagwerk/Tasks/GitHubPersonalInboxView.swift",
+            "Tagwerk/Tasks/NewTaskSheet.swift",
+            "Tagwerk/Tasks/TaskListModel.swift",
+            "Tagwerk/Tasks/TaskListView.swift",
+            "Tagwerk/Telemetry/AppTelemetry.swift",
+            "Tagwerk/Telemetry/TelemetrySettingsView.swift",
+            "Tagwerk/Waiting/WaitingSheet.swift"
         ]
-        let folders = ["Tagwerk", "TagwerkShare", "TagwerkWidget", "TagwerkWatch", "TagwerkWatchWidget", "Packages"]
+        let folders = ["Tagwerk", "TagwerkShare", "TagwerkWidget", "TagwerkWatch", "TagwerkWatchWidget", "TagwerkFocusMonitor", "Packages"]
         var found: Set<String> = []
         for folder in folders {
             let root = appRoot.appendingPathComponent(folder)

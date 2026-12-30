@@ -304,7 +304,7 @@ struct TaskListView: View {
                                    containers: editingContainers,
                                    addComment: commentAction(for: provider),
                                    isReadOnly: model.sourceStates[item.id.source]?.isOffline == true,
-                                   onDelete: { version in Task { await model.delete(item.id, version: version) } },
+                                   onDelete: { version in AppTelemetry.client.record(.tasksDelete); Task { await model.delete(item.id, version: version) } },
                                    planning: environment.planning,
                                    onShowDay: onShowDay) { saved, requested in
                         model.didSave(saved, requestedAssignees: requested)
@@ -334,12 +334,12 @@ struct TaskListView: View {
             .sheet(item: $planningDateFor) { item in
                 RescheduleDateSheet(item: item, planning: true, plannedDay: environment.planning.plannedDay(of: item.id),
                                     calendar: model.calendar, now: model.now()) { day in
-                    Task { await environment.planning.assign(item.id, to: PlanDay(day)) }
+                    AppTelemetry.client.record(.planningAssign); Task { await environment.planning.assign(item.id, to: PlanDay(day)) }
                 }
             }
             .sheet(item: $pickingDateFor) { item in
                 RescheduleDateSheet(item: item, calendar: model.calendar, now: model.now()) { day in
-                    Task { await model.reschedule(item.id, option: .date(day)) }
+                    AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .date(day)) }
                 }
             }
             .confirmationDialog("Zeitblöcke mitverschieben?", isPresented: hasPendingBlockDecision, titleVisibility: .visible) {
@@ -395,7 +395,7 @@ struct TaskListView: View {
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
                 waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), issueLink: TaskIssueLink(item),
                 onOpen: { openOrSelect(item) }) {
-            if isWritable(item) { Task { await model.complete(item.id) } }
+            if isWritable(item) { AppTelemetry.client.record(.tasksComplete); Task { await model.complete(item.id) } }
             else if item.id.source == .jira { openOrSelect(item) }
             else { showsOfflineInfo = true }
         }
@@ -408,10 +408,10 @@ struct TaskListView: View {
         }
         // Dialogs hang on the row, so iOS shows them next to the affected task (above or below it).
         .confirmationDialog("Verschieben", isPresented: dialogBinding($reschedulingItem, for: item)) {
-            Button("Heute") { Task { await model.reschedule(item.id, option: .today) } }
-            Button("Morgen") { Task { await model.reschedule(item.id, option: .tomorrow) } }
-            Button("Wochenende (Sa)") { Task { await model.reschedule(item.id, option: .weekend) } }
-            Button("Nächste Woche (Mo)") { Task { await model.reschedule(item.id, option: .nextMonday) } }
+            Button("Heute") { AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .today) } }
+            Button("Morgen") { AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .tomorrow) } }
+            Button("Wochenende (Sa)") { AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .weekend) } }
+            Button("Nächste Woche (Mo)") { AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .nextMonday) } }
             Button("Datum wählen …") { pickingDateFor = item }
         }
         .confirmationDialog("Nachfassen", isPresented: dialogBinding($movingFollowUp, for: item)) {
@@ -422,11 +422,11 @@ struct TaskListView: View {
         }
         .confirmationDialog(Self.deleteQuestion(for: item), isPresented: dialogBinding($deleting, for: item),
                             titleVisibility: .visible) {
-            Button(Self.deleteTitle(for: item), role: .destructive) { Task { await model.delete(item.id) } }
+            Button(Self.deleteTitle(for: item), role: .destructive) { AppTelemetry.client.record(.tasksDelete); Task { await model.delete(item.id) } }
         }
         .swipeActions(edge: .leading) {
             if isWritable(item), item.canToggleCompletion {
-                Button { Task { await model.complete(item.id) } } label: {
+                Button { AppTelemetry.client.record(.tasksComplete); Task { await model.complete(item.id) } } label: {
                     Label("Erledigt", systemImage: "checkmark")
                 }
                 .tint(.green)
@@ -438,7 +438,7 @@ struct TaskListView: View {
                 }
                 .tint(.indigo)
             } else {
-                Button { Task { await environment.planning.plan(item.id, option: .today) } } label: {
+                Button { AppTelemetry.client.record(.planningAssign); Task { await environment.planning.plan(item.id, option: .today) } } label: {
                     Label("Heute", systemImage: "sun.max")
                 }
                 .tint(.orange)
@@ -597,6 +597,7 @@ struct TaskListView: View {
     }
 
     private func runBulk(_ ids: [TaskID], _ action: @escaping ([TaskID]) async -> Void) {
+        if !ids.isEmpty { AppTelemetry.client.record(.tasksBulk) }
         selection.removeAll()
         isSelecting = false
         Task { await action(ids) }
@@ -664,11 +665,11 @@ struct TaskListView: View {
 
     private func menuActions(for item: TaskItem) -> TaskMenuActions {
         TaskMenuActions(
-            plan: { option in Task { await environment.planning.plan(item.id, option: option) } },
+            plan: { option in AppTelemetry.client.record(.planningAssign); Task { await environment.planning.plan(item.id, option: option) } },
             planOnDate: { planningDateFor = item },
-            moveDue: { option in Task { await model.reschedule(item.id, option: option) } },
+            moveDue: { option in AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: option) } },
             moveDueOnDate: { pickingDateFor = item },
-            complete: { Task { await model.complete(item.id) } },
+            complete: { AppTelemetry.client.record(.tasksComplete); Task { await model.complete(item.id) } },
             delete: { deleting = item },
             editEffort: onEditRecurring.flatMap { open in
                 let today = environment.planning.today

@@ -72,7 +72,7 @@ def test_qualified_swift_batch_to_private_report_and_concurrent_replay(
 def test_concurrent_reports_share_one_snapshot_and_never_serve_a_cached_result(
     database, reporting, tmp_path
 ):
-    # Fill every eligible day and month for 32 builds. Each day is within the 20,000-event quota.
+    # Stress the report with every kind and build, even above the daily intake quota.
     with database() as conn:
         conn.execute(
             """

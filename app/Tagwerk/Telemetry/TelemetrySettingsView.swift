@@ -39,8 +39,10 @@ struct TelemetryStartView: View {
                     .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text("Deine privaten Inhalte bleiben privat. Die Telemetrie enthält keine Aufgaben- oder Kalendertexte, Notizen, ChatGPT-Inhalte, Gesundheits-, Religions- oder Finanzdaten, Namen, Kontakte oder Zugangsdaten.")
                     .accessibilityIdentifier("telemetry.start.privacy")
-                Text("Nur mit deiner Zustimmung meldet Tagwerk, welche Vorgänge gelingen, scheitern oder abgebrochen werden und wie lange sie ungefähr dauern (Nutzung), oder sendet feste Fehlergruppen mit grober Dauer (Diagnose). Du kannst beides einzeln wählen.")
+                Text("Mit deiner Zustimmung zählt Tagwerk, welche Funktionen du nutzt, auch wenn ein Vorgang abbricht oder scheitert. Für einzelne Vorgänge kommt die grobe Dauer hinzu. Die separate Diagnose meldet feste Fehlergruppen mit grober Dauer.")
                     .accessibilityIdentifier("telemetry.start.purposes")
+                Text("Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben, Kalender, Erinnerungen, Suche, GitHub, Jira, Projekten, Fokus, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Suchbegriffe, Inhalte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.")
+                    .accessibilityIdentifier("telemetry.start.coverage")
                 Text("Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. In kleinen Gruppen können Handlungen erkennbar sein.")
                     .accessibilityIdentifier("telemetry.start.recipient")
                 Text("Nur zur Verbesserung der App. Keine Werbung oder Nutzerprofile. Freiwillig, jederzeit unter Einstellungen › Datenschutz › Tagwerk verbessern widerrufbar. Alle Funktionen bleiben verfügbar.")
@@ -50,7 +52,11 @@ struct TelemetryStartView: View {
                 }
                 PrivacyPolicyLink()
                 TelemetryDetails(showPolicy: false)
-                if customizing {
+                if AppTelemetry.launch?.renewUsageOnly == true {
+                    Text("Die Nutzungsstatistik umfasst jetzt mehr Funktionen. Bitte entscheide neu. Deine Wahl zur Fehlerdiagnose bleibt unverändert.")
+                    action("Nutzung erlauben") { finish(true, false) }
+                    action("Nutzung ablehnen") { finish(false, false) }
+                } else if customizing {
                     WrappingToggle("Nutzungsstatistik", isOn: $usage)
                         .accessibilityIdentifier("telemetry.start.usage")
                     WrappingToggle("Technische Fehlerdiagnose", isOn: $diagnostics)
@@ -60,7 +66,9 @@ struct TelemetryStartView: View {
                     action("Beide erlauben") { finish(true, true) }
                     action("Auswahl anpassen") { customizing = true }
                 }
-                action("Nicht erlauben") { finish(false, false) }
+                if AppTelemetry.launch?.renewUsageOnly != true {
+                    action("Nicht erlauben") { finish(false, false) }
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding()
@@ -92,7 +100,7 @@ private struct TelemetryDetails: View {
             WrappingTextLabel(text: String(localized: "Die Warteschlange verfällt nach spätestens 7 Tagen. Ist die App inaktiv, entfernt sie abgelaufene Einträge beim nächsten Start vor dem Versand. Auf dem Server bleiben Ereignisse höchstens 30 Tage, Tageswerte bis zu 90 Tage und Monatswerte bis zu 24 Monate."))
             WrappingTextLabel(text: String(localized: "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen. In kleinen Testgruppen können einzelne Handlungen erkennbar sein. Deshalb bleiben Auswertungen dort gesperrt."))
             Text("Beispiel für die Nutzungsstatistik").font(.headline)
-            Text(verbatim: #"{"build":42,"channel":"usage","events":[{"kind":"task_cancelled","offset":0,"seq":1}],"schema":1,"session":"11111111-2222-4333-8444-555555555555","version":"1.0"}"#)
+            Text(verbatim: #"{"build":42,"channel":"usage","events":[{"kind":"task_cancelled","offset":0,"seq":1}],"schema":2,"session":"11111111-2222-4333-8444-555555555555","version":"1.0"}"#)
                 .font(.system(.caption, design: .monospaced))
             Text("Beispiel für die Fehlerdiagnose").font(.headline)
             Text(verbatim: #"{"build":42,"channel":"diagnostics","events":[{"duration":"lt1000","kind":"sync_offline","offset":0,"seq":1}],"schema":1,"session":"AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE","version":"1.0"}"#)
@@ -115,7 +123,7 @@ private struct TelemetryChoices: View {
             Text(verbatim: origin).font(.footnote).textSelection(.enabled)
         }
         choice(client.usage, title: "Nutzungsstatistik",
-               detail: "Wie oft Planung, Vorschläge, Aufgaben und Synchronisierung gelingen oder abgebrochen werden und wie lange Vorgänge ungefähr dauern.")
+               detail: "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben, Kalender, Erinnerungen, Suche, GitHub, Jira, Projekten, Fokus, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Suchbegriffe, Inhalte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.")
         choice(client.diagnostics, title: "Technische Fehlerdiagnose",
                detail: "Nur feste Fehlergruppen und grobe Laufzeiten, um Fehler ohne Absturz zu beheben. Keine Fehlermeldungen oder Protokolle.")
         if !client.available {

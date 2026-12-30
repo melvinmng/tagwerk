@@ -290,6 +290,7 @@ private struct GitHubInboxAssignmentView: View {
 
     private func assign(_ login: String, isMe: Bool) {
         guard !writing else { return }
+        AppTelemetry.client.record(.remoteAssign)
         writing = true
         let removesBlocks = !isMe && blocks > 0
         Task {

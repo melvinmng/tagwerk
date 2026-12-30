@@ -73,6 +73,7 @@ struct BlockDaySheet: View {
 
     private func save(_ target: DateInterval) {
         guard !isSaving else { return }
+        AppTelemetry.client.record(.planningBlock)
         isSaving = true
         saveError = nil
         Task {

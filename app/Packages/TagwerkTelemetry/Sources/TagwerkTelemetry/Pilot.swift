@@ -32,21 +32,50 @@ public final class TelemetryLaunchChoice {
     private let key = "telemetry.answeredPolicy"
     public let client: TelemetryClient
     public private(set) var needsDecision: Bool
+    public let renewUsageOnly: Bool
+    private let receipt: URL?
 
     public init(policy: String, defaults: UserDefaults = .standard, release: TelemetryRelease,
                 transport: any TelemetryTransport, directory: URL?) {
-        self.policy = policy
+        self.policy = "usage-v2." + policy
         self.defaults = defaults
-        needsDecision = defaults.string(forKey: key) != policy
-        if needsDecision { defaults.removeObject(forKey: key) }
+        // A restored preferences domain cannot stand in for the local decision, even for a refusal.
+        receipt = directory?.appending(path: "decision-v2")
+        let previous = defaults.string(forKey: key)
+        let hasReceipt = receipt.map { (try? Data(contentsOf: $0)) == Data(("usage-v2." + policy).utf8) } ?? true
+        let renew = previous == policy
+        let pending = previous != self.policy || !hasReceipt
+        needsDecision = pending
+        renewUsageOnly = renew
+        if pending && !renew { defaults.removeObject(forKey: key) }
         client = TelemetryClient(release: release, transport: transport, directory: directory,
-                                 clock: .live(), automatic: true, pilot: true, restore: !needsDecision)
+                                 clock: .live(), automatic: true, pilot: true, restore: !pending,
+                                 restoreDiagnostics: !pending || renew)
     }
 
     public func decide(usage: Bool, diagnostics: Bool) {
         guard needsDecision else { return }
         client.setEnabled(.usage, usage)
-        client.setEnabled(.diagnostics, diagnostics)
+        if !renewUsageOnly { client.setEnabled(.diagnostics, diagnostics) }
+        if let receipt {
+            do {
+                var folder = receipt.deletingLastPathComponent()
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                try folder.setResourceValues(values)
+                #if os(iOS)
+                try Data(policy.utf8).write(to: receipt, options: [.atomic, .completeFileProtection])
+                #else
+                try Data(policy.utf8).write(to: receipt, options: .atomic)
+                #endif
+            } catch {
+                // A failed receipt must lead to a new question, never implicit consent on the next launch.
+                defaults.removeObject(forKey: key)
+                needsDecision = false
+                return
+            }
+        }
         defaults.set(policy, forKey: key)
         needsDecision = false
     }

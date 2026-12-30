@@ -67,6 +67,7 @@ struct DayOverrideSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
+                        AppTelemetry.client.record(.planningWorkday)
                         onSave(isOff ? .off : .hours(editedHours))
                         dismiss()
                     }

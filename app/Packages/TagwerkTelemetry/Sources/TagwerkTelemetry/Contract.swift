@@ -2,6 +2,8 @@ import Foundation
 
 public enum TelemetryChannel: String, Codable, CaseIterable, Sendable {
     case usage, diagnostics
+
+    var schema: Int { self == .usage ? 2 : 1 }
 }
 
 /// The only input accepted from features. There is deliberately no context dictionary or error parameter.
@@ -13,8 +15,95 @@ public enum TelemetryOutcome: CaseIterable, Sendable {
     case calendarSaved, calendarSystemSaved, calendarCancelled, calendarFailed
     case syncCompleted, syncCancelled, syncOffline, syncDenied, syncFailed
 
+    case tabsPlan, tabsTasks, tabsPlugins, tabsSettings
+    case viewDay, viewWeek, viewMonth, viewDate
+    case planningAssign, planningWorkday, planningBlock, planningTravel, planningProbe, planningAssisted
+    case tasksEdit, tasksComplete, tasksPostpone, tasksDelete, tasksBulk, tasksWait
+    case searchOpen, searchTask, searchEvent, searchOnline, searchSettings
+    case sourcesCalendars, sourcesReminders, sourcesGithub, sourcesJira
+    case projectsOverview, projectsDetail, projectsBoard, projectsMove
+    case inboxGithub, inboxPersonal, inboxJira
+    case focusStart, focusPause, focusResume, focusFinish
+    case alarmSave, alarmToggle, alarmDelete
+    case shoppingOpen, shoppingAdd, shoppingCheck, shoppingSort, shoppingTranslate
+    case settingsModules, settingsLanguage, settingsSchedule, settingsReminders, settingsQuiet, settingsPlanner, settingsShortcuts, settingsBackup
+    case backupExport, backupRestore
+    case setupFinish
+    case eventsRemind, eventsDeadline, eventsTime, eventsDelete, eventsCreate, eventsImport, remoteAssign, remotePersonal, remoteJira, remoteCreate, assistantOpen, remindersEdit
+
     var usage: Signal? {
         switch self {
+        case .tabsPlan: .tabsPlan
+        case .tabsTasks: .tabsTasks
+        case .tabsPlugins: .tabsPlugins
+        case .tabsSettings: .tabsSettings
+        case .viewDay: .viewDay
+        case .viewWeek: .viewWeek
+        case .viewMonth: .viewMonth
+        case .viewDate: .viewDate
+        case .planningAssign: .planningAssign
+        case .planningWorkday: .planningWorkday
+        case .planningBlock: .planningBlock
+        case .planningTravel: .planningTravel
+        case .planningProbe: .planningProbe
+        case .planningAssisted: .planningAssisted
+        case .tasksEdit: .tasksEdit
+        case .tasksComplete: .tasksComplete
+        case .tasksPostpone: .tasksPostpone
+        case .tasksDelete: .tasksDelete
+        case .tasksBulk: .tasksBulk
+        case .tasksWait: .tasksWait
+        case .searchOpen: .searchOpen
+        case .searchTask: .searchTask
+        case .searchEvent: .searchEvent
+        case .searchOnline: .searchOnline
+        case .searchSettings: .searchSettings
+        case .sourcesCalendars: .sourcesCalendars
+        case .sourcesReminders: .sourcesReminders
+        case .sourcesGithub: .sourcesGithub
+        case .sourcesJira: .sourcesJira
+        case .projectsOverview: .projectsOverview
+        case .projectsDetail: .projectsDetail
+        case .projectsBoard: .projectsBoard
+        case .projectsMove: .projectsMove
+        case .inboxGithub: .inboxGithub
+        case .inboxPersonal: .inboxPersonal
+        case .inboxJira: .inboxJira
+        case .focusStart: .focusStart
+        case .focusPause: .focusPause
+        case .focusResume: .focusResume
+        case .focusFinish: .focusFinish
+        case .alarmSave: .alarmSave
+        case .alarmToggle: .alarmToggle
+        case .alarmDelete: .alarmDelete
+        case .shoppingOpen: .shoppingOpen
+        case .shoppingAdd: .shoppingAdd
+        case .shoppingCheck: .shoppingCheck
+        case .shoppingSort: .shoppingSort
+        case .shoppingTranslate: .shoppingTranslate
+        case .settingsModules: .settingsModules
+        case .settingsLanguage: .settingsLanguage
+        case .settingsSchedule: .settingsSchedule
+        case .settingsReminders: .settingsReminders
+        case .settingsQuiet: .settingsQuiet
+        case .settingsPlanner: .settingsPlanner
+        case .settingsShortcuts: .settingsShortcuts
+        case .settingsBackup: .settingsBackup
+        case .backupExport: .backupExport
+        case .backupRestore: .backupRestore
+        case .setupFinish: .setupFinish
+        case .eventsRemind: .eventsRemind
+        case .eventsDeadline: .eventsDeadline
+        case .eventsTime: .eventsTime
+        case .eventsDelete: .eventsDelete
+        case .eventsCreate: .eventsCreate
+        case .eventsImport: .eventsImport
+        case .remoteAssign: .remoteAssign
+        case .remotePersonal: .remotePersonal
+        case .remoteJira: .remoteJira
+        case .remoteCreate: .remoteCreate
+        case .assistantOpen: .assistantOpen
+        case .remindersEdit: .remindersEdit
         case .dayGenerated: .dayGenerated
         case .dayEmpty: .dayEmpty
         case .dayCancelled: .dayCancelled
@@ -68,6 +157,78 @@ enum Signal: String, Codable, CaseIterable, Sendable {
     case proposalWrite = "proposal_write", taskWrite = "task_write", reminderWrite = "reminder_write"
     case calendarWrite = "calendar_write", syncOffline = "sync_offline", syncDenied = "sync_denied", syncService = "sync_service"
 
+    case tabsPlan = "tabs_plan"
+    case tabsTasks = "tabs_tasks"
+    case tabsPlugins = "tabs_plugins"
+    case tabsSettings = "tabs_settings"
+    case viewDay = "view_day"
+    case viewWeek = "view_week"
+    case viewMonth = "view_month"
+    case viewDate = "view_date"
+    case planningAssign = "planning_assign"
+    case planningWorkday = "planning_workday"
+    case planningBlock = "planning_block"
+    case planningTravel = "planning_travel"
+    case planningProbe = "planning_probe"
+    case planningAssisted = "planning_assisted"
+    case tasksEdit = "tasks_edit"
+    case tasksComplete = "tasks_complete"
+    case tasksPostpone = "tasks_postpone"
+    case tasksDelete = "tasks_delete"
+    case tasksBulk = "tasks_bulk"
+    case tasksWait = "tasks_wait"
+    case searchOpen = "search_open"
+    case searchTask = "search_task"
+    case searchEvent = "search_event"
+    case searchOnline = "search_online"
+    case searchSettings = "search_settings"
+    case sourcesCalendars = "sources_calendars"
+    case sourcesReminders = "sources_reminders"
+    case sourcesGithub = "sources_github"
+    case sourcesJira = "sources_jira"
+    case projectsOverview = "projects_overview"
+    case projectsDetail = "projects_detail"
+    case projectsBoard = "projects_board"
+    case projectsMove = "projects_move"
+    case inboxGithub = "inbox_github"
+    case inboxPersonal = "inbox_personal"
+    case inboxJira = "inbox_jira"
+    case focusStart = "focus_start"
+    case focusPause = "focus_pause"
+    case focusResume = "focus_resume"
+    case focusFinish = "focus_finish"
+    case alarmSave = "alarm_save"
+    case alarmToggle = "alarm_toggle"
+    case alarmDelete = "alarm_delete"
+    case shoppingOpen = "shopping_open"
+    case shoppingAdd = "shopping_add"
+    case shoppingCheck = "shopping_check"
+    case shoppingSort = "shopping_sort"
+    case shoppingTranslate = "shopping_translate"
+    case settingsModules = "settings_modules"
+    case settingsLanguage = "settings_language"
+    case settingsSchedule = "settings_schedule"
+    case settingsReminders = "settings_reminders"
+    case settingsQuiet = "settings_quiet"
+    case settingsPlanner = "settings_planner"
+    case settingsShortcuts = "settings_shortcuts"
+    case settingsBackup = "settings_backup"
+    case backupExport = "backup_export"
+    case backupRestore = "backup_restore"
+    case setupFinish = "setup_finish"
+    case eventsRemind = "events_remind"
+    case eventsDeadline = "events_deadline"
+    case eventsTime = "events_time"
+    case eventsDelete = "events_delete"
+    case eventsCreate = "events_create"
+    case eventsImport = "events_import"
+    case remoteAssign = "remote_assign"
+    case remotePersonal = "remote_personal"
+    case remoteJira = "remote_jira"
+    case remoteCreate = "remote_create"
+    case assistantOpen = "assistant_open"
+    case remindersEdit = "reminders_edit"
+
     var channel: TelemetryChannel {
         switch self {
         case .plannerUnavailable, .plannerResponse, .proposalWrite, .taskWrite, .reminderWrite, .calendarWrite,
@@ -76,13 +237,18 @@ enum Signal: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    var allowedInPilot: Bool {
+    // Calendar failures may contribute a generic usage outcome, never a new pilot diagnostic.
+    var allowedInPilot: Bool { self != .calendarWrite }
+
+    var oncePerSession: Bool {
         switch self {
-        case .calendarSaved, .calendarSystemSaved, .calendarCancelled, .calendarFailed, .calendarWrite: false
-        case .dayGenerated, .dayEmpty, .dayCancelled, .assistedGenerated, .assistedEmpty, .assistedCancelled,
-             .assistedFailed, .proposalAccepted, .proposalDiscarded, .proposalFailed, .taskSaved, .taskCancelled,
-             .taskFailed, .syncCompleted, .syncCancelled, .syncFailed, .plannerUnavailable, .plannerResponse,
-             .proposalWrite, .taskWrite, .reminderWrite, .syncOffline, .syncDenied, .syncService: true
+        case .assistantOpen, .remindersEdit, .tabsPlan, .tabsTasks, .tabsPlugins, .tabsSettings,
+             .viewDay, .viewWeek, .viewMonth, .searchOpen, .shoppingOpen,
+             .projectsOverview, .projectsDetail, .projectsBoard, .inboxGithub, .inboxPersonal, .inboxJira,
+             .settingsModules, .settingsLanguage, .settingsSchedule, .settingsReminders,
+             .settingsQuiet, .settingsPlanner, .settingsShortcuts, .settingsBackup,
+             .sourcesCalendars, .sourcesReminders, .sourcesGithub, .sourcesJira: true
+        default: false
         }
     }
 
@@ -148,6 +314,7 @@ struct Session {
     let start: Duration
     var last: Duration
     var sequence = 0
+    var entries: Set<Signal> = []
 
     func isCurrent(at now: Duration) -> Bool {
         now >= last && now - last < .seconds(900) && now - start < .seconds(3600) && sequence < 120

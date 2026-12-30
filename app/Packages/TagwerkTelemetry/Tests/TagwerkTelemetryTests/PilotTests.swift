@@ -101,7 +101,7 @@ struct PilotTests {
         changed.client.setEnabled(.diagnostics, false)
     }
 
-    @Test func bothPurposesExcludeCalendarIncludingDiagnosticErrors() async throws {
+    @Test func expandedUsageAllowsCalendarWithoutExpandingDiagnostics() async throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -113,11 +113,58 @@ struct PilotTests {
         for outcome: TelemetryOutcome in [.calendarSaved, .calendarSystemSaved, .calendarCancelled, .calendarFailed] {
             client.record(outcome)
         }
-        #expect(client.usage.pendingCount == 0 && client.diagnostics.pendingCount == 0)
+        #expect(client.usage.pendingCount == 4 && client.diagnostics.pendingCount == 0)
         client.record(.syncOffline)
-        #expect(client.usage.pendingCount == 1 && client.diagnostics.pendingCount == 1)
+        #expect(client.usage.pendingCount == 5 && client.diagnostics.pendingCount == 1)
         client.setEnabled(.diagnostics, false)
-        #expect(client.usage.pendingCount == 1 && client.diagnostics.pendingCount == 0)
+        #expect(client.usage.pendingCount == 5 && client.diagnostics.pendingCount == 0)
         client.setActive(false)
+    }
+
+    @Test func upgradeDropsOldUsageBeforeAnyEventAndPreservesOnlyIndependentDiagnostics() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let root = FileManager.default.temporaryDirectory.appending(path: suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let policy = "funnel-v1.receiver.example.ts.net"
+        defaults.set(policy, forKey: "telemetry.answeredPolicy")
+        let old = TelemetryClient(release: release, transport: offline, directory: root)
+        old.setEnabled(.usage, true)
+        old.setEnabled(.diagnostics, true)
+        old.setActive(true)
+        old.record(.syncOffline)
+        old.setActive(false)
+        old.usage.flushStorage()
+        old.diagnostics.flushStorage()
+        let legacy = root.appending(path: "usage/consent-v1.json")
+        let current = root.appending(path: "usage/consent-v2.json")
+        let fixture = try #require(Bundle.module.url(forResource: "usage", withExtension: "json", subdirectory: "Fixtures"))
+        let batch = try JSONDecoder().decode(Batch.self, from: Data(contentsOf: fixture))
+        try JSONEncoder().encode([Envelope(batch: batch, day: Int(Date.now.timeIntervalSince1970 / 86400))]).write(to: legacy)
+        func launch() -> TelemetryLaunchChoice {
+            TelemetryLaunchChoice(policy: policy, defaults: defaults, release: release, transport: offline, directory: root)
+        }
+        let first = launch()
+        #expect(first.needsDecision && first.renewUsageOnly)
+        #expect(!FileManager.default.fileExists(atPath: legacy.path))
+        #expect(!FileManager.default.fileExists(atPath: current.path))
+        first.client.setActive(true)
+        first.client.record(.alarmSave)
+        #expect(first.client.usage.pendingCount == 0)
+        first.client.setActive(false)
+        first.client.diagnostics.flushStorage()
+        let retry = launch()
+        #expect(retry.needsDecision && retry.renewUsageOnly)
+        retry.decide(usage: true, diagnostics: false)
+        #expect(retry.client.diagnostics.isEnabled && retry.client.diagnostics.pendingCount == 1)
+        #expect(retry.client.usage.isEnabled && retry.client.usage.pendingCount == 0)
+        retry.client.diagnostics.flushStorage()
+        try FileManager.default.removeItem(at: root.appending(path: "decision-v2"))
+        let restored = launch()
+        #expect(restored.needsDecision && !restored.client.usage.isEnabled)
+        #expect(!restored.client.diagnostics.isEnabled)
     }
 }

@@ -92,7 +92,7 @@ struct TelemetryTests {
         time.advance(.seconds(37))
         client.record(.proposalAccepted)
         await client.usage.sendOne()
-        let url = try #require(Bundle.module.url(forResource: "usage", withExtension: "json", subdirectory: "Fixtures"))
+        let url = try #require(Bundle.module.url(forResource: "usage-v2", withExtension: "json", subdirectory: "Fixtures"))
         let fixture = try String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .newlines)
         #expect(client.usage.lastReceipt == fixture)
     }
@@ -256,7 +256,7 @@ struct TelemetryTests {
 
         // A malformed queue must never enable collection or be replayed as raw bytes.
         expired.setEnabled(.usage, true)
-        let local = directory.appending(path: "usage/consent-v1.json")
+        let local = directory.appending(path: "usage/consent-v2.json")
         try Data("{\"note\":\"private\"}".utf8).write(to: local)
         let malformed = make(recorder, time: time, directory: directory)
         #expect(!malformed.usage.isEnabled)
@@ -335,5 +335,30 @@ struct TelemetryTests {
         #expect(request.value(forHTTPHeaderField: "X-Tagwerk-Signature") == "rEoE7yPVlZSwm2m6SRiPdYRtCkFRitTGlL8Odg2fSdg=")
         #expect(Set(TelemetryOutcome.allCases.compactMap(\.usage)) == Set(Signal.allCases.filter { $0.channel == .usage }))
         #expect(Set(TelemetryOutcome.allCases.compactMap(\.diagnostic)) == Set(Signal.allCases.filter { $0.channel == .diagnostics }))
+    }
+
+    @Test func repeatedEntriesAreBoundedAndCommandsRemainIndependent() async throws {
+        let recorder = Recorder()
+        let client = make(recorder)
+        client.setEnabled(.diagnostics, true)
+        client.record(.inboxJira)
+        client.setEnabled(.usage, true)
+        for _ in 0..<2 {
+            client.record(.inboxJira)
+            client.record(.sourcesGithub)
+            client.record(.focusStart)
+        }
+        #expect(client.usage.pendingCount == 4)
+        #expect(client.diagnostics.pendingCount == 0)
+        await client.usage.sendOne()
+        client.setActive(false)
+        client.setActive(true)
+        client.record(.inboxJira)
+        await client.usage.sendOne()
+        let batches = try await recorder.batches()
+        #expect(batches.map(\.schema) == [2, 2])
+        #expect(batches.first?.events.map(\.kind) == [.inboxJira, .sourcesGithub, .focusStart, .focusStart])
+        #expect(batches.allSatisfy { $0.events.allSatisfy { $0.duration == nil } })
+        #expect(batches.first?.session != batches.last?.session)
     }
 }

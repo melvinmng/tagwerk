@@ -415,9 +415,11 @@ struct TaskEditorView: View {
         switch exit {
         case .save:
             guard canSave else { return }
+            AppTelemetry.client.record(.tasksEdit)
             Task { await finish(model.save(discardingComment: discardingComment)) }
         case .saveAnyway:
             guard canSave else { return }
+            AppTelemetry.client.record(.tasksEdit)
             Task { await finish(model.saveAnyway(discardingComment: discardingComment)) }
         case .close:
             dismiss()

@@ -69,7 +69,10 @@ struct SearchSheet: View {
                 resultsList(reader)
             }
         }
-        .onAppear { fieldFocused = true }
+        .onAppear {
+            fieldFocused = true
+            AppTelemetry.client.record(.searchOpen)
+        }
         .onChange(of: phase) { _, phase in
             if phase == .active { model.refreshAccess() }
         }
@@ -173,6 +176,7 @@ struct SearchSheet: View {
     /// Tap on an event: opens the sheet for the event as "Planen" knows it; a changed event ends in a hint.
     private func open(_ event: CalendarEvent) {
         if let resolved = environment.planning.resolveEvent(matching: event) {
+            AppTelemetry.client.record(.searchEvent)
             openEvent = resolved
         } else {
             notice = String(localized: "Der Termin wurde geändert.")
@@ -181,6 +185,7 @@ struct SearchSheet: View {
     }
 
     private func open(_ task: TaskItem) {
+        AppTelemetry.client.record(.searchTask)
         openingTaskID = task.id
         Task {
             let containers = task.editableFields.contains(.container) ? await environment.taskList.containers(for: task.id.source) : []
@@ -192,6 +197,7 @@ struct SearchSheet: View {
 
     /// Searches GitHub; an ended sign-in goes the way every other source takes (reload ends in the sign-in banner).
     private func searchOnline() async {
+        AppTelemetry.client.record(.searchOnline)
         await model.searchOnline()
         if model.onlineState == .failed(.signedOut) { await environment.taskList.reload(only: [.github]) }
     }
@@ -210,6 +216,7 @@ struct SearchSheet: View {
             notice = TaskListModel.message(for: TaskWriteError.offline, from: task.id.source)
             return
         }
+        AppTelemetry.client.record(.tasksComplete)
         Task {
             await environment.taskList.complete(task.id)
             await model.refresh()
@@ -218,6 +225,7 @@ struct SearchSheet: View {
 
     /// Sets the planned day from a hit; the sheet stays open and VoiceOver says what happened.
     private func plan(_ item: TaskItem, _ assign: @escaping () async -> Void) {
+        AppTelemetry.client.record(.planningAssign)
         Task {
             await assign()
             // A task with future time blocks waits for the answer of the dialog; it announces afterwards.

@@ -51,6 +51,7 @@ struct ReminderSelectionRows: View {
         ForEach(model.choiceRows, id: \.self) { offset in
             let isSelected = model.isSelected(offset)
             Button {
+                AppTelemetry.client.record(.remindersEdit)
                 model.toggle(offset)
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -84,7 +85,10 @@ struct ReminderSelectionRows: View {
         }
         NavigationLink {
             ReminderOffsetPicker(isAllDay: model.isAllDay, subject: subject, calendar: calendar,
-                                 calendarAlarmStart: calendarAlarmStart) { model.add($0) }
+                                 calendarAlarmStart: calendarAlarmStart) { offset in
+                AppTelemetry.client.record(.remindersEdit)
+                model.add(offset)
+            }
         } label: {
             Text(customTitle)
         }

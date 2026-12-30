@@ -21,6 +21,7 @@ struct FocusPlanButton: View {
                 .accessibilityLabel("Fokus läuft")
         } else if !environment.focus.isRunning {
             Button {
+                AppTelemetry.client.record(.focusStart)
                 let task = model.linkedTask(eventID: event.id)
                 Task { await environment.focus.start(task: task, block: event, choice: .untilBlockEnd) }
             } label: {

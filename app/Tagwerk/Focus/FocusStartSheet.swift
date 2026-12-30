@@ -199,6 +199,7 @@ struct FocusStartSheet: View {
 
     /// Remembers a choice in minutes, closes the sheet and starts after it is gone (no sheet over a sheet).
     private func start() {
+        AppTelemetry.client.record(.focusStart)
         let choice = choice
         if case .minutes(let minutes) = choice { environment.settings.focusLastStartMinutes = minutes }
         let focus = environment.focus

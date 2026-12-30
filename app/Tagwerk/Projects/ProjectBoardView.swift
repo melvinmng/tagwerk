@@ -240,6 +240,7 @@ struct ProjectBoardView: View {
         let from = title(ProjectBoardRules.key(of: fact, layout: layout))
         let to = title(key)
         let stateChange = (try? ProjectBoardRules.move(fact, to: key, layout: layout))?.stateChange
+        AppTelemetry.client.record(.projectsMove)
         let repository = fact.repository
         Task {
             if let failure = await store.move(fact, in: reference, to: key) {
