@@ -11,13 +11,14 @@ import operate
 
 def route():
     return {
-        "TCP": {"10000": {"HTTPS": True}, "443": {"HTTPS": True}},
+        "TCP": {"10000": {"HTTPS": True}},
         "Web": {"receiver.example.ts.net:10000": {"Handlers": {"/": {"Proxy": operate.SOCKET}}}},
         "AllowFunnel": {"receiver.example.ts.net:10000": True},
     }
 
 
 def setup(monkeypatch, tmp_path):
+    monkeypatch.setattr(operate, "edge_identity", lambda: "receiver.example.ts.net")
     monkeypatch.setenv("PILOT_APPROVAL", "funnel-v1")
     monkeypatch.setenv("PILOT_RELEASES", "1.0:42")
     monkeypatch.setattr(operate, "RUNTIME", tmp_path)
@@ -75,13 +76,11 @@ def test_only_exact_orphaned_route_can_be_removed(monkeypatch, tmp_path):
     status = route()
 
     def output(*args):
-        return json.dumps(
-            status if args[1] == "serve" else {"Self": {"DNSName": "receiver.example.ts.net."}}
-        )
+        return json.dumps(status if "serve" in args else {"Self": {"DNSName": "receiver.example.ts.net."}})
 
     monkeypatch.setattr(operate, "output", output)
     operate.recover_route()
-    operate.run.assert_called_once_with("tailscale", "funnel", "--https=10000", "off")
+    operate.run.assert_called_once_with(*operate.EDGE, "funnel", "--https=10000", "off")
     operate.run.reset_mock()
     status["Foreground"] = {"other": route()}
     with pytest.raises(ValueError):
@@ -90,7 +89,11 @@ def test_only_exact_orphaned_route_can_be_removed(monkeypatch, tmp_path):
     status["Web"]["receiver.example.ts.net:10000"]["Handlers"]["/"]["Proxy"] = "http://127.0.0.1:8080"
     with pytest.raises(ValueError):
         operate.recover_route()
-    status["TCP"].pop("10000")
+    status = route()
+    status["TCP"]["443"] = {"HTTPS": True}
+    with pytest.raises(ValueError):
+        operate.recover_route()
+    status.clear()
     operate.recover_route()
     operate.run.assert_not_called()
 
@@ -107,7 +110,7 @@ def test_systemd_readiness_requires_foreground_route(monkeypatch, tmp_path):
         "output",
         lambda *args: json.dumps(
             {"Foreground": {"synthetic": route()}}
-            if args[1] == "serve"
+            if "serve" in args
             else {"Self": {"DNSName": "receiver.example.ts.net."}}
         ),
     )
@@ -121,3 +124,56 @@ def test_systemd_readiness_requires_foreground_route(monkeypatch, tmp_path):
         edge.poll.return_value = 1
         with pytest.raises(ValueError):
             operate.notify_ready(edge)
+
+
+def test_edge_requires_distinct_pinned_identity(monkeypatch, tmp_path):
+    import socket
+
+    path = tmp_path / "edge.sock"
+    monkeypatch.setattr(operate, "EDGE_SOCKET", path)
+    monkeypatch.setattr(operate, "secure", lambda p: True)
+    main = {"ID": "private", "DNSName": "private.example.ts.net."}
+    edge = {"ID": "dedicated", "DNSName": "receiver.example.ts.net."}
+
+    def status(*args):
+        return json.dumps({"BackendState": "Running", "Self": edge if args[:2] == operate.EDGE else main})
+
+    monkeypatch.setattr(operate, "output", status)
+    monkeypatch.setenv("PILOT_EDGE_ID", "dedicated")
+    monkeypatch.setenv("PILOT_EDGE_DNS", "receiver.example.ts.net")
+    with pytest.raises(ValueError, match="socket"):
+        operate.recover_route()
+    with socket.socket(socket.AF_UNIX) as server:
+        monkeypatch.chdir(tmp_path)
+        server.bind("edge.sock")
+        assert operate.edge_identity() == "receiver.example.ts.net"
+        for key in ("PILOT_EDGE_DNS", "PILOT_EDGE_ID"):
+            with monkeypatch.context() as context:
+                context.delenv(key)
+                with pytest.raises(ValueError, match="identity"):
+                    operate.recover_route()
+        edge.update(main)
+        monkeypatch.setenv("PILOT_EDGE_ID", "private")
+        monkeypatch.setenv("PILOT_EDGE_DNS", "private.example.ts.net")
+        with pytest.raises(ValueError, match="identity"):
+            operate.recover_route()
+
+
+def test_extra_routes_fail_readiness_and_supervision(monkeypatch):
+    dns = "receiver.example.ts.net"
+    config = {"Foreground": {"expected": route()}}
+
+    def status(*args):
+        assert args == (*operate.EDGE, "serve", "status", "--json")
+        return json.dumps(config)
+
+    monkeypatch.setattr(operate, "output", status)
+    assert operate.active_edge(dns)
+    config["Foreground"]["extra"] = route()
+    with pytest.raises(ValueError):
+        operate.active_edge(dns)
+    config["Foreground"].clear()
+    assert not operate.active_edge(dns)
+    config["TCP"] = {"443": {"HTTPS": True}}
+    with pytest.raises(ValueError):
+        operate.active_edge(dns)

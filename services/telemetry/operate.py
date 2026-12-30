@@ -11,6 +11,8 @@ from pathlib import Path
 from deploy import PREFIX, audit
 from pilot import ROOT, RUNTIME, STORAGE, encrypted_store, output, require, supported_host, verify
 
+EDGE_SOCKET = Path("/run/tagwerk-edge/tailscaled.sock")
+EDGE = ("tailscale", f"--socket={EDGE_SOCKET}")
 MAPPER = "tagwerk-telemetry"
 DEVICE = Path("/dev/mapper") / MAPPER
 IMAGE = Path("/data/tagwerk-telemetry/database.luks")
@@ -55,15 +57,43 @@ def own_route(status, dns):
     )
 
 
+def exclusive_route(status, dns):
+    return own_route(status, dns) and all(
+        key in {"TCP", "Web", "AllowFunnel"} and len(value) == 1 for key, value in status.items() if value
+    )
+
+
+def edge_identity():
+    require(
+        secure(EDGE_SOCKET.parent) and EDGE_SOCKET.is_socket() and secure(EDGE_SOCKET),
+        "Missing protected edge socket",
+    )
+    main = json.loads(output("tailscale", "status", "--json"))["Self"]
+    status = json.loads(output(*EDGE, "status", "--json"))
+    node = status["Self"]
+    dns = node["DNSName"].rstrip(".").lower()
+    require(
+        status.get("BackendState") == "Running"
+        and node["ID"]
+        and node["ID"] == os.getenv("PILOT_EDGE_ID")
+        and dns.endswith(".ts.net")
+        and dns == os.getenv("PILOT_EDGE_DNS")
+        and main["ID"]
+        and main["ID"] != node["ID"]
+        and main["DNSName"]
+        and main["DNSName"].rstrip(".").lower() != dns,
+        "Unverified or shared intake identity",
+    )
+    return dns
+
+
 def recover_route():
+    dns = edge_identity()
     # A foreground Funnel normally disappears when the process exits, including on reboot.
-    status = json.loads(output("tailscale", "serve", "status", "--json"))
-    if "10000" in status.get("TCP", {}):
-        dns = json.loads(output("tailscale", "status", "--json"))["Self"]["DNSName"]
-        require(
-            not status.get("Foreground") and own_route(status, dns), "Occupied or ambiguous intake route"
-        )
-        run("tailscale", "funnel", "--https=10000", "off")
+    status = json.loads(output(*EDGE, "serve", "status", "--json"))
+    if any(status.values()):
+        require(exclusive_route(status, dns), "Occupied or ambiguous intake route")
+        run(*EDGE, "funnel", "--https=10000", "off")
 
 
 def secure(path):
@@ -158,12 +188,24 @@ def prepare():
     healthy()
 
 
+def active_edge(dns):
+    config = json.loads(output(*EDGE, "serve", "status", "--json"))
+    routes = config.get("Foreground") or {}
+    require(not any(v for k, v in config.items() if k != "Foreground"), "Unexpected edge route")
+    if not routes:
+        return False
+    require(
+        len(routes) == 1 and exclusive_route(next(iter(routes.values())), dns),
+        "Unexpected foreground route",
+    )
+    return True
+
+
 def notify_ready(edge):
     # Wait for the scoped route, not merely for the Tailscale process to exist.
-    dns = json.loads(output("tailscale", "status", "--json"))["Self"]["DNSName"]
+    dns = edge_identity()
     for _ in range(30):
-        config = json.loads(output("tailscale", "serve", "status", "--json"))
-        if any(own_route(item, dns) for item in config.get("Foreground", {}).values()):
+        if active_edge(dns):
             require(edge.poll() is None, "Public edge stopped")
             address = os.environ["NOTIFY_SOCKET"]
             with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender:
@@ -180,8 +222,9 @@ def notify_ready(edge):
 def supervise():
     prepare()
     # Do not persist the route in tailscaled. Only the foreground child owns public exposure.
+    edge_identity()
     with subprocess.Popen(
-        ["tailscale", "funnel", "--https=10000", SOCKET],
+        [*EDGE, "funnel", "--https=10000", SOCKET],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -193,6 +236,7 @@ def supervise():
                     edge.wait(timeout=60)
                     raise RuntimeError("Intake stopped")
                 except subprocess.TimeoutExpired:
+                    require(active_edge(edge_identity()), "Lost dedicated intake route")
                     healthy()
         finally:
             if edge.poll() is None:
