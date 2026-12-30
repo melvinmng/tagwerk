@@ -261,7 +261,8 @@ final class CaptureUITests: UITestCase {
             scrollTo(row)
             row.tap()
             XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
-            let date = app.datePickers[AccessibilityID.Capture.drinkDate].firstMatch.buttons.firstMatch
+            let picker = app.datePickers[AccessibilityID.Capture.drinkDate].firstMatch
+            let date = picker.buttons["24.12.2026"].firstMatch
             XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
             date.tap()
             let yesterday = app.buttons["Mittwoch, 23. Dezember"].firstMatch
@@ -276,7 +277,8 @@ final class CaptureUITests: UITestCase {
                 waitUntilGone(yesterday)
             }
             eventually("The drink must be dated December 23 before committing or cancelling") {
-                date.exists && date.label == "23.12.2026" && editSheet.buttons[action].isHittable
+                picker.buttons["23.12.2026"].firstMatch.exists && picker.buttons["09:10"].firstMatch.exists
+                    && editSheet.buttons[action].isHittable
             }
             editSheet.buttons[action].tap()
             waitUntilGone(editSheet)
