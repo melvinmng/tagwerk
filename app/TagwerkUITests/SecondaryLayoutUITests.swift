@@ -615,6 +615,7 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
 
     func testChatBeforeSigningIn() throws {
         openChat(signedIn: false)
+        assertChatGPTPlanNotice()
         let login = app.buttons["Mit ChatGPT anmelden"].firstMatch
         let privacy = app.buttons["Datenschutzhinweis"].firstMatch
         guard login.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing sign-in action") }
