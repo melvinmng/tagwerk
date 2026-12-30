@@ -1,39 +1,40 @@
 # Separate project, separate credentials. Requires Compose >= 2.24.4 and a verified private Linux host.
 name: tagwerk-pilot
-x-volatile: &volatile
+x-pilot: &pilot
   restart: "no"
   ulimits:
     core: {soft: 0, hard: 0}
 
 services:
   db:
-    <<: *volatile
+    <<: *pilot
     mem_limit: 1152m
     volumes: !override
-      - type: tmpfs
+      - type: bind
+        source: /run/tagwerk-pilot/storage/pgdata
         target: /var/lib/postgresql/data
-        tmpfs: {size: 671088640, mode: 0700}
+        bind: {create_host_path: false}
       - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./bootstrap.sql:/docker-entrypoint-initdb.d/02-credentials.sql:ro
   ingest:
-    <<: *volatile
+    <<: *pilot
     environment:
       DATASET: approved-pilot
       RELEASES: ${PILOT_RELEASES:?Set the reviewed pilot release allowlist}
     secrets: !override [db_ingest]
   maintenance:
-    <<: *volatile
+    <<: *pilot
     environment:
       RELEASE_AGGREGATES: ${PILOT_REPORTS:-held}
   report:
-    <<: *volatile
+    <<: *pilot
     environment:
       DATASET: approved-pilot
       RELEASE_AGGREGATES: ${PILOT_REPORTS:-held}
   watchdog:
-    <<: *volatile
+    <<: *pilot
   edge:
-    <<: *volatile
+    <<: *pilot
     ports: !override ["127.0.0.1:19443:9443"]
     volumes:
       - ./pilot-nginx.conf:/etc/nginx/tagwerk-pilot.conf:ro

@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 from http_server import serve
 
 from telemetry.database import Store
-from telemetry.ingestion import create_ingest
+from telemetry.ingestion import Tickets, create_ingest
 from telemetry.reporting import create_report
 
 
@@ -132,20 +132,35 @@ def pilot_request(path, body, fields, target="/v1/events"):
         connection.sock = sock
         connection.request("POST", target, body, headers={"Content-Type": "application/json", **fields})
         response = connection.getresponse()
-        return response.status, response.read()
+        return response.status, response.read(), response.getheader("X-Tagwerk-Ticket")
+
+
+def ticket(path):
+    code, body, permit = pilot_request(path, b"{}", {"X-Tagwerk-Ticket": "request"})
+    assert code == 200 and not body and permit
+    return {"X-Tagwerk-Ticket": permit}
+
+
+def test_permits_are_bounded_single_use_and_expire():
+    tickets = Tickets()
+    first = tickets.issue(10)
+    assert tickets.consume(first, 11)
+    assert not tickets.consume(first, 12)
+    expired = tickets.issue(12)
+    assert not tickets.consume(expired, 72)
+    assert all(tickets.issue(75) for _ in range(60))
+    assert tickets.issue(76) is None
+    assert tickets.issue(135)
 
 
 @pytest.mark.skipif(not shutil.which("nginx"), reason="Requires Nginx with TLS and OpenSSL")
-def test_private_pilot_gateway_to_dashboard(database, maintenance, reporting, tmp_path):
+def test_public_pilot_gateway_to_dashboard(database, maintenance, reporting, tmp_path):
     store = Store(lambda: database("tw_ingest"))
     pilot = create_ingest(store, RELEASES, None, pilot=True)
     dashboard = create_report(
         reporting, PASSWORD, ROOT / "dashboard/dist", tmp_path, enabled=True, synthetic=False
     )
     auth = {"Authorization": "Basic " + base64.b64encode(("review:" + PASSWORD).encode()).decode()}
-    capability = {
-        "Tailscale-App-Capabilities": '{"melvinmng.github.io/cap/tagwerk-ingest":[{"scope":"events-v1"}]}'
-    }
     with (
         tempfile.TemporaryDirectory(dir="/tmp") as directory,
         serve(pilot) as intake,
@@ -157,23 +172,27 @@ def test_private_pilot_gateway_to_dashboard(database, maintenance, reporting, tm
         assert pilot_request(path, WIRE, {})[0] == 403
         assert pilot_request(path, WIRE, {"X-Tagwerk-Pilot": "events-v1"})[0] == 403
         assert pilot_request(path, WIRE, {"Tailscale-App-Capabilities": "{}"})[0] == 403
-        assert pilot_request(path, WIRE, capability, "/api/report")[0] == 404
-        assert pilot_request(path, WIRE, capability, "/v1/events?extra=x")[0] == 400
-        assert send(internal, "/v1/events", "POST", WIRE, {**headers(WIRE), **capability})[0] == 403
+        for target in ["/api/report", "/ready", "/", "/status", "/v1/events/"]:
+            assert pilot_request(path, WIRE, {}, target)[0] == 404
+        assert pilot_request(path, WIRE, {}, "/v1/events?extra=x")[0] == 400
+        assert send(internal, "/v1/events", "POST", WIRE, headers(WIRE))[0] == 403
         assert send(private, "/api/report")[0] == 401
-        assert pilot_request(path, sample("calendar_saved"), capability) == (400, b"")
-        assert pilot_request(path, sample("calendar_write", channel="diagnostics"), capability) == (
-            400,
-            b"",
-        )
+        assert pilot_request(path, sample("calendar_saved"), ticket(path))[0] == 400
+        assert pilot_request(path, sample("calendar_write", channel="diagnostics"), ticket(path))[0] == 400
+        assert pilot_request(path, b'{"note":"synthetic"}', ticket(path))[0] == 400
+        # Stay under the real global two-request-per-second budget.
         for index in range(10):
             body = (
                 WIRE
                 if not index
                 else json.dumps({**json.loads(WIRE), "session": str(uuid4()).upper()}).encode()
             )
-            assert pilot_request(path, body, capability) == (204, b"")
-        assert pilot_request(path, WIRE, capability) == (204, b"")
+            time.sleep(1)
+            grant = ticket(path)
+            assert pilot_request(path, body, grant) == (204, b"", None)
+        assert pilot_request(path, body, grant)[0] == 409
+        assert pilot_request(path, WIRE, ticket(path))[0] == 204
+        assert 429 in [pilot_request(path, b"{}", {"X-Tagwerk-Ticket": "request"})[0] for _ in range(15)]
         with database() as db:
             assert db.execute("SELECT COUNT(*) FROM metrics.samples").fetchone()[0] == 20
             db.execute("UPDATE metrics.samples SET received = CURRENT_DATE - 1")
@@ -199,11 +218,20 @@ def test_pilot_cannot_fall_back_to_shared_test_key(database, ingest):
             assert client.post("/v1/events", content=WIRE, headers=attempt).status_code == 403
         grant = {"X-Tagwerk-Pilot": "events-v1", "Content-Type": "application/json"}
         assert ingest.post("/v1/events", content=WIRE, headers=grant).status_code == 401
+
+        def permit():
+            result = client.post(
+                "/v1/events", content=b"{}", headers={**grant, "X-Tagwerk-Ticket": "request"}
+            )
+            assert result.status_code == 200
+            return {**grant, "X-Tagwerk-Ticket": result.headers["X-Tagwerk-Ticket"]}
+
+        assert client.post("/v1/events", content=WIRE, headers=grant).status_code == 403
         for invalid in (sample(build=44), sample("calendar_failed", None), b'{"note":"synthetic"}'):
-            assert client.post("/v1/events", content=invalid, headers=grant).status_code == 400
+            assert client.post("/v1/events", content=invalid, headers=permit()).status_code == 400
         assert (
             client.post(
-                "/v1/events", content=sample("sync_offline", channel="diagnostics"), headers=grant
+                "/v1/events", content=sample("sync_offline", channel="diagnostics"), headers=permit()
             ).status_code
             == 204
         )

@@ -5,17 +5,27 @@ import TagwerkTelemetry
 enum AppTelemetry {
     static let launch = makeLaunch()
     static let client = launch?.client ?? makeClient()
-    static var origin: String? { pilot?.origin }
+    static var origin: String? { target["host"].flatMap { TelemetryPilot.destination(host: $0) } }
+
+    private static let target: [String: String] = {
+        #if os(iOS) && !targetEnvironment(simulator) && !TAGWERK_TELEMETRY_TEST
+        guard let url = Bundle.main.url(forResource: "TelemetryTarget", withExtension: "plist"),
+              let data = try? Data(contentsOf: url),
+              let fields = try? PropertyListDecoder().decode([String: String].self, from: data)
+        else { return [:] }
+        return fields
+        #else
+        return [:]
+        #endif
+    }()
 
     private static let pilot: TelemetryPilot? = {
-        #if TAGWERK_TELEMETRY_PILOT && !TAGWERK_TELEMETRY_TEST && !DEBUG && os(iOS) && !targetEnvironment(simulator)
+        #if !TAGWERK_TELEMETRY_TEST && !DEBUG && os(iOS) && !targetEnvironment(simulator)
         let bundle = Bundle.main
-        guard let url = bundle.url(forResource: "TelemetryPilot", withExtension: "plist"),
-              let data = try? Data(contentsOf: url),
-              let configuration = try? PropertyListDecoder().decode([String: String].self, from: data),
+        guard target["approval"] != nil,
               let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String else { return nil }
-        return TelemetryPilot(configuration: configuration, bundleID: bundle.bundleIdentifier,
+        return TelemetryPilot(configuration: target, bundleID: bundle.bundleIdentifier,
                               version: version, build: build)
         #else
         return nil
@@ -62,7 +72,7 @@ enum AppTelemetry {
         }
         #endif
         #endif
-        // The standard app never opens a consent file or restores pending samples.
+        // Without release approval the app never opens a consent file or restores pending samples.
         return TelemetryClient(release: nil, transport: nil, directory: nil)
     }
 

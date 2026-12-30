@@ -1,0 +1,26 @@
+[Unit]
+Description=Tagwerk telemetry intake and private report
+Wants=network-online.target time-sync.target
+Requires=docker.service tailscaled.service
+After=network-online.target time-sync.target docker.service tailscaled.service
+RequiresMountsFor=/data/tagwerk-telemetry
+ConditionPathExists=/etc/tagwerk-telemetry/approved.env
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+TimeoutStartSec=600
+WorkingDirectory=/opt/tagwerk-telemetry
+EnvironmentFile=/etc/tagwerk-telemetry/approved.env
+ExecStart=/usr/bin/python3 -B operate.py
+ExecStopPost=/usr/bin/python3 -B operate.py --stop
+Restart=always
+RestartSec=60
+TimeoutStopSec=150
+UMask=0077
+LimitCORE=0
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target

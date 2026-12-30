@@ -1,0 +1,94 @@
+"""Generate the private destination separately from release approval. Never log either file."""
+
+import os
+import plistlib
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+APP = Path(__file__).resolve().parent
+LOCAL = Path.home() / "Library/Application Support/Tagwerk/Telemetry"
+RESOURCE = "TelemetryTarget.plist"
+OUTPUT = APP / "build" / RESOURCE
+LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+MANIFEST = "PrivacyInfo.xcprivacy"
+
+
+def require(condition):
+    if not condition:
+        raise ValueError("Invalid telemetry configuration")
+
+
+def read(path):
+    with path.open("rb") as stream:
+        return plistlib.load(stream)
+
+
+def write(path, data):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        plistlib.dump(data, stream)
+    os.replace(temporary, path)
+
+
+def destination(required):
+    source = LOCAL / "target.plist"
+    if not required and not source.exists():
+        return {}
+    target = read(source)
+    require(isinstance(target, dict) and set(target) == {"host"})
+    require(re.fullmatch(LABEL + r"\." + LABEL + r"\.ts\.net", target["host"]))
+    return target
+
+
+def release_configuration(commit, version, build, internal):
+    target = destination(required=True)
+    approval = LOCAL / "approval.plist"
+    if approval.exists() and internal == "false":
+        require(re.fullmatch(r"[a-f0-9]{40}", commit))
+        require(re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?", version))
+        require(re.fullmatch(r"[1-9][0-9]{0,5}", build))
+        target.update(approval="funnel-v1", release=version + ":" + build)
+        require(read(approval) == dict(target, commit=commit))
+    return target
+
+
+def main(operation, *args):
+    if operation == "generate":
+        # XcodeGen also runs on development machines and CI without a configured destination.
+        OUTPUT.unlink(missing_ok=True)
+        write(OUTPUT, destination(required=False))
+        return
+    commit, version, build, internal, *paths = args
+    require(internal in ("true", "false"))
+    target = release_configuration(commit, version, build, internal)
+    enabled = "approval" in target
+    expected = read(APP / ("TelemetryTest" if enabled else "Tagwerk") / MANIFEST)
+    require(expected["NSPrivacyTracking"] is False)
+    require(len(expected["NSPrivacyCollectedDataTypes"]) == (4 if enabled else 0))
+    if operation == "prepare":
+        # Only the release helper's disposable git archive is eligible for this operation.
+        require(Path.cwd().resolve() == APP and APP.parent.name.startswith("work."))
+        require(read(OUTPUT) == destination(required=True))
+        if enabled:
+            write(APP / "Tagwerk" / MANIFEST, expected)
+            write(OUTPUT, target)
+        print("Telemetry destination verified. Collection " + ("approved for this build." if enabled else "disabled."))
+    elif operation == "verify":
+        bundle = Path(paths[0])
+        require(read(bundle / RESOURCE) == target)
+        require(plistlib.dumps(read(bundle / MANIFEST)) == plistlib.dumps(expected))
+        require(not (bundle / "TelemetryPilot.plist").exists())
+        require(not list((bundle / "PlugIns").glob("*.appex/" + RESOURCE)))
+        print("Archived telemetry destination, approval and manifest verified.")
+    else:
+        raise ValueError("Unknown operation")
+
+
+if __name__ == "__main__":
+    try:
+        main(*sys.argv[1:])
+    except Exception:
+        sys.exit("Telemetry target, release approval or privacy manifest invalid. Release stopped.")

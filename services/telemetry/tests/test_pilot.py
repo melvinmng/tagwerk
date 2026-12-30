@@ -39,7 +39,10 @@ def test_effective_pilot_configuration_is_isolated_and_held():
         with pytest.raises(ValueError):
             verify(config, "1.0:42", "held")
         service["ports"] = old
-    data = next(m for m in config["services"]["db"]["volumes"] if m["type"] == "tmpfs")
+    data = next(m for m in config["services"]["db"]["volumes"] if not m.get("read_only"))
+    data["source"] = "/tmp/plain"
+    with pytest.raises(ValueError):
+        verify(config, "1.0:42", "held")
     data["type"] = "volume"
     with pytest.raises(ValueError):
         verify(config, "1.0:42", "held")

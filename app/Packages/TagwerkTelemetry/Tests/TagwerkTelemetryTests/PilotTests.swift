@@ -16,12 +16,15 @@ struct PilotTests {
     private let release = TelemetryRelease(version: "1.0", build: "42")!
     private let offline = Offline()
 
-    @Test func onlyReviewedReleaseAndPrivateOriginCanSend() throws {
+    @Test func onlyReviewedReleaseAndExpectedOriginCanSend() throws {
         func pilot(_ host: String, build: String = "42", id: String = "com.melvinmng.tagwerk") -> TelemetryPilot? {
-            TelemetryPilot(configuration: ["approval": "private-pilot-v1", "release": "1.0:42", "host": host],
+            TelemetryPilot(configuration: ["approval": "funnel-v1", "release": "1.0:42", "host": host],
                            bundleID: id, version: "1.0", build: build)
         }
         let host = "receiver.example.ts.net"
+        #expect(TelemetryPilot.destination(host: host) == "https://receiver.example.ts.net:10000")
+        #expect(TelemetryPilot(configuration: ["host": host], bundleID: "com.melvinmng.tagwerk",
+                               version: "1.0", build: "42") == nil)
         for invalid in ["", "http://localhost", "a.b.ts.net/", "a.b.ts.net:443", "a.b.ts.net.evil.com",
                         "name@a.b.ts.net", "a.b.ts.net?token", "a.b.ts.net#x", "a.-b.ts.net", "a.b.ts.net\n"] {
             #expect(pilot(invalid) == nil)
@@ -32,7 +35,17 @@ struct PilotTests {
         let configuration = try #require(pilot(host))
         let transport = try #require(PrivateTelemetryTransport(pilot: configuration))
         let request = transport.request(Data(), day: 1)
-        #expect(request.url?.absoluteString == "https://receiver.example.ts.net:10443/v1/events")
+        #expect(request.url?.absoluteString == "https://receiver.example.ts.net:10000/v1/events")
+        let challenge = transport.ticketRequest()
+        #expect(challenge.url == request.url && challenge.httpBody == Data("{}".utf8))
+        #expect(challenge.value(forHTTPHeaderField: "X-Tagwerk-Ticket") == "request")
+        let ticket = String(repeating: "a", count: 48)
+        let url = try #require(request.url)
+        for (status, value) in [(200, ticket), (200, "bad"), (200, ticket + "0"), (503, ticket)] {
+            let response = try #require(HTTPURLResponse(url: url, statusCode: status,
+                                                     httpVersion: nil, headerFields: ["X-Tagwerk-Ticket": value]))
+            #expect(PrivateTelemetryTransport.ticket(from: response) == (status == 200 && value == ticket ? ticket : nil))
+        }
         #expect(request.httpMethod == "POST")
         #expect(request.httpShouldHandleCookies == false)
         #expect(request.allHTTPHeaderFields?.keys.sorted() == ["Accept-Language", "Content-Type", "User-Agent"])
