@@ -145,7 +145,7 @@ BEGIN
     GROUP BY version, build, channel, kind
     ON CONFLICT DO NOTHING;
 
-    -- Leave safety margins for the hourly sweep. There are no raw or aggregate database backups.
+    -- Leave safety margins for the hourly sweep and the short-lived encrypted recovery file.
     DELETE FROM metrics.samples WHERE received <= today - 21;
     DELETE FROM metrics.budget WHERE received < today;
     DELETE FROM metrics.daily WHERE period <= today - 89;

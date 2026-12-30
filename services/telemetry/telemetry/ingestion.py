@@ -1,3 +1,4 @@
+import secrets
 import time
 from collections import deque
 from threading import Lock
@@ -32,6 +33,24 @@ class Budget:
             return True
 
 
+class Tickets:
+    """One-use delivery permits, independent of user, IP or device. Never attest app identity."""
+
+    def __init__(self):
+        self.pending: dict[str, float] = {}
+
+    def issue(self, now: float) -> str | None:
+        self.pending = {token: expiry for token, expiry in self.pending.items() if expiry > now}
+        if len(self.pending) >= 60:
+            return None
+        token = secrets.token_hex(24)
+        self.pending[token] = now + 60
+        return token
+
+    def consume(self, token: str, now: float) -> bool:
+        return len(token) == 48 and self.pending.pop(token, 0) > now
+
+
 def application() -> FastAPI:
     return FastAPI(
         docs_url=None,
@@ -50,6 +69,7 @@ def create_ingest(
         raise ValueError("Missing admission configuration")
     app = application()
     budget = Budget(limit)
+    tickets = Tickets()
 
     @app.get("/ready")
     def ready():
@@ -89,6 +109,18 @@ def create_ingest(
                 body.extend(chunk)
             if len(body) != size:
                 return Response(status_code=400)
+            if pilot:
+                # Single event loop, no await between lookup and removal. A restart invalidates all tickets.
+                values = headers.getlist("x-tagwerk-ticket")
+                if values == ["request"] and body == b"{}":
+                    token = tickets.issue(time.monotonic())
+                    if token is None:
+                        return Response(status_code=429)
+                    return Response(headers={"X-Tagwerk-Ticket": token, "Cache-Control": "no-store"})
+                if len(values) != 1 or not values[0]:
+                    return Response(status_code=403)
+                if not tickets.consume(values[0], time.monotonic()):
+                    return Response(status_code=409)
             if key is not None and not authenticated(
                 bytes(body),
                 signatures[0].encode("latin-1"),

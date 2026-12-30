@@ -110,8 +110,8 @@ private struct TelemetryChoices: View {
 
     var body: some View {
         WrappingTextLabel(text: String(localized: "Beides ist freiwillig. Alle Funktionen bleiben verfügbar. Du kannst jede Freigabe unter Einstellungen › Datenschutz › Tagwerk verbessern jederzeit widerrufen."))
-        if let origin = AppTelemetry.origin {
-            Text("Melvin Manning erhält über Tailscale nur die freigegebenen Meldungen. Im privaten Netz fallen Verbindungsdaten an.")
+        if client.available, let origin = AppTelemetry.origin {
+            Text("Melvin Manning erhält über Tailscale nur die freigegebenen Meldungen. Der öffentliche HTTPS-Eingang verarbeitet Verbindungsdaten.")
             Text(verbatim: origin).font(.footnote).textSelection(.enabled)
         }
         choice(client.usage, title: "Nutzungsstatistik",

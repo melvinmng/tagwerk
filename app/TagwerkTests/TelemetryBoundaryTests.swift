@@ -8,7 +8,12 @@ struct TelemetryBoundaryTests {
     @Test @MainActor
     func standardAppCannotStartCollectionWithEitherPermission() throws {
         #expect(AppTelemetry.launch == nil)
+        #if targetEnvironment(simulator)
         #expect(AppTelemetry.origin == nil)
+        #endif
+        let target = try #require(Bundle.main.url(forResource: "TelemetryTarget", withExtension: "plist"))
+        let fields = try PropertyListDecoder().decode([String: String].self, from: Data(contentsOf: target))
+        #expect(fields.isEmpty || Set(fields.keys) == ["host"])
         #expect(Bundle.main.url(forResource: "TelemetryPilot", withExtension: "plist") == nil)
         let client = AppTelemetry.client
         try #require(!client.available)

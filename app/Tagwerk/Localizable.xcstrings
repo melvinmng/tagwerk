@@ -33579,12 +33579,12 @@
         }
       }
     },
-    "Melvin Manning erhält über Tailscale nur die freigegebenen Meldungen. Im privaten Netz fallen Verbindungsdaten an.": {
+    "Melvin Manning erhält über Tailscale nur die freigegebenen Meldungen. Der öffentliche HTTPS-Eingang verarbeitet Verbindungsdaten.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Melvin Manning receives only the reports you allow, via Tailscale. The private network processes connection metadata."
+            "value": "Melvin Manning receives only the reports you allow, via Tailscale. The public HTTPS endpoint processes connection metadata."
           }
         }
       }

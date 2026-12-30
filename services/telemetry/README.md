@@ -1,6 +1,6 @@
 # Privater Telemetriedienst
 
-Der [private Pilot](PILOT.md) hat einen eigenen Startweg, einen geschützten Unix-Socket, ein flüchtiges Datenbankvolume und ein gesondertes App-Projekt. Die folgenden Startbefehle gelten ausschließlich für synthetische Tests.
+Der [Betrieb auf dem Pi](PILOT.md) verwendet einen eigenen Startweg, einen dedizierten HTTPS-Eingang vor einem Unix-Socket, ein verschlüsseltes Datenbankvolume und die reguläre App mit gesonderter Buildfreigabe. Die folgenden Startbefehle gelten ausschließlich für synthetische Tests.
 
 Dieser Ordner ist unabhängig von der öffentlichen Website. Er enthält eine Testumgebung für synthetische Daten. Es gibt keinen öffentlichen Port, keine automatisch eingerichtete Freigabe und keinen Versand an GitHub, E-Mail, Messenger oder einen Analysedienst. [Datenvertrag, Kennzahlen, Einwilligung und Abnahme](../../docs/telemetry.md)
 
@@ -54,7 +54,7 @@ Nur den öffentlichen Zertifikatsteil auf das Prüfgerät übernehmen, dessen Fi
 
 Die [gesonderte XcodeGen-Spezifikation](../../app/project-telemetry.yml) beschränkt das App-Target auf den Simulator und setzt `SKIP_INSTALL`. Sie verwendet eine andere Bundle-ID und das [Testmanifest](../../app/TelemetryTest/PrivacyInfo.xcprivacy). Nur die Debug-Konfiguration für den Simulator definiert dort `TAGWERK_TELEMETRY_TEST`. Zusätzlich prüft die App die Test-Bundle-ID und verlangt einen vorübergehenden Schlüssel über die Prozessumgebung. Das einzige Versandziel ist `https://localhost:8443`.
 
-Das reguläre Archiv verwendet `Tagwerk.xcodeproj`, das Schema `Tagwerk`, die Konfiguration `Release` und das [reguläre Manifest](../../app/Tagwerk/PrivacyInfo.xcprivacy). Die Standard-App öffnet keine Telemetrie-Warteschlange und liest keine frühere Einwilligung ein. Auch das programmgesteuerte Einschalten beider Optionen bleibt wirkungslos. Der [Grenztest](../../app/TagwerkTests/TelemetryBoundaryTests.swift) prüft dieses Verhalten am regulären App-Target. Die gesonderte Testkonfiguration darf nicht für eine Veröffentlichung verwendet werden.
+Ohne Betriebsfreigabe verwendet das reguläre Archiv `Tagwerk.xcodeproj`, das Schema `Tagwerk`, die Konfiguration `Release` und das [reguläre Manifest](../../app/Tagwerk/PrivacyInfo.xcprivacy). Die App öffnet dann keine Telemetrie-Warteschlange und liest keine frühere Einwilligung ein. Auch das programmgesteuerte Einschalten beider Optionen bleibt wirkungslos. Der [Grenztest](../../app/TagwerkTests/TelemetryBoundaryTests.swift) prüft dieses Verhalten am regulären App-Target. Die gesonderte Testkonfiguration darf nicht für eine Veröffentlichung verwendet werden.
 
 Für eine manuelle Abnahme nur einen isolierten Simulator mit erfundenen Daten, ohne persönliche Kalender, Konten oder Backups verwenden. Das Projekt bei Bedarf mit `cd app && xcodegen generate --spec project-telemetry.yml` aus dem Repository erzeugen. Das Schema Tagwerk im separaten Projekt wählen. Das lokal geprüfte Testzertifikat muss in der Testumgebung gültig sein. Den Base64-Wert von `secrets/admission` nur als vorübergehende Prozessvariable `TAGWERK_TEST_ADMISSION` bereitstellen. Keine Einträge in gemeinsam genutzten Schemen, Build-Einstellungen, Startargumenten, Konsolenausgaben oder Versionskontrolle. Nach Abschluss der Abnahme das Testzertifikat und den Schlüssel entfernen.
 

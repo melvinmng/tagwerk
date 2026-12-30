@@ -1,0 +1,64 @@
+"""Use only ephemeral credentials and a disposable PostgreSQL cluster."""
+
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+import pytest
+from conftest import ROOT, WIRE, headers
+
+
+@pytest.mark.skipif(sys.platform != "linux" or not shutil.which("age-keygen"), reason="Linux with age")
+def test_encrypted_restore_and_expiry(database, ingest, tmp_path):
+    script = ROOT / "checkpoint.sh"
+    with database() as db:
+        directory = db.info.host
+        db.autocommit = True
+        db.execute("CREATE DATABASE tagwerk TEMPLATE postgres")
+    env = dict(os.environ, CHECKPOINT_DIR=str(tmp_path), PGHOST=directory)
+    tmp_path.chmod(0o700)
+    try:
+        private = subprocess.check_output(["age-keygen"], stderr=subprocess.DEVNULL)
+        (tmp_path / "recipient").write_bytes(subprocess.check_output(["age-keygen", "-y"], input=private))
+        # Restore to an empty database with the same reviewed schema, never to the source.
+        assert ingest.post("/v1/events", content=WIRE, headers=headers(WIRE)).status_code == 204
+        with database() as db:
+            db.autocommit = True
+            db.execute("ALTER DATABASE tagwerk RENAME TO restored")
+            db.execute("CREATE DATABASE tagwerk TEMPLATE postgres")
+        subprocess.run([script, "save"], env=env, check=True)
+        sealed = tmp_path / "tagwerk.pgdump.age"
+        assert sealed.read_bytes().startswith(b"age-encryption.org")
+        subprocess.run([script, "verify"], input=private, env=env, check=True)
+        archive = subprocess.check_output(["age", "-d", "-i", "-", sealed], input=private)
+        subprocess.run(
+            ["pg_restore", "-h", directory, "-U", "postgres", "-d", "restored", "-1"],
+            input=archive,
+            check=True,
+        )
+        result = subprocess.check_output(
+            [
+                "psql",
+                "-h",
+                directory,
+                "-U",
+                "postgres",
+                "-d",
+                "restored",
+                "-Atqc",
+                "SELECT metrics.maintain(); SELECT count(*) FROM metrics.samples",
+            ]
+        )
+        assert result.strip() == b"2"
+        then = time.time() - 43201
+        os.utime(sealed, (then, then))
+        assert subprocess.run([script, "verify"], input=private, env=env).returncode != 0
+        subprocess.run([script, "expire"], env=env, check=True)
+        assert not sealed.exists()
+    finally:
+        with database() as db:
+            db.autocommit = True
+            db.execute("DROP DATABASE IF EXISTS restored")
+            db.execute("DROP DATABASE IF EXISTS tagwerk")
