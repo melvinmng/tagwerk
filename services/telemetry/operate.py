@@ -74,6 +74,9 @@ def edge_identity():
     dns = node["DNSName"].rstrip(".").lower()
     require(
         status.get("BackendState") == "Running"
+        and node.get("Tags") == ["tag:tagwerk-ingest"]
+        and not node.get("ExitNodeOption")
+        and not status.get("ExitNodeStatus")
         and node["ID"]
         and node["ID"] == os.getenv("PILOT_EDGE_ID")
         and dns.endswith(".ts.net")
@@ -146,9 +149,11 @@ def prepare():
         os.environ["PILOT_RELEASES"],
         os.getenv("PILOT_REPORTS", "held"),
     )
-    recover_route()
     unlock()
     run("./init-pilot.sh")
+    (RUNTIME / "edge-started").touch()
+    run("./isolated-edge.sh", "start")
+    recover_route()
     (RUNTIME / "started").touch()
     run(*COMPOSE, "up", "--pull", "never", "--no-build", "--wait", "db")
     run(
@@ -250,6 +255,10 @@ def supervise():
 def stop():
     if not (RUNTIME / "opened").exists():
         return
+    edge_started = RUNTIME / "edge-started"
+    if edge_started.exists():
+        run("./isolated-edge.sh", "stop")
+        edge_started.unlink()
     started = RUNTIME / "started"
     if started.exists():
         run(*COMPOSE, "down", "--timeout", "30")

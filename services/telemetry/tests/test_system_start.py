@@ -59,6 +59,8 @@ def test_failed_sweep_blocks_ingress_and_next_start_can_resume(monkeypatch, tmp_
     operate.subprocess.Popen.assert_not_called()
     monkeypatch.setattr(operate, "STORAGE", tmp_path / "mount")
     operate.stop()
+    calls = [item.args for item in operate.run.call_args_list]
+    assert calls.index(("./isolated-edge.sh", "start")) < calls.index(("./isolated-edge.sh", "stop"))
     assert not list(tmp_path.iterdir())
     operate.run.reset_mock()
     operate.run.side_effect = None
@@ -133,7 +135,7 @@ def test_edge_requires_distinct_pinned_identity(monkeypatch, tmp_path):
     monkeypatch.setattr(operate, "EDGE_SOCKET", path)
     monkeypatch.setattr(operate, "secure", lambda p: True)
     main = {"ID": "private", "DNSName": "private.example.ts.net."}
-    edge = {"ID": "dedicated", "DNSName": "receiver.example.ts.net."}
+    edge = {"ID": "dedicated", "DNSName": "receiver.example.ts.net.", "Tags": ["tag:tagwerk-ingest"]}
 
     def status(*args):
         return json.dumps({"BackendState": "Running", "Self": edge if args[:2] == operate.EDGE else main})
@@ -150,6 +152,11 @@ def test_edge_requires_distinct_pinned_identity(monkeypatch, tmp_path):
         for key in ("PILOT_EDGE_DNS", "PILOT_EDGE_ID"):
             with monkeypatch.context() as context:
                 context.delenv(key)
+                with pytest.raises(ValueError, match="identity"):
+                    operate.recover_route()
+        for tags in ([], ["tag:other"], ["tag:tagwerk-ingest", "tag:other"]):
+            with monkeypatch.context() as context:
+                context.setitem(edge, "Tags", tags)
                 with pytest.raises(ValueError, match="identity"):
                     operate.recover_route()
         edge.update(main)
