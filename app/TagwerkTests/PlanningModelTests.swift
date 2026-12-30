@@ -4158,6 +4158,39 @@ struct PlanningModelTests {
         #expect(content.deadlines.map(\.title) == ["Anmeldung"])
     }
 
+    @Test func weekRows_keepDeadlineOrderAndSeparateDays() async throws {
+        settings.deadlineCalendarIDs = ["uni"]
+        local.tasks.append(TaskItem(id: id("Report"), title: "Report", notes: nil,
+                                    due: DueDate(year: 2026, month: 11, day: 18, hour: 12), priority: .p1,
+                                    estimateMinutes: nil, isCompleted: false, container: TaskContainer(id: "local", name: "Local", colorHex: nil),
+                                    url: nil, version: "1", editableFields: []))
+        calendarStore.storedEvents = [
+            timedEvent("morning", at(18, 9), at(18, 10)),
+            CalendarEvent(id: "exam", externalID: nil, calendarID: "uni", title: "Exam", start: at(18, 16), end: at(18, 17),
+                          isAllDay: false, url: nil, isBusy: true, version: "1"),
+            CalendarEvent(id: "trip", externalID: nil, calendarID: "work", title: "Trip", start: at(18, 0), end: at(19, 0),
+                          isAllDay: true, url: nil, isBusy: true, version: "1"),
+            CalendarEvent(id: "due", externalID: nil, calendarID: "uni", title: "Due", start: at(18, 0), end: at(19, 0),
+                          isAllDay: true, url: nil, isBusy: true, version: "1"),
+            timedEvent("next", at(19, 11), at(19, 12)),
+        ]
+        let model = await weekModel()
+        let plan = try weekPlan(model, day: 18)
+        let content = model.weekContent(for: plan)
+        let due = try #require(content.deadlines.first { $0.eventID == "due" })
+        let report = try #require(content.deadlines.first { $0.title == "Report" })
+        let exam = try #require(content.timed.first { $0.event.id == "exam" })
+        let trip = try #require(content.allDay.first)
+        let morning = try #require(content.timed.first { $0.event.id == "morning" })
+        #expect(content.weekRows == [.deadline(due), .allDay(trip), .timed(morning), .deadline(report), .timed(exam)])
+
+        let next = try weekPlan(model, day: 19)
+        let following = model.weekContent(for: next)
+        #expect(following.weekRows.map(\.id) == ["timed:next"])
+        let empty = try weekPlan(model, day: 20)
+        #expect(model.weekContent(for: empty).weekRows.isEmpty)
+    }
+
     @Test func weekContent_emptyDayHasNoEntries() async throws {
         let model = await weekModel()
         let content = model.weekContent(for: try weekPlan(model, day: 20))

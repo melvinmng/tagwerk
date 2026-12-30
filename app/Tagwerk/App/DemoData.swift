@@ -758,6 +758,11 @@ enum DemoData {
             try reminder("Bericht überarbeiten", due: -2, priority: 5)
             try reminder("Literatur sichten", due: 0)
         }
+        if isBusyAgenda && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestTimedDeadline") {
+            let report = try reminder("Projektbericht abgeben", due: 0, priority: 1)
+            report.dueDateComponents = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: at(0, 16, 50))
+            try store.save(report, commit: false)
+        }
         try reminder("Einkaufen", due: nil)
         try store.commit()
         if seedPretestWithReminder {
