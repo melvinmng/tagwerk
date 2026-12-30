@@ -343,11 +343,8 @@ final class FriendsModel {
     @discardableResult
     func save(_ draft: FriendContactDraft, for id: UUID, source: FriendContactSource = .manual) -> Bool {
         guard let friend = store.friend(id),
-              let entry = store.logContact(friendID: id, day: draft.day, kind: draft.kind, note: draft.note, source: source) else { return false }
-        let name = friend.displayName
-        let entryID = entry.id
-        let store = self.store
-        var notice = UndoCenter.Notice(title: name, action: { store.deleteContact(entryID) })
+              let undo = store.logContactWithUndo(draft, for: friend, source: source) else { return false }
+        var notice = UndoCenter.Notice(title: friend.displayName, action: undo)
         switch draft.kind {
         case .met: notice.caption = "Getroffen"
         case .called: notice.caption = "Telefoniert"
@@ -365,7 +362,7 @@ final class FriendsModel {
     func markSeenToday(_ id: UUID) -> SeenTodayResult {
         guard let friend = store.friend(id) else { return .unknownFriend }
         let name = friend.displayName
-        guard let entry = store.logContact(friendID: id, day: store.today, kind: .met, source: .manual) else {
+        guard let undo = store.logContactWithUndo(FriendContactDraft(day: store.today), for: friend) else {
             var notice = UndoCenter.Notice(title: name, action: {})
             notice.caption = "Schon eingetragen"
             notice.showsAction = false
@@ -373,9 +370,7 @@ final class FriendsModel {
             showNotice(notice)
             return .alreadyLogged
         }
-        let entryID = entry.id
-        let store = self.store
-        var notice = UndoCenter.Notice(title: name, action: { store.deleteContact(entryID) })
+        var notice = UndoCenter.Notice(title: name, action: undo)
         notice.caption = "Heute gesehen"
         notice.actionHint = "Entfernt den Eintrag wieder"
         notice.announcement = String(localized: "Heute gesehen: \(name). Rückgängig verfügbar.")
