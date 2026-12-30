@@ -15,7 +15,13 @@ def main():
     logging.disable(logging.CRITICAL)
     role = os.environ["ROLE"]
     if role == "ingest":
-        app = create_ingest(store_for(role), allowed_releases(os.environ["RELEASES"]), admission_key())
+        pilot = os.environ.get("DATASET") == "approved-pilot"
+        app = create_ingest(
+            store_for(role),
+            allowed_releases(os.environ["RELEASES"]),
+            None if pilot else admission_key(),
+            pilot=pilot,
+        )
     elif role == "report":
         from .reporting import create_report
 

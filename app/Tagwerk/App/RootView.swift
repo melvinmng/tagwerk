@@ -2,6 +2,12 @@ import SwiftUI
 import TagwerkCore
 
 struct RootView: View {
+    private let initialPrivacyChoice: ((Bool, Bool) -> Void)?
+
+    init(initialPrivacyChoice: ((Bool, Bool) -> Void)? = nil) {
+        self.initialPrivacyChoice = initialPrivacyChoice
+    }
+
     @Environment(AppEnvironment.self) private var environment
     @State private var calendarImport: CalendarImport?
     @State private var selectedTab = 0
@@ -153,6 +159,15 @@ struct RootView: View {
         // The one confirmation capsule over the tab bar; a sheet that stays open after "Erledigt" shows it itself.
         .undoCapsuleHost(.tabLevel(accessoryVisible: UndoCapsuleMetrics.isAccessoryVisible(
             focusRunning: environment.focus.isRunning, bibleSessionOpen: sessionCapsule != nil)))
+        // Keep the tabs mounted for deep links, focus restoration, import sheets and the separate alarm window.
+        .allowsHitTesting(initialPrivacyChoice == nil)
+        .accessibilityHidden(initialPrivacyChoice != nil)
+        .overlay {
+            if let initialPrivacyChoice {
+                TelemetryStartView(finish: initialPrivacyChoice)
+                    .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+            }
+        }
         .sheet(item: $endingBibleSession) { model in
             BibleSessionEndSheet(model: model) {}
         }
@@ -499,6 +514,6 @@ struct RootView: View {
     }
 
     private var showsSetup: Binding<Bool> {
-        Binding(get: { !environment.settings.setupCompleted }, set: { _ in })
+        Binding(get: { initialPrivacyChoice == nil && !environment.settings.setupCompleted }, set: { _ in })
     }
 }

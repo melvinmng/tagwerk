@@ -76,6 +76,16 @@ enum Signal: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    var allowedInPilot: Bool {
+        switch self {
+        case .calendarSaved, .calendarSystemSaved, .calendarCancelled, .calendarFailed, .calendarWrite: false
+        case .dayGenerated, .dayEmpty, .dayCancelled, .assistedGenerated, .assistedEmpty, .assistedCancelled,
+             .assistedFailed, .proposalAccepted, .proposalDiscarded, .proposalFailed, .taskSaved, .taskCancelled,
+             .taskFailed, .syncCompleted, .syncCancelled, .syncFailed, .plannerUnavailable, .plannerResponse,
+             .proposalWrite, .taskWrite, .reminderWrite, .syncOffline, .syncDenied, .syncService: true
+        }
+    }
+
     var measuresDuration: Bool {
         switch self {
         case .dayGenerated, .assistedGenerated, .taskSaved, .calendarSaved, .syncCompleted: true

@@ -17,10 +17,16 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
-/// For a private test deployment only. The admission key is shared by the whole deployment and is not an identity.
+/// The test service uses HMAC. The private pilot authenticates at the tailnet boundary.
 public struct PrivateTelemetryTransport: TelemetryTransport {
     private let endpoint: URL
-    private let key: SymmetricKey
+    private let key: SymmetricKey?
+
+    public init?(pilot: TelemetryPilot) {
+        guard let url = URL(string: pilot.origin) else { return nil }
+        endpoint = url.appending(path: "v1/events")
+        key = nil
+    }
 
     public init?(origin: String, admissionKey: Data) {
         guard let parts = URLComponents(string: origin), parts.scheme == "https",
@@ -32,14 +38,16 @@ public struct PrivateTelemetryTransport: TelemetryTransport {
     }
 
     func request(_ body: Data, day: Int) -> URLRequest {
-        // The verifier accepts today and yesterday. No clock value or additional ID travels on the wire.
-        let message = Data("tagwerk-v1/\(day)\n".utf8) + body
-        let signature = HMAC<SHA256>.authenticationCode(for: message, using: key)
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.httpBody = body
         request.httpShouldHandleCookies = false
-        request.setValue(Data(signature).base64EncodedString(), forHTTPHeaderField: "X-Tagwerk-Signature")
+        if let key {
+            // The verifier accepts today and yesterday. No clock value or additional ID travels on the wire.
+            let message = Data("tagwerk-v1/\(day)\n".utf8) + body
+            let signature = HMAC<SHA256>.authenticationCode(for: message, using: key)
+            request.setValue(Data(signature).base64EncodedString(), forHTTPHeaderField: "X-Tagwerk-Signature")
+        }
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Tagwerk", forHTTPHeaderField: "User-Agent")
         request.setValue("*", forHTTPHeaderField: "Accept-Language")

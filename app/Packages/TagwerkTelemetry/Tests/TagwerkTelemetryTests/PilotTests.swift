@@ -1,0 +1,110 @@
+import Foundation
+import Testing
+@testable import TagwerkTelemetry
+
+private actor Offline: TelemetryTransport {
+    var attempts = 0
+
+    func deliver(_ body: Data) async -> DeliveryResult {
+        attempts += 1
+        return .retry
+    }
+}
+
+@MainActor
+struct PilotTests {
+    private let release = TelemetryRelease(version: "1.0", build: "42")!
+    private let offline = Offline()
+
+    @Test func onlyReviewedReleaseAndPrivateOriginCanSend() throws {
+        func pilot(_ host: String, build: String = "42", id: String = "com.melvinmng.tagwerk") -> TelemetryPilot? {
+            TelemetryPilot(configuration: ["approval": "private-pilot-v1", "release": "1.0:42", "host": host],
+                           bundleID: id, version: "1.0", build: build)
+        }
+        let host = "receiver.example.ts.net"
+        for invalid in ["", "http://localhost", "a.b.ts.net/", "a.b.ts.net:443", "a.b.ts.net.evil.com",
+                        "name@a.b.ts.net", "a.b.ts.net?token", "a.b.ts.net#x", "a.-b.ts.net", "a.b.ts.net\n"] {
+            #expect(pilot(invalid) == nil)
+        }
+        #expect(pilot(host, build: "43") == nil)
+        #expect(pilot(host, id: "local.tagwerk.telemetry.test") == nil)
+        #expect(TelemetryPilot(configuration: [:], bundleID: nil, version: "", build: "") == nil)
+        let configuration = try #require(pilot(host))
+        let transport = try #require(PrivateTelemetryTransport(pilot: configuration))
+        let request = transport.request(Data(), day: 1)
+        #expect(request.url?.absoluteString == "https://receiver.example.ts.net:10443/v1/events")
+        #expect(request.httpMethod == "POST")
+        #expect(request.httpShouldHandleCookies == false)
+        #expect(request.allHTTPHeaderFields?.keys.sorted() == ["Accept-Language", "Content-Type", "User-Agent"])
+    }
+
+    @Test func firstLaunchUpgradeRefusalAndWithdrawal() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let root = FileManager.default.temporaryDirectory.appending(path: suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        func launch(_ policy: String = "v1", build: String = "42") -> TelemetryLaunchChoice {
+            TelemetryLaunchChoice(policy: policy, defaults: defaults,
+                                  release: TelemetryRelease(version: "1.0", build: build)!,
+                                  transport: offline, directory: root)
+        }
+        let first = launch()
+        #expect(first.needsDecision)
+        first.client.setActive(true)
+        first.client.record(.taskFailed)
+        first.client.setActive(false)
+        #expect(first.client.usage.pendingCount == 0 && first.client.diagnostics.pendingCount == 0)
+        #expect(await offline.attempts == 0)
+        // Launch interrupted without any choice. Existing onboarding state is irrelevant.
+        let interrupted = launch()
+        #expect(interrupted.needsDecision)
+        interrupted.decide(usage: false, diagnostics: false)
+        interrupted.decide(usage: true, diagnostics: true)
+        #expect(!interrupted.client.usage.isEnabled && !interrupted.client.diagnostics.isEnabled)
+        let upgrade = launch(build: "43")
+        #expect(!upgrade.needsDecision)
+        upgrade.client.setEnabled(.usage, true)
+        upgrade.client.setActive(true)
+        upgrade.client.record(.taskFailed)
+        #expect(upgrade.client.diagnostics.pendingCount == 0)
+        await upgrade.client.usage.sendOne()
+        #expect(await offline.attempts == 1)
+        upgrade.client.setActive(false)
+        upgrade.client.usage.flushStorage()
+        let resumed = launch(build: "43")
+        #expect(resumed.client.usage.pendingCount == 1 && !resumed.needsDecision)
+        resumed.client.setEnabled(.usage, false)
+        let withdrawn = launch()
+        #expect(!withdrawn.needsDecision && !withdrawn.client.usage.isEnabled)
+        #expect(withdrawn.client.usage.pendingCount == 0)
+        withdrawn.client.setEnabled(.diagnostics, true)
+        let changed = launch("new-recipient")
+        #expect(changed.needsDecision && !changed.client.diagnostics.isEnabled)
+        changed.decide(usage: false, diagnostics: true)
+        #expect(changed.client.diagnostics.isEnabled && !changed.client.usage.isEnabled)
+        changed.client.setEnabled(.diagnostics, false)
+    }
+
+    @Test func bothPurposesExcludeCalendarIncludingDiagnosticErrors() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let choice = TelemetryLaunchChoice(policy: "v1", defaults: defaults, release: release,
+                                           transport: offline, directory: nil)
+        choice.decide(usage: true, diagnostics: true)
+        let client = choice.client
+        client.setActive(true)
+        for outcome: TelemetryOutcome in [.calendarSaved, .calendarSystemSaved, .calendarCancelled, .calendarFailed] {
+            client.record(outcome)
+        }
+        #expect(client.usage.pendingCount == 0 && client.diagnostics.pendingCount == 0)
+        client.record(.syncOffline)
+        #expect(client.usage.pendingCount == 1 && client.diagnostics.pendingCount == 1)
+        client.setEnabled(.diagnostics, false)
+        #expect(client.usage.pendingCount == 1 && client.diagnostics.pendingCount == 0)
+        client.setActive(false)
+    }
+}

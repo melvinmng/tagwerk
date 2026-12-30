@@ -8,6 +8,7 @@ import shutil
 import socket
 import ssl
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -159,6 +160,49 @@ def verify(project, folder):
         assert sql("SELECT count(*) FROM metrics.samples") == "0"
         assert sql("SELECT sum(n) FROM metrics.daily") == "20"
         print("Verified TLS, isolation, credentials, replay protection, closed aggregates and retention.")
+
+        if sys.platform == "linux":
+            # Use only the disposable project and its existing images. No Serve daemon or real grants.
+            compose("down", "--volumes", "--timeout", "8")
+            shutil.copy(ROOT / "pilot-nginx.conf", folder)
+            overlay = (ROOT / "compose.pilot.yaml").read_text()
+            overlay = overlay.replace("/run/tagwerk-pilot/", str(folder) + "/").replace(
+                "127.0.0.1:19443:", f"127.0.0.1:{dashboard}:"
+            )
+            (folder / "compose.pilot.yaml").write_text(overlay)
+            directory = folder / "socket"
+            directory.mkdir()
+            # This directory is inside the private temporary root, inaccessible to other host accounts.
+            directory.chmod(0o777)
+            command.extend(["-f", "compose.pilot.yaml"])
+            env.update(PILOT_RELEASES="1.0:42", PILOT_REPORTS="held")
+            compose("up", "--no-build", "-d")
+            wait_until(lambda: report_ready("held"), "Pilot did not start with reporting held")
+
+            def send_pilot(fields):
+                with socket.socket(socket.AF_UNIX) as sock:
+                    sock.settimeout(5)
+                    sock.connect(str(directory / "ingest.sock"))
+                    connection = http.client.HTTPConnection("localhost", timeout=5)
+                    connection.sock = sock
+                    connection.request(
+                        "POST", "/v1/events", fixture, {"Content-Type": "application/json", **fields}
+                    )
+                    response = connection.getresponse()
+                    response.read()
+                    return response.status
+
+            grant = {
+                "Tailscale-App-Capabilities": '{"melvinmng.github.io/cap/tagwerk-ingest":[{"scope":"events-v1"}]}'
+            }
+            assert send_pilot({}) == 403
+            assert send_pilot({"X-Tagwerk-Pilot": "events-v1"}) == 403
+            wait_until(lambda: send_pilot(grant) == 204, "Pilot admission failed")
+            assert sql("SELECT count(*) FROM metrics.samples") == "2"
+            compose("restart", "db")
+            wait_until(lambda: report_ready("held"), "Pilot database restart failed")
+            assert sql("SELECT count(*) FROM metrics.samples") == "0"
+            print("Verified private pilot ingress, default hold and volatile database reset.")
     finally:
         compose("down", "--volumes", "--timeout", "8")
         for role in ("service", "report"):

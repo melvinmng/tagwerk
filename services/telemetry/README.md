@@ -1,5 +1,7 @@
 # Privater Telemetriedienst
 
+Der [private Pilot](PILOT.md) hat einen eigenen Startweg, einen geschützten Unix-Socket, ein flüchtiges Datenbankvolume und ein gesondertes App-Projekt. Die folgenden Startbefehle gelten ausschließlich für synthetische Tests.
+
 Dieser Ordner ist unabhängig von der öffentlichen Website. Er enthält eine Testumgebung für synthetische Daten. Es gibt keinen öffentlichen Port, keine automatisch eingerichtete Freigabe und keinen Versand an GitHub, E-Mail, Messenger oder einen Analysedienst. [Datenvertrag, Kennzahlen, Einwilligung und Abnahme](../../docs/telemetry.md)
 
 ## Schnellprüfung ohne dauerhaft laufenden Dienst

@@ -36,7 +36,9 @@ final class Outbox: Sendable {
     init(root: URL, channel: TelemetryChannel) {
         directory = root.appending(path: channel.rawValue, directoryHint: .isDirectory)
         file = directory.appending(path: "consent-v1.json")
-        deniedKey = "telemetry.withdrawn." + channel.rawValue
+        // A withdrawal applies only to its own sandbox and purpose. Keep the legacy test key.
+        let scope = root.lastPathComponent == "Telemetry" ? "" : root.lastPathComponent + "."
+        deniedKey = "telemetry.withdrawn." + scope + channel.rawValue
     }
 
     func load() -> [Envelope]? {

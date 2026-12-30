@@ -10970,6 +10970,26 @@
         }
       }
     },
+    "Auswahl anpassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customize choices"
+          }
+        }
+      }
+    },
+    "Auswahl speichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save choices"
+          }
+        }
+      }
+    },
     "Auswahl zurückgesetzt. Bitte erneut versuchen.": {
       "localizations": {
         "en": {
@@ -11752,6 +11772,16 @@
         }
       }
     },
+    "Beide erlauben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow both"
+          }
+        }
+      }
+    },
     "Beides ist freiwillig. Alle Funktionen bleiben verfügbar. Du kannst jede Freigabe unter Einstellungen › Datenschutz › Tagwerk verbessern jederzeit widerrufen.": {
       "localizations": {
         "en": {
@@ -11829,6 +11859,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Review and save the next time you open Tagwerk."
+          }
+        }
+      }
+    },
+    "Beispiel für die Fehlerdiagnose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample diagnostic report"
+          }
+        }
+      }
+    },
+    "Beispiel für die Nutzungsstatistik": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample usage report"
           }
         }
       }
@@ -14785,6 +14835,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your personal plan will be removed from Tagwerk."
+          }
+        }
+      }
+    },
+    "Deine privaten Inhalte bleiben privat. Die Telemetrie enthält keine Aufgaben- oder Kalendertexte, Notizen, ChatGPT-Inhalte, Gesundheits-, Religions- oder Finanzdaten, Namen, Kontakte oder Zugangsdaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your private content stays private. Telemetry excludes task and calendar text, notes, ChatGPT content, health, religious and financial data, names, contacts and credentials."
           }
         }
       }
@@ -26855,6 +26915,16 @@
         }
       }
     },
+    "Hilf mit, Tagwerk zu verbessern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help improve Tagwerk"
+          }
+        }
+      }
+    },
     "Hinweis": {
       "localizations": {
         "en": {
@@ -33509,6 +33579,26 @@
         }
       }
     },
+    "Melvin Manning erhält über Tailscale nur die freigegebenen Meldungen. Im privaten Netz fallen Verbindungsdaten an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melvin Manning receives only the reports you allow, via Tailscale. The private network processes connection metadata."
+          }
+        }
+      }
+    },
+    "Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. In kleinen Gruppen können Handlungen erkennbar sein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melvin Manning’s own Tagwerk service also receives the version, build, short-lived session ID, sequence and approximate intervals. Tailscale processes connection metadata. Actions may be recognisable in small groups."
+          }
+        }
+      }
+    },
     "Menge": {
       "localizations": {
         "en": {
@@ -35987,6 +36077,16 @@
         }
       }
     },
+    "Nicht erlauben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don’t allow"
+          }
+        }
+      }
+    },
     "Nicht erlaubt · Einstellungen öffnen": {
       "localizations": {
         "en": {
@@ -37548,6 +37648,16 @@
         }
       }
     },
+    "Nur mit deiner Zustimmung meldet Tagwerk, welche Vorgänge gelingen, scheitern oder abgebrochen werden und wie lange sie ungefähr dauern (Nutzung), oder sendet feste Fehlergruppen mit grober Dauer (Diagnose). Du kannst beides einzeln wählen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only with your permission, Tagwerk reports which actions succeed, fail or are cancelled and their approximate duration (usage), or predefined error categories and approximate duration (diagnostics). You can choose each separately."
+          }
+        }
+      }
+    },
     "Nur mit „Notizen mit ChatGPT“ kann der Assistent auf Notizen zugreifen. Du kannst einzelne Inhalte auch für Vorschläge, Rezepte oder Übersetzungen freigeben. Private Ordner bleiben ausgeschlossen.": {
       "localizations": {
         "en": {
@@ -37594,6 +37704,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only encrypted backup files protect the text of the note."
+          }
+        }
+      }
+    },
+    "Nur zur Verbesserung der App. Keine Werbung oder Nutzerprofile. Freiwillig, jederzeit unter Einstellungen › Datenschutz › Tagwerk verbessern widerrufbar. Alle Funktionen bleiben verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only to improve the app. No advertising or user profiles. Participation is optional. Withdraw anytime in Settings › Privacy › Improve Tagwerk. All features remain available."
           }
         }
       }
@@ -50448,12 +50568,12 @@
         }
       }
     },
-    "Wie oft Planung, Vorschläge, Aufgaben, Kalender und Synchronisierung gelingen oder abgebrochen werden und wie lange Vorgänge ungefähr dauern.": {
+    "Wie oft Planung, Vorschläge, Aufgaben und Synchronisierung gelingen oder abgebrochen werden und wie lange Vorgänge ungefähr dauern.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How often planning, suggestions, tasks, calendar events and syncing succeed or are cancelled, and roughly how long operations take."
+            "value": "How often planning, suggestions, tasks and syncing succeed or are cancelled, and roughly how long operations take."
           }
         }
       }

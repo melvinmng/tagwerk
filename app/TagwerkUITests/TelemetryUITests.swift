@@ -119,3 +119,68 @@ final class TelemetryUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["setup.title.2"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 }
+
+final class TelemetryLaunchUITests: UITestCase {
+    override var launchesInSetUp: Bool { false }
+    private let fresh = ["-TagwerkUITestTelemetryLaunch", "-TagwerkUITestTelemetryReset"]
+
+    func testNoticePrecedesChoicesOnNarrowScreenAndRefusalPreservesWidgetRoute() throws {
+        launchApp(extraArguments: fresh + ["-TagwerkUITestNarrow", "-TagwerkUITestRoute", "plan/unplanned"])
+        let privacy = app.staticTexts["telemetry.start.privacy"].firstMatch
+        XCTAssertTrue(privacy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(privacy.label.contains("Kalendertexte"))
+        XCTAssertTrue(privacy.label.contains("Zugangsdaten"))
+        let withdrawal = app.staticTexts["telemetry.start.withdrawal"].firstMatch
+        scrollTo(withdrawal)
+        XCTAssertTrue(withdrawal.label.contains("Keine Werbung oder Nutzerprofile"))
+        let allow = app.buttons["Beide erlauben"].firstMatch
+        scrollTo(allow)
+        XCTAssertLessThanOrEqual(withdrawal.frame.maxY, allow.frame.minY)
+        let decline = app.buttons["Nicht erlauben"].firstMatch
+        scrollTo(decline)
+        XCTAssertTrue(app.buttons["Auswahl anpassen"].firstMatch.exists)
+        decline.tap()
+        eventually("Widget route was lost") { app.textFields["Ungeplante suchen"].firstMatch.isHittable }
+        launchApp(extraArguments: ["-TagwerkUITestTelemetryLaunch"])
+        XCTAssertFalse(app.staticTexts["telemetry.start.privacy"].firstMatch.exists)
+        XCTAssertTrue(app.tabBars.firstMatch.exists)
+    }
+
+    func testEnglishNoticeAndIndependentChoicesAtLargestTextSize() throws {
+        launchApp(extraArguments: fresh + ["-TagwerkUITestTextSize", "accessibility5",
+                                           "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
+        for (id, phrase) in [("privacy", "credentials"), ("purposes", "diagnostics"),
+                             ("recipient", "short-lived session ID"), ("withdrawal", "No advertising")] {
+            let paragraph = app.staticTexts["telemetry.start." + id].firstMatch
+            scrollTo(paragraph, maxSwipes: 20)
+            XCTAssertTrue(paragraph.label.contains(phrase))
+            XCTAssertLessThanOrEqual(paragraph.frame.width, app.frame.width)
+        }
+        let customize = app.buttons["Customize choices"].firstMatch
+        scrollTo(customize, maxSwipes: 20)
+        XCTAssertTrue(app.buttons["Allow both"].firstMatch.exists)
+        customize.tap()
+        let usage = app.switches["telemetry.start.usage"].firstMatch
+        let diagnostics = app.switches["telemetry.start.diagnostics"].firstMatch
+        XCTAssertTrue(usage.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(usage.value as? String, "0")
+        XCTAssertEqual(diagnostics.value as? String, "0")
+        scrollTo(diagnostics)
+        tapSettingsSwitch(diagnostics)
+        eventually("Diagnostic selection did not change") { diagnostics.value as? String == "1" }
+        XCTAssertEqual(usage.value as? String, "0")
+        let save = app.buttons["Save choices"].firstMatch
+        scrollTo(save)
+        save.tap()
+        waitUntilGone(save)
+    }
+
+    func testAlarmCanCoverPendingChoice() throws {
+        launchApp(extraArguments: fresh + ["-TagwerkUITestScreen", "layout.wakeConfirmation"])
+        tapButton("Ablauf testen")
+        let wake = app.buttons["Ich bin wach"].firstMatch
+        XCTAssertTrue(wake.waitForExistence(timeout: Self.timeout))
+        wake.tap()
+        XCTAssertTrue(app.textFields["Titel"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+}
