@@ -5472,5 +5472,10 @@
   "Wenn du die Dauer änderst, bleibt das Ende gleich.": "Changing the duration keeps the end time fixed.",
   "Wenn du die Dauer änderst, bleibt der Beginn gleich.": "Changing the duration keeps the start time fixed.",
   "Aus Ende und Dauer berechnet": "Calculated from the end time and duration",
-  "Der Beginn darf nicht in der Zukunft liegen.": "The start time can’t be in the future."
+  "Der Beginn darf nicht in der Zukunft liegen.": "The start time can’t be in the future.",
+  "Name ändern": "Edit name",
+  "Nachname": "Last name",
+  "Ein Vorname oder ein Nachname genügt.": "A first name or a last name is enough.",
+  "Der Name konnte nicht geändert werden.": "Couldn’t change the name.",
+  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor."
 }

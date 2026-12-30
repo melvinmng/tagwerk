@@ -14914,6 +14914,16 @@
         }
       }
     },
+    "Der Name konnte nicht geändert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t change the name."
+          }
+        }
+      }
+    },
     "Der Nutzer hat noch keine Daten freigegeben.": {
       "localizations": {
         "en": {
@@ -16460,6 +16470,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The break stays as free time."
+          }
+        }
+      }
+    },
+    "Die Person wurde inzwischen geändert oder gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This person has been updated or deleted since you opened the editor."
           }
         }
       }
@@ -18658,6 +18678,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Part of the active energy from Health raises your daily budget. Devices tend to overestimate it, so half counts by default. The calorie goal applies to a day without credited activity."
+          }
+        }
+      }
+    },
+    "Ein Vorname oder ein Nachname genügt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A first name or a last name is enough."
           }
         }
       }
@@ -34682,6 +34712,16 @@
         }
       }
     },
+    "Nachname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last name"
+          }
+        }
+      }
+    },
     "Nachname (optional)": {
       "localizations": {
         "en": {
@@ -34758,6 +34798,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Name or source"
+          }
+        }
+      }
+    },
+    "Name ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit name"
           }
         }
       }
