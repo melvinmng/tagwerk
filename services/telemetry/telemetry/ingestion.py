@@ -6,8 +6,12 @@ import psycopg
 from fastapi import FastAPI, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from .contract import MAX_BYTES, authenticated, parse
+from .contract import DIAGNOSTICS, FAMILIES, MAX_BYTES, authenticated, parse
 from .database import Store
+
+PILOT_EVENTS = frozenset(
+    kind for name in ("day", "assisted", "proposal", "task", "sync") for kind in FAMILIES[name]
+) | (DIAGNOSTICS - {"calendar_write"})
 
 
 class Budget:
@@ -38,8 +42,11 @@ def application() -> FastAPI:
     )
 
 
-def create_ingest(store: Store, releases: frozenset, key: bytes, limit: int = 120) -> FastAPI:
-    if len(key) != 32 or not releases:
+def create_ingest(
+    store: Store, releases: frozenset, key: bytes | None, limit: int = 120, *, pilot: bool = False
+) -> FastAPI:
+    valid_admission = key is None if pilot else key is not None and len(key) == 32
+    if not releases or not valid_admission:
         raise ValueError("Missing admission configuration")
     app = application()
     budget = Budget(limit)
@@ -68,7 +75,11 @@ def create_ingest(store: Store, releases: frozenset, key: bytes, limit: int = 12
         if size < 1 or size > MAX_BYTES:
             return Response(status_code=413)
         signatures = headers.getlist("x-tagwerk-signature")
-        if len(signatures) != 1:
+        permit = headers.getlist("x-tagwerk-pilot")
+        if pilot:
+            if signatures or permit != ["events-v1"]:
+                return Response(status_code=403)
+        elif permit or len(signatures) != 1:
             return Response(status_code=401)
         body = bytearray()
         try:
@@ -78,7 +89,7 @@ def create_ingest(store: Store, releases: frozenset, key: bytes, limit: int = 12
                 body.extend(chunk)
             if len(body) != size:
                 return Response(status_code=400)
-            if not authenticated(
+            if key is not None and not authenticated(
                 bytes(body),
                 signatures[0].encode("latin-1"),
                 key,
@@ -86,6 +97,8 @@ def create_ingest(store: Store, releases: frozenset, key: bytes, limit: int = 12
             ):
                 return Response(status_code=401)
             batch = parse(bytes(body), releases)
+            if pilot and any(event["kind"] not in PILOT_EVENTS for event in batch.events):
+                return Response(status_code=400)
         except Exception:
             # Validation details can contain private text. Never use a framework validation response for this route.
             return Response(status_code=400)

@@ -15,6 +15,7 @@ struct TagwerkApp: App {
     }
 
     @State private var launchState: LaunchState
+    @State private var answeredTelemetry = false
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -87,9 +88,17 @@ struct TagwerkApp: App {
         }
     }
 
+    private var initialPrivacyChoice: ((Bool, Bool) -> Void)? {
+        guard !answeredTelemetry, let choice = AppTelemetry.launch, choice.needsDecision else { return nil }
+        return { usage, diagnostics in
+            choice.decide(usage: usage, diagnostics: diagnostics)
+            answeredTelemetry = true
+        }
+    }
+
     @ViewBuilder
     private func readyView(_ environment: AppEnvironment) -> some View {
-        RootView()
+        RootView(initialPrivacyChoice: initialPrivacyChoice)
             .environment(environment)
             .modelContainer(environment.modelContainer)
             .modifier(UITestAppearance())

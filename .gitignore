@@ -16,3 +16,6 @@ Secrets.xcconfig
 spike/build/
 
 app/build/
+
+# Local pilot release approval (outside the shipping target)
+/app/TelemetryPilot.plist

@@ -94,6 +94,8 @@ TaskFlowUITests 560
 # Initial estimate for two remote task title copy and paste flows.
 TaskTitleCopyUITests 100
 TaskLoadUITests 375
+# Initial estimate for three launch flows based on the three existing telemetry tests.
+TelemetryLaunchUITests 250
 # Three consent, withdrawal and setup tests measured in run 52144652306.
 TelemetryUITests 250
 UndoCapsuleUITests 330

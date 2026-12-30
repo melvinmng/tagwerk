@@ -169,22 +169,57 @@ struct TelemetryTests {
         #expect(client.usage.pendingCount == 0)
     }
 
-    @Test func retryUsesTheSameBytesAndStopsAfterEightAttempts() async {
+    @Test func retryUsesTheSameBytesUntilExpiration() async {
         let recorder = Recorder(.retry)
         let time = TimeSource()
         let client = make(recorder, time: time)
         client.setEnabled(.usage, true)
         client.record(.taskSaved)
-        for delay in [1, 5, 15, 60, 240, 720, 1440, 1440] {
+        for delay in [1, 5, 15, 60, 240, 240, 240, 240, 240] {
             await client.usage.sendOne()
             await client.usage.sendOne()
             time.advance(.seconds(delay * 60))
         }
         let bodies = await recorder.received
-        #expect(bodies.count == 8)
+        #expect(bodies.count == 9)
         #expect(Set(bodies).count == 1)
+        #expect(client.usage.pendingCount == 1)
+        time.advance(.seconds(7 * 86400))
+        await client.usage.sendOne()
+        #expect(await recorder.received.count == 9)
         #expect(client.usage.pendingCount == 0)
         #expect(client.usage.lastReceipt == nil)
+    }
+
+    @Test func multiDayOutageSurvivesRestartAndReplaysOnlyUnrevokedBatches() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let time = TimeSource()
+        let outage = Recorder(.retry)
+        let first = make(outage, time: time, directory: directory)
+        first.setEnabled(.usage, true)
+        first.setEnabled(.diagnostics, true)
+        first.record(.syncOffline)
+        for _ in 0..<24 {
+            await first.usage.sendOne()
+            await first.diagnostics.sendOne()
+            time.advance(.seconds(4 * 3600))
+        }
+        let expected = try #require(await outage.received.first)
+        first.setActive(false)
+        first.usage.flushStorage()
+        first.diagnostics.flushStorage()
+        let restored = Recorder()
+        let next = make(restored, time: time, directory: directory)
+        next.setEnabled(.diagnostics, false)
+        await next.diagnostics.sendOne()
+        await next.usage.sendOne()
+        next.usage.flushStorage()
+        #expect(next.usage.pendingCount == 0 && next.diagnostics.pendingCount == 0)
+        let relaunched = make(restored, time: time, directory: directory)
+        await relaunched.usage.sendOne()
+        #expect(await restored.received == [expected])
+        relaunched.setEnabled(.usage, false)
     }
 
     @Test func persistentOfflineQueueExpiresAndRevocationErasesOnlyOnePurpose() async throws {

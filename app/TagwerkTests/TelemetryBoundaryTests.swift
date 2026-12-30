@@ -7,7 +7,10 @@ import Testing
 struct TelemetryBoundaryTests {
     @Test @MainActor
     func standardAppCannotStartCollectionWithEitherPermission() throws {
-        let client = AppTelemetry.makeClient()
+        #expect(AppTelemetry.launch == nil)
+        #expect(AppTelemetry.origin == nil)
+        #expect(Bundle.main.url(forResource: "TelemetryPilot", withExtension: "plist") == nil)
+        let client = AppTelemetry.client
         try #require(!client.available)
         client.setActive(true)
         for channel in TelemetryChannel.allCases {
