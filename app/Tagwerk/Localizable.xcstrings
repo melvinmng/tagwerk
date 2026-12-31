@@ -11541,6 +11541,16 @@
         }
       }
     },
+    "Automatisch erfüllt durch gelesene Buchseiten. Lässt sich nicht abwählen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically completed by reading book pages. Cannot be unchecked."
+          }
+        }
+      }
+    },
     "Automatisch nach „%@“": {
       "localizations": {
         "en": {
@@ -13580,6 +13590,16 @@
         }
       }
     },
+    "Buch- und Kapiteltitel werden auf diesem Gerät durchsucht. PDF-Inhalte bleiben außen vor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book and chapter titles are searched on this device. PDF contents are excluded."
+          }
+        }
+      }
+    },
     "Buchdatei": {
       "localizations": {
         "en": {
@@ -13676,6 +13696,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Books changed on both devices. Which changes should take precedence in conflicts?"
+          }
+        }
+      }
+    },
+    "Bücher · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books · %lld"
+          }
+        }
+      }
+    },
+    "Bücher, %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books, %lld"
           }
         }
       }
@@ -34348,6 +34388,16 @@
         }
       }
     },
+    "Leseziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading goal"
+          }
+        }
+      }
+    },
     "Letzte 7 Tage": {
       "localizations": {
         "en": {
@@ -36011,6 +36061,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "At least one alarm is still active. Turn off active alarms in the alarm section before hiding this module."
+          }
+        }
+      }
+    },
+    "Mindestens eine Buchseite gelesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read at least one book page"
           }
         }
       }
@@ -45015,6 +45075,36 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Seite %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page %lld"
+          }
+        }
+      }
+    },
+    "Seiten %lld bis %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages %lld to %lld"
+          }
+        }
+      }
+    },
+    "Seiten gelesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages read"
           }
         }
       }
@@ -56753,6 +56843,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Counts as liquid"
+          }
+        }
+      }
+    },
+    "Zählt den Lesefortschritt aller Pläne, solange das Modul Bücher aktiv ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts reading progress across all plans while the Books module is enabled."
           }
         }
       }

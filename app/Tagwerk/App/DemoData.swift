@@ -179,7 +179,8 @@ enum DemoData {
                 }
             }
             let book = ReadingBook(id: try BookPDF.digest(copy), title: title, pages: 4, last: 4,
-                                   chapters: [.init(title: chapter, start: 1)], position: .init(read: 0, next: day, budget: 1))
+                                   chapters: [.init(title: chapter, start: 1), .init(title: "Rückweg", start: 3)],
+                                   position: .init(read: 0, next: day, budget: 1))
             try library.install(book, copy: copy)
         }
     }

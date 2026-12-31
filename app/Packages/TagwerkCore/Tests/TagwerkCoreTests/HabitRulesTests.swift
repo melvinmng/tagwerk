@@ -73,10 +73,11 @@ struct HabitRulesTests {
         #expect(HabitRules.isSourceFulfilled(movement, on: today, facts: data))
     }
 
-    @Test func movement_isTheOnlyNewSource_andUnknownRawValuesStayUnknown() {
+    @Test func automaticSourcesPreserveRawValuesAndRejectUnknownValues() {
+        #expect(HabitSource(rawValue: "reading") == .reading)
         #expect(HabitSource.movement.rawValue == "movement")
         #expect(HabitSource(rawValue: "future-source") == nil)
-        #expect(HabitSource.allCases.contains(.movement) && HabitSource.allCases.count == 9)
+        #expect(HabitSource.allCases.contains(.movement) && HabitSource.allCases.count == 10)
     }
 
     @Test func fulfilled_byManualCheckOrSource() {

@@ -225,6 +225,7 @@ extension AppEnvironment {
         var cachedNoteKey: NoteSearchCacheKey?
         var cachedNoteItems: [NoteSearchItem] = []
         let modules = self.modules!
+        let library = self.books
         let friends = friendsStore
         let friendItems = Self.searchFriendsSource(store: friends)
         let noteKey: @MainActor () -> NoteSearchCacheKey = {
@@ -256,6 +257,7 @@ extension AppEnvironment {
             completedTasks: Self.searchCompletedSource(reminders: reminders, taskList: taskList),
             deadlineEventIDs: { planning.deadlineEventIDs(among: $0) },
             plannedTaskIDs: { planning.planStore.assignedTaskIDs() },
+            books: { modules.isEnabled(.books) ? library.books.flatMap(\.searchItems) : [] },
             notes: {
                 let key = noteKey()
                 let notesOn = key.notesModule

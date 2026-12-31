@@ -23,7 +23,7 @@ public enum HabitSuggestions {
          HabitSuggestion(key: "sunlight", name: String(localized: "Sonnenlicht", bundle: .module), symbol: "sun.max", source: .manual),
          HabitSuggestion(key: "water", name: String(localized: "Wasser trinken", bundle: .module), symbol: "drop", source: .water),
          HabitSuggestion(key: "learn", name: String(localized: "Lernen", bundle: .module), symbol: "graduationcap", source: .manual),
-         HabitSuggestion(key: "read", name: String(localized: "Lesen", bundle: .module), symbol: "book", source: .manual),
+         HabitSuggestion(key: "read", name: String(localized: "Lesen", bundle: .module), symbol: "book", source: .reading),
          HabitSuggestion(key: "bible", name: String(localized: "Bible Study", bundle: .module), symbol: "book.pages", source: .bibleStudy)]
     }
 

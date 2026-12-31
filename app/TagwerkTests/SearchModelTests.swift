@@ -19,6 +19,7 @@ final class SearchProbe {
     private(set) var planReads = 0
     private(set) var deadlineBatches: [[String]] = []
     var completed: [CompletedTask] = []
+    var books: [BookSearchItem] = []
     var notes: [NoteSearchItem] = []
     var shopping: [ShoppingSearchItem] = []
     /// What the settings index answers for a text; the texts asked are recorded.
@@ -128,12 +129,32 @@ struct SearchModelTests {
             case .completed(let group, _): group.latest.item.title
             case .online(let issue): issue.title
             case .note(let note, _): note.text.split(separator: "\n").first.map(String.init) ?? note.text
+            case .book(let item, _): item.title
             case .friend(let item, _): item.name
             case .shopping(let item, _): item.name
             case .setting(let item): item.title
             case .githubTarget(let item): item.title
             }
         }
+    }
+
+    @Test func removedBookMetadataCannotReturnFromABackgroundMatch() async {
+        let gate = Gate()
+        var sources = probe.sources()
+        sources.books = { probe.books }
+        let model = SearchModel(sources: sources, now: testNow, calendar: calendar, sleep: { delay in
+            if delay != SearchModel.debounce { await gate.wait() }
+        })
+        model.text = "warm"
+        await model.settle()
+        probe.books = (0..<120).map { BookSearchItem(bookID: String($0), bookTitle: "Nordlicht", pages: 1...8) }
+        model.text = "Nordlicht"
+        await gate.waitUntilEntered()
+        probe.books = []
+        gate.open()
+        await model.settle()
+        #expect(model.results.isEmpty)
+        #expect(probe.onlineTexts.isEmpty)
     }
 
     @Test func delayedMatchPublishesOnlyTheLatestQueryAndDiscardsClosedWork() async {

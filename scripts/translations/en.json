@@ -5891,5 +5891,15 @@
   "Minuten pro Seite": "Minutes per page",
   "Für eine Seite brauchst du mindestens %lld Min. pro Tag.": "Allow at least %lld minutes per day to read one page.",
   "Dauer nach Historie angepasst.": "Duration adjusted based on past activity.",
-  "Andere Lesepläne bleiben aktiv.": "Other reading plans will stay active."
+  "Andere Lesepläne bleiben aktiv.": "Other reading plans will stay active.",
+  "Automatisch erfüllt durch gelesene Buchseiten. Lässt sich nicht abwählen.": "Automatically completed by reading book pages. Cannot be unchecked.",
+  "Buch- und Kapiteltitel werden auf diesem Gerät durchsucht. PDF-Inhalte bleiben außen vor.": "Book and chapter titles are searched on this device. PDF contents are excluded.",
+  "Bücher · %lld": "Books · %lld",
+  "Bücher, %lld": "Books, %lld",
+  "Leseziel": "Reading goal",
+  "Mindestens eine Buchseite gelesen": "Read at least one book page",
+  "Seiten gelesen": "Pages read",
+  "Zählt den Lesefortschritt aller Pläne, solange das Modul Bücher aktiv ist.": "Counts reading progress across all plans while the Books module is enabled.",
+  "Seite %lld": "Page %lld",
+  "Seiten %lld bis %lld": "Pages %lld to %lld"
 }
