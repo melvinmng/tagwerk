@@ -750,7 +750,9 @@ struct TaskLinkPicker: View {
                     await model.link(eventID: eventID, to: task.id)
                     onDone()
                 }
-            } label: { TaskChoiceLabel(task: task, symbol: "link") }
+            } label: {
+                TaskChoiceLabel(task: task, symbol: "link", titleOverride: BlockPlanner.blockTitle(for: task))
+            }
             .foregroundStyle(.primary)
         }
         .overlay {
@@ -760,7 +762,7 @@ struct TaskLinkPicker: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .adaptiveListSearch(text: $search, prompt: Text("Titel, Liste, Unterprojekt"))
+        .adaptiveListSearch(text: $search, prompt: Text("Titel, Liste, #42 oder ABC-7"))
         .navigationTitle("Aufgabe wählen")
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()

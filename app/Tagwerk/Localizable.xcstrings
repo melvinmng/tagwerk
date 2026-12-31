@@ -47651,12 +47651,12 @@
         }
       }
     },
-    "Titel, Liste, Unterprojekt": {
+    "Titel, Liste, #42 oder ABC-7": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Title, list, or subproject"
+            "value": "Title, list, #42 or ABC-7"
           }
         }
       }

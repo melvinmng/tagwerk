@@ -7,6 +7,8 @@ final class PlanUITests: UITestCase {
         // The month test selects the 15th. The travel test expects a day without a clock change or UTC offset label.
         let fixedDate = name.contains("MonthPagesBySwiping") || name.contains("TravelMenu")
         let clock = fixedDate ? ["-TagwerkUITestNow", "2026-12-14T09:30"] : Self.morningClockArguments
+        if name.contains("LinkEventByGitHub") { return clock + ["-TagwerkUITestGitHubTasks"] }
+        if name.contains("LinkEventByJira") { return clock + ["-TagwerkUITestJiraTasks"] }
         return clock + (name.contains("TravelMenu") ? ["-TagwerkDemoTravel"] : [])
             // The route `plan/unplanned` of the widget "Ungeplant", handled once at launch (see `UITestMode.route`).
             + (name.contains("UnplannedRequest") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
@@ -160,8 +162,22 @@ final class PlanUITests: UITestCase {
     }
 
     func testLinkEventSearchesTaskTitleAndList() {
+        linkEvent(searching: "sichten Demo Aufgaben", label: "Literatur sichten")
+    }
+
+    func testLinkEventByGitHubNumberShowsRepository() {
+        linkEvent(searching: "#301", label: "#301 Sprachmodell wechseln", path: "melvinmng/tagwerk-beispiel")
+    }
+
+    func testLinkEventByJiraKeyShowsProject() {
+        linkEvent(searching: "app-42", label: "APP-42 Beispielvorgang", path: "Jira · Entwicklung")
+    }
+
+    private func linkEvent(searching query: String, label: String, path: String? = nil) {
         waitFor("Sprechstunde")
         tapButton("Woche")
+        eventually("The week is not selected") { app.buttons["Woche"].firstMatch.isSelected }
+        waitUntilScreenIsStable()
         let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
         scrollTo(event)
         event.tap()
@@ -174,9 +190,14 @@ final class PlanUITests: UITestCase {
         let search = adaptiveListSearchField
         XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
         search.tap()
-        search.typeText("sichten Demo Aufgaben")
+        search.typeText(query)
 
-        onScreen(label: "Literatur sichten").tap()
+        let choice = onScreen(label: label)
+        if let path {
+            XCTAssertTrue((choice.value as? String)?.contains(path) == true)
+            XCTAssertFalse(app.buttons["Literatur sichten"].firstMatch.exists)
+        }
+        choice.tap()
         waitUntilGone(picker)
         waitUntilGone(app.navigationBars["Termin"].firstMatch)
         scrollTo(event)
