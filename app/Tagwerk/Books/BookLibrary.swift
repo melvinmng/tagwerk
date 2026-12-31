@@ -48,7 +48,16 @@ final class BookLibrary {
         case missingPDF(String)
     }
 
-    @ObservationIgnored weak var readingTimer: FocusTimerModel?
+    @ObservationIgnored weak var readingTimer: FocusTimerModel? {
+        didSet {
+            readingTimer?.canContinueReading = { [weak self] token in
+                guard let self else { return false }
+                return state.readingFocusIDs.contains { id, value in
+                    value == token && state.activeIDs.contains(id)
+                }
+            }
+        }
+    }
     private var state = State()
     private let folder: URL
     private var readable = true
@@ -111,23 +120,30 @@ final class BookLibrary {
         try metadata.validate()
     }
 
-    /// The caller restores the other stores synchronously and schedules sync only after all writes succeed.
-    /// Keep unrelated books and all local PDFs. A later failure can restore the original plist without downloads.
-    func restoreMetadata(_ metadata: ReadingLibraryBackup) throws -> @MainActor () throws -> Void {
+    struct MetadataRestore {
+        let commit: @MainActor () -> Void
+        let rollback: @MainActor () throws -> Void
+    }
+
+    /// Stage the fallible file write first. The synchronous restore publishes the plan and
+    /// releases invalidated timers only after the other stores, including alarms, succeed.
+    func stageMetadataRestore(_ metadata: ReadingLibraryBackup) throws -> MetadataRestore {
         try checkRestore(metadata)
         let previous = state
         var next = state
         for book in metadata.books {
             next.books[book.id] = book
-            next.readingFocusIDs[book.id] = nil
             next.activeIDs.remove(book.id)
         }
         next.activeIDs.formUnion(metadata.activeIDs)
-        if previous != next { try persist(next) }
-        return { [self] in
-            guard state == next else { throw CloudFailure.changed }
-            if previous != next { try persist(previous) }
-        }
+        let staged = reconcilingDrafts(in: next)
+        if previous != staged { try write(staged) }
+        return MetadataRestore(commit: { [self] in
+            if previous != staged { publish(staged) }
+        }, rollback: { [self] in
+            guard state == previous else { throw CloudFailure.changed }
+            if previous != staged { try write(previous) }
+        })
     }
 
     /// Restored plans may precede their PDFs. Keep such plans local until reimport or a matching
@@ -185,6 +201,9 @@ final class BookLibrary {
 
     func readingFocusID(for id: String) -> UUID? { state.readingFocusIDs[id] }
 
+    /// An unreadable library cannot establish that a local session is safe to replace.
+    var pendingReadingIDs: Set<UUID>? { readable ? Set(state.readingFocusIDs.values) : nil }
+
     func setReadingFocusID(_ id: UUID?, for expected: ReadingBook) throws(UpdateFailure) {
         guard book(expected.id) == expected, activeIDs.contains(expected.id) else { throw .changed }
         guard state.readingFocusIDs[expected.id] != id else { return }
@@ -194,7 +213,12 @@ final class BookLibrary {
     }
 
     private func persist(_ proposed: State) throws {
-        guard readable else { throw CloudFailure.invalidData }
+        let next = reconcilingDrafts(in: proposed)
+        try write(next)
+        publish(next)
+    }
+
+    private func reconcilingDrafts(in proposed: State) -> State {
         var next = proposed
         // Consume a draft atomically with its section. A bookmark or title change leaves it intact.
         for (id, token) in state.readingFocusIDs where next.readingFocusIDs[id] == token {
@@ -208,8 +232,16 @@ final class BookLibrary {
                 next.readingFocusIDs[id] = nil
             }
         }
+        return next
+    }
+
+    private func write(_ next: State) throws {
+        guard readable else { throw CloudFailure.invalidData }
         try PropertyListEncoder().encode(next).write(to: folder.appending(path: "library.plist"),
                                                     options: [.atomic, .completeFileProtection])
+    }
+
+    private func publish(_ next: State) {
         let removed = Set(state.books.keys).subtracting(next.books.keys)
         // A plan can also be paused, replaced or deleted on another device.
         if let timer = readingTimer, let id = timer.session?.readingID,

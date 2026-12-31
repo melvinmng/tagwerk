@@ -767,7 +767,7 @@ extension BackupEntities {
     /// caller's safety copy (see `BackupService.restore`).
     @MainActor
     func restore(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, replaceFinance: Bool = false,
-                 attachments: NoteAttachmentStore? = nil) throws {
+                 attachments: NoteAttachmentStore? = nil, pendingReadingIDs: Set<UUID>? = nil) throws {
         let previousSettings = AppSettingsBackup(settings)
         let previousFinanceSettings = FinanceSettingsBackup(settings)
         let previousGoalPlansMigrated = settings.goalPlansMigrated
@@ -775,7 +775,7 @@ extension BackupEntities {
         var writtenAttachmentFiles: [URL] = []
         do {
             try replaceEntities(into: context, settings: settings, replacePrivate: replacePrivate, replaceFinance: replaceFinance,
-                                attachments: attachments,
+                                attachments: attachments, pendingReadingIDs: pendingReadingIDs,
                                 obsoleteAttachmentFiles: &obsoleteAttachmentFiles, writtenAttachmentFiles: &writtenAttachmentFiles)
         } catch {
             // Files of the old attachments stay: the safety copy needs them and a record may still point at them.
@@ -805,7 +805,8 @@ extension BackupEntities {
 
     @MainActor
     private func replaceEntities(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, replaceFinance: Bool,
-                                 attachments: NoteAttachmentStore?, obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL]) throws {
+                                 attachments: NoteAttachmentStore?, pendingReadingIDs: Set<UUID>?,
+                                 obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL]) throws {
         // Validate provenance and local UUID collisions before the first destructive save.
         if let studyGoals { try StudyGoalBackup.replace(studyGoals, in: context) }
         if let sleepNights { try SleepNightBackup.replace(sleepNights, in: context) }
@@ -868,12 +869,13 @@ extension BackupEntities {
         try Self.deleteAll(RoutineDayRecord.self, in: context)
         try Self.deleteAll(EveningChecklistItemRecord.self, in: context)
         try Self.deleteAll(FocusMarkRecord.self, in: context)
-        // A running focus session belongs to the live timer of this device and stays; only closed sessions are replaced. Files
-        // from before the focus data was part of the backup leave the sessions and samples of this device untouched.
+        // Local drafts own their elapsed time, including early stops. Keep the original rows
+        // even on ID collisions. Without a readable library, retain all linked rows.
         var keptSessionIDs = Set<UUID>()
         if focusSessions != nil {
             for session in try context.backupRecords(FocusSessionRecord.self) {
-                if session.outcomeRaw == nil { keptSessionIDs.insert(session.id) }
+                let pending = session.readingID.map { pendingReadingIDs?.contains($0) ?? true } ?? false
+                if session.outcomeRaw == nil || pending { keptSessionIDs.insert(session.id) }
                 else { context.delete(session) }
             }
         }

@@ -109,6 +109,77 @@ struct BookReadingFocusTests {
         #expect(library.book(book.id)?.readingSeconds(on: day) == 600)
     }
 
+    @Test func plainRestorePreservesOnlyPendingReadingIntervalsAcrossRelaunch() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = BookLibrary(folder: folder)
+        let book = try install("a", in: library)
+        let focus = timer()
+        library.readingTimer = focus
+        let context = container.mainContext
+        let backup = try BackupService(context: context, settings: AppSettings.current(in: context),
+                                       keyStore: .inMemory(), safetyCopyDirectory: folder.appending(path: "copies"), books: library)
+        let empty = try backup.inspect(backup.makeBackupData())
+        try await library.startReading(book, on: day)
+        let id = try #require(focus.session?.readingID)
+        clock.advance(minutes: 0.5)
+        await focus.stop()
+        let plain = try backup.makeBackupData()
+        let text = String(decoding: plain, as: UTF8.self)
+        for value in [book.id, book.title, book.chapters[0].title, id.uuidString, "readingID", "readingFocusIDs"] {
+            #expect(!text.contains(value))
+        }
+        let older = try backup.inspect(plain)
+        let portable = try #require(older.entities.focusSessions?.first)
+        #expect(portable.title.isEmpty && portable.taskKey == nil && portable.blockEventID == nil)
+        #expect(portable.makeRecord().readingID == nil)
+        try await library.startReading(book, on: day)
+        clock.advance(minutes: 2)
+        await focus.stop()
+        await focus.start(task: nil, block: nil)
+        clock.advance(minutes: 3)
+        await focus.stop()
+
+        // The archive collides with one interval and omits the other. Neither may be lost or counted twice.
+        try backup.restoreSavingSafetyCopy(older)
+        #expect(store.finishedSessions().count == 2)
+        #expect(try focus.readingSeconds(for: id) == 150)
+        try backup.restore(empty)
+        let restored = BookLibrary(folder: folder)
+        let reopened = timer()
+        restored.readingTimer = reopened
+        #expect(restored.readingFocusID(for: book.id) == id)
+        #expect(store.finishedSessions().count == 2)
+        #expect(try reopened.readingSeconds(for: id) == 150)
+        try await restored.finishReading(book, through: 3, on: day, calendar: calendar)
+        #expect(restored.book(book.id)?.readingSeconds(on: day) == 150)
+        let current = try BackupService(context: context, settings: AppSettings.current(in: context),
+                                        keyStore: .inMemory(), books: restored)
+        try current.restore(empty)
+        #expect(store.finishedSessions().isEmpty)
+    }
+
+    @Test(arguments: [true, false])
+    func followUpRechecksThePlanAfterTimerTeardown(delete: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = BookLibrary(folder: folder)
+        let book = try install("a", in: library)
+        let focus = timer()
+        library.readingTimer = focus
+        try await library.startReading(book, on: day)
+        focus.isPresented = true
+        clock.advance(minutes: 9)
+        let gate = Gate()
+        activity.endGate = gate
+        let continuation = Task { await focus.finish(.keepGoing) }
+        await gate.waitUntilEntered()
+        library.update(book, activate: false, delete: delete)
+        gate.open()
+        await continuation.value
+        #expect(library.readingFocusID(for: book.id) == nil)
+        #expect(!focus.isRunning && !focus.isPresented && store.openSessions().isEmpty)
+        #expect(activity.started.count == 1 && !activity.isActive && notifications.pending == nil)
+    }
+
     @Test func planChangesOnlyReleaseTheAssociatedTimer() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = BookLibrary(folder: folder)

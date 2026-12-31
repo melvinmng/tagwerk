@@ -491,7 +491,7 @@ struct CloudSyncTests {
         try source.saveUpdate(old) { $0.recordSession(through: 7, on: old.position.next, calendar: .tagwerk) }
         let library = BookLibrary(folder: device.directory.appending(path: "library"))
         library.connect(db, cloud: device.sync)
-        _ = try library.restoreMetadata(source.backupMetadata())
+        try library.stageMetadataRestore(source.backupMetadata()).commit()
         let other = try installBook("Coast", in: library)
         await library.waitForSync()
         #expect(library.uploaded(other.id))

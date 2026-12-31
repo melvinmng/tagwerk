@@ -526,7 +526,10 @@ final class BackupService {
             currentRecall = nil
         }
         var undoRecall: RecallArchive?
-        var undoBooks: (@MainActor () throws -> Void)?
+        // The portable focus history cannot reconstruct local draft links. Keep the same
+        // records in place through both replacement and recovery, even with a plain safety copy.
+        let pendingReadingIDs = books?.pendingReadingIDs
+        var bookRestore: BookLibrary.MetadataRestore?
         // A device without a backup password can still open an encrypted archive.
         // Keep the protected state in memory even if its safety copy must be plain.
         let previousExperiments: [ExperimentBackup]?
@@ -559,7 +562,8 @@ final class BackupService {
         }
         do {
             try inspection.entities.restore(into: context, settings: settings, replacePrivate: inspection.header.includesPrivateNotes,
-                                            replaceFinance: inspection.header.includesFinance == true, attachments: attachments)
+                                            replaceFinance: inspection.header.includesFinance == true, attachments: attachments,
+                                            pendingReadingIDs: pendingReadingIDs)
             // Locked notes on a device without the protection would be open until the switch is found: the safe state is on.
             if inspection.entities.notes.contains(where: { $0.isLocked == true }), canProtectNotes() {
                 settings.noteLockEnabled = true
@@ -570,7 +574,7 @@ final class BackupService {
                 }
             }
             if let metadata = inspection.readingLibrary {
-                undoBooks = try books?.restoreMetadata(metadata)
+                bookRestore = try books?.stageMetadataRestore(metadata)
             }
             if let currentRecall, let archive = inspection.entities.recall {
                 do { try currentRecall.save(archive) }
@@ -599,7 +603,10 @@ final class BackupService {
                     throw BackupError.wakePlansRestoreFailed
                 }
             }
-            if undoBooks != nil { books?.requestSync() }
+            if let bookRestore {
+                bookRestore.commit()
+                books?.requestSync()
+            }
             afterRestore()
         } catch {
             logger.error("Restore failed: \(error.localizedDescription, privacy: .public)")
@@ -618,7 +625,7 @@ final class BackupService {
                 do { try RecallStorage(context).save(undoRecall) }
                 catch { recoveryError = error }
             }
-            do { try undoBooks?() }
+            do { try bookRestore?.rollback() }
             catch { recoveryError = error }
             do {
                 // Recover protected rows independently, even if an attachment cannot be written.
@@ -628,7 +635,7 @@ final class BackupService {
                 recovery.playbooks = nil
                 recovery.studyGoals = nil
                 try recovery.restore(into: context, settings: settings, replacePrivate: true,
-                                     replaceFinance: false, attachments: attachments)
+                                     replaceFinance: false, attachments: attachments, pendingReadingIDs: pendingReadingIDs)
             } catch {
                 context.rollback()
                 logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
