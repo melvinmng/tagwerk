@@ -8,26 +8,21 @@ func bookPages(_ span: ClosedRange<Int>) -> String {
 struct BookPlanEditor: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
-    @State var book: ReadingBook
-    let original: ReadingBook
+    @State private var draft: BookPlanDraft
+    @State private var confirmsDiscard = false
+    @State private var error: String?
     let copy: URL?
     let shift: Bool
-    @State private var goal = 0
-    @State private var date: Date
-    @State private var start: Date
-    @State private var error: String?
-    @State private var preview = false
 
     init(book: ReadingBook, copy: URL? = nil, shift: Bool = false, day: PlanDay, calendar: Calendar) {
-        self.original = book
-        _book = State(initialValue: book)
+        _draft = State(initialValue: BookPlanDraft(book: book, day: day, calendar: calendar))
         self.copy = copy
         self.shift = shift
-        let first = book.position.action == day ? day.adding(days: 1, calendar: calendar) : day
-        _start = State(initialValue: first.startDate(in: calendar))
-        _date = State(initialValue: max(first, book.position.next.adding(days: max(0, book.sessions.count - 1), calendar: calendar)).startDate(in: calendar))
     }
 
+    private var book: ReadingBook { draft.book }
+    private var original: ReadingBook { draft.original }
+    private var start: Date { draft.start }
     private var calendar: Calendar { environment.routines.calendar }
     private var first: PlanDay { PlanDay(date: start, calendar: calendar) }
     private var minimum: Date {
@@ -36,10 +31,10 @@ struct BookPlanEditor: View {
     }
     private var read: Int { copy == nil ? book.position.read : max(1, book.chapters.first?.start ?? 1) - 1 }
     private var budget: Int {
-        switch goal {
+        switch draft.goal {
         case 1: return book.position.budget / max(1, book.position.minutesPerPage)
         case 2:
-            let days = first.days(to: PlanDay(date: date, calendar: calendar), calendar: calendar) + 1
+            let days = first.days(to: PlanDay(date: draft.end, calendar: calendar), calendar: calendar) + 1
             return book.schedule?.budget(after: read, days: days) ?? 0
         default: return book.position.budget
         }
@@ -48,37 +43,57 @@ struct BookPlanEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                if copy != nil && !preview { chapters } else { plan }
+                if copy != nil && !draft.preview { chapters } else { plan }
                 if let error { Text(error).foregroundStyle(.redText) }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if preview && copy != nil { Button("Zurück") { preview = false } }
-                    else { Button("Abbrechen") { dismiss() } }
+                    if draft.preview && copy != nil {
+                        Button("Zurück") { draft.preview = false }
+                    } else {
+                        Button("Abbrechen") {
+                            if draft.hasChanges { confirmsDiscard = true }
+                            else { discard() }
+                        }
+                    }
                 }
             }
         }
-        .onDisappear { if let copy { try? FileManager.default.removeItem(at: copy) } }
+        .interactiveDismissDisabled(draft.hasChanges)
+        .alert("Änderungen verwerfen?", isPresented: $confirmsDiscard) {
+            Button("Weiterbearbeiten", role: .cancel) {}
+            Button("Verwerfen", role: .destructive) { discard() }
+        }
+        .onDisappear { try? BookPlanDraft.removeTemporaryCopy(copy) }
+    }
+
+    private func discard() {
+        do {
+            try BookPlanDraft.removeTemporaryCopy(copy)
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private var title: String {
         if shift { return String(localized: "Plan verschieben") }
         if copy == nil { return String(localized: "Neu verteilen") }
-        return preview ? String(localized: "Plan erstellen") : String(localized: "Kapitel prüfen")
+        return draft.preview ? String(localized: "Plan erstellen") : String(localized: "Kapitel prüfen")
     }
 
     private var chapters: some View {
         Group {
             Section {
-                TextField("Buchtitel", text: $book.title)
-                Stepper("Letzte Leseseite: \(book.last)", value: $book.last, in: 1...book.pages)
+                TextField("Buchtitel", text: $draft.book.title)
+                Stepper("Letzte Leseseite: \(book.last)", value: $draft.book.last, in: 1...book.pages)
             } footer: {
                 Text("Nutze die Seitenzahlen der PDF-Datei. Prüfe Titel und Startseiten. Wische nach links, um ein Kapitel zu entfernen.").foregroundStyle(.secondaryText)
             }
             Section {
-                ForEach($book.chapters) { $chapter in
+                ForEach($draft.book.chapters) { $chapter in
                     VStack(alignment: .leading) {
                         TextField("Kapiteltitel", text: $chapter.title)
                         HStack {
@@ -91,16 +106,17 @@ struct BookPlanEditor: View {
                         }
                     }
                 }
-                .onDelete { book.chapters.remove(atOffsets: $0) }
+                .onDelete { draft.book.chapters.remove(atOffsets: $0) }
                 Button("Kapitel ergänzen") {
-                    book.chapters.append(.init(title: "", start: min(book.last, (book.chapters.last?.start ?? 0) + 1)))
+                    let page = min(book.last, (book.chapters.last?.start ?? 0) + 1)
+                    draft.book.chapters.append(.init(title: "", start: page))
                 }
-                Button("Nach Startseite sortieren") { book.chapters.sort { $0.start < $1.start } }
+                Button("Nach Startseite sortieren") { draft.book.chapters.sort { $0.start < $1.start } }
             } header: {
                 Text("Kapitel").foregroundStyle(.secondaryText)
             }
             if !book.valid { Text("Gib Titel und aufsteigende Startseiten innerhalb des Lesebereichs ein.") }
-            Button("Kapitel übernehmen") { preview = true }.disabled(!book.valid)
+            Button("Kapitel übernehmen") { draft.preview = true }.disabled(!book.valid)
         }
     }
 
@@ -108,22 +124,22 @@ struct BookPlanEditor: View {
         let days = book.schedule?.sessions(after: read, budget: budget) ?? []
         return Group {
             Section {
-                DatePicker("Weiter ab", selection: $start, in: minimum..., displayedComponents: .date)
+                DatePicker("Weiter ab", selection: $draft.start, in: minimum..., displayedComponents: .date)
                 if shift {
                     LabeledContent("Bisheriges Ende", value: original.position.next.adding(days: max(0, days.count - 1), calendar: calendar)
                         .startDate(in: calendar).formatted(date: .abbreviated, time: .omitted))
                     Text("Alle offenen Abschnitte verschieben sich gemeinsam. Das Tagespensum bleibt gleich.")
                 } else {
-                    Picker("Ziel", selection: $goal) {
+                    Picker("Ziel", selection: $draft.goal) {
                         Text("Seiten pro Tag").tag(0)
                         Text("Minuten pro Tag").tag(1)
                         Text("Enddatum").tag(2)
                     }
-                    if goal == 2 { DatePicker("Fertig bis", selection: $date, in: start..., displayedComponents: .date) }
+                    if draft.goal == 2 { DatePicker("Fertig bis", selection: $draft.end, in: start..., displayedComponents: .date) }
                     else {
-                        Stepper("Tagesziel: \(book.position.budget)", value: $book.position.budget, in: 1...Int.max)
+                        Stepper("Tagesziel: \(book.position.budget)", value: $draft.book.position.budget, in: 1...Int.max)
                     }
-                    Stepper("Minuten pro Seite: \(book.position.minutesPerPage)", value: $book.position.minutesPerPage, in: 1...Int.max)
+                    Stepper("Minuten pro Seite: \(book.position.minutesPerPage)", value: $draft.book.position.minutesPerPage, in: 1...Int.max)
                 }
             } header: {
                 Text(book.title).foregroundStyle(.secondaryText)
