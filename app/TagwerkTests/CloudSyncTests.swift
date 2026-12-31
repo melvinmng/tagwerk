@@ -66,6 +66,7 @@ struct CloudSyncTests {
         let container: ModelContainer
         let settings: AppSettings
         let store: CloudLocalStore
+        let decisionLock: DecisionLock
         let files: NoteAttachmentStore
         let sync: CloudSync
         let experiments: ExperimentStore
@@ -79,7 +80,10 @@ struct CloudSyncTests {
             settings = try AppSettings.current(in: context)
             settings.migrateVoiceAnswerLanguageIfNeeded()
             files = NoteAttachmentStore(context: context, directory: directory.appending(path: "files"))
-            store = CloudLocalStore(context: context, settings: settings, attachments: files, canProtect: { canProtect })
+            let lock = DecisionLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+            decisionLock = lock
+            store = CloudLocalStore(context: context, settings: settings, attachments: files,
+                                    decisionsChanged: { lock.externalChange() }, canProtect: { canProtect })
             let defaults = try #require(UserDefaults(suiteName: suite))
             if let enabled { defaults.set(enabled, forKey: "tagwerk.cloud.enabled") }
             experiments = ExperimentSamples.open(container)
@@ -1071,7 +1075,7 @@ struct CloudSyncTests {
     @Test func conflictLabelsExcludePrivateDetailsAndEqualLabelsDoNotIdentifyRows() {
         let local = Data(#"{"text":"Private text","name":"Secret","filename":"Secret","title":"Secret"}"#.utf8)
         let remote = Data(#"{"text":"Changed","name":"Other"}"#.utf8)
-        let keys = ["NoteRecord/1", "NoteFolderRecord/1", "NoteAttachmentRecord/1", "FinanceAccountRecord/1"]
+        let keys = ["NoteRecord/1", "NoteFolderRecord/1", "NoteAttachmentRecord/1", "FinanceAccountRecord/1", "DecisionRecord/1"]
         for key in keys {
             guard case .needsReview(let review) = CloudMerge.merge(local: [key: local], remote: [key: remote],
                                                                    baseline: nil, defaults: [:]) else {

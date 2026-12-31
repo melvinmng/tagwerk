@@ -341,13 +341,14 @@ struct BackupSettingsView: View {
             alertText = message
             return
         }
+        let decisionsExcludedFromCopy = inspection.entities.decisions != nil && !environment.settings.backupEncryptionEnabled
         Task {
             await environment.reloadAfterRestore()
             refreshFolderSummary(service)
             if case .failed(let message) = result {
-                alertText = message
-            } else {
-                alertText = String(localized: "Wiederhergestellt. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung.")
+                alertText = decisionsExcludedFromCopy
+                    ? String(localized: "Wiederhergestellt. Die unverschlüsselte Sicherheitskopie enthält keine bisherigen Entscheidungen oder Prüfungen.")
+                    : String(localized: "Wiederhergestellt. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung.")
             }
         }
     }

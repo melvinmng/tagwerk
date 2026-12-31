@@ -1,6 +1,6 @@
 import XCTest
 
-/// All paths start in Plugins, with the in-memory store and a fixed device-owner check.
+/// Use the in-memory store and a fixed device-owner check.
 @MainActor
 final class DecisionReviewUITests: UITestCase {
     override var extraLaunchArguments: [String] {
@@ -118,6 +118,21 @@ final class DecisionReviewUITests: UITestCase {
         XCTAssertFalse(app.debugDescription.contains("Wohnung"))
         loan.tap()
         eventually("The loan reference was not selected") { loan.isSelected }
+    }
+
+    func testEnglishBackupCoverageAtAX5() throws {
+        tab("Settings")
+        for title in ["Data backup", "What is backed up?"] {
+            let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: title)
+            row.tap()
+            XCTAssertTrue(app.navigationBars[title].fastWaitForExistence(timeout: Self.timeout))
+        }
+        let coverage = app.descendants(matching: .any)["backup.decisions"].firstMatch
+        dragUpUntilHittable(coverage)
+        XCTAssertTrue(coverage.isHittable)
+        XCTAssertEqual(coverage.label, "Decisions, reviews and the module setting are backed up only with a backup password.")
+        try AuditAllowlist.audit(app, screen: "Decision backup AX5", for: [.textClipped, .elementDetection])
     }
 
     func testEnglishEntryAndEditorAtAX5() throws {

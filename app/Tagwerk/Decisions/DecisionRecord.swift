@@ -18,7 +18,7 @@ final class DecisionRecord {
         payload = try JSONEncoder().encode(card)
     }
 
-    /// Stage a complete set off-context before a future import. Never let a duplicate trigger a SwiftData upsert.
+    /// Stage a complete set off-context before an import. Never let a duplicate trigger a SwiftData upsert.
     static func validatedRecords(for cards: [DecisionCard]) throws -> [DecisionRecord] {
         guard Set(cards.map(\.id)).count == cards.count else { throw DecisionStoreError.conflict }
         return try cards.map { try DecisionRecord(card: $0) }

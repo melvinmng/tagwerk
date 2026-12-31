@@ -161,6 +161,7 @@ struct CloudPreferences {
         addOptional("alarmModuleEnabled", \.alarmModuleEnabled)
         addOptional("friendsModuleEnabled", \.friendsModuleEnabled)
         addOptional("experimentsModuleEnabled", \.experimentsModuleEnabled)
+        addOptionalValue("decisionsModuleEnabled", \.decisionsModuleEnabled)
         addOptional("journalModuleEnabled", \.journalModuleEnabled)
         addOptional("bibleStudyModuleEnabled", \.bibleStudyModuleEnabled)
     }

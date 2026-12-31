@@ -80,6 +80,11 @@ final class CloudSync {
         }
     }
 
+    /// DecisionStore saves through isolated contexts outside the main-context observer.
+    func decisionsDidChange() {
+        didSave([DecisionBackup.modelName])
+    }
+
     private func didSave(_ entityNames: Set<String>?) {
         if let entityNames {
             guard local.markDirty(entityNames: entityNames) else { return }
@@ -223,8 +228,9 @@ final class CloudSync {
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
-            let linked = try RecallCloud.linkedConflicts(local: here, remote: remote.rows, baseline: baseline)
-            switch CloudMerge.merge(local: here, remote: remote.rows, baseline: baseline,
+            let remoteRows = try DecisionCloud.migrate(remote: remote.rows, local: here, baseline: &baseline, defaults: initial)
+            let linked = try RecallCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline)
+            switch CloudMerge.merge(local: here, remote: remoteRows, baseline: baseline,
                                     defaults: initial, resolution: resolution, linkedConflicts: linked) {
             case .merged(let rows):
                 // Individually valid snapshots can still contain two independently started plans.
@@ -247,6 +253,8 @@ final class CloudSync {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         // An older installation with a newer checkpoint could otherwise mistake unsupported rows for local deletions.
+        // Each decision is independent and both inputs were validated before the merge.
+        _ = try local.requiresDecisionProtection(for: merged)
         var snapshot = CloudSnapshot(version: CloudSnapshot.requiredVersion(for: merged), rows: merged)
         if tracksPlaybooks || hasLocalPlaybooks {
             snapshot.playbooksVersion = 1

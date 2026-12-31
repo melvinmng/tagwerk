@@ -21,7 +21,7 @@ struct CloudSnapshot: Codable, Equatable {
     /// its three-way merge can mistake missing adapters for local deletions.
     static func requiredVersion(for rows: CloudRows) -> Int {
         let protectedTables = [SleepNightBackup.modelName, ExperimentBackup.modelName,
-                               PlaybookBackup.modelName, StudyGoalBackup.modelName]
+                               PlaybookBackup.modelName, StudyGoalBackup.modelName, DecisionBackup.modelName]
         var version = 1
         for key in rows.keys {
             let name = key.prefix { $0 != "/" }
@@ -33,9 +33,10 @@ struct CloudSnapshot: Codable, Equatable {
 
     static func decode(_ data: Data) throws -> Self {
         let snapshot = try PropertyListDecoder().decode(Self.self, from: data)
+        let decisions = snapshot.rows.keys.contains { $0.hasPrefix(DecisionBackup.modelName + "/") }
         // Accept previous writers, including pre-migration snapshots. Re-publish with the
         // required version on the next sync, before recording a checkpoint for the new tables.
-        guard snapshot.version == 1 || (snapshot.version == 2 && snapshot.rows.keys.contains(where: {
+        guard (snapshot.version == 1 && !decisions) || (!decisions && snapshot.version == 2 && snapshot.rows.keys.contains(where: {
             $0.hasPrefix(RecallDeckBackup.modelName + "/")
         })) || (snapshot.version == 3 && requiredVersion(for: snapshot.rows) == 3) else {
             throw CloudFailure.newerVersion
@@ -144,6 +145,7 @@ enum CloudConflictDescriber {
         switch prefix {
         case "LocalTask", "LocalOccurrenceCompletion": String(localized: "Aufgabe")
         case "NoteRecord": String(localized: "Notiz")
+        case DecisionBackup.modelName: String(localized: "Entscheidungen")
         case RecallDeckBackup.modelName: String(localized: "Lernstapel")
         case RecallCardBackup.modelName: String(localized: "Lernkarten")
         case "NoteFolderRecord": String(localized: "Notizordner")
@@ -176,6 +178,7 @@ enum CloudConflictDescriber {
     }
 
     private static func extractTitle(prefix: String, suffix: String, localData: Data?, remoteData: Data?) -> String {
+        if prefix == DecisionBackup.modelName { return categoryName(for: prefix) }
         if prefix == "settings" || prefix == "protection" {
             return settingTitle(for: suffix)
         }
@@ -213,6 +216,7 @@ enum CloudConflictDescriber {
 
     private static func settingTitle(for key: String) -> String {
         switch key {
+        case "decisionsModuleEnabled": String(localized: "Entscheidungen")
         case "privateFolders": String(localized: "Schutz privater Ordner")
         default: key
         }

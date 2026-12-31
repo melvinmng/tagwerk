@@ -279,6 +279,7 @@ struct ModelStoreLocationTests {
         }
 
         #expect(legacyTables.count == (includingPersonalPlans ? 64 : 63))
+        #expect(!legacyTables.contains("ZDECISIONRECORD"))
         #expect(legacyTables.contains("ZPERSONALISSUEPLANRECORD") == includingPersonalPlans)
         #expect(legacyColumns.count >= 179)
         let newColumns = [
@@ -286,6 +287,8 @@ struct ModelStoreLocationTests {
             "ZNOTESMODULEENABLED", "ZSHOPPINGMODULEENABLED", "ZCAPTUREMODULEENABLED",
             "ZALARMMODULEENABLED", "ZFRIENDSMODULEENABLED", "ZEXPERIMENTSMODULEENABLED",
             "ZJOURNALMODULEENABLED", "ZBIBLESTUDYMODULEENABLED", "ZSTUDYGOALSMODULEENABLED",
+            "ZDECISIONSMODULEENABLED", "ZDECISIONLOCKENABLED",
+            "ZRECALLMODULEENABLED",
         ]
         for column in newColumns {
             #expect(!legacyColumns.contains(column))
@@ -337,6 +340,8 @@ struct ModelStoreLocationTests {
 
         let settings = try AppSettings.current(in: context)
         #expect(settings.setupCompleted)
+        #expect(!settings.decisionsModuleEnabled && !settings.decisionLockEnabled)
+        #expect(try context.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
         #expect(settings.noteLockEnabled)
         #expect(settings.noteLockPrivateFolders)
         #expect(settings.financeEnabled)

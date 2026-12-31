@@ -563,6 +563,8 @@ struct BackupEntities: Codable, Equatable {
     var playbooks: [PlaybookBackup]?
     /// Encrypted archives only. Absence preserves all existing goals, an empty array clears them.
     var studyGoals: [StudyGoalBackup]?
+    /// Cards and their module preference travel together in encrypted files only.
+    var decisions: DecisionArchive?
 
     init() {}
 
@@ -620,6 +622,7 @@ struct BackupEntities: Codable, Equatable {
         taskActivities = try container.decodeIfPresent([TaskActivityBackup].self, forKey: .taskActivities)
         taskLoads = try container.decodeIfPresent([TaskLoadBackup].self, forKey: .taskLoads)
         waitingMarks = try container.decodeIfPresent([WaitingMarkBackup].self, forKey: .waitingMarks)
+        if container.contains(.decisions) { decisions = try container.decode(DecisionArchive.self, forKey: .decisions) }
         if container.contains(.recall) { recall = try container.decode(RecallArchive.self, forKey: .recall) }
         wakePlans = try container.decodeIfPresent([WakePlan].self, forKey: .wakePlans)
         sleepNights = try container.decodeIfPresent([SleepNightBackup].self, forKey: .sleepNights)
@@ -643,7 +646,7 @@ struct BackupEntities: Codable, Equatable {
         RecallDeckBackup.modelName, RecallCardBackup.modelName,
         ExperimentBackup.modelName, ExperimentBackup.dayModelName,
         PlaybookBackup.modelName,
-        StudyGoalBackup.modelName]
+        StudyGoalBackup.modelName, DecisionBackup.modelName]
 }
 
 /// A failed read must never become an empty table in a backup.

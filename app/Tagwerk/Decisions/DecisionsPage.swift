@@ -12,6 +12,7 @@ struct DecisionsPage: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var screen: Screen = .history
     @State private var selected: DecisionCard?
+    @State private var selectedRevision = 0
     @State private var draft = DecisionDraft(reviewDay: PlanDay(date: UITestMode.now(), calendar: .tagwerk))
     @State private var initialDraft: DecisionDraft?
     @State private var review = DecisionReviewDraft()
@@ -41,6 +42,16 @@ struct DecisionsPage: View {
                     }
                     .padding()
                 }
+            } else if let selected, selectedRevision != lock.externalRevision {
+                // Recheck only after unlocking. An unrelated sync must not discard a review draft.
+                ProgressView()
+                    .onAppear {
+                        if (try? environment.decisions.isCurrent(selected)) == true {
+                            selectedRevision = lock.externalRevision
+                        } else {
+                            showHistory()
+                        }
+                    }
             } else {
                 content
                     .privacySensitive()
@@ -77,6 +88,7 @@ struct DecisionsPage: View {
         }
         .navigationTitle("Entscheidungen")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: lock.externalRevision) { discard = false }
         .onDisappear { lock.lockNow() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
             lock.lockNow()
@@ -97,6 +109,7 @@ struct DecisionsPage: View {
                 screen = .create
             }, open: { card in
                 selected = card
+                selectedRevision = lock.externalRevision
                 screen = .detail
             }, setProtection: { authenticate(settingProtectionTo: $0) })
         case .create:

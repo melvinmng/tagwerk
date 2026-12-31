@@ -544,6 +544,7 @@ struct BackupTests {
         FinanceBackupTests.populateFinance(finance.mainContext, settings: financeSettings, now: clock.now)
         try ExperimentSamples.insert(in: finance)
         finance.mainContext.insert(SleepNightRecord(Night(start: clock.now, end: clock.now.addingTimeInterval(60), snores: 0)))
+        finance.mainContext.insert(try DecisionRecord(card: DecisionTransferTests.card()))
         let recall = RecallStore(context: finance.mainContext)
         let deck = try recall.createDeck(name: "Example")
         try recall.createCard(deckID: deck, front: "Question", back: "Answer")
@@ -553,6 +554,8 @@ struct BackupTests {
         try service.enableEncryption(with: cheapMaterial())
         let secured = try service.inspectFile(service.makeBackupFile().data).entities
         count(secured)
+        let decisions = try #require(secured.decisions)
+        if !decisions.records.isEmpty { counts[DecisionBackup.modelName] = decisions.records.count }
         let archive = try #require(secured.recall)
         if !archive.decks.isEmpty { counts[RecallDeckBackup.modelName] = archive.decks.count }
         if !archive.cards.isEmpty { counts[RecallCardBackup.modelName] = archive.cards.count }

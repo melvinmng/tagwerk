@@ -45,7 +45,7 @@ struct DecisionCard: Identifiable, Codable, Equatable, Sendable {
     let confidence: Int
     let prediction: String
     let reviewDay: PlanDay
-    let links: DecisionLinks
+    private(set) var links: DecisionLinks
     var review: DecisionReview?
 
     var isValid: Bool {
@@ -55,6 +55,12 @@ struct DecisionCard: Identifiable, Codable, Equatable, Sendable {
               [question, assumptions, prediction].allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
               links.isValid, review?.isValid != false else { return false }
         return DecisionReviewDate.isValid(reviewDay)
+    }
+
+    func replacingProject(_ project: DecisionLinks.Project?) -> Self {
+        var copy = self
+        copy.links.project = project
+        return copy
     }
 
     func isDue(on day: PlanDay) -> Bool {

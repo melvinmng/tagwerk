@@ -10,6 +10,7 @@ final class DecisionLock {
     private let authenticator: any DeviceOwnerAuthenticating
     private var unlocked = false
     private(set) var checking = false
+    private(set) var externalRevision = 0
     @ObservationIgnored private var generation = 0
 
     init(settings: AppSettings, authenticator: any DeviceOwnerAuthenticating) {
@@ -20,6 +21,12 @@ final class DecisionLock {
     var moduleEnabled: Bool { settings.decisionsModuleEnabled }
     var enabled: Bool { settings.decisionLockEnabled }
     var canRead: Bool { moduleEnabled && (!enabled || unlocked) }
+
+    /// Invalidate outstanding authentication and any views backed by the previous dataset.
+    func externalChange() {
+        lockNow()
+        externalRevision &+= 1
+    }
 
     func lockNow() {
         generation &+= 1

@@ -101,6 +101,10 @@ struct RestoreComparisonSheet: View {
         RestoreComparison.warnsAboutSleep(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
 
+    private var warnsAboutDecisions: Bool {
+        inspection.entities.decisions != nil && !encryptionEnabled
+    }
+
     private var warnsAboutStudyGoals: Bool {
         inspection.entities.studyGoals != nil && device.studyGoals > 0 && !encryptionEnabled
     }
@@ -113,7 +117,7 @@ struct RestoreComparisonSheet: View {
         RestoreComparison.warnsAboutExperiments(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
 
-    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments || warnsAboutPlaybooks || warnsAboutStudyGoals }
+    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments || warnsAboutPlaybooks || warnsAboutStudyGoals || warnsAboutDecisions }
 
     var body: some View {
         NavigationStack {
@@ -142,6 +146,10 @@ struct RestoreComparisonSheet: View {
                             }
                         }
                     }
+                    if inspection.entities.decisions != nil {
+                        WrappingTextLabel(text: String(localized: "Entscheidungen und Moduleinstellung werden ersetzt. Übernommene Karten sind zunächst gesperrt."),
+                                          identifier: "restore.decisions")
+                    }
                     if !encryptionEnabled, device.decks > 0, inspection.entities.recall != nil {
                         Text("Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.")
                             .foregroundStyle(.orangeText)
@@ -161,6 +169,9 @@ struct RestoreComparisonSheet: View {
                         LabeledContent(row.title) {
                             Text(verbatim: String(row.device)).foregroundStyle(.secondaryText)
                         }
+                    }
+                    if inspection.entities.decisions == nil {
+                        Text("Entscheidungen und Moduleinstellung").fixedSize(horizontal: false, vertical: true)
                     }
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
@@ -202,6 +213,12 @@ struct RestoreComparisonSheet: View {
                                     identifier: "restore.playbooksWarning"
                                 )
                             }
+                            if warnsAboutDecisions {
+                                WrappingTextLabel(
+                                    text: String(localized: "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Entscheidungen oder Prüfungen."),
+                                    identifier: "restore.decisionWarning"
+                                )
+                            }
                             Button(action: onProtect) {
                                 Text("Abbrechen und Verschlüsselung öffnen")
                                     .multilineTextAlignment(.center)
@@ -216,6 +233,7 @@ struct RestoreComparisonSheet: View {
                     }
                     Button(role: .destructive, action: onReplace) {
                         Text(needsWarning ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .secondaryFormAction()
