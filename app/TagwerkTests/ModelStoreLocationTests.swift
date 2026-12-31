@@ -285,7 +285,7 @@ struct ModelStoreLocationTests {
             "ZAPPLEMODELFALLBACKENABLED", "ZMODULESETUPVERSION", "ZREMOTEMODULEENABLED",
             "ZNOTESMODULEENABLED", "ZSHOPPINGMODULEENABLED", "ZCAPTUREMODULEENABLED",
             "ZALARMMODULEENABLED", "ZFRIENDSMODULEENABLED", "ZEXPERIMENTSMODULEENABLED",
-            "ZJOURNALMODULEENABLED", "ZBIBLESTUDYMODULEENABLED",
+            "ZJOURNALMODULEENABLED", "ZBIBLESTUDYMODULEENABLED", "ZSTUDYGOALSMODULEENABLED",
         ]
         for column in newColumns {
             #expect(!legacyColumns.contains(column))
@@ -294,6 +294,18 @@ struct ModelStoreLocationTests {
         // Release the upgraded contexts before removing the temporary directory.
         try autoreleasepool {
             try verifyUpgrade(at: storeURL, plan: plan, includingPersonalPlans: includingPersonalPlans)
+        }
+        let goal = try StudyGoalBackup(StudyGoalBackupTests.sample())
+        try autoreleasepool {
+            let upgraded = try ModelContainerFactory.make(url: storeURL)
+            upgraded.mainContext.insert(goal.makeRecord())
+            try upgraded.mainContext.save()
+        }
+        try autoreleasepool {
+            let reopened = try ModelContainerFactory.make(url: storeURL)
+            #expect(try StudyGoalBackup.collect(in: reopened.mainContext) == [goal])
+            let settings = try AppSettings.current(in: reopened.mainContext)
+            #expect(!settings.studyGoalsModuleEnabled)
         }
     }
 
@@ -348,6 +360,8 @@ struct ModelStoreLocationTests {
         #expect(modules.isEnabled(.finance))
         #expect(modules.isEnabled(.advice))
         #expect(modules.isEnabled(.bibleStudy))
+        #expect(!modules.isEnabled(.studyGoals))
+        #expect(try context.fetchCount(FetchDescriptor<StudyGoalRecord>()) == 0)
     }
 
     @Test @MainActor func storeRecovery_archivesSidecarsAndAllowsFreshStore() throws {

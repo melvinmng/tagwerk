@@ -31,6 +31,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
     case friends
     case experiments
     case books
+    case studyGoals
     // Reflection & faith
     case journal
     case bibleStudy
@@ -41,7 +42,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
     var group: Group {
         switch self {
         case .remote, .notes, .shopping, .finance: .organization
-        case .capture, .alarm, .friends, .experiments, .books: .dailyLife
+        case .capture, .alarm, .friends, .experiments, .books, .studyGoals: .dailyLife
         case .journal, .bibleStudy, .advice: .reflection
         }
     }
@@ -60,6 +61,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .alarm: "alarm"
         case .friends: "person.2"
         case .experiments: "flask"
+        case .studyGoals: "graduationcap"
         case .books: "books.vertical"
         case .journal: "book.closed"
         case .bibleStudy: "book.pages"
@@ -77,6 +79,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .alarm: "Wecker"
         case .friends: "Freunde"
         case .experiments: "Persönliche Experimente"
+        case .studyGoals: "Lernziele"
         case .books: "Bücher"
         case .journal: "Journal"
         case .bibleStudy: "Bible Study"
@@ -94,6 +97,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .alarm: "Weckzeiten und Schlafgeräusche einrichten."
         case .friends: "Kontakte pflegen und an gemeinsame Zeit denken."
         case .experiments: "Zwei Varianten im Alltag vergleichen."
+        case .studyGoals: "Stoff in Einheiten aufteilen und den Abruf vor einer Prüfung üben."
         case .books: "PDF-Bücher in tägliche Leseabschnitte einteilen."
         case .journal: "Dein persönliches Tagebuch mit Gott führen."
         case .bibleStudy: "Bibel lesen, Lesepläne und Studiennotizen verwalten."
@@ -111,7 +115,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .friends: .friends
         case .bibleStudy: .bibleStudy
         case .books, .advice: .routines
-        case .remote, .alarm, .experiments, .journal: nil
+        case .remote, .alarm, .experiments, .studyGoals, .journal: nil
         }
     }
 
@@ -125,6 +129,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .alarm: "Modul, Plugin, Wecker, Schlaf, Alarm, aktivieren, deaktivieren"
         case .friends: "Modul, Plugin, Freunde, Kontakte, Ampel, aktivieren, deaktivieren"
         case .experiments: "Modul, Plugin, Experimente, Vergleich, aktivieren, deaktivieren"
+        case .studyGoals: "Lernziele, Prüfung, Lernstoff, Abruf, Wiederholung"
         case .books: "Bücher, PDF, Kapitel, Leseplan"
         case .journal: "Modul, Plugin, Journal, Tagebuch, Glaube, aktivieren, deaktivieren"
         case .bibleStudy: "Modul, Plugin, Bible Study, Bibel, Leseplan, aktivieren, deaktivieren"
@@ -185,6 +190,7 @@ final class ModuleController {
         case .alarm: settings.alarmModuleEnabled ?? true
         case .friends: settings.friendsModuleEnabled ?? true
         case .experiments: settings.experimentsModuleEnabled ?? true
+        case .studyGoals: settings.studyGoalsModuleEnabled
         case .books: settings.booksModuleEnabled
         case .journal: settings.journalModuleEnabled ?? true
         case .bibleStudy: settings.bibleStudyModuleEnabled ?? (settings.bibleStudyOffer != .never)
@@ -311,6 +317,8 @@ final class ModuleController {
             return ((try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0) > 0
         case .experiments:
             return ((try? context.fetchCount(FetchDescriptor<ExperimentRecord>())) ?? 0) > 0
+        case .studyGoals:
+            return ((try? context.fetchCount(FetchDescriptor<StudyGoalRecord>())) ?? 0) > 0
         case .books: return hasBooks()
         case .journal:
             let folders = (try? context.fetch(FetchDescriptor<NoteFolderRecord>())) ?? []
@@ -351,6 +359,7 @@ final class ModuleController {
         case .alarm: settings.alarmModuleEnabled = enabled
         case .friends: settings.friendsModuleEnabled = enabled
         case .experiments: settings.experimentsModuleEnabled = enabled
+        case .studyGoals: settings.studyGoalsModuleEnabled = enabled
         case .books:
             settings.booksModuleEnabled = enabled
             if !enabled { settings.booksInEvening = false }

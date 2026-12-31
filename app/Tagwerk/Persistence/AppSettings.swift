@@ -101,6 +101,7 @@ final class AppSettings {
     var friendsModuleEnabled: Bool? = nil
     var experimentsModuleEnabled: Bool? = nil
     var booksModuleEnabled: Bool = false
+    var studyGoalsModuleEnabled: Bool = false
     var booksInEvening: Bool = false
     var journalModuleEnabled: Bool? = nil
     var bibleStudyModuleEnabled: Bool? = nil

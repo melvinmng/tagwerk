@@ -537,6 +537,7 @@ struct BackupTests {
         let financeSettings = try AppSettings.current(in: finance.mainContext)
         FinanceBackupTests.populateFinance(finance.mainContext, settings: financeSettings, now: clock.now)
         finance.mainContext.insert(SleepNightRecord(Night(start: clock.now, end: clock.now.addingTimeInterval(60), snores: 0)))
+        finance.mainContext.insert(try StudyGoalBackup(StudyGoalBackupTests.sample()).makeRecord())
         let service = BackupService(context: finance.mainContext, settings: financeSettings, keyStore: .inMemory())
         try service.enableEncryption(with: cheapMaterial())
         count(try service.inspectFile(service.makeBackupFile().data).entities)
@@ -2332,6 +2333,56 @@ struct BackupTests {
     private func cheapMaterial(_ password: String = "tagwerk password") -> BackupCrypto.KeyMaterial {
         let salt = Data((0..<16).map { UInt8($0 + 40) })
         return BackupCrypto.KeyMaterial(key: BackupCrypto.deriveKey(password: password, salt: salt, iterations: 1_000), salt: salt, iterations: 1_000)
+    }
+
+    @Test func studyGoalsOnlyTravelEncryptedAndOlderArchivesPreserveLocalAnswers() throws {
+        let local = try makeTarget()
+        let context = local.container.mainContext
+        let sample = try StudyGoalBackup(StudyGoalBackupTests.sample())
+        context.insert(sample.makeRecord())
+        try context.save()
+        let plain = try local.service.makeBackupFile().data
+        for data in [plain, try local.service.makeSafetyCopyData(), try local.service.makeBackupData(includePrivate: true)] {
+            let text = String(decoding: data, as: UTF8.self)
+            #expect(!text.contains("studyGoals") && !text.contains(sample.id.uuidString))
+            #expect(!text.contains(sample.payload.base64EncodedString()))
+        }
+        let material = cheapMaterial()
+        try local.service.enableEncryption(with: material)
+        let file = try local.service.makeBackupFile().data
+        let target = try makeTarget()
+        let other = target.container.mainContext
+        let incoming = try target.service.inspectFile(file, password: "tagwerk password")
+        #expect(incoming.entities.studyGoals == [sample])
+        #expect(try local.service.inspectFile(local.service.makeSafetyCopyData()).entities.studyGoals == [sample])
+        try target.service.restore(incoming)
+        try target.service.restore(incoming)
+        #expect(try StudyGoalBackup.collect(in: other) == [sample])
+        #expect(!target.settings.studyGoalsModuleEnabled)
+        let old = try local.service.inspectFile(BackupCrypto.encrypt(plain, with: material))
+        try target.service.restore(old)
+        try target.service.restore(target.service.inspectFile(plain))
+        #expect(try StudyGoalBackup.collect(in: other) == [sample])
+        var envelope = try JSONDecoder().decode(BackupService.Envelope.self, from: plain)
+        envelope.entities.studyGoals = [sample]
+        let forged = try JSONEncoder().encode(envelope)
+        #expect(throws: BackupService.BackupError.damaged) { try local.service.inspectFile(forged) }
+        envelope.entities.studyGoals = [sample, sample]
+        let duplicate = try BackupCrypto.encrypt(JSONEncoder().encode(envelope), with: material)
+        #expect(throws: BackupService.BackupError.damaged) { try local.service.inspectFile(duplicate) }
+        try StudyGoalBackup.replace([], in: context)
+        try context.save()
+        let empty = try local.service.inspectFile(local.service.makeBackupFile().data)
+        #expect(empty.entities.studyGoals == [])
+        let previous = try target.service.makeSafetyCopyData()
+        let failing = BackupService(context: other, settings: target.settings, keyStore: .inMemory(),
+                                    wakePlansRestorer: { _ in throw CocoaError(.fileWriteOutOfSpace) })
+        #expect(throws: BackupService.BackupError.wakePlansRestoreFailed) {
+            try failing.restore(empty, recoveringFrom: previous)
+        }
+        #expect(try StudyGoalBackup.collect(in: other) == [sample])
+        try target.service.restore(empty)
+        #expect(try StudyGoalBackup.collect(in: other).isEmpty)
     }
 
     @Test func sleepHistoryOnlyTravelsInEncryptedFilesAndEmptyIsDifferentFromMissing() throws {

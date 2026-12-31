@@ -181,12 +181,15 @@ final class CloudSync {
         let merged: CloudRows
         if let remote {
             _ = try CloudLocalStore.sleepNights(from: remote.rows)
+            try CloudLocalStore.studyGoals(from: remote.rows)
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
             switch CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes,
                                     defaults: initial, resolution: resolution) {
             case .merged(let rows):
+                // Sharing a unit or answer ID across independently edited goals is invalid.
+                if rows != remote.rows && rows != original { try CloudLocalStore.studyGoals(from: rows) }
                 merged = rows
             case .needsReview(let current):
                 review = current

@@ -30,6 +30,10 @@ enum RestoreComparison {
         if device.finance > 0 || (fileHoldsFinance && file.finance > 0) {
             rows.append(Row(title: String(localized: "Finanzen"), device: device.finance, file: fileHoldsFinance ? file.finance : nil))
         }
+        if device.studyGoals > 0 || file.studyGoals > 0 {
+            rows.append(Row(title: String(localized: "Lernziele"), device: device.studyGoals,
+                            file: inspection.entities.studyGoals?.count))
+        }
         if device.sleepNights > 0 || file.sleepNights > 0 {
             rows.append(Row(title: String(localized: "Schlafverlauf"), device: device.sleepNights,
                             file: inspection.entities.sleepNights?.count))
@@ -72,6 +76,10 @@ struct RestoreComparisonSheet: View {
 
     private var warnsAboutSleep: Bool {
         RestoreComparison.warnsAboutSleep(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var warnsAboutStudyGoals: Bool {
+        inspection.entities.studyGoals != nil && device.studyGoals > 0 && !encryptionEnabled
     }
 
     var body: some View {
@@ -120,7 +128,7 @@ struct RestoreComparisonSheet: View {
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
                     WrappingTextLabel(text: addedLater, style: .subheadline)
-                    if warnsAboutFinance || warnsAboutSleep {
+                    if warnsAboutFinance || warnsAboutSleep || warnsAboutStudyGoals {
                         VStack(alignment: .leading, spacing: 10) {
                             if warnsAboutFinance {
                                 Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
@@ -128,6 +136,12 @@ struct RestoreComparisonSheet: View {
                                 WrappingTextLabel(
                                     text: String(localized: "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist."),
                                     identifier: "restore.financeWarning"
+                                )
+                            }
+                            if warnsAboutStudyGoals {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Lernziele werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Lernziele."),
+                                    identifier: "restore.studyWarning"
                                 )
                             }
                             if warnsAboutSleep {
@@ -149,7 +163,7 @@ struct RestoreComparisonSheet: View {
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
                     Button(role: .destructive, action: onReplace) {
-                        Text(warnsAboutFinance || warnsAboutSleep ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                        Text(warnsAboutFinance || warnsAboutSleep || warnsAboutStudyGoals ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .secondaryFormAction()

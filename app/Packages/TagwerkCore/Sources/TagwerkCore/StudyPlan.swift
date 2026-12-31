@@ -131,7 +131,7 @@ public struct StudyPlan: Codable, Equatable, Sendable {
         shortfallMinutes = total
     }
 
-    private static func validate(_ day: PlanDay, in calendar: Calendar) throws {
+    static func validate(_ day: PlanDay, in calendar: Calendar) throws {
         guard (1...9999).contains(day.year), (1...12).contains(day.month), (1...31).contains(day.day),
               PlanDay(date: day.startDate(in: calendar), calendar: calendar) == day else {
             throw PlanningError.invalidDay(day)

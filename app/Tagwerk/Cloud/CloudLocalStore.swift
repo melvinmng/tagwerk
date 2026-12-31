@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import TagwerkCore
 
 /// Builds a consistent view of the local store. A failed fetch must never look like a deletion.
 /// Incoming changes are applied in one save, leaving unrelated models and their identities alone.
@@ -190,6 +191,32 @@ final class CloudLocalStore {
         register(TaskActivityBackup.self) { $0.id.uuidString }
         register(TaskLoadBackup.self) { $0.taskKey }
         registerSleepHistory()
+        registerStudyGoals()
+    }
+
+    private func registerStudyGoals() {
+        let name = StudyGoalBackup.modelName
+        let read: () throws -> CloudRows = { [context] in
+            do {
+                let goals = try StudyGoalBackup.collect(in: context)
+                return Dictionary(uniqueKeysWithValues: goals.map { ($0.cloudKey, $0.payload) })
+            } catch StudyGoalArchive.Failure.unsupportedVersion {
+                throw CloudFailure.newerVersion
+            } catch { throw CloudFailure.invalidData }
+        }
+        adapters[name] = TableAdapter(modelName: name, read: read, apply: { [context] previous, incoming in
+            guard previous != incoming else { return }
+            // A review can be saved before the deferred didSave observer marks the table dirty.
+            guard try read() == previous else { throw CloudFailure.changed }
+            try StudyGoalBackup.replace(Self.studyGoals(from: incoming), in: context)
+        })
+    }
+
+    @discardableResult
+    static func studyGoals(from rows: CloudRows) throws -> [StudyGoalBackup] {
+        do { return try StudyGoalBackup.decodeRows(rows) }
+        catch StudyGoalArchive.Failure.unsupportedVersion { throw CloudFailure.newerVersion }
+        catch { throw CloudFailure.invalidData }
     }
 
     private func registerSleepHistory() {
