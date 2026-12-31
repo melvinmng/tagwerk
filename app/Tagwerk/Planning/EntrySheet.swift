@@ -50,6 +50,7 @@ struct EntrySheet: View {
     @State private var editing = false
     @State private var usingTemplate = false
     @State private var duplication = BlockDuplication()
+    @State private var unlinking = EventLinkSubmission()
     @State private var movingDay = false
     @State private var askingDelete = false
     @State private var pendingSeriesChange: SeriesChange?
@@ -231,7 +232,13 @@ struct EntrySheet: View {
                     Task { await model.taskList.complete(task.id); await model.reload() }
                 }
                 if model.linkOrigin(eventID: event.id) == .manual {
-                    Button("Verknüpfung lösen", role: .destructive) { Task { await model.unlink(eventID: event.id) } }
+                    Button("Verknüpfung lösen", role: .destructive) {
+                        unlinking.submit(change: { await model.unlink(eventID: event.id) })
+                    }
+                    .disabled(unlinking.isSubmitting)
+                    .alert("Speichern fehlgeschlagen. Bitte erneut versuchen.", isPresented: $unlinking.failed) {
+                        Button("OK") {}
+                    }
                 }
             } else {
                 NavigationLink("Mit Aufgabe verknüpfen …") { TaskLinkPicker(model: model, eventID: event.id) { dismiss() } }
@@ -764,26 +771,49 @@ struct EntrySheet: View {
     }
 }
 
+/// Claim the tap before starting the write. Only a confirmed change may close the picker.
+@MainActor @Observable
+final class EventLinkSubmission {
+    private(set) var isSubmitting = false
+    var failed = false
+
+    @discardableResult
+    func submit(change: @escaping @MainActor () async -> Bool,
+                onSuccess: @escaping @MainActor () -> Void = {}) -> Task<Void, Never>? {
+        guard !isSubmitting else { return nil }
+        isSubmitting = true
+        failed = false
+        return Task {
+            let saved = await change()
+            isSubmitting = false
+            if saved { onSuccess() }
+            else { failed = true }
+        }
+    }
+}
+
 /// Picks a task to link an event to.
 struct TaskLinkPicker: View {
     let model: PlanningModel
     let eventID: String
     let onDone: () -> Void
     @State private var search = ""
+    @State private var linking = EventLinkSubmission()
 
     var body: some View {
         let query = TaskLinkSearch(search)
         let items = query.results(in: model.taskList.items, calendar: model.calendar)
         List(items) { task in
             Button {
-                Task {
-                    await model.link(eventID: eventID, to: task.id)
-                    onDone()
-                }
+                linking.submit(change: { await model.link(eventID: eventID, to: task.id) }, onSuccess: onDone)
             } label: {
                 TaskChoiceLabel(task: task, symbol: "link", titleOverride: BlockPlanner.blockTitle(for: task))
             }
             .foregroundStyle(.primary)
+            .disabled(linking.isSubmitting)
+        }
+        .alert("Speichern fehlgeschlagen. Bitte erneut versuchen.", isPresented: $linking.failed) {
+            Button("OK") {}
         }
         .overlay {
             if items.isEmpty {

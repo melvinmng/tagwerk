@@ -1196,14 +1196,18 @@ final class PlanningModel {
         await assign(id, to: planDay(for: option))
     }
 
-    func link(eventID: String, to taskID: TaskID) async {
-        blocks.links.link(eventID: eventID, to: taskID)
+    @discardableResult
+    func link(eventID: String, to taskID: TaskID) async -> Bool {
+        guard blocks.links.link(eventID: eventID, to: taskID) else { return false }
         await reload()
+        return true
     }
 
-    func unlink(eventID: String) async {
-        blocks.links.unlink(eventID: eventID)
+    @discardableResult
+    func unlink(eventID: String) async -> Bool {
+        guard blocks.links.unlink(eventID: eventID) else { return false }
         await reload()
+        return true
     }
 
     func linkOrigin(eventID: String) -> LinkOrigin? {
