@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import TagwerkCore
 import Testing
+import UserNotifications
 @testable import Tagwerk
 
 @MainActor
@@ -21,6 +22,27 @@ struct DecisionNotificationTests {
     private func scheduler(days: @escaping @MainActor () throws -> [PlanDay]) -> NotificationScheduler {
         NotificationScheduler(center: center, taskList: list, deadlineEvents: { _, _ in [] }, settings: settings,
                               now: testNow, calendar: calendar, decisionReviewDays: days)
+    }
+
+    @Test func reviewTriggerTravelsButTimedTaskKeepsItsInstant() throws {
+        let task = makeTask("Example", source: .local, due: DueDate(year: 2026, month: 11, day: 19, hour: 14))
+        let rules = NotificationRules(leadTimeMinutes: 30, includesDeadlineCalendars: false)
+        let plan = notificationPlan(tasks: [task], deadlineEvents: [], decisionReviewDays: [day],
+                                    rules: rules, now: testNow(), calendar: calendar)
+        let review = try #require(plan.first { $0.target == .decisionReviews })
+        let deadline = try #require(plan.first { $0.target == .task(task.id) })
+        let trigger = SystemNotificationCenter.trigger(for: review)
+        let fixed = SystemNotificationCenter.trigger(for: deadline)
+        var newYork = calendar
+        newYork.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        #expect(!trigger.repeats)
+        #expect(trigger.dateComponents.timeZone == nil)
+        #expect(trigger.dateComponents.calendar == nil)
+        #expect(calendar.date(from: trigger.dateComponents) == review.fireDate)
+        #expect(newYork.date(from: trigger.dateComponents) == day.date(wallMinutes: 540, calendar: newYork))
+        #expect(!fixed.repeats)
+        #expect(fixed.dateComponents.timeZone != nil)
+        #expect(newYork.date(from: fixed.dateComponents) == deadline.fireDate)
     }
 
     @Test func onlyExplicitOptInSchedulesAndDisablingResetsIt() async {
