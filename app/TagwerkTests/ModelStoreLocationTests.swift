@@ -11,7 +11,7 @@ import Testing
 /// The following unversioned release adds personal plans, with no change to the persisted settings.
 private enum Legacy3a02f96aStore {
     static func modelTypes(includingPersonalPlans: Bool) -> [any PersistentModel.Type] {
-        [AppSettings.self] + ModelContainerFactory.modelTypes.filter {
+        [AppSettings.self] + ModelContainerFactory.preSleepModelTypes.filter {
             $0 != Tagwerk.AppSettings.self && (includingPersonalPlans || $0 != PersonalIssuePlanRecord.self)
         }
     }

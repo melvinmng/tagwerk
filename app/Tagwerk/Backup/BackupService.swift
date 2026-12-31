@@ -55,7 +55,7 @@ final class BackupService {
                                                   privateFolderIDs: privateFolders)
             }.count
             return Counts(tasks: tasks, notes: notes - privateNotes, habits: habits, meals: meals, friends: friends, privateNotes: privateNotes,
-                          finance: financeCount)
+                          finance: financeCount, sleepNights: entities.sleepNights?.count ?? 0)
         }
     }
 
@@ -71,6 +71,7 @@ final class BackupService {
         var privateNotes: Int
         /// Accounts, recurring items and planned items of the finance area; a plain file holds none.
         var finance = 0
+        var sleepNights = 0
     }
 
     enum BackupError: Error, Equatable {
@@ -83,6 +84,7 @@ final class BackupService {
         case writeFailed
         case restoreFailed
         case wakePlansRestoreFailed
+        case sleepHistoryUnavailable
         /// The restore failed and so did putting the previous state back from the safety copy.
         case recoveryFailed
         /// The file is encrypted and neither the key of this device nor a password is available.
@@ -118,6 +120,7 @@ final class BackupService {
     /// only when it can; the settings of the lock are not part of a backup.
     @ObservationIgnored private let canProtectNotes: @MainActor () -> Bool
     @ObservationIgnored private let books: BookLibrary?
+    @ObservationIgnored private let requireSleepHistory: @MainActor () throws -> Void
     @ObservationIgnored private let wakePlansProvider: @MainActor () -> [WakePlan]
     @ObservationIgnored private let wakePlansRestorer: @MainActor ([WakePlan]) throws -> Void
     @ObservationIgnored private var cachedFolderBookmark: Data?
@@ -130,6 +133,7 @@ final class BackupService {
          now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil, keyStore: BackupKeyStore = BackupKeyStore(),
          safetyCopyDirectory: URL = BackupService.safetyCopyDirectory, canProtectNotes: @escaping @MainActor () -> Bool = { false },
          books: BookLibrary? = nil,
+         requireSleepHistory: @escaping @MainActor () throws -> Void = {},
          wakePlansProvider: @escaping @MainActor () -> [WakePlan] = { [] },
          wakePlansRestorer: @escaping @MainActor ([WakePlan]) throws -> Void = { _ in },
          afterRestore: @escaping @MainActor () -> Void = {}) {
@@ -137,6 +141,7 @@ final class BackupService {
         self.keyStore = keyStore
         self.localSafetyCopyDirectory = safetyCopyDirectory
         self.canProtectNotes = canProtectNotes
+        self.requireSleepHistory = requireSleepHistory
         self.wakePlansProvider = wakePlansProvider
         self.wakePlansRestorer = wakePlansRestorer
         self.afterRestore = afterRestore
@@ -164,7 +169,8 @@ final class BackupService {
                       habits: (try? context.fetchCount(FetchDescriptor<HabitRecord>())) ?? 0,
                       meals: (try? context.fetchCount(FetchDescriptor<MealRecord>())) ?? 0,
                       friends: (try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0, privateNotes: privateNotes,
-                      finance: financeCounts().items)
+                      finance: financeCounts().items,
+                      sleepNights: (try? SleepHistoryStore(context: context).nights().count) ?? 0)
     }
 
     /// Accounts and items of the finance area on this device, and whether any finance record exists at all.
@@ -228,8 +234,7 @@ final class BackupService {
     /// JSON or, with encryption on, the encrypted file, with the name that goes with it.
     func makeBackupFile(includePrivate: Bool? = nil) throws -> (data: Data, fileName: String) {
         let key = try writingKey()
-        let plain = try makeBackupData(includePrivate: includePrivate, includeFinance: includesFinance(key: key),
-                                       readingLibrary: key == nil ? nil : try books?.backupMetadata())
+        let plain = try encodeBackup(includePrivate: includePrivate, includeFinance: includesFinance(key: key), encrypted: key != nil)
         guard let key else { return (plain, BackupRules.fileName(for: now(), calendar: calendar)) }
         return (try BackupCrypto.encrypt(plain, with: key), BackupRules.fileName(for: now(), calendar: calendar, encrypted: true))
     }
@@ -237,20 +242,28 @@ final class BackupService {
     /// The whole backup as JSON. `includePrivate` defaults to the setting "Tagebuch und Bible Study einschließen". `includeFinance`
     /// stays off unless the caller writes an encrypted file (`makeBackupFile`, `makeSafetyCopyData`): a plain JSON never holds finance.
     func makeBackupData(includePrivate: Bool? = nil, includeFinance: Bool = false) throws -> Data {
-        try makeBackupData(includePrivate: includePrivate, includeFinance: includeFinance, readingLibrary: nil)
+        try encodeBackup(includePrivate: includePrivate, includeFinance: includeFinance, encrypted: false)
     }
 
-    private func makeBackupData(includePrivate: Bool?, includeFinance: Bool, readingLibrary: ReadingLibraryBackup?) throws -> Data {
+    private func encodeBackup(includePrivate: Bool?, includeFinance: Bool, encrypted: Bool) throws -> Data {
         let includePrivate = includePrivate ?? settings.backupIncludesPrivateNotes
+        var entities = BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate,
+                                      includeFinance: includeFinance, attachments: attachments, wakePlans: wakePlansProvider())
+        if encrypted { entities.sleepNights = try collectSleepHistory() }
         let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
-                                includesFinance: includeFinance,
-                                entities: BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate,
-                                                         includeFinance: includeFinance, attachments: attachments,
-                                                         wakePlans: wakePlansProvider()), readingLibrary: readingLibrary)
+                                includesFinance: includeFinance, entities: entities,
+                                readingLibrary: encrypted ? try books?.backupMetadata() : nil)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(envelope)
+    }
+
+    private func collectSleepHistory() throws -> [SleepNightBackup] {
+        do {
+            try requireSleepHistory()
+            return try SleepNightBackup.collect(in: context)
+        } catch { throw BackupError.sleepHistoryUnavailable }
     }
 
     // MARK: Reading a backup
@@ -269,7 +282,8 @@ final class BackupService {
         case .newerVersion(let version): throw BackupError.newerVersion(version)
         case .readable: break
         }
-        guard let envelope = try? decoder.decode(Envelope.self, from: data) else { throw BackupError.damaged }
+        guard let envelope = try? decoder.decode(Envelope.self, from: data),
+              encrypted || envelope.entities.sleepNights == nil else { throw BackupError.damaged }
         if let library = envelope.readingLibrary {
             guard encrypted else { throw BackupError.damaged }
             do { try library.validate() }
@@ -334,6 +348,16 @@ final class BackupService {
             try books.checkRestore(metadata)
         }
         var undoBooks: (@MainActor () throws -> Void)?
+        // A device without a backup password can still open an encrypted archive.
+        // Its plain safety copy must never contain sleep data, even temporarily.
+        let previousSleep: [SleepNightBackup]?
+        if let incoming = inspection.entities.sleepNights {
+            do { try SleepNightBackup.validate(incoming) }
+            catch { throw BackupError.damaged }
+            previousSleep = try collectSleepHistory()
+        } else {
+            previousSleep = nil
+        }
         do {
             try inspection.entities.restore(into: context, settings: settings, replacePrivate: inspection.header.includesPrivateNotes,
                                             replaceFinance: inspection.header.includesFinance == true, attachments: attachments)
@@ -368,12 +392,23 @@ final class BackupService {
             catch { recoveryError = error }
             if let safetyCopy {
                 do {
-                    let previous = try inspectFile(safetyCopy)
+                    var previous = try inspectFile(safetyCopy)
+                    // Recover sleep separately even when this copy is missing or damaged.
+                    previous.entities.sleepNights = nil
                     try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
                                                   replaceFinance: previous.header.includesFinance == true, attachments: attachments)
                 } catch {
                     context.rollback()
                     logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
+                    recoveryError = error
+                }
+            }
+            if let previousSleep {
+                do {
+                    try SleepNightBackup.replace(previousSleep, in: context)
+                    try context.save()
+                } catch {
+                    context.rollback()
                     recoveryError = error
                 }
             }
@@ -391,8 +426,7 @@ final class BackupService {
     func makeSafetyCopyData() throws -> Data {
         let key = try writingKey()
         let includeFinance = key != nil && (settings.financeEnabled || financeCounts().hasData)
-        let data = try makeBackupData(includePrivate: true, includeFinance: includeFinance,
-                                      readingLibrary: key == nil ? nil : try books?.backupMetadata())
+        let data = try encodeBackup(includePrivate: true, includeFinance: includeFinance, encrypted: key != nil)
         return try key.map { try BackupCrypto.encrypt(data, with: $0) } ?? data
     }
 
@@ -612,6 +646,7 @@ final class BackupService {
         case .noFolder: String(localized: "Wähle zuerst einen Ordner für die automatische Sicherung.")
         case .folderUnavailable: String(localized: "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.")
         case .writeFailed: String(localized: "Die Sicherung ließ sich nicht schreiben. Prüfe den Ordner und den freien Speicher.")
+        case .sleepHistoryUnavailable: String(localized: "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.")
         case .wakePlansRestoreFailed: String(localized: "Die Wiederherstellung ist fehlgeschlagen. Die bisherigen Wecker bleiben unverändert.")
         case .passwordRequired: String(localized: "Diese Sicherung ist mit einem Passwort verschlüsselt.")
         case .wrongPassword: String(localized: "Das Passwort stimmt nicht. Es wurde nichts geändert.")

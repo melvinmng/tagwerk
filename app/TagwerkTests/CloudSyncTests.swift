@@ -1018,6 +1018,87 @@ struct CloudSyncTests {
         #expect(rows.isEmpty)
     }
 
+    @Test func privateSnapshotSyncsOnlyTagwerkNightsAndPropagatesEditsAndDeletions() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        // An older device's initial snapshot has no sleep rows.
+        first.context.insert(LocalTask(title: "Baseline"))
+        await first.sync.sync()
+        let history = SleepHistoryStore(context: second.context)
+        let original = Night(start: testNow(), end: testNow().addingTimeInterval(3600), snores: 13, timeZoneID: "Europe/Berlin")
+        let foreign = SleepNightRecord(Night(start: original.start, end: original.end, snores: 42))
+        foreign.sourceRaw = "healthKit"
+        second.context.insert(foreign)
+        try history.insert([original])
+        await second.sync.sync()
+        #expect(second.sync.failure == nil)
+        let key = "SleepNightRecord/" + original.id.uuidString
+        let rows = try #require(db.snapshot?.rows)
+        #expect(rows.keys.filter { $0.hasPrefix("SleepNightRecord/") } == [key])
+        let data = try #require(rows[key])
+        #expect(try JSONDecoder().decode(SleepNightBackup.self, from: data).night == original)
+        #expect(!String(decoding: data, as: UTF8.self).contains(foreign.id.uuidString))
+        await first.sync.sync()
+        let other = SleepHistoryStore(context: first.context)
+        #expect(try other.nights() == [original])
+        let shorter = try #require(original.shortened(to: original.end.addingTimeInterval(-120)))
+        try other.setEnd(of: original, to: shorter.end)
+        await first.sync.sync()
+        await second.sync.sync()
+        #expect(try history.nights() == [shorter])
+        try other.remove([shorter])
+        await first.sync.sync()
+        await second.sync.sync()
+        #expect(try history.nights().isEmpty)
+        #expect(try second.context.fetch(FetchDescriptor<SleepNightRecord>()).map(\.id) == [foreign.id])
+        #expect(db.snapshot?.rows[key] == nil)
+    }
+
+    @Test func invalidSleepRowsAreRejectedBeforePublishAndConflictLabelsArePrivate() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+        let original = Night(start: testNow(), end: testNow().addingTimeInterval(3600), snores: 99)
+        let history = SleepHistoryStore(context: device.context)
+        try history.insert([original])
+        await device.sync.sync()
+        let writes = db.writes
+        let key = "SleepNightRecord/" + original.id.uuidString
+        let record = SleepNightRecord(original)
+        record.sourceRaw = "healthKit"
+        db.snapshot?.rows[key] = try JSONEncoder().encode(SleepNightBackup(record))
+        device.context.insert(LocalTask(title: "Unrelated local edit"))
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == writes)
+        #expect(try history.nights() == [original])
+        let other = Night(start: original.start, end: original.end, snores: nil)
+        db.snapshot?.rows[key] = try JSONEncoder().encode(SleepNightBackup(SleepNightRecord(other)))
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == writes)
+        #expect(try history.nights() == [original])
+        let labels = CloudConflictDescriber.describe(keys: [key], local: [key: Data(#"{"title":"private"}"#.utf8)], remote: [:])
+        #expect(labels.first?.title == "Schlafverlauf" && labels.first?.category == "Schlafverlauf")
+    }
+
+    @Test func staleSnapshotCannotDeleteANightRecordedDuringDownload() throws {
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let history = SleepHistoryStore(context: device.context)
+        let first = Night(start: testNow(), end: testNow().addingTimeInterval(3600), snores: nil)
+        let later = Night(start: first.end, end: first.end.addingTimeInterval(3600), snores: 0)
+        try history.insert([first])
+        device.store.enableChangeTracking()
+        var incoming = try device.store.read()
+        incoming["SleepNightRecord/" + first.id.uuidString] = nil
+        // No save observer has run yet, so the incremental cache still holds only the first row.
+        try history.insert([later])
+        #expect(throws: CloudFailure.changed) { try device.store.apply(incoming, downloads: [:]) }
+        #expect(try history.nights() == [later, first])
+        #expect(try device.store.read()["SleepNightRecord/" + later.id.uuidString] != nil)
+    }
+
     @Test func observedStorePerformsIncrementalReadsOnlyForDirtyTables() async throws {
         let db = Database()
         let device = try Device(db)

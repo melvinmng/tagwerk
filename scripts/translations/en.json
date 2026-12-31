@@ -5019,7 +5019,6 @@
   "Letzter Abgleich": "Last sync",
   "Jetzt abgleichen": "Sync now",
   "iCloud": "iCloud",
-  "Gesundheitsdaten, Chats, Wecker und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": "Health data, chats, alarms and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access.",
   "Änderungen dieses Geräts übernehmen": "Use changes on this device",
   "Änderungen aus iCloud übernehmen": "Use changes from iCloud",
   "Abgleich ausstehend. Prüfe die iCloud-Anmeldung, die Verbindung und den Speicherplatz.": "Sync pending. Check your iCloud sign-in, connection and available storage.",
@@ -5923,5 +5922,11 @@
   "Das lokale Apple-Modell erhält nur die Vorschau. Prüfe die kürzere Auswahl vor der Übernahme.": "The on-device Apple model receives only the preview. Review the shorter selection before accepting it.",
   "Keine kürzere Auswahl verfügbar.": "No shorter selection available.",
   "Block von Hand festgelegt.": "Block set manually.",
-  "Block von Hand festgelegt. Gesamtaufwand nach Historie angepasst.": "Block set manually. Total effort adjusted based on past activity."
+  "Block von Hand festgelegt. Gesamtaufwand nach Historie angepasst.": "Block set manually. Total effort adjusted based on past activity.",
+  "Schlafverlauf": "Sleep history",
+  "Schlafverlauf aus Tagwerk (verschlüsselt)": "Sleep history recorded in Tagwerk (encrypted)",
+  "Schlafverlauf aus Tagwerk nur mit Verschlüsselung": "Sleep history recorded in Tagwerk requires encryption",
+  "Der Schlafverlauf auf diesem iPhone wird ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie den bisherigen Verlauf nicht.": "Sleep history on this iPhone will be replaced. Without encryption, the safety copy won’t include your previous sleep history.",
+  "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.": "Couldn’t load or save your sleep history.",
+  "Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": "Sync also includes completed sleep sessions recorded in Tagwerk and the number of possible snoring episodes. Data from Health, chats, alarms, running timers and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access."
 }

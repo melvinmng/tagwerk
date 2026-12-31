@@ -180,6 +180,7 @@ final class CloudSync {
         let original = try local.read(forceFullRefresh: checkingConflicts)
         let merged: CloudRows
         if let remote {
+            _ = try CloudLocalStore.sleepNights(from: remote.rows)
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }

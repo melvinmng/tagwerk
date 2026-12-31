@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import SwiftData
 import Testing
 @testable import Tagwerk
 
@@ -32,25 +33,21 @@ private final class WakeTestAudio: WakeAudioOutput {
 
 @MainActor
 struct WakeAudioTests {
-    private struct StoredNight: Decodable {
-        let start: Date
-        let end: Date
-        let snores: Int?
-    }
-
     @Test func sleepTimerSurvivesRelaunchAndSavesOneNightWhenStopped() async throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        let session = SleepSession(defaults: defaults)
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let history = SleepHistoryStore(context: container.mainContext)
+        let session = SleepSession(history: history, defaults: defaults)
         #expect(session.start == nil)
         await session.begin()
         let start = try #require(session.start)
         #expect(defaults.object(forKey: "wake.sleepStart") as? Date == start)
         #expect(defaults.data(forKey: "wake.nights") == nil)
 
-        let restored = SleepSession(defaults: defaults)
+        let restored = SleepSession(history: history, defaults: defaults)
         #expect(restored.start == start)
         #expect(!restored.recording)
         #expect(!restored.sound)
@@ -66,13 +63,47 @@ struct WakeAudioTests {
         restored.stop()
         #expect(restored.start == nil)
         #expect(defaults.object(forKey: "wake.sleepStart") == nil)
-        #expect(SleepSession(defaults: defaults).start == nil)
-        let data = try #require(defaults.data(forKey: "wake.nights"))
-        let nights = try JSONDecoder().decode([StoredNight].self, from: data)
+        #expect(SleepSession(history: history, defaults: defaults).start == nil)
+        #expect(defaults.object(forKey: "wake.nights") == nil)
+        #expect(defaults.object(forKey: "wake.pendingNight") == nil)
+        let nights = try history.nights()
+        #expect(nights == restored.nights)
+        #expect(nights.first?.timeZoneID == TimeZone.current.identifier)
         try #require(nights.count == 1)
         #expect(nights[0].start == start)
         #expect(nights[0].end >= start)
         #expect(nights[0].snores == nil)
+    }
+
+    @Test func firingTheScheduledAlarmStopsTheRestoredTimerExactlyOnce() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let file = URL.temporaryDirectory.appending(path: suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: file)
+        }
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let start = try #require(Calendar.current.date(from: DateComponents(year: 2027, month: 4, day: 19, hour: 5)))
+        let fire = start.addingTimeInterval(3600)
+        let system = WakeTestScheduler()
+        let store = WakeStore(file: file, system: system, output: WakeTestAudio(), clock: { start })
+        try #require(await store.save(WakePlan(time: 360, date: start)))
+        let ticket = try #require(system.writes.first)
+        let history = SleepHistoryStore(context: container.mainContext)
+        defaults.set(start, forKey: "wake.sleepStart")
+        let session = SleepSession(history: history, defaults: defaults, now: { fire })
+        let atWake = WakeStore(file: file, system: system, output: WakeTestAudio(), clock: { fire })
+        atWake.sleepSession = session
+        system.live.removeValue(forKey: ticket.id)
+        await atWake.begin(ticket.id)
+        await atWake.begin(ticket.id)
+        #expect(atWake.active != nil)
+        #expect(session.start == nil)
+        #expect(session.nights.count == 1)
+        #expect(session.nights.first?.duration == 3600)
+        #expect(try history.nights() == session.nights)
+        #expect(defaults.object(forKey: "wake.nights") == nil)
     }
 
     @Test func aFutureSleepStartIsDiscardedWithoutSavingANight() throws {
@@ -81,7 +112,9 @@ struct WakeAudioTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(Date.now.addingTimeInterval(3600), forKey: "wake.sleepStart")
 
-        let session = SleepSession(defaults: defaults)
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let history = SleepHistoryStore(context: container.mainContext)
+        let session = SleepSession(history: history, defaults: defaults)
         #expect(session.start == nil)
         #expect(defaults.object(forKey: "wake.sleepStart") == nil)
         session.stop()
@@ -93,7 +126,9 @@ struct WakeAudioTests {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let session = SleepSession(defaults: defaults)
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let history = SleepHistoryStore(context: container.mainContext)
+        let session = SleepSession(history: history, defaults: defaults)
         session.recording = true
         await session.begin {
             #expect(session.busy)
