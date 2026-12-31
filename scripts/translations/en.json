@@ -1763,6 +1763,11 @@
   "Tagebuch schreiben": "Write in journal",
   "Import": "Import",
   "Aus Notion importieren": "Import from Notion",
+  "Zu groß (über 2 MB): %lld": "Too large (over 2 MB): %lld",
+  "Nicht lesbar: %lld": "Unreadable: %lld",
+  "Ungültige UTF-8-Kodierung: %lld": "Invalid UTF-8 encoding: %lld",
+  "Übersprungene Markdown- und CSV-Dateien": "Skipped Markdown and CSV files",
+  "Keine Markdown- oder CSV-Datei konnte gelesen werden. Prüfe die Dateien und wähle den Ordner erneut.": "No Markdown or CSV files could be read. Check the files and select the folder again.",
   "Im gewählten Ordner wurden keine Einträge von „Tagebuch mit Gott“ gefunden. Wähle den entpackten Export (den Ordner mit den .md- und .csv-Dateien).": "No entries from “Tagebuch mit Gott” were found in the chosen folder. Choose the unpacked export (the folder with the .md and .csv files).",
   "Der Ordner lässt sich nicht lesen.": "The folder can’t be read.",
   "Der Ordner enthält zu viele Dateien für einen Import.": "The folder contains too many files for an import.",
@@ -5684,10 +5689,5 @@
   "Nachname": "Last name",
   "Ein Vorname oder ein Nachname genügt.": "A first name or a last name is enough.",
   "Der Name konnte nicht geändert werden.": "Couldn’t change the name.",
-  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor.",
-  "Zu groß (über 2 MB): %lld": "Too large (over 2 MB): %lld",
-  "Nicht lesbar: %lld": "Unreadable: %lld",
-  "Ungültige UTF-8-Kodierung: %lld": "Invalid UTF-8 encoding: %lld",
-  "Übersprungene Markdown- und CSV-Dateien": "Skipped Markdown and CSV files",
-  "Keine Markdown- oder CSV-Datei konnte gelesen werden. Prüfe die Dateien und wähle den Ordner erneut.": "No Markdown or CSV files could be read. Check the files and select the folder again."
+  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor."
 }
