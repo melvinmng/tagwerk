@@ -36,13 +36,15 @@ struct TagwerkApp: App {
             let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
             if UITestMode.isActive { UIView.setAnimationsEnabled(false) }
             let freshInstall = try container.mainContext.fetchCount(FetchDescriptor<AppSettings>()) == 0
-            let environment = try AppEnvironment(modelContainer: container, freshInstall: freshInstall, health: health,
+            let environment = try AppEnvironment(modelContainer: container, freshInstall: freshInstall,
+                                                 sleepDefaults: isTestHost ? nil : .standard, health: health,
                                                  snapshotWriter: isTestHost ? nil : .live(),
                                                  focusShield: isTestHost ? FocusShieldController() : .live(),
                                                  shareInbox: isTestHost ? nil : AppGroup.shareInboxDirectory.map { ShareInbox(directory: $0) },
                                                  controlState: isTestHost ? nil : .live(),
                                                  controlReloader: isTestHost ? nil : SystemControlReloader(),
                                                  adviceWidgetReloader: isTestHost ? { _ in } : { WidgetCenter.shared.reloadTimelines(ofKind: $0) })
+            if !isTestHost || UITestMode.isActive { WakeStore.shared.sleepSession = environment.sleepSession }
             if !isTestHost, health == nil,
                let identifier = Bundle.main.object(forInfoDictionaryKey: "TagwerkCloudContainer") as? String,
                identifier.hasPrefix("iCloud.") {

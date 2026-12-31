@@ -62,10 +62,12 @@ struct BackupCoverageView: View {
 
     private var backedUp: [String] {
         Self.backedUpBase + (finance == .backedUp ? [String(localized: "Finanzen (verschlüsselt)")] : [])
+            + (environment.settings.backupEncryptionEnabled ? [String(localized: "Schlafverlauf aus Tagwerk (verschlüsselt)")] : [])
     }
 
     private var notBackedUp: [String] {
         Self.notBackedUpBase + (finance == .notBackedUp ? [String(localized: "Finanzen: nur in einer verschlüsselten Sicherung")] : [])
+            + (environment.settings.backupEncryptionEnabled ? [] : [String(localized: "Schlafverlauf aus Tagwerk nur mit Verschlüsselung")])
     }
 
     private static var backedUpBase: [String] {

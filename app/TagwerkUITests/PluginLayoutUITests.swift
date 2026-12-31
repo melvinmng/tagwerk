@@ -3,6 +3,9 @@ import XCTest
 /// Enter every plugin through its actual tile, including modules hidden in a new installation.
 final class PluginLayoutUITests: UITestCase {
     override var extraLaunchArguments: [String] {
+        if name.contains("SleepHistoryAX5") {
+            return Self.morningClockArguments + ["-TagwerkUITestTextSize", "accessibility5"]
+        }
         let appearance = name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         return Self.morningClockArguments + ["-TagwerkUITestFinance", "-TagwerkUITestFriends"] + appearance
     }
@@ -49,6 +52,25 @@ final class PluginLayoutUITests: UITestCase {
         XCTAssertTrue(preview.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(preview.label.contains("Kein Alarm geplant"), "Cancelling the alarm editor must leave the sleep preview empty")
         try AuditAllowlist.audit(app, screen: "Plugins › Schlaf", for: [.textClipped])
+    }
+
+    func testSleepHistoryAX5() throws {
+        try open("Wecker")
+        XCTAssertTrue(app.navigationBars["Wecker"].fastWaitForExistence(timeout: Self.timeout))
+        let sleep = app.buttons["Schlaf & Geräusche"].firstMatch
+        scrollTo(sleep)
+        sleep.tap()
+        XCTAssertTrue(app.navigationBars["Schlaf"].fastWaitForExistence(timeout: Self.timeout))
+        for title in ["Schlafzeit starten", "Aufzeichnung beenden"] {
+            let action = app.buttons[title].firstMatch
+            dragUntilClearOfBars(action, towardsTopWhileAbsent: false, what: title)
+            XCTAssertGreaterThanOrEqual(action.frame.height, Self.minimumTapTarget)
+            action.tap()
+        }
+        let night = app.descendants(matching: .any)["sleep.night"].firstMatch
+        dragUntilClearOfBars(night, towardsTopWhileAbsent: false, what: "Recorded night")
+        XCTAssertTrue(night.label.contains("–"), "The combined label must include the recorded interval")
+        try AuditAllowlist.audit(app, screen: "Plugins › Schlaf › Verlauf AX5", for: [.textClipped])
     }
 
     func testMorning() throws { try inspect("Tagesstart") }

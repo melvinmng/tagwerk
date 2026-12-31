@@ -11,12 +11,38 @@ struct ReloadAfterRestoreTests {
     // A pinned clock at noon, so "today" and the reminder times below do not depend on the real time.
     let now = Calendar.tagwerk.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 12))!
 
-    private func makeEnvironment(center: FakeNotificationCenter = FakeNotificationCenter()) throws -> (AppEnvironment, ModelContext) {
+    private func makeEnvironment(center: FakeNotificationCenter = FakeNotificationCenter(), sleepDefaults: UserDefaults? = nil)
+        throws -> (AppEnvironment, ModelContext) {
         let container = try ModelContainerFactory.make(inMemory: true)
-        let environment = try AppEnvironment(modelContainer: container, notificationCenter: center, health: FakeHealthStore(),
+        let environment = try AppEnvironment(modelContainer: container, sleepDefaults: sleepDefaults,
+                                             notificationCenter: center, health: FakeHealthStore(),
                                              snapshotWriter: WidgetSnapshotWriter(directory: directory, reload: {}),
                                              routineClock: { [now] in now })
         return (environment, container.mainContext)
+    }
+
+    @Test func launchMigratesBeforeTheSleepViewOpensAndReloadKeepsTheRunningTimer() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let start = Date(timeIntervalSinceReferenceDate: 100)
+        let old = Night(start: start, end: start.addingTimeInterval(60), snores: 4)
+        defaults.set(try JSONEncoder().encode([old]), forKey: "wake.nights")
+        defaults.set(old.end, forKey: "wake.sleepStart")
+        let (environment, context) = try makeEnvironment(sleepDefaults: defaults)
+        #expect(defaults.object(forKey: "wake.nights") == nil)
+        #expect(environment.sleepSession.nights == [old])
+        #expect(environment.modules.hasData(for: .alarm))
+        let replacement = Night(start: old.start, end: old.end, snores: nil)
+        try SleepNightBackup.replace([SleepNightBackup(SleepNightRecord(replacement))], in: context)
+        try context.save()
+        await environment.reloadAfterRestore()
+        #expect(environment.sleepSession.nights == [replacement])
+        #expect(environment.sleepSession.start == old.end)
+        #expect(!environment.sleepSession.recording && !environment.sleepSession.sound)
     }
 
     @Test func reloadAfterRestore_showsRestoredFocusMarksInThePlan() async throws {

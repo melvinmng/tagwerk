@@ -16,6 +16,7 @@ final class CloudLocalStore {
     private let attachments: NoteAttachmentStore
     private let preferences = CloudPreferences()
     private let canProtect: () -> Bool
+    private let requireSleepHistory: () throws -> Void
     private let encoder = JSONEncoder()
     private var adapters: [String: TableAdapter] = [:]
     private var cachedTableRows: [String: CloudRows] = [:]
@@ -35,11 +36,13 @@ final class CloudLocalStore {
     /// Diagnostic counters for tests verifying incremental reads.
     private(set) var tableFetchCount = 0
 
-    init(context: ModelContext, settings: AppSettings, attachments: NoteAttachmentStore, canProtect: @escaping () -> Bool) {
+    init(context: ModelContext, settings: AppSettings, attachments: NoteAttachmentStore,
+         requireSleepHistory: @escaping () throws -> Void = {}, canProtect: @escaping () -> Bool) {
         self.context = context
         self.settings = settings
         self.attachments = attachments
         self.canProtect = canProtect
+        self.requireSleepHistory = requireSleepHistory
         encoder.outputFormatting = .sortedKeys
         registerTables()
     }
@@ -91,6 +94,7 @@ final class CloudLocalStore {
     }
 
     func read(forceFullRefresh: Bool = false) throws -> CloudRows {
+        do { try requireSleepHistory() } catch { throw CloudFailure.invalidData }
         if context.hasChanges {
             let pending = pendingEntityNames()
             if pending.isEmpty {
@@ -185,6 +189,42 @@ final class CloudLocalStore {
         register(WeekReflectionBackup.self) { $0.weekKey }
         register(TaskActivityBackup.self) { $0.id.uuidString }
         register(TaskLoadBackup.self) { $0.taskKey }
+        registerSleepHistory()
+    }
+
+    private func registerSleepHistory() {
+        let name = SleepNightBackup.modelName
+        let read: () throws -> CloudRows = { [context, encoder] in
+            var rows: CloudRows = [:]
+            for value in try SleepNightBackup.collect(in: context) {
+                rows[name + "/" + value.night.id.uuidString] = try encoder.encode(value)
+            }
+            return rows
+        }
+        adapters[name] = TableAdapter(modelName: name, read: read, apply: { [context] previous, incoming in
+            guard previous != incoming else { return }
+            // A timer can end while the sync awaits a download, before its save
+            // notification invalidates the incremental cache.
+            guard try read() == previous else { throw CloudFailure.changed }
+            do {
+                let values = try Self.sleepNights(from: incoming)
+                try SleepNightBackup.replace(values, in: context)
+            } catch { throw CloudFailure.invalidData }
+        })
+    }
+
+    /// Check imported rows before a merge can republish them alongside unrelated local changes.
+    static func sleepNights(from rows: CloudRows) throws -> [SleepNightBackup] {
+        let prefix = SleepNightBackup.modelName + "/"
+        guard rows[SleepNightBackup.modelName] == nil else { throw CloudFailure.invalidData }
+        let values = try rows.compactMap { key, data -> SleepNightBackup? in
+            guard key.hasPrefix(prefix) else { return nil }
+            let value = try JSONDecoder().decode(SleepNightBackup.self, from: data)
+            guard prefix + value.night.id.uuidString == key else { throw CloudFailure.invalidData }
+            return value
+        }
+        do { try SleepNightBackup.validate(values) } catch { throw CloudFailure.invalidData }
+        return values
     }
 
     private func register<Value: BackupEntity>(_ type: Value.Type, include: @escaping (Value) -> Bool = { _ in true },
@@ -339,6 +379,7 @@ final class CloudLocalStore {
             try context.save()
         } catch {
             context.rollback()
+            markAllDirty()
             attachments.removeFiles(at: Array(created))
             for (url, data) in undo { try data.write(to: url, options: [.atomic, .completeFileProtection]) }
             throw error

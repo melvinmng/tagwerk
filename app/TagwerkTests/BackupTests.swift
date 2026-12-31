@@ -536,7 +536,10 @@ struct BackupTests {
         let finance = try ModelContainerFactory.make(inMemory: true)
         let financeSettings = try AppSettings.current(in: finance.mainContext)
         FinanceBackupTests.populateFinance(finance.mainContext, settings: financeSettings, now: clock.now)
-        count(BackupEntities(collecting: finance.mainContext, settings: financeSettings, includePrivate: true, includeFinance: true))
+        finance.mainContext.insert(SleepNightRecord(Night(start: clock.now, end: clock.now.addingTimeInterval(60), snores: 0)))
+        let service = BackupService(context: finance.mainContext, settings: financeSettings, keyStore: .inMemory())
+        try service.enableEncryption(with: cheapMaterial())
+        count(try service.inspectFile(service.makeBackupFile().data).entities)
         let missing = BackupEntities.modelNames.subtracting(counts.keys).subtracting(["AppSettings"])
         #expect(missing.isEmpty, "no test record for: \(missing.sorted())")
     }
@@ -2329,6 +2332,143 @@ struct BackupTests {
     private func cheapMaterial(_ password: String = "tagwerk password") -> BackupCrypto.KeyMaterial {
         let salt = Data((0..<16).map { UInt8($0 + 40) })
         return BackupCrypto.KeyMaterial(key: BackupCrypto.deriveKey(password: password, salt: salt, iterations: 1_000), salt: salt, iterations: 1_000)
+    }
+
+    @Test func sleepHistoryOnlyTravelsInEncryptedFilesAndEmptyIsDifferentFromMissing() throws {
+        let night = Night(start: clock.now, end: clock.now.addingTimeInterval(3600.25), snores: 5, timeZoneID: "Europe/Berlin")
+        let foreign = SleepNightRecord(Night(start: night.start, end: night.end, snores: nil))
+        foreign.sourceRaw = "healthKit"
+        source.mainContext.insert(foreign)
+        source.mainContext.insert(SleepNightRecord(night))
+        try source.mainContext.save()
+        let plain = try backup.makeBackupFile().data
+        for data in [plain, try backup.makeSafetyCopyData(), try backup.makeBackupData(includePrivate: true)] {
+            let text = String(decoding: data, as: UTF8.self)
+            #expect(!text.contains("sleepNights") && !text.contains("snores"))
+            #expect(!text.contains(night.id.uuidString) && !text.contains(foreign.id.uuidString))
+        }
+        let material = cheapMaterial()
+        try backup.enableEncryption(with: material)
+        let file = try backup.makeBackupFile(includePrivate: false).data
+        let inspection = try backup.inspectFile(file)
+        #expect(inspection.entities.sleepNights?.map(\.night) == [night])
+        #expect(inspection.counts.sleepNights == 1 && backup.currentCounts().sleepNights == 1)
+        let safety = try backup.makeSafetyCopyData()
+        #expect(try backup.inspectFile(safety).entities.sleepNights == inspection.entities.sleepNights)
+        let decoded = try BackupCrypto.decrypt(file, key: material.key)
+        #expect(!String(decoding: decoded, as: UTF8.self).contains(foreign.id.uuidString))
+        #expect(throws: BackupService.BackupError.damaged) { try backup.inspectFile(decoded) }
+
+        let target = try makeTarget()
+        let context = target.container.mainContext
+        let history = SleepHistoryStore(context: context)
+        let localOnly = SleepNightRecord(Night(start: night.start, end: night.end, snores: 0))
+        localOnly.sourceRaw = "healthKit"
+        context.insert(localOnly)
+        try context.save()
+        try target.service.restore(try target.service.inspectFile(file, password: "tagwerk password"))
+        #expect(try history.nights() == [night])
+        let device = target.service.currentCounts()
+        let older = try target.service.inspectFile(plain)
+        let olderEncrypted = try BackupCrypto.encrypt(plain, with: material)
+        let oldInspection = try target.service.inspectFile(olderEncrypted, password: "tagwerk password")
+        #expect(older.entities.sleepNights == nil && oldInspection.entities.sleepNights == nil)
+        try target.service.restore(oldInspection)
+        #expect(try history.nights() == [night])
+        #expect(RestoreComparison.rows(device: device, inspection: older).contains {
+            $0.title == "Schlafverlauf" && $0.file == nil && $0.device == 1
+        })
+        try target.service.restore(older)
+        #expect(try history.nights() == [night])
+
+        try SleepHistoryStore(context: source.mainContext).remove([night])
+        let empty = try backup.inspectFile(backup.makeBackupFile().data)
+        #expect(empty.entities.sleepNights == [])
+        #expect(RestoreComparison.rows(device: device, inspection: empty).contains {
+            $0.title == "Schlafverlauf" && $0.file == 0 && $0.hasFewerEntriesInBackup
+        })
+        #expect(RestoreComparison.warnsAboutSleep(device: device, inspection: empty, encryptionEnabled: false))
+        #expect(!RestoreComparison.warnsAboutSleep(device: device, inspection: older, encryptionEnabled: false))
+        try target.service.restore(empty)
+        #expect(try history.nights().isEmpty)
+        #expect(try context.fetch(FetchDescriptor<SleepNightRecord>()).map(\.id) == [localOnly.id])
+    }
+
+    @Test func incompleteMigrationCannotWriteOrReplaceAnEncryptedSleepHistory() throws {
+        let target = try makeTarget()
+        let service = BackupService(context: target.container.mainContext, settings: target.settings, keyStore: .inMemory(),
+                                    requireSleepHistory: { throw SleepHistoryStore.Failure.pendingMigration })
+        let plain = try service.makeBackupFile().data
+        #expect(try service.inspectFile(plain).entities.sleepNights == nil)
+        try service.enableEncryption(with: cheapMaterial())
+        #expect(throws: BackupService.BackupError.sleepHistoryUnavailable) { try service.makeBackupFile() }
+        #expect(throws: BackupService.BackupError.sleepHistoryUnavailable) { try service.makeSafetyCopyData() }
+        try backup.enableEncryption(with: cheapMaterial())
+        let incoming = try backup.inspectFile(backup.makeBackupFile().data)
+        #expect(throws: BackupService.BackupError.sleepHistoryUnavailable) { try service.restore(incoming) }
+        #expect(try target.container.mainContext.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+    }
+
+    @Test func sleepIDCollisionWithForeignRecordAbortsBeforeReplacingOtherData() throws {
+        let target = try makeTarget()
+        let context = target.container.mainContext
+        let night = Night(start: clock.now, end: clock.now.addingTimeInterval(120), snores: nil)
+        let local = SleepNightRecord(night)
+        local.sourceRaw = "healthKit"
+        context.insert(local)
+        context.insert(LocalTask(title: "Keep on failure"))
+        try context.save()
+        try SleepHistoryStore(context: source.mainContext).insert([night])
+        try backup.enableEncryption(with: cheapMaterial())
+        let incoming = try backup.inspectFile(backup.makeBackupFile().data)
+        #expect(throws: BackupService.BackupError.restoreFailed) { try target.service.restore(incoming) }
+        #expect(try context.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Keep on failure"])
+        #expect(try context.fetch(FetchDescriptor<SleepNightRecord>()).map(\.sourceRaw) == ["healthKit"])
+    }
+
+    @Test func invalidSleepPayloadsCannotReachRestore() throws {
+        let material = cheapMaterial()
+        try backup.enableEncryption(with: material)
+        let night = Night(start: clock.now, end: clock.now.addingTimeInterval(120), snores: nil)
+        let record = SleepNightRecord(night)
+        let value = SleepNightBackup(record)
+        record.sourceRaw = "healthKit"
+        let foreign = SleepNightBackup(record)
+        let invalid = SleepNightBackup(SleepNightRecord(Night(start: night.end, end: night.start, snores: nil)))
+        let data = try backup.makeBackupData()
+        var envelope = try JSONDecoder().decode(BackupService.Envelope.self, from: data)
+        for values in [[value, value], [foreign], [invalid]] {
+            envelope.entities.sleepNights = values
+            let bytes = try BackupCrypto.encrypt(JSONEncoder().encode(envelope), with: material)
+            #expect(throws: BackupService.BackupError.damaged) { try backup.inspectFile(bytes) }
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func failureAfterReplacingSleepRestoresPreviousHistoryEvenWithPlainSafetyCopy(encrypted: Bool) throws {
+        let target = try makeTarget()
+        let context = target.container.mainContext
+        let history = SleepHistoryStore(context: context)
+        let previous = Night(start: clock.now, end: clock.now.addingTimeInterval(1000), snores: 2)
+        let shorter = try #require(previous.shortened(to: clock.now.addingTimeInterval(900)))
+        try history.insert([previous])
+        try SleepHistoryStore(context: source.mainContext).insert([shorter])
+        try backup.enableEncryption(with: cheapMaterial())
+        let incoming = try backup.inspectFile(backup.makeBackupFile().data)
+        var reachedAlarmRestore = false
+        let service = BackupService(context: context, settings: target.settings, keyStore: .inMemory(),
+                                    wakePlansRestorer: { _ in
+            reachedAlarmRestore = true
+            #expect(try history.nights() == [shorter])
+            throw CocoaError(.fileWriteOutOfSpace)
+        })
+        if encrypted { try service.enableEncryption(with: cheapMaterial()) }
+        let safety = try service.makeSafetyCopyData()
+        #expect(throws: BackupService.BackupError.wakePlansRestoreFailed) {
+            try service.restore(incoming, recoveringFrom: safety)
+        }
+        #expect(reachedAlarmRestore)
+        #expect(try history.nights() == [previous])
     }
 
     @Test func encryptedBackup_restoresWithDeviceKey() throws {

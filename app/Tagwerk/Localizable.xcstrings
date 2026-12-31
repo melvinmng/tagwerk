@@ -15600,6 +15600,16 @@
         }
       }
     },
+    "Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync also includes completed sleep sessions recorded in Tagwerk and the number of possible snoring episodes. Data from Health, chats, alarms, running timers and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access."
+          }
+        }
+      }
+    },
     "Der Abschnitt von heute ist gelesen · dieser ist für %@ geplant": {
       "localizations": {
         "en": {
@@ -16012,6 +16022,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The switch pauses blocking. Your selection stays on this device only until you reset it. Tagwerk unblocks apps during breaks and when focus ends."
+          }
+        }
+      }
+    },
+    "Der Schlafverlauf auf diesem iPhone wird ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie den bisherigen Verlauf nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep history on this iPhone will be replaced. Without encryption, the safety copy won’t include your previous sleep history."
+          }
+        }
+      }
+    },
+    "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load or save your sleep history."
           }
         }
       }
@@ -26600,16 +26630,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing is searched unless you tap “Search”."
-          }
-        }
-      }
-    },
-    "Gesundheitsdaten, Chats, Wecker und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Health data, chats, alarms and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access."
           }
         }
       }
@@ -44299,6 +44319,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sleep, bedtime, day start, day wrap-up, evening, morning, habits"
+          }
+        }
+      }
+    },
+    "Schlafverlauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep history"
+          }
+        }
+      }
+    },
+    "Schlafverlauf aus Tagwerk (verschlüsselt)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep history recorded in Tagwerk (encrypted)"
+          }
+        }
+      }
+    },
+    "Schlafverlauf aus Tagwerk nur mit Verschlüsselung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep history recorded in Tagwerk requires encryption"
           }
         }
       }

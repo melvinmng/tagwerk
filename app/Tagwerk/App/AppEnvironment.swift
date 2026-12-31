@@ -67,6 +67,7 @@ final class AppEnvironment {
     /// Notes stored on this device only (phase 5); never sent to ChatGPT.
     let notes: NoteStore
     let backup: BackupService
+    let sleepSession: SleepSession
     private(set) var cloud: CloudSync?
     /// The lock session of the notes (NL1a): hides locked notes and private folders until the device owner is checked.
     let noteLock: NoteLock
@@ -316,7 +317,7 @@ final class AppEnvironment {
         return FoodStore(container: container)
     }
 
-    init(modelContainer: ModelContainer, freshInstall: Bool = false,
+    init(modelContainer: ModelContainer, freshInstall: Bool = false, sleepDefaults: UserDefaults? = nil,
          notificationCenter: (any NotificationCenterClient)? = nil,
          health: (any HealthStoring)? = nil, snapshotWriter: WidgetSnapshotWriter? = nil,
          reminderStore: (any ReminderStore)? = nil, eventSearcher: (any EventSearching)? = nil,
@@ -332,6 +333,12 @@ final class AppEnvironment {
         self.snapshotWriter = snapshotWriter ?? WidgetSnapshotWriter(directory: nil, reload: {})
         let context = modelContainer.mainContext
         let settings = try AppSettings.current(in: context)
+        // Only production bootstrap passes the real timer and migration source.
+        guard let defaults = sleepDefaults ?? UserDefaults(suiteName: UUID().uuidString) else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        let sleepSession = SleepSession(history: SleepHistoryStore(context: context), defaults: defaults)
+        self.sleepSession = sleepSession
         settings.migrateWorkoutGoalIfNeeded()
         settings.migrateVoiceAnswerLanguageIfNeeded()
         let gateway = EventKitGateway()
@@ -360,9 +367,11 @@ final class AppEnvironment {
         self.financeLock = financeLock
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() },
+                                    requireSleepHistory: { try sleepSession.requireCompleteHistory() },
                                     wakePlansProvider: { WakeStore.shared.plans },
                                     wakePlansRestorer: { try WakeStore.shared.restorePlans($0) },
                                     afterRestore: { [noteStore] in
+            sleepSession.reloadHistory(afterReplacement: true)
             noteStore.ensureDefaultFolders()
             noteStore.save()
         })
@@ -746,7 +755,10 @@ final class AppEnvironment {
             now: { UITestMode.now() })
         self.projectProgress = projectProgress
         let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
-        let hasAlarms: @MainActor @Sendable () -> Bool = { isTestHost ? false : !WakeStore.shared.plans.isEmpty }
+        let hasAlarms: @MainActor @Sendable () -> Bool = {
+            sleepSession.start != nil || !sleepSession.nights.isEmpty || sleepSession.historyError
+                || (!isTestHost && !WakeStore.shared.plans.isEmpty)
+        }
         let hasActiveAlarms: @MainActor @Sendable () -> Bool = { isTestHost ? false : WakeStore.shared.plans.contains(where: \.enabled) }
         self.modules = ModuleController(
             settings: settings,
@@ -1234,6 +1246,7 @@ final class AppEnvironment {
         guard let attachments = notes.attachments else { return }
         let context = modelContainer.mainContext
         let store = CloudLocalStore(context: context, settings: settings, attachments: attachments,
+                                    requireSleepHistory: { [sleepSession] in try sleepSession.requireCompleteHistory() },
                                     canProtect: { [noteLock] in noteLock.canAuthenticate })
         let service = CloudSync(local: store, database: PrivateCloudDatabase(identifier: identifier), freshInstall: freshInstall,
                                 flush: { [notes] in notes.flushPendingEdits() }, refresh: { [weak self] in
@@ -1249,6 +1262,7 @@ final class AppEnvironment {
     /// After a restore replaced the data: everything that keeps a copy in memory reads again.
     func reloadAfterRestore() async {
         // Invalidate derived data before any of the asynchronous reloads can yield to a view.
+        sleepSession.reloadHistory()
         friendsStore.noteExternalChange()
         financeStore.noteExternalChange()
         if jira.restoreSelection() { projectProgress.clearJira() }

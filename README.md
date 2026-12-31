@@ -237,9 +237,9 @@ Ist der Sicherungsordner nicht erreichbar, speichert Tagwerk die neue Kopie loka
 
 In einem Build mit CloudKit ist der Abgleich bei der ersten Nutzung und nach einem Update standardmäßig eingeschaltet. Hast du ihn auf diesem Gerät ausgeschaltet, bleibt er aus. Bei der Einrichtung oder unter **Einstellungen → Datensicherung → iCloud-Synchronisation** kannst du das jederzeit ändern. Tagwerk nutzt deinen auf dem Gerät angemeldeten Apple Account. Das erste Gerät speichert die Daten in dessen privater iCloud-Datenbank. Eine Neuinstallation mit demselben Account übernimmt einen vorhandenen Stand automatisch. Für einen Gerätewechsel prüfe vor dem Löschen der App den letzten erfolgreichen Abgleich und tippe bei Bedarf auf **Jetzt abgleichen**.
 
-- Tagwerk synchronisiert lokale Aufgaben, Tagesplanung und Schätzungen, Notizen samt Anhängen, Tagebuch und Bible Study, Routinen, Gewohnheiten, Freunde mit Verlauf, Warte-Vermerke, abgeschlossene Fokuszeiten, Finanzen, Einkaufskategorien und übertragbare Einstellungen. Der Abgleich ist unabhängig von den Schaltern für den Dateiexport.
+- Tagwerk synchronisiert lokale Aufgaben, Tagesplanung und Schätzungen, Notizen samt Anhängen, Tagebuch und Bible Study, Routinen, Gewohnheiten, Freunde mit Verlauf, Warte-Vermerke, abgeschlossene Fokuszeiten, den in Tagwerk erfassten Schlafverlauf samt Anzahl möglicher Schnarchphasen, Finanzen, Einkaufskategorien und übertragbare Einstellungen. Der Abgleich ist unabhängig von den Schaltern für den Dateiexport.
 - Kalender, Erinnerungen, GitHub und Jira liefern ihre Einträge nach Freigabe oder Anmeldung selbst. Kalender- und Listenkennungen können sich beim Wechsel ändern. Prüfe dann die Quellenauswahl und die Zuordnungen.
-- Zugangsdaten, Berechtigungen, lokale Sperren, Wecker und laufende Timer, Chats, Cache und persönliche Gesundheitsdaten sind ausgenommen. Health gibt erlaubte Werte erneut frei. Tagwerk filtert selbst geschriebene Messwerte beim Lesen heraus. Für vollständige eigene Erfassungen einschließlich der Mahlzeitendetails nutze zusätzlich eine verschlüsselte lokale Dateisicherung.
+- Zugangsdaten, Berechtigungen, lokale Sperren, Wecker und laufende Timer, Chats, Cache und Daten aus Health sind ausgenommen. Health gibt erlaubte Werte erneut frei. Tagwerk filtert selbst geschriebene Messwerte beim Lesen heraus. Für vollständige eigene Erfassungen einschließlich der Mahlzeitendetails nutze zusätzlich eine verschlüsselte lokale Dateisicherung.
 - Tagwerk gleicht nach Änderungen, beim Wechsel in den Hintergrund und während der Nutzung regelmäßig ab. Offline bleiben Änderungen lokal, bis ein Abgleich gelingt. Der Abgleich überträgt auch Löschungen. Bei konkurrierenden Änderungen am selben Eintrag bestimmst du unter **Datensicherung**, welche Fassung gilt. Ändert sich während der Prüfung ein Konflikt oder kommt einer hinzu oder fällt weg, zeigt Tagwerk die verbleibenden Konflikte erneut zur Prüfung an. Ohne Konflikte läuft der Abgleich automatisch weiter. Unabhängige Änderungen bleiben erhalten. Ausschalten beendet den Abgleich auf diesem Gerät und lässt den Stand in iCloud erhalten.
 
 ### CloudKit für signierte Builds
@@ -252,7 +252,7 @@ Die Standardkonfiguration für Personal Teams bleibt ohne iCloud. Das TestFlight
 
 ## Schlafzeit und Tagesstart
 
-Eine laufende Schlafzeitmessung behält ihre Startzeit über einen Neustart der App hinweg. Ton und Mikrofon bleiben danach ausgeschaltet. Beim Beenden der Messung erscheint die Nacht im Verlauf.
+Eine laufende Schlafzeitmessung behält ihre Startzeit über einen Neustart der App hinweg. Ton und Mikrofon bleiben danach ausgeschaltet. Beim Beenden der Messung über die Schlafansicht oder durch den Wecker erscheint die Nacht im [Schlafverlauf](docs/schlaf-verlauf.md). Dateisicherungen enthalten den Verlauf nur mit Verschlüsselung. Der private iCloud-Abgleich folgt dem separaten iCloud-Schalter.
 
 Der Tagesstart speichert die drei Dankbarkeitsfelder nach einer halben Sekunde Schreibpause. Beim Verlassen oder beim Wechsel in den Hintergrund speichert er offene Änderungen sofort. Erst „Abschließen“ markiert den Tagesstart als erledigt.
 

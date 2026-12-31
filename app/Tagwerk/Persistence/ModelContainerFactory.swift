@@ -42,9 +42,14 @@ enum ModelContainerFactory {
          FinancePlannedItemRecord.self, FinanceGoalRecord.self, FinanceCalculationRecord.self]
     }
 
-    /// Every model of the app.
-    static var modelTypes: [any PersistentModel.Type] {
+    /// The complete versioned schema immediately before sleep history was stored in SwiftData.
+    static var preSleepModelTypes: [any PersistentModel.Type] {
         baseModelTypes + financeModelTypes + [PersonalIssuePlanRecord.self, TaskLoadRecord.self, AppliedDayPlanRecord.self, ExperimentRecord.self, ExperimentDayRecord.self]
+    }
+
+    /// A new table only. Keep automatic lightweight migration for unversioned stores as well.
+    static var modelTypes: [any PersistentModel.Type] {
+        preSleepModelTypes + [SleepNightRecord.self]
     }
 
     static let schema = Schema(versionedSchema: TagwerkSchemaV1.self)

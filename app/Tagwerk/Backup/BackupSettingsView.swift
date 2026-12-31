@@ -410,6 +410,7 @@ private struct BackupImportPasswordSheet: View {
                     }
                 } footer: {
                     Text("Diese Sicherung ist verschlüsselt. Gib das Passwort ein, mit dem sie gesichert wurde.")
+                        .foregroundStyle(.secondaryText)
                 }
                 Button(action: submit) {
                     HStack {

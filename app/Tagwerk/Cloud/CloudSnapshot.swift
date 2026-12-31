@@ -125,6 +125,7 @@ enum CloudConflictDescriber {
         case "NoteFolderRecord": String(localized: "Notizordner")
         case "NoteAttachmentRecord": String(localized: "Anhang")
         case "HabitRecord", "HabitCheckRecord": String(localized: "Gewohnheit")
+        case "SleepNightRecord": String(localized: "Schlafverlauf")
         case "RoutineDayRecord", "EveningChecklistItemRecord": String(localized: "Routine")
         case "FriendRecord", "FriendContactRecord": String(localized: "Freunde")
         case "WaitingMark": String(localized: "Warte-Vermerk")
@@ -156,7 +157,7 @@ enum CloudConflictDescriber {
             return String(localized: "Gesperrte Notiz")
         }
         if prefix.hasPrefix("Finance") { return String(localized: "Finanzeintrag") }
-        if prefix.hasPrefix("Note") {
+        if prefix == "SleepNightRecord" || prefix.hasPrefix("Note") {
             return categoryName(for: prefix)
         }
         if let label = firstString(in: [localData, remoteData], keys: ["title", "name", "filename", "book", "person", "dayKey", "weekKey"]) {

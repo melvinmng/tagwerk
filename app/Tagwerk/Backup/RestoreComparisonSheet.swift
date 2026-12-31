@@ -30,6 +30,10 @@ enum RestoreComparison {
         if device.finance > 0 || (fileHoldsFinance && file.finance > 0) {
             rows.append(Row(title: String(localized: "Finanzen"), device: device.finance, file: fileHoldsFinance ? file.finance : nil))
         }
+        if device.sleepNights > 0 || file.sleepNights > 0 {
+            rows.append(Row(title: String(localized: "Schlafverlauf"), device: device.sleepNights,
+                            file: inspection.entities.sleepNights?.count))
+        }
         rows.append(Row(title: String(localized: "Tagebuch, Bible Study"), device: device.privateNotes,
                         file: inspection.header.includesPrivateNotes ? file.privateNotes : nil))
         return rows
@@ -39,6 +43,10 @@ enum RestoreComparison {
     /// Tagwerk writes before it cannot hold them because the encryption of the backup is off: nothing brings them back afterwards.
     static func warnsAboutFinance(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
         inspection.header.includesFinance == true && device.finance > 0 && !encryptionEnabled
+    }
+
+    static func warnsAboutSleep(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
+        inspection.entities.sleepNights != nil && device.sleepNights > 0 && !encryptionEnabled
     }
 
     /// The moment the file was written; `nil` when the header holds no readable date.
@@ -60,6 +68,10 @@ struct RestoreComparisonSheet: View {
 
     private var warnsAboutFinance: Bool {
         RestoreComparison.warnsAboutFinance(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var warnsAboutSleep: Bool {
+        RestoreComparison.warnsAboutSleep(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
 
     var body: some View {
@@ -99,14 +111,22 @@ struct RestoreComparisonSheet: View {
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
                     WrappingTextLabel(text: addedLater, style: .subheadline)
-                    if warnsAboutFinance {
+                    if warnsAboutFinance || warnsAboutSleep {
                         VStack(alignment: .leading, spacing: 10) {
-                            Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
-                                .font(.headline).foregroundStyle(.orangeText)
-                            WrappingTextLabel(
-                                text: String(localized: "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist."),
-                                identifier: "restore.financeWarning"
-                            )
+                            if warnsAboutFinance {
+                                Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
+                                    .font(.headline).foregroundStyle(.orangeText)
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist."),
+                                    identifier: "restore.financeWarning"
+                                )
+                            }
+                            if warnsAboutSleep {
+                                WrappingTextLabel(
+                                    text: String(localized: "Der Schlafverlauf auf diesem iPhone wird ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie den bisherigen Verlauf nicht."),
+                                    identifier: "restore.sleepWarning"
+                                )
+                            }
                             Button(action: onProtect) {
                                 Text("Abbrechen und Verschlüsselung öffnen")
                                     .multilineTextAlignment(.center)
@@ -120,7 +140,7 @@ struct RestoreComparisonSheet: View {
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
                     Button(role: .destructive, action: onReplace) {
-                        Text(warnsAboutFinance ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                        Text(warnsAboutFinance || warnsAboutSleep ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .secondaryFormAction()
