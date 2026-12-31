@@ -178,12 +178,146 @@ struct ExperimentStoreTests {
         #expect(store.recordable(on: start)?.experiment.id == stoppedUnrated)
     }
 
+    @Test(arguments: [4, 6])
+    func previousPlansReopenWithTheirOriginalAssignmentsAndResults(weeks: Int) throws {
+        var original = plan(.focusLength)
+        original.weeks = weeks
+        original.weekdays.insert(start.adding(days: 3, calendar: calendar).weekday(in: calendar))
+        let id = try store.start(original) { false }
+        try store.record(.rating(2), id: id, on: start)
+        let second = start.adding(days: 7, calendar: calendar)
+        clock.now = second.date(wallMinutes: 750, calendar: calendar)
+        try store.record(.rating(5), id: id, on: second)
+        try store.record(.context(.exam), id: id, on: second)
+        try store.stop(id)
+        try store.conclude(id, with: .tryA)
+        let row = try #require(container.mainContext.fetch(FetchDescriptor<ExperimentRecord>()).first)
+        #expect(!String(decoding: row.detailsData, as: UTF8.self).contains("drawSeed"))
+        let reopened = ExperimentStore(container: container, now: { self.clock.now }, calendar: calendar)
+        let saved = try #require(reopened.experiment(id))
+        #expect(saved == store.experiment(id))
+        #expect(saved.dayCount == weeks * 2)
+        #expect(saved.entry(on: start)?.arm == .b)
+        #expect(ExperimentComparison(days: saved.days).higherA == 1)
+        #expect(ExperimentComparison(days: saved.days, omittingMarked: true).excluded == 1)
+        #expect(saved.counts(today: second).stopped == weeks * 2 - 3)
+    }
+
+    @Test func focusSuggestionsFollowTheRoutineDayAndRespectOmissionAndStop() throws {
+        var focus = plan(.focusLength)
+        focus.weeks = 2
+        let id = try store.start(focus) { true }
+        #expect(store.focusSuggestion == .a)
+        let tomorrow = start.adding(days: 1, calendar: calendar)
+        clock.now = tomorrow.startDate(in: calendar)
+        #expect(store.focusSuggestion == .a)
+        clock.now = tomorrow.date(wallMinutes: 240, calendar: calendar)
+        #expect(store.focusSuggestion == nil)
+        let last = start.adding(days: 7, calendar: calendar)
+        clock.now = last.date(wallMinutes: 239, calendar: calendar)
+        #expect(store.focusSuggestion == nil)
+        clock.now.addTimeInterval(60)
+        #expect(store.focusSuggestion == .b)
+        try store.record(.omit(.cancelled), id: id, on: last)
+        #expect(store.focusSuggestion == nil)
+        try store.record(.restore, id: id, on: last)
+        #expect(store.focusSuggestion == .b)
+        try store.stop(id)
+        #expect(store.focusSuggestion == nil)
+        focus.start = last
+        try store.start(focus) { false }
+        #expect(store.focusSuggestion == .b)
+        clock.now = last.adding(days: 8, calendar: calendar).date(wallMinutes: 240, calendar: calendar)
+        #expect(store.focusSuggestion == nil)
+    }
+
+    @Test func futureFocusPlanStartsAtFourAndCannotBeAssignedAfterTheFirstOpportunity() throws {
+        var focus = plan(.focusLength)
+        focus.weeks = 2
+        focus.weekdays = Set(1...7)
+        clock.now = start.date(wallMinutes: 900, calendar: calendar)
+        #expect(store.earliestStart(for: focus) == start)
+        clock.now.addTimeInterval(1)
+        #expect(throws: ExperimentStore.Failure.invalidPlan) { try store.start(focus) }
+        focus.start = start.adding(days: 1, calendar: calendar)
+        try store.start(focus) { true }
+        #expect(store.focusSuggestion == nil)
+        clock.now = focus.start.date(wallMinutes: 239, calendar: calendar)
+        #expect(store.focusSuggestion == nil)
+        clock.now.addTimeInterval(60)
+        #expect(store.focusSuggestion == .a)
+    }
+
+    @Test func sevenWeekdaysIncludeBothEndsAndEvaluateAllPairs() throws {
+        var daily = plan(.custom)
+        daily.weeks = 2
+        daily.weekdays = Set(1...7)
+        let id = try store.start(daily) { true }
+        #expect(store.focusSuggestion == nil)
+        let end = start.adding(days: 13, calendar: calendar)
+        #expect(store.active?.end == end)
+        clock.now = end.date(wallMinutes: 600, calendar: calendar)
+        for offset in 0..<14 {
+            let day = start.adding(days: offset, calendar: calendar)
+            try store.record(.rating(offset < 7 ? 5 : 2), id: id, on: day)
+        }
+        store.reload()
+        let saved = try #require(store.active)
+        #expect(saved.rated == 14)
+        #expect(saved.counts(today: end).open == 0)
+        #expect(ExperimentComparison(days: saved.days).higherA == 7)
+    }
+
+    @Test func longPlanPersistsOnlyEditedPairsAndCountsUntouchedDays() throws {
+        var daily = plan(.focusLength)
+        daily.weeks = 1_000_000
+        daily.weekdays = Set(1...7)
+        let id = try store.start(daily)
+        let original = try #require(store.active)
+        let last = original.end
+        let initialArm = try #require(store.focusSuggestion)
+        #expect(original.dayCount == 7_000_000)
+        #expect(original.days.isEmpty)
+        #expect(original.counts(today: start).open == 7_000_000)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<ExperimentDayRecord>()) == 0)
+        try store.record(.rating(5), id: id, on: start)
+        let second = start.adding(days: 7, calendar: calendar)
+        clock.now = second.date(wallMinutes: 600, calendar: calendar)
+        #expect(store.focusSuggestion == (initialArm == .a ? ExperimentArm.b : ExperimentArm.a))
+        try store.record(.rating(1), id: id, on: second)
+        let reopened = ExperimentStore(container: container, now: { self.clock.now }, calendar: calendar)
+        let saved = try #require(reopened.active)
+        #expect(saved.entry(on: last) == original.entry(on: last))
+        #expect(saved.entry(on: start)?.arm == initialArm)
+        #expect(saved.days.count == 2)
+        #expect(saved.counts(today: second).missing == 6)
+        #expect(saved.counts(today: second).open == 6_999_992)
+        let results = ExperimentComparison(days: saved.days)
+        #expect(results.compared == 1)
+        #expect(saved.pairs(in: 0..<14, results: results).first?.complete == true)
+        #expect(saved.pairs(in: 3_499_986..<3_500_000, results: results).count == 14)
+        try reopened.stop(id)
+        let stopped = try #require(reopened.experiment(id))
+        #expect(stopped.counts(today: second).stopped == 6_999_992)
+        #expect(stopped.counts(today: second).open == 0)
+    }
+
     @Test func invalidPlansNeverCreatePartialRecords() throws {
         var invalid = plan(.custom)
         invalid.a = " second "
         #expect(throws: ExperimentStore.Failure.invalidPlan) { try store.start(invalid) }
         invalid.a = "   "
         #expect(throws: ExperimentStore.Failure.invalidPlan) { try store.start(invalid) }
+        invalid = plan()
+        for weeks in [0, -2, 1, 3, Int.max - 1, 100_000_000] {
+            invalid.weeks = weeks
+            #expect(throws: ExperimentStore.Failure.invalidPlan) { try store.start(invalid) }
+        }
+        invalid = plan()
+        for selection: Set<Int> in [[], [0], [1, 8]] {
+            invalid.weekdays = selection
+            #expect(throws: ExperimentStore.Failure.invalidPlan) { try store.start(invalid) }
+        }
         invalid = plan()
         invalid.lectureEnd = 1411
         #expect(throws: ExperimentStore.Failure.invalidPlan) { try store.start(invalid) }

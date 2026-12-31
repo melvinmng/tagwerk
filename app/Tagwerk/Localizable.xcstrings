@@ -6337,6 +6337,16 @@
         }
       }
     },
+    "2 Tage · 1 Paar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 days · 1 pair"
+          }
+        }
+      }
+    },
     "2 · Vorschau": {
       "localizations": {
         "en": {
@@ -6503,16 +6513,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "50 min of focus"
-          }
-        }
-      }
-    },
-    "6 Wochen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "6 weeks"
           }
         }
       }
@@ -14240,6 +14240,16 @@
         }
       }
     },
+    "Das Enddatum liegt außerhalb des Kalenders.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The end date is outside the calendar’s range."
+          }
+        }
+      }
+    },
     "Das Enddatum muss am oder nach dem ersten Fälligkeitstag liegen.": {
       "localizations": {
         "en": {
@@ -15097,6 +15107,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time to goal"
+          }
+        }
+      }
+    },
+    "Dauer in Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duration in weeks"
           }
         }
       }
@@ -20283,6 +20303,16 @@
         }
       }
     },
+    "Ein bis sieben Wochentage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One to seven days of the week"
+          }
+        }
+      }
+    },
     "Ein eigener Betrag ersetzt auch den Restwert.": {
       "localizations": {
         "en": {
@@ -20299,16 +20329,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "A new password only applies to new backups. Older files keep the password they were written with."
-          }
-        }
-      }
-    },
-    "Ein oder zwei Wochentage": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "One or two weekdays"
           }
         }
       }
@@ -24834,6 +24854,22 @@
         }
       }
     },
+    "Für Variante %@ sind heute %lld Minuten vorgesehen. Du kannst die Dauer ändern.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Für Variante %1$@ sind heute %2$lld Minuten vorgesehen. Du kannst die Dauer ändern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today’s experiment suggests %2$lld minutes for option %1$@. You can change the duration."
+          }
+        }
+      }
+    },
     "Für Vorschläge sendet Tagwerk den Text der jeweiligen Brain-Dump-Notiz sowie deine offenen Aufgaben und Termine der nächsten 7 Tage (Titel, Fälligkeit, Zeit) an ChatGPT (OpenAI), und nur, wenn du bei der Notiz auf „Vorschläge holen“ tippst. Dankbarkeit, Dream Log, Gewohnheiten, Wochenreflexion, Daten aus Health und frühere Notizen werden nie gesendet.": {
       "localizations": {
         "en": {
@@ -27099,6 +27135,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter a number greater than 0 or leave the field blank."
+          }
+        }
+      }
+    },
+    "Gib eine gerade Zahl ab 2 ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an even number of 2 or more."
           }
         }
       }
@@ -40131,6 +40177,16 @@
         }
       }
     },
+    "Nächste Paare": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next pairs"
+          }
+        }
+      }
+    },
     "Nächste Termine": {
       "localizations": {
         "en": {
@@ -41361,6 +41417,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Divide PDF books into daily reading sections."
+          }
+        }
+      }
+    },
+    "Paare %lld bis %lld von %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Paare %1$lld bis %2$lld von %3$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairs %1$lld to %2$lld of %3$lld"
           }
         }
       }
@@ -51689,6 +51761,16 @@
         }
       }
     },
+    "Vorherige Paare": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous pairs"
+          }
+        }
+      }
+    },
     "Vorherige Woche": {
       "localizations": {
         "en": {
@@ -56170,16 +56252,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Say something about the suggestion …"
-          }
-        }
-      }
-    },
-    "Zum Wechseln zuerst einen Tag abwählen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deselect a day first to switch weekdays."
           }
         }
       }

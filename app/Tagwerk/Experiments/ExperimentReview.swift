@@ -107,7 +107,7 @@ private struct ExperimentReviewRow: View {
                 .font(.subheadline.weight(.medium)).foregroundStyle(.secondaryText)
             Text(experiment.plan.question).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(experiment.coverage).font(.subheadline).foregroundStyle(.secondaryText)
-            ProgressView(value: Double(experiment.rated), total: Double(experiment.days.count))
+            ProgressView(value: Double(experiment.rated), total: Double(experiment.dayCount))
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 4)
@@ -121,6 +121,7 @@ struct ExperimentReport: View {
     let id: UUID
     @Environment(\.dismiss) private var dismiss
     @State private var omitMarked = false
+    @State private var pairOffset = 0
     @State private var stopping = false
     @State private var deleting = false
     @State private var failed = false
@@ -175,8 +176,19 @@ struct ExperimentReport: View {
     }
 
     private func pairs(_ results: ExperimentComparison, experiment: PersonalExperiment) -> some View {
-        Section {
-            ForEach(results.pairs) { pair in
+        let pageSize = 14
+        let total = experiment.dayCount / 2
+        let upper = min(total, pairOffset + pageSize)
+        let visible = experiment.pairs(in: pairOffset..<upper, results: results)
+        return Section {
+            if total > pageSize {
+                Text("Paare \(pairOffset + 1) bis \(upper) von \(total)").font(.headline)
+                Button("Vorherige Paare") { pairOffset = max(0, pairOffset - pageSize) }
+                    .disabled(pairOffset == 0)
+                Button("Nächste Paare") { pairOffset = upper }
+                    .disabled(upper == total)
+            }
+            ForEach(visible) { pair in
                 DisclosureGroup {
                     ForEach([pair.a, pair.b]) { entry in
                         if experiment.canRecord(on: entry.day, today: store.today) {
@@ -210,16 +222,21 @@ struct ExperimentReport: View {
     }
 
     private func pairLine(_ entry: ExperimentDay, _ experiment: PersonalExperiment) -> some View {
-        HStack(spacing: 8) {
-            ExperimentBadge(arm: entry.arm)
-            Text(ExperimentText.date(entry.day, calendar: store.calendar)).monospacedDigit()
-            Spacer(minLength: 0)
-            if entry.context != nil { Image(systemName: "flag.fill").foregroundStyle(.orangeText).accessibilityLabel("Besonderheit") }
-            Text(experiment.dayStatus(entry, today: store.today))
-                .monospacedDigit().foregroundStyle(entry.rating == nil ? Color.secondaryText : Color.primary)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { pairSummary(entry, experiment) }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 4) { pairSummary(entry, experiment) }
         }
         .font(.subheadline)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func pairSummary(_ entry: ExperimentDay, _ experiment: PersonalExperiment) -> some View {
+        ExperimentBadge(arm: entry.arm)
+        Text(ExperimentText.date(entry.day, calendar: store.calendar)).monospacedDigit()
+        if entry.context != nil { Image(systemName: "flag.fill").foregroundStyle(.orangeText).accessibilityLabel("Besonderheit") }
+        Text(experiment.dayStatus(entry, today: store.today))
+            .monospacedDigit().foregroundStyle(entry.rating == nil ? Color.secondaryText : Color.primary)
     }
 
     private func entryLabel(_ entry: ExperimentDay, _ experiment: PersonalExperiment) -> some View {

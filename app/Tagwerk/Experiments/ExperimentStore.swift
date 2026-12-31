@@ -32,8 +32,7 @@ struct ExperimentPlan: Codable, Equatable {
         return fields.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             && !a.matches(b) && !low.matches(high)
             && (kind != .buffer || (0...1410).contains(lectureEnd))
-            && [4, 6].contains(weeks) && (1...2).contains(weekdays.count)
-            && weekdays.isSubset(of: 1...7)
+            && ExperimentSchedule.valid(weeks: weeks, weekdays: weekdays)
     }
 
     func label(_ arm: ExperimentArm) -> String { arm == .a ? a : b }
@@ -60,6 +59,8 @@ struct PersonalExperiment: Identifiable, Equatable {
     struct Details: Codable, Equatable {
         let plan: ExperimentPlan
         let createdAt: Date
+        // Absent for existing experiments, whose individual rows are authoritative.
+        var drawSeed: UInt64?
         var stoppedAt: Date?
         var stoppedOn: PlanDay?
         var conclusion: ExperimentConclusion?
@@ -67,9 +68,13 @@ struct PersonalExperiment: Identifiable, Equatable {
 
     let id: UUID
     var details: Details
+    // Seeded plans persist only touched pairs. Other plans keep all of their original rows.
     var days: [ExperimentDay]
+    var schedule: ExperimentSchedule?
+    var dayCount: Int { schedule?.count ?? days.count }
+    var firstDay: PlanDay { schedule?.first?.day ?? days.first?.day ?? plan.start }
     var plan: ExperimentPlan { details.plan }
-    var end: PlanDay { days.last?.day ?? plan.start }
+    var end: PlanDay { schedule?.last?.day ?? days.last?.day ?? plan.start }
     var rated: Int { days.filter { $0.rating != nil }.count }
 
     func isActive(on routineDay: PlanDay) -> Bool {
@@ -77,7 +82,30 @@ struct PersonalExperiment: Identifiable, Equatable {
     }
 
     func entry(on day: PlanDay) -> ExperimentDay? {
-        days.first { $0.day == day }
+        if let saved = days.first(where: { $0.day == day }) { return saved }
+        guard let schedule, let index = schedule.index(of: day) else { return nil }
+        return schedule[index]
+    }
+
+    func pairs(in range: Range<Int>, results: ExperimentComparison) -> [ExperimentPair] {
+        guard let schedule else { return Array(results.pairs[range]) }
+        let entries = range.flatMap { index in
+            schedule.pair(at: index).map { planned in entry(on: planned.day) ?? planned }
+        }
+        return ExperimentComparison(days: entries).pairs
+    }
+
+    func counts(today: PlanDay) -> (missing: Int, open: Int, stopped: Int) {
+        func before(_ day: PlanDay) -> Int {
+            schedule?.count(before: day) ?? days.filter { $0.day < day }.count
+        }
+        let eligible = details.stoppedOn.map { stop in
+            before(stop) + (entry(on: stop)?.firstEntry == nil ? 0 : 1)
+        } ?? dayCount
+        let elapsed = min(eligible, before(today))
+        let answered = days.filter { ($0.rating != nil || $0.omission != nil) && !afterStop($0.day) }
+        let past = answered.filter { $0.day < today }.count
+        return (elapsed - past, eligible - elapsed - (answered.count - past), dayCount - eligible)
     }
 
     func afterStop(_ day: PlanDay) -> Bool {
@@ -132,6 +160,14 @@ final class ExperimentStore {
     var calendarDay: PlanDay { PlanDay(date: now(), calendar: calendar) }
     var active: PersonalExperiment? { experiments.first { $0.isActive(on: today) } }
 
+    var focusSuggestion: ExperimentArm? {
+        let day = today
+        guard !loadFailed, let experiment = experiments.first(where: { $0.isActive(on: day) }),
+              experiment.plan.kind == .focusLength, let entry = experiment.entry(on: day),
+              entry.omission == nil else { return nil }
+        return entry.arm
+    }
+
     init(container: ModelContainer, now: @escaping () -> Date, calendar: Calendar) {
         context = ModelContext(container)
         context.autosaveEnabled = false
@@ -153,9 +189,23 @@ final class ExperimentStore {
                     guard row.key == ExperimentDayRecord.key(record.id, entry.day) else { throw Failure.unreadable }
                     return entry
                 }.sorted { $0.day < $1.day }
-                guard details.plan.isValid, entries.count == details.plan.weeks * details.plan.weekdays.count,
-                      ExperimentComparison(days: entries).pairs.count * 2 == entries.count else { throw Failure.unreadable }
-                return PersonalExperiment(id: record.id, details: details, days: entries)
+                let plan = details.plan
+                guard plan.isValid, ExperimentComparison(days: entries).pairs.count * 2 == entries.count else {
+                    throw Failure.unreadable
+                }
+                var schedule: ExperimentSchedule?
+                if let seed = details.drawSeed {
+                    guard let draw = ExperimentDay.schedule(start: plan.start, weekdays: plan.weekdays, weeks: plan.weeks,
+                                                            calendar: calendar, seed: seed),
+                          entries.allSatisfy({ entry in
+                              guard let index = draw.index(of: entry.day) else { return false }
+                              return draw[index].pair == entry.pair && draw[index].arm == entry.arm
+                          }) else { throw Failure.unreadable }
+                    schedule = draw
+                } else if entries.count != plan.weeks * plan.weekdays.count {
+                    throw Failure.unreadable
+                }
+                return PersonalExperiment(id: record.id, details: details, days: entries, schedule: schedule)
             }
             experiments = loaded.sorted { $0.details.createdAt > $1.details.createdAt }
             loadFailed = false
@@ -193,15 +243,17 @@ final class ExperimentStore {
     func start(_ plan: ExperimentPlan, aFirst: () -> Bool = { Bool.random() }) throws -> UUID {
         guard active == nil else { throw Failure.alreadyRunning }
         guard plan.isValid, plan.start >= earliestStart(for: plan),
-              let days = ExperimentDay.schedule(start: plan.start, weekdays: plan.weekdays, weeks: plan.weeks,
+              let draw = ExperimentDay.schedule(start: plan.start, weekdays: plan.weekdays, weeks: plan.weeks,
                                                 calendar: calendar, aFirst: aFirst) else { throw Failure.invalidPlan }
-        let details = PersonalExperiment.Details(plan: plan, createdAt: now())
+        let details = PersonalExperiment.Details(plan: plan, createdAt: now(), drawSeed: draw.seed)
+        let days = draw.seed == nil ? Array(draw) : []
         let id = UUID()
         try persist {
             context.insert(try ExperimentRecord(id: id, details: details))
             for day in days { context.insert(try ExperimentDayRecord(id: id, entry: day)) }
         }
-        experiments.insert(PersonalExperiment(id: id, details: details, days: days), at: 0)
+        let experiment = PersonalExperiment(id: id, details: details, days: days, schedule: draw.seed == nil ? nil : draw)
+        experiments.insert(experiment, at: 0)
         return id
     }
 
@@ -266,17 +318,27 @@ final class ExperimentStore {
     }
 
     private func editDay(id: UUID, on day: PlanDay, edit: (inout ExperimentDay) -> Void) throws {
-        guard let index = experiments.firstIndex(where: { $0.id == id }),
-              let dayIndex = experiments[index].days.firstIndex(where: { $0.day == day }) else { throw Failure.unavailable }
-        var entry = experiments[index].days[dayIndex]
-        edit(&entry)
-        try persist {
-            let identifier = ExperimentDayRecord.key(id, day)
-            let query = FetchDescriptor<ExperimentDayRecord>(predicate: #Predicate { $0.key == identifier })
-            guard let row = try context.fetch(query).first else { throw Failure.unavailable }
-            row.dayData = try JSONEncoder().encode(entry)
+        guard let index = experiments.firstIndex(where: { $0.id == id }) else { throw Failure.unavailable }
+        if let dayIndex = experiments[index].days.firstIndex(where: { $0.day == day }) {
+            var entry = experiments[index].days[dayIndex]
+            edit(&entry)
+            try persist {
+                let identifier = ExperimentDayRecord.key(id, day)
+                let query = FetchDescriptor<ExperimentDayRecord>(predicate: #Predicate { $0.key == identifier })
+                guard let row = try context.fetch(query).first else { throw Failure.unavailable }
+                row.dayData = try JSONEncoder().encode(entry)
+            }
+            experiments[index].days[dayIndex] = entry
+        } else {
+            guard var pair = experiments[index].schedule?.pair(containing: day),
+                  let position = pair.firstIndex(where: { $0.day == day }) else { throw Failure.unavailable }
+            edit(&pair[position])
+            try persist {
+                for entry in pair { context.insert(try ExperimentDayRecord(id: id, entry: entry)) }
+            }
+            experiments[index].days.append(contentsOf: pair)
+            experiments[index].days.sort { $0.day < $1.day }
         }
-        experiments[index].days[dayIndex] = entry
     }
 
     private func persist(_ work: () throws -> Void) throws {

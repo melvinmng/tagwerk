@@ -117,11 +117,11 @@ extension PersonalExperiment {
     func status(on today: PlanDay) -> String {
         if details.stoppedOn != nil { return String(localized: "Vorzeitig beendet") }
         if today > end { return String(localized: "Abgeschlossen") }
-        if let first = days.first, first.day > today { return String(localized: "Geplant") }
+        if firstDay > today { return String(localized: "Geplant") }
         return String(localized: "Läuft")
     }
 
-    var coverage: String { String(localized: "\(rated) von \(days.count) Tagen bewertet") }
+    var coverage: String { String(localized: "\(rated) von \(dayCount) Tagen bewertet") }
 
     func dayStatus(_ entry: ExperimentDay, today: PlanDay) -> String {
         if afterStop(entry.day) { return String(localized: "Nach Abbruch") }
@@ -144,6 +144,6 @@ enum ExperimentText {
     }
 
     static func date(_ day: PlanDay, calendar: Calendar) -> String {
-        "\(DateText.shortWeekday(day, calendar: calendar)) \(DateText.numericDay(day, calendar: calendar))"
+        "\(DateText.shortWeekday(day, calendar: calendar)) \(DateText.numericDate(day, calendar: calendar))"
     }
 }
