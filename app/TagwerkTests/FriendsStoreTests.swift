@@ -168,7 +168,7 @@ struct FriendsStoreTests {
         let earlier = try #require(store.logContact(friendID: friend.id, day: ago(21), kind: .met))
         store.snooze(friend.id, until: ago(-7))
         let undo = try #require(store.logContactWithUndo(FriendContactDraft(day: today), for: friend))
-        #expect(store.updateContact(earlier.id, day: ago(1), kind: .called, note: "Workshop"))
+        #expect(store.updateContact(earlier.editVersion, day: ago(1), kind: .called, note: "Workshop") == nil)
         undo()
         #expect(store.contacts(of: friend.id).map(\.id) == [earlier.id])
         #expect(earlier.kind == .called && earlier.note == "Workshop")
@@ -217,17 +217,55 @@ struct FriendsStoreTests {
         let second = try #require(store.logContact(friendID: friend.id, day: ago(2), kind: .wrote))
         let id = first.id
         let createdAt = first.createdAt
-        #expect(store.updateContact(id, day: ago(4), kind: .called, note: ""))
-        #expect(store.updateContact(id, day: ago(4), kind: .called, note: " Telefon "))
-        #expect(!store.updateContact(id, day: today.adding(days: 1, calendar: calendar), kind: .called, note: ""))
-        #expect(!store.updateContact(second.id, day: ago(4), kind: .called, note: ""))
-        #expect(store.updateContact(second.id, day: ago(4), kind: .wrote, note: ""))
-        #expect(!store.updateContact(UUID(), day: today, kind: .met, note: ""))
+        #expect(store.updateContact(first.editVersion, day: ago(4), kind: .called, note: "") == nil)
+        #expect(store.updateContact(first.editVersion, day: ago(4), kind: .called, note: " Telefon ") == nil)
+        #expect(store.updateContact(first.editVersion, day: today.adding(days: 1, calendar: calendar), kind: .called, note: "") == .future)
+        #expect(store.updateContact(second.editVersion, day: ago(4), kind: .called, note: "") == .duplicate)
+        #expect(store.updateContact(second.editVersion, day: ago(4), kind: .wrote, note: "") == nil)
+
         let history = store.contacts(of: friend.id)
         #expect(Set(history.map(\.id)) == [id, second.id])
         let edited = try #require(history.first { $0.id == id })
         #expect(edited.dayKey == "2026-11-14" && edited.kind == .called && edited.note == "Telefon")
         #expect(edited.source == .evening && edited.eventKey == "event" && edited.createdAt == createdAt)
+    }
+
+    @Test func staleContactEditsPreserveHistoryAndPersonNoteDraft() throws {
+        let friend = try addJonas()
+        store.noteDrafts.edit(friend.id, displayed: "", text: "Personal draft")
+        let entry = try #require(store.logContact(friendID: friend.id, day: ago(5), kind: .met, note: "First"))
+        for (day, kind, note) in [(ago(4), FriendContactKind.met, "First"), (ago(4), .called, "First"), (ago(4), .called, "")] {
+            let original = entry.editVersion
+            try #require(store.updateContact(original, day: day, kind: kind, note: note) == nil)
+            let current = entry.editVersion
+            let revision = store.revision
+            #expect(store.updateContact(original, day: today, kind: .wrote, note: "Mine") == .changed)
+            #expect(store.revision == revision)
+            #expect(store.contacts(of: friend.id).map(\.editVersion) == [current])
+        }
+        let removed = entry.editVersion
+        store.deleteContact(removed.id)
+        #expect(store.updateContact(removed, day: today, kind: .wrote, note: "Mine") == .deleted)
+        #expect(store.contacts(of: friend.id).isEmpty)
+        #expect(store.noteDrafts.text(for: friend.id, saved: friend.note) == "Personal draft")
+    }
+
+    @Test func failedContactSaveCanRetryWithoutRollingBackPendingChanges() throws {
+        enum Failure: Error { case write }
+        let friend = try addJonas()
+        let entry = try #require(store.logContact(friendID: friend.id, day: ago(5), kind: .met, note: "First"))
+        let original = entry.editVersion
+        let failing = FriendsStore(context: container.mainContext, now: store.now, calendar: calendar) { _ in throw Failure.write }
+        #expect(failing.updateContact(original, day: today, kind: .called, note: "Mine") == .unavailable)
+        #expect(entry.editVersion == original)
+        #expect(failing.revision == 0)
+        friend.note = "Pending"
+        #expect(store.updateContact(original, day: today, kind: .called, note: "Mine") == .unavailable)
+        #expect(friend.note == "Pending")
+        try container.mainContext.save()
+        #expect(store.updateContact(original, day: today, kind: .called, note: "Mine") == nil)
+        #expect(entry.note == "Mine")
+        #expect(friend.note == "Pending")
     }
 
     @Test func deleteContact_removesOnlyThatEntry() throws {

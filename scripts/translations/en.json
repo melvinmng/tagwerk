@@ -5865,5 +5865,8 @@
   "Versuche erneut, das Lebensmittel zu löschen.": "Try deleting the food again.",
   "Lebensmittel wurde inzwischen geändert oder gelöscht.": "This food has been changed or deleted.",
   "Deine Eingaben bleiben im Formular erhalten. Kopiere wichtige Werte, bevor du das Formular schließt und die Liste prüfst.": "Your entries are still in the form. Copy any values you need before closing the form and checking the list.",
-  "Prüfe die aktualisierte Liste, bevor du erneut löschst.": "Check the updated list before trying to delete the food again."
+  "Prüfe die aktualisierte Liste, bevor du erneut löschst.": "Check the updated list before trying to delete the food again.",
+  "Dieser Kontakteintrag wurde gelöscht. Du kannst deine Notiz vor dem Schließen kopieren.": "This contact entry was deleted. You can copy your note before closing.",
+  "Dieser Kontakteintrag wurde inzwischen geändert. Kopiere bei Bedarf deine Notiz und öffne den Eintrag erneut.": "This contact entry has changed. Copy your note if needed, then reopen the entry.",
+  "Der Kontakteintrag konnte nicht gespeichert werden. Versuche es erneut.": "The contact entry couldn’t be saved. Try again."
 }

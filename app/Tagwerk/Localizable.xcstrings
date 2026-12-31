@@ -12564,22 +12564,22 @@
         }
       }
     },
-    "Betroffene Einträge (%lld)\nTagwerk entfernt nur Einträge aus der Auswahl, die weiterhin fehlen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affected items (%lld)\nTagwerk will only remove items from your selection if they are still unavailable."
-          }
-        }
-      }
-    },
     "Betroffene Einträge (%lld)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Affected entries (%lld)"
+          }
+        }
+      }
+    },
+    "Betroffene Einträge (%lld)\nTagwerk entfernt nur Einträge aus der Auswahl, die weiterhin fehlen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affected items (%lld)\nTagwerk will only remove items from your selection if they are still unavailable."
           }
         }
       }
@@ -15833,6 +15833,16 @@
         }
       }
     },
+    "Der Kontakteintrag konnte nicht gespeichert werden. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The contact entry couldn’t be saved. Try again."
+          }
+        }
+      }
+    },
     "Der Kontostand wurde inzwischen geändert. Öffne den Stand erneut, um ihn zu korrigieren.": {
       "localizations": {
         "en": {
@@ -19053,6 +19063,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "This contact has no name. Choose another contact."
+          }
+        }
+      }
+    },
+    "Dieser Kontakteintrag wurde gelöscht. Du kannst deine Notiz vor dem Schließen kopieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This contact entry was deleted. You can copy your note before closing."
+          }
+        }
+      }
+    },
+    "Dieser Kontakteintrag wurde inzwischen geändert. Kopiere bei Bedarf deine Notiz und öffne den Eintrag erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This contact entry has changed. Copy your note if needed, then reopen the entry."
           }
         }
       }

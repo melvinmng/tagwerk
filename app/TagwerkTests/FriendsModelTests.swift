@@ -251,8 +251,8 @@ struct FriendsModelTests {
         let friend = try add("Jonas", metDaysAgo: 21)
         model.postpone(friend.id)
         #expect(model.markSeenToday(friend.id) == .logged)
-        let id = try #require(model.history(of: friend.id).first).id
-        #expect(store.updateContact(id, day: today, kind: .met, note: "Workshop"))
+        let version = try #require(model.history(of: friend.id).first).version
+        #expect(store.updateContact(version, day: today, kind: .met, note: "Workshop") == nil)
         let revision = store.revision
         try #require(box.notices.last).action()
         #expect(store.revision == revision)
@@ -315,25 +315,27 @@ struct FriendsModelTests {
     @Test func editingReplacesOneContactInTheLampAndKeepsTheSnooze() throws {
         let jonas = try add("Jonas", metDaysAgo: 11)
         let entry = try #require(store.logContact(friendID: jonas.id, day: today, kind: .met))
+        let opened = try #require(model.history(of: jonas.id).first).version
         let original = FriendContactDraft(kind: .met, day: today)
         let duplicate = FriendContactDraft(kind: .met, day: ago(11))
         let edit = FriendContactDraft(kind: .wrote, day: ago(2))
 
-        #expect(model.contactPreview(of: original, for: jonas.id, replacing: entry.id)?.isDuplicate == false)
-        #expect(model.contactPreview(of: duplicate, for: jonas.id, replacing: entry.id)?.isDuplicate == true)
-        #expect(model.contactPreview(of: edit, for: jonas.id, replacing: entry.id)?.dueDay == ago(-3))
+        #expect(model.contactPreview(of: original, for: jonas.id, replacing: entry.editVersion)?.isDuplicate == false)
+        #expect(model.contactPreview(of: duplicate, for: jonas.id, replacing: entry.editVersion)?.isDuplicate == true)
+        #expect(model.contactPreview(of: edit, for: jonas.id, replacing: entry.editVersion)?.dueDay == ago(-3))
         #expect(model.detail(for: jonas.id)?.level == .green)
-        #expect(store.updateContact(entry.id, day: edit.day, kind: edit.kind, note: edit.note))
+        #expect(store.updateContact(opened, day: edit.day, kind: edit.kind, note: edit.note) == nil)
+        #expect(model.contactPreview(of: original, for: jonas.id, replacing: opened)?.error == .changed)
         #expect(model.detail(for: jonas.id)?.level == .yellow)
 
         store.snooze(jonas.id, until: ago(-7))
-        #expect(model.contactPreview(of: edit, for: jonas.id, replacing: entry.id)?.dueDay == ago(-7))
-        #expect(store.updateContact(entry.id, day: edit.day, kind: edit.kind, note: "Umzug"))
+        #expect(model.contactPreview(of: edit, for: jonas.id, replacing: entry.editVersion)?.dueDay == ago(-7))
+        #expect(store.updateContact(entry.editVersion, day: edit.day, kind: edit.kind, note: "Umzug") == nil)
         #expect(jonas.snoozedUntilKey == NoteDayKey.string(ago(-7)))
-        let removedID = entry.id
-        store.deleteContact(removedID)
-        #expect(model.contactPreview(of: edit, for: jonas.id, replacing: removedID) == nil)
-        #expect(!store.updateContact(removedID, day: edit.day, kind: edit.kind, note: "Umzug"))
+        let removed = entry.editVersion
+        store.deleteContact(removed.id)
+        #expect(model.contactPreview(of: edit, for: jonas.id, replacing: removed)?.error == .deleted)
+        #expect(store.updateContact(removed, day: edit.day, kind: edit.kind, note: "Umzug") == .deleted)
         #expect(box.notices.isEmpty)
     }
 
