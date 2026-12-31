@@ -15898,6 +15898,16 @@
         }
       }
     },
+    "Der Zeitblock oder seine Aufgabe ist nicht mehr verfügbar oder wurde geändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block or its task has changed or is no longer available."
+          }
+        }
+      }
+    },
     "Der Zeitblock überschneidet sich mit %lld Terminen.": {
       "localizations": {
         "en": {
@@ -15954,6 +15964,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The period is invalid."
+          }
+        }
+      }
+    },
+    "Der angezeigte Zeitraum ist nicht mehr verfügbar. Prüfe den freien Platz und versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The displayed time slot is no longer available. Check the available time and try again."
           }
         }
       }
@@ -16907,6 +16927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The copy of the previous state could not be written. Nothing was replaced."
+          }
+        }
+      }
+    },
+    "Die Kopie konnte nicht gesichert werden. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the copy. %@"
           }
         }
       }

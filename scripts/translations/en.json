@@ -5689,5 +5689,8 @@
   "Schon auf der Liste: %lld": "Already on the list: %lld",
   "Wieder geöffnet: %lld": "Reopened: %lld",
   "Höchstens 30 Artikel je Aufruf abhaken.": "Check off at most 30 items per call.",
-  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list."
+  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list.",
+  "Der Zeitblock oder seine Aufgabe ist nicht mehr verfügbar oder wurde geändert.": "The time block or its task has changed or is no longer available.",
+  "Der angezeigte Zeitraum ist nicht mehr verfügbar. Prüfe den freien Platz und versuche es erneut.": "The displayed time slot is no longer available. Check the available time and try again.",
+  "Die Kopie konnte nicht gesichert werden. %@": "Couldn’t save the copy. %@"
 }
