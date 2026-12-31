@@ -68,6 +68,8 @@ JiraRemoteUITests 790
 GoalPlanningUITests 95
 HabitUITests 205
 KeyboardDismissalUITests 75
+# One case measured in run 52883967819.
+LabelUsageUITests 57
 # Initial estimate for two find flows based on the editor and lock tests.
 NoteEditorFindUITests 140
 NoteEditorUITests 395
@@ -93,6 +95,8 @@ ProjectBoardUITests 450
 ProjectProgressPageUITests 530
 ProjectProgressUITests 400
 ReminderDefaultsUITests 215
+# Nine cases measured in run 52875205165.
+RemoteInboxUITests 422
 # Three cases measured in run 52624586662.
 RemoteSelectionUITests 196
 RoutineUITests 435
