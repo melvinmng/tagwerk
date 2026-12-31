@@ -6188,5 +6188,15 @@
   "Persönliche Experimente nur mit Verschlüsselung": "Personal experiments require encryption",
   "Auch persönliche Experimente mit Fragen, Antworten und Fazit werden über deine private iCloud synchronisiert.": "Personal experiments, including your questions, answers and conclusions, also sync through your private iCloud account.",
   "Auf zwei Geräten laufen unterschiedliche Experimente. Beende einen Versuch auf dem jeweiligen Gerät und starte den Abgleich erneut. Die Einträge bleiben erhalten.": "Different experiments are running on two devices. End one of them on its device and sync again. Your entries will be kept.",
-  "Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.": "For experiments, your choice applies to the entire experiment, including all paired days and the conclusion."
+  "Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.": "For experiments, your choice applies to the entire experiment, including all paired days and the conclusion.",
+  "Fokusprofile mit Timer, Anspruch und Aufgabenfiltern": "Focus profiles with timers, demand ratings and task filters",
+  "Fokusprofile sind nur mit Backup-Passwort gesichert.": "Focus profiles are only backed up with a backup password.",
+  "Bildschirmzeit-Freigabe, App-Auswahl und laufender Fokus": "Screen Time permission, app selections and the current focus session",
+  "Die Fokusprofile konnten nicht geladen werden.": "Focus profiles couldn’t be loaded.",
+  "Neue und geänderte Fokusprofile starten ohne App-Sperre. Wähle erlaubte Apps auf diesem Gerät neu. Eine laufende Sitzung bleibt unverändert.": "New and changed focus profiles start without blocking apps. Choose allowed apps again on this device. A session in progress stays unchanged.",
+  "Die Fokusprofile auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Fokusprofile.": "The focus profiles on this iPhone will be replaced. Without encryption, the safety copy won’t include your previous focus profiles.",
+  "Deine private iCloud synchronisiert Fokusprofile mit Timer, Anspruch und Aufgabenfiltern. Die App-Auswahl und laufende Sitzungen bleiben auf diesem Gerät.": "Your private iCloud syncs focus profiles with timers, demand ratings and task filters. App selections and active sessions stay on this device.",
+  "Die Auswahl gilt jeweils für das ganze Fokusprofil. Bei geänderten Profilen musst du erlaubte Apps auf diesem Gerät neu wählen.": "Your choice applies to each entire focus profile. For changed profiles, choose allowed apps again on this device.",
+  "Das Fokusprofil wurde geändert oder gelöscht. Schließe den Entwurf und wähle das Profil erneut.": "The focus profile was changed or deleted. Close the draft and choose the profile again.",
+  "Das Fokusprofil wurde geändert oder gelöscht. Wähle das Profil erneut.": "The focus profile was changed or deleted. Choose the profile again."
 }

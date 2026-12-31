@@ -382,7 +382,7 @@ final class AppEnvironment {
         self.decisions = DecisionStore(container: context.container, lock: decisionLock)
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() },
-                                    books: books,
+                                    books: books, focusProfiles: focusProfiles,
                                     requireSleepHistory: { try sleepSession.requireCompleteHistory() },
                                     wakePlansProvider: { WakeStore.shared.plans },
                                     wakePlansRestorer: { try WakeStore.shared.restorePlans($0) },
@@ -1277,6 +1277,7 @@ final class AppEnvironment {
         guard let attachments = notes.attachments else { return }
         let context = modelContainer.mainContext
         let store = CloudLocalStore(context: context, settings: settings, attachments: attachments,
+                                    focusProfiles: focus.profiles,
                                     requireSleepHistory: { [sleepSession] in try sleepSession.requireCompleteHistory() },
                                     canProtect: { [noteLock] in noteLock.canAuthenticate })
         let service = CloudSync(local: store, database: PrivateCloudDatabase(identifier: identifier), freshInstall: freshInstall,

@@ -44,7 +44,8 @@ AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
 AssistantCardUITests 200
 AssistantReviseAllUITests 70
-BackupUITests 145
+# Includes an estimated 70 seconds for the two focus profile coverage checks at AX5.
+BackupUITests 215
 BibleReadingPlanLargeTextUITests 250
 BibleReadingPlanProgressUITests 590
 BibleReadingPlanUITests 250
@@ -207,3 +208,6 @@ ProposalLayoutUITests 265
 PuzzleLayoutUITests 390
 SetupLayoutUITests 130
 SourceSettingsLayoutUITests 390
+
+# Initial estimate for four local comparison and export scenarios.
+PatternLabUITests 140

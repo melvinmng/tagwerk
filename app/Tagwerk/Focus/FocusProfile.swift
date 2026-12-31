@@ -17,6 +17,22 @@ struct FocusProfile: Identifiable, Codable, Equatable, Sendable {
         self.timer = timer.clamped
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case id, name, timer, defaultLoad, sources, labels, projectKeys
+    }
+
+    /// Cloud baselines compare bytes. Sorting JSON object keys alone does not stabilize sets.
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(name, forKey: .name)
+        try values.encode(timer, forKey: .timer)
+        try values.encodeIfPresent(defaultLoad, forKey: .defaultLoad)
+        try values.encode(sources.sorted { $0.rawValue < $1.rawValue }, forKey: .sources)
+        try values.encode(labels.sorted(), forKey: .labels)
+        try values.encode(projectKeys.sorted(), forKey: .projectKeys)
+    }
+
     var choice: FocusStartChoice { timer.isPomodoro ? .pomodoro : .minutes(timer.workMinutes) }
 
     /// Alternatives within a group, intersection across groups. A task may belong to multiple boards.
@@ -40,6 +56,11 @@ struct FocusProfile: Identifiable, Codable, Equatable, Sendable {
 /// Backup and cloud adapters exchange this catalog through FocusProfileStore.catalog and replaceCatalog.
 struct FocusProfileCatalog: Codable, Equatable, Sendable {
     var profiles: [FocusProfile] = []
+
+    /// Imports must already be valid. Repairing a damaged timer would change the reviewed values.
+    func validateImport() throws {
+        guard try validated() == self else { throw CocoaError(.fileReadCorruptFile) }
+    }
 
     func validated() throws -> Self {
         guard Set(profiles.map(\.id)).count == profiles.count else { throw CocoaError(.fileReadCorruptFile) }

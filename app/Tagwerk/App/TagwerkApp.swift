@@ -36,7 +36,7 @@ struct TagwerkApp: App {
             let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
             if UITestMode.isActive { UIView.setAnimationsEnabled(false) }
             let freshInstall = try container.mainContext.fetchCount(FetchDescriptor<AppSettings>()) == 0
-            let profiles = FocusProfileStore(file: isTestHost ? nil : URL.applicationSupportDirectory.appending(path: "FocusProfiles.json"))
+            let profiles = isTestHost ? FocusProfileStore() : FocusProfileStore.deviceStore(in: .applicationSupportDirectory)
             let environment = try AppEnvironment(modelContainer: container, freshInstall: freshInstall,
                                                  sleepDefaults: isTestHost ? nil : .standard, focusProfiles: profiles, health: health,
                                                  snapshotWriter: isTestHost ? nil : .live(),

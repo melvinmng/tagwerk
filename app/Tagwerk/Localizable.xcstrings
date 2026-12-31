@@ -13271,6 +13271,16 @@
         }
       }
     },
+    "Bildschirmzeit-Freigabe, App-Auswahl und laufender Fokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Time permission, app selections and the current focus session"
+          }
+        }
+      }
+    },
     "Bildschirmzeit-Zugriff wird geprüft …": {
       "localizations": {
         "en": {
@@ -14836,6 +14846,26 @@
         }
       }
     },
+    "Das Fokusprofil wurde geändert oder gelöscht. Schließe den Entwurf und wähle das Profil erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The focus profile was changed or deleted. Close the draft and choose the profile again."
+          }
+        }
+      }
+    },
+    "Das Fokusprofil wurde geändert oder gelöscht. Wähle das Profil erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The focus profile was changed or deleted. Choose the profile again."
+          }
+        }
+      }
+    },
     "Das Foto konnte nicht geladen werden. Wähle es erneut aus oder entferne es.": {
       "localizations": {
         "en": {
@@ -16162,6 +16192,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your personal plan will be removed from Tagwerk."
+          }
+        }
+      }
+    },
+    "Deine private iCloud synchronisiert Fokusprofile mit Timer, Anspruch und Aufgabenfiltern. Die App-Auswahl und laufende Sitzungen bleiben auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your private iCloud syncs focus profiles with timers, demand ratings and task filters. App selections and active sessions stay on this device."
           }
         }
       }
@@ -17740,6 +17780,16 @@
         }
       }
     },
+    "Die Auswahl gilt jeweils für das ganze Fokusprofil. Bei geänderten Profilen musst du erlaubte Apps auf diesem Gerät neu wählen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your choice applies to each entire focus profile. For changed profiles, choose allowed apps again on this device."
+          }
+        }
+      }
+    },
     "Die Auswahl ist nicht mehr aktuell. Suche die Person erneut.": {
       "localizations": {
         "en": {
@@ -18027,6 +18077,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The finance data on this iPhone will be replaced. The safety copy does not contain them because backup encryption is off."
+          }
+        }
+      }
+    },
+    "Die Fokusprofile auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Fokusprofile.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The focus profiles on this iPhone will be replaced. Without encryption, the safety copy won’t include your previous focus profiles."
+          }
+        }
+      }
+    },
+    "Die Fokusprofile konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus profiles couldn’t be loaded."
           }
         }
       }
@@ -24881,6 +24951,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Focus profiles"
+          }
+        }
+      }
+    },
+    "Fokusprofile mit Timer, Anspruch und Aufgabenfiltern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus profiles with timers, demand ratings and task filters"
+          }
+        }
+      }
+    },
+    "Fokusprofile sind nur mit Backup-Passwort gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus profiles are only backed up with a backup password."
           }
         }
       }
@@ -40045,6 +40135,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan the new week"
+          }
+        }
+      }
+    },
+    "Neue und geänderte Fokusprofile starten ohne App-Sperre. Wähle erlaubte Apps auf diesem Gerät neu. Eine laufende Sitzung bleibt unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New and changed focus profiles start without blocking apps. Choose allowed apps again on this device. A session in progress stays unchanged."
           }
         }
       }

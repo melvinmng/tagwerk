@@ -559,6 +559,8 @@ struct BackupEntities: Codable, Equatable {
     var recall: RecallArchive?
     /// Missing leaves both experiment tables intact. An encrypted empty list explicitly clears both.
     var experiments: [ExperimentBackup]?
+    /// A missing catalog keeps local profiles. Only an encrypted file can explicitly clear them.
+    var focusProfiles: FocusProfileCatalog?
 
     init() {}
 
@@ -620,6 +622,11 @@ struct BackupEntities: Codable, Equatable {
         wakePlans = try container.decodeIfPresent([WakePlan].self, forKey: .wakePlans)
         sleepNights = try container.decodeIfPresent([SleepNightBackup].self, forKey: .sleepNights)
         if let sleepNights { try SleepNightBackup.validate(sleepNights) }
+        if container.contains(.focusProfiles) {
+            let catalog = try container.decode(FocusProfileCatalog.self, forKey: .focusProfiles)
+            try catalog.validateImport()
+            focusProfiles = catalog
+        }
         if container.contains(.experiments) {
             let values = try container.decode([ExperimentBackup].self, forKey: .experiments)
             _ = try ExperimentBackup.validated(values)
@@ -901,8 +908,13 @@ extension BackupEntities {
         for item in routineDays { context.insert(item.makeRecord()) }
         for item in eveningChecklistItems { context.insert(item.makeRecord()) }
         for item in focusMarks { context.insert(item.makeRecord()) }
-        let keptSessionIDs = Set(Self.fetch(FocusSessionRecord.self, in: context).map(\.id))
-        for item in focusSessions ?? [] where item.outcomeRaw != nil && !keptSessionIDs.contains(item.id) { context.insert(item.makeRecord()) }
+        if let focusSessions, !focusSessions.isEmpty {
+            // A failed fetch must not let a history import overwrite a running session by UUID.
+            let keptSessionIDs = Set(try context.fetch(FetchDescriptor<FocusSessionRecord>()).map(\.id))
+            for item in focusSessions where item.outcomeRaw != nil && !keptSessionIDs.contains(item.id) {
+                context.insert(item.makeRecord())
+            }
+        }
         for item in effortSamples ?? [] { context.insert(item.makeRecord()) }
         for item in weekReflections { context.insert(item.makeRecord()) }
         for item in goalPlans ?? [] { context.insert(item.makeRecord()) }

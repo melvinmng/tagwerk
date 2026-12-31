@@ -29,6 +29,7 @@ struct CloudSection: View {
         } footer: {
             Text("Standardmäßig gleicht Tagwerk Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Dazu gehören auch gesperrte Notizen und dein Tagebuch. Löschungen gelten auf allen verbundenen Geräten. Beim Ausschalten bleiben die Daten in iCloud.")
                 .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Deine private iCloud synchronisiert Fokusprofile mit Timer, Anspruch und Aufgabenfiltern. Die App-Auswahl und laufende Sitzungen bleiben auf diesem Gerät.")
             WrappingTextLabel.footnote("Auch persönliche Experimente mit Fragen, Antworten und Fazit werden über deine private iCloud synchronisiert.")
             WrappingTextLabel.footnote("Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.")
         }
@@ -80,6 +81,11 @@ private struct CloudConflictSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                if review.items.contains(where: { FocusProfileCloud.isProfile($0.key) }) {
+                    Text("Die Auswahl gilt jeweils für das ganze Fokusprofil. Bei geänderten Profilen musst du erlaubte Apps auf diesem Gerät neu wählen.")
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if review.items.contains(where: { $0.key.hasPrefix(ExperimentBackup.modelName + "/") }) {
                     Text("Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.")
                         .font(.subheadline)
@@ -101,6 +107,7 @@ private struct CloudConflictSheet: View {
                                     .foregroundStyle(.secondaryText)
                             }
                             .padding(.vertical, 2)
+                            .accessibilityElement(children: .combine)
                         }
                     } header: {
                         Text("Betroffene Einträge (\(review.items.count))")

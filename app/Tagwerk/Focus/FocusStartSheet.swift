@@ -67,6 +67,11 @@ struct FocusStartSheet: View {
         _draft = State(initialValue: Draft(request: request, base: base, lastMinutes: lastMinutes, suggestion: suggestion))
     }
 
+    private var profileChanged: Bool {
+        guard let profile = draft.profile else { return false }
+        return !environment.focus.profiles.catalog.profiles.contains(profile)
+    }
+
     private var base: FocusTimerSettings { draft.profile?.timer ?? environment.settings.focusTimerSettings }
 
     private var task: TaskItem? {
@@ -160,6 +165,7 @@ struct FocusStartSheet: View {
             }
             .primaryFormAction()
             .controlSize(.large)
+            .disabled(profileChanged)
             .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
         }
         .padding(.horizontal)
@@ -263,6 +269,7 @@ struct FocusStartSheet: View {
     }
 
     private func start() {
+        guard !profileChanged else { return }
         AppTelemetry.client.record(.focusStart)
         if draft.profile == nil, case .minutes(let minutes) = draft.choice, minutes != suggestion?.focusMinutes {
             environment.settings.focusLastStartMinutes = minutes

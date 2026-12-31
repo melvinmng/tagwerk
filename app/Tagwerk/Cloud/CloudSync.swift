@@ -51,6 +51,10 @@ final class CloudSync {
     func observe(_ context: ModelContext, experiments: ExperimentStore? = nil) {
         guard observer == nil else { return }
         local.enableChangeTracking()
+        local.focusProfiles.catalogDidChange = { [weak self] in
+            guard let self, self.enabled else { return }
+            self.schedule()
+        }
         // The experiment writer has its own rollback scope. Its saves do not appear
         // in the main context's notification stream.
         experiments?.didSave = { [weak self] in
@@ -188,9 +192,14 @@ final class CloudSync {
         if !checkingConflicts, !local.hasPendingLocalChanges, let remote, remote == lastSyncedRemote, state?.hashes != nil {
             return
         }
+        // Reading consumes dirty flags. A failed publish must retry even when the remote did not change.
+        lastSyncedRemote = nil
         let original = try local.read(forceFullRefresh: checkingConflicts)
         let merged: CloudRows
         if let remote {
+            try FocusProfileCloud.validateVersion(of: remote)
+            _ = try FocusProfileCloud.catalog(in: remote.rows)
+            try local.checkFocusHistory(in: remote.rows)
             _ = try CloudLocalStore.sleepNights(from: remote.rows)
             let remoteExperiments = try CloudLocalStore.experiments(from: remote.rows)
             let localExperiments = try CloudLocalStore.experiments(from: original)
@@ -200,7 +209,8 @@ final class CloudSync {
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
             let linked = try RecallCloud.linkedConflicts(local: here, remote: remote.rows, baseline: state?.hashes)
-            switch CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes,
+            let baseline = FocusProfileCloud.baseline(state?.hashes, for: remote)
+            switch CloudMerge.merge(local: here, remote: remote.rows, baseline: baseline,
                                     defaults: initial, resolution: resolution, linkedConflicts: linked) {
             case .merged(let rows):
                 // Individually valid snapshots can still contain two independently started plans.
@@ -222,6 +232,10 @@ final class CloudSync {
         defer { try? FileManager.default.removeItem(at: folder) }
         // An older installation with a newer checkpoint could otherwise mistake unsupported rows for local deletions.
         var snapshot = CloudSnapshot(version: recall.decks.isEmpty ? 1 : 2, rows: merged)
+        if remote?.focusProfilesVersion != nil || merged.keys.contains(where: FocusProfileCloud.isProfile) {
+            snapshot.version = FocusProfileCloud.snapshotVersion
+            snapshot.focusProfilesVersion = FocusProfileCloud.catalogVersion
+        }
         var uploads: [UUID: URL] = [:]
         var downloads: [String: URL] = [:]
         for (key, value) in merged where CloudSnapshot.isFile(key) {
