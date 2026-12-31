@@ -9368,6 +9368,16 @@
         }
       }
     },
+    "Anki: eine Karte pro Zeile, getrennt durch einen Tabulator.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anki: one card per line, with a tab between sides."
+          }
+        }
+      }
+    },
     "Anlass entfallen": {
       "localizations": {
         "en": {
@@ -13050,6 +13060,16 @@
         }
       }
     },
+    "Bewertete Karten: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards rated: %lld"
+          }
+        }
+      }
+    },
     "Bewertung ansehen": {
       "localizations": {
         "en": {
@@ -15356,6 +15376,16 @@
         }
       }
     },
+    "Datei für Vorschau auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a file to preview"
+          }
+        }
+      }
+    },
     "Datei nicht lesbar. Wähle eine .ics-Datei mit einem einzelnen Termin mit Beginn und Ende ohne Wiederholung.": {
       "localizations": {
         "en": {
@@ -15542,6 +15572,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose date manually"
+          }
+        }
+      }
+    },
+    "Datum oder Reihenfolge der Bewertungen ungültig.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid review date or order."
           }
         }
       }
@@ -16369,6 +16409,16 @@
         }
       }
     },
+    "Der Import fügt Stapel hinzu. Bestehende Daten bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import adds decks and keeps your existing data unchanged."
+          }
+        }
+      }
+    },
     "Der Interquartilsabstand (IQR) beschreibt die Streuung der mittleren Hälfte. Spearman reicht von −1 (gegenläufig) bis +1 (gleichläufig).": {
       "localizations": {
         "en": {
@@ -16668,6 +16718,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The backup folder of this iPhone"
+          }
+        }
+      }
+    },
+    "Der Stand hat sich geändert oder Karten sind verborgen. Öffne die Ansicht oder Vorschau erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data has changed or cards are hidden. Reopen the view or preview."
           }
         }
       }
@@ -17740,6 +17800,16 @@
         }
       }
     },
+    "Die Datei ist unverschlüsselt. Wer Zugriff auf den Zielordner hat, kann sie lesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is unencrypted. Anyone with access to the destination folder can read it."
+          }
+        }
+      }
+    },
     "Die Datei ließ sich nicht lesen.": {
       "localizations": {
         "en": {
@@ -18621,6 +18691,16 @@
         }
       }
     },
+    "Die Seitenzahl der Quelle ist ungültig.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The source page number is invalid."
+          }
+        }
+      }
+    },
     "Die Sicherheitskopie ließ sich nicht lesen. Der Sicherungsordner ist vielleicht nicht erreichbar.": {
       "localizations": {
         "en": {
@@ -19407,6 +19487,16 @@
         }
       }
     },
+    "Diese Archivversion wird nicht unterstützt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This archive version is unsupported."
+          }
+        }
+      }
+    },
     "Diese Aufgabe gibt es nicht.": {
       "localizations": {
         "en": {
@@ -20133,6 +20223,16 @@
         }
       }
     },
+    "Dieses Textformat kann die Seiten nicht verlustfrei speichern. Verwende ein Archiv.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This text format cannot preserve the card text. Use an archive."
+          }
+        }
+      }
+    },
     "Dieses iPhone": {
       "extractionState": "stale",
       "localizations": {
@@ -20809,6 +20909,16 @@
         }
       }
     },
+    "Eigene Stapel anlegen und fällige Karten in zwei Minuten üben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create your own decks and review due cards in two minutes."
+          }
+        }
+      }
+    },
     "Eigene Stelle": {
       "localizations": {
         "en": {
@@ -21085,6 +21195,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "An alternative only changes the draft. Nothing is added to the calendar."
+          }
+        }
+      }
+    },
+    "Eine Kennung ist doppelt oder bereits vorhanden. Nichts wurde überschrieben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A duplicate or existing ID was found. Nothing was overwritten."
           }
         }
       }
@@ -23746,12 +23866,42 @@
         }
       }
     },
+    "Export": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        }
+      }
+    },
     "Export fehlgeschlagen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Export failed"
+          }
+        }
+      }
+    },
+    "Export gespeichert: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export saved: %@"
+          }
+        }
+      }
+    },
+    "Export prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview export"
           }
         }
       }
@@ -24761,6 +24911,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check consequences"
+          }
+        }
+      }
+    },
+    "Format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
           }
         }
       }
@@ -25790,6 +25950,16 @@
         }
       }
     },
+    "Fülle Vorder- und Rückseite aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fill in both sides of the card."
+          }
+        }
+      }
+    },
     "Fülle alle Pflichtfelder aus. Die Varianten und die beiden Skalenwerte müssen sich jeweils unterscheiden.": {
       "localizations": {
         "en": {
@@ -25993,6 +26163,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For your question"
+          }
+        }
+      }
+    },
+    "Für den Textaustausch ist mindestens eine Karte erforderlich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text import and export require at least one card."
           }
         }
       }
@@ -28255,6 +28435,16 @@
         }
       }
     },
+    "Gib einen Stapelnamen ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a deck name."
+          }
+        }
+      }
+    },
     "Gib einen Titel ein und füge mindestens einen Schritt hinzu.": {
       "localizations": {
         "en": {
@@ -29372,6 +29562,16 @@
         }
       }
     },
+    "Heute fällig oder neu: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due or new today: %lld"
+          }
+        }
+      }
+    },
     "Heute fällig · Ende voraussichtlich %@": {
       "localizations": {
         "en": {
@@ -29624,6 +29824,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dreams you record during your morning routine appear here."
+          }
+        }
+      }
+    },
+    "Hier erscheinen nur zugängliche Notizen und lokale Bücher aus aktiven Modulen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only accessible notes and local books from enabled modules appear here."
           }
         }
       }
@@ -30401,12 +30611,42 @@
         }
       }
     },
+    "Import abgeschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import complete."
+          }
+        }
+      }
+    },
     "Import abgeschlossen:": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Import finished:"
+          }
+        }
+      }
+    },
+    "Import bestätigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm import"
+          }
+        }
+      }
+    },
+    "Import und Export": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import and export"
           }
         }
       }
@@ -32629,6 +32869,46 @@
         }
       }
     },
+    "Karte oder Zugriff geändert. Öffne die Karte erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The card or your access has changed. Reopen the card."
+          }
+        }
+      }
+    },
+    "Karte umdrehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flip card"
+          }
+        }
+      }
+    },
+    "Karten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards"
+          }
+        }
+      }
+    },
+    "Karten mit Quellen bleiben bei fehlendem Zugriff verborgen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards with inaccessible sources stay hidden."
+          }
+        }
+      }
+    },
     "Kategorie": {
       "localizations": {
         "en": {
@@ -33379,6 +33659,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No calorie entries in this period."
+          }
+        }
+      }
+    },
+    "Keine Karten fällig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cards due"
           }
         }
       }
@@ -34317,6 +34607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plain text"
+          }
+        }
+      }
+    },
+    "Klartext freigeben und Zielordner wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow unencrypted export and choose folder"
           }
         }
       }
@@ -35582,6 +35882,16 @@
         }
       }
     },
+    "Leicht gewusst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Easy"
+          }
+        }
+      }
+    },
     "Leitfragen einfügen": {
       "localizations": {
         "en": {
@@ -35592,12 +35902,72 @@
         }
       }
     },
+    "Lernkarte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flashcard"
+          }
+        }
+      }
+    },
+    "Lernkarte anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create flashcard"
+          }
+        }
+      }
+    },
+    "Lernkarte bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit flashcard"
+          }
+        }
+      }
+    },
+    "Lernkarte löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete flashcard"
+          }
+        }
+      }
+    },
+    "Lernkarte und Bewertungen löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this flashcard and its reviews?"
+          }
+        }
+      }
+    },
     "Lernkarten": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Flashcards"
+          }
+        }
+      }
+    },
+    "Lernkarten nicht lesbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t read flashcards"
           }
         }
       }
@@ -35628,6 +35998,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading label …"
+          }
+        }
+      }
+    },
+    "Lesen oder Speichern fehlgeschlagen. Prüfe Zugriff und Speicherplatz.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t read or save data. Check permissions and available storage."
           }
         }
       }
@@ -38605,6 +38985,16 @@
         }
       }
     },
+    "Modul, Lernkarten, Stapel, Wiederholen, Lernen, Import, Export": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Module, flashcards, decks, review, study, import, export"
+          }
+        }
+      }
+    },
     "Modul, Plugin, Bible Study, Bibel, Leseplan, aktivieren, deaktivieren": {
       "localizations": {
         "en": {
@@ -39939,6 +40329,16 @@
         }
       }
     },
+    "Neuer Stapelname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New deck name"
+          }
+        }
+      }
+    },
     "Neuer Termin": {
       "localizations": {
         "en": {
@@ -41054,6 +41454,16 @@
         }
       }
     },
+    "Nochmal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Again"
+          }
+        }
+      }
+    },
     "Notausstieg": {
       "localizations": {
         "en": {
@@ -41577,6 +41987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close timer only"
+          }
+        }
+      }
+    },
+    "Nur Vorder- und Rückseiten. Jeder Textimport erstellt einen neuen Stapel ohne Verlauf und Quellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Front and back only. Each text import creates a new deck without review history or sources."
           }
         }
       }
@@ -45164,12 +45584,72 @@
         }
       }
     },
+    "Quelle (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source (optional)"
+          }
+        }
+      }
+    },
+    "Quelle auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose source"
+          }
+        }
+      }
+    },
+    "Quelle entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove source"
+          }
+        }
+      }
+    },
+    "Quelle gesperrt, nicht verfügbar oder nicht für den Export freigegeben. Prüfe Module und Zugriffsrechte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source locked, unavailable or restricted from export. Check modules and permissions."
+          }
+        }
+      }
+    },
+    "Quelle oder Karte nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source or card unavailable"
+          }
+        }
+      }
+    },
     "Quelle schon vergeben: Du hakst sie von Hand ab.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Source already used: you tick it by hand."
+          }
+        }
+      }
+    },
+    "Quelle öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open source"
           }
         }
       }
@@ -45497,6 +45977,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usually at %@"
+          }
+        }
+      }
+    },
+    "RemNote: eine Karte pro Zeile, zum Beispiel Frage >> Antwort.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RemNote: one card per line, for example Question >> Answer."
           }
         }
       }
@@ -46280,6 +46770,16 @@
         }
       }
     },
+    "Rückseite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
     "Rückstand wächst": {
       "localizations": {
         "en": {
@@ -47011,6 +47511,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Private folder protection"
+          }
+        }
+      }
+    },
+    "Schwer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hard"
           }
         }
       }
@@ -48416,6 +48926,16 @@
         }
       }
     },
+    "Speichere die Datei als UTF-8.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the file as UTF-8."
+          }
+        }
+      }
+    },
     "Speichern": {
       "localizations": {
         "en": {
@@ -49031,6 +49551,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "By default, Tagwerk syncs settings, local tasks, plans, routines, friends, finances and all notes and attachments through your Apple Account. This includes locked notes and your journal. Deletions apply to all connected devices. Turning sync off keeps your data in iCloud."
+          }
+        }
+      }
+    },
+    "Stapel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deck"
+          }
+        }
+      }
+    },
+    "Stapel anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create deck"
+          }
+        }
+      }
+    },
+    "Stapel bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit deck"
+          }
+        }
+      }
+    },
+    "Stapel löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete deck"
+          }
+        }
+      }
+    },
+    "Stapel mit allen Karten und Bewertungen löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this deck, including all cards and reviews?"
+          }
+        }
+      }
+    },
+    "Stapel nicht mehr verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deck no longer available"
+          }
+        }
+      }
+    },
+    "Stapel oder Karte fehlt. Prüfe die Datei oder öffne die Ansicht erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deck or card missing. Check the file or reopen the view."
+          }
+        }
+      }
+    },
+    "Stapel: %lld · Karten: %lld · Bewertungen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decks: %lld · Cards: %lld · Reviews: %lld"
+          }
+        }
+      }
+    },
+    "Stapelname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deck name"
           }
         }
       }
@@ -50821,6 +51431,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Tagwerk"
+          }
+        }
+      }
+    },
+    "Tagwerk-Archiv mit allen Stapeln, Quellenverweisen und Bewertungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk archive with all decks, source references and reviews."
           }
         }
       }
@@ -52706,12 +53326,32 @@
         }
       }
     },
+    "Ungültiger Datensatz: %lld. Prüfe Felder und Trennzeichen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid record: %lld. Check fields and separators."
+          }
+        }
+      }
+    },
     "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Invalid or excessively large effort estimate. The previous value is kept."
+          }
+        }
+      }
+    },
+    "Ungültiges Lernkartenarchiv. Prüfe Format, Kopfzeile und Kennungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid flashcard archive. Check the format, header and IDs."
           }
         }
       }
@@ -52964,6 +53604,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hides the content of locked notes and private folders in Tagwerk."
+          }
+        }
+      }
+    },
+    "Verbleibende Sekunden: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seconds remaining: %lld"
           }
         }
       }
@@ -54232,6 +54882,16 @@
         }
       }
     },
+    "Vorderseite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Front"
+          }
+        }
+      }
+    },
     "Vorgabe": {
       "localizations": {
         "en": {
@@ -54268,6 +54928,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create issue"
+          }
+        }
+      }
+    },
+    "Vorgang fehlgeschlagen. Prüfe die Daten und versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Operation failed. Check the data and try again."
           }
         }
       }
@@ -56410,6 +57080,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "As spoken"
+          }
+        }
+      }
+    },
+    "Wie gut wusstest du die Antwort?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How well did you remember the answer?"
           }
         }
       }
@@ -59597,6 +60277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You confirm assignments and changes to notes one at a time."
+          }
+        }
+      }
+    },
+    "Zwei Minuten üben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study for two minutes"
           }
         }
       }
@@ -62860,6 +63550,16 @@
         }
       }
     },
+    "Öffne CSV-Spalten in Tabellenprogrammen als Text, damit Inhalte nicht als Formeln ausgeführt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import CSV columns as text in spreadsheets to prevent content from running as formulas."
+          }
+        }
+      }
+    },
     "Öffne Tagwerk, um den Plan zu laden.": {
       "localizations": {
         "en": {
@@ -63625,6 +64325,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assignments skipped: %lld"
+          }
+        }
+      }
+    },
+    "Übung beendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session complete"
           }
         }
       }

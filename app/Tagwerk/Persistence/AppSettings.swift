@@ -100,6 +100,7 @@ final class AppSettings {
     var alarmModuleEnabled: Bool? = nil
     var friendsModuleEnabled: Bool? = nil
     var experimentsModuleEnabled: Bool? = nil
+    var recallModuleEnabled: Bool = false
     var decisionsModuleEnabled: Bool = false
     /// Device-local and independent of the notes and finance sessions.
     var decisionLockEnabled: Bool = false

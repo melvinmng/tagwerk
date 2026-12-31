@@ -125,13 +125,28 @@ struct RecallStoreTests {
         settings.noteLockEnabled = true
         settings.noteLockPrivateFolders = true
         let lock = NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
-        let store = RecallStore(context: context, sources: RecallSources(notes: notes, lock: lock, books: books))
+        let store = RecallStore(context: context, sources: RecallSources(notes: notes, lock: lock, books: books, settings: settings))
+        let modules = ModuleController(settings: settings, context: context)
+        #expect(!modules.isEnabled(.recall))
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.library() }
+        modules.setEnabled(true, for: .recall)
         let note = try #require(notes.create(text: "Unrelated note content"))
         let source = try RecallSource(kind: .note, id: note.id)
         let deck = try store.createDeck(name: "Synthetic")
         let id = try store.createCard(deckID: deck, front: "Front", back: "Back", source: source)
         let card = try #require(try store.library().card(id: id))
         #expect(try store.exportArchive(as: .json).range(of: Data(note.text.utf8)) == nil)
+        modules.setEnabled(false, for: .notes)
+        #expect(try store.target(for: source) == nil)
+        #expect(try store.library().cards.isEmpty)
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportSides(deckID: deck, as: .anki) }
+        modules.setEnabled(true, for: .notes)
+        modules.setEnabled(false, for: .recall)
+        #expect(modules.hasData(for: .recall))
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportArchive(as: .json) }
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.deleteCard(card) }
+        modules.setEnabled(true, for: .recall)
+        #expect(try store.library().card(id: id) == card)
         notes.setLocked([note.id], true)
         #expect(try store.target(for: source) == nil)
         #expect(try store.dueCards(on: day).isEmpty)
@@ -140,6 +155,10 @@ struct RecallStoreTests {
         #expect(await lock.unlock(reason: "Test"))
         #expect(try store.target(for: source) == .note(note.id))
         #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportArchive(as: .csv) }
+        #expect(!store.canDetach(source))
+        #expect(throws: RecallStore.Failure.sourceUnavailable) {
+            try store.editCard(card, deckID: deck, front: card.front, back: card.back, source: nil)
+        }
         lock.lockNow()
         let journal = try #require(notes.create(text: "Private", kind: .journal, dayKey: "2028-02-29"))
         #expect(try store.target(for: RecallSource(kind: .note, id: journal.id)) == nil)
@@ -155,14 +174,48 @@ struct RecallStoreTests {
                                chapters: [.init(title: "Start", start: 1)], position: .init(read: 0, next: day))
         try books.install(book, copy: file)
         let link = try book.recallSource(page: 8)
+        #expect(try store.target(for: link) == nil)
+        modules.setEnabled(true, for: .books)
         try books.saveUpdate(book) { $0.title = "Renamed" }
         #expect(try store.target(for: link) == .book(id: book.id, page: 8))
         try store.createCard(deckID: deck, front: "Test", back: "Example", source: link)
         #expect(try store.library().cards.map(\.source) == [link])
         #expect(throws: RecallLibraryError.invalidPage) { try book.recallSource(page: 9) }
         #expect(try store.target(for: RecallSource(kind: .book, id: book.recallID, page: 9)) == nil)
+        modules.setEnabled(false, for: .books)
+        #expect(try store.dueCards(on: day).isEmpty)
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportArchive(as: .csv) }
+        modules.setEnabled(true, for: .books)
         try FileManager.default.removeItem(at: books.file(book.id))
         #expect(try store.target(for: link) == nil)
         #expect(try store.dueCards(on: day).isEmpty)
+    }
+
+    @Test(arguments: RecallFileFormat.allCases)
+    func previewRejectsDriftAndImportNeverReplacesExistingData(format: RecallFileFormat) throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let store = RecallStore(context: container.mainContext)
+        let deck = try store.createDeck(name: "Original")
+        try store.createCard(deckID: deck, front: "Red", back: "Mars")
+        let data = try store.transferData(format: format, deckID: deck)
+        let other = try ModelContainerFactory.make(inMemory: true)
+        let destination = RecallStore(context: other.mainContext)
+        let preview = try destination.previewImport(data, format: format, name: "Copy")
+        #expect(preview.count == 1)
+        #expect(preview.sample == "Red → Mars")
+        #expect(try destination.library().decks.isEmpty)
+        #expect(throws: RecallStore.Failure.changed) {
+            try destination.confirmImport(data + Data([10]), preview: preview)
+        }
+        try destination.confirmImport(data, preview: preview)
+        if format.archive != nil {
+            #expect(throws: RecallLibraryError.duplicateDeck(deck)) {
+                try destination.previewImport(data, format: format, name: "Copy")
+            }
+            #expect(throws: RecallLibraryError.duplicateDeck(deck)) {
+                try destination.confirmImport(data, preview: preview)
+            }
+        }
+        #expect(try destination.library().cards.map(\.front) == ["Red"])
     }
 }

@@ -23,12 +23,21 @@ final class RecallStore {
 
     func noteExternalChange() { revision &+= 1 }
 
+    private func requireEnabled() throws {
+        if let sources, !sources.settings.recallModuleEnabled { throw Failure.sourceUnavailable }
+    }
+
+    func canDetach(_ source: RecallSource) -> Bool {
+        (try? RecallSources.Lookup(sources, exporting: true).target(source)) != nil
+    }
+
     func target(for source: RecallSource) throws -> RecallTarget? {
         try RecallSources.Lookup(sources).target(source)
     }
 
     /// Missing and concealed sources must not expose linked card text, even via a due count.
     func library() throws -> RecallLibrary {
+        try requireEnabled()
         _ = revision
         let current = try RecallStorage(context)
         let lookup = RecallSources.Lookup(sources)
@@ -47,6 +56,7 @@ final class RecallStore {
     }
 
     private func change<T>(_ edit: (inout RecallArchive, RecallLibrary) throws -> T) throws -> T {
+        try requireEnabled()
         let current = try RecallStorage(context)
         var next = current.archive
         let result = try edit(&next, current.library)
@@ -103,6 +113,10 @@ final class RecallStore {
     func editCard(_ expected: RecallCard, deckID: UUID, front: String, back: String, source: RecallSource?) throws {
         try change { archive, library in
             try check(expected, in: library)
+            // Detaching or replacing a protected reference must not turn its text into a plain export.
+            if expected.source != source {
+                try RecallSources.Lookup(sources, exporting: true).requireAccess(expected.source)
+            }
             try RecallSources.Lookup(sources).requireAccess(source)
             try archive.replace(expected.id, deckID: deckID, front: front, back: back, source: source, reviews: expected.reviews)
         }
@@ -134,6 +148,14 @@ final class RecallStore {
         try insert(RecallExchange.decode(data, as: format))
     }
 
+    /// Preflight against the complete archive, including IDs hidden from the visible library.
+    func validateAppend(_ incoming: RecallLibrary) throws {
+        try requireEnabled()
+        var archive = try RecallStorage(context).archive
+        try archive.append(incoming)
+        _ = try archive.library()
+    }
+
     private func insert(_ incoming: RecallLibrary) throws {
         try change { archive, _ in try archive.append(incoming) }
     }
@@ -147,6 +169,7 @@ final class RecallStore {
     }
 
     func exportArchive(as format: RecallExchange.Format) throws -> Data {
+        try requireEnabled()
         let library = try RecallStorage(context).library
         let lookup = RecallSources.Lookup(sources, exporting: true)
         for card in library.cards { try lookup.requireAccess(card.source) }
@@ -154,6 +177,7 @@ final class RecallStore {
     }
 
     func exportSides(deckID: UUID, as format: RecallStudyText) throws -> Data {
+        try requireEnabled()
         let library = try RecallStorage(context).library
         let lookup = RecallSources.Lookup(sources, exporting: true)
         for card in library.cards where card.deckID == deckID { try lookup.requireAccess(card.source) }

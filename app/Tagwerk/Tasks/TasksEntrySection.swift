@@ -102,6 +102,12 @@ struct TasksEntrySection: View {
                             }
                             .accessibilityIdentifier("plugins.decisions")
                         }
+                        if environment.modules.isEnabled(.recall) {
+                            Button { environment.pluginPath.append(.recall) } label: {
+                                entryLabel(symbol: AppModule.recall.symbol, title: "Lernkarten")
+                            }
+                            .accessibilityIdentifier("plugins.recall")
+                        }
                         if environment.modules.isEnabled(.books) {
                             Button { environment.pluginPath.append(.books) } label: {
                                 entryLabel(symbol: "books.vertical", title: "Bücher")
@@ -191,6 +197,7 @@ struct TasksEntrySection: View {
     private var hasPersonalTiles: Bool {
         environment.modules.isEnabled(.friends)
             || environment.modules.isEnabled(.decisions)
+            || environment.modules.isEnabled(.recall)
             || environment.modules.isEnabled(.books)
             || environment.modules.isEnabled(.journal)
             || (environment.modules.isEnabled(.bibleStudy) && environment.settings.bibleStudyOffer != .never)

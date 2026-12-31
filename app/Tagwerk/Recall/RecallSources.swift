@@ -25,13 +25,14 @@ struct RecallSources {
     let notes: NoteStore
     let lock: NoteLock
     let books: BookLibrary
+    let settings: AppSettings
 
     /// Reuse folder checks and PDF permission checks only within one synchronous operation.
     @MainActor
     final class Lookup {
         private let sources: RecallSources?
         private let exporting: Bool
-        private var folders: (all: Set<UUID>, privateIDs: Set<UUID>)?
+        private var folders: (all: [UUID: NoteFolderInfo], privateIDs: Set<UUID>)?
         private var bookIndex: [UUID: [ReadingBook]]?
         private var checkedBooks = Set<UUID>()
         private var readableBooks: [UUID: ReadingBook] = [:]
@@ -43,7 +44,7 @@ struct RecallSources {
         }
 
         func target(_ source: RecallSource) throws -> RecallTarget? {
-            guard let sources else { return nil }
+            guard let sources, sources.settings.recallModuleEnabled else { return nil }
             switch source.kind {
             case .note:
                 if visibleNotes[source.id] == nil {
@@ -51,6 +52,7 @@ struct RecallSources {
                 }
                 return visibleNotes[source.id] == true ? .note(source.id) : nil
             case .book:
+                guard sources.settings.booksModuleEnabled else { return nil }
                 if checkedBooks.insert(source.id).inserted {
                     let books = sources.books
                     if bookIndex == nil {
@@ -68,13 +70,29 @@ struct RecallSources {
         }
 
         private func canReadNote(_ id: UUID, in sources: RecallSources) throws -> Bool {
-            guard case .present(let note) = sources.notes.noteState(id: id), note.deletedAt == nil else { return false }
+            let settings = sources.settings
+            guard settings.notesModuleEnabled != false, case .present(let note) = sources.notes.noteState(id: id),
+                  note.deletedAt == nil else { return false }
+            let bibleEnabled = settings.bibleStudyModuleEnabled ?? (settings.bibleStudyOffer != .never)
+            if note.kind == .journal && settings.journalModuleEnabled == false { return false }
+            if note.kind == .bibleStudy && !bibleEnabled { return false }
             if folders == nil {
                 let rows = try sources.notes.context.fetch(FetchDescriptor<NoteFolderRecord>())
-                folders = (Set(rows.map(\.id)), NoteFolderRules.privateFolderIDs(in: rows.map(\.info)))
+                let info = rows.map(\.info)
+                let index = Dictionary(info.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                guard index.count == info.count else { return false }
+                folders = (index, NoteFolderRules.privateFolderIDs(in: info))
             }
             guard let folders else { return false }
-            if let folder = note.folderID, !folders.all.contains(folder) { return false }
+            var parent = note.folderID
+            var visited = Set<UUID>()
+            while let id = parent {
+                guard visited.insert(id).inserted, let folder = folders.all[id] else { return false }
+                if folder.role == .recipes && settings.shoppingModuleEnabled == false { return false }
+                if folder.role == .journal && settings.journalModuleEnabled == false { return false }
+                if folder.role == .bibleStudy && !bibleEnabled { return false }
+                parent = folder.parentID
+            }
             let lock = sources.lock
             guard !lock.isConcealed(note, privateFolderIDs: folders.privateIDs),
                   !NoteProtection.holdsBack(isLocked: note.isLocked, isSessionOpen: lock.isUnlocked, settings: lock.protection)
