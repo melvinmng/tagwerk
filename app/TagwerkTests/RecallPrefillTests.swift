@@ -15,6 +15,22 @@ struct RecallPrefillTests {
         #expect(RecallPrefill.note("attachment:\(UUID())") == nil)
     }
 
+    @Test func bookDraftIgnoresOnlyBookmarkChanges() {
+        let day = PlanDay(year: 2028, month: 2, day: 29)
+        let book = ReadingBook(id: String(repeating: "a", count: 64), title: "Island", pages: 24, last: 24,
+                               chapters: [.init(title: "Coast", start: 1)], position: .init(read: 0, next: day))
+        let excerpt = BookExcerpt(book: book, pages: 1...8)
+        var current = book
+        current.lastViewedPage = 2
+        #expect(excerpt.matchesBook(current))
+        #expect(!excerpt.matchesBook(nil))
+        current.chapters[0].title = "Shore"
+        #expect(!excerpt.matchesBook(current))
+        current = book
+        current.position.read = 8
+        #expect(!excerpt.matchesBook(current))
+    }
+
     @Test func optionalPagePreservesBookIdentity() throws {
         let id = UUID()
         let source = try RecallSource(kind: .book, id: id, page: 17)

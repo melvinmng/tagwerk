@@ -2,12 +2,19 @@ import SwiftUI
 import TagwerkCore
 
 extension BookExcerpt {
+    func matchesBook(_ current: ReadingBook?) -> Bool {
+        guard var current else { return false }
+        // Opening the linked page can move the bookmark while the draft is presented.
+        current.lastViewedPage = book.lastViewedPage
+        return current == book
+    }
+
     @MainActor
     func cardSource(books: BookLibrary, recall: RecallStore) -> RecallSource? {
         guard pages.lowerBound > 0, pages.upperBound <= book.pages,
               selection == nil || selection?.pages == pages,
               let source = try? book.recallSource(page: pages.lowerBound),
-              recall.canDetach(source), books.book(book.id) == book,
+              recall.canDetach(source), matchesBook(books.book(book.id)),
               !ChatRegistry.containsCredential(book.title),
               !ChatRegistry.containsCredential(book.chapter(pages.lowerBound)),
               !ChatRegistry.containsCredential(selection?.text ?? "") else { return nil }
@@ -35,7 +42,7 @@ struct RecallBookEditor: View {
                 RecallCardEditor(source: source, proposedSides: {
                     (excerpt.book.chapter(excerpt.pages.lowerBound), answer)
                 }, permitsProposal: {
-                    environment.modules.isEnabled(.books) && environment.books.book(excerpt.book.id) == excerpt.book
+                    environment.modules.isEnabled(.books) && excerpt.matchesBook(environment.books.book(excerpt.book.id))
                 })
             } else {
                 NavigationStack {
