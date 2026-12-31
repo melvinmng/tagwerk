@@ -100,6 +100,26 @@ final class RecurrenceEditorModel {
         return TagwerkCore.nextOccurrences(of: recurrence, onOrAfter: start, limit: limit, calendar: calendar)
     }
 
+    enum Preview: Equatable {
+        case hidden
+        case dates([PlanDay])
+        case empty(suggestedEnd: PlanDay?)
+    }
+
+    var preview: Preview {
+        guard frequency != nil, var series = recurrence else { return .hidden }
+        let dates = nextOccurrences(5)
+        guard dates.isEmpty else { return .dates(dates) }
+
+        // Only offer an extension if editing the end preserves the series anchor.
+        guard let end = series.end, series.isValid, series.start == start else {
+            return .empty(suggestedEnd: nil)
+        }
+        series.end = nil
+        let next = nextOccurrence(of: series, onOrAfter: start, calendar: calendar)
+        return .empty(suggestedEnd: next.flatMap { $0 > end ? $0 : nil })
+    }
+
     /// The last occurrence of a series with a count, searched within 20 years so the page stays responsive;
     /// `nil` when the series runs longer.
     var lastOccurrence: PlanDay? {

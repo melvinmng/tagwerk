@@ -16058,6 +16058,16 @@
         }
       }
     },
+    "Der erste passende Termin liegt nach dem Enddatum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first matching occurrence falls after the end date."
+          }
+        }
+      }
+    },
     "Der geteilte Inhalt bleibt im Eingang.": {
       "localizations": {
         "en": {
@@ -20545,6 +20555,16 @@
         }
       }
     },
+    "Enddatum auf %@ verlängern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extend end date to %@"
+          }
+        }
+      }
+    },
     "Ende": {
       "localizations": {
         "en": {
@@ -23801,12 +23821,12 @@
         }
       }
     },
-    "Fällig am %@. Eine Serie braucht ein Fälligkeitsdatum. Es ist der erste Termin.": {
+    "Fällig am %@. Eine Serie braucht ein Fälligkeitsdatum.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Due on %@. A repeating task needs a due date; it is the first occurrence."
+            "value": "Due on %@. A recurring task needs a due date."
           }
         }
       }
@@ -28235,6 +28255,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pages from “Bible Studies” were found in the chosen folder. Choose the unpacked export (the folder with the .md and .csv files)."
+          }
+        }
+      }
+    },
+    "Im gewählten Zeitraum gibt es keinen passenden Termin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No occurrences match this rule in the selected date range."
           }
         }
       }
