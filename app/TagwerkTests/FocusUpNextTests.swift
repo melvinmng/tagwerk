@@ -36,29 +36,29 @@ struct FocusUpNextTests {
     }
 
     @Test func rows_startWithTheBlockEnd() {
-        let rows = FocusUpNext.rows(timeline: timeline, blockEventID: "b", nowMinutes: 14 * 60 + 32, dayStart: dayStart)
+        let rows = FocusUpNext.make(timeline: timeline, blockEventID: "b", nowMinutes: 14 * 60 + 32, dayStart: dayStart).rows
         #expect(rows.map(\.startMinutes) == [15 * 60, 15 * 60 + 5, 15 * 60 + 30])
         #expect(rows.first?.kind == .blockEnd(title: "Bericht schreiben"))
     }
 
     @Test func rows_includeDepartures() {
-        let rows = FocusUpNext.rows(timeline: timeline, blockEventID: "b", nowMinutes: 14 * 60 + 32, dayStart: dayStart)
+        let rows = FocusUpNext.make(timeline: timeline, blockEventID: "b", nowMinutes: 14 * 60 + 32, dayStart: dayStart).rows
         #expect(rows[1].kind == .departure(minutes: 25))
         #expect(rows[2].kind == .entry(title: "Zahnarzt", endMinutes: 16 * 60 + 30))
     }
 
     @Test func rows_skipGapsAndPastEntries() {
-        let rows = FocusUpNext.rows(timeline: timeline + [.lunch(startMinutes: 14 * 60 + 40, minutes: 20)], blockEventID: nil,
-                                    nowMinutes: 14 * 60 + 32, dayStart: dayStart)
+        let rows = FocusUpNext.make(timeline: timeline + [.lunch(startMinutes: 14 * 60 + 40, minutes: 20)], blockEventID: nil,
+                                    nowMinutes: 14 * 60 + 32, dayStart: dayStart).rows
         // The lunch row, the past event "Mittag mit Jana", the running block and the gap are not listed.
         #expect(rows.map(\.startMinutes) == [15 * 60 + 5, 15 * 60 + 30])
         #expect(rows.allSatisfy { if case .blockEnd = $0.kind { false } else { true } })
     }
 
     @Test func rows_respectTheLimit() {
-        let rows = FocusUpNext.rows(timeline: timeline, blockEventID: "b", nowMinutes: 14 * 60 + 32, dayStart: dayStart, limit: 2)
+        let rows = FocusUpNext.make(timeline: timeline, blockEventID: "b", nowMinutes: 14 * 60 + 32, dayStart: dayStart, limit: 2).rows
         #expect(rows.count == 2)
-        #expect(FocusUpNext.rows(timeline: timeline, blockEventID: "b", nowMinutes: 23 * 60, dayStart: dayStart).isEmpty)
+        #expect(FocusUpNext.make(timeline: timeline, blockEventID: "b", nowMinutes: 23 * 60, dayStart: dayStart).rows.isEmpty)
     }
 
     private func request(at date: Date, revision: Int = 0, active: Bool = true) -> FocusSchedule.Request? {
@@ -76,6 +76,25 @@ struct FocusUpNextTests {
         #expect(FocusSchedule.Request(sessionID: UUID(), date: now, calendar: calendar, planRevision: 0, isActive: true) != current)
     }
 
+    @Test @MainActor func departure_remainsVisibleBeyondThreeShortAppointments() async {
+        let schedule = FocusSchedule()
+        let now = date(540)
+        let current = request(at: now)
+        await schedule.refresh(current) { _ in
+            [.event(event("a", "Check-in", from: 545, to: 550)),
+             .event(event("b", "Call", from: 550, to: 555)),
+             .event(event("c", "Review", from: 555, to: 560)),
+             .event(event("d", "Update", from: 560, to: 565)),
+             departure("e", at: 570, minutes: 30),
+             .event(event("e", "Workshop", from: 600, to: 660))]
+        }
+
+        let upcoming = schedule.upNext(for: current, blockEventID: nil, at: now)
+        #expect(upcoming.rows.map(\.startMinutes) == [545, 550, 555])
+        #expect(upcoming.departure == FocusUpNextRow(startMinutes: 570, kind: .departure(minutes: 30)))
+        #expect(schedule.upNext(for: current, blockEventID: nil, at: date(571)).departure == nil)
+    }
+
     @Test @MainActor func midnight_hidesOldRowsAndReadsTheNewDay() async {
         let schedule = FocusSchedule()
         let midnight = date(24 * 60)
@@ -83,14 +102,14 @@ struct FocusUpNextTests {
         let after = request(at: midnight)
         await schedule.refresh(before) { _ in [block("b", from: 23 * 60, to: 24 * 60 + 10)] }
         #expect(before != after)
-        #expect(schedule.rows(for: before, blockEventID: "b", at: midnight.addingTimeInterval(-1)).count == 1)
-        #expect(schedule.rows(for: after, blockEventID: "b", at: midnight).isEmpty)
+        #expect(schedule.upNext(for: before, blockEventID: "b", at: midnight.addingTimeInterval(-1)).rows.count == 1)
+        #expect(schedule.upNext(for: after, blockEventID: "b", at: midnight).rows.isEmpty)
         await schedule.refresh(after) { day in
             #expect(day == PlanDay(year: 2027, month: 1, day: 16))
             return [departure("a", at: 5, minutes: 10),
                     .event(event("a", "Zug", from: 24 * 60 + 15, to: 24 * 60 + 45))]
         }
-        #expect(schedule.rows(for: after, blockEventID: nil, at: midnight).map(\.startMinutes) == [5, 15])
+        #expect(schedule.upNext(for: after, blockEventID: nil, at: midnight).rows.map(\.startMinutes) == [5, 15])
     }
 
     @Test @MainActor func returnToForeground_replacesDepartureAndEventEvenWhenPreviousReadFinishesLast() async {
@@ -108,10 +127,12 @@ struct FocusUpNextTests {
             }
             return timeline
         }
-        let rows = schedule.rows(for: current, blockEventID: nil, at: now)
+        let upcoming = schedule.upNext(for: current, blockEventID: nil, at: now)
+        let rows = upcoming.rows
+        #expect(upcoming.departure == rows.first)
         #expect(rows.map(\.startMinutes) == [16 * 60, 16 * 60 + 15])
         #expect(rows.first?.kind == .departure(minutes: 15))
-        #expect(schedule.rows(for: current, blockEventID: nil, at: date(16 * 60 + 1)).count == 1)
+        #expect(schedule.upNext(for: current, blockEventID: nil, at: date(16 * 60 + 1)).rows.count == 1)
     }
 
     @Test @MainActor func planChange_hidesPreviousRowsAndClearsDeletedAppointments() async {
@@ -120,10 +141,11 @@ struct FocusUpNextTests {
         let initial = request(at: now)
         let changed = request(at: now, revision: 1)
         await schedule.refresh(initial) { _ in timeline }
-        #expect(schedule.rows(for: initial, blockEventID: nil, at: now).count == 2)
-        #expect(schedule.rows(for: changed, blockEventID: nil, at: now).isEmpty)
+        #expect(schedule.upNext(for: initial, blockEventID: nil, at: now).rows.count == 2)
+        #expect(schedule.upNext(for: changed, blockEventID: nil, at: now).rows.isEmpty)
+        #expect(schedule.upNext(for: changed, blockEventID: nil, at: now).departure == nil)
         await schedule.refresh(changed) { _ in [] }
-        #expect(schedule.rows(for: changed, blockEventID: nil, at: now).isEmpty)
+        #expect(schedule.upNext(for: changed, blockEventID: nil, at: now).rows.isEmpty)
     }
 
     @Test @MainActor func cancelledRead_doesNotPublishRows() async {
@@ -137,6 +159,6 @@ struct FocusUpNextTests {
             }
         }
         await read.value
-        #expect(schedule.rows(for: current, blockEventID: nil, at: now).isEmpty)
+        #expect(schedule.upNext(for: current, blockEventID: nil, at: now).rows.isEmpty)
     }
 }
