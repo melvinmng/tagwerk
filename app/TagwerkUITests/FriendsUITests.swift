@@ -27,6 +27,17 @@ class FriendsUITestCase: UITestCase {
     /// The button "Heute gesehen" of a row that has no date yet.
     func seenTodayButton(_ name: String) -> XCUIElement { app.buttons[AccessibilityID.Friends.seenToday(name)].firstMatch }
 
+    var circleFilter: XCUIElement { app.buttons[AccessibilityID.Friends.circleFilter].firstMatch }
+
+    func chooseCircle(_ name: String) {
+        XCTAssertTrue(circleFilter.waitForExistence(timeout: Self.timeout))
+        circleFilter.tap()
+        let option = app.buttons[name].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: Self.timeout))
+        option.tap()
+        eventually("The selected circle did not change") { self.circleFilter.value as? String == name }
+    }
+
     /// Plugins › Freunde.
     func openFriends(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
@@ -136,6 +147,30 @@ final class FriendsUITests: FriendsUITestCase {
         for header in ["Bald", "Alles gut", "Noch offen", "Pausiert"] {
             scrollTo(app.staticTexts.matching(NSPredicate(format: "label == %@", header)).firstMatch, maxSwipes: 16)
         }
+    }
+
+    func testCircleAndNameSearchResetFromNoMatches() {
+        openFriends()
+        XCTAssertTrue(circleFilter.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(circleFilter.label, "Kreis")
+        XCTAssertEqual(circleFilter.value as? String, "Alle")
+        chooseCircle("Enge Freunde")
+        XCTAssertTrue(row("Nina").waitForExistence(timeout: Self.timeout))
+        waitUntilGone(row("David"))
+        let field = adaptiveListSearchField
+        field.tap()
+        field.typeText("roth")
+        waitUntilGone(row("Jonas"))
+        XCTAssertTrue(row("Nina").exists)
+        replaceText(of: field, with: "aksoy")
+        let reset = app.buttons[AccessibilityID.Friends.resetFilters].firstMatch
+        XCTAssertTrue(reset.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(row("David").exists)
+        reset.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.showMore].waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(circleFilter.value as? String, "Alle")
+        XCTAssertTrue(row("David").exists)
+        XCTAssertFalse(row("Nina").exists)
     }
 
     func testNameSearchFindsCollapsedFriendAndRestoresList() {

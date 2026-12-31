@@ -53,6 +53,8 @@ enum AccessibilityID {
     }
 
     enum Friends {
+        static let circleFilter = "friends.circleFilter"
+        static let resetFilters = "friends.resetFilters"
         static let calendarQuestion = "friends.calendar.question"
         static let calendarAccept = "friends.calendar.accept"
         static let calendarDecline = "friends.calendar.decline"

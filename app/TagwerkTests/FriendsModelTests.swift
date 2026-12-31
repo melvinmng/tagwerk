@@ -41,6 +41,41 @@ struct FriendsModelTests {
 
     // MARK: Sections and counts
 
+    @Test func circleFilterKeepsOrderAndPersonalIntervalsBeyondThreeDueFriends() throws {
+        for days in 16...19 {
+            try add("Nina \(days)", "Müller", metDaysAgo: days)
+        }
+        let other = try add("Nina", "Müller", circle: .friends, metDaysAgo: 45)
+        let custom = try add("Ada", circle: .close, metDaysAgo: 8)
+        store.setCustomInterval(custom.id, days: 7)
+        let original = model.sections
+        let close = model.sections(in: .close)
+        #expect(close.now == original.now.filter { $0.id != other.id })
+        #expect(close.now.first { $0.id == custom.id }?.input.rhythmDays == 7)
+        let filter = FriendsListFilter(circle: .close)
+        #expect(filter.visibleNow(in: close, expanded: false).count == 5)
+        let combined = FriendsListFilter(circle: .close, searchText: "nina muller")
+        #expect(combined.visibleNow(in: close.matchingNames(combined.query), expanded: false).count == 4)
+        let blank = FriendsListFilter(searchText: "  ")
+        #expect(blank.visibleNow(in: original, expanded: false).count == 3)
+        #expect(blank.visibleNow(in: original, expanded: true).count == original.now.count)
+        #expect(model.sections(in: .friends).now.map(\.id) == [other.id])
+        #expect(model.sections(in: .acquaintances).isEmpty)
+        #expect(model.sections(in: nil) == original)
+    }
+
+    @Test func circleFilterReflectsMovesAcrossSectionsAndPausedFriends() throws {
+        let friend = try add("Nina", "Roth", metDaysAgo: 16)
+        #expect(model.sections(in: .close).now.map(\.id) == [friend.id])
+        store.setCircle(friend.id, .friends)
+        #expect(model.sections(in: .close).isEmpty)
+        #expect(model.sections(in: .friends).fine.map(\.id) == [friend.id])
+        store.setPaused(friend.id, true)
+        store.setCircle(friend.id, .acquaintances)
+        #expect(model.sections(in: .friends).isEmpty)
+        #expect(model.sections(in: .acquaintances).matchingNames("roth").paused.map(\.id) == [friend.id])
+    }
+
     @Test func overviewTracksMidnightEditsDeletionAndExternalReplacement() throws {
         let friend = try add("Mira", metDaysAgo: 13)
         let entry = try #require(model.sections.soon.first)
