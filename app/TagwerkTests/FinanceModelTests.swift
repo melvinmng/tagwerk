@@ -507,7 +507,8 @@ struct FinanceModelTests {
         let middle = try #require(store.setBalance(accountID: id, day: middleDay, cents: -100))
         #expect(changes() == [0, -300, nil])
 
-        #expect(model.correctBalance(id: middle.id, accountID: id, dayKey: middle.dayKey, text: "3"))
+        #expect(model.correctBalance(id: middle.id, accountID: id, dayKey: middle.dayKey,
+                                     expectedCents: -100, text: "3"))
         #expect(changes() == [-400, 100, nil])
         let deleted = try #require(model.deleteBalance(middle))
         #expect(changes() == [-300, nil])
@@ -534,9 +535,11 @@ struct FinanceModelTests {
         let createdAt = target.createdAt
         let locale = Locale(identifier: "de_DE")
 
-        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey, text: "−12,34", locale: locale))
+        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey,
+                                     expectedCents: 400, text: "−12,34", locale: locale))
         #expect(store.balance(targetID, accountID: account.id, dayKey: dayKey)?.amountCents == -1234)
-        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey, text: "0", locale: locale))
+        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey,
+                                     expectedCents: -1234, text: "0", locale: locale))
 
         let corrected = try #require(store.balance(targetID, accountID: account.id, dayKey: dayKey))
         #expect(corrected.amountCents == 0)
@@ -548,6 +551,51 @@ struct FinanceModelTests {
         #expect(store.latestBalance(of: otherAccount.id)?.amountCents == 300)
     }
 
+    @Test func correctBalance_rejectsChangedAmountEvenWhenDraftMatchesCurrentValue() throws {
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let target = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        let updated = try #require(store.setBalance(accountID: account.id, day: today, cents: 200))
+        try #require(updated.id == target.id)
+        let revision = store.revision
+
+        for draft in ["3", "2"] {
+            #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey,
+                                          expectedCents: 100, text: draft))
+        }
+        #expect(target.amountCents == 200)
+        #expect(store.revision == revision)
+    }
+
+    @Test func correctBalance_restoresOnlyTheAmountAndAllowsRetryAfterSaveFailure() throws {
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let target = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        var attempts = 0
+        let clock = self.clock
+        let retryStore = FinanceStore(context: container.mainContext, now: { clock.now }, calendar: calendar,
+                                      saveBalanceCorrection: { context in
+            attempts += 1
+            if attempts == 1 { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        let editor = FinanceModel(store: retryStore, lock: lock, settings: settings, calendar: calendar)
+        account.note = "Pending edit"
+        func save() -> Bool {
+            editor.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey,
+                                  expectedCents: 100, text: "3")
+        }
+
+        #expect(!save())
+        #expect(target.amountCents == 100)
+        #expect(account.note == "Pending edit")
+        #expect(retryStore.revision == 0)
+        #expect(save())
+        #expect(target.amountCents == 300)
+        #expect(attempts == 2)
+        #expect(retryStore.revision == 1)
+    }
+
     @Test func correctBalance_rejectsMissingOrReplacedRecords() throws {
         settings.financeLockEnabled = false
         let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
@@ -557,12 +605,14 @@ struct FinanceModelTests {
         store.deleteBalance(removedID)
         let revision = store.revision
 
-        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey, text: "1"))
+        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey,
+                                      expectedCents: 100, text: "1"))
         #expect(store.balances(of: account.id).isEmpty)
         #expect(store.revision == revision)
 
         let replacement = try #require(store.setBalance(accountID: account.id, day: today, cents: 200))
-        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey, text: "1"))
+        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey,
+                                      expectedCents: 100, text: "1"))
         #expect(store.balances(of: account.id).map(\.id) == [replacement.id])
         #expect(store.latestBalance(of: account.id)?.amountCents == 200)
     }
@@ -575,11 +625,13 @@ struct FinanceModelTests {
         let revision = store.revision
 
         for text in ["", " ", "12,345", "-"] {
-            #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey, text: text, locale: locale))
+            #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey,
+                                          expectedCents: 100, text: text, locale: locale))
         }
         lock.lockNow()
         #expect(lock.isConcealed)
-        #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey, text: "2", locale: locale))
+        #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey,
+                                      expectedCents: 100, text: "2", locale: locale))
 
         #expect(store.balances(of: account.id).map(\.amountCents) == [100])
         #expect(store.revision == revision)

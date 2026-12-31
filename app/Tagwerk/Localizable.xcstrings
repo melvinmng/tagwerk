@@ -15773,6 +15773,16 @@
         }
       }
     },
+    "Der Kontostand wurde inzwischen geändert. Öffne den Stand erneut, um ihn zu korrigieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balance has changed. Reopen it to make a correction."
+          }
+        }
+      }
+    },
     "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn für jede Person später ändern.": {
       "extractionState": "stale",
       "localizations": {
@@ -26219,6 +26229,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search saved calculations"
+          }
+        }
+      }
+    },
+    "Gespeicherter Betrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved amount"
           }
         }
       }

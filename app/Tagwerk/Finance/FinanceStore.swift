@@ -47,11 +47,14 @@ final class FinanceStore {
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored private let saveRecurringChange: (ModelContext) throws -> Void
+    @ObservationIgnored private let saveBalanceCorrection: (ModelContext) throws -> Void
     /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
     private(set) var revision = 0
 
     init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk,
+         saveBalanceCorrection: @escaping (ModelContext) throws -> Void = { try $0.save() },
          saveRecurringChange: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
+        self.saveBalanceCorrection = saveBalanceCorrection
         self.saveRecurringChange = saveRecurringChange
         self.context = context
         self.now = now
@@ -196,20 +199,30 @@ final class FinanceStore {
         return result
     }
 
-    /// Writes the balance of an account on a day; an existing balance of that day is replaced. `nil` when the account does not
-    /// exist or the day lies after today. With a balance ID, only that existing record can be updated.
+    /// Compare the original amount immediately before changing the selected history entry.
+    func correctBalance(id: UUID, accountID: UUID, day: PlanDay, expectedCents: Int, cents: Int) -> Bool {
+        guard day <= today, accountRecord(accountID) != nil,
+              let record = balance(id, accountID: accountID, dayKey: NoteDayKey.string(day)),
+              record.amountCents == expectedCents else { return false }
+        guard cents != expectedCents else { return true }
+
+        record.amountCents = cents
+        do {
+            try saveBalanceCorrection(context)
+            revision += 1
+            return true
+        } catch {
+            // The context is shared. Preserve unrelated edits when restoring this amount.
+            record.amountCents = expectedCents
+            return false
+        }
+    }
+
+    /// Writes the balance of an account on a day, replacing an existing balance of that day.
     @discardableResult
-    func setBalance(accountID: UUID, day: PlanDay, cents: Int, replacingID: UUID? = nil) -> FinanceBalanceRecord? {
+    func setBalance(accountID: UUID, day: PlanDay, cents: Int) -> FinanceBalanceRecord? {
         guard accountRecord(accountID) != nil, day <= today else { return nil }
         let dayKey = NoteDayKey.string(day)
-        if let replacingID {
-            guard let record = balance(replacingID, accountID: accountID, dayKey: dayKey) else { return nil }
-            if record.amountCents != cents {
-                record.amountCents = cents
-                save()
-            }
-            return record
-        }
         let record = writeBalance(accountID: accountID, dayKey: dayKey, cents: cents)
         save()
         return record
