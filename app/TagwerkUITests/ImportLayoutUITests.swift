@@ -256,7 +256,9 @@ final class ImportLayoutUITests: UITestCase {
     }
     func testSharedShoppingListAddsAllLinesWithOneTap() {
         let lines = (1...26).map { "Ware \($0)" } + ["1,5 kg Mehl", "2 Dosen Tomaten"]
-        launchApp(extraArguments: ["-TagwerkUITestScreen", "share.shopping", "-TagwerkUITestShoppingText", lines.joined(separator: "\n")])
+        // The simulator launch service splits arguments at line breaks.
+        let encoded = Data(lines.joined(separator: "\n").utf8).base64EncodedString()
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "share.shopping", "-TagwerkUITestShoppingText", encoded])
         let bar = app.navigationBars["Einkauf"].firstMatch
         let add = bar.buttons["28 hinzufügen"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))

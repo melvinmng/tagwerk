@@ -176,6 +176,7 @@ struct ShoppingInputBar: View {
                         .allowsHitTesting(false)
                 }
                 ShoppingTextField(text: Binding(get: { draft.text }, set: { draft.edit($0) }), submit: submit)
+                    .fixedSize(horizontal: false, vertical: true)
                     .disabled(isAdding)
                     .accessibilityLabel("Artikel hinzufügen")
                     .frame(minHeight: 44)
@@ -253,6 +254,12 @@ private struct ShoppingTextField: UIViewRepresentable {
         field.pasteDelegate = context.coordinator
         field.addTarget(context.coordinator, action: #selector(Coordinator.edit), for: .editingChanged)
         return field
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextField, context: Context) -> CGSize? {
+        // The bottom inset proposes the entire available height. Leave the list above it tappable.
+        guard let width = proposal.width, width.isFinite else { return nil }
+        return CGSize(width: width, height: max(44, uiView.intrinsicContentSize.height))
     }
 
     func updateUIView(_ field: UITextField, context: Context) {

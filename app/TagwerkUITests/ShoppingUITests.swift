@@ -163,7 +163,7 @@ final class ShoppingUITests: UITestCase {
         UIPasteboard.general.string = lines.joined(separator: "\n")
         field.tap()
         field.press(forDuration: 1)
-        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Einfügen", "Paste"])).firstMatch
+        let paste = app.menuItems.matching(NSPredicate(format: "label IN %@", ["Einsetzen", "Einfügen", "Paste"])).firstMatch
         XCTAssertTrue(paste.waitForExistence(timeout: Self.timeout))
         paste.tap()
         eventually("Paste lost a line boundary") { field.value as? String == lines.joined(separator: "; ") }
@@ -193,6 +193,7 @@ final class ShoppingUITests: UITestCase {
         XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "Milch is not in the category Kühlregal")
         XCTAssertLessThan(header.frame.minY, row.frame.minY, "The category header must be above the item")
 
+        XCTAssertLessThanOrEqual(row.frame.maxY, field.frame.minY)
         // The check circle sits at the leading edge of the row.
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
         waitUntilGone(row)
