@@ -32617,6 +32617,16 @@
         }
       }
     },
+    "Keine passenden Wecker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching alarms"
+          }
+        }
+      }
+    },
     "Keine passenden geteilten Inhalte": {
       "localizations": {
         "en": {
@@ -37541,6 +37551,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Name or source"
+          }
+        }
+      }
+    },
+    "Name oder Uhrzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name or time"
           }
         }
       }

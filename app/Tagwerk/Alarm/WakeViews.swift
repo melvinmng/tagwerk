@@ -89,6 +89,7 @@ struct WakeList: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.openURL) private var openURL
     @State private var draft: WakePlan?
+    @State private var query = ""
     @State private var selecting = false
     @State private var tomorrowDraft: WakePlan?
     @State private var selection: [UUID: Date] = [:]
@@ -112,6 +113,9 @@ struct WakeList: View {
 
     private func alarmList(at now: Date) -> some View {
         let entries = WakeListEntry.ordered(store.plans, after: now)
+        let results = WakeListSearch(entries, query: query)
+        let visibleSelection = results.visibleSelection(selection)
+        let hiddenIDs = Set(selection.keys).subtracting(visibleSelection.keys)
         let (regular, follow) = Self.header(regular: entries.first?.fire, follow: store.nextFollowUp(after: now),
                                             hasWarning: store.warning != nil)
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
@@ -153,7 +157,7 @@ struct WakeList: View {
                     }
                 }
             }
-            ForEach(entries) { entry in
+            ForEach(results.entries) { entry in
                 Section {
                     let plan = entry.plan
                     let fire = entry.fire
@@ -183,7 +187,10 @@ struct WakeList: View {
                     }
                 }
             }
-            if entries.isEmpty {
+            if results.hasNoMatches {
+                ContentUnavailableView("Keine passenden Wecker", systemImage: "magnifyingglass")
+                    .listRowBackground(Color.clear)
+            } else if entries.isEmpty {
                 Section {
                     Button { draft = WakePlan() } label: {
                         DaylightHeader(title: String(localized: "Neuer Wecker"),
@@ -224,18 +231,26 @@ struct WakeList: View {
             }
         }
         .navigationTitle("Wecker")
+        .adaptiveListSearch(text: $query, prompt: Text("Name oder Uhrzeit"))
+        .onChange(of: hiddenIDs) {
+            guard !hiddenIDs.isEmpty else { return }
+            selection = visibleSelection
+            if !skipping, !hiddenIDs.isSubset(of: entries.map(\.id)) {
+                alarmFailure = String(localized: "Veraltete Weckzeiten wurden abgewählt. Bitte prüfe die Auswahl.")
+            }
+        }
         .toolbar {
             if selecting {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetToolbarButton(.cancel) { selection.removeAll(); selecting = false }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Überspringen") { skip(selection) }
-                        .disabled(selection.isEmpty || store.busy)
+                    Button("Überspringen") { skip(visibleSelection) }
+                        .disabled(visibleSelection.isEmpty || store.busy)
                 }
             } else {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if entries.first?.fire != nil {
+                    if results.entries.first?.fire != nil {
                         Button("Auswählen") { selecting = true }
                     }
                     Menu {
