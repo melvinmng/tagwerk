@@ -11,6 +11,9 @@ struct PlanningSettingsSection: View {
         @Bindable var settings = environment.settings
         Section {
             NavigationLink("Arbeitszeit je Wochentag", value: SettingsDestination.workSchedule)
+            WrappingToggle("Fristenprognose", isOn: $settings.deadlineForecastEnabled)
+                .accessibilityHint("Zeigt freie Zeit und offenen Aufwand in Woche, Monat und Projektfortschritt.")
+                .accessibilityIdentifier(AccessibilityID.Forecast.setting)
             planCalendarRow
             NavigationLink(value: SettingsDestination.deadlineCalendars) {
                 LabeledContent("Deadline-Kalender") {

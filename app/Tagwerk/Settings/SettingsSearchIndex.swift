@@ -211,6 +211,7 @@ enum SettingsSearchIndex {
         .init("voice.readAloud", "Antworten vorlesen", on: .aiVoice, keywords: "Stimme, Sprachausgabe"),
         .init("voice.announceChanges", "Änderungen ansagen", on: .aiVoice, keywords: "Ansagen, Stimme"),
         // Planen
+        .init("planning.forecast", "Fristenprognose", anchor: .planning, keywords: "Kapazität, Engpass, Fristen, Projektfortschritt"),
         .init("workSchedule.weekdays", "Arbeitszeit je Wochentag", on: .workSchedule, keywords: "Beginn, Ende, Freie Tage"),
         .init("planning.planCalendar", "Plan-Kalender", anchor: .planning, keywords: "Kalender, Zeitblöcke, Tagwerk-Kalender"),
         .init("planning.eventDuration", "Dauer neuer Termine", anchor: .planning, keywords: "Standarddauer, Kalender, Minuten"),

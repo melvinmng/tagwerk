@@ -57,6 +57,7 @@ struct CloudPreferences {
         add("planCalendarID", \.planCalendarID)
         add("deadlineCalendarIDs", \.deadlineCalendarIDs)
         add("defaultTaskMinutes", \.defaultTaskMinutes)
+        addOptionalValue("deadlineForecastEnabled", \.deadlineForecastEnabled)
         add("defaultEventMinutes", \.defaultEventMinutes)
         add("mergeDuplicateEvents", \.mergeDuplicateEvents)
         add("dayTimelineStyle", \.dayTimelineStyle)

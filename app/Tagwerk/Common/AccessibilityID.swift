@@ -7,6 +7,21 @@ enum AccessibilityID {
         static let demoReady = "app.demoReady"
     }
 
+    enum Forecast {
+        static let setting = "forecast.setting"
+        static let entry = "forecast.entry"
+        static let summary = "forecast.summary"
+        static let simulation = "forecast.simulation"
+        static let history = "forecast.history"
+        static let days = "forecast.days"
+        static let advance = "forecast.advance"
+        static let probe = "forecast.probe"
+        static let hours = "forecast.hours"
+        static let task = "forecast.task"
+        static let limit = "forecast.limit"
+        static let earlierDay = "forecast.earlierDay"
+    }
+
     enum WeekPlanning {
         static let openCalendar = "weekPlanning.calendar"
         static let resume = "weekPlanning.resume"

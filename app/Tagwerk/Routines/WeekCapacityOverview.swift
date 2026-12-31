@@ -118,7 +118,7 @@ extension DeadlineCapacityService {
         let id = task.id
         guard let row = current.row(for: id), row.task == task, row.assigned == previous,
               row.choices.contains(day), day >= planning.today, planning.canAssign(id, to: day),
-              try planning.planStore.assignOpen(id, to: day, replacing: previous) else { return false }
+              try planning.planStore.assignIfUnchanged(id, to: day, replacing: previous) else { return false }
         await planning.reload()
         return true
     }

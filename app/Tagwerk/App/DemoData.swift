@@ -106,6 +106,24 @@ enum DemoData {
                 settings.weekPlanningCardDismissedDayKey = today.dayKey
                 // The daily advice adds a row to "Planen" and a section to the morning sheet; it is off unless a test asks for it.
                 settings.adviceEnabled = UITestMode.isAdviceRequested
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestForecast") {
+                    settings.deadlineForecastEnabled = true
+                    settings.effortHistoryInPlanning = true
+                    let context = environment.modelContainer.mainContext
+                    let target = today.adding(days: 3, calendar: planning.calendar)
+                    let task = LocalTask(title: "Release checklist")
+                    task.due = DueDate(year: target.year, month: target.month, day: target.day, hour: 10)
+                    task.estimateMinutes = 1800
+                    task.priorityRaw = 1
+                    context.insert(task)
+                    try context.save()
+                    planning.planStore.assign(TaskID(source: .local, rawValue: task.id.uuidString), to: target)
+                    for index in 1...3 {
+                        environment.focusStore.add(EffortSampleRecord(
+                            taskKey: "local:forecast-\(index)", source: .local, labels: [], estimateMinutes: 60,
+                            actualMinutes: 90, method: .blocks, completedAt: planning.now().addingTimeInterval(TimeInterval(-index * 86_400))))
+                    }
+                }
                 if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMergeRules") {
                     seedMergeRules(environment.planning.marks, calendars: ids)
                 }

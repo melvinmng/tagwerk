@@ -50,6 +50,36 @@ class ProjectProgressUITestCase: UITestCase {
 /// (`ProjectProgressSources.demo`): "Beispiel-Projekt" (GitHub), "Privat & Haushalt" and "Studium" (reminder lists) and "Lokal";
 /// "Studium" has had no movement for three weeks.
 final class ProjectProgressUITests: ProjectProgressUITestCase {
+    override var extraLaunchArguments: [String] {
+        name.contains("DeadlineForecast") ? ["-TagwerkUITestForecast", "-TagwerkUITestNow", "2026-12-14T09:30"] : []
+    }
+
+    func testDeadlineForecastUsesProjectItemsAndStandardDurationOnlyOnRequest() {
+        openOverview()
+        openProject("Beispiel-Projekt")
+        let entry = app.buttons[AccessibilityID.Forecast.entry].firstMatch
+        scrollTo(entry, what: "Project forecast")
+        eventually("Project demand should include both estimates and one unknown issue") {
+            entry.label.contains("6 h") && entry.label.contains("Fehlende Schätzungen · 1")
+        }
+        entry.tap()
+        let summary = app.descendants(matching: .any)[AccessibilityID.Forecast.summary].firstMatch
+        XCTAssertTrue(summary.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(summary.label.contains("Beispiel-Projekt"))
+        let simulate = app.switches[AccessibilityID.Forecast.simulation].firstMatch
+        scrollTo(simulate, what: "Missing estimate simulation")
+        XCTAssertEqual(simulate.value as? String, "0")
+        tapSettingsSwitch(simulate)
+        eventually("The overdue issue should now show a shortfall") {
+            summary.label.contains("30 min") && summary.label.contains("Simulation mit Standarddauer")
+        }
+        tapButton("Schließen")
+        waitUntilGone(app.navigationBars["Fristenprognose"])
+        eventually("Closing the sheet should reset the simulation") {
+            entry.label.contains("6 h") && !entry.label.contains("Simulation mit Standarddauer")
+        }
+    }
+
     func testOverviewOpensFromTasksAndListsEverySource() {
         openOverview()
         for title in ["Lokal", "Beispiel-Projekt", "Privat & Haushalt", "Studium"] {

@@ -32,9 +32,9 @@ final class PlanStore {
         if let previous, previous != day { onDayMoved?(id, previous, day) }
     }
 
-    /// A quick assignment may replace a stale day only if it still matches the reviewed state.
+    /// Replace a day only if the assignment still matches the reviewed state.
     /// Restore just this record on failure. The shared context can contain unrelated edits.
-    func assignOpen(_ id: TaskID, to day: PlanDay, replacing previous: PlanDay?) throws -> Bool {
+    func assignIfUnchanged(_ id: TaskID, to day: PlanDay, replacing previous: PlanDay?) throws -> Bool {
         let existing = try fetchAssignment(for: id)
         guard existing?.planDay == previous else { return false }
         let record = existing ?? DayAssignment(taskKey: id.key, day: day)
