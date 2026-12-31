@@ -16,6 +16,7 @@ struct NoteEditorView: View {
     /// Whether the page offers the assistant. The note in its own sheet (`NoteEditorSheet`) does not: the chat is a sheet
     /// over the tabs and cannot appear on top of another sheet.
     let showsAssistant: Bool
+    private let initialEditingLine: Int?
 
     enum Mode { case view, edit }
 
@@ -54,10 +55,11 @@ struct NoteEditorView: View {
     /// so the editor opens with the cursor at the end. A constant, not a setting (decided by the device check).
     static let usesTapToEdit = true
 
-    init(noteID: UUID, store: NoteStore, showsAssistant: Bool = true) {
+    init(noteID: UUID, store: NoteStore, showsAssistant: Bool = true, initialEditingLine: Int? = nil) {
         self.noteID = noteID
         self.store = store
         self.showsAssistant = showsAssistant
+        self.initialEditingLine = initialEditingLine
     }
 
     var body: some View {
@@ -213,6 +215,7 @@ struct NoteEditorView: View {
                 mode = isRunningSession || isUntouched ? .edit : .view
                 // A running Bible Study session starts with the cursor below its new section.
                 if isRunningSession { selection = TextSelection(insertionPoint: text.endIndex) }
+                if let initialEditingLine { beginEditing(atLine: initialEditingLine) }
                 resumeTextRecognition()
             }
             .onChange(of: text) { _, value in inserts.finishAttachmentUndo(environment.undo, unlessUnchanged: value) }

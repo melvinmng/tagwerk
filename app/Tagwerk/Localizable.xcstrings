@@ -7207,6 +7207,16 @@
         }
       }
     },
+    "Agenda": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agenda"
+          }
+        }
+      }
+    },
     "Aktion": {
       "localizations": {
         "en": {
@@ -17764,6 +17774,16 @@
         }
       }
     },
+    "Die Meeting-Notiz ist nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The meeting note is unavailable."
+          }
+        }
+      }
+    },
     "Die Messung wurde inzwischen geändert oder gelöscht. Öffne sie erneut, falls sie noch vorhanden ist.": {
       "localizations": {
         "en": {
@@ -19373,6 +19393,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This event is already in this calendar."
+          }
+        }
+      }
+    },
+    "Dieser Termin ist nicht mehr verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event is no longer available."
           }
         }
       }
@@ -21651,6 +21681,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unpack the ZIP file in the Files app (tap the file). Tagwerk doesn’t read a ZIP file itself."
+          }
+        }
+      }
+    },
+    "Entscheidungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decisions"
           }
         }
       }
@@ -30619,6 +30659,16 @@
         }
       }
     },
+    "Jetzt nachfragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up now"
+          }
+        }
+      }
+    },
     "Jetzt sichern": {
       "localizations": {
         "en": {
@@ -32867,6 +32917,16 @@
         }
       }
     },
+    "Keine passenden Aufgaben oder Notizen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching tasks or notes."
+          }
+        }
+      }
+    },
     "Keine passenden Issues": {
       "localizations": {
         "en": {
@@ -34604,6 +34664,16 @@
         }
       }
     },
+    "Letzte Kontaktnotiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest contact note"
+          }
+        }
+      }
+    },
     "Letzte Leseseite: %lld": {
       "localizations": {
         "en": {
@@ -34630,6 +34700,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show last submission"
+          }
+        }
+      }
+    },
+    "Letzte Seriennotiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last note in this series"
           }
         }
       }
@@ -35679,6 +35759,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Media volume is at zero. Turn it up to hear the alarm."
+          }
+        }
+      }
+    },
+    "Meeting-Notiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting note"
+          }
+        }
+      }
+    },
+    "Meeting-Notiz öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open meeting note"
           }
         }
       }
@@ -40783,6 +40883,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Jira dependency"
+          }
+        }
+      }
+    },
+    "Offene Punkte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open items"
           }
         }
       }
@@ -47089,6 +47199,16 @@
         }
       }
     },
+    "Startet eine neue Notiz mit Agenda, Entscheidungen und offenen Punkten oder öffnet die vorhandene.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts a note with an agenda, decisions and open items, or opens the existing note."
+          }
+        }
+      }
+    },
     "Startet einen freien Fokus-Timer oder beendet den laufenden, ohne Tagwerk zu öffnen.": {
       "localizations": {
         "en": {
@@ -51076,6 +51196,16 @@
         }
       }
     },
+    "Verknüpfte Aufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked task"
+          }
+        }
+      }
+    },
     "Verknüpftes Konto nicht verfügbar": {
       "localizations": {
         "en": {
@@ -51949,6 +52079,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Work ahead when there’s room"
+          }
+        }
+      }
+    },
+    "Vorbereiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepare"
           }
         }
       }

@@ -144,6 +144,12 @@ enum AccessibilityID {
         static let fireDatePreview = "eventReminders.fireDatePreview"
     }
 
+    enum Meeting {
+        static let prepare = "meeting.prepare"
+        static let note = "meeting.note"
+        static let upcoming = "meeting.upcoming"
+    }
+
     enum EventLink {
         static let open = "entry.link.open"
         static let copy = "entry.link.copy"

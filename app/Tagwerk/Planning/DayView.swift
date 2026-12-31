@@ -18,6 +18,7 @@ struct DayView: View {
     @State private var linkingToDeadline: CalendarEvent?
     @State private var unmarking: CalendarEvent?
     @State private var blockFor: TaskItem?
+    @State private var preparing: CalendarEvent?
     @State private var sheetEntry: DayEntry?
     /// The event whose travel time is edited from the travel menu (PL11b).
     @State private var editingTravel: CalendarEvent?
@@ -56,6 +57,16 @@ struct DayView: View {
             NavigationStack {
                 TravelOverrideView(event: event, model: model)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { TravelSheetCloseButton() } }
+            }
+        }
+        .sheet(item: $preparing) { event in
+            NavigationStack {
+                MeetingPreparationView(event: event, model: model)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            SheetToolbarButton(.done) { preparing = nil }
+                        }
+                    }
             }
         }
         .sheet(item: $sheetEntry) { entry in EntrySheet(entry: entry, model: model, onShowTask: onShowTask) }
@@ -119,6 +130,7 @@ struct DayView: View {
         CapacityCard(model: model, plan: plan) { editingHours = true }
         ExperimentDayCard(planning: model, plan: plan)
         if today {
+            MeetingPreparationCard(events: plan.events + plan.blocks, model: model) { preparing = $0 }
             RoutineCard(model: environment.routines, plan: plan)
         }
         DeadlineCard(model: model, actions: deadlineActions, day: plan.day)

@@ -1,0 +1,47 @@
+import XCTest
+
+/// The planner fixture supplies a read-only event. No sign-in or participant data is needed.
+final class MeetingPreparationUITests: DayPlannerUITestCase {
+    override var extraLaunchArguments: [String] {
+        let appearance = name.contains("English")
+            ? ["-TagwerkUITestTextSize", "accessibility5", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+            : []
+        return Self.plannerDayArguments + ["-TagwerkUITestMeetingPreparation", "-TagwerkUITestPlannerWaiting"] + appearance
+    }
+
+    func testReadOnlyMeetingStartsGermanNote() throws {
+        try startNote(english: false, headings: ["Agenda", "Entscheidungen", "Offene Punkte"])
+    }
+
+    func testEnglishMeetingWithLargestText() throws {
+        try startNote(english: true, headings: ["Agenda", "Decisions", "Open items"])
+    }
+
+    private func startNote(english: Bool, headings: [String]) throws {
+        openPlannerDay(english: english)
+        let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Team-Jour-fixe")).firstMatch
+        guard revealInDayView(event, english: english) else { return }
+        event.tap()
+        let prepare = app.buttons[AccessibilityID.Meeting.prepare].firstMatch
+        XCTAssertTrue(app.staticTexts["entry.title"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        scrollTo(prepare)
+        XCTAssertEqual(prepare.label, english ? "Prepare" : "Vorbereiten")
+        prepare.tap()
+        let note = app.buttons[AccessibilityID.Meeting.note].firstMatch
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout))
+        scrollTo(note)
+        XCTAssertEqual(note.label, english ? "Open meeting note" : "Meeting-Notiz öffnen")
+        XCTAssertGreaterThanOrEqual(note.frame.height, Self.minimumTapTarget)
+        if !english {
+            XCTAssertTrue(app.staticTexts["Angebot Müller prüfen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        }
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "Plan › Meeting preparation", for: [.textClipped, .sufficientElementDescription])
+        note.tap()
+        let editor = app.textViews.firstMatch
+        eventually("The meeting template did not open for editing") {
+            guard editor.exists, let text = editor.value as? String else { return false }
+            return headings.allSatisfy { text.contains("## " + $0) }
+        }
+    }
+}

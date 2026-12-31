@@ -171,6 +171,19 @@ struct EntrySheet: View {
             }
         }
 
+        if !isBlock, MeetingPreparation(environment: environment, model: model).canPrepare(event) {
+            Section {
+                NavigationLink {
+                    MeetingPreparationView(event: event, model: model)
+                } label: {
+                    Label("Vorbereiten", systemImage: "list.bullet.clipboard")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier(AccessibilityID.Meeting.prepare)
+                .disabled(timeDraft != nil || savingTime)
+            }
+        }
+
         Section {
             EventTimeFields(draft: Binding(get: { timeDraft ?? EventDraft(event) }, set: { timeDraft = $0 }),
                             calendar: model.calendar)
