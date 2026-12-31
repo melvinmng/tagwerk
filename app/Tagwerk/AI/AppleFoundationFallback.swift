@@ -97,7 +97,12 @@ struct SystemAppleLanguageModel: AppleLanguageModelGenerating {
     func generatePreview(instructions: String, prompt: String) async throws -> String {
         guard availability == .available else { throw LocalHelperError.unavailable }
         let session = LanguageModelSession(instructions: instructions)
-        let reply = try await session.respond(to: prompt, generating: AppleLocalPreview.self).content
+        let reply: AppleLocalPreview
+        do {
+            reply = try await session.respond(to: prompt, generating: AppleLocalPreview.self).content
+        } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
+            throw LocalHelperError.contextExceeded
+        }
         let data = try JSONSerialization.data(withJSONObject: ["text": reply.text, "tasks": reply.tasks])
         return String(decoding: data, as: UTF8.self)
     }

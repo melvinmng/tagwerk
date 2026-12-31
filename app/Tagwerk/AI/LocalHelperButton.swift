@@ -146,7 +146,7 @@ private struct LocalPreviewSheet: View {
 
     private func showError(_ failure: Error) {
         switch failure as? LocalHelperError {
-        case .tooLong: error = String(localized: "Der Text ist zu lang für die lokale Vorschau.")
+        case .contextExceeded: error = String(localized: "Das lokale Modell hat zu wenig Platz für Text und Antwort. Versuche es mit einem kürzeren Abschnitt.")
         case .saveFailed: error = String(localized: "Speichern fehlgeschlagen.")
         case .unavailable: error = String(localized: "Lokale Vorschau nicht mehr verfügbar.")
         default: error = String(localized: "Keine gültige lokale Vorschau. Es wurde nichts gesendet.")

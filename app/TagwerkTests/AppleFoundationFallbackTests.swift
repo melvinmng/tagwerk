@@ -516,3 +516,47 @@ extension AppleFoundationFallbackTests {
         #expect(rig.calendarStore.writes.isEmpty && spy.requests.isEmpty)
     }
 }
+
+extension AppleFoundationFallbackTests {
+    @Test(arguments: ["Besprechung vorbereiten", "Prepare meeting"])
+    func localBrainDumpPreservesLongInputAndEveryAction(action: String) async throws {
+        let rig = try NoteFieldModelTests()
+        let settings = try AppSettings.current(in: rig.container.mainContext)
+        let field = NoteFieldModel(store: rig.store, kind: .morning, day: rig.day)
+        let titles = (1...9).map { "\(action) \($0)" } + [String(repeating: action + " ", count: 10) + "10"]
+        let note = String(repeating: action + "\n", count: 800) + "Ende / End"
+        field.text = note + "\n" + titles.joined(separator: "\n")
+        field.flush()
+        let data = try JSONSerialization.data(withJSONObject: ["text": note, "tasks": titles])
+        let local = MutableLocalModel(availability: .available, reply: String(decoding: data, as: UTF8.self))
+        let spy = SpyAIHTTPTransport()
+        let ai = Self.makeSignedInAI(settings: settings, transport: spy, localModel: local)
+        let helper = try LocalHelper(source: .brainDump(field), ai: ai)
+        try await helper.generate()
+        #expect(local.inputs == [field.text])
+        #expect(helper.preview?.text == note)
+        #expect(helper.preview?.tasks == titles)
+        let provider = FakeTaskProvider(source: .local)
+        let list = TaskListModel(providers: [provider])
+        let last = try #require(titles.last)
+        try await helper.confirmTask(last, in: list)
+        #expect(provider.createdDrafts.map(\.title) == [last])
+        #expect(spy.requests.isEmpty)
+    }
+
+    @Test func longMailReachesModelIntactAndContextFailureDoesNotFallBack() async throws {
+        let env = try NoteLockSearchTests().environment
+        env.settings.mailSummaryConsent = true
+        let text = "Team\n" + String(repeating: "Änderung / Update\n", count: 800) + "Final request"
+        let mail = env.makeMailTaskModel(text: text)
+        mail.editNotes("Original")
+        let spy = SpyAIHTTPTransport()
+        let local = MutableLocalModel(availability: .available, reply: "") { throw LocalHelperError.contextExceeded }
+        let ai = Self.makeSignedInAI(settings: env.settings, transport: spy, localModel: local)
+        let helper = try LocalHelper(source: .mail(mail), ai: ai)
+        await #expect(throws: LocalHelperError.contextExceeded) { try await helper.generate() }
+        #expect(local.inputs == ["Team\n" + text])
+        #expect(helper.preview == nil && mail.notes == "Original")
+        #expect(spy.requests.isEmpty)
+    }
+}
