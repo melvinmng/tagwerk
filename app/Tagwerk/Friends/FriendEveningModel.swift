@@ -18,6 +18,7 @@ enum FriendEveningToggleResult: Equatable {
     case removed
     /// Nothing changed: the person is gone, the day lies ahead, or the only entries of the day carry a note.
     case unchanged
+    case failed
 }
 
 /// The question in the evening wrap-up: who was seen on the day of the routine. Reads and writes only through the `FriendsStore`;
@@ -69,23 +70,61 @@ final class FriendEveningModel {
     /// away again, whichever way they were written; an entry with a note stays, because the note is the person's own text and is
     /// deleted from the history of the person only.
     @discardableResult
-    func toggle(_ id: UUID, on day: PlanDay) -> FriendEveningToggleResult {
-        guard store.friend(id) != nil, day <= store.today else { return .unchanged }
-        let dayKey = NoteDayKey.string(day)
-        let entries = store.contacts(of: id).filter { $0.dayKey == dayKey }
-        if entries.isEmpty {
-            return store.logContact(friendID: id, day: day, kind: .met, source: .evening) == nil ? .unchanged : .logged
-        }
-        let removable = entries.filter { $0.note.isEmpty }
-        removable.forEach { store.deleteContact($0.id) }
-        return removable.isEmpty ? .unchanged : .removed
+    func toggle(_ id: UUID, on day: PlanDay, undo: UndoCenter? = nil) -> FriendEveningToggleResult {
+        change(id, on: day, adding: nil, undo: undo)
     }
 
-    /// "Telefoniert" and "Geschrieben" of the context menu: writes the entry for `day` (source `evening`). `false` when the person
-    /// has an entry of this kind on that day already, is gone, or the day lies ahead.
     @discardableResult
-    func log(_ kind: FriendContactKind, for id: UUID, on day: PlanDay) -> Bool {
-        store.logContact(friendID: id, day: day, kind: kind, source: .evening) != nil
+    func log(_ kind: FriendContactKind, for id: UUID, on day: PlanDay, undo: UndoCenter? = nil) -> Bool {
+        change(id, on: day, adding: kind, undo: undo) == .logged
+    }
+
+    private func change(_ id: UUID, on day: PlanDay, adding kind: FriendContactKind?, undo: UndoCenter?) -> FriendEveningToggleResult {
+        do {
+            switch try store.changeEveningContacts(for: id, on: day, adding: kind) {
+            case .unchanged: return .unchanged
+            case .logged: return .logged
+            case .removed(let removal):
+                let title = removal.entries.map { entry in
+                    guard let kind = FriendContactKind(rawValue: entry.kindRaw) else { return String(localized: "Eintrag") }
+                    return FriendText.kindName(kind)
+                }.formatted(.list(type: .and))
+                undo?.showDeletion(title) { [self, weak undo] in
+                    if let undo { restore(removal, undo: undo) }
+                }
+                return .removed
+            }
+        } catch {
+            if let undo { showFailure(undo) }
+            return .failed
+        }
+    }
+
+    private func restore(_ removal: FriendsStore.EveningRemoval, undo: UndoCenter) {
+        do {
+            if try !store.restoreEveningContacts(removal) {
+                var notice = UndoCenter.Notice(title: String(localized: "Einige Einträge konnten nicht wiederhergestellt werden."), action: {})
+                notice.caption = "Rückgängig"
+                notice.symbol = "exclamationmark.triangle.fill"
+                notice.showsAction = false
+                undo.show(notice)
+            }
+        } catch {
+            showFailure(undo, retry: removal)
+        }
+    }
+
+    private func showFailure(_ undo: UndoCenter, retry: FriendsStore.EveningRemoval? = nil) {
+        let title = String(localized: "Die Änderung konnte nicht gespeichert werden. Die bisherigen Werte bleiben erhalten.")
+        var notice = UndoCenter.Notice(title: title) { [self, weak undo] in
+            if let retry, let undo { restore(retry, undo: undo) }
+        }
+        notice.caption = "Speichern fehlgeschlagen"
+        notice.symbol = "exclamationmark.triangle.fill"
+        notice.showsAction = retry != nil
+        notice.actionTitle = "Erneut versuchen"
+        notice.actionHint = "Stellt die gelöschten Daten wieder her"
+        undo.show(notice)
     }
 
     private static func firstName(of friend: FriendRecord) -> String {

@@ -20,6 +20,7 @@ struct FriendEveningSection: View {
     let calendar: Calendar
     let onOther: () -> Void
 
+    @Environment(AppEnvironment.self) private var environment
     @State private var order = FriendEveningOrder()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -71,8 +72,8 @@ struct FriendEveningSection: View {
         // A `Menu` with a primary action: a tap marks the chip, a long press opens the menu of this chip. A `contextMenu` on a button
         // inside one row of a form belongs to the whole row (run 49000004102: the menu of the first chip opened for another chip).
         Menu {
-            Button("Telefoniert", systemImage: "phone") { model.log(.called, for: chip.id, on: day) }
-            Button("Geschrieben", systemImage: "message") { model.log(.wrote, for: chip.id, on: day) }
+            Button("Telefoniert", systemImage: "phone") { model.log(.called, for: chip.id, on: day, undo: environment.undo) }
+            Button("Geschrieben", systemImage: "message") { model.log(.wrote, for: chip.id, on: day, undo: environment.undo) }
         } label: {
             HStack(spacing: 6) {
                 if chip.isMarked { Image(systemName: "checkmark").font(.caption.weight(.bold)).accessibilityHidden(true) }
@@ -85,7 +86,7 @@ struct FriendEveningSection: View {
             .background(chipBackground(isMarked: chip.isMarked))
             .contentShape(Capsule())
         } primaryAction: {
-            model.toggle(chip.id, on: day)
+            model.toggle(chip.id, on: day, undo: environment.undo)
         }
         // Several controls in one row of a form: each one takes its own tap.
         .menuStyle(.borderlessButton)
@@ -94,10 +95,10 @@ struct FriendEveningSection: View {
         .tint(.primary)
         .accessibilityLabel(chip.title)
         .accessibilityValue(chip.isMarked ? String(localized: "eingetragen") : String(localized: "nicht eingetragen"))
-        .accessibilityHint(chip.isMarked ? String(localized: "Entfernt den Eintrag") : String(localized: "Trägt ein Treffen ein"))
+        .accessibilityHint(chip.isMarked ? String(localized: "Entfernt alle Einträge ohne Notiz für diesen Tag") : String(localized: "Trägt ein Treffen ein"))
         .accessibilityAddTraits(chip.isMarked ? .isSelected : [])
-        .accessibilityAction(named: Text("Telefoniert")) { model.log(.called, for: chip.id, on: day) }
-        .accessibilityAction(named: Text("Geschrieben")) { model.log(.wrote, for: chip.id, on: day) }
+        .accessibilityAction(named: Text("Telefoniert")) { model.log(.called, for: chip.id, on: day, undo: environment.undo) }
+        .accessibilityAction(named: Text("Geschrieben")) { model.log(.wrote, for: chip.id, on: day, undo: environment.undo) }
         .accessibilityIdentifier(AccessibilityID.FriendsEvening.chip(chip.title))
     }
 

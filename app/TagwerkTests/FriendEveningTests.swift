@@ -12,6 +12,7 @@ struct FriendEveningTests {
         var now = testNow()
         var rhythm = FriendRhythm()
         var isEnabled = true
+        var failSave = false
     }
 
     let container: ModelContainer
@@ -25,7 +26,10 @@ struct FriendEveningTests {
     init() throws {
         container = try ModelContainerFactory.make(inMemory: true)
         let box = self.box
-        store = FriendsStore(context: container.mainContext, now: { box.now }, calendar: testCalendar())
+        store = FriendsStore(context: container.mainContext, now: { box.now }, calendar: testCalendar()) { context in
+            if box.failSave { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        }
         model = FriendEveningModel(store: store, rhythm: { box.rhythm }, isEnabled: { box.isEnabled })
     }
 
@@ -163,6 +167,121 @@ struct FriendEveningTests {
         store.snooze(jonas.id, until: today.adding(days: 5, calendar: calendar))
         model.toggle(jonas.id, on: today)
         #expect(store.friend(jonas.id)?.snoozedUntilKey == nil)
+    }
+
+    // MARK: Grouped undo
+
+    private let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+
+    @Test func oneUndoRestoresAllKindsWithOriginalMetadata() throws {
+        let friend = try add("Jonas", metDaysAgo: 3)
+        let day = ago(1)
+        store.logContact(friendID: friend.id, day: day, kind: .met, source: .calendar, eventKey: "event")
+        store.logContact(friendID: friend.id, day: day, kind: .called, source: .task)
+        model.log(.wrote, for: friend.id, on: day)
+        let before = store.contacts(of: friend.id).map(FriendContactBackup.init)
+        #expect(before.count == 4)
+        #expect(model.toggle(friend.id, on: day, undo: undo) == .removed)
+        #expect(entries(of: friend, on: day).isEmpty)
+        #expect(store.contacts(of: friend.id).count == 1)
+        #expect(undo.notice?.showsAction == true)
+        undo.perform()
+        #expect(undo.notice == nil)
+        let after = store.contacts(of: friend.id).map(FriendContactBackup.init)
+        #expect(after.count == before.count)
+        #expect(before.allSatisfy { after.contains($0) })
+    }
+
+    @Test func undoLeavesNotesAndNewerContactsAlone() throws {
+        let friend = try add("Jonas")
+        let note = try #require(store.logContact(friendID: friend.id, day: today, kind: .wrote, note: "Original"))
+        #expect(model.toggle(friend.id, on: today, undo: undo) == .unchanged)
+        #expect(undo.notice == nil)
+        model.log(.met, for: friend.id, on: today)
+        model.log(.called, for: friend.id, on: today)
+        #expect(model.toggle(friend.id, on: today, undo: undo) == .removed)
+        #expect(entries(of: friend, on: today).map(\.id) == [note.id])
+        #expect(store.updateContact(note.id, day: today, kind: .wrote, note: "Edited"))
+        let newer = try #require(store.logContact(friendID: friend.id, day: today, kind: .called, note: "New"))
+        undo.perform()
+        let current = entries(of: friend, on: today)
+        #expect(current.count == 3)
+        #expect(current.contains { $0.id == note.id && $0.note == "Edited" })
+        #expect(current.contains { $0.id == newer.id && $0.note == "New" })
+        #expect(current.contains { $0.kind == .met })
+        #expect(undo.notice?.showsAction == false)
+    }
+
+    @Test func undoSkipsMovedEventAndReusedID() throws {
+        let friend = try add("Jonas")
+        let other = try add("David")
+        store.logContact(friendID: friend.id, day: today, kind: .met, source: .calendar, eventKey: "event")
+        let id = try #require(store.logContact(friendID: friend.id, day: today, kind: .wrote)).id
+        model.toggle(friend.id, on: today, undo: undo)
+        store.logContact(friendID: friend.id, day: ago(1), kind: .called, source: .calendar, eventKey: "event")
+        let replacement = try #require(store.logContact(friendID: other.id, day: today, kind: .met))
+        replacement.id = id
+        try store.context.save()
+        undo.perform()
+        #expect(entries(of: friend, on: today).isEmpty)
+        #expect(store.contacts(of: friend.id).count == 1)
+        #expect(store.contacts(of: other.id).map(\.id) == [id])
+        #expect(undo.notice?.showsAction == false)
+    }
+
+    @Test func undoDoesNotAttachHistoryToReplacementPerson() throws {
+        let id = try add("Jonas").id
+        model.toggle(id, on: today)
+        model.toggle(id, on: today, undo: undo)
+        store.deleteFriend(id)
+        let replacement = try add("David")
+        replacement.id = id
+        try store.context.save()
+        undo.perform()
+        #expect(store.contacts(of: id).isEmpty)
+        #expect(undo.notice?.showsAction == false)
+    }
+
+    @Test func failedRemovalAndRestoreAreAtomicAndRestoreCanBeRetried() throws {
+        let id = try add("Jonas").id
+        model.log(.called, for: id, on: today)
+        model.log(.wrote, for: id, on: today)
+        let revision = store.revision
+        box.failSave = true
+        #expect(model.toggle(id, on: today, undo: undo) == .failed)
+        #expect(undo.notice?.showsAction == false)
+        #expect(store.revision == revision)
+        #expect(store.contacts(of: id).count == 2)
+        box.failSave = false
+        #expect(model.toggle(id, on: today, undo: undo) == .removed)
+        box.failSave = true
+        undo.perform()
+        #expect(store.contacts(of: id).isEmpty)
+        #expect(store.revision == revision + 1)
+        #expect(undo.notice?.actionTitle.key == "Erneut versuchen")
+        box.failSave = false
+        undo.perform()
+        #expect(store.contacts(of: id).count == 2)
+        #expect(store.revision == revision + 2)
+    }
+
+    @Test func pendingEditsSurviveRemovalAndUndoAttempts() throws {
+        let id = try add("Jonas").id
+        let other = try add("David")
+        model.toggle(id, on: today)
+        other.givenName = "Pending"
+        #expect(model.toggle(id, on: today, undo: undo) == .failed)
+        #expect(other.givenName == "Pending")
+        #expect(store.context.hasChanges)
+        try store.context.save()
+        #expect(model.toggle(id, on: today, undo: undo) == .removed)
+        other.givenName = "Later"
+        undo.perform()
+        #expect(other.givenName == "Later")
+        #expect(store.context.hasChanges)
+        try store.context.save()
+        undo.perform()
+        #expect(store.contacts(of: id).count == 1)
     }
 
     // MARK: Visibility
