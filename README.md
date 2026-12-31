@@ -107,6 +107,8 @@ Das mitgelieferte Skript prüft die Restlaufzeit bei der Mac-Anmeldung und ansch
 
 Tagwerk hat eine Watch-App mit den Komplikationen „Als Nächstes“ und „Fortschritt“. Auf der Uhr lassen sich Aufgaben von heute, Gewohnheiten und Wasser abhaken (Plan: [W1 Apple Watch](docs/superpowers/plans/2026-11-19-w1-watch.md)). Die Watch-Ziele `TagwerkWatch` und `TagwerkWatchWidget` stehen in `app/project-watch.yml` und gehören **nur dann** zum Xcode-Projekt, wenn XcodeGen mit `TAGWERK_WATCH=1` läuft. Ohne den Schalter bauen und signieren die Installationsskripte das iPhone allein, wie bisher. Grund: Mit eingebetteter Watch-App signiert jeder Geräte-Build zwei weitere App-IDs mit App Group, und das kostenlose Personal Team braucht dafür **einmal** die Anmeldung in der Xcode-Oberfläche.
 
+Wasser zählt für den Tag der Erfassung auf der Uhr. Auch bei einer Übertragung nach Mitternacht übernehmen Verlauf und Health die ursprüngliche Uhrzeit. Ausstehende Einträge von gestern erhöhen den heutigen Zähler auf der Uhr und in der Komplikation nicht.
+
 Nach einer Aktion auf der Uhr sendet das iPhone den aktuellen Stand sofort, sofern die Verbindung zur Watch-App bereit ist. Sind die Aufgabenquellen im Hintergrund noch nicht geladen, übernimmt es Aufgaben und Termine aus dem letzten heute gesendeten Stand und aktualisiert Gewohnheiten, Zähler, Wasser und Aktionsbestätigungen. Fehlt ein Stand von heute, wartet das iPhone mit dem Versand, bis die Aufgabenquellen geladen sind.
 
 Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:

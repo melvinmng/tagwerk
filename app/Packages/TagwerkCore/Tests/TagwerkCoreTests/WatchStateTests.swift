@@ -78,11 +78,23 @@ struct WatchStateTests {
     }
 
     @Test func water_isAddedAtOnce() {
-        var state = WatchState(snapshot: snapshot())
-        state.logWater(milliliters: 250, now: start)
-        state.logWater(milliliters: 250, now: start.addingTimeInterval(1))
-        #expect(state.display(at: start.addingTimeInterval(2))?.water?.milliliters == 500)
+        let original = snapshot()
+        let midnight = original.day.startDate(in: Calendar(identifier: .gregorian))
+        var state = WatchState(snapshot: original)
+        state.logWater(milliliters: 250, now: midnight)
+        state.logWater(milliliters: 250, now: midnight.addingTimeInterval(1))
+        #expect(state.display(at: midnight.addingTimeInterval(2))?.water?.milliliters == 500)
         #expect(state.pendingCount == 2)
+    }
+
+    @Test func water_yesterdaysTapStaysQueuedWithoutIncreasingToday() {
+        let original = snapshot()
+        let midnight = original.day.startDate(in: Calendar(identifier: .gregorian))
+        var state = WatchState()
+        let tap = state.logWater(milliliters: 330, now: midnight.addingTimeInterval(-1))
+        state.receive(original)
+        #expect(state.display(at: midnight)?.water?.milliliters == 0)
+        #expect(state.pending(now: midnight) == [tap])
     }
 
     @Test func ingest_addsTheComplicationActions() {
