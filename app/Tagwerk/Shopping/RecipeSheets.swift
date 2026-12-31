@@ -74,7 +74,7 @@ struct RecipeSheet: View {
                     RecipeResultView(result: found.recipe, reviser: found.reviser, fromNote: found.fromNote, model: model) { line in
                         onFinished(line)
                         dismiss()
-                    } onDiscard: {
+                    } onClose: {
                         dismiss()
                     }
                 }
@@ -658,7 +658,7 @@ struct RecipeResultView: View {
     let fromNote: Bool
     let model: ShoppingModel
     let onAdded: (String) -> Void
-    let onDiscard: () -> Void
+    let onClose: () -> Void
 
     /// The rows with their marks, the checkmarks and the follow-up (plan ki-vorschlaege-anpassen, task D2).
     @State private var draft: RecipeDraftModel
@@ -669,7 +669,8 @@ struct RecipeResultView: View {
     /// "Ich koche für"; `nil` follows "Rezept für".
     @State private var cookingServings: Int?
     @State private var savesNote: Bool
-    @State private var isAdding = false
+    @State private var submission = RecipeSubmission.ready
+    @AccessibilityFocusState private var summaryFocused: Bool
     /// Amounts the user typed instead of the scaled ones, by stable row id. They stay when the servings change afterwards.
     @State private var quantityOverrides: [UUID: String] = [:]
     /// The ingredient row whose amount the small field changes, and the text in it.
@@ -677,12 +678,12 @@ struct RecipeResultView: View {
     @State private var quantityDraft = ""
 
     init(result: RecipeImporter.Result, reviser: RecipeReviser? = nil, fromNote: Bool, model: ShoppingModel,
-         onAdded: @escaping (String) -> Void, onDiscard: @escaping () -> Void) {
+         onAdded: @escaping (String) -> Void, onClose: @escaping () -> Void) {
         self.result = result
         self.fromNote = fromNote
         self.model = model
         self.onAdded = onAdded
-        self.onDiscard = onDiscard
+        self.onClose = onClose
         _draft = State(initialValue: RecipeDraftModel(result: result, reviser: reviser))
         _savesNote = State(initialValue: Self.defaultSavesNote(fromNote: fromNote))
     }
@@ -814,11 +815,25 @@ struct RecipeResultView: View {
     // MARK: Body
 
     var body: some View {
+        Group {
+            if case .review(let feedback) = submission {
+                importReview(feedback)
+            } else {
+                selection.disabled(submission != .ready)
+            }
+        }
+        .navigationTitle("Zutaten")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden()
+        .interactiveDismissDisabled(submission != .ready)
+    }
+
+    private var selection: some View {
         let shown = Self.effective(draft.rows, base: baseServings, target: target, locale: locale,
                                    overrides: quantityOverrides)
         let fresh = shown.filter { !$0.1.alreadyOnList }
         let listed = shown.filter(\.1.alreadyOnList)
-        List {
+        return List {
             servingsSection
             if !fresh.isEmpty {
                 Section {
@@ -858,17 +873,21 @@ struct RecipeResultView: View {
             }
             Button("Abbrechen", role: .cancel) { quantityEditID = nil }
         }
-        .navigationTitle("Zutaten")
-        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: Binding(get: { editedRowID.flatMap { id in draft.rows.first { $0.id == id } } }, set: { editedRowID = $0?.id })) { row in
             RecipeRowEditor(row: row, categories: categoryChoices) { edited in
                 // Row identity is stable across renames, so overrides follow automatically.
                 draft.edit(edited)
             }
         }
-        .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Verwerfen", action: onDiscard) }
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Verwerfen") {
+                    guard submission == .ready else { return }
+                    submission = .finished
+                    onClose()
+                }
+                .disabled(submission != .ready)
+            }
         }
         .safeAreaInset(edge: .bottom) {
             Button(action: add) {
@@ -876,7 +895,7 @@ struct RecipeResultView: View {
             }
             .primaryFormAction()
             .controlSize(.large)
-            .disabled(!Self.canAdd(base: baseServings, selectedCount: selected.count) || isAdding)
+            .disabled(!Self.canAdd(base: baseServings, selectedCount: selected.count))
             .padding()
             .background(.bar)
         }
@@ -1006,24 +1025,101 @@ struct RecipeResultView: View {
     }
 
     private func add() {
-        guard Self.canAdd(base: baseServings, selectedCount: selected.count) else { return }
-        isAdding = true
+        guard Self.canAdd(base: baseServings, selectedCount: selected.count), submission.begin() else { return }
         let (chosen, note) = Self.addition(for: draft, cookingServings: cookingServings, overrides: quantityOverrides,
                                            fromNote: fromNote, savesNote: savesNote)
         Task {
             let report = await RecipeImporter.apply(chosen, model: model, categories: environment.shoppingCategories, locale: listLocale)
-            var line = Self.resultLine(report)
-            if let note, RecipeNoteWriter.save(note, language: result.language, store: environment.notes) != nil {
-                line += " " + String(localized: "Das Rezept liegt als Notiz im Ordner „Rezepte“.")
+            let finished = submission.complete(report) {
+                guard let note else { return false }
+                return RecipeNoteWriter.save(note, language: result.language, store: environment.notes) != nil
             }
-            onAdded(line)
+            if let finished { onAdded(finished.notice) }
         }
     }
 
-    /// The line on the shopping page afterwards: how many went on the list, or the first error.
-    static func resultLine(_ report: ShoppingModel.AddReport) -> String {
-        let count = report.added.count + report.reopened.count + report.raised.count
-        if let error = report.errorMessage, count == 0 { return error }
-        return String(localized: "\(count) Artikel aus dem Rezept hinzugefügt.")
+    private func importReview(_ feedback: RecipeSubmission.Feedback) -> some View {
+        List {
+            Section {
+                WrappingTextLabel(text: feedback.summary, style: .headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($summaryFocused)
+                WrappingTextLabel(text: feedback.reason, color: UIColor(Color.redText))
+                if let note = feedback.note { WrappingTextLabel(text: note) }
+            }
+            Section {
+                ForEach(feedback.failed.indices, id: \.self) { index in
+                    WrappingTextLabel(text: feedback.failed[index])
+                }
+            } header: {
+                Text("Nicht übernommene Zutaten").foregroundStyle(.secondaryText)
+            }
+        }
+        .onAppear { summaryFocused = true }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                SheetToolbarButton(.done) {
+                    guard let finished = submission.acknowledge() else { return }
+                    // Closing without a single write must not consume a shared recipe.
+                    if finished.didSave { onAdded(finished.notice) } else { onClose() }
+                }
+            }
+        }
+    }
+}
+
+/// A submission owns both writes. Reviewing or acknowledging a failure can never start another import.
+enum RecipeSubmission: Equatable {
+    case ready, adding, review(Feedback), finished
+
+    struct Feedback: Equatable {
+        let report: ShoppingModel.AddReport
+        let note: String?
+
+        var failed: [String] { report.failed }
+        private var count: Int { report.added.count + report.reopened.count + report.raised.count }
+        var didSave: Bool { count > 0 || note != nil }
+
+        var summary: String {
+            if failed.isEmpty { return String(localized: "\(count) Artikel aus dem Rezept hinzugefügt.") }
+            if count == 0 { return String(localized: "Keine Zutat wurde übernommen.") }
+            return String(localized: "\(count) übernommen, \(failed.count) fehlgeschlagen.")
+        }
+
+        var reason: String {
+            if let message = report.errorMessage, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return message
+            }
+            return String(localized: "Ein Artikel ließ sich nicht schreiben.")
+        }
+
+        var notice: String {
+            let line = count == 0 && !failed.isEmpty ? reason : summary
+            return [line, note].compactMap { $0 }.joined(separator: " ")
+        }
+    }
+
+    mutating func begin() -> Bool {
+        guard self == .ready else { return false }
+        self = .adding
+        return true
+    }
+
+    mutating func complete(_ report: ShoppingModel.AddReport, saveNote: () -> Bool) -> Feedback? {
+        guard self == .adding else { return nil }
+        let note = saveNote() ? String(localized: "Das Rezept liegt als Notiz im Ordner „Rezepte“.") : nil
+        let feedback = Feedback(report: report, note: note)
+        if !feedback.failed.isEmpty {
+            self = .review(feedback)
+            return nil
+        }
+        self = .finished
+        return feedback
+    }
+
+    mutating func acknowledge() -> Feedback? {
+        guard case .review(let feedback) = self else { return nil }
+        self = .finished
+        return feedback
     }
 }

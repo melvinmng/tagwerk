@@ -114,6 +114,42 @@ struct BlockPlannerTests {
         #expect(calendarStore.event(id: future.id)?.end == at(24, 15, 30))
     }
 
+    @Test(arguments: [PlanDay(year: 2026, month: 3, day: 29), PlanDay(year: 2026, month: 10, day: 25)])
+    func moveFutureBlocks_keepsLocalTimeOnClockChangeDays(target: PlanDay) throws {
+        let sut = planner()
+        let source = target.adding(days: -1, calendar: calendar)
+        let cutoff = source.date(wallMinutes: 90, calendar: calendar)
+        let ongoing = try sut.createBlock(for: issue, start: cutoff.addingTimeInterval(-900), minutes: 30)
+        let early = try sut.createBlock(for: issue, start: cutoff, minutes: 120)
+        let transition = try sut.createBlock(for: issue, start: source.date(wallMinutes: 150, calendar: calendar), minutes: 30)
+        let morning = try sut.createBlock(for: issue, start: source.date(wallMinutes: 9 * 60, calendar: calendar), minutes: 45)
+        let late = try sut.createBlock(for: issue, start: source.date(wallMinutes: 23 * 60 + 45, calendar: calendar), minutes: 30)
+
+        try sut.moveFutureBlocks(of: issue.id, to: target, after: cutoff)
+
+        #expect(calendarStore.event(id: ongoing.id) == ongoing)
+        let movedEarly = try #require(calendarStore.event(id: early.id))
+        #expect(movedEarly.start == target.date(wallMinutes: 90, calendar: calendar))
+        #expect(movedEarly.end.timeIntervalSince(movedEarly.start) == 7200)
+        #expect(calendarStore.event(id: transition.id)?.start == target.date(wallMinutes: 150, calendar: calendar))
+        let movedMorning = try #require(calendarStore.event(id: morning.id))
+        #expect(movedMorning.start == target.date(wallMinutes: 9 * 60, calendar: calendar))
+        #expect(movedMorning.end == target.date(wallMinutes: 9 * 60 + 45, calendar: calendar))
+        let tomorrow = target.adding(days: 1, calendar: calendar)
+        #expect(calendarStore.event(id: late.id)?.end == tomorrow.date(wallMinutes: 15, calendar: calendar))
+    }
+
+    @Test func moveFutureBlocks_preservesSecondOccurrenceOnSameDay() throws {
+        let sut = planner()
+        let target = PlanDay(year: 2026, month: 10, day: 25)
+        let secondOccurrence = target.startDate(in: calendar).addingTimeInterval(3.5 * 3600)
+        let block = try sut.createBlock(for: issue, start: secondOccurrence, minutes: 30)
+
+        try sut.moveFutureBlocks(of: issue.id, to: target, after: target.startDate(in: calendar))
+
+        #expect(calendarStore.event(id: block.id)?.start == secondOccurrence)
+    }
+
     @Test func deleteFutureBlocks_keepsPast() throws {
         let sut = planner()
         let past = try sut.createBlock(for: issue, start: at(17, 9), minutes: 60)

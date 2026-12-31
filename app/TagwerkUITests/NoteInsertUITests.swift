@@ -195,6 +195,41 @@ final class NoteInsertUITests: UITestCase {
         XCTAssertTrue(editorText?.contains("|\n\nZwei weitere Quellen suchen") == true, "No blank line behind the table: \(editorText ?? "nil")")
     }
 
+    func testUntouchedTableClosesWithoutConfirmation() {
+        openDemoNoteForWriting()
+        let before = editorText
+        app.buttons[AccessibilityID.NoteEditor.insertMenu].tap()
+        tapButton("Tabelle")
+        let done = app.buttons[AccessibilityID.NoteEditor.tableDone]
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        tapButton("Abbrechen")
+        eventually("The untouched table did not close") { !done.exists }
+        XCTAssertEqual(editorText, before)
+    }
+
+    func testRestoredTableClosesWithoutConfirmation() {
+        openRenderedTable(columns: 3)
+        let done = app.buttons[AccessibilityID.NoteEditor.tableDone]
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(tableCell(6).exists, "The fixture must start with one body row")
+        tapButton("Zeile hinzufügen")
+        XCTAssertTrue(tableCell(6).waitForExistence(timeout: Self.timeout))
+        let bar = app.navigationBars["Tabelle"]
+        let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
+        waitUntilScreenIsStable()
+        XCTAssertTrue(done.isHittable)
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertTrue(tableCell(6).exists)
+        app.buttons["table.rowOptions"].firstMatch.tap()
+        tapButton("Zeile löschen")
+        eventually("The added row was not removed") { !self.tableCell(6).exists }
+        tapButton("Abbrechen")
+        eventually("The restored table did not close") { !done.exists }
+        XCTAssertTrue(pageText("a").waitForExistence(timeout: Self.timeout))
+    }
+
     func testCancelTableLeavesTheNoteAsItIs() {
         openDemoNoteForWriting()
         let before = editorText
@@ -203,6 +238,10 @@ final class NoteInsertUITests: UITestCase {
         XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableDone].waitForExistence(timeout: Self.timeout))
         fillCells(["Firma"])
         tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(tableCell(0).value as? String, "Firma")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
         eventually("The sheet did not close") { !self.app.buttons[AccessibilityID.NoteEditor.tableDone].exists }
         XCTAssertEqual(editorText, before, "A cancelled table changed the text")
     }
@@ -289,7 +328,7 @@ final class NoteInsertUITests: UITestCase {
         let header = (1...columns).map { String($0) }.joined(separator: "|")
         let separator = String(repeating: "-|", count: columns)
         let row = "a|" + String(repeating: "b|", count: columns - 1)
-        app.typeText("\n\n|\(header)|\n|\(separator)\n|\(row)")
+        app.typeText("\n\n|\(header)|\n|\(separator)\n|\(row)\n\n")
         tapButton("Fertig")
         let cell = pageText("a")
         XCTAssertTrue(cell.waitForExistence(timeout: 3 * Self.timeout), "The page shows no table cell")

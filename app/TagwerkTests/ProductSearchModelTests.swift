@@ -9,6 +9,8 @@ import TagwerkCore
 private final class FakeLookup: ProductLookingUp {
     private(set) var searches: [(query: String, page: Int)] = []
     private(set) var cleared = 0
+    /// Runs once so a test can edit the query or complete another search before the first reply.
+    var nextReply: (@MainActor () async throws -> ProductPage)?
     var pages: [ProductPage] = []
     var error: ProductLookupError?
     var onSearch: ((Int) async -> Void)?
@@ -17,6 +19,10 @@ private final class FakeLookup: ProductLookingUp {
         searches.append((query, page))
         await onSearch?(page)
         if let error { throw error }
+        if let nextReply {
+            self.nextReply = nil
+            return try await nextReply()
+        }
         return pages.isEmpty ? ProductPage(candidates: [], page: page, total: 0, hasMore: false) : pages.removeFirst()
     }
 
@@ -129,6 +135,100 @@ struct ProductSearchModelTests {
         model.query = "quark"
         await model.submit()
         #expect(model.candidates.map(\.name) == ["B"])
+    }
+
+    @Test func editingQuery_clearsHitsAndPreventsLoadingAnotherPage() async {
+        let lookup = FakeLookup()
+        lookup.pages = [ProductPage(candidates: [candidate("Skyr", code: "1")], page: 1, total: 2, hasMore: true)]
+        let model = make(lookup, query: "skyr")
+        await model.submit()
+        model.query = "quark"
+        #expect(model.phase == .idle && model.candidates.isEmpty && !model.hasMore)
+        await model.loadMore()
+        #expect(lookup.searches.count == 1)
+    }
+
+    @Test func editingQuery_clearsEmptyAndErrorMessagesWithoutSearching() async {
+        let lookup = FakeLookup()
+        let model = make(lookup, query: "skyr")
+        await model.submit()
+        #expect(model.phase == .empty)
+        model.query = "quark"
+        #expect(model.phase == .idle)
+        lookup.error = .serverBusy
+        await model.submit()
+        #expect(model.phase == .failed(ProductLookupError.serverBusy.message))
+        model.query = ""
+        #expect(model.phase == .idle && !model.canSubmit)
+        #expect(lookup.searches.map(\.query) == ["skyr", "quark"])
+    }
+
+    @Test(arguments: [false, true])
+    func returningToOriginalQuery_doesNotRestorePendingResults(resubmit: Bool) async {
+        let lookup = FakeLookup()
+        let model = make(lookup, query: "skyr")
+        let stale = candidate("Skyr", code: "1")
+        lookup.nextReply = {
+            model.query = "quark"
+            model.query = "skyr"
+            #expect(model.phase == .idle && model.canSubmit)
+            if resubmit { await model.submit() }
+            return ProductPage(candidates: [stale], page: 1, total: 2, hasMore: true)
+        }
+        await model.submit()
+        #expect(model.phase == (resubmit ? .empty : .idle))
+        #expect(model.candidates.isEmpty && !model.hasMore)
+        #expect(lookup.searches.count == (resubmit ? 2 : 1))
+    }
+
+    @Test func latePage_doesNotOverwriteNewSearchOrAdvanceItsPage() async {
+        let lookup = FakeLookup()
+        let stale = candidate("Skyr", code: "1")
+        lookup.pages = [ProductPage(candidates: [stale], page: 1, total: 2, hasMore: true),
+                        ProductPage(candidates: [candidate("Quark", code: "2")], page: 1, total: 2, hasMore: true)]
+        let model = make(lookup, query: "skyr")
+        await model.submit()
+        lookup.nextReply = {
+            model.query = "quark"
+            await model.submit()
+            return ProductPage(candidates: [stale], page: 2, total: 2, hasMore: false)
+        }
+        await model.loadMore()
+        #expect(model.phase == .results && model.candidates.map(\.id) == ["2"] && model.hasMore)
+        await model.loadMore()
+        #expect(lookup.searches.map(\.query) == ["skyr", "skyr", "quark", "quark"])
+        #expect(lookup.searches.map(\.page) == [1, 2, 1, 2])
+    }
+
+    @Test func lateFailureOrCancellation_leavesNewEmptyAnswerAlone() async {
+        for error in [ProductLookupError.serverBusy, CancellationError(), URLError(.timedOut)] as [any Error] {
+            let lookup = FakeLookup()
+            let model = make(lookup, query: "skyr")
+            lookup.nextReply = {
+                model.query = "quark"
+                await model.submit()
+                throw error
+            }
+            await model.submit()
+            #expect(model.phase == .empty)
+        }
+    }
+
+    @Test func surroundingWhitespace_preservesRetryForTheSamePage() async {
+        let lookup = FakeLookup()
+        lookup.pages = [ProductPage(candidates: [candidate("A", code: "1")], page: 1, total: 2, hasMore: true),
+                        ProductPage(candidates: [candidate("B", code: "2")], page: 2, total: 2, hasMore: false)]
+        let model = make(lookup, query: "skyr")
+        await model.submit()
+        lookup.error = .serverBusy
+        await model.loadMore()
+        model.query = " skyr "
+        #expect(model.phase == .failed(ProductLookupError.serverBusy.message) && model.hasMore)
+        lookup.error = nil
+        await model.loadMore()
+        #expect(lookup.searches.map(\.query) == ["skyr", "skyr", "skyr"])
+        #expect(lookup.searches.map(\.page) == [1, 2, 2])
+        #expect(model.candidates.map(\.id) == ["1", "2"] && !model.hasMore)
     }
 
     // MARK: Preview

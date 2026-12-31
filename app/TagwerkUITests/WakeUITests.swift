@@ -305,6 +305,50 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(original.exists)
     }
 
+    func testMatchingAlarmNoticeNamesTheOtherAlarmAndAllowsSaving() {
+        openEditor()
+        let editor = app.navigationBars["Neuer Wecker"].firstMatch
+        let active = app.switches["Aktiv"].firstMatch
+        let daily = app.switches["wake.daily"].firstMatch
+        let title = app.textFields["Titel"].firstMatch
+        let notice = app.descendants(matching: .any)["wake.collisionNotice"].firstMatch
+
+        daily.tap()
+        eventually("Daily was not selected") { daily.value as? String == "1" }
+        replaceText(of: title, with: "Frühschicht")
+        tapButton("Sichern")
+        waitUntilGone(editor)
+
+        let original = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Frühschicht")).firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        original.press(forDuration: 1.0)
+        tapButton("Duplizieren")
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(notice.label.contains("Frühschicht"))
+
+        tapSettingsSwitch(active)
+        eventually("The draft is still enabled") { active.value as? String == "0" }
+        waitUntilGone(notice)
+        tapSettingsSwitch(active)
+        eventually("The draft is still disabled") { active.value as? String == "1" }
+        XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.buttons["Sichern"].firstMatch.isEnabled)
+
+        replaceText(of: title, with: "Reserve")
+        tapButton("Sichern")
+        waitUntilGone(editor)
+        let copy = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Reserve")).firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(original.exists)
+
+        copy.tap()
+        XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(notice.label.contains("Frühschicht"))
+        XCTAssertFalse(notice.label.contains("Reserve"))
+    }
+
     func testDeleteAlarmsByMenuAndFullSwipe() {
         openEditor()
         for useMenu in [true, false] {

@@ -27,6 +27,54 @@ struct JiraProviderTests {
         #expect(source.selection == nil && saved.count == 3 && saved[1] == [] && saved[2] == nil && reloads == 3)
     }
 
+    @Test func automaticDiscoveryUsesFreshAssignmentsBetweenDirectoryRefreshes() async throws {
+        let source = DemoJira.provider(transport: network)
+        _ = try await source.openTasks()
+        let foreign = DemoJira.Service.project.replacing("id", with: .string("91")).replacing("key", with: .string("TEAM"))
+        let issue = DemoJira.Service.issue(id: "91")
+        let updated = issue.replacing("fields", with: issue["fields"].replacing("project", with: foreign))
+        let unassigned = DemoJira.Service.issue(id: "92", changes: ["assignee": .null])
+        try await network.respond("/search/jql", .issueList([updated, unassigned]), method: "POST")
+        let tasks = try await source.openTasks()
+        #expect(tasks.map(\.container.id) == ["\(site.id):project:91"])
+        #expect(source.projectReferences.map(\.id) == ["\(site.id):project:91"])
+        let calls = await network.recorded()
+        #expect(calls.filter { $0.path.hasSuffix("/project/search") }.count == 1)
+        #expect(calls.filter { $0.path.hasSuffix("/board") }.count == 1)
+        #expect(calls.filter { $0.path.hasSuffix("/filter/search") }.count == 1)
+        #expect(calls.compactMap { $0.body["jql"].text } == Array(repeating: "(\(JiraAPI.mine))", count: 2))
+        source.invalidateDirectory()
+        _ = try await source.openTasks()
+        #expect(!source.catalog.projects.contains { $0.number == "91" })
+        #expect(source.projectReferences.map(\.id) == ["\(site.id):project:10"])
+    }
+
+    @Test func anEmptyManualSelectionWinsAgainstAnInFlightAutomaticSearch() async throws {
+        let source = DemoJira.provider(transport: network)
+        await network.pause("/search/jql")
+        let loading = Task { try await source.openTasks() }
+        try await network.waitForPause()
+        source.choose([])
+        await network.resume()
+        let late = try await loading.value
+        let current = try await source.openTasks()
+        #expect(late.isEmpty && current.isEmpty && source.cachedTasks.isEmpty)
+        #expect(source.cache.load()?.selection == [])
+        let calls = await network.recorded()
+        #expect(calls.filter { $0.path.hasSuffix("/search/jql") }.count == 1)
+    }
+
+    @Test func manualProjectRejectsAnIssueMovedToAnotherProject() async throws {
+        let source = DemoJira.provider(transport: network, selection: ["\(site.id):project:10"])
+        let moved = DemoJira.Service.issue()
+        let project = DemoJira.Service.project.replacing("id", with: .string("91"))
+        let fields = moved["fields"].replacing("project", with: project)
+        try await network.respond("/search/jql", .issueList([moved.replacing("fields", with: fields)]), method: "POST")
+        let tasks = try await source.openTasks()
+        #expect(tasks.isEmpty && source.cachedTasks.isEmpty)
+        #expect(source.selection == ["\(site.id):project:10"])
+    }
+
     @Test func cloudScopedKeysKeepGitHubProjectAndTaskIdentitiesIntact() async throws {
         let source = DemoJira.provider(transport: network)
         let items = try await source.openTasks()

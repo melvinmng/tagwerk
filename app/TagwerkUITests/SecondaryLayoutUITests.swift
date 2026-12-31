@@ -7,7 +7,7 @@ class SecondaryLayoutTestCase: UITestCase {
     func inspect(_ page: String, title: String, largeText: Bool = false) throws {
         let appearance = largeText ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let demo = ["planResult", "planDiscussion"].contains(page) ? ["-TagwerkDemoAI"] : []
-        let contacts = page == "gitHubContacts" ? ["-TagwerkUITestGitHubWaiting", "-TagwerkUITestFriends"] : []
+        let contacts = page == "gitHubContacts" ? ["-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting", "-TagwerkUITestFriends"] : []
         let launch = Self.morningClockArguments + demo + contacts
         launchApp(extraArguments: launch + ["-TagwerkUITestFinance", "-TagwerkUITestScreen", "layout.\(page)"] + appearance)
         let marker: XCUIElement
@@ -71,6 +71,27 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertGreaterThan(search.frame.width, app.frame.width * 0.5)
         XCTAssertLessThanOrEqual(search.frame.maxY, original.frame.minY)
         try AuditAllowlist.audit(app, screen: "Details › Deadline neu zuordnen", for: [.textClipped])
+    }
+
+    func testMissingDeadlineFindsReplacementByCalendarName() {
+        launchApp(extraArguments: Self.morningClockArguments + [
+            "-TagwerkUITestScreen", "layout.orphanedMark", "-TagwerkUITestTextSize", "accessibility3"
+        ])
+        tapButton("deadline.reassign")
+        let search = adaptiveListSearchField
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing replacement search") }
+        let original = app.staticTexts["deadline.original"].firstMatch
+        let result = eventChoice(containing: "Abgabe Kurzbericht")
+        search.tap()
+        search.typeText("demo uni\n")
+        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(original.exists)
+
+        tapButton("Suche leeren")
+        search.tap()
+        search.typeText("sprechstunde\n")
+        XCTAssertTrue(eventChoice(containing: "Sprechstunde").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(result.waitForNonExistence(timeout: Self.timeout))
     }
 
     func testPlanningHistory() throws {
@@ -225,6 +246,16 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     }
     func testMoveBlock() throws { try inspect("moveBlock", title: "Auf anderen Tag") }
 
+    func testMoveBlockUpdatesWarningWhenSwitchingDays() {
+        launchApp(extraArguments: ["-TagwerkUITestNow", "2026-11-16T09:30", "-TagwerkUITestScreen", "layout.moveBlock"])
+        let warning = app.staticTexts["moveBlock.warning"].firstMatch
+        onScreen(label: "Morgen").tap()
+        eventually("Tomorrow's overlapping event must be named") { warning.exists && warning.label.contains("Teamtreffen") }
+        XCTAssertTrue(onScreen(label: "Verschieben").isEnabled)
+        onScreen(label: "Nächster Montag").tap()
+        eventually("The warning must disappear on a free day") { !warning.exists }
+    }
+
     func testMoveBlockKeepsTheSelectedDayWhenTheEventIsMissing() {
         // The layout fixture presents a block with no corresponding event in the calendar.
         launchApp(extraArguments: ["-TagwerkUITestNow", "2026-11-16T09:30", "-TagwerkUITestScreen", "layout.moveBlock"])
@@ -260,6 +291,34 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertTrue(app.navigationBars["Termin wählen"].waitForExistence(timeout: Self.timeout))
     }
     func testLinkEvent() throws { try inspect("linkEvent", title: "Termin wählen") }
+
+    func testPreparationFindsEventsByCalendarNameAndStillOffersSeriesChoices() {
+        launchApp(extraArguments: Self.morningClockArguments + [
+            "-TagwerkUITestScreen", "layout.linkEvent", "-TagwerkUITestTextSize", "accessibility3"
+        ])
+        let search = adaptiveListSearchField
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing preparation search") }
+        search.tap()
+        search.typeText("demo uni\n")
+        let result = eventChoice(containing: "Abgabe Kurzbericht")
+        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout))
+
+        tapButton("Suche leeren")
+        search.tap()
+        search.typeText("sport\n")
+        let recurring = eventChoice(containing: "Sport")
+        XCTAssertTrue(recurring.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(result.waitForNonExistence(timeout: Self.timeout))
+        recurring.tap()
+        XCTAssertTrue(app.buttons["Nur diesen Termin"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Alle bis zur Deadline"].exists)
+    }
+
+    private func eventChoice(containing title: String) -> XCUIElement {
+        app.buttons.matching(identifier: "eventPicker.result")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+    }
+
     func testLinkDeadline() throws {
         try inspect("linkDeadline", title: "Deadline wählen")
         let picker = app.navigationBars["Deadline wählen"].firstMatch
@@ -348,7 +407,15 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
 
     func testMealItem() throws { try inspect("mealItem", title: "Muesli", largeText: true) }
     func testFoodPortion() throws { try inspect("foodPortion", title: "Menge", largeText: true) }
-    func testWaterEdit() throws { try inspect("waterEdit", title: "Wasser", largeText: true) }
+    func testWaterEdit() throws {
+        try inspect("waterEdit", title: "Wasser", largeText: true)
+        let pickerID = AccessibilityID.Capture.drinkDate
+        for id in ["\(pickerID).date", "\(pickerID).time"] {
+            let control = app.datePickers[id].firstMatch.buttons.firstMatch
+            scrollTo(control)
+            XCTAssertTrue(control.isEnabled, "\(id) must be editable")
+        }
+    }
     func testWorkout() throws { try inspect("workout", title: "Training") }
 
     func testWorkoutEnergyErrorDisablesSavingUntilCorrected() {
@@ -373,19 +440,23 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
 
     func testWorkoutAtLargeText() throws {
         try inspect("workout", title: "Training", largeText: true)
-        // The fixed morning clock and the bound of the native picker must agree.
-        // The picker carries the label. Its compact button exposes the displayed time.
-        let start = app.datePickers["moment.time"].firstMatch.buttons.firstMatch
-        guard start.waitForExistence(timeout: Self.timeout) else { return XCTFail("No start time button") }
-        let displayedStart = [start.label, start.value as? String ?? ""].joined(separator: " ")
-        XCTAssertTrue(displayedStart.contains("8:45"), "Wrong start for the 45-minute workout: \(displayedStart)")
-        let end = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "9:30")).firstMatch
-        XCTAssertTrue(end.exists, "The default duration should end at the fixed morning time")
         let activity = app.buttons["Art"].firstMatch
         XCTAssertEqual(activity.value as? String, "Krafttraining")
         activity.tap()
         tapButton("Wandern")
         eventually("The workout type did not update") { activity.value as? String == "Wandern" }
+        // At accessibility sizes the compact buttons expose the date and time separately.
+        let times = [(AccessibilityID.Capture.workoutStart, "8:45"), (AccessibilityID.Capture.workoutEnd, "9:30")]
+        for (id, expectedTime) in times {
+            let date = app.datePickers["\(id).date"].firstMatch.buttons.firstMatch
+            scrollTo(date)
+            XCTAssertTrue(date.isEnabled, "\(id) date must be editable")
+            let time = app.datePickers["\(id).time"].firstMatch.buttons.firstMatch
+            scrollTo(time)
+            XCTAssertTrue(time.isEnabled, "\(id) time must be editable")
+            let displayed = [time.label, time.value as? String ?? ""].joined(separator: " ")
+            XCTAssertTrue(displayed.contains(expectedTime), "Wrong time for \(id): \(displayed)")
+        }
         let calories = app.textFields["Kalorien (optional)"].firstMatch
         scrollTo(calories)
         XCTAssertGreaterThanOrEqual(calories.frame.height, Self.minimumTapTarget)
@@ -437,6 +508,35 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
     }
 
     func testCollection() throws { try inspect("collection", title: "Sammlung") }
+
+    func testFocusHistorySearchShowsFreeFocusAndRestoresWeeksAfterNoMatches() throws {
+        try inspect("focusWeek", title: "Sammlung")
+        let day = app.buttons["focus.collection.day.0"].firstMatch
+        let search = adaptiveListSearchField
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing focus history search") }
+        search.tap()
+        search.typeText("frei")
+        let session = app.descendants(matching: .any)["focus.collection.search.session.0"].firstMatch
+        let total = app.staticTexts["focus.collection.search.total"].firstMatch
+        eventually("Free focus was not included in the search total") {
+            session.exists && session.label.contains("Freier Fokus") && total.exists && total.label.contains("10 min")
+        }
+        XCTAssertTrue(session.label.contains("10 Minuten Fokus"))
+        XCTAssertTrue(session.label.contains("Vorzeitig beendet"))
+        XCTAssertNotNil(session.label.range(of: "[0-9]{4}", options: .regularExpression))
+        XCTAssertFalse(day.exists)
+
+        search.typeText("xyz")
+        let empty = app.staticTexts["focus.collection.search.empty"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(total.label, "Insgesamt 0 min Fokus")
+        XCTAssertFalse(session.exists)
+
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "freixyz".count))
+        XCTAssertTrue(day.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(total.exists)
+        XCTAssertFalse(empty.exists)
+    }
 
     func testFocusWeekKeepsDailyTargetsAndIdentifiesEarlySessions() throws {
         try inspect("focusWeek", title: "Sammlung", largeText: true)
@@ -509,11 +609,28 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         try AuditAllowlist.audit(app, screen: "AX3/dark GitHub › Projekte", for: [.textClipped])
     }
 
+    func testGitHubContactsFilterAndClear() {
+        launchApp(extraArguments: Self.morningClockArguments + [
+            "-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting", "-TagwerkUITestScreen", "layout.gitHubContacts"
+        ])
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@alex")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("987654")
+        XCTAssertTrue(row.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine Treffer für „987654“."].waitForExistence(timeout: Self.timeout))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6))
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+    }
+
     func testGitHubContacts() throws {
         try inspect("gitHubContacts", title: "GitHub-Kontakte", largeText: true)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@alex")).firstMatch
         guard row.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing contact mapping") }
         XCTAssertTrue(row.label.contains("Alex Weber"))
+        scrollTo(row)
         row.tap()
         XCTAssertTrue(app.navigationBars["@alex"].waitForExistence(timeout: Self.timeout))
         let choose = app.buttons["Aus Kontakten auswählen …"].firstMatch

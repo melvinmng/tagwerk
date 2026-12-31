@@ -112,8 +112,13 @@ enum HabitText {
     }
 
     /// The line under the name of a source in the picker; `nil` where the title says it all.
-    static func sourceSubtitle(_ source: HabitSource) -> String? {
-        source == .movement ? String(localized: "Training erfasst oder Schrittziel erreicht") : nil
+    static func sourceSubtitle(_ source: HabitSource, owner: Habit? = nil) -> String? {
+        let detail = source == .movement ? String(localized: "Training erfasst oder Schrittziel erreicht") : nil
+        guard let owner else { return detail }
+        let reservation = owner.pausedSince == nil
+            ? String(localized: "Belegt durch „\(owner.name)“ (aktiv)")
+            : String(localized: "Belegt durch „\(owner.name)“ (pausiert)")
+        return [detail, reservation].compactMap { $0 }.joined(separator: "\n")
     }
 
     // MARK: States of a row (GW2a, GW3b)

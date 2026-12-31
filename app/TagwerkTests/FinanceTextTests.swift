@@ -8,6 +8,19 @@ struct FinanceTextTests {
     let calendar = testCalendar()
     let german = Locale(identifier: "de_DE")
 
+    @Test func balanceChange_distinguishesDirectionNoChangeAndMissingHistory() {
+        let increase = FinanceText.balanceChange(123, locale: german)
+        let decrease = FinanceText.balanceChange(-123, locale: german)
+        #expect(increase.visible.hasPrefix("+1,23"))
+        #expect(decrease.visible.hasPrefix("−1,23"))
+        #expect(increase.spoken.hasSuffix("mehr als zuvor"))
+        #expect(decrease.spoken.hasSuffix("weniger als zuvor"))
+        #expect(plain(decrease.spoken).contains("1,23 Euro"))
+        #expect(FinanceText.balanceChange(0).visible == "Unverändert")
+        #expect(FinanceText.balanceChange(nil).spoken == "Kein früherer Stand")
+        #expect(FinanceText.balanceChange(1, locale: Locale(identifier: "en_US")).visible.hasPrefix("+€0.01"))
+    }
+
     @Test func axisAmount_distinguishesSmallBalancesAndUsesCompactUnitsForLargeValues() {
         let ticks: [Int64] = [-12_500, 0, 12_500, 25_000, 100_000, 150_000, 100_000_000]
         let labels = ticks.map { FinanceText.axisAmount($0, locale: german) }
@@ -67,6 +80,12 @@ struct FinanceTextTests {
         #expect(debt.hasPrefix("\u{2212}3.200,00"))
         // The sign of a negative amount appears once.
         #expect(!debt.dropFirst().contains("\u{2212}") && !debt.contains("-"))
+    }
+
+    @Test func minimumCentBalanceKeepsItsMagnitudeAndSign() {
+        let digits = "92.233.720.368.547.758,08"
+        #expect(FinanceText.amount(.min, locale: german).hasPrefix("−" + digits))
+        #expect(FinanceText.spokenAmount(.min, locale: german).hasPrefix("minus " + digits))
     }
 
     @Test func liability_isSpokenAsDebt() {

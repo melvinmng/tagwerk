@@ -112,6 +112,59 @@ struct TrendModelTests {
 
     // MARK: Weight
 
+    @Test func weight_lateHealthResponseKeepsNewerListChartAndMean() async {
+        let health = FakeHealthStore()
+        health.setGroupAccess(.asked, for: .body)
+        health.foreignWeights = [ForeignWeight(id: UUID(), date: noon, kilograms: 86, sourceName: "Scale")]
+        addWeight(-3, 83)
+        addWeight(-2, 82)
+        addWeight(-1, 81)
+        let model = makeModel(health)
+
+        let gate = Gate()
+        health.holdNextWeightRead(at: gate)
+        let older = Task { await model.reload() }
+        await gate.waitUntilEntered()
+        health.foreignWeights = [ForeignWeight(id: UUID(), date: noon, kilograms: 80, sourceName: "Scale")]
+        await model.reload()
+        #expect(model.summary.mean == 81.5)
+        gate.open()
+        await older.value
+
+        #expect(model.measurementList.map(\.kilograms) == [80, 81, 82, 83])
+        #expect(model.visibleMeasurements.map(\.kilograms) == [83, 82, 81, 80])
+        #expect(model.meanLine.map(\.kilograms) == [82, 81.5])
+        #expect(model.summary.mean == 81.5)
+    }
+
+    @Test func weight_lateHealthResponseDoesNotRestoreDeletedMeasurement() async throws {
+        let health = FakeHealthStore()
+        health.setGroupAccess(.asked, for: .body)
+        addWeight(-2, 82)
+        addWeight(-1, 81)
+        addWeight(0, 80)
+        let model = makeModel(health)
+        await model.reload()
+        let id = try #require(model.measurementList.first?.id)
+        #expect(model.summary.mean == 81)
+
+        let gate = Gate()
+        health.holdNextWeightRead(at: gate)
+        let older = Task { await model.reload() }
+        await gate.waitUntilEntered()
+        await model.capture.delete(id)
+        await model.reload()
+        #expect(model.summary.mean == nil)
+        gate.open()
+        await older.value
+
+        #expect(!model.measurements.contains { $0.id == id })
+        #expect(model.measurementList.map(\.kilograms) == [81, 82])
+        #expect(model.visibleMeasurements.map(\.kilograms) == [82, 81])
+        #expect(model.meanLine.isEmpty)
+        #expect(model.summary.mean == nil)
+    }
+
     @Test func weight_meanTrendAndGoalLine() async {
         for (offset, kg) in [(0, 80.0), (-1, 81.0), (-2, 82.0), (-28, 82.0), (-29, 83.0), (-30, 84.0)] { addWeight(offset, kg) }
         let model = makeModel()
@@ -135,6 +188,56 @@ struct TrendModelTests {
         #expect(model.measurementList.map(\.kilograms) == [82.5, 83.2], "newest first")
         #expect(model.measurementList.last?.sourceName == "Waage")
         #expect(!model.offersBodyAccess)
+    }
+
+    @Test func weight_markerFollowsAnEditDeletionAndUndoAcrossSources() async {
+        let health = FakeHealthStore()
+        health.setGroupAccess(.asked, for: .body)
+        let morning = today.startDate(in: calendar).addingTimeInterval(7 * 3600)
+        let scale = ForeignWeight(id: UUID(), date: morning, kilograms: 81, sourceName: "Waage")
+        health.foreignWeights = [scale]
+        var mine = WeightValue(id: UUID(), date: morning.addingTimeInterval(3600), kilograms: 80)
+        intake.addWeight(mine)
+        addWeight(0, 83, hour: 10)
+        addWeight(-1, 82)
+        let model = makeModel(health)
+        await model.reload()
+        #expect(model.markedWeightIDs == [scale.id])
+        #expect(model.summary.latest?.kilograms == scale.kilograms)
+
+        mine.date = morning
+        await model.capture.saveWeight(mine, isNew: false)
+        await model.reload()
+        #expect(model.measurementList.map(\.kilograms) == [83, 81, 80, 82])
+        #expect(model.markedWeightIDs == [mine.id])
+        #expect(model.summary.latest?.kilograms == mine.kilograms)
+
+        await model.capture.delete(mine.id)
+        await model.reload()
+        #expect(model.markedWeightIDs == [scale.id])
+        #expect(model.summary.latest?.kilograms == scale.kilograms)
+        await model.capture.undoLast()
+        await model.reload()
+        #expect(model.markedWeightIDs == [mine.id])
+        #expect(model.summary.latest?.kilograms == mine.kilograms)
+    }
+
+    @Test func weight_lateHealthReadCannotRestoreADeletedMarker() async {
+        let health = FakeHealthStore()
+        health.setGroupAccess(.asked, for: .body)
+        let first = WeightValue(id: UUID(), date: noon.addingTimeInterval(-3600), kilograms: 80)
+        intake.addWeight(first)
+        health.foreignWeights = [ForeignWeight(id: UUID(), date: noon, kilograms: 81, sourceName: "Waage")]
+        let model = makeModel(health)
+        health.onForeignWeightsRead = {
+            health.onForeignWeightsRead = nil
+            await model.capture.delete(first.id)
+            await model.reload()
+        }
+        await model.reload()
+        #expect(model.measurementList.map(\.kilograms) == [81])
+        #expect(model.markedWeightIDs.isEmpty)
+        #expect(model.summary.latest?.kilograms == 81)
     }
 
     @Test func weight_offersTheBodyAccessUntilItWasAsked() async {

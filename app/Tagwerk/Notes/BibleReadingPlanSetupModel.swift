@@ -104,6 +104,26 @@ final class BibleReadingPlanSetupModel {
         }
     }
 
+    enum WeekdayPreset: String, CaseIterable {
+        case workweek, weekend, daily
+
+        var days: Set<Int> {
+            switch self {
+            case .workweek: Set(2...6)
+            case .weekend: [7, 1]
+            case .daily: Set(1...7)
+            }
+        }
+    }
+
+    var weekdayPreset: WeekdayPreset? {
+        WeekdayPreset.allCases.first { $0.days == weekdays }
+    }
+
+    func apply(_ preset: WeekdayPreset) {
+        weekdays = preset.days
+    }
+
     func toggle(weekday: Int) {
         if weekdays.contains(weekday) { weekdays.remove(weekday) } else { weekdays.insert(weekday) }
     }

@@ -28,6 +28,14 @@ extension PlanningModel {
         return DateInterval(start: start, duration: TimeInterval(range.count * 60))
     }
 
+    func movedBlockWarning(_ block: CalendarEvent, at target: DateInterval) -> String? {
+        switch overlap(start: target.start, end: target.end, excluding: block.id) {
+        case .none: nil
+        case .one(let title): String(localized: "Der Zeitblock überschneidet sich mit „\(title)“.")
+        case .several(let count): String(localized: "Der Zeitblock überschneidet sich mit \(count) Terminen.")
+        }
+    }
+
     /// Save the exact preview. The sheet handles a failed write locally and keeps its selection.
     func moveBlockReportingErrors(_ block: CalendarEvent, to target: DateInterval) async throws {
         let moved = try calendarStore.moveBlock(id: block.id, to: target.start, end: target.end,
@@ -590,6 +598,11 @@ extension PlanningModel {
         case 1: return .one(overlapping[0].title)
         default: return .several(overlapping.count)
         }
+    }
+
+    func newBlockWarning(start: Date, end: Date) -> String? {
+        let conflict = overlap(start: start, end: end, excluding: nil)
+        return conflict == .none ? nil : conflict.fitText
     }
 
     /// The alarms of an event (one occurrence for a series), shown in the event editor.

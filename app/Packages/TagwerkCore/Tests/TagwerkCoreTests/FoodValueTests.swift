@@ -39,9 +39,33 @@ struct FoodValueTests {
         #expect(item.amount.hasPrefix("2 "))
     }
 
-    @Test func portion_fractionalAmountKeepsOneDecimal() {
-        #expect(skyr().amountText(12.5, locale: german) == "12,5 g")
-        #expect(skyr().amountText(180, locale: german) == "180 g")
+    @Test func portion_fractionalPiecesKeepPrecisionInMeal() {
+        let bar = FoodValue(name: "Bar", reference: .perPiece(grams: 45), kcal: 168, protein: 15,
+                            nutrients: NutrientValues(fiber: 4))
+        let english = Locale(identifier: "en_US")
+        for (locale, amount, number) in [(german, 0.25, "0,25"), (german, 1.75, "1,75"),
+                                         (english, 0.25, "0.25"), (english, 1.75, "1.75"),
+                                         (german, 2.0, "2"), (english, 2.0, "2")] {
+            let expected = "\(number) \(bar.reference.amountUnit)"
+            #expect(bar.amountText(amount, locale: locale) == expected)
+            let item = bar.item(amount: amount, locale: locale)
+            #expect(item.amount == expected)
+            #expect(item.factor == 1)
+            #expect(item.kcal == 168 * amount)
+            #expect(item.protein == 15 * amount)
+            #expect(item.fiber == 4 * amount)
+        }
+    }
+
+    @Test func portion_metricAmountsOmitTrailingZeros() {
+        let milk = FoodValue(name: "Milk", reference: .per100ml, kcal: 47)
+        let english = Locale(identifier: "en_US")
+        for (locale, amount, number) in [(german, 12.25, "12,25"), (english, 12.25, "12.25"),
+                                         (german, 12.5, "12,5"), (english, 12.5, "12.5"),
+                                         (german, 180.0, "180"), (english, 180.0, "180")] {
+            #expect(skyr().item(amount: amount, locale: locale).amount == "\(number) g")
+            #expect(milk.item(amount: amount, locale: locale).amount == "\(number) ml")
+        }
     }
 
     @Test func item_fromFood_isExact() {

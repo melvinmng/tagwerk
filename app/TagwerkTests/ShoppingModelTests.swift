@@ -57,6 +57,81 @@ struct ShoppingModelTests {
         #expect(model.sections.count == 2)
     }
 
+    @Test func reload_keepsBothHalvesOfTheNewestReadOfTheSameList() async {
+        await model.reload()
+        var changes = 0
+        model.onNamesChanged = { changes += 1 }
+        store.records["milk"] = nil
+        store.afterReadingCompletedReminders = { [store, model] in
+            // A category refresh must still use the last complete read.
+            model.refreshSections()
+            #expect(model.openItems.map(\.id) == ["bananas", "milk"])
+            store.records["eggs-new"]?.isCompleted = false
+            store.records["eggs-new"]?.completedAt = nil
+            await model.reload()
+        }
+
+        await model.reload()
+
+        #expect(Set(model.openItems.map(\.id)) == ["bananas", "eggs-new"])
+        #expect(model.completedItems.map(\.id) == ["eggs-old"])
+        #expect(changes == 1)
+    }
+
+    @Test(arguments: [true, false], [true, false])
+    func reload_ignoresLateResultsAfterSwitchingLists(duringOpenRead: Bool, reloadAgain: Bool) async {
+        var changes = 0
+        model.onNamesChanged = { changes += 1 }
+        let switchList: @MainActor () async -> Void = { [store, settings, model] in
+            store.beforeReadingOpenReminders = nil
+            settings.shoppingListID = "uni"
+            if reloadAgain { await model.reload() }
+        }
+        if duringOpenRead {
+            store.beforeReadingOpenReminders = switchList
+        } else {
+            store.afterReadingCompletedReminders = switchList
+        }
+
+        await model.reload()
+
+        #expect(model.state == .ready)
+        #expect(model.listTitle == "Uni")
+        #expect(model.openItems.map(\.id) == ["essay"])
+        #expect(model.sections.flatMap(\.items).map(\.id) == ["essay"])
+        #expect(model.completedItems.map(\.id) == ["foreign-done"])
+        #expect(store.completedIntervals.count == (duringOpenRead ? 1 : 2))
+        #expect(changes == 1)
+    }
+
+    @Test(arguments: [ShoppingModel.State.accessDenied, .noList, .listMissing], [true, false])
+    func reload_staysEmptyWhenTheListBecomesUnavailable(expected: ShoppingModel.State, reloadAgain: Bool) async {
+        await model.reload()
+        store.afterReadingCompletedReminders = { [store, settings, model] in
+            let lists = store.listInfos
+            switch expected {
+            case .accessDenied: store.accessState = .denied
+            case .noList: settings.shoppingListID = nil
+            case .listMissing: store.listInfos.removeAll()
+            case .ready: Issue.record("Expected an unavailable list")
+            }
+            if reloadAgain {
+                await model.reload()
+                // Restoring availability alone must not revive the request that predated the clear.
+                store.accessState = .fullAccess
+                settings.shoppingListID = "shop"
+                store.listInfos = lists
+            }
+        }
+
+        await model.reload()
+        model.refreshSections()
+
+        #expect(model.state == expected)
+        #expect(model.listTitle == nil)
+        #expect(model.openItems.isEmpty && model.completedItems.isEmpty && model.sections.isEmpty)
+    }
+
     @Test func shareTextRequiresCurrentAccessAndTheSameListEvenBeforeReload() async {
         let original = store.records
         await model.reload()
@@ -90,6 +165,20 @@ struct ShoppingModelTests {
         for item in model.openItems { #expect(names[item.id] == model.categoryName(of: item)) }
     }
 
+    @Test(arguments: [true, false])
+    func add_neverWritesAcrossAListSwitch(reloadFirst: Bool) async {
+        await model.reload()
+        if reloadFirst {
+            store.afterReadingCompletedReminders = { [settings] in settings.shoppingListID = "uni" }
+        } else {
+            settings.shoppingListID = "uni"
+        }
+        let report = await model.add([ParsedItem(name: "Milch", quantity: "2")], reloadFirst: reloadFirst)
+        #expect(report.failedIndices == [0])
+        #expect(store.createCount == 0 && store.saveCount == 0)
+        #expect(store.records["milk"]?.notes == "1")
+    }
+
     @Test func add_afterAFreshLoad_skipsTheLeadingReload() async {
         await model.reload()
         let calls = store.openReminderCalls
@@ -114,20 +203,37 @@ struct ShoppingModelTests {
     }
 
     @Test func add_openDuplicate_createsNothing_replacesQuantity() async {
-        let report = await model.add([ParsedItem(name: "milch", quantity: "2")])
+        store.records["milk"]?.notes = "1 l"
+        let report = await model.add(ShoppingInputParser.parse("2 l milch"))
         #expect(store.createCount == 0)
-        #expect(store.records["milk"]?.notes == "2")
-        #expect(report == ShoppingModel.AddReport(alreadyOnList: ["Milch"]))
-        _ = await model.add([ParsedItem(name: "Milch", quantity: nil)])
-        #expect(store.records["milk"]?.notes == "2")
-        #expect(store.createCount == 0)
+        #expect(store.records["milk"]?.notes == "2 l")
+        #expect(report.alreadyOnList == ["Milch"])
+        #expect(report.quantityChanges == [.init(name: "Milch", quantity: "2 l")])
+        #expect(ShoppingInput.feedback(report, remainingCount: 0) == "Menge für Milch auf 2 l geändert")
+    }
+
+    @Test func add_sameOrMissingQuantity_reportsOnlyDuplicate() async {
+        store.records["milk"]?.notes = " 1 l "
+        for input in ["1 l Milch", "Milch"] {
+            let report = await model.add(ShoppingInputParser.parse(input))
+            #expect(report == ShoppingModel.AddReport(alreadyOnList: ["Milch"]))
+            #expect(ShoppingInput.feedback(report, remainingCount: 0) == "Milch steht schon drauf")
+            #expect(store.records["milk"]?.notes == "1 l")
+            #expect(store.createCount == 0)
+        }
+    }
+
+    @Test func add_repeatedQuantity_reportsOnlyLastSavedValue() async {
+        let report = await model.add(ShoppingInputParser.parse("2 l Milch, 3 l Milch, Milch"))
+        #expect(report.alreadyOnList == ["Milch", "Milch", "Milch"])
+        #expect(ShoppingInput.feedback(report, remainingCount: 0) == "Menge für Milch auf 3 l geändert")
     }
 
     @Test func add_openItemWithLongNotes_keepsNotes() async {
         store.records["milk"]?.notes = "1\nnur Bio"
         let report = await model.add([ParsedItem(name: "Milch", quantity: "3")])
         #expect(store.records["milk"]?.notes == "1\nnur Bio")
-        #expect(report.alreadyOnList == ["Milch"])
+        #expect(report == ShoppingModel.AddReport(alreadyOnList: ["Milch"]))
     }
 
     @Test func add_recentlyCompleted_reopensNewest() async {
@@ -136,7 +242,7 @@ struct ShoppingModelTests {
         #expect(store.records["eggs-new"]?.notes == "10")
         #expect(store.records["eggs-old"]?.isCompleted == true)
         #expect(store.createCount == 0)
-        #expect(report.reopened == ["Eier"])
+        #expect(report == ShoppingModel.AddReport(reopened: ["Eier"]))
         #expect(model.openItems.contains { $0.id == "eggs-new" })
     }
 
@@ -161,6 +267,8 @@ struct ShoppingModelTests {
         let report = await model.add(entries.map(\.item))
         #expect(report.failedIndices.map { entries[$0].source } == ["2 Milch", "4 Milch"])
         #expect(report.added == ["Tee"])
+        #expect(report.quantityChanges.isEmpty && report.alreadyOnList.isEmpty)
+        #expect(store.records["milk"]?.notes == "1")
     }
 
     @Test func add_listMissing_writesNothing() async {
@@ -356,6 +464,29 @@ struct ShoppingModelTests {
         #expect(store.records["bananas"]?.title == "Bio-Bananen" && store.records["bananas"]?.notes == "6\nreif")
     }
 
+    @Test func editor_detectsChangesToEachEditableFieldAndClearsAfterReverting() async throws {
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "bananas" })
+        let editor = ShoppingItemEditor(model: model, item: item)
+        let initialCategoryID = editor.categoryID
+        #expect(!editor.hasChanges)
+
+        editor.name = "Bio-Bananen"
+        #expect(editor.hasChanges)
+        editor.name = item.name
+        #expect(!editor.hasChanges)
+
+        editor.quantity = "2"
+        #expect(editor.hasChanges)
+        editor.quantity = ""
+        #expect(!editor.hasChanges)
+
+        editor.categoryID = try category(.household)
+        #expect(editor.hasChanges)
+        editor.categoryID = initialCategoryID
+        #expect(!editor.hasChanges)
+    }
+
     @Test func editor_keepsDraftAfterFailedSaveAndRetriesOnce() async throws {
         await model.reload()
         let item = try #require(model.openItems.first { $0.id == "milk" })
@@ -369,7 +500,7 @@ struct ShoppingModelTests {
 
         #expect(await !editor.save())
         #expect(editor.errorMessage == String(localized: "Speichern fehlgeschlagen. Bitte erneut versuchen."))
-        #expect(editor.canSave)
+        #expect(editor.canSave && editor.hasChanges)
         #expect(editor.name == "Hafermilch" && editor.quantity == "2 Packungen" && editor.categoryID == produce)
         #expect(store.records[item.id]?.title == item.name && store.records[item.id]?.notes == item.quantity)
         #expect(store.saveCount == 0)
@@ -437,10 +568,11 @@ struct ShoppingModelTests {
         let item = try #require(model.openItems.first { $0.id == "milk" })
         let editor = ShoppingItemEditor(model: model, item: item)
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        editor.name = "Hafermilch"
         store.failingDeleteIDs.insert(item.id)
 
         #expect(await !editor.delete(undo: undo))
-        #expect(editor.canEdit)
+        #expect(editor.canEdit && editor.hasChanges && editor.name == "Hafermilch")
         #expect(editor.errorMessage == String(localized: "Löschen fehlgeschlagen. Bitte erneut versuchen."))
         #expect(undo.notice == nil && store.records[item.id] != nil)
 
@@ -487,6 +619,97 @@ struct ShoppingModelTests {
         // "Reis" was completed eight days ago and is not shown under "Erledigt", but it counts.
         let total = await model.allCompletedCount()
         #expect(total == 3)
+    }
+
+    @Test func clearListConfirmationUsesFreshIDsAndKeepsLaterAdditions() async throws {
+        await model.reload()
+        let early = try store.create(title: "Milch", notes: nil, due: nil, ekPriority: 0, listID: "shop", recurrence: nil)
+        let plan = try #require(await model.prepareDeletion(.entireList, in: "shop"))
+        #expect(plan.listID == "shop")
+        #expect(plan.completedCount == 3)
+        #expect(plan.itemIDs == ["milk", "bananas", "eggs-new", "eggs-old", "rice", early.id])
+        let late = try store.create(title: "Milch", notes: nil, due: nil, ekPriority: 0, listID: "shop", recurrence: nil)
+        let done = try store.create(title: "Brot", notes: nil, due: nil, ekPriority: 0, listID: "shop", recurrence: nil)
+        try await model.checkOff(id: done.id)
+        #expect(plan.count == 6)
+        #expect(await model.remove(plan) == 6)
+        #expect(Set(store.records.keys) == [late.id, done.id, "essay", "foreign-done"])
+    }
+
+    @Test func completedConfirmationProtectsReopenedAndNewlyCompletedItems() async throws {
+        await model.reload()
+        let plan = try #require(await model.prepareDeletion(.completed, in: "shop"))
+        #expect(plan.itemIDs == ["eggs-new", "eggs-old", "rice"])
+        try await model.reopen(id: "eggs-old")
+        try await model.checkOff(id: "milk")
+        #expect(plan.count == 3)
+        #expect(await model.remove(plan) == 2)
+        #expect(store.records["eggs-old"]?.isCompleted == false)
+        #expect(store.records["milk"]?.isCompleted == true)
+        #expect(store.records["rice"] == nil && store.records["eggs-new"] == nil)
+    }
+
+    @Test func confirmationUndoRestoresOnlySuccessfulDeletesWithTheirLatestFields() async throws {
+        defer { withExtendedLifetime(container) {} }
+        await model.reload()
+        let plan = try #require(await model.prepareDeletion(.entireList, in: "shop"))
+        store.records["milk"]?.listID = "uni"
+        store.records["bananas"] = nil
+        store.failingDeleteIDs = ["eggs-new", "eggs-old"]
+        store.records["rice"]?.notes = "2 kg"
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        #expect(await model.remove(plan, undo: undo) == 1)
+        #expect(undo.notice?.title == "Reis")
+        #expect(store.records["milk"]?.listID == "uni")
+        #expect(store.records["eggs-new"] != nil && store.records["eggs-old"] != nil)
+        undo.perform()
+        let refresh = try #require(model.reloadAfterDeletionUndo)
+        await refresh.value
+        #expect(store.createCount == 1)
+        #expect(store.records.values.contains { $0.title == "Reis" && $0.notes == "2 kg" && $0.isCompleted })
+    }
+
+    @Test func deletionRequiresTheVisibleListToMatchTheSelection() async {
+        await model.reload()
+        let original = store.records
+        settings.shoppingListID = "uni"
+        #expect(await model.prepareDeletion(.entireList, in: "uni") == nil)
+        #expect(await model.prepareDeletion(.completed, in: "shop") == nil)
+        #expect(await model.clearList() == 0)
+        #expect(await model.removeAllCompleted() == 0)
+        #expect(store.records == original)
+    }
+
+    @Test func listSwitchWhilePreparingCancelsTheQuestion() async {
+        await model.reload()
+        store.beforeReadingOpenReminders = { [settings] in settings.shoppingListID = "uni" }
+        #expect(await model.prepareDeletion(.entireList, in: "shop") == nil)
+    }
+
+    @Test(arguments: [ShoppingModel.DeletionScope.entireList, .completed])
+    func listSwitchAfterConfirmationWasPreparedCancelsDeletion(scope: ShoppingModel.DeletionScope) async throws {
+        await model.reload()
+        let plan = try #require(await model.prepareDeletion(scope, in: "shop"))
+        settings.shoppingListID = "uni"
+        store.records["rice"]?.listID = "uni"
+        await model.reload()
+        let original = store.records
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        #expect(await model.remove(plan, undo: undo) == 0)
+        #expect(store.records == original)
+        #expect(undo.notice == nil)
+    }
+
+    @Test func confirmationRequiresContinuedAccessToTheList() async throws {
+        await model.reload()
+        let plan = try #require(await model.prepareDeletion(.entireList, in: "shop"))
+        let original = store.records
+        store.accessState = .denied
+        #expect(await model.remove(plan) == 0)
+        store.accessState = .fullAccess
+        store.listInfos.removeAll { $0.id == "shop" }
+        #expect(await model.remove(plan) == 0)
+        #expect(store.records == original)
     }
 
     @Test(arguments: [true, false])
@@ -548,8 +771,9 @@ struct ShoppingModelTests {
         #expect(store.createCount == 0)
     }
 
-    @Test func removeAllCompleted_deletesOlderThanSevenDaysToo() async {
-        await model.reload()
+    @Test(arguments: [true, false])
+    func removeAllCompleted_deletesOlderThanSevenDaysToo(reloadFirst: Bool) async {
+        if reloadFirst { await model.reload() }
         let removed = await model.removeAllCompleted()
         #expect(removed == 3)
         #expect(!store.records.values.contains { $0.listID == "shop" && $0.isCompleted })

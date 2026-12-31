@@ -194,6 +194,9 @@ struct WeightDetailView: View {
                 WrappingTextLabel(text: measurement.date.formatted(measurementStyle), style: .subheadline)
                 WrappingTextLabel(text: measurement.sourceName ?? String(localized: "Tagwerk"), style: .caption1,
                                   color: UIColor(Color.secondaryText))
+                if model.markedWeightIDs.contains(measurement.id) {
+                    WrappingTextLabel(text: String(localized: "Zählt für den Trend"), style: .caption1, bold: true)
+                }
             }
         } value: {
             VStack(alignment: typeSize >= .xxLarge ? .leading : .trailing, spacing: 2) {

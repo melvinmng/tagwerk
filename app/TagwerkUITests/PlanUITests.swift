@@ -46,6 +46,48 @@ final class PlanUITests: UITestCase {
         tab("Planen", file: file, line: line)
     }
 
+    func testWorkdayBlockChoicesAnnounceSelectionAndCancelDeletion() {
+        draftLiteratureBlock()
+        let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")].firstMatch
+        let save = app.buttons["Sichern"].firstMatch
+        let workday = app.switches["Arbeitstag"].firstMatch
+        func saveAndReopen() {
+            save.tap()
+            waitUntilGone(save)
+            scrollClearOfTabBar(task).tap()
+            XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+            dragUntilClearOfBars(workday, towardsTopWhileAbsent: false, what: "Workday")
+        }
+
+        // Clear only the assignment. Setting a day again exercises the choice without driving the system date picker.
+        saveAndReopen()
+        XCTAssertEqual(workday.value as? String, "1")
+        tapSettingsSwitch(workday)
+        eventually("The workday was not cleared") { workday.value as? String == "0" }
+        saveAndReopen()
+        XCTAssertEqual(workday.value as? String, "0")
+        tapSettingsSwitch(workday)
+
+        let move = app.buttons["Künftige Zeitblöcke mitverschieben"].firstMatch
+        let delete = app.buttons["Künftige Zeitblöcke löschen"].firstMatch
+        dragUntilClearOfBars(delete, towardsTopWhileAbsent: false, what: "Delete future time blocks")
+        XCTAssertTrue(move.isSelected)
+        XCTAssertFalse(delete.isSelected)
+        delete.tap()
+        eventually("The workday choice did not change") { delete.isSelected && !move.isSelected }
+        let warning = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beim Sichern werden die künftigen Zeitblöcke")).firstMatch
+        scrollTo(warning)
+        XCTAssertTrue(warning.label.contains("aus dem Kalender gelöscht"))
+        let cancel = app.buttons["Tageswechsel abbrechen"].firstMatch
+        dragUntilClearOfBars(cancel, towardsTopWhileAbsent: false, what: "Cancel workday change")
+        cancel.tap()
+        waitUntilGone(delete)
+        dragUntilClearOfBars(workday, towardsTopWhileAbsent: true, what: "Restored workday")
+        XCTAssertEqual(workday.value as? String, "0")
+        scrollTo(app.buttons["Zeitblock löschen"].firstMatch)
+        tapButton("Abbrechen")
+    }
+
     func testRemovingDraftBlockOffersUndoBeforeSaving() throws {
         draftLiteratureBlock()
         let remove = app.buttons["Entfernen"].firstMatch
@@ -115,6 +157,33 @@ final class PlanUITests: UITestCase {
         // Tomorrow may open with 10:00 above the viewport. Reveal the block on the new day before checking its time.
         guard revealInDayView(block) else { return }
         XCTAssertTrue(block.label.contains("10:00–10:30"), "The move changed the block's time range")
+    }
+
+    func testLinkEventSearchesTaskTitleAndList() {
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
+        scrollTo(event)
+        event.tap()
+
+        let linkTask = app.buttons["Mit Aufgabe verknüpfen …"].firstMatch
+        scrollTo(linkTask)
+        linkTask.tap()
+        let picker = app.navigationBars["Aufgabe wählen"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("sichten Demo Aufgaben")
+
+        onScreen(label: "Literatur sichten").tap()
+        waitUntilGone(picker)
+        waitUntilGone(app.navigationBars["Termin"].firstMatch)
+        scrollTo(event)
+        event.tap()
+        let unlink = app.buttons["Verknüpfung lösen"].firstMatch
+        scrollTo(unlink)
+        XCTAssertTrue(unlink.isHittable)
     }
 
     /// The week lists the events of its days (#259) in the rows of the day list; a tap opens the sheet of the event as in the

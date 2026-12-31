@@ -140,7 +140,10 @@ private struct UnplannedDrawerContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField(form: "Ungeplante suchen", text: $search)
+            TextField("Ungeplante suchen", text: $search, prompt: Text("Titel, #42 oder ABC-7").foregroundStyle(.secondaryText))
+                .accessibilityLabel("Ungeplante suchen")
+                .accessibilityHint("Titel, #42 oder ABC-7")
+                .autocorrectionDisabled()
                 .focused(isSearching)
                 .submitLabel(.search)
                 .textFieldStyle(.roundedBorder)
@@ -161,15 +164,17 @@ private struct UnplannedDrawerList: View {
     @State private var otherPage = UnplannedDrawer.OtherTasksPage()
 
     var body: some View {
+        let choices = UnplannedDayChoices(range: model.range, today: model.today, calendar: model.calendar,
+                                          monthContaining: model.scope == .month ? model.anchor : nil)
         List {
             if !sections.dueInRange.isEmpty {
-                Section { ForEach(sections.dueInRange) { row($0) } } header: {
+                Section { ForEach(sections.dueInRange) { row($0, choices: choices) } } header: {
                     Text("Fällig in diesem Zeitraum").foregroundStyle(.secondaryText)
                 }
             }
             if !sections.other.isEmpty {
                 Section {
-                    ForEach(otherPage.visibleTasks(in: sections.other)) { row($0) }
+                    ForEach(otherPage.visibleTasks(in: sections.other)) { row($0, choices: choices) }
                     if otherPage.hasMore(in: sections.other) {
                         Button("Weitere zeigen") { otherPage.showMore() }
                     }
@@ -186,10 +191,16 @@ private struct UnplannedDrawerList: View {
         .scrollContentBackground(.hidden)
     }
 
-    private func row(_ task: TaskItem) -> some View {
-        HStack {
+    private func row(_ task: TaskItem, choices: UnplannedDayChoices) -> some View {
+        let days = choices.days(for: task)
+        return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: BlockPlanner.blockTitle(for: task)).fixedSize(horizontal: false, vertical: true)
+                if task.id.source.isRemote && !task.container.name.isEmpty {
+                    Text(verbatim: task.container.name)
+                        .font(.caption).foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 WrappingRowLayout(spacing: 6) {
                     if let due = task.due {
                         Text(DueText.text(due, now: model.now(), calendar: model.calendar))
@@ -197,30 +208,29 @@ private struct UnplannedDrawerList: View {
                     Text(EstimateHours.text(minutes: task.estimateMinutes))
                 }
                 .font(.caption).foregroundStyle(.secondaryText)
+                if days.isEmpty {
+                    (choices.daysFromToday.isEmpty
+                     ? Text("Dieser Zeitraum liegt bereits in der Vergangenheit.")
+                     : Text("Das persönliche Startdatum liegt nach diesem Zeitraum."))
+                        .font(.caption).foregroundStyle(.secondaryText)
+                }
             }
             Spacer()
-            Menu {
-                ForEach(daysInRange, id: \.self) { day in
-                    Button(day.startDate(in: model.calendar).formatted(.dateTime.weekday(.wide).day().month())) {
-                        Task { await model.assign(task.id, to: day) }
+            if !days.isEmpty {
+                Menu {
+                    ForEach(days, id: \.self) { day in
+                        Button(day.startDate(in: model.calendar).formatted(.dateTime.weekday(.wide).day().month())) {
+                            Task { await model.assign(task.id, to: day) }
+                        }
                     }
+                } label: {
+                    Image(systemName: "plus.circle.fill").font(.title3).minimumTapTarget()
                 }
-            } label: {
-                Image(systemName: "plus.circle.fill").font(.title3).minimumTapTarget()
+                .accessibilityLabel("Auf einen Tag einplanen")
+                .accessibilityValue(task.title)
             }
-            .accessibilityLabel("Auf einen Tag einplanen")
-            .accessibilityValue(task.title)
         }
         .draggable(task.id.key)
         .listRowBackground(Color.clear)
-    }
-
-    /// Week: its seven days; month: the days of the shown month from today on.
-    private var daysInRange: [PlanDay] {
-        let days = model.days.map(\.day)
-        if model.scope == .month {
-            return days.filter { $0.month == model.anchor.month && $0 >= model.today }
-        }
-        return days
     }
 }

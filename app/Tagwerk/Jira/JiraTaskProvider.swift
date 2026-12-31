@@ -20,6 +20,7 @@ final class JiraTaskProvider: TaskProvider {
     private var listed = Set<String>()
     private var generation = 0
     private var fetchedAt: Date?
+    private var directoryDate: Date?
     private var writes = Set<String>()
     @ObservationIgnored var onIssueAccessLost: ((TaskID) -> Void)?
     @ObservationIgnored var onSessionEnded: (() -> Void)?
@@ -52,6 +53,8 @@ final class JiraTaskProvider: TaskProvider {
         listed.sorted().compactMap { records[$0] }.map(item)
     }
 
+    func invalidateDirectory() { directoryDate = nil }
+
     func choose(_ ids: Set<String>?, persist: Bool = true) {
         if persist { persistSelection(ids) }
         guard selection != ids else { return }
@@ -61,6 +64,7 @@ final class JiraTaskProvider: TaskProvider {
         scopeWarning = nil
         listed.removeAll()
         records.removeAll()
+        directoryDate = nil
         fetchedAt = nil
         offlineSince = nil
         offlineReason = nil
@@ -75,6 +79,7 @@ final class JiraTaskProvider: TaskProvider {
         catalog = JiraCatalog()
         records.removeAll()
         listed.removeAll()
+        directoryDate = nil
         fetchedAt = nil
     }
 
@@ -137,7 +142,11 @@ final class JiraTaskProvider: TaskProvider {
                 let me = try await api.request("rest/api/3/myself")
                 account = try await api.session.restoreIdentity(me)
             }
-            var fresh = try await api.catalog(previous: catalog)
+            // The assigned search is authoritative on every sync. A recent directory is
+            // sufficient for automatic mode, but manual requests must validate their scopes.
+            let reuse = selection == nil && directoryDate.map { (0..<300).contains(now().timeIntervalSince($0)) } == true
+            var fresh = reuse ? catalog : try await api.catalog(previous: catalog)
+            guard epoch == generation, api.session.active else { return cachedTasks }
             let targets = try scopes(in: fresh)
             for case let board? in targets where board.kind == .board {
                 do {
@@ -159,6 +168,7 @@ final class JiraTaskProvider: TaskProvider {
                     for raw in page.issues {
                         var record = try JiraRecord(raw, site: account.site, blockerDetails: details)
                         guard !record.done, record.assignee?.id == account.accountID else { continue }
+                        if let target, target.kind == .project, target.id != record.project.id { continue }
                         if let prior = merged[record.id] {
                             if record.fields.writable.isEmpty { record = prior }
                             record.memberships = prior.memberships
@@ -175,7 +185,15 @@ final class JiraTaskProvider: TaskProvider {
             try await enrich(&merged, catalog: fresh)
             try Task.checkCancellation()
             guard epoch == generation, api.session.active else { return cachedTasks }
-            for scope in catalog.scopes where !fresh.scopes.contains(where: { $0.id == scope.id }) {
+            var known = Set(fresh.scopes.map(\.id))
+            if selection == nil {
+                // A new assignment may arrive before the next directory refresh.
+                for project in merged.values.map(\.project).sorted(by: { $0.id < $1.id }) where known.insert(project.id).inserted {
+                    fresh.scopes.append(project)
+                }
+            }
+            if !reuse { directoryDate = fresh.incomplete.isEmpty ? now() : nil }
+            for scope in catalog.scopes where !known.contains(scope.id) {
                 cache.forgetBoard(scope.reference.key)
             }
             if Set(catalog.scopes) != Set(fresh.scopes) { inbox.reset() }
@@ -200,6 +218,7 @@ final class JiraTaskProvider: TaskProvider {
                 offlineSince = nil
                 offlineReason = nil
                 remember([])
+                directoryDate = nil
                 fetchedAt = nil
                 throw TaskWriteError.failed(JiraFailure.access.message)
             }

@@ -297,6 +297,46 @@ struct FinanceModelTests {
         #expect(model.accountLines.isEmpty)
     }
 
+    @Test func accountNameMatch_ignoresCaseAndEdgeWhitespaceButExcludesSelf() throws {
+        settings.financeEnabled = true
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Rücklage Haus", kind: .savings))
+        #expect(model.accountNameMatch("  RÜCKLAGE haus\n", excluding: nil) == .active)
+        #expect(model.accountNameMatch("Rücklage Haus", excluding: account.id) == nil)
+        #expect(model.accountNameMatch(" \t\n", excluding: nil) == nil)
+        #expect(model.accountNameMatch("Rücklage  Haus", excluding: nil) == nil)
+        #expect(model.accountNameMatch("Rucklage Haus", excluding: nil) == nil)
+    }
+
+    @Test func accountNameMatch_includesArchivedAndAllowsDuplicateSaves() throws {
+        settings.financeEnabled = true
+        settings.financeLockEnabled = false
+        let archived = try #require(store.addAccount(name: "Reise", kind: .savings))
+        store.archive(archived.id)
+        #expect(model.accountNameMatch("reise", excluding: nil) == .archived)
+        #expect(model.accountNameMatch("reise", excluding: archived.id) == nil)
+        #expect(model.saveAccount(id: nil, name: "Reise", kind: .cash, countsAsLiquid: true, note: ""))
+        let other = try #require(store.addAccount(name: "Reserve", kind: .checking))
+        #expect(model.accountNameMatch("Reise", excluding: other.id) == .both)
+        #expect(model.saveAccount(id: other.id, name: "reise", kind: .checking, countsAsLiquid: true, note: ""))
+        #expect(store.account(other.id)?.name == "reise")
+        #expect(store.accounts().count == 2)
+    }
+
+    @Test func accountNameMatch_hidesMatchesWhenLockedOrDisabled() async throws {
+        model.completeIntro()
+        _ = try #require(store.addAccount(name: "Reserve", kind: .cash))
+        #expect(model.accountNameMatch("Reserve", excluding: nil) == nil)
+        #expect(authenticator.prompts == 0)
+        #expect(await lock.unlock())
+        #expect(model.accountNameMatch("Reserve", excluding: nil) == .active)
+        lock.appDidEnterBackground()
+        #expect(model.accountNameMatch("Reserve", excluding: nil) == nil)
+        settings.financeLockEnabled = false
+        model.disable()
+        #expect(model.accountNameMatch("Reserve", excluding: nil) == nil)
+    }
+
     @Test func saveAccount_createsWithLiquidFlagNoteAndFirstBalance() throws {
         settings.financeLockEnabled = false
         clock.now = today.startDate(in: calendar).addingTimeInterval(15 * 60)
@@ -451,6 +491,30 @@ struct FinanceModelTests {
         #expect(store.balances(of: ids["Girokonto"]!).count == 1)
     }
 
+    @Test func balanceHistory_comparesAdjacentDaysAfterCorrectionDeletionAndUndo() throws {
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let id = account.id
+        func changes() -> [Decimal?] {
+            model.balanceHistory(of: id).map(\.changeCents)
+        }
+
+        #expect(changes().isEmpty)
+        _ = try #require(store.setBalance(accountID: id, day: today, cents: -100))
+        #expect(changes() == [nil])
+        _ = try #require(store.setBalance(accountID: id, day: today.adding(days: -7, calendar: calendar), cents: 200))
+        let middleDay = today.adding(days: -2, calendar: calendar)
+        let middle = try #require(store.setBalance(accountID: id, day: middleDay, cents: -100))
+        #expect(changes() == [0, -300, nil])
+
+        #expect(model.correctBalance(id: middle.id, accountID: id, dayKey: middle.dayKey, text: "3"))
+        #expect(changes() == [-400, 100, nil])
+        let deleted = try #require(model.deleteBalance(middle))
+        #expect(changes() == [-300, nil])
+        model.restore(deleted)
+        #expect(changes() == [-400, 100, nil])
+    }
+
     @Test func correctBalance_changesOnlyTheSelectedRecord_andAcceptsNegativeAndZero() async throws {
         try #require(await lock.unlock())
         let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
@@ -478,6 +542,7 @@ struct FinanceModelTests {
         #expect(corrected.amountCents == 0)
         #expect(corrected.createdAt == createdAt)
         #expect(store.balances(of: account.id).map(\.amountCents) == [200, 0, 100])
+        #expect(model.balanceHistory(of: account.id).map(\.changeCents) == [200, -100, nil])
         #expect(store.latestBalance(of: account.id)?.id == later.id)
         #expect(store.balances(of: otherAccount.id).map(\.id) == [otherBalance.id])
         #expect(store.latestBalance(of: otherAccount.id)?.amountCents == 300)

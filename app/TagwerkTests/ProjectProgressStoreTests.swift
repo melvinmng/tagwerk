@@ -320,7 +320,13 @@ struct ProjectProgressStoreTests {
         let cache = MemoryProjectProgressCache([github.key: load(), other.key: load()])
         recorder.catalog = ProjectCatalog(references: [github], gitHubConnected: true, remindersAccess: true)
         let store = makeStore(recorder, cache: cache)
+        recorder.catalog.references.append(other)
         await store.reloadCatalog()
+        await store.load(other)
+        #expect(store.facts(of: other) != nil)
+        recorder.catalog.references = [github]
+        await store.reloadCatalog()
+        #expect(store.facts(of: other) == nil)
         #expect(cache.keys() == [github.key])
     }
 

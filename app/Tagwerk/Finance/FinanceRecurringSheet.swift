@@ -109,8 +109,9 @@ struct FinanceRecurringSheet: View {
                     Toggle("Pausieren", isOn: $paused)
                     TextField(form: "Notiz", text: $draft.note, axis: .vertical)
                 }
-                if let recordID, let record = model.store.recurring().first(where: { $0.id == recordID }) {
-                    FinanceCancellationTaskAction(record: record)
+                if loaded, let recordID, let record = model.store.recurring().first(where: { $0.id == recordID }) {
+                    FinanceCancellationTaskAction(record: record,
+                                                  fields: .init(title: draft.title, cancelByDayKey: cancelByDayKey))
                 }
             }
             .environment(\.calendar, model.calendar)
@@ -124,6 +125,10 @@ struct FinanceRecurringSheet: View {
     }
 
     private func day(_ date: Date) -> PlanDay { PlanDay(date: date, calendar: environment.finance.calendar) }
+
+    private var cancelByDayKey: String? {
+        hasCancellation ? NoteDayKey.string(day(cancellation)) : nil
+    }
 
     private func load() {
         guard !loaded else { return }
@@ -155,7 +160,7 @@ struct FinanceRecurringSheet: View {
         if cadence != 0 { draft.intervalMonths = cadence }
         draft.anchorDayKey = NoteDayKey.string(day(anchor))
         draft.endDayKey = endDate.isEnabled ? NoteDayKey.string(endDay) : nil
-        draft.cancelByDayKey = hasCancellation ? NoteDayKey.string(day(cancellation)) : nil
+        draft.cancelByDayKey = cancelByDayKey
         draft.adjustBasisPointsPerYear = adjustmentBasisPoints
         if let recordID {
             guard store.update(recurring: recordID, draft) else { return }

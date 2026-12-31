@@ -189,6 +189,22 @@ final class FinanceLockUITests: FinanceLockUITestCase {
         XCTAssertFalse(unlockButton.exists, "The lock screen is still there")
     }
 
+    func testBackgroundLocksWithUnsavedBalance() {
+        openFinance()
+        tapButton(AccessibilityID.Finance.balances)
+        let field = app.textFields[AccessibilityID.Finance.balancesField("Girokonto")]
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("123")
+        XCTAssertEqual(field.value as? String, "123")
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(unlockButton.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(field.exists)
+        XCTAssertFalse(app.alerts["Ungesicherte Änderungen verwerfen?"].exists)
+    }
+
     func testBackgroundLocksAgain() {
         openFinance()
         XCTAssertTrue(app.buttons[AccessibilityID.Finance.lockButton].waitForExistence(timeout: Self.timeout), "The overview did not open")
@@ -199,6 +215,20 @@ final class FinanceLockUITests: FinanceLockUITestCase {
         // The button asks again and opens the area.
         unlockButton.tap()
         XCTAssertTrue(app.buttons[AccessibilityID.Finance.lockButton].waitForExistence(timeout: Self.timeout), "The button \"Entsperren\" did not open the area")
+    }
+
+    func testBackgroundHidesBalancePreview() {
+        openFinance()
+        let open = app.buttons[AccessibilityID.Finance.balances]
+        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout))
+        open.tap()
+        let total = app.staticTexts[AccessibilityID.Finance.balancesTotal]
+        XCTAssertTrue(total.waitForExistence(timeout: Self.timeout))
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(unlockButton.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(total.exists, "The balance preview is still visible while locked")
     }
 
     func testNotesUnlockDoesNotOpenFinance() {
@@ -309,6 +339,22 @@ final class FinanceLargeTextUITests: FinanceUITestCase {
         add.tap()
         XCTAssertTrue(app.textFields[AccessibilityID.Finance.accountName].waitForExistence(timeout: Self.timeout), "The sheet did not open")
         try largeAudit("Finanzen › Konto-Blatt")
+    }
+
+    func testBalanceEntryConfirmsCancellationAtLargestTextSize() {
+        openFinance()
+        let open = app.buttons[AccessibilityID.Finance.balances]
+        scrollTo(open, maxSwipes: 16)
+        open.tap()
+        let field = app.textFields[AccessibilityID.Finance.balancesField("Girokonto")]
+        let save = app.buttons[AccessibilityID.Finance.balancesSave]
+        scrollClearOfTabBar(field, above: save).tap()
+        field.typeText("0")
+        tapButton(AccessibilityID.Finance.balancesCancel)
+        let prompt = app.alerts["Ungesicherte Änderungen verwerfen?"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        prompt.buttons["Verwerfen"].firstMatch.tap()
+        waitUntilGone(save)
     }
 
     func testBalancesSheetAuditLargestTextAndDark() throws {

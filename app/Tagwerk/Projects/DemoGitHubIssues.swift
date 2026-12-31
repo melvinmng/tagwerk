@@ -45,6 +45,9 @@ final class DemoGitHubIssues {
                 editableFields: [.title, .notes, .assignees], labels: fact.labels, assignees: fact.assignees,
                 statuses: [SubContainerStatus(subContainerID: "PVT_demo_tagwerk", subContainerName: "Beispiel-Projekt",
                                               current: fact.status, options: [], isWritable: true)])
+            if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubNoAssignment") {
+                item.editableFields.remove(.assignees)
+            }
             if fact.id == "t8", ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubWaiting") {
                 item.blockerLogins = ["alex"]
                 item.openBlockerReferences = ["demo/app#42 · Referenzlauf"]
@@ -134,8 +137,11 @@ final class DemoGitHubTaskProvider: TaskProvider {
     let source: TaskSource = .github
     let offlineSince: Date?
     private let issues: DemoGitHubIssues
+    private let settings: AppSettings?
+    static let projectID = "PVT_demo_tagwerk"
 
-    init(issues: DemoGitHubIssues) {
+    init(issues: DemoGitHubIssues, settings: AppSettings? = nil) {
+        self.settings = settings
         self.issues = issues
         offlineSince = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubOffline") ? UITestMode.now() : nil
     }
@@ -149,7 +155,10 @@ final class DemoGitHubTaskProvider: TaskProvider {
         AssigneeRules.belongsInTaskList(item.assignees ?? [], viewer: DemoGitHubIssues.login)
     }
 
-    func openTasks() async throws -> [TaskItem] { issues.openTasks() }
+    func openTasks() async throws -> [TaskItem] {
+        guard settings?.selectedProjectIDs?.contains(Self.projectID) != false else { return [] }
+        return issues.openTasks()
+    }
 
     func task(id: TaskID) async throws -> TaskItem? { issues.task(rawValue: id.rawValue) }
 

@@ -57,6 +57,8 @@ enum UITestMode {
     static let friendsArgument = "-TagwerkUITestFriends"
     /// Adds the past meeting for the calendar suggestion tests.
     static let friendsCalendarArgument = "-TagwerkUITestFriendsCalendar"
+    /// Adds older entries for the contact history search tests.
+    static let friendsHistorySearchArgument = "-TagwerkUITestFriendsHistorySearch"
     /// `-TagwerkUITestProbe <name>`: "Planen" opens the sheet "Terminprobe" at launch with the draft or the state that the name stands
     /// for (see `EventProbeScenario`).
     static let probeArgument = "-TagwerkUITestProbe"
@@ -97,6 +99,9 @@ enum UITestMode {
     /// Whether the demo data holds friends and the contact picker is replaced (`-TagwerkUITestFriends`).
     static var isFriendsRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(friendsArgument) }
     static var isFriendsCalendarRequested: Bool { isFriendsRequested && ProcessInfo.processInfo.arguments.contains(friendsCalendarArgument) }
+    static var isFriendsHistorySearchRequested: Bool {
+        isFriendsRequested && ProcessInfo.processInfo.arguments.contains(friendsHistorySearchArgument)
+    }
 
     /// The name of the scenario of `-TagwerkUITestProbe`, `nil` without the argument.
     static var probeScenario: String? {
@@ -216,6 +221,7 @@ enum UITestMode {
     static var isReadingPlanRequested: Bool { false }
     static var isFriendsRequested: Bool { false }
     static var isFriendsCalendarRequested: Bool { false }
+    static var isFriendsHistorySearchRequested: Bool { false }
     static var isFinanceRequested: Bool { false }
     static var isFinanceOffRequested: Bool { false }
     static var isFinanceStaleRequested: Bool { false }

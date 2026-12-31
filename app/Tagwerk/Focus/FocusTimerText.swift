@@ -113,11 +113,15 @@ enum FocusTimerText {
     }
 
     /// The elapsed interval can include breaks, so always show the recorded focus duration separately.
-    static func sessionDetail(_ brick: FocusBrick, calendar: Calendar, locale: Locale = .current) -> String {
+    static func sessionDetail(_ brick: FocusBrick, calendar: Calendar, locale: Locale = .current, showDate: Bool = false) -> String {
         var parts: [String] = []
         if let end = brick.endedAt {
             let overnight = brick.start.map { !calendar.isDate($0, inSameDayAs: end) } ?? false
             let zone = calendar.timeZone
+            if showDate && !overnight {
+                let date = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: zone)
+                parts.append(end.formatted(date))
+            }
             var format = Date.FormatStyle(date: overnight ? .abbreviated : .omitted, time: .shortened, locale: locale,
                                           calendar: calendar, timeZone: zone)
             if let start = brick.start {

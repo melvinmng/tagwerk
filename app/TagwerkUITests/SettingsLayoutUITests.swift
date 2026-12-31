@@ -92,6 +92,30 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         XCTAssertTrue(university.isSelected, "Selecting a visible calendar removed a hidden selection")
     }
 
+    func testDeadlineCalendarBulkActivationRespectsActiveFilter() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.deadlineCalendars.rawValue)",
+                                   "-TagwerkUITestTextSize", "accessibility1"])
+        let field = adaptiveListSearchField
+        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
+        field.tap()
+        field.typeText("demo\n")
+
+        let activate = app.buttons[AccessibilityID.SettingsSources.activateVisible].firstMatch
+        let deactivate = app.buttons[AccessibilityID.SettingsSources.deactivateVisible].firstMatch
+        eventually("The search should match three inactive demo calendars") {
+            activate.exists && activate.label == "Aktivieren (3)" && activate.isEnabled
+        }
+        scrollClearOfTabBar(app.buttons["Aktiv"].firstMatch).tap()
+        eventually("The active filter should hide every activation candidate") {
+            activate.exists && activate.label == "Aktivieren (0)" && !activate.isEnabled
+        }
+        scrollClearOfTabBar(app.buttons["Alle"].firstMatch).tap()
+        scrollClearOfTabBar(activate).tap()
+        eventually("All four matching calendars should now be active") {
+            deactivate.exists && deactivate.label == "Deaktivieren (4)"
+        }
+    }
+
     func testTravel() throws { try inspect(.travel) }
     func testMergeRules() throws {
         try inspect(.mergeRules)
@@ -251,6 +275,43 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         XCTAssertEqual(summary.label, initialCount)
     }
 
+    func testCalendarBulkDeactivationRequiresConfirmationAndKeepsHiddenSelection() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.calendars.rawValue)",
+                                   "-TagwerkUITestTextSize", "accessibility1"])
+        let field = adaptiveListSearchField
+        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
+        field.tap()
+        field.typeText("freigabe\n")
+
+        let deactivate = app.buttons[AccessibilityID.SettingsSources.deactivateVisible].firstMatch
+        eventually("Only the shared calendar should be offered for deactivation") {
+            deactivate.exists && deactivate.label == "Deaktivieren (1)"
+        }
+        scrollClearOfTabBar(deactivate).tap()
+        let confirmation = app.alerts["Sichtbare Quellen deaktivieren?"].firstMatch
+        guard confirmation.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing confirmation") }
+        XCTAssertTrue(confirmation.staticTexts["1 sichtbare Quelle wird in Tagwerk deaktiviert."].exists)
+        confirmation.buttons["Abbrechen"].tap()
+        waitUntilGone(confirmation)
+        XCTAssertEqual(deactivate.label, "Deaktivieren (1)")
+
+        scrollClearOfTabBar(deactivate).tap()
+        guard confirmation.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing confirmation") }
+        confirmation.buttons["Deaktivieren"].tap()
+        let activate = app.buttons[AccessibilityID.SettingsSources.activateVisible].firstMatch
+        eventually("The shared calendar should become inactive after confirmation") {
+            activate.exists && activate.label == "Aktivieren (1)"
+        }
+
+        tapButton("Suche leeren")
+        field.tap()
+        field.typeText("uni\n")
+        let university = app.buttons["Demo Uni"].firstMatch
+        eventually("The calendar hidden at confirmation should stay active") {
+            university.exists && university.isSelected
+        }
+    }
+
     func testReminderLists() throws {
         try inspect(.reminderLists)
         let list = app.buttons["Demo Aufgaben"].firstMatch
@@ -275,6 +336,42 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
             shopping.exists && !self.app.buttons["Demo Aufgaben"].exists
         }
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Demo Einkauf")).firstMatch.exists)
+    }
+
+    func testReminderListBulkSelectionExcludesShoppingList() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.reminderLists.rawValue)",
+                                   "-TagwerkUITestTextSize", "accessibility1"])
+        let field = adaptiveListSearchField
+        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list search") }
+        field.tap()
+        field.typeText("einkauf\n")
+
+        let activate = app.buttons[AccessibilityID.SettingsSources.activateVisible].firstMatch
+        let deactivate = app.buttons[AccessibilityID.SettingsSources.deactivateVisible].firstMatch
+        let shopping = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", "Demo Einkauf", "Einkaufsliste")).firstMatch
+        eventually("A locked-only result should offer no bulk actions") {
+            shopping.exists && !activate.exists && !deactivate.exists
+        }
+        tapButton("Suche leeren")
+        field.tap()
+        field.typeText("demo\n")
+        eventually("Only the task list should be offered for deactivation") {
+            deactivate.exists && deactivate.label == "Deaktivieren (1)"
+        }
+        scrollClearOfTabBar(deactivate).tap()
+        let confirmation = app.alerts["Sichtbare Quellen deaktivieren?"].firstMatch
+        guard confirmation.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing confirmation") }
+        confirmation.buttons["Deaktivieren"].tap()
+        eventually("Only the task list should be offered for activation") {
+            activate.exists && activate.label == "Aktivieren (1)" && activate.isEnabled
+        }
+        scrollClearOfTabBar(activate).tap()
+        eventually("The task list should become active again") {
+            deactivate.exists && deactivate.label == "Deaktivieren (1)"
+        }
+        XCTAssertTrue(shopping.exists)
+        XCTAssertFalse(app.buttons["Demo Einkauf"].exists)
     }
 
     func testGithubProjects() throws {

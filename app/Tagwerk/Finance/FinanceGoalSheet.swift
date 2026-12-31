@@ -1,86 +1,110 @@
 import SwiftUI
 import TagwerkCore
 
+struct FinanceGoalForm {
+    var title = ""
+    var target = ""
+    var saved = ""
+    var targetDate = Date.now
+    var usesAccount = false
+    var accountID: UUID?
+
+    /// The title is required only for saving. Preview the amounts as soon as the inputs are complete.
+    func draft(calendar: Calendar, accounts: [FinanceAccountRecord], locale: Locale = .current) -> FinanceGoalDraft? {
+        guard let targetCents = MoneyField.cents(from: target, allowsNegative: false, locale: locale), targetCents > 0 else { return nil }
+        let savedCents = MoneyField.cents(from: saved, allowsNegative: false, locale: locale)
+        if usesAccount {
+            guard accounts.contains(where: { $0.id == accountID }) else { return nil }
+        } else if savedCents == nil && !saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return nil
+        }
+        let day = PlanDay(date: targetDate, calendar: calendar)
+        return FinanceGoalDraft(title: title, targetCents: targetCents, targetDayKey: NoteDayKey.string(day),
+                                savedCents: savedCents ?? 0, accountID: usesAccount ? accountID : nil)
+    }
+}
+
 struct FinanceGoalSheet: View {
     let recordID: UUID?
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
-    @State private var draft = FinanceGoalDraft()
-    @State private var target = ""
-    @State private var saved = ""
-    @State private var targetDate = Date.now
-    @State private var usesAccount = false
+    @State private var form = FinanceGoalForm()
     @State private var loaded = false
-
-    private var canSave: Bool {
-        loaded && !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && (MoneyField.cents(from: target, allowsNegative: false) ?? 0) > 0
-            && (usesAccount ? draft.accountID != nil : !MoneyField.isInvalid(saved, allowsNegative: false))
-    }
 
     var body: some View {
         let model = environment.finance
+        let allAccounts = model.store.accounts(includingArchived: true)
+        let accounts = allAccounts.filter { !$0.isArchived || $0.id == form.accountID }
+        let draft = loaded ? form.draft(calendar: model.calendar, accounts: accounts) : nil
+        let canSave = draft != nil && !form.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         NavigationStack {
             Form {
                 Section {
-                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier("financeGoal.title")
-                    MoneyField(title: Text("Zielbetrag"), text: $target, identifier: "financeGoal.target")
-                    DatePicker("Zieltag", selection: $targetDate, displayedComponents: .date)
+                    TextField(form: "Titel", text: $form.title).accessibilityIdentifier("financeGoal.title")
+                    MoneyField(title: Text("Zielbetrag"), text: $form.target, identifier: "financeGoal.target")
+                    DatePicker("Zieltag", selection: $form.targetDate, displayedComponents: .date)
                 }
                 Section {
-                    let accounts = model.store.accounts()
-                    let linked = draft.accountID.flatMap { id in
-                        model.store.accounts(includingArchived: true).first { $0.id == id && $0.isArchived }
+                    if !accounts.isEmpty || form.usesAccount {
+                        Toggle("Stand eines Kontos zählt", isOn: $form.usesAccount)
                     }
-                    if !accounts.isEmpty || linked != nil {
-                        Toggle("Stand eines Kontos zählt", isOn: $usesAccount)
-                    }
-                    if usesAccount && (!accounts.isEmpty || linked != nil) {
-                        Picker("Konto", selection: $draft.accountID) {
+                    if form.usesAccount {
+                        Picker("Konto", selection: $form.accountID) {
                             Text("Konto auswählen").tag(nil as UUID?)
-                            if let linked {
-                                Text("\(linked.name) · archiviert").tag(Optional(linked.id))
-                            }
                             ForEach(accounts, id: \.id) { account in
-                                Text(verbatim: account.name).tag(Optional(account.id))
+                                if account.isArchived {
+                                    Text("\(account.name) · archiviert").tag(Optional(account.id))
+                                } else {
+                                    Text(verbatim: account.name).tag(Optional(account.id))
+                                }
                             }
                         }
                     } else {
-                        MoneyField(title: Text("Bisher gespart"), text: $saved, identifier: "financeGoal.saved")
+                        MoneyField(title: Text("Bisher gespart"), text: $form.saved, identifier: "financeGoal.saved")
                     }
-                    if accounts.isEmpty && linked == nil {
+                    if accounts.isEmpty {
                         Text("Noch kein aktives Konto zum Verknüpfen. Du kannst den Betrag manuell eintragen.")
                             .font(.footnote).foregroundStyle(.secondaryText)
+                    }
+                }
+                if let draft, let tracked = model.trackedGoal(draft, recordID: recordID) {
+                    Section("Vorschau") {
+                        Text("\(FinanceText.forecastAmount(tracked.remaining)) fehlen noch")
+                            .monospacedDigit()
+                            .accessibilityIdentifier("financeGoal.remaining")
+                        if let rate = tracked.requiredMonthlyRate {
+                            Text("\(FinanceText.forecastAmount(rate)) je Monat nötig")
+                                .monospacedDigit()
+                                .accessibilityIdentifier("financeGoal.rate")
+                        }
                     }
                 }
             }
             .environment(\.calendar, model.calendar)
             .scrollDismissesKeyboard(.interactively)
             .modifier(FinanceSheetActions(title: recordID == nil ? Text("Neues Sparziel") : Text("Sparziel ändern"),
-                                          cancelID: "financeGoal.cancel", saveID: "financeGoal.save", canSave: canSave, save: save))
+                                          cancelID: "financeGoal.cancel", saveID: "financeGoal.save", canSave: canSave) {
+                if canSave, let draft { save(draft) }
+            })
             .onAppear {
                 guard !loaded else { return }
                 loaded = true
-                targetDate = model.store.today.startDate(in: model.calendar)
+                form.targetDate = model.store.today.startDate(in: model.calendar)
                 guard let record = model.store.goals().first(where: { $0.id == recordID }) else { return }
-                draft = record.editDraft
-                target = FinanceText.fieldText(record.targetCents)
-                saved = FinanceText.fieldText(record.savedCents)
-                if let day = NoteDayKey.day(record.targetDayKey) { targetDate = day.startDate(in: model.calendar) }
-                usesAccount = model.store.accounts(includingArchived: true).contains { $0.id == draft.accountID }
+                form.title = record.title
+                form.target = FinanceText.fieldText(record.targetCents)
+                form.saved = FinanceText.fieldText(record.savedCents)
+                if let day = NoteDayKey.day(record.targetDayKey) { form.targetDate = day.startDate(in: model.calendar) }
+                form.accountID = record.accountID
+                form.usesAccount = allAccounts.contains { $0.id == record.accountID }
             }
         }
         .modifier(UITestAppearance())
     }
 
-    private func save() {
+    private func save(_ draft: FinanceGoalDraft) {
         let model = environment.finance
-        guard canSave, let cents = MoneyField.cents(from: target, allowsNegative: false) else { return }
-        draft.targetCents = cents
-        draft.savedCents = MoneyField.cents(from: saved, allowsNegative: false) ?? 0
-        draft.targetDayKey = NoteDayKey.string(PlanDay(date: targetDate, calendar: model.calendar))
-        if !usesAccount { draft.accountID = nil }
         if let recordID {
             guard model.store.update(goal: recordID, draft) else { return }
         } else {

@@ -90,6 +90,14 @@ struct ShoppingInputTests {
                 == "1 hinzugefügt · Eier steht schon drauf · 3 im Entwurf")
     }
 
+    @Test func feedback_quantityChangesKeepOtherGroupsAndRetryCount() {
+        let report = ShoppingModel.AddReport(added: ["Reis"], reopened: ["Eier"], alreadyOnList: ["Milch", "Tee"],
+                                             quantityChanges: [.init(name: "Milch", quantity: "2 l")],
+                                             failed: ["Brot"], failedIndices: [4], errorMessage: "Schreibfehler")
+        #expect(ShoppingInput.feedback(report, remainingCount: 1)
+                == "1 hinzugefügt · Menge für Milch auf 2 l geändert · Tee steht schon drauf · Eier wieder geöffnet · Schreibfehler · 1 im Entwurf")
+    }
+
     @Test func feedback_failureAppendsTheErrorText() {
         let report = ShoppingModel.AddReport(added: ["Reis"], failed: ["Eier"], failedIndices: [1], errorMessage: "Kein Zugriff auf diese Quelle.")
         #expect(ShoppingInput.feedback(report, remainingCount: 1) == "1 hinzugefügt · Kein Zugriff auf diese Quelle. · 1 im Entwurf")

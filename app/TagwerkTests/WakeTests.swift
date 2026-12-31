@@ -241,6 +241,71 @@ struct WakeTests {
         #expect(updated.map(\.plan) == [noon, skipped])
     }
 
+    @Test func matchingAlarmsUseTheDraftsDateAndExcludeTheDraftItself() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 27)))
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
+        let draft = WakePlan(time: 420, date: tomorrow)
+        let oneOff = WakePlan(title: "Backup", time: 420, date: tomorrow)
+        let daily = WakePlan(title: "Work", time: 420, weekdays: Set(1...7))
+        let disabled = WakePlan(enabled: false, time: 420, date: tomorrow)
+        let differentDate = WakePlan(time: 420, date: now)
+        let differentTime = WakePlan(time: 421, date: tomorrow)
+        let plans = [draft, oneOff, daily, disabled, differentDate, differentTime]
+
+        let preview = try #require(WakeSchedulePreview(plan: draft, after: now, among: plans, calendar: calendar))
+        #expect(preview.fire == WakePlan.at(420, on: tomorrow, calendar: calendar))
+        #expect(daily.next(after: now, calendar: calendar) == WakePlan.at(420, on: now, calendar: calendar))
+        #expect(preview.matchingAlarms == [oneOff, daily])
+        #expect(WakeSchedulePreview(plan: disabled, after: now, among: plans, calendar: calendar) == nil)
+        #expect(WakeSchedulePreview(plan: draft, after: preview.fire, among: plans, calendar: calendar) == nil)
+    }
+
+    @Test func matchingAlarmsRespectSkipsAndOverridesOnBothSchedules() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 27, hour: 21)))
+        let skippedDay = try #require(calendar.date(byAdding: .day, value: 1, to: now))
+        let nextDay = try #require(calendar.date(byAdding: .day, value: 2, to: now))
+        let laterDay = try #require(calendar.date(byAdding: .day, value: 3, to: now))
+        let fire = WakePlan.at(480, on: nextDay, calendar: calendar)
+        let days = Set(1...7)
+        let override = WakePlan.Exception(date: fire, options: WakeOptions())
+        let draft = WakePlan(time: 420, weekdays: days, exception: override, skippedDays: [skippedDay])
+        let matchingOverride = WakePlan(time: 510, weekdays: days, exception: override)
+        let movedOverride = WakePlan.Exception(date: WakePlan.at(510, on: nextDay, calendar: calendar), options: WakeOptions())
+        let moved = WakePlan(time: 480, weekdays: days, exception: movedOverride)
+        let skipped = WakePlan(time: 480, weekdays: days, exception: override, skippedDays: [nextDay])
+        let regularTime = WakePlan(time: 420, date: nextDay)
+        let laterMatch = WakePlan(time: 420, date: laterDay)
+
+        let plans = [matchingOverride, moved, skipped, regularTime, laterMatch]
+        let preview = try #require(WakeSchedulePreview(plan: draft, after: now, among: plans,
+                                                      calendar: calendar))
+        #expect(preview.fire == fire)
+        #expect(preview.matchingAlarms == [matchingOverride])
+        let later = try #require(WakeSchedulePreview(plan: draft, after: fire, among: plans, calendar: calendar))
+        #expect(later.matchingAlarms == [laterMatch])
+    }
+
+    @Test func matchingAlarmsForAnEditedOccurrenceUseOnlyItsSelectedDay() throws {
+        let calendar = Calendar.current
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 27)))
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
+        let series = WakePlan(time: 420, weekdays: Set(1...7))
+        var draft = series.editingOccurrence(on: tomorrow)
+        draft.time = 480
+        let result = series.changingOccurrence(to: draft)
+        let earlier = WakePlan(time: 420, date: now)
+        let matching = WakePlan(time: 480, date: tomorrow)
+        let plans = [series, earlier, matching]
+
+        let preview = try #require(WakeSchedulePreview(plan: result, on: tomorrow, after: now,
+                                                      among: plans, calendar: calendar))
+        #expect(result.next(after: now, calendar: calendar) == WakePlan.at(420, on: now, calendar: calendar))
+        #expect(preview.fire == WakePlan.at(480, on: tomorrow, calendar: calendar))
+        #expect(preview.matchingAlarms == [matching])
+        #expect(WakeSchedulePreview(plan: result, on: tomorrow, after: preview.fire,
+                                    among: plans, calendar: calendar) == nil)
+    }
+
     @Test func noChallengeByDefault() {
         let options = WakeOptions()
         #expect(options.sequence().isEmpty)

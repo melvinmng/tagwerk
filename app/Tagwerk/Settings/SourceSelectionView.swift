@@ -11,13 +11,23 @@ struct SourceSelectionView: View {
     /// (the shopping list among the reminder lists).
     var lockedIDs: [String: LocalizedStringKey] = [:]
 
-    enum Source { case calendars, reminders, projects }
+    enum Source {
+        case calendars, reminders, projects
+
+        var supportsBulkSelection: Bool {
+            switch self {
+            case .calendars, .reminders: true
+            case .projects: false
+            }
+        }
+    }
     var source: Source = .calendars
     var reloading = false
     var onReload: (() -> Void)?
 
     @State private var onlyActive = false
     @State private var query = ""
+    @State private var pendingDeactivation: Set<String>?
 
     var body: some View {
         if source != .projects && !items.isEmpty {
@@ -31,8 +41,7 @@ struct SourceSelectionView: View {
 
     private var sourceList: some View {
         let selected = current
-        let rows = SourceSelectionRows(items: items, selectedIDs: selected, lockedIDs: Set(lockedIDs.keys),
-                                       onlyActive: onlyActive, query: source == .projects ? "" : query)
+        let rows = visibleRows
         return List {
             if rows.availableCount > 0 {
                 Section {
@@ -44,6 +53,9 @@ struct SourceSelectionView: View {
                         Button("Alle anzeigen") { onlyActive = false }
                     }
                 }
+            }
+            if source.supportsBulkSelection && !rows.selectable.isEmpty {
+                bulkActions(rows)
             }
             if rows.isSearching && rows.selectable.isEmpty && rows.fixed.isEmpty {
                 Text("Keine Quellen gefunden.").foregroundStyle(.secondaryText)
@@ -95,6 +107,43 @@ struct SourceSelectionView: View {
             }
         }
         .navigationTitle(title)
+        .alert("Sichtbare Quellen deaktivieren?", isPresented: Binding(
+            get: { pendingDeactivation != nil },
+            set: { if !$0 { pendingDeactivation = nil } }
+        ), presenting: pendingDeactivation) { confirmedIDs in
+            Button("Deaktivieren", role: .destructive) {
+                if let updated = visibleRows.deactivatingVisible(confirmedIDs: confirmedIDs) {
+                    selection = updated
+                }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { confirmedIDs in
+            Text("\(confirmedIDs.count) sichtbare Quellen werden in Tagwerk deaktiviert.")
+        }
+    }
+
+    private func bulkActions(_ rows: SourceSelectionRows) -> some View {
+        Section {
+            Button {
+                if let updated = visibleRows.activatingVisible(requestedIDs: rows.activatableIDs) {
+                    selection = updated
+                }
+            } label: {
+                Text("Aktivieren (\(rows.activatableIDs.count))").fixedSize(horizontal: false, vertical: true)
+            }
+            .disabled(rows.activatableIDs.isEmpty)
+            .accessibilityIdentifier(AccessibilityID.SettingsSources.activateVisible)
+
+            Button {
+                pendingDeactivation = rows.deactivatableIDs
+            } label: {
+                Text("Deaktivieren (\(rows.deactivatableIDs.count))").fixedSize(horizontal: false, vertical: true)
+            }
+            .disabled(rows.deactivatableIDs.isEmpty)
+            .accessibilityIdentifier(AccessibilityID.SettingsSources.deactivateVisible)
+        } header: {
+            Text("Sichtbare Quellen").foregroundStyle(.secondaryText)
+        }
     }
 
     private func emptySource(_ title: LocalizedStringResource, symbol: String, detail: LocalizedStringResource) -> some View {
@@ -130,6 +179,11 @@ struct SourceSelectionView: View {
         selection.map(Set.init) ?? defaultSelection
     }
 
+    private var visibleRows: SourceSelectionRows {
+        SourceSelectionRows(items: items, selectedIDs: current, lockedIDs: Set(lockedIDs.keys),
+                            onlyActive: onlyActive, query: source == .projects ? "" : query)
+    }
+
     private func toggle(_ id: String) {
         var updated = current
         if updated.contains(id) { updated.remove(id) } else { updated.insert(id) }
@@ -143,8 +197,12 @@ struct SourceSelectionRows {
     let selectable: [ListInfo]
     let fixed: [ListInfo]
     let isSearching: Bool
+    let activatableIDs: Set<String>
+    let deactivatableIDs: Set<String>
+    private let selectedIDs: Set<String>
 
     init(items: [ListInfo], selectedIDs: Set<String>, lockedIDs: Set<String>, onlyActive: Bool, query: String) {
+        self.selectedIDs = selectedIDs
         let available = items.filter { !lockedIDs.contains($0.id) }
         let active = available.filter { selectedIDs.contains($0.id) }
         availableCount = available.count
@@ -155,6 +213,21 @@ struct SourceSelectionRows {
         let matchesName: (ListInfo) -> Bool = { name.isEmpty || $0.title.localizedStandardContains(name) }
         selectable = (onlyActive ? active : available).filter(matchesName)
         fixed = items.filter { lockedIDs.contains($0.id) && matchesName($0) }
+        let visibleIDs = Set(selectable.map(\.id))
+        activatableIDs = visibleIDs.subtracting(selectedIDs)
+        deactivatableIDs = visibleIDs.intersection(selectedIDs)
+    }
+
+    func activatingVisible(requestedIDs: Set<String>) -> [String]? {
+        let targets = activatableIDs.intersection(requestedIDs)
+        guard !targets.isEmpty else { return nil }
+        return selectedIDs.union(targets).sorted()
+    }
+
+    func deactivatingVisible(confirmedIDs: Set<String>) -> [String]? {
+        let targets = deactivatableIDs.intersection(confirmedIDs)
+        guard !targets.isEmpty else { return nil }
+        return selectedIDs.subtracting(targets).sorted()
     }
 }
 

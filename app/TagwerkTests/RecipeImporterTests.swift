@@ -326,10 +326,80 @@ struct RecipeImporterLinkTextTests {
 
 @MainActor
 struct RecipeResultTests {
-    @Test func resultLine_countsAddedAndReopened_orNamesTheError() {
-        #expect(RecipeResultView.resultLine(ShoppingModel.AddReport(added: ["a", "b"], reopened: ["c"])) == "3 Artikel aus dem Rezept hinzugefügt.")
-        var failed = ShoppingModel.AddReport(failed: ["a"])
-        failed.errorMessage = "Kein Zugriff."
-        #expect(RecipeResultView.resultLine(failed) == "Kein Zugriff.")
+    @Test func successFinishesImmediatelyAndCountsOnlyChanges() throws {
+        var submission = RecipeSubmission.ready
+        let report = ShoppingModel.AddReport(added: ["Eier", "Salz"], reopened: ["Milch"], alreadyOnList: ["Pfeffer"])
+        let started = submission.begin()
+        #expect(started)
+        let result = submission.complete(report) { false }
+        let finished = try #require(result)
+        #expect(finished.notice == "3 Artikel aus dem Rezept hinzugefügt.")
+        #expect(submission == .finished)
+        #expect(submission.begin() == false)
+        #expect(submission.acknowledge() == nil)
+    }
+
+    @Test func partialImportNeedsAcknowledgementAndNeverRepeatsEitherWrite() throws {
+        var submission = RecipeSubmission.ready
+        let failed = ["Salz", String(repeating: "Zwiebel ", count: 10), "Salz"]
+        let report = ShoppingModel.AddReport(added: ["Eier"], reopened: ["Milch"], alreadyOnList: ["Pfeffer"],
+                                             raised: ["Mehl"], failed: failed, errorMessage: "Kein Zugriff.")
+        var saves = 0
+        func saveNote() -> Bool {
+            saves += 1
+            return true
+        }
+
+        let started = submission.begin()
+        #expect(started)
+        #expect(submission.begin() == false)
+        #expect(submission.acknowledge() == nil)
+        #expect(submission.complete(report, saveNote: saveNote) == nil)
+        guard case .review(let feedback) = submission else {
+            Issue.record("Missing import review")
+            return
+        }
+        #expect(feedback.summary == "3 übernommen, 3 fehlgeschlagen.")
+        #expect(feedback.failed == failed)
+        #expect(feedback.reason == "Kein Zugriff.")
+        #expect(feedback.note == "Das Rezept liegt als Notiz im Ordner „Rezepte“.")
+        #expect(submission.begin() == false)
+        #expect(submission.complete(report, saveNote: saveNote) == nil)
+        let acknowledged = submission.acknowledge()
+        let finished = try #require(acknowledged)
+        #expect(finished == feedback)
+        #expect(finished.notice == "3 übernommen, 3 fehlgeschlagen. Das Rezept liegt als Notiz im Ordner „Rezepte“.")
+        #expect(submission.acknowledge() == nil)
+        #expect(submission.begin() == false)
+        #expect(submission.complete(report, saveNote: saveNote) == nil)
+        #expect(saves == 1)
+    }
+
+    @Test func noWritesKeepsTheSharedSourceAndReportsTheError() throws {
+        var submission = RecipeSubmission.ready
+        let report = ShoppingModel.AddReport(failed: ["Öl", "Essig"], errorMessage: "Kein Zugriff.")
+        let started = submission.begin()
+        #expect(started)
+        #expect(submission.complete(report, saveNote: { false }) == nil)
+        let acknowledged = submission.acknowledge()
+        let feedback = try #require(acknowledged)
+        #expect(!feedback.didSave)
+        #expect(feedback.summary == "Keine Zutat wurde übernommen.")
+        #expect(feedback.failed == ["Öl", "Essig"])
+        #expect(feedback.notice == "Kein Zugriff.")
+    }
+
+    @Test func missingErrorStillShowsFailuresAndSeparatesTheSavedNote() throws {
+        var submission = RecipeSubmission.ready
+        let report = ShoppingModel.AddReport(alreadyOnList: ["Pfeffer"], failed: ["Öl"])
+        let started = submission.begin()
+        #expect(started)
+        #expect(submission.complete(report, saveNote: { true }) == nil)
+        let acknowledged = submission.acknowledge()
+        let feedback = try #require(acknowledged)
+        #expect(feedback.didSave)
+        #expect(feedback.summary == "Keine Zutat wurde übernommen.")
+        #expect(feedback.reason == "Ein Artikel ließ sich nicht schreiben.")
+        #expect(feedback.notice == "Ein Artikel ließ sich nicht schreiben. Das Rezept liegt als Notiz im Ordner „Rezepte“.")
     }
 }

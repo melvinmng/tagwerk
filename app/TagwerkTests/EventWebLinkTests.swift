@@ -33,6 +33,17 @@ struct EventWebLinkTests {
         #expect(EventWebLink(URL(string: address)) == nil)
     }
 
+    @Test func searchActionRequiresTheSameDestinationAfterResolvingTheEvent() throws {
+        let url = try #require(URL(string: "https://meet.example.com/room?id=42#join"))
+        let link = try #require(EventWebLink(url))
+        #expect(link.confirmedURL(matching: url) == url)
+        #expect(link.confirmedURL(matching: nil) == nil)
+        #expect(link.confirmedURL(matching: URL(string: "tagwerk://plan/today")) == nil)
+        #expect(link.confirmedURL(matching: URL(string: "https://other.example.com/room?id=42#join")) == nil)
+        #expect(link.confirmedURL(matching: URL(string: "https://meet.example.com/room?id=43#join")) == nil)
+        #expect(link.confirmedURL(matching: URL(string: "https://meet.example.com/room?id=42#leave")) == nil)
+    }
+
     @Test func hidesMissingAndRelativeURLs() throws {
         #expect(EventWebLink(nil) == nil)
         let base = try #require(URL(string: "https://example.com/"))

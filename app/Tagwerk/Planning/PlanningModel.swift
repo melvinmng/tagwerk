@@ -825,11 +825,21 @@ final class PlanningModel {
         }
     }
 
-    /// Unplanned tasks for the drawer (mockup D1): due within the shown range first, then the rest
-    /// (by due date, then title); `search` filters both.
+    /// The drawer and month picker share the same search and task order within each section.
     func unplannedSections(search: String) -> (dueInRange: [TaskItem], other: [TaskItem]) {
-        let query = search.trimmingCharacters(in: .whitespaces)
-        let matching = unplanned.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matching: [TaskItem]
+        if query.isEmpty {
+            matching = unplanned
+        } else if query.first == "#", query.dropFirst().allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let number = Int(query.dropFirst()) {
+            // As in the global search, "#42" never matches a title containing "#420".
+            matching = unplanned.filter { $0.id.source == .github && $0.issueNumber == number }
+        } else {
+            matching = unplanned.filter {
+                $0.title.localizedCaseInsensitiveContains(query) || $0.jiraKey?.caseInsensitiveCompare(query) == .orderedSame
+            }
+        }
         let range = self.range
         let sorted = sortedTasks(matching, calendar: calendar)
         let inRange = { (task: TaskItem) in task.due.map { range.contains(PlanDay($0)) } ?? false }
@@ -1103,21 +1113,36 @@ final class PlanningModel {
         return taskList.items.filter { wanted.contains($0.id) }.reduce(0) { $0 + ($1.estimateMinutes ?? settings.defaultTaskMinutes) }
     }
 
-    /// Completes a pending `assign`: move future blocks to the new day or delete them.
-    func resolveBlocks(move: Bool) async {
-        guard let decision = pendingBlockDecision else { return }
+    /// Returns the task to announce only after all calendar writes and the day assignment succeeded.
+    @discardableResult
+    func resolveBlocks(move: Bool) async -> TaskID? {
+        guard let decision = pendingBlockDecision else { return nil }
         pendingBlockDecision = nil
         do {
+            // EventKit reads look empty if access or the plan calendar disappeared while the dialog was open.
+            guard calendarStore.calendarAccessState == .fullAccess else {
+                throw TaskWriteError.failed(String(localized: "Für Zeitblöcke braucht Tagwerk vollen Kalenderzugriff."))
+            }
+            guard blocks.canWriteBlocks else {
+                throw TaskWriteError.failed(String(localized: "In diesen Kalender kann Tagwerk nicht schreiben."))
+            }
             if move {
                 try blocks.moveFutureBlocks(of: decision.taskID, to: decision.day, after: now())
             } else {
                 try blocks.deleteFutureBlocks(of: decision.taskID, after: now())
             }
         } catch {
-            lastError = TaskListModel.message(for: error)
+            // Earlier calendar writes may have succeeded. Show their actual state and keep the original assignment.
+            await reload()
+            let reason = (error as? TaskWriteError) == .notFound
+                ? String(localized: "Diesen Termin gibt es nicht mehr.")
+                : TaskListModel.message(for: error)
+            lastError = String(localized: "\(reason) Der geplante Tag bleibt unverändert. Prüfe die Zeitblöcke im Kalender.")
+            return nil
         }
         planStore.assign(decision.taskID, to: decision.day)
         await reload()
+        return decision.taskID
     }
 
     /// "Einplanen: Heute / Morgen / …" – sets only the planned day, never the source's due date.
@@ -1670,11 +1695,28 @@ final class PlanningModel {
 
     /// The event a search hit stands for, read the way "Planen" reads its days: the day of the hit in the readable
     /// calendars, so the opened event carries the ID that links and deadline marks expect. `nil` when it changed.
-    func resolveEvent(matching hit: CalendarEvent) -> CalendarEvent? {
+    func resolveEvent(matching hit: CalendarEvent, requireSameOccurrence: Bool = false) -> CalendarEvent? {
         let day = PlanDay(date: hit.start, calendar: calendar)
         let interval = DateInterval(start: day.startDate(in: calendar),
                                     end: day.adding(days: 1, calendar: calendar).startDate(in: calendar))
-        return SearchEventResolver.resolve(hit, among: calendarStore.events(in: interval, calendarIDs: readableCalendarIDs()))
+        var candidates = calendarStore.events(in: interval, calendarIDs: readableCalendarIDs())
+        if requireSameOccurrence {
+            // A detached occurrence can move to another occurrence's start. Exclude it and other calendar copies
+            // before resolving, so the order of the day fetch cannot hide the original occurrence.
+            let occurrence = CalendarBlockRules.parseOccurrenceID(hit.id).1 ?? hit.start
+            candidates = candidates.filter { event in
+                event.calendarID == hit.calendarID && event.start == hit.start
+                    && (CalendarBlockRules.parseOccurrenceID(event.id).1 ?? event.start) == occurrence
+            }
+        }
+        return SearchEventResolver.resolve(hit, among: candidates)
+    }
+
+    /// A refresh can replace the displayed link while the sheet stays open. Check both the original and the fresh URL.
+    func confirmedEventLink(_ link: EventWebLink, for opened: CalendarEvent) -> URL? {
+        guard let current = resolveEvent(matching: opened, requireSameOccurrence: true),
+              !current.isCancelled, opened.url == link.url else { return nil }
+        return link.confirmedURL(matching: current.url)
     }
 
     /// Selected calendars plus plan and deadline calendars; `nil` (all) when nothing is selected.

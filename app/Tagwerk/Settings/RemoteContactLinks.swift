@@ -92,27 +92,29 @@ struct RemoteContactAccount: Identifiable, Equatable {
                          githubViewer: String?, jira: JiraAccount?) -> [Self] {
         var accounts: [String: Self] = [:]
         if includeGitHub {
+            let viewer = githubViewer?.lowercased()
             var handles = Set(links.keys.filter { !$0.contains(":") })
             for task in items where task.id.source == .github {
-                let assignees = (task.assignees ?? []).filter { $0.lowercased() != githubViewer?.lowercased() }
-                handles.formUnion((assignees + (task.blockerLogins ?? [])).map { $0.lowercased() })
+                handles.formUnion(((task.assignees ?? []) + (task.blockerLogins ?? [])).map { $0.lowercased() })
             }
-            for handle in handles where !handle.isEmpty && !handle.contains(":") {
+            for handle in handles where !handle.isEmpty && !handle.contains(":") && handle.lowercased() != viewer {
                 accounts[handle] = Self(id: handle, source: .github, name: "@" + handle)
             }
         }
         if let jira {
             let prefix = "jira:\(jira.site.id):"
-            for key in links.keys where key.hasPrefix(prefix) {
+            let viewerKey = prefix + jira.namespace
+            for key in links.keys where key.hasPrefix(prefix) && key != viewerKey {
                 accounts[key] = Self(id: key, source: .jira, name: String(localized: "Jira-Konto außerhalb der Liste"))
             }
             for task in items where task.id.source == .jira && task.id.rawValue.hasPrefix(jira.site.id + ":") {
-                for id in task.assignees ?? [] where id != jira.accountID {
-                    guard let key = jiraKey(cloud: jira.site.id, accountID: id), let name = task.assigneeNames[id] else { continue }
+                for id in task.assignees ?? [] {
+                    guard let key = jiraKey(cloud: jira.site.id, accountID: id), key != viewerKey,
+                          let name = task.assigneeNames[id] else { continue }
                     accounts[key] = Self(id: key, source: .jira, name: name, reference: task.jiraKey)
                 }
                 for (index, key) in task.blockerContactKeys.enumerated() {
-                    guard let key, key.hasPrefix(prefix), let names = task.blockerLogins,
+                    guard let key, key.hasPrefix(prefix), key != viewerKey, let names = task.blockerLogins,
                           names.indices.contains(index) else { continue }
                     let refs = task.openBlockerReferences ?? []
                     let reference = refs.indices.contains(index) && refs[index] != names[index] ? refs[index] : nil
@@ -148,34 +150,85 @@ struct RemoteContactAccount: Identifiable, Equatable {
     }
 }
 
+struct RemoteContactRowsFilter {
+    let available: [RemoteContactAccount]
+    let groups: [RemoteContactAccount.Group]
+
+    var isEmpty: Bool { available.isEmpty && groups.isEmpty }
+
+    init(accounts: [RemoteContactAccount], groups: [RemoteContactAccount.Group], query: String) {
+        let terms = query.split { $0.isWhitespace || $0 == "·" }.map(String.init)
+        func matches(_ account: RemoteContactAccount, person: String? = nil) -> Bool {
+            terms.allSatisfy { term in
+                person?.localizedStandardContains(term) == true || account.label.localizedStandardContains(term)
+            }
+        }
+
+        // Classify before filtering so a hidden link can never become an available account.
+        let linked = Set(groups.flatMap { $0.accounts.map(\.id) })
+        available = accounts.filter { !linked.contains($0.id) && matches($0) }
+        self.groups = groups.compactMap { group in
+            var result = group
+            result.accounts = group.accounts.filter { matches($0, person: group.name) }
+            return result.accounts.isEmpty ? nil : result
+        }
+    }
+}
+
 struct RemoteContactLinksPage: View {
     @Environment(AppEnvironment.self) private var environment
 
-    private var title: String {
-        if environment.jira.provider == nil { return String(localized: "GitHub-Kontakte") }
-        return environment.isGitHubActive ? String(localized: "Remote-Kontakte") : String(localized: "Jira-Kontakte")
+    private struct Session: Hashable {
+        let github: UUID?
+        let jira: String?
     }
 
     var body: some View {
         let links = environment.settings.remoteContactLinks
         let jira = environment.jira.provider?.account
+        let github = environment.isGitHubActive
         let accounts = RemoteContactAccount.accounts(in: environment.taskList.items, links: links,
-            includeGitHub: environment.isGitHubActive || jira == nil, githubViewer: environment.gitHub.login, jira: jira)
+            includeGitHub: github, githubViewer: environment.gitHub.login, jira: jira)
         let groups = RemoteContactAccount.grouped(accounts, links: links, friends: environment.friendsStore)
-        let linked = Set(groups.flatMap { $0.accounts.map(\.id) })
-        let available = accounts.filter { !linked.contains($0.id) }
+        RemoteContactList(accounts: accounts, groups: groups)
+            .id(Session(github: github ? environment.gitHub.account : nil, jira: jira?.namespace))
+    }
+}
+
+private struct RemoteContactList: View {
+    let accounts: [RemoteContactAccount]
+    let groups: [RemoteContactAccount.Group]
+    @Environment(AppEnvironment.self) private var environment
+    @State private var query = ""
+
+    private var title: String {
+        switch (environment.isGitHubActive, environment.jira.provider != nil) {
+        case (true, false): String(localized: "GitHub-Kontakte")
+        case (false, true): String(localized: "Jira-Kontakte")
+        default: String(localized: "Remote-Kontakte")
+        }
+    }
+
+    var body: some View {
+        let rows = RemoteContactRowsFilter(accounts: accounts, groups: groups, query: query)
         Form {
             Section {
                 if accounts.isEmpty {
                     WrappingTextLabel(text: String(localized: "Keine zugeordneten Konten oder zuständigen Personen gefunden."))
+                } else if rows.isEmpty {
+                    Text("Keine Treffer für „\(query)“.").foregroundStyle(.secondaryText)
                 }
-                ForEach(available) { account in
+                ForEach(rows.available) { account in
                     row(account, groups: groups)
+                }
+            } header: {
+                if !rows.available.isEmpty {
+                    Text("Nicht zugeordnet").foregroundStyle(.secondaryText)
                 }
             } footer: {
                 WrappingTextLabel.footnote("Mehrere GitHub- und Jira-Konten können zu derselben Person gehören. Die Zuordnung gilt nur auf diesem Gerät.")
             }
-            ForEach(groups) { group in
+            ForEach(rows.groups) { group in
                 Section {
                     ForEach(group.accounts) { account in
                         row(account, groups: groups, person: group.name)
@@ -188,6 +241,7 @@ struct RemoteContactLinksPage: View {
                 NavigationLink("Weitere Konten suchen") { RemoteContactDirectory(groups: groups) }
             }
         }
+        .adaptiveListSearch(text: $query, prompt: Text("Person oder Konto filtern"))
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }

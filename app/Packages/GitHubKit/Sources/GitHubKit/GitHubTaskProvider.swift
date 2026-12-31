@@ -29,7 +29,7 @@ public final class GitHubTaskProvider: TaskProvider {
     @ObservationIgnored var labelCatalogs: [String: (date: Date, labels: [RepositoryLabel])] = [:]
 
     @ObservationIgnored private let personalStore: (any PersonalIssuePlanStore)?
-    private var viewerID: String?
+    public private(set) var viewerID: String?
     private var personalPlans: [String: PersonalIssuePlan] = [:]
     private var assignedIDs = Set<String>()
 
@@ -116,9 +116,11 @@ public final class GitHubTaskProvider: TaskProvider {
             let mapped = Self.taskError(error)
             guard currentRead == read else { return displayed() }
             if mapped == .signedOut { forgetAccount(); throw mapped }
-            if case GitHubAPIError.http(let code) = error, code == 403 || code == 404 {
-                assignedIDs.removeAll()
-                records.removeAll()
+            let status = error as? GitHubAPIError
+            if mapped == .accessDenied || status == .http(403) || status == .http(404) {
+                forgetAccount()
+                cache.store([], fetchedAt: now())
+                throw TaskWriteError.accessDenied
             }
             guard let cached = cache.load() else {
                 throw mapped == .offline ? TaskWriteError.failed(String(localized: "Keine Verbindung zu GitHub.", bundle: .module)) : mapped
@@ -378,10 +380,13 @@ public final class GitHubTaskProvider: TaskProvider {
             throw TaskWriteError.failed(String(localized: "Bitte ein Repository wählen.", bundle: .module))
         }
         if let chosen = draft.assignees, chosen.count > AssigneeRules.maximum { throw Self.tooManyAssignees }
+        let session = account
         do {
             let (viewer, available) = try await api.viewerProjects()
+            guard session == account, login == nil || login == viewer else { throw TaskWriteError.accessDenied }
             login = viewer
-            projects = available
+            // The creation lookup omits shared boards. It cannot replace a complete task snapshot.
+            if projects.isEmpty { projects = available }
             let targets = draft.subContainerIDs.compactMap { id in available.first { $0.id == id } }
             guard targets.count == draft.subContainerIDs.count else { throw TaskWriteError.notFound }
             let startStatuses = try targets.map { try Self.startStatus(in: $0, requested: draft.startStatus) }
@@ -394,6 +399,7 @@ public final class GitHubTaskProvider: TaskProvider {
             }
 
             guard let fresh = try await api.issue(nodeID: issueID) else { throw TaskWriteError.notFound }
+            guard session == account else { throw CancellationError() }
             if GitHubMapping.isVisible(fresh, login: viewer) {
                 records[fresh.issueID] = fresh
                 updateCachedAssignment(fresh, viewer: viewer)

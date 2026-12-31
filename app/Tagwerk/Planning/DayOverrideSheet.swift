@@ -87,52 +87,87 @@ struct DayOverrideSheet: View {
     }
 }
 
+struct BlockTiming {
+    let minutes: Int
+    let end: Date
+
+    init(start: Date, minutes: Int?) {
+        self.minutes = minutes ?? 60
+        end = start.addingTimeInterval(TimeInterval(self.minutes) * 60)
+    }
+
+    func exceeds(_ due: DueDate?, calendar: Calendar) -> Bool {
+        guard let due else { return false }
+        let date = due.startDate(in: calendar)
+        if due.hasTime { return end > date }
+        // A date-only deadline includes the whole local day, even across a clock change.
+        guard let day = calendar.dateInterval(of: .day, for: date) else { return false }
+        return end > day.end
+    }
+}
+
 /// Time and duration for a new block in the plan calendar.
 struct BlockSheet: View {
     let task: TaskItem
-    let day: PlanDay
-    let calendar: Calendar
+    let model: PlanningModel
+    private var calendar: Calendar { model.calendar }
     let onCreate: (Date, Int) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var start: Date
     @State private var minutes: Int?
 
-    init(task: TaskItem, day: PlanDay, hours: WorkHours?, now: Date, minutes: Int, calendar: Calendar,
+    init(task: TaskItem, day: PlanDay, hours: WorkHours?, now: Date, minutes: Int, model: PlanningModel,
          onCreate: @escaping (Date, Int) -> Void) {
         self.task = task
-        self.day = day
-        self.calendar = calendar
+        self.model = model
         self.onCreate = onCreate
-        _start = State(initialValue: suggestedBlockStart(on: day, hours: hours, minutes: minutes, now: now, calendar: calendar))
+        _start = State(initialValue: suggestedBlockStart(on: day, hours: hours, minutes: minutes, now: now, calendar: model.calendar))
         _minutes = State(initialValue: minutes)
     }
 
     var body: some View {
+        let timing = BlockTiming(start: start, minutes: minutes)
+        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, calendar: calendar, timeZone: calendar.timeZone)
         NavigationStack {
             Form {
                 WrappingTextLabel(text: task.title, style: .headline)
                 DayTimePickerRow(title: "Beginn", date: $start)
                 EstimateField(minutes: $minutes)
-                let end = start.addingTimeInterval(TimeInterval(minutes ?? 60) * 60)
                 AdaptiveValueRow {
                     WrappingTextLabel(text: String(localized: "Ende"))
                 } value: {
-                    WrappingTextLabel(text: end.formatted(date: .abbreviated, time: .shortened),
+                    WrappingTextLabel(text: timing.end.formatted(style),
                                       color: UIColor(Color.secondaryText), compact: true)
                 }
                 .accessibilityElement(children: .combine)
+                if let due = task.due, timing.exceeds(due, calendar: calendar) {
+                    let dueStyle = Date.FormatStyle(date: .abbreviated, time: due.hasTime ? .shortened : .omitted,
+                                                    calendar: calendar, timeZone: calendar.timeZone)
+                    let deadline = due.startDate(in: calendar).formatted(dueStyle)
+                    Label("Dieser Zeitblock endet nach der Aufgabenfrist (\(deadline)).", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(Color.redText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let warning = model.newBlockWarning(start: start, end: timing.end) {
+                    Label(warning, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(Color.orangeText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if minutes == nil {
                     Text("Ohne Angabe gelten 60 Minuten.").font(.footnote).foregroundStyle(.secondaryText)
                 }
             }
             .environment(\.calendar, calendar)
+            .environment(\.timeZone, calendar.timeZone)
             .navigationTitle("Zeitblock")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("In Kalender") {
-                        onCreate(start, minutes ?? 60)
+                        onCreate(start, timing.minutes)
                         dismiss()
                     }
                 }

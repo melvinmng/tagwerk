@@ -18,6 +18,8 @@ final class FriendsStore {
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored let calendar: Calendar
+    /// Only the entry that cleared a snooze may restore it. A later snooze wins even if cancelled again.
+    @ObservationIgnored private var snoozeClearedBy: [UUID: UUID] = [:]
     /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
     private(set) var revision = 0
 
@@ -154,9 +156,54 @@ final class FriendsStore {
                                          note: note.trimmingCharacters(in: .whitespacesAndNewlines), source: source,
                                          eventKey: eventKey, createdAt: now())
         context.insert(record)
+        snoozeClearedBy[friendID] = nil
         friend.snoozedUntilKey = nil
         save()
         return record
+    }
+
+    /// The confirmation keeps the values actually saved, including the trimmed note.
+    func logContactWithUndo(_ draft: FriendContactDraft, for friend: FriendRecord,
+                            source: FriendContactSource = .manual) -> (@MainActor () -> Void)? {
+        let previous = friend.snoozedUntilKey.flatMap(NoteDayKey.day)
+        guard let entry = logContact(friendID: friend.id, day: draft.day, kind: draft.kind,
+                                     note: draft.note, source: source) else { return nil }
+        let snapshot = FriendContactBackup(entry)
+        let recordID = entry.persistentModelID
+        let personID = friend.persistentModelID
+        let snooze = source == .manual ? clearedSnooze(previous, by: entry) : nil
+        return { [self] in
+            guard let current = contactRecord(snapshot.id), current.persistentModelID == recordID,
+                  FriendContactBackup(current) == snapshot,
+                  let person = friendRecord(snapshot.friendID), person.persistentModelID == personID else { return }
+            if let snooze, snoozeClearedBy[person.id] == snapshot.id {
+                snoozeClearedBy[person.id] = nil
+                if person.snoozedUntilKey == nil, snooze.until > today, historySnapshot(of: person.id) == snooze.history {
+                    person.snoozedUntilKey = NoteDayKey.string(snooze.until)
+                }
+            }
+            context.delete(current)
+            save()
+        }
+    }
+
+    private struct ClearedSnooze {
+        let until: PlanDay
+        let history: [PersistentIdentifier: FriendContactBackup]
+    }
+
+    private func clearedSnooze(_ until: PlanDay?, by entry: FriendContactRecord) -> ClearedSnooze? {
+        guard let until, until > today,
+              DateComponents(year: until.year, month: until.month, day: until.day).isValidDate(in: calendar) else { return nil }
+        let history = historySnapshot(of: entry.friendID)
+        guard history[entry.persistentModelID] != nil else { return nil }
+        snoozeClearedBy[entry.friendID] = entry.id
+        return ClearedSnooze(until: until, history: history)
+    }
+
+    /// Another writer can add a backdated contact or edit the history without advancing this store's clock.
+    private func historySnapshot(of friendID: UUID) -> [PersistentIdentifier: FriendContactBackup] {
+        Dictionary(uniqueKeysWithValues: contactRecords(of: friendID).map { ($0.persistentModelID, FriendContactBackup($0)) })
     }
 
     func deleteContact(_ id: UUID, undo: UndoCenter? = nil) {
@@ -232,6 +279,7 @@ final class FriendsStore {
 
     /// "Später": the person stays out of the red until `day`.
     func snooze(_ id: UUID, until day: PlanDay) {
+        snoozeClearedBy[id] = nil
         change(id) { $0.snoozedUntilKey = NoteDayKey.string(day) }
     }
 
@@ -298,7 +346,10 @@ final class FriendsStore {
         let declined = ignored.map { FriendSuggestionDismissal(eventKey: $0.eventKey, friendID: $0.friendID, start: $0.start) }
         for record in history { context.delete(record) }
         for record in ignored { context.delete(record) }
-        for record in people { context.delete(record) }
+        for record in people {
+            snoozeClearedBy[record.id] = nil
+            context.delete(record)
+        }
         save()
         guard let undo, !friends.isEmpty else { return }
         undo.showDeletion(title) { [self] in
@@ -320,6 +371,7 @@ final class FriendsStore {
 
     /// The records were replaced behind the store (a restore): everything that follows `revision` reads them again.
     func noteExternalChange() {
+        snoozeClearedBy.removeAll()
         revision += 1
     }
 

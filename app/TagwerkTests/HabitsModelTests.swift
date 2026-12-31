@@ -88,12 +88,15 @@ struct HabitsModelTests {
         #expect(row.isFulfilled && row.isAutomatic)
     }
 
-    @Test func takenSources_movementDoesNotBlockWorkout() {
+    @Test func sourceOwners_onlyReserveTheExactAutomaticSourceForOtherHabits() {
         let movement = addHabit(.movement, name: "Bewegung")
+        let manual = addHabit(.manual)
         let model = makeModel()
-        #expect(model.takenSources(excluding: nil) == [.movement])
-        #expect(!model.takenSources(excluding: nil).contains(.workout) && !model.takenSources(excluding: nil).contains(.steps))
-        #expect(model.takenSources(excluding: movement.id).isEmpty)
+        let owners = model.sourceOwners(excluding: manual.id)
+        #expect(owners[.movement]?.id == movement.id)
+        #expect(owners[.workout] == nil && owners[.steps] == nil)
+        #expect(model.sourceOwners(excluding: nil)[.manual] == nil)
+        #expect(model.sourceOwners(excluding: movement.id).isEmpty)
     }
 
     @Test func migration_formerMovementHabit_becomesTheCombinedSource() {
@@ -264,6 +267,32 @@ struct HabitsModelTests {
         #expect(try #require(model.rows.first).isFulfilled == false)
     }
 
+    @Test func pauseAndResumePreserveManualChecksAndCustomOrder() async {
+        let water = addHabit(.water)
+        let reading = addHabit(.manual, name: "Reading")
+        let model = makeModel()
+        let yesterday = day(11, 17)
+        model.show(yesterday)
+        await model.toggle(reading.id)
+        model.show(today)
+        await model.toggle(reading.id)
+        let order = [reading.id, water.id]
+        model.reorder(order)
+        #expect(model.todayCounter == HabitCounter(done: 1, total: 2))
+
+        model.setPaused(reading.id, true)
+        #expect(model.habits.map(\.id) == order)
+        #expect(model.habits.first?.pausedSince == today)
+        #expect(model.rows.map(\.id) == [water.id])
+        #expect(model.todayCounter == HabitCounter(done: 0, total: 1))
+        #expect(habitStore.checks(in: yesterday...today)[reading.id] == Set([yesterday, today]))
+
+        model.setPaused(reading.id, false)
+        #expect(model.rows.map(\.id) == order)
+        #expect(model.todayCounter == HabitCounter(done: 1, total: 2))
+        #expect(habitStore.checks(in: yesterday...today)[reading.id] == Set([yesterday, today]))
+    }
+
     @Test func addAfterAllSuggestions_pauseAndResumeKeepsTheSourceReserved() async throws {
         let model = makeModel()
         model.adopt(model.missingSuggestions)
@@ -276,8 +305,9 @@ struct HabitsModelTests {
 
         model.setPaused(water.id, true)
         #expect(model.todayCounter == HabitCounter(done: 1, total: 10))
-        #expect(model.takenSources(excluding: nil).contains(.water))
-        #expect(!model.takenSources(excluding: water.id).contains(.water))
+        let owner = try #require(model.sourceOwners(excluding: nil)[.water])
+        #expect(owner.id == water.id && owner.pausedSince == today)
+        #expect(model.sourceOwners(excluding: water.id)[.water] == nil)
 
         model.setPaused(water.id, false)
         #expect(model.todayCounter == HabitCounter(done: 1, total: 11))

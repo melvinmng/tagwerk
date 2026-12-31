@@ -7,11 +7,18 @@ struct FriendContactDraft: Equatable {
     var kind: FriendContactKind
     var day: PlanDay
     var note: String
+    private let originalNote: String
 
     init(kind: FriendContactKind = .met, day: PlanDay, note: String = "") {
         self.kind = kind
         self.day = day
         self.note = note
+        originalNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Compare the text as FriendsStore saves it, including an intentional deletion.
+    var hasNoteChanges: Bool {
+        note.trimmingCharacters(in: .whitespacesAndNewlines) != originalNote
     }
 
     /// The latest day that can be chosen; an earlier or equal `day` stays.

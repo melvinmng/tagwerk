@@ -38,10 +38,11 @@ struct HabitSheet: View {
                         .foregroundStyle(.secondaryText)
                 }
                 Section {
-                    let taken = model.takenSources(excluding: habit?.id)
+                    let owners = model.sourceOwners(excluding: habit?.id)
                     ForEach(sources, id: \.self) { candidate in
                         let title = HabitText.sourceTitle(candidate)
-                        let subtitle = HabitText.sourceSubtitle(candidate)
+                        let owner = owners[candidate]
+                        let subtitle = HabitText.sourceSubtitle(candidate, owner: owner)
                         FormSelectionButton(isSelected: source == candidate, action: { source = candidate }) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(title).fixedSize(horizontal: false, vertical: true)
@@ -52,9 +53,10 @@ struct HabitSheet: View {
                             }
                             .multilineTextAlignment(.leading)
                         }
+                        .accessibilityIdentifier("habit.source.\(candidate.rawValue)")
                         .accessibilityLabel(title)
                         .accessibilityValue(subtitle ?? "")
-                        .disabled(taken.contains(candidate))
+                        .disabled(owner != nil)
                     }
                 } header: {
                     Text("Erfüllt durch").foregroundStyle(.secondaryText)

@@ -12,6 +12,79 @@ struct MealDraftTests {
         return draft
     }
 
+    @Test func existingMealProtectsEachEditedFieldUntilReverted() {
+        let meal = typedDraft().value
+        var draft = MealDraft(meal: meal, estimatedAt: nil)
+        #expect(!draft.hasUnsavedChanges)
+
+        draft.title = ""
+        #expect(draft.hasUnsavedChanges && !draft.canSave)
+        draft.title = meal.title
+        #expect(!draft.hasUnsavedChanges)
+
+        draft.date = meal.date.addingTimeInterval(-60)
+        #expect(draft.hasUnsavedChanges)
+        draft.date = meal.date
+        #expect(!draft.hasUnsavedChanges)
+
+        draft.kind = .lunch
+        #expect(draft.hasUnsavedChanges)
+        draft.kind = meal.kind
+        #expect(!draft.hasUnsavedChanges)
+
+        draft.manualKcal = 250
+        #expect(draft.hasUnsavedChanges)
+        draft.manualKcal = 200
+        #expect(!draft.hasUnsavedChanges)
+    }
+
+    @Test func itemChangesIncludePortionsAndUnknownNutrientsAndRespectUndo() {
+        let item = FoodValue(name: "Skyr", reference: .per100g, kcal: 62).item(amount: 250)
+        let meal = MealValue(id: UUID(), date: Date(), kind: .breakfast, title: "Skyr", items: [item], origin: .manual)
+        var draft = MealDraft(meal: meal, estimatedAt: nil)
+        draft.items[0].factor = 0.75
+        #expect(draft.hasUnsavedChanges)
+        draft.items[0].factor = 1
+        #expect(!draft.hasUnsavedChanges)
+        draft.items[0].fiber = 0
+        #expect(draft.hasUnsavedChanges)
+        draft.items[0].fiber = nil
+        #expect(!draft.hasUnsavedChanges)
+        let removed = draft.items.removeFirst()
+        #expect(draft.hasUnsavedChanges)
+        draft.items.append(removed)
+        #expect(!draft.hasUnsavedChanges)
+        draft.items.append(FoodValue(name: "Müsli", reference: .per100g, kcal: 340).item(amount: 50))
+        #expect(draft.hasUnsavedChanges)
+    }
+
+    @Test func newManualMealProtectsInputButNotItsDefaults() {
+        let date = Date()
+        var draft = MealDraft(manualTitle: "", kind: .breakfast, date: date)
+        #expect(!draft.hasUnsavedChanges)
+        draft.date = date.addingTimeInterval(-60)
+        #expect(draft.hasUnsavedChanges)
+        draft.date = date
+        #expect(!draft.hasUnsavedChanges)
+        draft.manualProtein = 3
+        #expect(draft.hasUnsavedChanges && !draft.canSave)
+        draft.manualProtein = nil
+        #expect(!draft.hasUnsavedChanges)
+        let named = MealDraft(manualTitle: "Brot", kind: .breakfast, date: date)
+        #expect(named.hasUnsavedChanges)
+    }
+
+    @Test func copiedAndEstimatedMealsAreUnsavedUntilCommitted() {
+        let meal = typedDraft().value
+        let copy = MealDraft(copying: meal, at: meal.date, calendar: .tagwerk)
+        #expect(copy.hasUnsavedChanges)
+        let estimate = MealDraft(title: meal.title, kind: meal.kind, date: meal.date, items: meal.items,
+                                 origin: .estimated, estimatedAt: meal.date)
+        #expect(estimate.hasUnsavedChanges)
+        let saved = MealDraft(meal: estimate.value, estimatedAt: meal.date)
+        #expect(!saved.hasUnsavedChanges)
+    }
+
     @Test func emptyField_savesUnknown() {
         var draft = typedDraft()
         #expect(draft.manualNutrient(.fiber) == nil)

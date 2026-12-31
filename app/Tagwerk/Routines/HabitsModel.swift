@@ -96,8 +96,12 @@ final class HabitsModel {
     }
 
     /// Automatic sources already used by another habit (paused ones included).
-    func takenSources(excluding id: UUID?) -> Set<HabitSource> {
-        Set(habits.filter { $0.id != id && $0.source != .manual }.map(\.source))
+    func sourceOwners(excluding id: UUID?) -> [HabitSource: Habit] {
+        var owners: [HabitSource: Habit] = [:]
+        for habit in habits where habit.id != id && habit.source != .manual {
+            owners[habit.source] = habit
+        }
+        return owners
     }
 
     /// Once: a habit with the source "Training erfasst" whose name is the old suggestion "Bewegung" (German or English) gets the

@@ -37,10 +37,42 @@ struct SavingsGoalTests {
         #expect(status.gapPerMonth == money("0.00"))
     }
 
+    @Test(arguments: [
+        ("2026-12-31", "2027-01-01", 1),
+        ("2028-02-27", "2028-03-01", 3),
+        ("2027-01-31", "2027-02-27", 27)
+    ])
+    func goal_shortTermCountsDaysUntilDue(today: String, targetDay: String, days: Int) {
+        let status = SavingsGoal.status(target: money("1200.00"), saved: money("200.00"), today: day(today),
+                                        targetDay: day(targetDay), assignedPerMonth: d("100.00"))
+        #expect(!status.isDue)
+        #expect(status.remainingMonths == 0)
+        #expect(status.countdownDays == days)
+        #expect(status.requiredPerMonth == money("1000.00"))
+    }
+
+    @Test func goal_monthEndStillCompletesAFullMonth() {
+        let status = SavingsGoal.status(target: money("1200.00"), saved: money("200.00"), today: day("2027-01-31"),
+                                        targetDay: day("2027-02-28"), assignedPerMonth: d("100.00"))
+        #expect(!status.isDue)
+        #expect(status.remainingMonths == 1)
+        #expect(status.countdownDays == nil)
+        #expect(status.gapPerMonth == money("900.00"))
+    }
+
+    @Test func goal_reachedBeforeTargetHasNoCountdown() {
+        let status = SavingsGoal.status(target: money("1200.00"), saved: money("1200.00"), today: day("2026-12-12"),
+                                        targetDay: day("2026-12-13"), assignedPerMonth: d("0"))
+        #expect(status.isReached)
+        #expect(!status.isDue)
+        #expect(status.countdownDays == nil)
+    }
+
     @Test func goal_due_andReached() {
         let due = SavingsGoal.status(target: money("1200.00"), saved: money("200.00"), today: day("2026-12-12"),
                                      targetDay: day("2026-12-12"), assignedPerMonth: d("100.00"))
         #expect(due.isDue)
+        #expect(due.countdownDays == nil)
         #expect(!due.isReached)
         #expect(!due.isOnTrack)
         #expect(due.remainingMonths == 0)
@@ -58,6 +90,7 @@ struct SavingsGoalTests {
         let status = SavingsGoal.status(target: money("1200.00"), saved: money("0.00"), today: day("2026-12-12"),
                                         targetDay: day("2026-06-01"), assignedPerMonth: d("0"))
         #expect(status.isDue)
+        #expect(status.countdownDays == nil)
         #expect(status.remainingMonths == 0)
     }
 }

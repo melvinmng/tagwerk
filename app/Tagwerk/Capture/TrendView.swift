@@ -9,6 +9,8 @@ struct TrendView<Planning: View>: View {
     @ViewBuilder var planning: () -> Planning
 
     var body: some View {
+        let days = TrendDayCounts(buckets: model.buckets)
+        let means = model.means
         List {
             Section {
                 AdaptiveSegments(title: "Zeitraum",
@@ -22,7 +24,7 @@ struct TrendView<Planning: View>: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.Trend.period)
                 .listRowSeparator(.hidden, edges: .bottom)
-                intakeHead
+                intakeHead(days: days.energy)
                 IntakeChart(buckets: model.buckets, period: model.period, calendar: model.calendar, summary: model.intakeSummary)
             } footer: {
                 WrappingTextLabel.footnote("Mittel über die Tage mit Einträgen. Tage ohne Einträge sind Lücken, nicht null. Das Budget ist das Tagesbudget des jeweiligen Tages.")
@@ -36,11 +38,11 @@ struct TrendView<Planning: View>: View {
                 .accessibilityIdentifier(AccessibilityID.Trend.weightRow)
             }
             Section {
-                meanRow("Eiweiß", value: model.means.protein.map { IntakeFormat.grams($0, estimated: true) },
+                meanRow("Eiweiß", days: days.protein, value: means.protein.map { IntakeFormat.grams($0, estimated: true) },
                         goal: model.plan.proteinGrams.map { IntakeFormat.grams(Double($0), estimated: false) })
-                meanRow("Ballaststoffe", value: model.means.fiber.map { IntakeFormat.grams($0, estimated: true) },
+                meanRow("Ballaststoffe", days: days.fiber, value: means.fiber.map { IntakeFormat.grams($0, estimated: true) },
                         goal: model.plan.fiberGrams.map { IntakeFormat.grams(Double($0), estimated: false) })
-                meanRow("Wasser", value: model.means.water.map { IntakeFormat.liters(Int($0.rounded())) },
+                meanRow("Wasser", days: days.water, value: means.water.map { IntakeFormat.liters(Int($0.rounded())) },
                         goal: IntakeFormat.liters(model.plan.waterMilliliters))
             } header: {
                 Text("Tagesmittel").foregroundStyle(.secondaryText)
@@ -54,30 +56,40 @@ struct TrendView<Planning: View>: View {
         .refreshable { await model.reload() }
     }
 
-    @ViewBuilder
-    private var intakeHead: some View {
-        if let mean = model.intakeMean {
-            VStack(alignment: .leading, spacing: 2) {
+    private func intakeHead(days: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let mean = model.intakeMean {
                 Text(IntakeFormat.kcal(mean.eaten, estimated: true)).font(.title2.weight(.semibold)).monospacedDigit()
                 Text("Tagesmittel · Budget \(IntakeFormat.grouped(Int(mean.budget.rounded())))")
                     .font(.subheadline).foregroundStyle(.secondaryText)
+            } else {
+                Text("Keine Kalorieneinträge in diesem Zeitraum.").foregroundStyle(.secondaryText)
             }
-            .accessibilityElement(children: .combine)
-        } else {
-            Text("Keine Einträge in diesem Zeitraum.").foregroundStyle(.secondaryText)
-        }
-    }
-
-    private func meanRow(_ title: LocalizedStringResource, value: String?, goal: String?) -> some View {
-        AdaptiveValueRow {
-            WrappingTextLabel(text: String(localized: title))
-        } value: {
-            Text(Self.meanText(value: value, goal: goal))
-                .font(.subheadline.weight(.medium))
-                .monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
+            dayCount(days)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func meanRow(_ title: LocalizedStringResource, days: Int, value: String?, goal: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            AdaptiveValueRow {
+                WrappingTextLabel(text: String(localized: title))
+            } value: {
+                Text(Self.meanText(value: value, goal: goal))
+                    .font(.subheadline.weight(.medium))
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            dayCount(days)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func dayCount(_ days: Int) -> some View {
+        (days == 1 ? Text("1 Tag mit Eintrag") : Text("\(days) Tage mit Eintrag"))
+            .font(.footnote)
+            .foregroundStyle(.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// "118 g / 140 g"; without a goal only the value; a dash without a value (a day mean is never 0 when nothing is known).

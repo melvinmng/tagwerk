@@ -41,6 +41,14 @@ final class ShoppingItemEditor {
         canEdit && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    var hasChanges: Bool {
+        hasReminderChanges || categoryID != initialCategoryID
+    }
+
+    private var hasReminderChanges: Bool {
+        name != item.name || (!item.hasLongNotes && quantity != (item.quantity ?? ""))
+    }
+
     var errorMessage: String? {
         if case .failed(let message) = state { return message }
         return nil
@@ -50,7 +58,7 @@ final class ShoppingItemEditor {
         guard canSave else { return false }
         let submittedCategory = categoryID
         return await perform(fallback: String(localized: "Speichern fehlgeschlagen. Bitte erneut versuchen.")) {
-            if name != item.name || (!item.hasLongNotes && quantity != (item.quantity ?? "")) {
+            if hasReminderChanges {
                 try await model.update(id: item.id, name: name, quantity: quantity)
             }
             // Remember the category under the saved name, only after the reminder write has succeeded.

@@ -14,6 +14,30 @@ struct FriendContactDraftTests {
 
     private func ago(_ days: Int) -> PlanDay { today.adding(days: -days, calendar: calendar) }
 
+    @Test func newNoteProtectsOnlyTextThatWouldBeSaved() {
+        var draft = FriendContactDraft(day: today)
+        #expect(!draft.hasNoteChanges)
+        draft.note = "  \n"
+        #expect(!draft.hasNoteChanges)
+        draft.note = "Umzug\nbesprochen"
+        #expect(draft.hasNoteChanges)
+        draft.note = ""
+        #expect(!draft.hasNoteChanges)
+    }
+
+    @Test func editingProtectsReplacementAndDeletionUntilTheNoteIsRestored() {
+        var draft = FriendContactDraft(day: today, note: "Umzug besprochen")
+        draft.kind = .called
+        draft.day = ago(1)
+        #expect(!draft.hasNoteChanges)
+        draft.note = "Umzug geplant"
+        #expect(draft.hasNoteChanges)
+        draft.note = ""
+        #expect(draft.hasNoteChanges)
+        draft.note = " Umzug besprochen\n"
+        #expect(!draft.hasNoteChanges)
+    }
+
     @Test func consequence_namesTheNewDueDay() {
         // A message holds a quarter of 14 days, rounded up: 4 days.
         let draft = FriendContactDraft(kind: .wrote, day: today)

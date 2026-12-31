@@ -116,6 +116,50 @@ final class ShoppingUITests: UITestCase {
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
     }
 
+    func testItemEditorProtectsDraftFromSwipeAndAsksBeforeDiscarding() {
+        let row = openItemEditorForMilk()
+        let editor = app.navigationBars["Artikel"]
+        let nameField = app.textFields["Name"]
+        replaceText(of: nameField, with: "Hafermilch")
+
+        let dragStart = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let dragEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        dragStart.press(forDuration: 0.05, thenDragTo: dragEnd)
+        XCTAssertTrue(editor.exists)
+        tapButton("Abbrechen")
+        waitFor("Artikeländerungen verwerfen?")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(nameField.value as? String, "Hafermilch")
+
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
+        waitUntilGone(editor)
+        XCTAssertTrue(row.exists)
+    }
+
+    func testItemEditorClosesWithoutPromptAfterRevertingDraft() {
+        let row = openItemEditorForMilk()
+        let editor = app.navigationBars["Artikel"]
+        let nameField = app.textFields["Name"]
+        replaceText(of: nameField, with: "Hafermilch")
+        replaceText(of: nameField, with: "Milch")
+
+        tapButton("Abbrechen")
+        waitUntilGone(editor)
+        XCTAssertTrue(row.exists)
+    }
+
+    private func openItemEditorForMilk() -> XCUIElement {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        field.tap()
+        field.typeText("Milch\n")
+        let row = waitFor("Milch, nicht erledigt")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        XCTAssertTrue(app.navigationBars["Artikel"].waitForExistence(timeout: Self.timeout))
+        return row
+    }
+
     func testFullSwipeRemovesAndUndoRestoresTheShoppingItem() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
@@ -259,6 +303,44 @@ final class ShoppingUITests: UITestCase {
         XCTAssertFalse(row.exists, "Restoring a completed item must keep it completed")
     }
 
+    func testClearListCancelThenConfirmUsesTheNewCount() {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        field.tap()
+        field.typeText("Milch\n")
+        let milk = waitFor("Milch, nicht erledigt")
+        tapButton("Mehr")
+        onScreen(label: "Liste leeren (1) …").tap()
+        let question = waitFor("Gesamte Liste leeren? 1 Artikel wird gelöscht.")
+        let clear = onScreen(label: "Liste leeren")
+        // A toolbar popover uses the area outside its choices as the system cancel action.
+        let dismiss = app.otherElements["PopoverDismissRegion"].firstMatch
+        if dismiss.exists {
+            let outside = dismiss.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75))
+            XCTAssertFalse(clear.frame.contains(outside.screenPoint))
+            outside.tap()
+        } else {
+            tapButton("Abbrechen")
+        }
+        waitUntilGone(question)
+        waitUntilGone(clear)
+        XCTAssertTrue(milk.exists)
+
+        field.tap()
+        field.typeText("Brot\n")
+        let bread = waitFor("Brot, nicht erledigt")
+        tapButton("Mehr")
+        onScreen(label: "Liste leeren (2) …").tap()
+        waitFor("Gesamte Liste leeren? 2 Artikel werden gelöscht.")
+        waitFor("Sie verschwinden auch aus Apple Erinnerungen.")
+        tapButton("Liste leeren")
+        waitUntilGone(milk)
+        waitUntilGone(bread)
+        tapButton("Rückgängig")
+        waitFor("Milch, nicht erledigt")
+        waitFor("Brot, nicht erledigt")
+    }
+
     func testRecipeNoteSearchFiltersBothPickersAndKeepsTheSelection() {
         openShoppingList()
         tapButton("Mehr")
@@ -270,9 +352,15 @@ final class ShoppingUITests: UITestCase {
         let soup = app.buttons["Demo Linsensuppe"].firstMatch
         scrollTo(recipes)
         recipes.tap()
-        recipes.typeText("gemusebruhe\n")
+        recipes.typeText("andunsten\n")
         waitFor("Keine Notizen gefunden.")
         waitUntilGone(soup)
+        tapButton("Suche leeren")
+
+        recipes.tap()
+        recipes.typeText("gemusebruhe\n")
+        scrollTo(soup)
+        XCTAssertTrue(soup.exists)
         tapButton("Suche leeren")
 
         recipes.tap()

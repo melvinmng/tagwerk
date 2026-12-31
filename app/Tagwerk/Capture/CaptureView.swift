@@ -22,6 +22,7 @@ struct CaptureView: View {
         case drink(DrinkValue)
         case newWorkout(activity: WorkoutActivity? = nil, minutes: Int? = nil)
         case workout(WorkoutValue)
+        case workoutForToday(WorkoutDraft)
         case activeBreakdown
         case foreignIntake
         case newWeight
@@ -36,6 +37,7 @@ struct CaptureView: View {
             case .drink(let drink): "drink-\(drink.id)"
             case .newWorkout(let activity, let minutes): "newWorkout-\(activity?.rawValue ?? "")-\(minutes ?? 0)"
             case .workout(let workout): "workout-\(workout.id)"
+            case .workoutForToday(let draft): "workoutForToday-\(draft.id)"
             case .activeBreakdown: "activeBreakdown"
             case .foreignIntake: "foreignIntake"
             case .newWeight: "newWeight"
@@ -109,10 +111,13 @@ struct CaptureView: View {
                         MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, copyForToday: meal)
                     case .drinks: DrinkSheet(model: model)
                     case .drink(let drink):
-                        DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
+                        DrinkEditSheet(drink: drink, calendar: model.calendar, now: model.currentDate) { updated in
+                            Task { await model.updateDrink(updated) }
+                        }
                     case .newWorkout(let activity, let minutes):
                         WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes, locale: locale)
                     case .workout(let workout): WorkoutSheet(model: model, existing: workout, locale: locale)
+                    case .workoutForToday(let draft): WorkoutSheet(model: model, newDraft: draft)
                     case .activeBreakdown: BudgetBreakdownSheet(model: model)
                     case .foreignIntake:
                         if let foreign = model.current.figures.totals.foreign { ForeignIntakeSheet(foreign: foreign) }
@@ -404,6 +409,11 @@ struct CaptureView: View {
                         Button { sheet = .workout(workout) } label: { WorkoutRow(workout: workout, calendar: model.calendar) }
                             .tint(.primary)
                             .contextMenu {
+                                Button("Als Vorlage für heute verwenden", systemImage: "calendar.badge.plus") {
+                                    if let draft = WorkoutDraft(model: model, template: workout, locale: locale) {
+                                        sheet = .workoutForToday(draft)
+                                    }
+                                }
                                 if let id = UUID(uuidString: workout.id) { deleteButton(id) }
                             }
                     } else {
