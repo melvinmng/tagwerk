@@ -175,6 +175,7 @@ private struct FinanceBalanceCorrectionSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @State private var amount: String
+    @State private var saveFailed = false
 
     init(accountID: UUID, accountName: String, balance: BalanceCorrection) {
         self.accountID = accountID
@@ -184,14 +185,22 @@ private struct FinanceBalanceCorrectionSheet: View {
     }
 
     var body: some View {
-        let exists = environment.financeStore.balance(balance.id, accountID: accountID, dayKey: balance.dayKey) != nil
+        let current = environment.financeStore.balance(balance.id, accountID: accountID, dayKey: balance.dayKey)?.amountCents
         NavigationStack {
             Form {
                 LabeledContent("Konto") { Text(verbatim: accountName) }
                 LabeledContent("Datum") { Text(verbatim: balance.date) }
-                if exists {
-                    MoneyField(title: Text("Betrag"), text: $amount, allowsNegative: true,
-                               identifier: AccessibilityID.Finance.balanceCorrectionAmount)
+                MoneyField(title: Text("Betrag"), text: $amount, allowsNegative: true,
+                           identifier: AccessibilityID.Finance.balanceCorrectionAmount)
+                if let current {
+                    if current != balance.cents {
+                        LabeledContent("Gespeicherter Betrag") {
+                            Text(verbatim: FinanceText.amount(current)).monospacedDigit()
+                        }
+                        Text("Der Kontostand wurde inzwischen geändert. Öffne den Stand erneut, um ihn zu korrigieren.")
+                    } else if saveFailed {
+                        Text("Speichern fehlgeschlagen. Bitte erneut versuchen.")
+                    }
                 } else {
                     Text("Diesen Stand gibt es nicht mehr.")
                         .foregroundStyle(.secondaryText)
@@ -201,15 +210,19 @@ private struct FinanceBalanceCorrectionSheet: View {
             .modifier(FinanceSheetActions(title: Text("Betrag korrigieren"),
                                           cancelID: AccessibilityID.Finance.balanceCorrectionCancel,
                                           saveID: AccessibilityID.Finance.balanceCorrectionSave,
-                                          canSave: exists && MoneyField.cents(from: amount, allowsNegative: true) != nil,
+                                          canSave: current == balance.cents
+                                              && MoneyField.cents(from: amount, allowsNegative: true) != nil,
                                           save: save))
         }
         .modifier(UITestAppearance())
     }
 
     private func save() {
-        guard environment.finance.correctBalance(id: balance.id, accountID: accountID, dayKey: balance.dayKey, text: amount)
-        else { return }
+        guard environment.finance.correctBalance(id: balance.id, accountID: accountID, dayKey: balance.dayKey,
+                                                 expectedCents: balance.cents, text: amount) else {
+            saveFailed = true
+            return
+        }
         dismiss()
     }
 }

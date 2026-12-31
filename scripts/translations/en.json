@@ -5459,6 +5459,8 @@
   "Wähle heute oder ein früheres Datum.": "Choose today or an earlier date.",
   "Betrag korrigieren": "Correct amount",
   "Diesen Stand gibt es nicht mehr.": "This balance no longer exists.",
+  "Gespeicherter Betrag": "Saved amount",
+  "Der Kontostand wurde inzwischen geändert. Öffne den Stand erneut, um ihn zu korrigieren.": "The balance has changed. Reopen it to make a correction.",
   "Keine Quellen gefunden.": "No sources found.",
   "Quellen suchen": "Search sources",
   "Die Fotos sind nach dem Verkleinern zusammen größer als 6 MiB. Wähle weniger Fotos aus.": "The photos total more than 6 MiB after resizing. Select fewer photos.",
