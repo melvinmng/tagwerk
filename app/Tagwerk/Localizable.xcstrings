@@ -15101,6 +15101,16 @@
         }
       }
     },
+    "Dauer nach Historie angepasst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duration adjusted based on past activity."
+          }
+        }
+      }
+    },
     "Dauer neuer Termine": {
       "localizations": {
         "en": {

@@ -5888,5 +5888,6 @@
   "Nicht verfügbare Einträge entfernen?": "Remove unavailable items?",
   "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history.",
   "Minuten pro Seite": "Minutes per page",
-  "Für eine Seite brauchst du mindestens %lld Min. pro Tag.": "Allow at least %lld minutes per day to read one page."
+  "Für eine Seite brauchst du mindestens %lld Min. pro Tag.": "Allow at least %lld minutes per day to read one page.",
+  "Dauer nach Historie angepasst.": "Duration adjusted based on past activity."
 }

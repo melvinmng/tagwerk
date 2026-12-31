@@ -203,7 +203,7 @@ public struct PlanInputTask: Sendable, Hashable {
     public var earliestStartDay: PlanDay?
     /// The important deadline the task belongs to (epic due date or a linked deadline event).
     public var anchor: DueDate?
-    /// Effort still open (estimate minus existing blocks); `nil` without estimate.
+    /// Open effort after existing blocks or an explicit remainder. Already includes any local correction.
     public var remainingMinutes: Int?
     /// Suggested share for one day when a large effort is spread over the days before its deadline.
     public var sessionMinutes: Int?
@@ -284,12 +284,40 @@ public enum PlanSelectionRules {
     public static let maximumUndatedFill = 5
 }
 
+/// A historical expectation is a total. A manually supplied remainder is already net of work and reservations.
+public struct PlanningEffort: Equatable, Sendable {
+    public let remainingMinutes: Int?
+    public let adjustedTotalMinutes: Int?
+
+    public init(estimateMinutes: Int?, expectedMinutes: Int?, blockedMinutes: Int, manualRemainingMinutes: Int? = nil) {
+        if let manualRemainingMinutes {
+            remainingMinutes = max(0, manualRemainingMinutes)
+            adjustedTotalMinutes = nil
+            return
+        }
+        guard let estimateMinutes else {
+            remainingMinutes = nil
+            adjustedTotalMinutes = nil
+            return
+        }
+        if let expectedMinutes, estimateMinutes > 0, expectedMinutes > 0, expectedMinutes != estimateMinutes {
+            adjustedTotalMinutes = expectedMinutes
+        } else {
+            adjustedTotalMinutes = nil
+        }
+        remainingMinutes = max(0, (adjustedTotalMinutes ?? estimateMinutes) - max(0, blockedMinutes))
+    }
+}
+
 /// Selects and orders the tasks for a planning call (proposal 2026-11-18, §1 with the user's change):
 /// - **Core** (always, limited only by the maximum): planned on the day, overdue (any age; counts as due
 ///   today), due or anchored within the window, every P1 (at most 10).
 /// - **Fill-up** while the summed effort stays below the budget (factor × free time) or below the minimum
 ///   count: day tasks of the next days (work ahead), due within twice the window, P2 without date, other
 ///   undated tasks (at most 5).
+/// - `applyHistoryToDay`: resolve historical totals before selection, ranking and daily shares for the rule planner.
+///   Other callers retain the original expectation as metadata.
+/// - `manualRemainingMinutes`: net overrides, including zero, keyed by task.
 /// - `only`: exactly these tasks ("Mit KI planen", re-checks), without rules and limits.
 /// - `excluding`: recurring reminders (their effort is reserved elsewhere).
 /// Order: core before fill-up; overdue/today first, then P1, then target date, priority, due, source, title.
@@ -298,6 +326,7 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
                           defaultTaskMinutes: Int, only: Set<TaskID>? = nil, excluding: Set<TaskID> = [],
                           lookaheadDays: Set<PlanDay> = [], blockedMinutes: [TaskID: Int] = [:],
                           earliestWorkDay: PlanDay? = nil, expectedMinutes: [String: Int] = [:],
+                          applyHistoryToDay: Bool = false, manualRemainingMinutes: [TaskID: Int] = [:],
                           calendar: Calendar = .current) -> PlanInput {
     // A day plan counts window, daily share and order from the planned day (plan-tomorrow, F5); "overdue"
     // stays measured against the real today. `earliest` moves past today only once today's work time is over.
@@ -309,9 +338,14 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
     func isImportant(_ task: TaskItem) -> Bool {
         task.priority == .p1 || (task.isEpic && task.due != nil) || anchor(of: task) != nil
     }
-    func remaining(_ task: TaskItem) -> Int? {
-        task.estimateMinutes.map { max(0, $0 - (blockedMinutes[task.id] ?? 0)) }
+    let useHistory = scope == .day && applyHistoryToDay
+    func effort(_ task: TaskItem) -> PlanningEffort {
+        PlanningEffort(estimateMinutes: task.estimateMinutes,
+                       expectedMinutes: useHistory ? expectedMinutes[task.id.key] : nil,
+                       blockedMinutes: blockedMinutes[task.id] ?? 0,
+                       manualRemainingMinutes: manualRemainingMinutes[task.id])
     }
+    func remaining(_ task: TaskItem) -> Int? { effort(task).remainingMinutes }
     func minutes(_ task: TaskItem) -> Int { remaining(task) ?? defaultTaskMinutes }
     func deadline(_ task: TaskItem) -> PlanDay? {
         [task.due.map(PlanDay.init), anchor(of: task).map(PlanDay.init)].compactMap { $0 }.min()
@@ -342,10 +376,11 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
                                  minutes: task.estimateMinutes, important: isImportant(task), plannedDay: assignments[task.id],
                                  anchor: anchor(of: task))
         item.earliestStartDay = task.earliestStartDay
-        item.remainingMinutes = remaining(task)
+        let resolved = effort(task)
+        item.remainingMinutes = resolved.remainingMinutes
         item.sessionMinutes = session(task)
         item.latestStart = latestStart(task)
-        item.expectedMinutes = expectedMinutes[task.id.key]
+        item.expectedMinutes = useHistory ? resolved.adjustedTotalMinutes : expectedMinutes[task.id.key]
         return item
     }
 

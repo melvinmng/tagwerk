@@ -78,6 +78,93 @@ struct DayPlannerFlowTests {
         await planning.reload()
     }
 
+    @Test func measuredHistoryRecomputesTheNetDurationOnlyAfterATap() async throws {
+        let task = local.tasks[2]
+        local.tasks = [task]
+        await taskList.reload()
+        let yesterday = at(9, 0).addingTimeInterval(-86_400)
+        _ = try calendarStore.createBlock(BlockDraft(title: task.title, start: yesterday,
+                                                      end: yesterday.addingTimeInterval(30 * 60), taskID: task.id), in: "plan")
+        let focus = FocusStore(context: container.mainContext)
+        let now = at(8, 30)
+        let tracker = EffortTracker(store: focus, blocks: blocks, calendarStore: calendarStore, settings: settings, now: { now })
+        planner.expectedMinutes = { tracker.expectedMinutes(for: $0) }
+        for index in 1...3 {
+            focus.add(EffortSampleRecord(taskKey: "local:sample-\(index)", source: .local, labels: [],
+                                         estimateMinutes: 30, actualMinutes: 45, method: .blocks,
+                                         completedAt: now.addingTimeInterval(TimeInterval(-index * 86_400))))
+        }
+        settings.effortHistoryInPlanning = false
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let original = try #require(dayPlanner.openBatch(on: today))
+        let first = try #require(original.suggestions.first { $0.taskKey == task.id.key })
+        #expect(first.minutes == 30)
+        #expect(!first.reason.contains(DayPlanText.historyAdjustment))
+        #expect(!dayPlanner.isOutdated(original))
+
+        settings.effortHistoryInPlanning = true
+        #expect(dayPlanner.offersRecompute(original))
+        #expect(dayPlanner.runCount == 1)
+        #expect(planner.makeInput(scope: .day, only: [task.id]).tasks.first?.remainingMinutes == 30)
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        let adjusted = try #require(dayPlanner.openBatch(on: today))
+        let suggestion = try #require(adjusted.suggestions.first { $0.taskKey == task.id.key })
+        #expect(suggestion.minutes == 60)
+        #expect(suggestion.reason.hasPrefix(DayPlanText.historyAdjustment))
+        #expect(suggestion.reasonCode == first.reasonCode)
+        let bar = try #require(planning.facts(for: suggestion).bar)
+        #expect(bar.total == 90 && bar.planned == 30 && bar.suggested == 60 && bar.open == 0)
+        #expect(!dayPlanner.isOutdated(adjusted))
+        #expect(local.tasks.first?.estimateMinutes == 60)
+        settings.effortHistoryInPlanning = false
+        #expect(dayPlanner.isOutdated(adjusted))
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        let restored = try #require(dayPlanner.openBatch(on: today))
+        #expect(restored.basis == original.basis)
+        #expect(restored.suggestions.first?.minutes == 30)
+        #expect(restored.suggestions.first?.reason == first.reason)
+    }
+
+    @Test func manuallyResizedBlockSurvivesNewHistoryAndApply() async throws {
+        let task = local.tasks[2]
+        local.tasks = [task]
+        await taskList.reload()
+        settings.effortHistoryInPlanning = true
+        planner.expectedMinutes = { _ in [task.id.key: 45] }
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let suggestion = try #require(dayPlanner.openBatch(on: today)?.suggestions.first)
+        #expect(suggestion.minutes == 45)
+        let error = await planner.moveSuggestion(suggestion, day: today, start: 9 * 60, minutes: 25)
+        try #require(error == nil)
+        planner.expectedMinutes = { _ in [task.id.key: 90] }
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        let batch = try #require(dayPlanner.openBatch(on: today))
+        #expect(batch.suggestions.map(\.minutes) == [25])
+        #expect(!dayPlanner.isOutdated(batch))
+        _ = await dayPlanner.apply(day: today)
+        #expect(written()[task.id.key] == "09:00+25")
+        #expect(responder.calls.isEmpty)
+    }
+
+    @Test func changedHistoryInvalidatesThePreviewAndExplainsUnplacedWork() async throws {
+        let task = Self.item(3, "Synthetic", minutes: 120, priority: .p2)
+        local.tasks = [task]
+        await taskList.reload()
+        settings.effortHistoryInPlanning = true
+        planner.expectedMinutes = { _ in [task.id.key: 60] }
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let batch = try #require(dayPlanner.openBatch(on: today))
+        #expect(batch.suggestions.first?.minutes == 60)
+        planner.expectedMinutes = { _ in [task.id.key: 240] }
+        #expect(dayPlanner.isOutdated(batch))
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        let updated = try #require(dayPlanner.openBatch(on: today))
+        let entry = try #require(updated.unscheduled.first { $0.taskKey == task.id.key })
+        #expect(entry.adjustedRemainingMinutes == 240)
+        #expect(entry.reason.hasPrefix(DayPlanText.historyAdjustment))
+        #expect(!dayPlanner.isOutdated(updated))
+    }
+
     @Test func visibleRepeatsAndOverdueWorkParticipateWithoutCapacityEntries() async throws {
         local.tasks = (7...10).map { number in
             let day = number < 9 ? 18 : 17

@@ -545,6 +545,14 @@ enum DemoData {
         }
         try? context.save()
         await environment.taskList.reload()
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPlannerHistory") {
+            environment.settings.effortHistoryInPlanning = true
+            for index in 1...3 {
+                environment.focusStore.add(EffortSampleRecord(
+                    taskKey: "local:history-\(index)", source: .local, labels: [], estimateMinutes: 60,
+                    actualMinutes: 45, method: .blocks, completedAt: Date.now.addingTimeInterval(TimeInterval(-index * 86_400))))
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPlannerWaiting"), let first = ids.first {
             environment.waitingStore.restore(WaitingMarkValue(
                 taskKey: first.0.key, personName: "Anna", friendID: nil, note: "", followUp: today,

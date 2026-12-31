@@ -30,6 +30,8 @@ struct PlanSuggestion: Codable, Hashable, Identifiable {
     var reasonCode: String?
     /// Rule-based plans: the demand of the task when the block was planned; `nil` when it was not rated.
     var load: CognitiveLoad?
+    /// The corrected total at proposal time keeps the effort bar consistent with the preview.
+    var adjustedTotalMinutes: Int?
 
     var isMovement: Bool {
         kind == .block && reasonCode == PlacementReason.recovery.rawValue && taskKey == MovementRule.key(for: day)
@@ -82,7 +84,11 @@ struct UnscheduledTask: Codable, Hashable {
     /// Rule-based plans: the code of the reason (`LeftOverReason.code`, "rejectedByUser", "failedOnApply"); `nil` for the AI.
     var code: String?
 
-    init(taskKey: String, title: String, reason: String, code: String? = nil) {
+    /// Net effort at proposal time, including the historical correction.
+    var adjustedRemainingMinutes: Int?
+
+    init(taskKey: String, title: String, reason: String, code: String? = nil, adjustedRemainingMinutes: Int? = nil) {
+        self.adjustedRemainingMinutes = adjustedRemainingMinutes
         self.taskKey = taskKey
         self.title = title
         self.reason = reason

@@ -74,6 +74,27 @@ final class DayWaitingPreviewUITests: DayPlannerUITestCase {
     }
 }
 
+final class DayPlannerHistoryUITests: DayPlannerUITestCase {
+    override var extraLaunchArguments: [String] {
+        Self.plannerDayArguments + ["-TagwerkUITestPlannerHistory", "-TagwerkUITestTextSize", "accessibility5"]
+    }
+
+    func testAdjustedDurationIsAnnouncedAndReadableAtLargestSize() throws {
+        openPlannerDay()
+        planTheDay()
+        let proposal = placement("Angebot Müller prüfen")
+        guard revealInDayView(proposal) else { return }
+        let explanation = "Dauer nach Historie angepasst."
+        XCTAssertTrue(proposal.label.contains(explanation))
+        XCTAssertTrue(proposal.label.contains("Frist"))
+        proposal.tap()
+        let detail = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", explanation)).firstMatch
+        XCTAssertTrue(detail.fastWaitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "AX5 Tagesplan mit Erfahrungswerten", for: [.textClipped, .contrast])
+    }
+}
+
 final class DayPlannerUITests: DayPlannerUITestCase {
     private func enableMovement() {
         tab("Einstellungen")

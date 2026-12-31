@@ -655,6 +655,51 @@ struct AIPlanningTests {
         #expect(!week.contains(#""load":"#))
     }
 
+    @Test func historicalTotalsAreAppliedBeforeSubtractingBlocksAndDividingSessions() throws {
+        var task = item("Synthetic", due: DueDate(year: 2026, month: 11, day: 20))
+        task.estimateMinutes = 300
+        func input(expected: Int, blocked: Int, manual: Int? = nil, scope: PlanScope = .day) -> PlanInput {
+            makePlanInput(scope: scope, days: [planDay(today)], tasks: [task], assignments: [:], anchors: [:],
+                          today: today, nowMinutes: nowMinutes, timeZoneID: "Europe/Berlin", defaultTaskMinutes: 30,
+                          only: [task.id], blockedMinutes: [task.id: blocked], expectedMinutes: [task.id.key: expected],
+                          applyHistoryToDay: true, manualRemainingMinutes: manual.map { [task.id: $0] } ?? [:], calendar: calendar)
+        }
+        let increased = input(expected: 600, blocked: 90)
+        let candidate = try #require(increased.tasks.first)
+        #expect(candidate.minutes == 300)
+        #expect(candidate.remainingMinutes == 510)
+        #expect(candidate.sessionMinutes == 240)
+        #expect(candidate.latestStart == today)
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: increased)).placements.first?.minutes == 240)
+
+        let reduced = input(expected: 150, blocked: 90)
+        #expect(reduced.tasks.first?.sessionMinutes == nil)
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: reduced)).placements.first?.minutes == 60)
+        let covered = input(expected: 150, blocked: 160)
+        #expect(covered.tasks.first?.remainingMinutes == 0)
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: covered)).placements.isEmpty)
+        let manual = input(expected: 600, blocked: 90, manual: 35)
+        #expect(manual.tasks.first?.expectedMinutes == nil)
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: manual)).placements.first?.minutes == 35)
+        #expect(input(expected: 600, blocked: 90, manual: 0).tasks.first?.remainingMinutes == 0)
+        #expect(input(expected: 600, blocked: 90, scope: .week).tasks.first?.remainingMinutes == 210)
+    }
+
+    @Test func historyNeedsAValidDifferentEstimateAndNeverSubtractsFromAManualRemainder() {
+        #expect(PlanningEffort(estimateMinutes: nil, expectedMinutes: 45, blockedMinutes: 5).remainingMinutes == nil)
+        #expect(PlanningEffort(estimateMinutes: 30, expectedMinutes: 30, blockedMinutes: 5).adjustedTotalMinutes == nil)
+        #expect(PlanningEffort(estimateMinutes: 30, expectedMinutes: 0, blockedMinutes: 5).remainingMinutes == 25)
+        #expect(PlanningEffort(estimateMinutes: 30, expectedMinutes: 60, blockedMinutes: 40).remainingMinutes == 20)
+        var direct = task("Manual", minutes: 60)
+        direct.expectedMinutes = 90
+        var input = self.input(tasks: [direct])
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: input)).placements.first?.minutes == 90)
+        input.tasks[0].remainingMinutes = 20
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: input)).placements.first?.minutes == 20)
+        input.tasks[0].remainingMinutes = 5
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: input)).placements.first?.minutes == 15)
+    }
+
     @Test func input_withoutHistory_isUnchanged() throws {
         let tasks = [item("a", due: DueDate(year: 2026, month: 11, day: 18))]
         let without = makeInput(tasks: tasks)
