@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CloudSection: View {
     let cloud: CloudSync
-    @State private var resolving = false
+    @State private var presentedReview: CloudConflictReview?
 
     var body: some View {
         Section {
@@ -13,8 +13,8 @@ struct CloudSection: View {
             } else if let failure = cloud.failure {
                 Label(message(failure), systemImage: "exclamationmark.triangle")
                     .font(.subheadline)
-                if failure == .conflict {
-                    Button("Konflikte prüfen (\(cloud.conflicts.count))") { resolving = true }
+                if failure == .conflict, let review = cloud.review {
+                    Button("Konflikte prüfen (\(review.items.count))") { presentedReview = review }
                 }
             }
             if cloud.enabled {
@@ -32,11 +32,18 @@ struct CloudSection: View {
             Text("Gesundheitsdaten, Chats, Wecker und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.")
                 .foregroundStyle(.secondaryText)
         }
-        .sheet(isPresented: $resolving) {
-            CloudConflictSheet(conflicts: cloud.conflicts) { choice in
-                resolving = false
-                Task { await cloud.sync(choice: choice) }
+        .sheet(item: $presentedReview) { presented in
+            if let current = cloud.review {
+                CloudConflictSheet(review: current, changed: !presented.matches(current), running: cloud.running) {
+                    presentedReview = current
+                } onChoose: { choice in
+                    let resolution = CloudResolution(review: current, choice: choice)
+                    Task { await cloud.sync(resolution: resolution) }
+                }
             }
+        }
+        .onChange(of: cloud.review == nil) { _, cleared in
+            if cleared { presentedReview = nil }
         }
     }
 
@@ -56,7 +63,10 @@ struct CloudSection: View {
 
 private struct CloudConflictSheet: View {
     @Environment(\.dismiss) private var dismiss
-    let conflicts: [CloudConflictItem]
+    let review: CloudConflictReview
+    let changed: Bool
+    let running: Bool
+    let onReview: () -> Void
     let onChoose: (CloudChoice) -> Void
 
     var body: some View {
@@ -69,13 +79,15 @@ private struct CloudConflictSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if !conflicts.isEmpty {
+                if !review.items.isEmpty {
                     Section {
-                        ForEach(conflicts) { item in
+                        ForEach(review.items) { item in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(item.category)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondaryText)
+                                if item.title != item.category {
+                                    Text(item.category)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondaryText)
+                                }
                                 Text(item.title)
                                     .font(.body)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -86,25 +98,35 @@ private struct CloudConflictSheet: View {
                             .padding(.vertical, 2)
                         }
                     } header: {
-                        Text("Betroffene Einträge (\(conflicts.count))")
+                        Text("Betroffene Einträge (\(review.items.count))")
                             .foregroundStyle(.secondaryText)
                     }
                 }
 
-                Section {
-                    Button(role: .destructive) {
-                        onChoose(.local)
-                    } label: {
-                        Text("Änderungen dieses Geräts übernehmen")
+                if running {
+                    ProgressView("Abgleich läuft …")
+                } else if changed {
+                    Section {
+                        Button("Aktuelle Konflikte prüfen", action: onReview)
+                    } header: {
+                        Text("Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.")
                     }
-                    Button(role: .destructive) {
-                        onChoose(.remote)
-                    } label: {
-                        Text("Änderungen aus iCloud übernehmen")
+                } else {
+                    Section {
+                        Button(role: .destructive) {
+                            onChoose(.local)
+                        } label: {
+                            Text("Änderungen dieses Geräts übernehmen")
+                        }
+                        Button(role: .destructive) {
+                            onChoose(.remote)
+                        } label: {
+                            Text("Änderungen aus iCloud übernehmen")
+                        }
+                    } footer: {
+                        Text("Die Auswahl ersetzt die jeweils andere Fassung aller oben genannten Einträge.")
+                            .foregroundStyle(.secondaryText)
                     }
-                } footer: {
-                    Text("Die Auswahl ersetzt die jeweils andere Fassung aller oben genannten Einträge.")
-                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("iCloud-Konflikte")
