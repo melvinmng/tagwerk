@@ -131,6 +131,10 @@ public struct DeadlineCapacity: Sendable {
     /// Usable future work only. The same minutes have already been removed from calendar capacity.
     public func creditedMinutes(for task: TaskID) -> Int { credits[task]?.count ?? 0 }
 
+    public func creditedMinutes(for task: TaskID, before cutoff: Int) -> Int {
+        credits[task]?.count(in: 0..<max(0, cutoff)) ?? 0
+    }
+
     /// Untimed occurrences can use the end of the day. Only the part that cannot fit later
     /// competes with a timed deadline. Keep the original meeting buffers across the cutoff.
     func freeMinutes(before cutoff: Int) -> Int {

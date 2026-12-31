@@ -543,10 +543,15 @@ final class AIPlanner {
 
         // 2. Blocks and work days, checked per day against the fresh data.
         let rest = suggestions.filter { $0.kind == .block || $0.kind == .assignment }
+        if rest.contains(where: \.isStudyBlock) { await planning.studyCandidates.refresh(in: planning) }
         for (day, daySuggestions) in Dictionary(grouping: rest, by: \.day) {
             var dayBlocks: [PlanSuggestion] = []
             for block in daySuggestions where block.kind == .block {
-                if ruleIDs.contains(block.id), planning.conflictsWithReservation(block) {
+                if StudyBlockLink.matches(block.taskKey),
+                   !planning.allowsStudyBlock(block, in: ruleIDs) {
+                    result.failures[block.id] = UnscheduledTask(taskKey: block.taskKey, title: StudyBlock.title,
+                                                               reason: String(localized: "Bitte prüfe den Lernplan erneut."))
+                } else if ruleIDs.contains(block.id), planning.conflictsWithReservation(block) {
                     result.failures[block.id] = UnscheduledTask(taskKey: block.taskKey, title: block.title,
                                                                reason: PlanningModel.reservationConflict)
                 } else if let change = block.dependsOn, pendingChanges.contains(change), !resolved.contains(change) {
@@ -610,6 +615,9 @@ final class AIPlanner {
         var input = makeInput(scope: scope, only: ids)
         if scope == .day { _ = planning.taskList.separateWaitingTasks(from: &input) }
         input.days = days
+        if scope == .day {
+            input.tasks += planning.studyCandidates.inputs(for: day, planning: planning)
+        }
         var invalid: [UUID: UnscheduledTask] = [:]
         let output: PlanOutput = scope == .day
             ? .day(DayPlanOutput(blocks: suggestions.filter { !$0.isMovement }.map {
@@ -665,6 +673,11 @@ final class AIPlanner {
             return .failure(.unavailable(String(localized: "Die Uhrzeit ist ungültig.")))
         }
         do {
+            if suggestion.isStudyBlock {
+                let event = try planning.blocks.createStudyBlock(key: suggestion.taskKey, start: start, minutes: minutes)
+                planning.studyCandidates.remove(suggestion.taskKey)
+                return .success(event)
+            }
             if suggestion.isMovement {
                 return .success(try planning.blocks.createMovement(on: suggestion.day, start: start, minutes: minutes))
             }

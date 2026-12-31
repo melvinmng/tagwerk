@@ -125,8 +125,10 @@ public struct PlanInputDay: Sendable, Hashable {
         hasMovement = events.contains {
             $0.end > dayStart && $0.start < dayEnd && MovementRule.isMovementURL($0.url)
         }
+        // Study blocks constrain the free slots above. Their labels, including manual renames,
+        // never belong in the model's event list.
         var listed = events
-            .filter { $0.end > dayStart && $0.start < dayEnd }
+            .filter { $0.end > dayStart && $0.start < dayEnd && !StudyBlockLink.matches($0.url?.absoluteString ?? "") }
             .sorted { $0.start < $1.start }
             .map { event in
                 let linked = linkedEventIDs.contains(event.id)
@@ -214,6 +216,8 @@ public struct PlanInputTask: Sendable, Hashable {
     public var expectedMinutes: Int?
     /// Effective cognitive demand of a task on the day plan. Unrated tasks have no value.
     public var ratedLoad: RatedLoad?
+    /// A locally budgeted session may be shorter than the usual 15-minute minimum.
+    public var usesExactDuration = false
 
     public init(id: String, source: TaskSource, title: String, due: DueDate?, priority: Priority?, minutes: Int?,
                 important: Bool, plannedDay: PlanDay?, anchor: DueDate?) {
@@ -1112,7 +1116,7 @@ extension PlanInput {
             workdayLimits: Limits(earliestStart: timeString(WorkdayLimits.earliest), latestEnd: timeString(WorkdayLimits.latest),
                                   normalMaximumHours: WorkdayLimits.normalMaximum / 60,
                                   emergencyMaximumHours: WorkdayLimits.emergencyMaximum / 60),
-            tasks: tasks.map { task in
+            tasks: tasks.filter { !StudyBlockLink.matches($0.id) }.map { task in
                 Task(id: task.id, source: task.source.rawValue, title: task.title, due: task.due.map(dueString),
                      priority: task.priority?.label, minutes: task.minutes, remainingMinutes: task.remainingMinutes,
                      sessionMinutes: task.sessionMinutes, latestStart: task.latestStart.map(dayString),

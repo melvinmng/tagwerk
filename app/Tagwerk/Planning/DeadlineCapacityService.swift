@@ -29,6 +29,10 @@ struct DeadlineCapacitySnapshot {
     let workedMinutes: [TaskID: Int]
     let expectedMinutes: [String: Int]
 
+    /// Occurrences from the same calendar read, before projection to date-only deadlines.
+    var deadlineOccurrences: [CalendarEvent] = []
+    var studyBlocks: [CalendarEvent] = []
+
     var today: PlanDay { PlanDay(date: asOf, calendar: calendar) }
 
     /// The estimate still needing a slot within this read. Untimed assignments are never a credit.
@@ -66,7 +70,8 @@ struct DeadlineCapacityService {
     let planning: PlanningModel
     var expectations: ([TaskItem], Date) -> [String: Int] = { _, _ in [:] }
 
-    func snapshot(in range: ClosedRange<PlanDay>, asOf observation: Date? = nil) async throws -> DeadlineCapacitySnapshot {
+    func snapshot(in range: ClosedRange<PlanDay>, asOf observation: Date? = nil,
+                  includeStudyEvents: Bool = false) async throws -> DeadlineCapacitySnapshot {
         let reminders = await planning.planningReminders()
         let now = observation ?? planning.now()
         let calendar = planning.calendar
@@ -128,11 +133,24 @@ struct DeadlineCapacityService {
                               completedOccurrenceIDs: Set(plan.recurring.filter(\.isDone).map(\.taskID))))
         }
         let allDays = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
-        return DeadlineCapacitySnapshot(calendar: calendar, asOf: now, hasCalendarAccess: planning.calendarStore.calendarAccessState == .fullAccess,
+        let access = planning.calendarStore.calendarAccessState == .fullAccess
+        var exams: [CalendarEvent] = []
+        var study: [CalendarEvent] = []
+        if includeStudyEvents, access, planning.settings.studyGoalsModuleEnabled {
+            var seen = Set<String>()
+            for plan in state.plans {
+                for event in plan.events where !event.isCancelled && seen.insert(event.id).inserted {
+                    if StudyBlock.key(of: event) != nil { study.append(event) }
+                    else if state.deadlineEventIDs.contains(event.id) { exams.append(event) }
+                }
+            }
+        }
+        return DeadlineCapacitySnapshot(calendar: calendar, asOf: now, hasCalendarAccess: access,
                                         days: days, tasks: open, assignments: planning.planStore.assignments(in: allDays),
                                         recurrenceRules: rules, events: events, anchors: anchors,
                                         eventLinks: state.links.filter { state.deadlineEventIDs.contains($0.key) }, workedMinutes: worked,
-                                        expectedMinutes: expectations(open, now))
+                                        expectedMinutes: expectations(open, now),
+                                        deadlineOccurrences: exams, studyBlocks: study)
     }
 
     /// Treat explicit links as evidence of elapsed work. Matching a title alone in the past is ambiguous.

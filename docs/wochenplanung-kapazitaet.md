@@ -15,6 +15,8 @@ let available = snapshot.days.map { ($0.id, $0.capacity.freeMinutes) }
 - `tasks` enthält die offenen Aufgaben, `assignments` die lokalen Tageszuordnungen, auch außerhalb des Intervalls. Für die Verknüpfung gilt die vollständige `TaskID` samt Quelle. `day.blockTaskIDs` und `day.pendingBlockTaskIDs` unterscheiden vorhandene von noch laufenden oder bevorstehenden Blöcken.
 - `snapshot.effort(for: task)` liefert für Einzelaufgaben den nach der historischen Korrektur noch ungedeckten Aufwand im gelesenen Zeitraum. Fehlende Schätzungen bleiben unbekannt. Für die Prüfung einer bestimmten Uhrzeit dient die kumulierte Rechnung.
 
+Für die Lernplanung verwendet `StudyGoalStore.schedule(using:)` die Option `includeStudyEvents: true`. Bei aktiviertem Modul und Kalenderzugriff liefert derselbe Lesevorgang die Fristvorkommen in `deadlineOccurrences` und die markierten Lernblöcke in `studyBlocks`. Bei normalen Kapazitätsabfragen bleiben beide Listen leer. Die Anrechnung von Einzelaufgaben und die Übergabe an den Tagesplaner beschreibt der [Lernplan](lernplan-core.md).
+
 ## Kumulierte Fristen für NEU-07
 
 Vom heutigen Tag bis einschließlich des letzten gewünschten Stichtags lesen. Die Aufgabenauswahl liegt beim Aufrufer, etwa für ein bestimmtes Projekt. Das folgende Beispiel berücksichtigt auch überfällige Aufgaben und alle Kalenderfristen im Intervall.

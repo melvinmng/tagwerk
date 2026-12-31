@@ -87,21 +87,28 @@ final class DayPlanner {
         lastUndoNotice = nil
         notice = nil
         await planning.reload()
+        if day == planning.today { await planning.studyCandidates.refresh(in: planning) }
         guard let plan = planning.days.first(where: { $0.day == day }), planning.scope == .day, planning.anchor == day,
               !plan.isPast, !plan.capacity.isDayOff, plan.planInput != nil else {
             notice = DayPlanText.noBlocksHint
             return
         }
+        let study = planning.studyCandidates.inputs(for: day, planning: planning)
+        let studyKeys = Set(study.map(\.id))
         let previous = openBatch(on: day)
         var pinned: [PlanSuggestion] = []
         var rejected: [UnscheduledTask] = []
         if recompute, let previous {
-            pinned = previous.suggestions.filter { $0.kind == .block && $0.isMovedByUser }
+            pinned = previous.suggestions.filter {
+                $0.kind == .block && $0.isMovedByUser && (!$0.isStudyBlock || studyKeys.contains($0.taskKey))
+            }
             if pinned.contains(where: { planning.conflictsWithReservation($0) }) {
                 notice = PlanningModel.reservationConflict
                 return
             }
-            rejected = previous.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }
+            rejected = previous.unscheduled.filter {
+                $0.code == UnscheduledCode.rejectedByUser && !StudyBlockLink.matches($0.taskKey)
+            }
         }
         let excluded = Set(pinned.map(\.taskKey) + rejected.map(\.taskKey))
         let keys = candidateKeys(in: plan).union(excluded)
@@ -145,7 +152,8 @@ final class DayPlanner {
         var titles = Dictionary(request.input.tasks.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         let tasks = Dictionary(request.input.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         guard let inputDay = request.input.days.first else { return }
-        guard inputDay.reservation == planning.experiments.buffer(on: day) else {
+        guard inputDay.reservation == planning.experiments.buffer(on: day),
+              study == planning.studyCandidates.inputs(for: day, planning: planning) else {
             notice = String(localized: "Die freie Zeit hat sich geändert. Bitte plane den Tag erneut.")
             return
         }
@@ -215,7 +223,8 @@ final class DayPlanner {
         let planned = plan.blocks.compactMap { event in
             (plan.links[event.id] ?? event.url.flatMap(TaskLinkURL.parse))?.key
         }
-        return Set(candidates.map { $0.id.key }).subtracting(planned)
+        let study = planning.studyCandidates.inputs(for: plan.day, planning: planning)
+        return Set(candidates.map { $0.id.key }).subtracting(planned).union(study.map(\.id))
     }
 
     /// Reuse the bounded candidate selection, with no lookahead or access to tasks assigned elsewhere.
@@ -242,6 +251,7 @@ final class DayPlanner {
         var input = planner.makeInput(scope: .day, only: ids, forRulePlanner: true)
         guard !input.days.isEmpty else { return nil }
         input.days[0] = planning.localPlanningInput(input.days[0])
+        input.tasks += planning.studyCandidates.inputs(for: plan.day, planning: planning).filter { keys.contains($0.id) }
         let rules = settings.dayPlannerRules
         let ratings = settings.dayPlannerSettings
         let relevant = ids.union(plan.blocks.compactMap { plan.links[$0.id] })
@@ -306,7 +316,7 @@ final class DayPlanner {
     }
 
     /// The warnings of `batch` after a change of its suggestions; the batch itself is not stored here.
-    private func refreshedWarnings(of batch: SuggestionBatch) -> [DayPlanWarning] {
+    func refreshedWarnings(of batch: SuggestionBatch) -> [DayPlanWarning] {
         guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }),
               let request = makeRequest(plan: plan, keys: Set(batch.taskKeys), pinned: []) else { return batch.warnings }
         return warnings(of: batch, request: request, inheriting: [])
@@ -398,6 +408,7 @@ final class DayPlanner {
         guard var batch = store.batches().first(where: { $0.origin == .rules && $0.suggestions.contains { $0.id == suggestion.id } })
         else { return }
         AppTelemetry.client.record(.proposalDiscarded)
+        if suggestion.isStudyBlock { planning.studyCandidates.remove(suggestion.taskKey) }
         batch.suggestions.removeAll { $0.id == suggestion.id }
         if !batch.unscheduled.contains(where: { $0.taskKey == suggestion.taskKey }) {
             let task = planning.taskList.items.first { $0.id.key == suggestion.taskKey }
@@ -419,7 +430,10 @@ final class DayPlanner {
     func discard(day: PlanDay) async {
         let batches = store.batches().filter { $0.origin == .rules && $0.days.contains(day) }
         if batches.contains(where: { !$0.suggestions.isEmpty }) { AppTelemetry.client.record(.proposalDiscarded) }
-        for batch in batches { store.remove(batch.id) }
+        for batch in batches {
+            for key in batch.taskKeys where StudyBlockLink.matches(key) { planning.studyCandidates.remove(key) }
+            store.remove(batch.id)
+        }
         lastApply = nil
         await planning.reload()
     }
@@ -560,12 +574,14 @@ final class DayPlanner {
     }
 
     private func appliedKey(for event: CalendarEvent) -> String? {
+        if let key = StudyBlock.key(of: event) { return key }
         if MovementRule.isMovementURL(event.url) { return event.url?.absoluteString }
         return event.url.flatMap(TaskLinkURL.parse)?.key
     }
 
     private func state(of block: AppliedDayPlan.Block, in plan: DayPlan) -> BlockState {
-        let events = block.taskKey == MovementRule.key(for: plan.day) ? plan.events : plan.blocks
+        let standalone = block.taskKey == MovementRule.key(for: plan.day) || StudyBlockLink.matches(block.taskKey)
+        let events = standalone ? plan.events : plan.blocks
         let mine = events.filter { event in
             (plan.links[event.id]?.key ?? appliedKey(for: event)) == block.taskKey
         }

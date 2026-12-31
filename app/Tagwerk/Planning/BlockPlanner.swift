@@ -50,6 +50,16 @@ final class BlockPlanner {
         return block
     }
 
+    func createStudyBlock(key: String, start: Date, minutes: Int) throws -> CalendarEvent {
+        guard let calendarID = store.planCalendar(id: settings.planCalendarID)?.id else {
+            throw TaskWriteError.failed(String(localized: "Kein Plan-Kalender"))
+        }
+        let draft = EventDraft(title: StudyBlock.title, start: start,
+                               end: start.addingTimeInterval(TimeInterval(minutes * 60)), isAllDay: false,
+                               calendarID: calendarID, notes: nil, location: nil, url: URL(string: key))
+        return try store.createEvent(draft)
+    }
+
     func createMovement(on day: PlanDay, start: Date, minutes: Int) throws -> CalendarEvent {
         guard let calendarID = store.planCalendar(id: settings.planCalendarID)?.id else {
             throw TaskWriteError.failed(String(localized: "Kein Plan-Kalender"))

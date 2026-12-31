@@ -19,6 +19,9 @@ extension AIPlanner {
         guard var batch = batch(containing: suggestion.id),
               let index = batch.suggestions.firstIndex(where: { $0.id == suggestion.id }) else { return Self.suggestionGoneMessage }
         let original = batch.suggestions[index]
+        if original.isStudyBlock, day != original.day || (minutes ?? original.minutes) != original.minutes {
+            return String(localized: "Bitte prüfe den Lernplan erneut.")
+        }
         if original.isMovement && day != original.day { return DayPlanText.movementUnavailable }
         let target: SuggestionPosition
         switch position(for: original, in: batch, day: day, start: start, minutes: minutes) {
@@ -77,7 +80,7 @@ extension AIPlanner {
 
     private func revise(batch: SuggestionBatch, about suggestion: PlanSuggestion?, comment: String) async {
         let comment = comment.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard revisingID == nil, !comment.isEmpty else { return }
+        guard !batch.taskKeys.contains(where: StudyBlockLink.matches), revisingID == nil, !comment.isEmpty else { return }
         revisingID = suggestion?.id ?? batch.id
         revisionError = nil
         defer { revisingID = nil }
@@ -203,7 +206,7 @@ extension AIPlanner {
                       let length = minutes ?? earlier?.minutes ?? suggestion.aiPosition?.minutes else {
                     return .failure(PositionError(message: String(localized: "Der Beginn fehlt.")))
                 }
-                guard length >= 15, start >= 0, start + length <= 24 * 60 else {
+                guard length >= (suggestion.isStudyBlock ? 1 : 15), start >= 0, start + length <= 24 * 60 else {
                     return .failure(PositionError(message: String(localized: "Die Zeit ist ungültig.")))
                 }
                 return .success(SuggestionPosition(kind: .block, day: day, startMinutes: start, minutes: length))
@@ -271,6 +274,9 @@ extension AIPlanner {
             var input = makeInput(scope: .day, only: ids)
             _ = planning.taskList.separateWaitingTasks(from: &input)
             input.days = [batch.origin == .rules ? planning.localPlanningInput(day) : day]
+            if batch.origin == .rules {
+                input.tasks += planning.studyCandidates.inputs(for: day.day, planning: planning)
+            }
             let output = PlanOutput.day(DayPlanOutput(blocks: blocks.map {
                 PlanBlock(taskId: $0.taskKey, start: Self.time($0.startMinutes ?? 0), minutes: $0.minutes ?? 0, reason: $0.reason)
             }, unscheduled: [], risks: [], estimates: []))
