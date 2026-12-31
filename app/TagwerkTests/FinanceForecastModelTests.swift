@@ -93,7 +93,8 @@ struct FinanceForecastModelTests {
         #expect(FinanceText.rhythmLine(record, today: model.forecastDay, calendar: model.calendar) == "alle 3 Monate · pausiert · Endet heute")
     }
 
-    @Test func goalSourceFollowsBalanceHistoryAndAccountLifecycle() throws {
+    @Test func goalSourceFollowsBalanceHistoryAndAccountLifecycle() async throws {
+        try #require(await model.lock.unlock())
         let account = try #require(store.addAccount(name: "Reserve", kind: .savings))
         let goal = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15",
                                                   savedCents: 5_000, accountID: account.id))
@@ -110,6 +111,12 @@ struct FinanceForecastModelTests {
         store.archive(account.id)
         #expect(model.goalSource(goal) == .account(name: "Reserve", balanceDay: today, archived: true))
         #expect(model.trackedGoal(goal)?.saved.cents == 30_000)
+
+        model.lock.lockNow()
+        #expect(model.lock.isConcealed)
+        #expect(model.goalSource(goal) == .unavailable)
+        try #require(await model.lock.unlock())
+        #expect(model.goalSource(goal) == .account(name: "Reserve", balanceDay: today, archived: true))
 
         store.deleteAccount(account.id)
         #expect(model.goalSource(goal) == .manual)
