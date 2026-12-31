@@ -5929,5 +5929,15 @@
   "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.": "Couldn’t load or save your sleep history.",
   "Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": "Sync also includes completed sleep sessions recorded in Tagwerk and the number of possible snoring episodes. Data from Health, chats, alarms, running timers and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access.",
   "Verschlüsselte Sicherungen enthalten Lesepläne und Lesestände. Die PDF-Dateien kannst du über die private iCloud laden oder im Bereich Bücher erneut importieren.": "Encrypted backups include reading plans and progress. Download the PDFs from your private iCloud or import them again in Books.",
-  "Für den vollständigen Abgleich fehlen PDF-Dateien.": "Some PDFs are missing. Import them again to finish syncing."
+  "Für den vollständigen Abgleich fehlen PDF-Dateien.": "Some PDFs are missing. Import them again to finish syncing.",
+  "Automatisch erfüllt durch gelesene Buchseiten. Lässt sich nicht abwählen.": "Automatically completed by reading book pages. Cannot be unchecked.",
+  "Buch- und Kapiteltitel werden auf diesem Gerät durchsucht. PDF-Inhalte bleiben außen vor.": "Book and chapter titles are searched on this device. PDF contents are excluded.",
+  "Bücher · %lld": "Books · %lld",
+  "Bücher, %lld": "Books, %lld",
+  "Leseziel": "Reading goal",
+  "Mindestens eine Buchseite gelesen": "Read at least one book page",
+  "Seiten gelesen": "Pages read",
+  "Zählt den Lesefortschritt aller Pläne, solange das Modul Bücher aktiv ist.": "Counts reading progress across all plans while the Books module is enabled.",
+  "Seite %lld": "Page %lld",
+  "Seiten %lld bis %lld": "Pages %lld to %lld"
 }

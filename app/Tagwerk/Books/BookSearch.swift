@@ -33,3 +33,13 @@ struct BookSearchResult: Identifiable {
         }
     }
 }
+
+extension ReadingBook {
+    var searchItems: [BookSearchItem] {
+        guard let ranges = schedule?.chapters, let first = ranges.first else { return [] }
+        let whole = BookSearchItem(bookID: id, bookTitle: title, pages: first.lowerBound...last)
+        return [whole] + zip(chapters, ranges).map { chapter, pages in
+            BookSearchItem(bookID: id, bookTitle: title, chapterID: chapter.id, chapterTitle: chapter.title, pages: pages)
+        }
+    }
+}

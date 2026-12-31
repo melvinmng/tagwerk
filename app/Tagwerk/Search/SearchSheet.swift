@@ -30,6 +30,7 @@ struct SearchSheet: View {
     @State private var openContainers: [TaskContainer] = []
     @State private var openingTaskID: TaskID?
     @State private var openEvent: CalendarEvent?
+    @State private var openBook: BookSearchItem?
     @State private var openNote: NoteTarget?
     @State private var showsShopping = false
     /// The task whose planned day is picked in a date sheet ("Anderer Tag …").
@@ -75,6 +76,18 @@ struct SearchSheet: View {
         }
         .onChange(of: phase) { _, phase in
             if phase == .active { model.refreshAccess() }
+        }
+        .onChange(of: environment.modules.isEnabled(.books) ? environment.books.books : []) { _, books in
+            if let item = openBook, !books.contains(where: { $0.id == item.bookID && $0.searchItems.contains(item) }) {
+                openBook = nil
+            }
+            model.protectionChanged()
+        }
+        .sheet(item: $openBook, onDismiss: refreshAfterSheet) { item in
+            if environment.modules.isEnabled(.books), let book = environment.books.book(item.bookID),
+               book.searchItems.contains(item) {
+                SearchBookDetail(book: book, item: item)
+            }
         }
         .sheet(item: $openTask, onDismiss: refreshAfterSheet) { task in
             AppTaskEditorSheet(item: task, measuresUsage: true, containers: openContainers, allowsComments: true, respectsOffline: true,
@@ -468,6 +481,9 @@ struct SearchSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Durchsucht Termine, Aufgaben, Notizen und die Einkaufsliste.")
                 DisclosureGroup("Weitere Quellen") {
+                    if environment.modules.isEnabled(.books) {
+                        Text("Buch- und Kapiteltitel werden auf diesem Gerät durchsucht. PDF-Inhalte bleiben außen vor.")
+                    }
                     if model.hasJira {
                         Text("Die Suche nach Jira-Projekten, Boards und Filtern bleibt auf dem Gerät. Eine Online-Suche startest du für jeden Dienst einzeln.")
                     } else {
@@ -686,6 +702,20 @@ struct SearchSheet: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(named: Text("Öffnen")) { open(note) }
                 .accessibilityAction(named: Text("Im Ordner zeigen")) { showNoteFolder(note) }
+        case .book(let item, let match):
+            if environment.modules.isEnabled(.books) {
+                Button {
+                    guard environment.books.book(item.bookID)?.searchItems.contains(item) == true else {
+                        model.protectionChanged()
+                        return
+                    }
+                    openBook = item
+                } label: {
+                    SearchBookLabel(item: item, ranges: match.titleRanges)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(item.chapterID == nil ? "search.book" : "search.chapter")
+            }
         case .friend(let item, let match):
             SearchFriendRow(item: item, titleRanges: match.titleRanges)
                 .onTapGesture { onShowFriend(item) }

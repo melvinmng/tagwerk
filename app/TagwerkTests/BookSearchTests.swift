@@ -12,6 +12,17 @@ struct BookSearchTests {
                     position: .init(read: read, next: PlanDay(year: 2026, month: 12, day: 31)))
     }
 
+    @Test func globalTargetsIncludeThePlannedRangeAndKeepRepeatedChapterNamesDistinct() {
+        var finished = book("a", read: 32)
+        let items = finished.searchItems
+        #expect(items.map(\.pages) == [5...32, 5...11, 12...30, 31...31, 32...32])
+        #expect(items.compactMap(\.chapterID) == finished.chapters.map(\.id))
+        #expect(Set(items.map(\.id)).count == items.count)
+        finished.chapters[1].start = 14
+        #expect(!finished.searchItems.contains(items[1]))
+        #expect(finished.searchItems.contains(items[4]))
+    }
+
     @Test func findsEveryStatusWithoutChangingThePlan() {
         var active = book("a", read: 8)
         active.change { $0.read = 10 }

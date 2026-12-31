@@ -14,6 +14,7 @@ struct SearchSources {
     var completedTasks: @MainActor () async -> [CompletedTask]
     var deadlineEventIDs: @MainActor ([CalendarEvent]) -> Set<String> = { _ in [] }
     var plannedTaskIDs: @MainActor () -> Set<TaskID> = { [] }
+    var books: @MainActor () -> [BookSearchItem] = { [] }
     var notes: @MainActor () -> [NoteSearchItem] = { [] }
     var shopping: @MainActor () -> [ShoppingSearchItem] = { [] }
     /// The friends of this device, matched by name only; read for the filter "Alle" only. Never given to the assistant.
@@ -51,7 +52,7 @@ private struct SearchEvaluation: Sendable {
     var usesBackground: Bool {
         let taskCount = input.openTasks.count + input.completed.count
         let otherCount = input.notes.count + input.friends.count + input.shopping.count + input.githubTargets.count
-        if taskCount + otherCount + (input.events?.count ?? 0) >= 100 { return true }
+        if taskCount + otherCount + input.books.count + (input.events?.count ?? 0) >= 100 { return true }
         // A few long documents or scans can still be expensive to normalize.
         return input.notes.reduce(0) { $0 + $1.text.utf8.count + $1.scanText.utf8.count } >= 32_768
     }
@@ -566,7 +567,8 @@ final class SearchModel {
                                 notes: filter == .all ? sources.notes() : [], shopping: filter == .all && canReadReminders ? sources.shopping() : [],
                                 settings: filter == .all ? sources.settings(query.text) : [],
                                 githubTargets: filter == .all && sources.githubTargetsEnabled() ? githubTargets : [],
-                                friends: filter == .all ? sources.friends() : [])
+                                friends: filter == .all ? sources.friends() : [],
+                                books: filter == .all ? sources.books() : [])
         let request = SearchEvaluation(query: query, filter: filter, includeCompleted: includeCompleted,
                                        input: input, now: now(), calendar: calendar)
         guard request.usesBackground else {
@@ -584,7 +586,8 @@ final class SearchModel {
             guard let self, !Task.isCancelled, !isClosed else { return }
             matchingTask = nil
             isMatching = false
-            guard stillCurrent() else {
+            // Revalidate only local title metadata. No book history enters the search snapshot.
+            guard stillCurrent(), request.filter != .all || sources.books() == request.input.books else {
                 evaluate()
                 return
             }

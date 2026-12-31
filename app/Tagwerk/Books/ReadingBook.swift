@@ -51,6 +51,22 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
         return schedule?.sessions(after: before.read, budget: before.budget).first
     }
 
+    /// Each saved position precedes the next edit. Plan edits retain the last action day,
+    /// so only a forward page transition can supply evidence for that day.
+    static func readingDays(in books: [ReadingBook], during window: ClosedRange<PlanDay>) -> Set<PlanDay> {
+        var days = Set<PlanDay>()
+        for book in books {
+            var after = book.position
+            for before in book.history.reversed() {
+                if let day = after.action, window.contains(day), !after.skipped, after.read > before.read {
+                    days.insert(day)
+                }
+                after = before
+            }
+        }
+        return days
+    }
+
     mutating func recordSession(through page: Int?, on day: PlanDay, calendar: Calendar) {
         change {
             if let page { $0.read = page }

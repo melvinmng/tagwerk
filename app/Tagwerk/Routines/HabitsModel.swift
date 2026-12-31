@@ -13,6 +13,7 @@ import TagwerkCore
 struct HabitDaySources {
     var closedDays: @MainActor (ClosedRange<PlanDay>) -> Set<PlanDay> = { _ in [] }
     var journalDays: @MainActor (ClosedRange<PlanDay>) -> Set<PlanDay> = { _ in [] }
+    var readingDays: @MainActor (ClosedRange<PlanDay>) -> Set<PlanDay> = { _ in [] }
     var bibleStudyDays: @MainActor (ClosedRange<PlanDay>) -> Set<PlanDay> = { _ in [] }
 }
 
@@ -211,7 +212,8 @@ final class HabitsModel {
         facts = HabitFacts(manualChecks: store.checks(in: window), waterMilliliters: water, workoutDays: workoutDays,
                            steps: healthSteps, goalWaterMilliliters: settings.goalWaterMilliliters,
                            goalSteps: settings.goalStepsPerDay, closedDays: daySources.closedDays(window),
-                           journalDays: daySources.journalDays(window), bibleStudyDays: daySources.bibleStudyDays(window))
+                           journalDays: daySources.journalDays(window), bibleStudyDays: daySources.bibleStudyDays(window),
+                           readingDays: daySources.readingDays(window))
         day = min(day, today)
         rows = habits.filter { HabitRules.isActive($0, on: day, today: today) }.map { row(for: $0, on: day) }
         todayCounter = HabitRules.counter(habits, today: today, facts: facts, calendar: calendar)

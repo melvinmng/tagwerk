@@ -7,7 +7,7 @@ public enum SearchFilter: Sendable, CaseIterable {
 
 /// Sections of the result list. The declaration order is the display order.
 public enum SearchSectionKind: Sendable, Hashable, CaseIterable {
-    case upcomingEvents, openTasks, completedTasks, online, pastEvents, notes, friends, shopping, githubTargets, settings
+    case upcomingEvents, openTasks, completedTasks, online, pastEvents, books, notes, friends, shopping, githubTargets, settings
 }
 
 /// State of a GitHub issue found online; the first applicable one is shown.
@@ -149,6 +149,26 @@ public struct GitHubTargetSearchItem: Sendable, Hashable, Identifiable {
     }
 }
 
+/// Local metadata only. A title targets the whole planned range, a chapter its own range.
+public struct BookSearchItem: Sendable, Hashable, Identifiable {
+    public let bookID: String
+    public let bookTitle: String
+    public let chapterID: UUID?
+    public let title: String
+    public let pages: ClosedRange<Int>
+
+    public var id: String { "book-\(bookID)-\(chapterID?.uuidString ?? "title")" }
+
+    public init(bookID: String, bookTitle: String, chapterID: UUID? = nil, chapterTitle: String? = nil,
+                pages: ClosedRange<Int>) {
+        self.bookID = bookID
+        self.bookTitle = bookTitle
+        self.chapterID = chapterID
+        self.title = chapterTitle ?? bookTitle
+        self.pages = pages
+    }
+}
+
 /// Everything the search filters. Events are already prepared (time blocks dropped, duplicates merged).
 public struct SearchInput: Sendable {
     /// `nil`: not loaded yet or no calendar access.
@@ -158,6 +178,8 @@ public struct SearchInput: Sendable {
     public var completed: [CompletedTask]
     /// `nil`: not searched online for the current query.
     public var online: [OnlineIssue]?
+    /// Local library order, with the whole book before its chapters.
+    public var books: [BookSearchItem]
     /// Any order; the results sort by `updatedAt`, newest first.
     public var notes: [NoteSearchItem]
     /// Every friend, in the order the rows should show (the app search only; the assistant gets none, see `AppTools+Search`).
@@ -172,7 +194,7 @@ public struct SearchInput: Sendable {
     public init(events: [CalendarEvent]? = nil, calendarNames: [String: String] = [:], openTasks: [TaskItem] = [],
                 completed: [CompletedTask] = [], online: [OnlineIssue]? = nil, notes: [NoteSearchItem] = [],
                 shopping: [ShoppingSearchItem] = [], settings: [SettingsSearchItem] = [],
-                githubTargets: [GitHubTargetSearchItem] = [], friends: [FriendSearchItem] = []) {
+                githubTargets: [GitHubTargetSearchItem] = [], friends: [FriendSearchItem] = [], books: [BookSearchItem] = []) {
         self.events = events
         self.calendarNames = calendarNames
         self.openTasks = openTasks
@@ -181,6 +203,7 @@ public struct SearchInput: Sendable {
         self.notes = notes
         self.shopping = shopping
         self.friends = friends
+        self.books = books
         self.settings = settings
         self.githubTargets = githubTargets
     }
@@ -192,6 +215,7 @@ public enum SearchRow: Sendable, Identifiable {
     case completed(CompletedGroup, SearchMatch)
     case online(OnlineIssue)
     case note(NoteSearchItem, SearchMatch)
+    case book(BookSearchItem, SearchMatch)
     case friend(FriendSearchItem, SearchMatch)
     case shopping(ShoppingSearchItem, SearchMatch)
     case setting(SettingsSearchItem)
@@ -204,6 +228,7 @@ public enum SearchRow: Sendable, Identifiable {
         case .completed(let group, _): "completed-\(group.id.source.rawValue)-\(group.id.rawValue)"
         case .online(let issue): "online-\(issue.id)"
         case .note(let note, _): "note-\(note.id.uuidString)"
+        case .book(let item, _): item.id
         case .friend(let friend, _): "friend-\(friend.id.uuidString)"
         case .shopping(let item, _): "shopping-\(item.id)"
         case .setting(let item): "setting-\(item.id)"
@@ -244,6 +269,7 @@ public struct SearchIndex: Sendable {
     fileprivate var tasks = Documents<TaskItem>()
     fileprivate var completed = Documents<CompletedTask>()
     fileprivate var notes = Documents<NoteSearchItem>()
+    fileprivate var books = Documents<BookSearchItem>()
     fileprivate var friends = Documents<FriendSearchItem>()
     fileprivate var shopping = Documents<ShoppingSearchItem>()
 
@@ -349,6 +375,13 @@ public struct SearchResults: Sendable {
                 return $0.note.id.uuidString > $1.note.id.uuidString
             }
             rowsByKind[.notes] = notes.map { .note($0.note, $0.match) }
+
+            let titles = index.books.documents(for: input.books) { SearchDocument(bookTitle: $0.title) }
+            for (item, document) in zip(input.books, titles) {
+                guard !Task.isCancelled else { return .empty }
+                if let match = query.match(document) { rowsByKind[.books, default: []].append(.book(item, match)) }
+            }
+
             // Only the name is searched, never a note or an entry of the history.
             let names = index.friends.documents(for: input.friends) { SearchDocument(friendName: $0.name) }
             for (friend, document) in zip(input.friends, names) {

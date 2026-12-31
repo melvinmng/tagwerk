@@ -18,7 +18,7 @@ struct HabitSheet: View {
         _draft = State(initialValue: HabitSheetDraft(habit: habit, today: model.today, calendar: model.calendar))
     }
 
-    private var sources: [HabitSource] { [.manual, .movement, .water, .workout, .steps, .eveningClosed, .journal, .bibleStudy] }
+    private var sources: [HabitSource] { [.manual, .movement, .water, .workout, .steps, .eveningClosed, .journal, .bibleStudy, .reading] }
 
     var body: some View {
         NavigationStack {

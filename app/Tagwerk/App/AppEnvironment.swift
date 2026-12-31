@@ -155,10 +155,8 @@ final class AppEnvironment {
     @ObservationIgnored private(set) lazy var friendEvening = FriendEveningModel(
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
         isEnabled: { [settings] in settings.friendEveningQuestionEnabled })
+    let books: BookLibrary
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
-    let books = UITestMode.isActive
-        ? BookLibrary(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
-        : BookLibrary()
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.
     let advice: AdviceModel
@@ -326,7 +324,11 @@ final class AppEnvironment {
          controlState: ControlState? = nil, controlReloader: ControlReloading? = nil,
          adviceWidgetReloader: @escaping (String) -> Void = { _ in },
          deviceOwnerAuthenticator: (any DeviceOwnerAuthenticating)? = nil,
+         bookLibrary: BookLibrary? = nil,
          routineClock: @escaping () -> Date = Date.init) throws {
+        self.books = bookLibrary ?? (UITestMode.isActive
+            ? BookLibrary(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+            : BookLibrary())
         self.modelContainer = modelContainer
         self.routineClock = routineClock
         self.controlState = controlState
@@ -619,12 +621,17 @@ final class AppEnvironment {
         self.financeTasks = financeTasks
         let waitingStore = WaitingStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         self.waitingStore = waitingStore
-        // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
+        // All local habit sources use the same calendar window.
         let routineDays = self.routineStore
         let noteDays = self.notes
+        let library = self.books
         self.habits = HabitsModel(store: HabitStore(context: context), intake: intake, health: healthStore, settings: settings,
                                   daySources: HabitDaySources(closedDays: { routineDays.closedDays(in: $0) },
                                                               journalDays: { noteDays.journalDays(in: $0) },
+                                                              readingDays: { window in
+                                                                  guard settings.booksModuleEnabled else { return [] }
+                                                                  return ReadingBook.readingDays(in: library.books, during: window)
+                                                              },
                                                               bibleStudyDays: { noteDays.completedSessionDays(in: $0) }),
                                   now: { UITestMode.now() })
         let lookupTransport: any HTTPTransport
@@ -1405,14 +1412,16 @@ final class AppEnvironment {
         }
     }
 
-    /// The habit sources of the routines (a closed wrap-up, a written journal entry, a completed Bible Study session) live in
-    /// other stores. Every write there bumps a `revision` (the notes bump `habitRevision`, so the autosave of a free note does not run this); the habits read their facts again, so the rows and the counter follow
-    /// without opening the tab or relaunching.
+    /// Observe the source stores directly so undo and remote changes also refresh the counter.
     func startHabitSourceUpdates() {
         guard habitSourceUpdates == nil else { return }
         let changes = Observations { @MainActor [weak self] () -> Int in
             guard let self else { return 0 }
             var hasher = Hasher()
+            if settings.booksModuleEnabled {
+                let window = HabitRules.window(today: habits.today, calendar: habits.calendar)
+                hasher.combine(ReadingBook.readingDays(in: books.books, during: window))
+            }
             hasher.combine(notes.habitRevision)
             hasher.combine(routineStore.revision)
             return hasher.finalize()
