@@ -2,6 +2,7 @@ import AIKit
 import Foundation
 import RemindersKit
 import UniformTypeIdentifiers
+import UIKit
 import SwiftData
 import Testing
 import TagwerkCore
@@ -118,6 +119,69 @@ struct CloudSyncTests {
         target.requestSync(CloudResolution(review: refreshed, choice: .remote))
         await target.waitForSync()
         #expect(target.active?.position.read == 12)
+    }
+
+    @Test func threeChapterPDFSyncsItsPlanAndReturnsCompletedSessionToImporter() async throws {
+        let database = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let source = BookLibrary(folder: first.directory.appending(path: "library"))
+        let target = BookLibrary(folder: second.directory.appending(path: "library"))
+        source.connect(database, cloud: first.sync)
+        target.connect(database, cloud: second.sync)
+
+        let pdf = first.directory.appending(path: "Voyage.pdf")
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 500))
+        try renderer.writePDF(to: pdf) { context in
+            for line in ["Chapter 1 Port", "Ship", "Chapter 2 Sea", "Wind", "Chapter 3 Island", "Beach"] {
+                context.beginPage()
+                (line as NSString).draw(at: CGPoint(x: 30, y: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
+            }
+        }
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let copy = source.temporary()
+        var book = try BookPDF.scan(pdf, to: copy, day: day)
+        #expect(book.chapters.map(\.start) == [1, 3, 5])
+        #expect(book.chapters.allSatisfy { $0.inferred })
+        book.position.budget = 2
+        book.position.minutesPerPage = 7
+        try source.install(book, copy: copy)
+        await source.waitForSync()
+        let key = "BookFile/" + book.id
+        let manifest = try #require(database.snapshot)
+        let metadata = try #require(manifest.rows[key])
+        #expect(try JSONDecoder().decode(ReadingBook.self, from: metadata) == book)
+        let asset = try #require(manifest.files[key])
+        let originalPDF = try Data(contentsOf: pdf)
+        #expect(database.files[asset] == originalPDF)
+
+        target.requestSync()
+        await target.waitForSync()
+        let received = try #require(target.active)
+        #expect(received == book)
+        #expect(received.sessions == [1...2, 3...4, 5...6])
+        #expect(!target.stored(book.id))
+        try await target.download(book.id)
+        let downloadedPDF = try Data(contentsOf: target.file(book.id))
+        #expect(downloadedPDF == originalPDF)
+        let session = try #require(received.excerpt(on: day))
+        target.update(received) {
+            $0.recordSession(through: session.upperBound, on: day, calendar: .tagwerk)
+        }
+        await target.waitForSync()
+        source.requestSync()
+        await source.waitForSync()
+        let restored = BookLibrary(folder: first.directory.appending(path: "library"))
+        let result = try #require(restored.active)
+        #expect(result == target.active)
+        #expect(result.chapters == book.chapters)
+        #expect(result.position.read == 2)
+        #expect(result.position.next == PlanDay(year: 2027, month: 1, day: 1))
+        #expect(result.history == [book.position])
+        #expect(result.sessions == [3...4, 5...6])
+        #expect(database.snapshot?.files[key] == asset)
+        #expect(database.files.count == 1)
     }
 
     @Test func privateBooksDownloadOnDemandAndRetainProgress() async throws {

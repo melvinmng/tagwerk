@@ -45,6 +45,15 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
         return schedule?.sessions(after: before.read, budget: before.budget).first
     }
 
+    mutating func recordSession(through page: Int?, on day: PlanDay, calendar: Calendar) {
+        change {
+            if let page { $0.read = page }
+            $0.skipped = page == nil
+            $0.action = day
+            $0.next = day.adding(days: 1, calendar: calendar)
+        }
+    }
+
     mutating func change(_ update: (inout Position) -> Void) {
         history.append(position)
         update(&position)

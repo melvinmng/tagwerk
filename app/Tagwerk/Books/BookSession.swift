@@ -66,12 +66,7 @@ struct BookSession: View {
 
     private func record(_ page: Int?) {
         environment.books.update(book) { item in
-            item.change {
-                if let page { $0.read = page }
-                $0.skipped = page == nil
-                $0.action = day
-                $0.next = day.adding(days: 1, calendar: environment.routines.calendar)
-            }
+            item.recordSession(through: page, on: day, calendar: environment.routines.calendar)
         }
     }
 }
