@@ -202,11 +202,22 @@ final class FinanceStore {
         return result
     }
 
+    /// A separate reader sees corrections made outside the editor's context.
+    func storedBalanceAmount(id: UUID, accountID: UUID, dayKey: String) throws -> Int? {
+        let reader = ModelContext(context.container)
+        let descriptor = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate {
+            $0.id == id && $0.accountID == accountID && $0.dayKey == dayKey
+        })
+        return try reader.fetch(descriptor).first?.amountCents
+    }
+
     /// Compare the original amount immediately before changing the selected history entry.
     func correctBalance(id: UUID, accountID: UUID, day: PlanDay, expectedCents: Int, cents: Int) -> Bool {
         guard day <= today, accountRecord(accountID) != nil,
               let record = balance(id, accountID: accountID, dayKey: NoteDayKey.string(day)),
-              record.amountCents == expectedCents else { return false }
+              record.amountCents == expectedCents,
+              (try? storedBalanceAmount(id: id, accountID: accountID, dayKey: record.dayKey)) == expectedCents
+        else { return false }
         guard cents != expectedCents else { return true }
 
         record.amountCents = cents

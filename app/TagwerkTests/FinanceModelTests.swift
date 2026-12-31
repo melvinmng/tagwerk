@@ -568,6 +568,24 @@ struct FinanceModelTests {
         #expect(store.revision == revision)
     }
 
+    @Test func correctBalance_rechecksThePersistedAmountAcrossContexts() throws {
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let target = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        let id = target.id
+        let key = target.dayKey
+        let other = ModelContext(container)
+        let descriptor = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate { $0.id == id })
+        let changed = try #require(try other.fetch(descriptor).first)
+        changed.amountCents = 200
+        try other.save()
+        #expect(!store.correctBalance(id: id, accountID: account.id, day: today, expectedCents: 100, cents: 300))
+        #expect(try store.storedBalanceAmount(id: id, accountID: account.id, dayKey: key) == 200)
+        other.delete(changed)
+        try other.save()
+        #expect(!store.correctBalance(id: id, accountID: account.id, day: today, expectedCents: 200, cents: 300))
+        #expect(try store.storedBalanceAmount(id: id, accountID: account.id, dayKey: key) == nil)
+    }
+
     @Test func correctBalance_restoresOnlyTheAmountAndAllowsRetryAfterSaveFailure() throws {
         settings.financeLockEnabled = false
         let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))

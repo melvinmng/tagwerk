@@ -176,6 +176,8 @@ private struct FinanceBalanceCorrectionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var amount: String
     @State private var saveFailed = false
+    @State private var persistedConflict: Int?
+    @State private var removed = false
 
     init(accountID: UUID, accountName: String, balance: BalanceCorrection) {
         self.accountID = accountID
@@ -185,7 +187,7 @@ private struct FinanceBalanceCorrectionSheet: View {
     }
 
     var body: some View {
-        let current = environment.financeStore.balance(balance.id, accountID: accountID, dayKey: balance.dayKey)?.amountCents
+        let current = removed ? nil : persistedConflict ?? environment.financeStore.balance(balance.id, accountID: accountID, dayKey: balance.dayKey)?.amountCents
         NavigationStack {
             Form {
                 LabeledContent("Konto") { Text(verbatim: accountName) }
@@ -220,6 +222,15 @@ private struct FinanceBalanceCorrectionSheet: View {
     private func save() {
         guard environment.finance.correctBalance(id: balance.id, accountID: accountID, dayKey: balance.dayKey,
                                                  expectedCents: balance.cents, text: amount) else {
+            do {
+                let latest = try environment.financeStore.storedBalanceAmount(
+                    id: balance.id, accountID: accountID, dayKey: balance.dayKey)
+                removed = latest == nil
+                persistedConflict = latest == balance.cents ? nil : latest
+            } catch {
+                // A failed read is not evidence that the balance was deleted.
+                removed = false
+            }
             saveFailed = true
             return
         }
