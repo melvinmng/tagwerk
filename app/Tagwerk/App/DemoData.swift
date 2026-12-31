@@ -328,6 +328,15 @@ enum DemoData {
                                                     dayKey: dayKey(15, in: month.adding(months: 3))))
         store.addPlannedItem(FinancePlannedItemDraft(title: "Urlaub", amountCents: 120_000,
                                                     dayKey: dayKey(15, in: month.adding(months: 7))))
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceGoalSources"),
+           let savings = store.accounts().first(where: { $0.name == "Tagesgeld" }),
+           let reserve = store.addAccount(name: "Reserve", kind: .savings) {
+            store.addGoal(FinanceGoalDraft(title: "Auto", targetCents: 1_000_000,
+                                           targetDayKey: dayKey(1, in: month.adding(months: 8)), accountID: savings.id))
+            store.addGoal(FinanceGoalDraft(title: "Rad", targetCents: 100_000,
+                                           targetDayKey: dayKey(1, in: month.adding(months: 9)), accountID: reserve.id))
+            store.archive(reserve.id)
+        }
         if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceDateNotices") {
             store.addPlannedItem(FinancePlannedItemDraft(title: "Today Expense", amountCents: 500,
                                                         dayKey: dayKey(today.day, in: month)))

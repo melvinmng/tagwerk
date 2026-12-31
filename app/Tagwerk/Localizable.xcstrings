@@ -33791,6 +33791,16 @@
         }
       }
     },
+    "Manuell erfasst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entered manually"
+          }
+        }
+      }
+    },
     "Manuell · %@": {
       "localizations": {
         "en": {
@@ -48639,6 +48649,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Linked to %@"
+          }
+        }
+      }
+    },
+    "Verknüpftes Konto nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked account unavailable"
           }
         }
       }

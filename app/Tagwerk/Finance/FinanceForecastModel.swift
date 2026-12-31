@@ -151,6 +151,23 @@ extension FinanceModel {
         }
     }
 
+    enum GoalSource: Equatable {
+        case manual
+        case account(name: String, balanceDay: PlanDay?, archived: Bool)
+        case unavailable
+    }
+
+    func goalSource(_ goal: FinanceGoalRecord) -> GoalSource {
+        guard let id = goal.accountID else { return .manual }
+        if let account = accountLines.first(where: { $0.id == id }) {
+            return .account(name: account.name, balanceDay: account.balanceDay, archived: false)
+        }
+        if let account = archivedAccountLines.first(where: { $0.id == id }) {
+            return .account(name: account.name, balanceDay: account.balanceDay, archived: true)
+        }
+        return .unavailable
+    }
+
     func trackedGoal(_ goal: FinanceGoalRecord) -> FinanceTrackedGoal? {
         trackedGoal(goal.editDraft, recordID: goal.id)
     }

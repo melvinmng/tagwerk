@@ -93,6 +93,36 @@ struct FinanceForecastModelTests {
         #expect(FinanceText.rhythmLine(record, today: model.forecastDay, calendar: model.calendar) == "alle 3 Monate · pausiert · Endet heute")
     }
 
+    @Test func goalSourceFollowsBalanceHistoryAndAccountLifecycle() throws {
+        let account = try #require(store.addAccount(name: "Reserve", kind: .savings))
+        let goal = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15",
+                                                  savedCents: 5_000, accountID: account.id))
+        #expect(model.goalSource(goal) == .account(name: "Reserve", balanceDay: nil, archived: false))
+        #expect(model.trackedGoal(goal)?.saved.cents == 0)
+
+        store.setBalance(accountID: account.id, day: today, cents: 0)
+        let yesterday = today.adding(days: -1, calendar: model.calendar)
+        store.setBalance(accountID: account.id, day: yesterday, cents: 10_000)
+        #expect(model.goalSource(goal) == .account(name: "Reserve", balanceDay: today, archived: false))
+        #expect(model.trackedGoal(goal)?.saved.cents == 0)
+
+        store.setBalance(accountID: account.id, day: today, cents: 30_000)
+        store.archive(account.id)
+        #expect(model.goalSource(goal) == .account(name: "Reserve", balanceDay: today, archived: true))
+        #expect(model.trackedGoal(goal)?.saved.cents == 30_000)
+
+        store.deleteAccount(account.id)
+        #expect(model.goalSource(goal) == .manual)
+        #expect(model.trackedGoal(goal)?.saved.cents == 5_000)
+    }
+
+    @Test func missingLinkedAccountIsNotAManualGoal() {
+        let goal = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15",
+                                                  savedCents: 5_000, accountID: UUID()))
+        #expect(model.goalSource(goal) == .unavailable)
+        #expect(model.trackedGoal(goal)?.saved.cents == 0)
+    }
+
     @Test func savingsGoalTracksTheLinkedAccountAndAnAssignedMonthlyRate() throws {
         let account = try #require(store.addAccount(name: "Reserve", kind: .savings))
         store.setBalance(accountID: account.id, day: today, cents: 30_000)
