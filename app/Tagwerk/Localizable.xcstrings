@@ -16554,6 +16554,16 @@
         }
       }
     },
+    "Die Aufgabe ist schon für diesen Tag geplant. Wähle ein anderes Datum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task is already scheduled for that day. Choose another date."
+          }
+        }
+      }
+    },
     "Die Aufgabe konnte nicht angelegt werden.": {
       "localizations": {
         "en": {

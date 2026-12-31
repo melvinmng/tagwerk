@@ -217,11 +217,15 @@ extension PlanningModel {
 
     /// Sets the work day by dragging (user rule 2026-11-18): only the blocks on the former day that still lie
     /// ahead move along, at the same time, or into the next free stretch of the new day if that time is taken.
-    func moveTask(_ id: TaskID, to day: PlanDay) async {
+    /// Returns whether the assignment was accepted, independently of later changes to the undo offer.
+    @discardableResult
+    func moveTask(_ id: TaskID, to day: PlanDay) async -> Bool {
         var taken: [Range<Int>] = []
         var inputs: [PlanDay: PlanInputDay?] = [:]
-        lastMove = await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
+        let move = await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
+        lastMove = move
         await reload()
+        return move != nil
     }
 
     /// The plan of the target day for the collision check. The shown range may not contain it (the day view holds only its
