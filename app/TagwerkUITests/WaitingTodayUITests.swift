@@ -106,7 +106,11 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(show.isHittable, "The button \"Anzeigen\" is not on screen")
         show.tap()
         XCTAssertTrue(app.navigationBars["Aufgaben"].fastWaitForExistence(timeout: Self.timeout), "The tab \"Aufgaben\" did not open")
-        eventually("The waiting section did not open") { (self.waitingHeader.value as? String) == "aufgeklappt" }
+        // The tab appears before the app scrolls to the waiting section. Do not scroll it from the test.
+        let header = waitingHeader
+        eventually("The waiting section did not open") {
+            header.exists && (header.value as? String) == "aufgeklappt"
+        }
         XCTAssertTrue(row("Logo-Varianten").fastWaitForExistence(timeout: Self.timeout), "The resting task is not visible after opening the section")
     }
 
