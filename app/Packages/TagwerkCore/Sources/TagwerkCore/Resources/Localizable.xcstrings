@@ -1912,6 +1912,16 @@
         }
       }
     },
+    "Für diese Aufgabe ist kein Aufwand mehr offen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There’s no remaining work for this task."
+          }
+        }
+      }
+    },
     "Geburtsjahr": {
       "localizations": {
         "en": {

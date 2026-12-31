@@ -268,7 +268,7 @@ extension AIPlanner {
         if batch.scope == .day {
             let blocks = suggestions.filter { $0.kind == .block && !$0.isMovement }
             guard let day = inputs.first else { return [] }
-            var input = makeInput(scope: .day, only: ids)
+            var input = makeInput(scope: .day, only: ids, forRulePlanner: batch.origin == .rules, on: day.day)
             _ = planning.taskList.separateWaitingTasks(from: &input)
             input.days = [batch.origin == .rules ? planning.localPlanningInput(day) : day]
             let output = PlanOutput.day(DayPlanOutput(blocks: blocks.map {

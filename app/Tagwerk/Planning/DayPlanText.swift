@@ -129,10 +129,10 @@ enum DayPlanText {
         return String(localized: "\(count) · \(CapacityText.duration(minutes)) · noch nichts im Kalender")
     }
 
-    static func leftOutSummary(_ entries: [UnscheduledTask], tasks: [TaskItem], defaultMinutes: Int) -> String {
+    @MainActor
+    static func leftOutSummary(_ entries: [UnscheduledTask], planning: PlanningModel, on day: PlanDay) -> String {
         let minutes = entries.compactMap { entry in
-            entry.adjustedRemainingMinutes ?? tasks.first { $0.id.key == entry.taskKey }
-                .map { $0.estimateMinutes ?? defaultMinutes }
+            entry.adjustedRemainingMinutes ?? planning.unscheduledWork(for: entry, on: day).remaining
         }.reduce(0, +)
         return leftOutLine(count: entries.count, firstTitle: entries.first?.title, minutes: minutes)
     }

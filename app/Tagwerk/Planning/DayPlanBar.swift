@@ -156,12 +156,13 @@ struct DayPlanBar: View {
             }
         }
         if !batch.unscheduled.isEmpty {
+            let summary = leftOutText(batch)
             Button { showsLeftOut = true } label: {
                 HStack {
                     if !typeSize.isAccessibilitySize {
                         Image(systemName: "tray.full").foregroundStyle(.orangeText).accessibilityHidden(true)
                     }
-                    WrappingTextLabel(text: leftOutText(batch), style: .subheadline)
+                    WrappingTextLabel(text: summary, style: .subheadline)
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .accessibilityHidden(true)
@@ -170,7 +171,7 @@ struct DayPlanBar: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(leftOutText(batch))
+            .accessibilityLabel(summary)
             .accessibilityIdentifier(AccessibilityID.DayPlanner.leftOut)
         }
         if dayPlanner.isOutdated(batch) {
@@ -229,8 +230,7 @@ struct DayPlanBar: View {
         if entries.contains(where: { $0.taskKey == MovementRule.key(for: plan.day) }) {
             return String(localized: "Nicht eingeplant: \(entries.map(\.title).joined(separator: ", "))")
         }
-        return DayPlanText.leftOutSummary(entries, tasks: environment.planning.taskList.items,
-                                          defaultMinutes: environment.planning.defaultTaskMinutes)
+        return DayPlanText.leftOutSummary(entries, planning: environment.planning, on: plan.day)
     }
 
     private func title(of key: String, in batch: SuggestionBatch) -> String {
@@ -245,7 +245,12 @@ struct DayPlanBar: View {
             Text(DayPlanText.appliedCount(applied: outcome.applied, total: outcome.total)).foregroundStyle(.orangeText)
             ForEach(outcome.failed, id: \.taskKey) { entry in
                 let line = entry.title + ": " + entry.reason
-                Label(line, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orangeText)
+                HStack(alignment: .top) {
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orangeText).accessibilityHidden(true)
+                    }
+                    WrappingTextLabel(text: line, style: .caption1, color: UIColor(Color.orangeText))
+                }
             }
         }
     }
@@ -307,8 +312,8 @@ struct DayPlanBar: View {
     }
 
     private func apply() async {
-        _ = await dayPlanner.apply(day: plan.day)
-        AccessibilityNotification.Announcement(DayPlanText.appliedAnnouncement).post()
+        guard let outcome = await dayPlanner.apply(day: plan.day) else { return }
+        AccessibilityNotification.Announcement(outcome.announcement).post()
     }
 
     private func announcePreview() {
@@ -341,7 +346,7 @@ struct DayPlanLeftOutSheet: View {
                             if entry.taskKey == MovementRule.key(for: day) {
                                 UnscheduledRow(entry: entry)
                             } else {
-                                UnscheduledRow(entry: entry) { editing = $0 }
+                                UnscheduledRow(entry: entry, day: day) { editing = $0 }
                             }
                             if entry.taskKey != MovementRule.key(for: day), entry.code != UnscheduledCode.rejectedByUser {
                                 let calendar = environment.planning.calendar

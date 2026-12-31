@@ -1,6 +1,7 @@
 import AIKit
 import Foundation
 import Observation
+import RemindersKit
 import TagwerkCore
 import TagwerkTelemetry
 
@@ -556,7 +557,9 @@ final class AIPlanner {
                 }
             }
             if !dayBlocks.isEmpty {
-                let (valid, invalid) = recheck(dayBlocks, scope: .day, day: day)
+                // A day has one preview. Use its origin even for a single, manually adjusted block.
+                let fromRules = dayBlocks.contains { ruleIDs.contains($0.id) }
+                let (valid, invalid) = recheck(dayBlocks, scope: .day, day: day, forRulePlanner: fromRules)
                 result.failures.merge(invalid) { first, _ in first }
                 for suggestion in valid {
                     switch applyBlock(suggestion) {
@@ -603,13 +606,15 @@ final class AIPlanner {
     }
 
     /// Checks suggestions of one day again with fresh data, independent of the selection rules.
-    private func recheck(_ suggestions: [PlanSuggestion], scope: PlanScope,
-                         day: PlanDay) -> (valid: [PlanSuggestion], invalid: [UUID: UnscheduledTask]) {
+    private func recheck(_ suggestions: [PlanSuggestion], scope: PlanScope, day: PlanDay,
+                         forRulePlanner: Bool = false) -> (valid: [PlanSuggestion], invalid: [UUID: UnscheduledTask]) {
         let ids = Set(suggestions.compactMap(\.taskID))
-        let days = planning.days.compactMap(\.planInput).filter { scope == .day ? $0.day == day : true }
-        var input = makeInput(scope: scope, only: ids)
-        if scope == .day { _ = planning.taskList.separateWaitingTasks(from: &input) }
-        input.days = days
+        var input = makeInput(scope: scope, only: ids, forRulePlanner: forRulePlanner, on: day)
+        if scope == .day {
+            _ = planning.taskList.separateWaitingTasks(from: &input)
+        } else {
+            input.days = planning.days.compactMap(\.planInput)
+        }
         var invalid: [UUID: UnscheduledTask] = [:]
         let output: PlanOutput = scope == .day
             ? .day(DayPlanOutput(blocks: suggestions.filter { !$0.isMovement }.map {
@@ -621,8 +626,9 @@ final class AIPlanner {
         let (_, violations) = validate(output, input: input)
         for violation in violations {
             guard let suggestion = suggestions.first(where: { $0.taskKey == violation.taskId }) else { continue }
+            let remaining = forRulePlanner ? input.tasks.first { $0.id == violation.taskId }?.remainingMinutes : nil
             invalid[suggestion.id] = UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
-                                                     reason: violation.reason.text)
+                                                     reason: violation.reason.text, adjustedRemainingMinutes: remaining)
         }
         let validBlocks = suggestions.filter { $0.kind == .block && !$0.isMovement && invalid[$0.id] == nil }
         for suggestion in suggestions where suggestion.isMovement {
@@ -654,6 +660,9 @@ final class AIPlanner {
     }
 
     private func applyBlock(_ suggestion: PlanSuggestion) -> Result<CalendarEvent, ApplyError> {
+        guard planning.calendarStore.calendarAccessState == .fullAccess else {
+            return .failure(.unavailable(String(localized: "Für Zeitblöcke braucht Tagwerk vollen Kalenderzugriff.")))
+        }
         guard let startMinutes = suggestion.startMinutes, let minutes = suggestion.minutes else {
             return .failure(.unavailable(String(localized: "Die Aufgabe gibt es nicht mehr.")))
         }
@@ -965,11 +974,12 @@ final class AIPlanner {
     // MARK: Input and batches
 
     func makeInput(scope: PlanScope, only: Set<TaskID>?, lookahead: Set<PlanDay> = [], excluding: Set<TaskID> = [],
-                   forRulePlanner: Bool = false) -> PlanInput {
+                   forRulePlanner: Bool = false, on day: PlanDay? = nil) -> PlanInput {
         let today = planning.today
+        let targetDay = day ?? planning.anchor
         let days = planning.days.compactMap(\.planInput).filter { day in
             switch scope {
-            case .day: day.day == planning.anchor
+            case .day: day.day == targetDay
             case .week: day.day >= today
             case .month: day.day >= today && day.day.month == planning.anchor.month && day.day.year == planning.anchor.year
             }
@@ -978,13 +988,12 @@ final class AIPlanner {
         let now = planning.now()
         let dayStart = today.startDate(in: planning.calendar)
         // Repeating tasks take part with their effort of the planned day (their time is reserved for them).
-        let effortDay = scope == .day ? max(today, planning.anchor) : today
+        let effortDay = scope == .day ? max(today, targetDay) : today
         var blocked = planning.blockedMinutesByTask
-        let useDayBlocks = forRulePlanner && scope == .day && effortDay != today
         // Resting waiting tasks are not planned (WA10a); their person and note are not part of any TaskItem sent here.
         let tasks = planning.taskList.activeItems.map { task -> TaskItem in
             guard let recurring = planning.recurringItem(for: task, on: effortDay) else { return task }
-            if useDayBlocks {
+            if effortDay != today {
                 blocked[task.id] = planning.loadedBlockedMinutes(of: task.id, on: effortDay)
             }
             var copy = task
@@ -1002,7 +1011,7 @@ final class AIPlanner {
             blockedMinutes: blocked,
             // Once today's working time is over, the plan of the next planning day may take today's leftovers and
             // work due today (decision 6); the re-check on accepting uses the same rule.
-            earliestWorkDay: scope == .day && planning.isTodayOver && planning.anchor == planning.nextPlanDay
+            earliestWorkDay: scope == .day && planning.isTodayOver && targetDay == planning.nextPlanDay
                 ? planning.nextPlanDay : nil,
             expectedMinutes: forRulePlanner && !planning.settings.effortHistoryInPlanning ? [:] : expectedMinutes(tasks),
             applyHistoryToDay: forRulePlanner,
