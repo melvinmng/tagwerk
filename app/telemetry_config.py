@@ -34,6 +34,18 @@ def write(path, data):
     os.replace(temporary, path)
 
 
+def write_if_changed(path, data):
+    payload = plistlib.dumps(data)
+    if path.exists() and not path.is_symlink() and path.is_file():
+        try:
+            if path.read_bytes() == payload:
+                return
+        except OSError:
+            pass
+    path.unlink(missing_ok=True)
+    write(path, data)
+
+
 def local_file(source):
     require(not LOCAL.is_symlink() and LOCAL.stat().st_uid == os.getuid())
     require(stat.S_IMODE(LOCAL.stat().st_mode) == 0o700)
@@ -74,8 +86,8 @@ def release_configuration(commit, version, build, internal):
 def main(operation, *args):
     if operation == "generate":
         # XcodeGen also runs on development machines and CI without a configured destination.
-        OUTPUT.unlink(missing_ok=True)
-        write(OUTPUT, destination(required=False))
+        # Keep the existing mtime when the generated plist bytes are unchanged so Xcode does not re-copy unchanged resources.
+        write_if_changed(OUTPUT, destination(required=False))
         return
     commit, version, build, internal, *paths = args
     require(internal in ("true", "false"))

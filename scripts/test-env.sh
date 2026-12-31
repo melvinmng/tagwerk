@@ -23,6 +23,7 @@
 # Sets: TAGWERK_CHECKOUT_KEY, TAGWERK_TEST_DERIVED, TAGWERK_TEST_LOG_DIR
 # Provides: tagwerk_test_destination (prints the xcodebuild destination; takes a pool slot and creates its simulator if
 #             needed),
+#           tagwerk_prepare_unit_simulator (boots the simulator and stops unnecessary background services before unit tests),
 #           tagwerk_prepare_ui_simulator (boots the simulator, stops the background services the tests do not need and grants the
 #             UI test permissions),
 #           tagwerk_quiet_simulator (stops those services in a booted simulator),
@@ -164,23 +165,15 @@ tagwerk_quiet_simulator() {
   print -r -- "$stopped"
 }
 
-# Boots the simulator of the destination and grants calendar and reminders access to the app, so no system dialog can
-# interrupt a UI test. The simulator stays booted until the end of the run (tagwerk_cleanup_run). Usage: tagwerk_prepare_ui_simulator DESTINATION PROJECT_PATH
-tagwerk_prepare_ui_simulator() {
-  local destination="$1" project="$2" simulator bundle_id
-  simulator="${destination##*id=}"
-  if [[ "$destination" != *"id="* ]]; then
-    simulator=$(_tagwerk_simulator_udid "${destination##*name=}") || return 1
-  fi
-  echo "    resolving the bundle ID (limit 180 s)"
-  local build_settings_file
-  build_settings_file=$(mktemp "${TMPDIR:-/tmp}/tagwerk-build-settings.XXXXXX")
-  _tagwerk_run_limited 180 /bin/sh -c 'exec xcodebuild -project "$1" -scheme Tagwerk -showBuildSettings > "$2" 2> /dev/null' sh "$project" "$build_settings_file" || true
-  bundle_id=$(sed -nE 's/^ *PRODUCT_BUNDLE_IDENTIFIER = (.*)$/\1/p' "$build_settings_file" | head -n 1)
-  rm -f "$build_settings_file"
-  if [[ -z "$simulator" || -z "$bundle_id" ]]; then
-    echo "Could not resolve the simulator or the bundle ID" >&2
-    return 1
+# Tracks the simulator UDID already booted and quieted in this run so consecutive unit and UI stages do not boot twice.
+_TAGWERK_QUIETED_SIMULATOR_UDID=""
+
+# Boots SIMULATOR and stops unnecessary background services during and after boot.
+# Usage: _tagwerk_boot_and_quiet_simulator SIMULATOR_UDID
+_tagwerk_boot_and_quiet_simulator() {
+  local simulator="$1"
+  if [[ -n "$simulator" && "${_TAGWERK_QUIETED_SIMULATOR_UDID:-}" == "$simulator" ]]; then
+    return 0
   fi
   local boot_limit="${TAGWERK_BOOT_TIMEOUT_SECONDS:-600}" started=$SECONDS boot_status=0 boot_attempt stopped_early
   # Two attempts: right after the start of a CI runner the simulator runtime can still be missing (run 48539158618, UI shard 3:
@@ -226,6 +219,45 @@ tagwerk_prepare_ui_simulator() {
     # A second pass catches the services that started after the first one.
     echo "    simulator $simulator: stopped $stopped_early background services during the boot and $(tagwerk_quiet_simulator "$simulator") after it"
   fi
+  _TAGWERK_QUIETED_SIMULATOR_UDID="$simulator"
+}
+
+# Boots the simulator of the destination and quiets its unnecessary background daemons before hosted unit tests.
+# Without this step, a raw iOS 27.2 simulator launches ~280 background processes (including apsd, chronod, PosterBoard)
+# that drove 3-core CI runners to load averages of 377-622 during the fast unit-test stage.
+# Usage: tagwerk_prepare_unit_simulator DESTINATION
+tagwerk_prepare_unit_simulator() {
+  local destination="$1" simulator
+  simulator="${destination##*id=}"
+  if [[ "$destination" != *"id="* ]]; then
+    simulator=$(_tagwerk_simulator_udid "${destination##*name=}") || return 1
+  fi
+  if [[ -z "$simulator" ]]; then
+    echo "Could not resolve the simulator for unit tests" >&2
+    return 1
+  fi
+  _tagwerk_boot_and_quiet_simulator "$simulator"
+}
+
+# Boots the simulator of the destination and grants calendar and reminders access to the app, so no system dialog can
+# interrupt a UI test. The simulator stays booted until the end of the run (tagwerk_cleanup_run). Usage: tagwerk_prepare_ui_simulator DESTINATION PROJECT_PATH
+tagwerk_prepare_ui_simulator() {
+  local destination="$1" project="$2" simulator bundle_id
+  simulator="${destination##*id=}"
+  if [[ "$destination" != *"id="* ]]; then
+    simulator=$(_tagwerk_simulator_udid "${destination##*name=}") || return 1
+  fi
+  echo "    resolving the bundle ID (limit 180 s)"
+  local build_settings_file
+  build_settings_file=$(mktemp "${TMPDIR:-/tmp}/tagwerk-build-settings.XXXXXX")
+  _tagwerk_run_limited 180 /bin/sh -c 'exec xcodebuild -project "$1" -scheme Tagwerk -showBuildSettings > "$2" 2> /dev/null' sh "$project" "$build_settings_file" || true
+  bundle_id=$(sed -nE 's/^ *PRODUCT_BUNDLE_IDENTIFIER = (.*)$/\1/p' "$build_settings_file" | head -n 1)
+  rm -f "$build_settings_file"
+  if [[ -z "$simulator" || -z "$bundle_id" ]]; then
+    echo "Could not resolve the simulator or the bundle ID" >&2
+    return 1
+  fi
+  _tagwerk_boot_and_quiet_simulator "$simulator" || return 1
   local service
   for service in calendar reminders; do
     # Right after a slow boot the privacy service of the simulator can take minutes to answer (seen on CI: more than 120 s
