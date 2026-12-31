@@ -66,6 +66,7 @@ final class AppEnvironment {
         allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// Notes stored on this device only (phase 5); never sent to ChatGPT.
     let notes: NoteStore
+    let recall: RecallStore
     let backup: BackupService
     let sleepSession: SleepSession
     private(set) var cloud: CloudSync?
@@ -369,7 +370,10 @@ final class AppEnvironment {
         attachments.purgeOrphans(existingNoteIDs: Set(noteStore.allNotes().map(\.id)))
         self.notes = noteStore
         let authenticator: any DeviceOwnerAuthenticating = deviceOwnerAuthenticator ?? Self.makeDeviceOwnerAuthenticator()
-        self.noteLock = NoteLock(settings: settings, authenticator: authenticator)
+        let noteLock = NoteLock(settings: settings, authenticator: authenticator)
+        self.noteLock = noteLock
+        let recall = RecallStore(context: context, sources: RecallSources(notes: noteStore, lock: noteLock, books: books))
+        self.recall = recall
         let financeLock = FinanceLock(settings: settings, authenticator: authenticator)
         self.financeLock = financeLock
         let decisionLock = DecisionLock(settings: settings, authenticator: authenticator)
@@ -381,7 +385,8 @@ final class AppEnvironment {
                                     requireSleepHistory: { try sleepSession.requireCompleteHistory() },
                                     wakePlansProvider: { WakeStore.shared.plans },
                                     wakePlansRestorer: { try WakeStore.shared.restorePlans($0) },
-                                    afterRestore: { [noteStore] in
+                                    afterRestore: { [noteStore, recall] in
+            recall.noteExternalChange()
             if settings.alarmModuleEnabled == false { sleepSession.healthSync.disableAll() }
             sleepSession.reloadHistory(afterReplacement: true)
             noteStore.ensureDefaultFolders()
@@ -1272,6 +1277,7 @@ final class AppEnvironment {
         let service = CloudSync(local: store, database: PrivateCloudDatabase(identifier: identifier), freshInstall: freshInstall,
                                 flush: { [notes] in notes.flushPendingEdits() }, refresh: { [weak self] in
             guard let self else { return }
+            self.recall.noteExternalChange()
             self.notes.ensureDefaultFolders()
             await self.reloadAfterRestore()
         })

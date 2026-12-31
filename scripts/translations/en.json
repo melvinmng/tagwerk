@@ -6149,5 +6149,10 @@
   "Der Timer zählt als Bettzeit. Die Regelmäßigkeit vergleicht die Endzeiten der längsten Phasen an aufeinanderfolgenden Tagen.": "The timer measures time in bed. Regularity compares the end times of the longest periods on consecutive days.",
   "Tagesmittel %@ · Erfasste Tage: %lld": "Daily average %1$@ · Days recorded: %2$lld",
   "Mittlere Abweichung der Endzeit: %lld Min.": "Mean change in end time: %lld min",
-  "Für die Regelmäßigkeit fehlen zwei aufeinanderfolgende Tage.": "Regularity needs two consecutive days of data."
+  "Für die Regelmäßigkeit fehlen zwei aufeinanderfolgende Tage.": "Regularity needs two consecutive days of data.",
+  "Lernstapel": "Study decks",
+  "Lernkarten": "Flashcards",
+  "Eigene Lernstapel und Lernkarten mit Bewertungsverlauf": "Personal study decks and flashcards with review history",
+  "Eigene Lernstapel, Lernkarten und Bewertungen sind nur mit Backup-Passwort gesichert.": "Personal study decks, flashcards and reviews are backed up only when you set a backup password.",
+  "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.": "Without a backup password, the safety copy omits your existing study decks and flashcards."
 }

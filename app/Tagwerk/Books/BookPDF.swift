@@ -34,6 +34,11 @@ enum BookPDF {
         return pdf
     }
 
+    /// Check the same PDF restrictions as import and extraction without reading page text.
+    static func accessiblePageCount(_ url: URL) throws -> Int {
+        try document(url).pageCount
+    }
+
     static func scan(_ source: URL, to copy: URL, day: PlanDay) throws -> ReadingBook {
         let access = source.startAccessingSecurityScopedResource()
         defer { if access { source.stopAccessingSecurityScopedResource() } }

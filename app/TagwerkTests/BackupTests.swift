@@ -537,9 +537,16 @@ struct BackupTests {
         let financeSettings = try AppSettings.current(in: finance.mainContext)
         FinanceBackupTests.populateFinance(finance.mainContext, settings: financeSettings, now: clock.now)
         finance.mainContext.insert(SleepNightRecord(Night(start: clock.now, end: clock.now.addingTimeInterval(60), snores: 0)))
+        let recall = RecallStore(context: finance.mainContext)
+        let deck = try recall.createDeck(name: "Example")
+        try recall.createCard(deckID: deck, front: "Question", back: "Answer")
         let service = BackupService(context: finance.mainContext, settings: financeSettings, keyStore: .inMemory())
         try service.enableEncryption(with: cheapMaterial())
-        count(try service.inspectFile(service.makeBackupFile().data).entities)
+        let secured = try service.inspectFile(service.makeBackupFile().data).entities
+        count(secured)
+        let archive = try #require(secured.recall)
+        if !archive.decks.isEmpty { counts[RecallDeckBackup.modelName] = archive.decks.count }
+        if !archive.cards.isEmpty { counts[RecallCardBackup.modelName] = archive.cards.count }
         let missing = BackupEntities.modelNames.subtracting(counts.keys).subtracting(["AppSettings"])
         #expect(missing.isEmpty, "no test record for: \(missing.sorted())")
     }
