@@ -462,6 +462,8 @@ struct WakeEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var plan: WakePlan
+    @State private var openingDraft: WakePlan
+    @State private var confirmsDiscard = false
     @State private var activationBaseline: WakePlan
     let once: Bool
     @State private var preview: WakeRun?
@@ -479,9 +481,12 @@ struct WakeEditor: View {
     init(plan: WakePlan, once: Bool = false) {
         let draft = once ? plan : plan.editingDraft(now: .now)
         _plan = State(initialValue: draft)
+        _openingDraft = State(initialValue: draft)
         _activationBaseline = State(initialValue: draft)
         self.once = once
     }
+
+    private var hasChanges: Bool { editedPlan.hasEditorChanges(from: openingDraft) }
 
     private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
 
@@ -530,7 +535,12 @@ struct WakeEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) {
+                        if hasChanges { confirmsDiscard = true }
+                        else { dismiss() }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) { Task { await save() } }
                         .disabled(!plan.options.ready || store.busy || checking)
@@ -548,11 +558,17 @@ struct WakeEditor: View {
             }
             .fullScreenCover(item: $preview) { WakeMission(run: $0).modifier(UITestAppearance()) }
         }
+        .interactiveDismissDisabled(hasChanges)
+        .alert("Änderungen verwerfen?", isPresented: $confirmsDiscard) {
+            Button("Weiterbearbeiten", role: .cancel) {}
+            Button("Verwerfen", role: .destructive) { dismiss() }
+        }
         .undoCapsuleHost(.sheet)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             if !once {
                 let now = Date.now
                 plan = plan.editingDraft(now: now)
+                openingDraft = openingDraft.editingDraft(now: now)
                 activationBaseline = activationBaseline.editingDraft(now: now)
             }
         }

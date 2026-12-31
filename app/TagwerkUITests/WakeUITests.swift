@@ -17,6 +17,12 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Neuer Wecker"].fastWaitForExistence(timeout: Self.timeout))
     }
 
+    private func discardChanges() {
+        tapButton("Abbrechen")
+        XCTAssertTrue(app.alerts["Änderungen verwerfen?"].fastWaitForExistence(timeout: Self.timeout))
+        tapButton("Verwerfen")
+    }
+
     private func tapFormButton(_ title: String) {
         let button = app.buttons[title].firstMatch
         revealFormControl(button)
@@ -63,6 +69,12 @@ final class WakeUITests: UITestCase {
         let titles = Set(app.buttons.allElementsBoundByIndex.map(\.label))
         XCTAssertEqual(titles.intersection(menuLabels), Set(menuLabels))
         tapButton("Rechnen")
+        let editor = app.navigationBars["Neuer Wecker"].firstMatch
+        editor.swipeDown()
+        waitUntilScreenIsStable()
+        XCTAssertTrue(editor.isHittable)
+        tapButton("Abbrechen")
+        tapButton("Weiterbearbeiten")
         tapFormButton("wake.step.math")
         XCTAssertTrue(app.navigationBars["Rechnen"].fastWaitForExistence(timeout: Self.timeout))
         app.navigationBars["Rechnen"].buttons.firstMatch.tap()
@@ -127,6 +139,9 @@ final class WakeUITests: UITestCase {
         app.switches["weekday.2"].firstMatch.tap()
         assertSelectedWeekdays([7, 1, 2])
         tapButton("Abbrechen")
+        tapButton("Weiterbearbeiten")
+        assertSelectedWeekdays([7, 1, 2])
+        discardChanges()
         waitUntilGone(active)
 
         row.tap()
@@ -164,7 +179,7 @@ final class WakeUITests: UITestCase {
         }
         XCTAssertLessThanOrEqual(workweek.frame.maxY, weekend.frame.minY)
         XCTAssertFalse(workweek.isSelected)
-        tapButton("Abbrechen")
+        discardChanges()
     }
 
     func testEditingTheTimeActivatesOnlyWhenSaved() throws {
@@ -187,7 +202,8 @@ final class WakeUITests: UITestCase {
             waitUntilScreenIsStable()
             changedHour = try XCTUnwrap(wheel.value as? String)
             XCTAssertNotEqual(changedHour, initialHour)
-            tapButton(save ? "Sichern" : "Abbrechen")
+            if save { tapButton("Sichern") }
+            else { discardChanges() }
             waitUntilGone(active)
             XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
             XCTAssertEqual(row.label.contains("Aus"), !save)
@@ -256,7 +272,8 @@ final class WakeUITests: UITestCase {
             if save { try Self.exportLayout(app, screen: "Wecker › Übersprungene Weckzeiten") }
             restore.firstMatch.tap()
             eventually("The other date should stay skipped") { restore.count == 1 }
-            tapButton(save ? "Sichern" : "Abbrechen")
+            if save { tapButton("Sichern") }
+            else { discardChanges() }
             waitUntilGone(day)
             eventually("Only saving should change the alarm") {
                 row.exists && row.label.contains(save ? "1 Weckzeit" : "2 Weckzeiten")
@@ -274,7 +291,8 @@ final class WakeUITests: UITestCase {
 
         let originals = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", originalName))
         let editor = app.navigationBars["Neuer Wecker"].firstMatch
-        for cancel in [true, false] {
+        enum CopyAction { case cancel, discard, save }
+        for action in [CopyAction.cancel, .discard, .save] {
             XCTAssertTrue(original.fastWaitForExistence(timeout: Self.timeout))
             waitUntilScreenIsStable()
             XCTAssertEqual(originals.count, 1)
@@ -284,14 +302,16 @@ final class WakeUITests: UITestCase {
             XCTAssertEqual(title.value as? String, originalName)
             XCTAssertEqual(active.value as? String, "0")
             XCTAssertEqual(daily.value as? String, "1")
-            if cancel {
+            switch action {
+            case .cancel:
                 tapButton("Abbrechen")
-            } else {
-                try Self.exportLayout(app, screen: "Wecker › Duplizieren")
+            case .discard, .save:
+                if action == .save { try Self.exportLayout(app, screen: "Wecker › Duplizieren") }
                 replaceText(of: title, with: copyName)
                 eventually("Renaming the copy should reactivate it") { active.value as? String == "1" }
                 tapSettingsSwitch(active)
-                tapButton("Sichern")
+                if action == .save { tapButton("Sichern") }
+                else { discardChanges() }
             }
             waitUntilGone(editor)
         }
@@ -498,6 +518,15 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["wake.preset.workweek"].exists)
         XCTAssertFalse(app.buttons["wake.preset.weekend"].exists)
+        tapFormButton("Challenge hinzufügen")
+        tapButton("Rechnen")
+        XCTAssertTrue(app.buttons["wake.step.math"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        discardChanges()
+        waitUntilGone(editor)
+        add.press(forDuration: 1.0)
+        tapButton("Wecker für morgen")
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine Challenge"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         editor.buttons["Sichern"].firstMatch.tap()
         waitUntilGone(editor)
         let verified = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Weckzeiten mit iOS abgeglichen")).firstMatch
@@ -543,7 +572,7 @@ final class WakeUITests: UITestCase {
         eventually("System tone was not selected") {
             sound.label.contains("iOS-Standard") || (sound.value as? String)?.contains("iOS-Standard") == true
         }
-        tapButton("Abbrechen")
+        discardChanges()
     }
 
     func testStandaloneCheckDoesNotRequireFirstStep() {
@@ -567,6 +596,6 @@ final class WakeUITests: UITestCase {
         replaceStepperValue(delay, text: "17")
         eventually("The typed delay was not applied") { delay.value as? String == "17 min" }
         XCTAssertTrue(app.buttons["Sichern"].isEnabled)
-        tapButton("Abbrechen")
+        discardChanges()
     }
 }

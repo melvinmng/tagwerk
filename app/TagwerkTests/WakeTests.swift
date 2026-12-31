@@ -70,6 +70,42 @@ struct WakeTests {
         #expect(WakePlan(title: " Training ").customTitle == "Training")
     }
 
+    @Test func editorProtectsOnlyOutstandingChangesAcrossEntryPoints() throws {
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: .now))
+        let step = WakeStep(kind: .math)
+        let series = WakePlan(weekdays: Set(1...7), options: WakeOptions(steps: [step]),
+                              exception: .init(date: tomorrow, options: WakeOptions(steps: [WakeStep(kind: .typing)])))
+        for opening in [WakePlan(), series, series.duplicate(), series.editingOccurrence(on: tomorrow), WakePlan(date: tomorrow)] {
+            var draft = opening
+            #expect(!draft.hasEditorChanges(from: opening))
+            draft.time += 1
+            #expect(draft.hasEditorChanges(from: opening))
+            draft.time -= 1
+            draft.weekdays.formSymmetricDifference([3])
+            #expect(draft.hasEditorChanges(from: opening))
+            draft.weekdays = opening.weekdays
+            draft.options.steps.append(WakeStep(kind: .code))
+            #expect(draft.hasEditorChanges(from: opening))
+            draft.options.steps.removeLast()
+            #expect(!draft.hasEditorChanges(from: opening))
+            draft.enabled.toggle()
+            #expect(draft.hasEditorChanges(from: opening))
+        }
+    }
+
+    @Test func editorComparesOnlyVisibleScheduleDates() {
+        let opening = WakePlan(date: .now)
+        var draft = opening
+        draft.date = Calendar.current.startOfDay(for: opening.date)
+        #expect(!draft.hasEditorChanges(from: opening))
+        draft.date = opening.date.addingTimeInterval(48 * 3600)
+        #expect(draft.hasEditorChanges(from: opening))
+        draft.weekdays = [3]
+        var series = opening
+        series.weekdays = draft.weekdays
+        #expect(!draft.hasEditorChanges(from: series))
+    }
+
     @Test func newAlarmStartsTodayAndExplicitTomorrowIsPreserved() throws {
         let start = Date.now
         let plan = WakePlan()
