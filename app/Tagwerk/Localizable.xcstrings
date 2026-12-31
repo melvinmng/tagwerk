@@ -2117,46 +2117,6 @@
         }
       }
     },
-    "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal.": {
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal."
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld item omitted. At most 20 items at a time."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld items omitted. At most 20 items at a time."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld Artikel hinzufügen": {
       "localizations": {
         "en": {
@@ -6746,6 +6706,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hand over and discard comment"
+          }
+        }
+      }
+    },
+    "Abgebrochen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceled."
           }
         }
       }
@@ -13780,16 +13750,6 @@
         }
       }
     },
-    "Danach im Entwurf · %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remaining in draft · %lld"
-          }
-        }
-      }
-    },
     "Danach kannst du den Termin mit „Rückgängig“ wieder entfernen.": {
       "localizations": {
         "en": {
@@ -16600,6 +16560,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The database files are ready to share."
+          }
+        }
+      }
+    },
+    "Die Einkaufsliste wurde geändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shopping list changed."
           }
         }
       }
@@ -27627,22 +27597,12 @@
         }
       }
     },
-    "Höchstens 20 Artikel auf einmal": {
+    "Höchstens 30 Artikel je Aufruf abhaken.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "At most 20 items at a time"
-          }
-        }
-      }
-    },
-    "Höchstens 30 Artikel je Aufruf.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At most 30 items per call."
+            "value": "Check off at most 30 items per call."
           }
         }
       }
@@ -42714,6 +42674,16 @@
         }
       }
     },
+    "Schon auf der Liste: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already on the list: %lld"
+          }
+        }
+      }
+    },
     "Schon eingetragen": {
       "localizations": {
         "en": {
@@ -51735,6 +51705,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reopened"
+          }
+        }
+      }
+    },
+    "Wieder geöffnet: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopened: %lld"
           }
         }
       }

@@ -79,7 +79,7 @@ extension AppTools {
             tool("list_calendars", "Lists the event calendars with id, title, whether they are writable and which one is the default for new events.", [:]),
             tool("list_shopping", "Lists the shopping list: open items with id, name, quantity and category; items completed in the last 7 days only when include_completed is true. Shopping items are not tasks and never appear in list_tasks.",
                  ["include_completed": boolean]),
-            tool("update_shopping", "Adds items to the shopping list and checks items off. add: item names with an optional quantity such as \"2\" or \"500 g\"; an item that is already on the list is not added twice. check_off: item ids from list_shopping. At most 30 entries each. Needs confirmation.", [
+            tool("update_shopping", "Adds items to the shopping list and checks items off. add: item names with an optional quantity such as \"2\" or \"500 g\"; an item that is already on the list is not added twice. check_off: item ids from list_shopping. At most 30 check-offs. Needs confirmation.", [
                 "add": ["type": "array", "items": object(["name": string(), "quantity": string(nullable: true)])],
                 "check_off": strings("Item ids from list_shopping"),
             ]),

@@ -12,20 +12,16 @@ enum ShoppingInput {
         let wasDictated: Bool
         let showsChips: Bool
         private(set) var batch: [(source: String, item: ParsedItem)]
-        private let overflow: [String]
         private var revision = UUID()
 
         init(_ text: String = "", wasDictated: Bool = false) {
             self.text = text
             self.wasDictated = wasDictated && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            let entries = ShoppingInputParser.entries(text)
-            batch = Array(entries.prefix(ShoppingInputParser.maxItems))
-            overflow = entries.dropFirst(ShoppingInputParser.maxItems).map(\.source)
+            batch = ShoppingInputParser.entries(text)
             showsChips = ShoppingInput.needsPreview(items: batch.map(\.item), wasDictated: wasDictated)
         }
 
         var items: [ParsedItem] { batch.map(\.item) }
-        var hasOverflow: Bool { !overflow.isEmpty }
 
         mutating func edit(_ value: String) {
             guard value != text else { return }
@@ -36,18 +32,14 @@ enum ShoppingInput {
             guard batch.indices.contains(index) else { return }
             revision = UUID()
             batch.remove(at: index)
-            text = (batch.map(\.source) + overflow).joined(separator: ", ")
-            // Do not silently add an item from the next batch to the current selection.
-            if batch.isEmpty { self = Draft(text, wasDictated: wasDictated) }
+            text = batch.map(\.source).joined(separator: ", ")
+            if batch.isEmpty { self = Draft() }
         }
 
         /// A later edit owns the field, even when the user has retyped the same words.
         mutating func finish(_ submitted: Draft, report: ShoppingModel.AddReport) -> Int {
             guard revision == submitted.revision else { return 0 }
-            let failed = submitted.batch.enumerated().compactMap { index, entry in
-                report.failedIndices.contains(index) ? entry.source : nil
-            }
-            let pending = failed + submitted.overflow
+            let pending = report.failedIndices.map { submitted.batch[$0].source }
             self = Draft(pending.joined(separator: ", "), wasDictated: submitted.wasDictated)
             return pending.count
         }
@@ -64,12 +56,16 @@ enum ShoppingInput {
         if !report.added.isEmpty { parts.append(String(localized: "\(report.added.count) hinzugefügt")) }
         parts.append(contentsOf: report.quantityChanges.map(\.feedback))
         let unchanged = report.unchanged
-        if unchanged.count == 1 {
+        if unchanged.count > 5 {
+            parts.append(String(localized: "Schon auf der Liste: \(unchanged.count)"))
+        } else if unchanged.count == 1 {
             parts.append(String(localized: "\(unchanged[0]) steht schon drauf"))
         } else if !unchanged.isEmpty {
             parts.append(String(localized: "\(unchanged.joined(separator: ", ")) stehen schon drauf"))
         }
-        if !report.reopened.isEmpty {
+        if report.reopened.count > 5 {
+            parts.append(String(localized: "Wieder geöffnet: \(report.reopened.count)"))
+        } else if !report.reopened.isEmpty {
             parts.append(String(localized: "\(report.reopened.joined(separator: ", ")) wieder geöffnet"))
         }
         if !report.failed.isEmpty, let message = report.errorMessage { parts.append(message) }
@@ -106,18 +102,20 @@ struct ShoppingInputBar: View {
     @State private var draft = ShoppingInput.Draft()
     @State private var voice: VoiceInputModel?
     @State private var isAdding = false
-    @FocusState private var isFocused: Bool
+    @State private var processed = 0
 
     private var shoppingLanguage: VoiceLanguage { environment.settings.contentLanguages.shoppingLanguage() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let notice {
+            if isAdding {
+                ProgressView(value: Double(processed), total: Double(draft.batch.count)) {
+                    Text("\(processed) von \(draft.batch.count) Artikeln")
+                }
+            } else if let notice {
                 Text(notice).font(.footnote).foregroundStyle(.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.updatesFrequently)
-            } else if draft.hasOverflow {
-                Text("Höchstens 20 Artikel auf einmal").font(.footnote).foregroundStyle(.secondaryText)
             }
             if let voice { VoiceNoticeRow(voice: voice) }
             if draft.showsChips { chips.disabled(isAdding || voice?.isRecording == true) }
@@ -140,15 +138,15 @@ struct ShoppingInputBar: View {
     }
 
     private var chips: some View {
-        let items = draft.items
+        let items = draft.batch
         return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            LazyHStack(spacing: 6) {
                 ForEach(items.indices, id: \.self) { index in
                     Button {
                         draft.removeChip(at: index)
                     } label: {
                         HStack(spacing: 6) {
-                            Text(ShoppingInput.chipTitle(items[index]))
+                            Text(ShoppingInput.chipTitle(items[index].item))
                             Image(systemName: "xmark").font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondaryText).accessibilityHidden(true)
                         }
@@ -179,11 +177,10 @@ struct ShoppingInputBar: View {
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
                 }
-                TextField("", text: Binding(get: { draft.text }, set: { draft.edit($0) }))
+                ShoppingTextField(text: Binding(get: { draft.text }, set: { draft.edit($0) }), submit: submit)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .disabled(isAdding)
                     .accessibilityLabel("Artikel hinzufügen")
-                    .focused($isFocused)
-                    .submitLabel(.done)
-                    .onSubmit(submit)
                     .frame(minHeight: 44)
             }
             HStack(spacing: 4) {
@@ -228,13 +225,68 @@ struct ShoppingInputBar: View {
     private func submit() {
         guard !draft.batch.isEmpty, !isAdding else { return }
         let submitted = draft
+        processed = 0
         isAdding = true
         Task {
-            let report = await model.add(submitted.items)
+            let report = await model.add(submitted.items, progress: { processed = $0 })
             let remaining = draft.finish(submitted, report: report)
             let feedback = ShoppingInput.feedback(report, remainingCount: remaining)
             notice = feedback.isEmpty ? nil : feedback
             isAdding = false
+        }
+    }
+}
+
+/// Preserve line boundaries before the single-line field can flatten a paste. UIKit owns
+/// paste permission, selection and undo. Pressing Return still submits the draft.
+private struct ShoppingTextField: UIViewRepresentable {
+    @Binding var text: String
+    let submit: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.font = .preferredFont(forTextStyle: .body)
+        field.adjustsFontForContentSizeCategory = true
+        field.returnKeyType = .done
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.delegate = context.coordinator
+        field.pasteDelegate = context.coordinator
+        field.addTarget(context.coordinator, action: #selector(Coordinator.edit), for: .editingChanged)
+        return field
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextField, context: Context) -> CGSize? {
+        // The bottom inset proposes the entire available height. Leave the list above it tappable.
+        guard let width = proposal.width, width.isFinite else { return nil }
+        return CGSize(width: width, height: max(44, uiView.intrinsicContentSize.height))
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.parent = self
+        if field.text != text { field.text = text }
+        field.isEnabled = isEnabled
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UITextFieldDelegate, UITextPasteDelegate {
+        var parent: ShoppingTextField
+        init(_ parent: ShoppingTextField) { self.parent = parent }
+
+        @objc func edit(_ field: UITextField) { parent.text = field.text ?? "" }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            parent.submit()
+            return false
+        }
+
+        func textPasteConfigurationSupporting(_ supporting: any UITextPasteConfigurationSupporting,
+                                              combineItemAttributedStrings strings: [NSAttributedString],
+                                              for textRange: UITextRange) -> NSAttributedString {
+            let lines = strings.flatMap { $0.string.split(whereSeparator: \.isNewline) }
+            return NSAttributedString(string: lines.joined(separator: "; "))
         }
     }
 }

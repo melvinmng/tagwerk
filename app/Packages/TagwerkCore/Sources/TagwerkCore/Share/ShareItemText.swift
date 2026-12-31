@@ -43,7 +43,19 @@ public enum ShareItemText {
     }
 
     private static func comparisonKey(_ text: String) -> String {
-        var key = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // Avoid allocating an array of substrings for every word of a long selection.
+        var key = ""
+        key.reserveCapacity(text.utf8.count)
+        var needsSpace = false
+        for character in text {
+            if character.isWhitespace {
+                needsSpace = !key.isEmpty
+            } else {
+                if needsSpace { key.append(" ") }
+                key.append(character)
+                needsSpace = false
+            }
+        }
         for ellipsis in ["…", "..."] where key.hasSuffix(ellipsis) {
             key.removeLast(ellipsis.count)
             key = key.trimmingCharacters(in: .whitespaces)

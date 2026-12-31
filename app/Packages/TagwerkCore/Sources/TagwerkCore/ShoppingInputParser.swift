@@ -14,19 +14,7 @@ public struct ParsedItem: Sendable, Hashable {
 /// Splits free text such as "Kaffee, Reis und 2 Zwiebeln" into items with an optional quantity.
 /// German and English separators, number words and units are recognized at the same time.
 public enum ShoppingInputParser {
-    public static let maxItems = 20
     public static let maxNameLength = 80
-
-    public struct ParseResult: Sendable, Equatable {
-        public var items: [ParsedItem]
-        /// Items beyond `maxItems` that were recognized but left out.
-        public var droppedCount: Int
-
-        public init(items: [ParsedItem], droppedCount: Int) {
-            self.items = items
-            self.droppedCount = droppedCount
-        }
-    }
 
     private static let numberWords: [String: Int] = [
         "ein": 1, "eine": 1, "einen": 1, "eins": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6,
@@ -43,12 +31,7 @@ public enum ShoppingInputParser {
     private static let conjunctions: Set<String> = ["und", "and"]
 
     public static func parse(_ text: String) -> [ParsedItem] {
-        parseAll(text).items
-    }
-
-    public static func parseAll(_ text: String) -> ParseResult {
-        let all = entries(text).map(\.item)
-        return ParseResult(items: Array(all.prefix(maxItems)), droppedCount: max(0, all.count - maxItems))
+        entries(text).map(\.item)
     }
 
     /// Retain the source words so a batch can be edited and retried without reinterpreting a normalized name.

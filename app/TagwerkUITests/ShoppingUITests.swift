@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class ShoppingUITests: UITestCase {
@@ -179,28 +180,40 @@ final class ShoppingUITests: UITestCase {
         XCTAssertTrue(row.isHittable)
     }
 
-    func testAddingTwentyOfTwentyThreeItemsLeavesOnlyTheEditableRemainder() {
+    func testOneTapAddsLongCommaInputAfterChipRemoval() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
         let add = app.buttons["shopping.add"].firstMatch
-        let first = (1...20).map { "A\($0)" }.joined(separator: ",")
+        let first = (1...25).map { "A\($0)" }.joined(separator: ",")
         field.tap()
-        field.typeText(first + ",2 Eier,1 l Milch,3 kg Reis")
-        eventually("The first batch cannot be submitted") { add.isEnabled && add.isHittable }
-        add.tap()
-        eventually("The field should contain only the last three items with their quantities") {
-            field.value as? String == "2 Eier, 1 l Milch, 3 kg Reis" && add.isEnabled
-        }
+        field.typeText("2 Eier," + first + ",1 l Milch,3 kg Reis")
         let chip = app.buttons["＋ 2 Eier"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: Self.timeout))
         chip.tap()
-        eventually("Removing a chip must also update the editable draft") {
-            field.value as? String == "1 l Milch, 3 kg Reis"
+        eventually("Removing a chip must update the editable draft") {
+            (field.value as? String)?.hasPrefix("A1, A2, ") == true && add.isEnabled
         }
         add.tap()
-        eventually("The field should be empty after the remaining items are saved") {
+        eventually("One submission must clear all successful lines") {
             !add.isEnabled && (field.value as? String ?? "").isEmpty
         }
+        verifyShoppingPreview(count: 27, containing: ["A1", "A25", "1 l Milch", "3 kg Reis"])
+    }
+
+    func testPasteMultilineShoppingList() {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        let lines = (1...26).map { "Ware \($0)" } + ["1,5 kg Mehl", "2 Dosen Tomaten"]
+        UIPasteboard.general.string = lines.joined(separator: "\n")
+        field.tap()
+        field.press(forDuration: 1)
+        let paste = app.menuItems.matching(NSPredicate(format: "label IN %@", ["Einsetzen", "Einfügen", "Paste"])).firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: Self.timeout))
+        paste.tap()
+        eventually("Paste lost a line boundary") { field.value as? String == lines.joined(separator: "; ") }
+        app.buttons["shopping.add"].firstMatch.tap()
+        waitFor("28 hinzugefügt")
+        verifyShoppingPreview(count: 28, containing: ["1,5 kg Mehl", "2 Dosen Tomaten"])
     }
 
     func testAddSortAndCheckOffItem() {
@@ -224,6 +237,7 @@ final class ShoppingUITests: UITestCase {
         XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "Milch is not in the category Kühlregal")
         XCTAssertLessThan(header.frame.minY, row.frame.minY, "The category header must be above the item")
 
+        XCTAssertLessThanOrEqual(row.frame.maxY, field.frame.minY)
         // The check circle sits at the leading edge of the row.
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
         waitUntilGone(row)

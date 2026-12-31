@@ -1410,7 +1410,6 @@
   "Erlaube Tagwerk in den iOS-Einstellungen den vollen Zugriff auf Erinnerungen.": "Allow Tagwerk full access to Reminders in iOS Settings.",
   "Erledigt · %lld": "Completed · %lld",
   "Erledigte entfernen": "Remove Completed",
-  "Höchstens 20 Artikel auf einmal": "At most 20 items at a time",
   "Kategorie": "Category",
   "Kategorien verwalten": "Manage Categories",
   "Kein Zugriff auf Erinnerungen": "No Access to Reminders",
@@ -1495,13 +1494,8 @@
   "Anheftung lösen": "Unpin",
   "Einkaufsliste ändern": "Change shopping list",
   "Es ist keine Einkaufsliste eingerichtet. Einstellungen › Einkaufsliste.": "No shopping list is set up. Settings › Shopping List.",
-  "Höchstens 30 Artikel je Aufruf.": "At most 30 items per call.",
   "%@ stehen schon auf der Liste.": "%@ are already on the list.",
   "%@ steht schon auf der Liste.": "%@ is already on the list.",
-  "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal.": {
-    "one": "%lld item omitted. At most 20 items at a time.",
-    "other": "%lld items omitted. At most 20 items at a time."
-  },
   "%lld Artikel hinzugefügt:": {
     "one": "%lld item added:",
     "other": "%lld items added:"
@@ -4526,7 +4520,6 @@
   "In der Wochenansicht kannst du selbst planen oder den KI-Plan starten. Beim Öffnen wird nichts gesendet.": "Plan manually or start the AI plan in week view. Opening it sends nothing.",
   "%lld verarbeitet": "%lld processed",
   "%lld von %lld Artikeln": "%lld of %lld items",
-  "Danach im Entwurf · %lld": "Remaining in draft · %lld",
   "%lld hinzufügen": "Add %lld",
   "Nur der Plantag ändert sich.": "Only the planned day changes.",
   "Nur die Fälligkeit ändert sich.": "Only the due date changes.",
@@ -5686,5 +5679,11 @@
   "Nachname": "Last name",
   "Ein Vorname oder ein Nachname genügt.": "A first name or a last name is enough.",
   "Der Name konnte nicht geändert werden.": "Couldn’t change the name.",
-  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor."
+  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor.",
+  "Abgebrochen.": "Canceled.",
+  "Die Einkaufsliste wurde geändert.": "The shopping list changed.",
+  "Schon auf der Liste: %lld": "Already on the list: %lld",
+  "Wieder geöffnet: %lld": "Reopened: %lld",
+  "Höchstens 30 Artikel je Aufruf abhaken.": "Check off at most 30 items per call.",
+  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list."
 }
