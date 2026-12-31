@@ -77,6 +77,9 @@ private struct LocalPreviewSheet: View {
                         }
                     } header: {
                         if source.tool == .brainDump { Text("Notiz") }
+                        if let capacity = source.dayCapacity, capacity.remainingMinutes != nil {
+                            Text(verbatim: CapacityText.remaining(capacity))
+                        }
                     } footer: {
                         Text("Auf diesem Gerät erstellt. Prüfe den Inhalt vor der Übernahme.")
                     }

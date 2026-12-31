@@ -16,7 +16,12 @@ enum LocalHelperTool: String, CaseIterable {
         case .mail:
             "Summarize the message and any requested action in text. Keep tasks empty."
         case .day:
-            "Explain the day's capacity in text using only these counts and minutes. Free time already excludes planned blocks but not untimed work. Keep tasks empty."
+            """
+            Explain the day's capacity using only the supplied totals. If remainingMinutes is present, explicitly
+            describe it as free time from now until work ends today. Never infer remaining time from full-day totals.
+            Otherwise freeMinutes is for the whole day. Free time already excludes blocks and reservations,
+            but not untimed work. Keep tasks empty.
+            """
         }
         let language = VoiceLanguage.app == .german ? "German" : "English"
         return """
@@ -67,6 +72,12 @@ enum LocalHelperSource {
         }
     }
 
+    var dayCapacity: DayCapacity? {
+        guard case .day(let model, let day) = self, model.scope == .day, model.anchor == day,
+              let plan = model.days.first, plan.day == day else { return nil }
+        return model.localCapacity(plan)
+    }
+
     /// Only the visible day's totals cross the boundary. No provider, calendar or note search.
     func input() -> String? {
         switch self {
@@ -76,12 +87,13 @@ enum LocalHelperSource {
             guard mail.phase != .loading, mail.followUpState != .sending,
                   !mail.bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             return MailTaskSuggestion.redactingAddresses([mail.subject, mail.bodyText].joined(separator: "\n"))
-        case .day(let model, let day):
-            guard model.scope == .day, model.anchor == day, let plan = model.days.first, plan.day == day else { return nil }
-            let capacity = plan.capacity
+        case .day(_, let day):
+            guard let capacity = dayCapacity else { return nil }
+            let freeTime = capacity.remainingMinutes.map { "remainingMinutes=\($0)" }
+                ?? "freeMinutes=\(capacity.freeMinutes)"
             return """
-            day=\(day.dayKey), dayOff=\(capacity.isDayOff), availableMinutes=\(capacity.availableMinutes),
-            plannedMinutes=\(capacity.plannedMinutes), freeMinutes=\(capacity.freeMinutes),
+            day=\(day.dayKey), dayOff=\(capacity.isDayOff), fullDayAvailableMinutes=\(capacity.availableMinutes),
+            fullDayPlannedMinutes=\(capacity.plannedMinutes), \(freeTime),
             untimedMinutes=\(capacity.untimedMinutes), untimedTasks=\(capacity.untimedCount)
             """
         }
