@@ -15,6 +15,88 @@ final class HabitUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["10 aktiv"].waitForExistence(timeout: Self.timeout))
     }
 
+    func testNewHabitSurvivesSwipeAndKeepEditingUntilDiscarded() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.habits"])
+        tapButton("Gewohnheit anlegen")
+        let editor = app.navigationBars["Neue Gewohnheit"]
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
+        name.tap()
+        name.typeText("Dehnen\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        editor.swipeDown()
+        waitUntilScreenIsStable()
+        XCTAssertTrue(editor.buttons["Abbrechen"].isHittable)
+        editor.buttons["Abbrechen"].tap()
+        let alert = app.alerts["Änderungen verwerfen?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["Weiterbearbeiten"].tap()
+        waitUntilGone(alert)
+        XCTAssertEqual(name.value as? String, "Dehnen")
+        editor.buttons["Abbrechen"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["Verwerfen"].tap()
+        waitUntilGone(editor)
+        XCTAssertFalse(app.buttons["Dehnen"].exists)
+    }
+
+    func testRestoringSourceClosesUnnamedHabitWithoutConfirmation() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.habits"])
+        tapButton("Gewohnheit anlegen")
+        let editor = app.navigationBars["Neue Gewohnheit"]
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        let movement = app.buttons["habit.source.movement"]
+        dragUntilClearOfBars(movement, towardsTopWhileAbsent: false, what: "Movement source")
+        movement.tap()
+        eventually("Movement should be selected") { movement.isSelected }
+        XCTAssertFalse(editor.buttons["Fertig"].isEnabled)
+        editor.buttons["Abbrechen"].tap()
+        let alert = app.alerts["Änderungen verwerfen?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["Weiterbearbeiten"].tap()
+        waitUntilGone(alert)
+        XCTAssertTrue(movement.isSelected)
+        let manual = app.buttons["habit.source.manual"]
+        dragUntilClearOfBars(manual, towardsTopWhileAbsent: true, what: "Manual source")
+        manual.tap()
+        eventually("Manual check should be restored") { manual.isSelected }
+        editor.buttons["Abbrechen"].tap()
+        waitUntilGone(editor)
+        XCTAssertFalse(alert.exists)
+    }
+
+    func testDiscardingPauseKeepsHabitActiveAndDeletionStillRequiresConfirmation() {
+        openListWithAllSuggestions()
+        let row = app.buttons["Tag reflektieren"].firstMatch
+        let editor = app.navigationBars["Gewohnheit"]
+        let pause = app.switches["habit.pause"].firstMatch
+        onScreen(label: "Tag reflektieren").tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(pause, towardsTopWhileAbsent: false, what: "Pause switch")
+        setSwitchByDragging(pause, to: true)
+        editor.buttons["Abbrechen"].tap()
+        let alert = app.alerts["Änderungen verwerfen?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        alert.buttons["Verwerfen"].tap()
+        waitUntilGone(editor)
+        eventually("Discarding should leave the habit active") {
+            row.exists && row.isHittable && self.stateValue(of: row).hasSuffix("Aktiv")
+        }
+        row.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(pause, towardsTopWhileAbsent: false, what: "Pause switch")
+        setSwitchByDragging(pause, to: true)
+        let delete = app.buttons["Gewohnheit löschen"]
+        dragUntilClearOfBars(delete, towardsTopWhileAbsent: false, what: "Delete habit")
+        delete.tap()
+        XCTAssertTrue(app.staticTexts["Gewohnheit löschen?"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(alert.exists)
+        tapButton("Löschen")
+        waitUntilGone(editor)
+        waitUntilGone(row)
+        XCTAssertTrue(app.staticTexts["9 aktiv"].waitForExistence(timeout: Self.timeout))
+    }
+
     func testSwipePausesAndResumesWithoutOpeningEditor() {
         openListWithAllSuggestions()
 
