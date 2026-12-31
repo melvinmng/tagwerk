@@ -181,8 +181,7 @@ struct UITestLayoutSheet: View {
                                                 category: "Produce", alreadyOnList: false)
             RecipeRowEditor(row: RecipeRow(candidate: item), categories: ["Produce", "Dairy", "Frozen foods"]) { _ in }
         case .workingHours:
-            DayOverrideSheet(day: planning.today, calendar: planning.calendar,
-                             current: planning.workHours(on: planning.today)) { _ in }
+            DayOverrideSheet(day: planning.today, model: planning) { _ in }
         case .moveBlock:
             BlockDaySheet(block: event, model: planning)
         case .prepare:

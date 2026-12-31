@@ -5610,7 +5610,6 @@
   "Änderungen am Termin verwerfen?": "Discard changes to this event?",
   "Verwerfen und Apple-Editor öffnen": "Discard and open Apple’s editor",
   "Ungesendete Nachricht verwerfen?": "Discard unsent message?",
-  "Titel, Liste, Unterprojekt": "Title, list, or subproject",
   "Titel oder Kalendername": "Title or calendar name",
   "Gleiche Weckzeit · %@": "Same alarm time · %@",
   "Änderungen an der Mahlzeit verwerfen?": "Discard changes to this meal?",
@@ -5635,7 +5634,6 @@
   },
   "Titel, #123, @login, owner/repo": "Title, #123, @login, owner/repo",
   "Diesen Namen gibt es schon in %@. Du kannst eine weitere Person mit diesem Namen anlegen.": "This name already appears in %@. You can add another person with the same name.",
-  "Titel, #42 oder ABC-7": "Title, #42 or ABC-7",
   "Bisheriges Ende": "Previous end",
   "Neues Ende": "New end",
   "Schlafzeit kürzen": "Shorten sleep time",
@@ -5696,5 +5694,13 @@
   "Übersprungene Markdown- und CSV-Dateien": "Skipped Markdown and CSV files",
   "Keine Markdown- oder CSV-Datei konnte gelesen werden. Prüfe die Dateien und wähle den Ordner erneut.": "No Markdown or CSV files could be read. Check the files and select the folder again.",
   "%lld zurückgesetzt, %lld übersprungen, %lld fehlgeschlagen.": "%lld restored, %lld skipped, %lld failed.",
-  "%@ · Kopie %lld": "%@ · Copy %lld"
+  "%@ · Kopie %lld": "%@ · Copy %lld",
+  "Titel, Liste, #42 oder ABC-7": "Title, list, #42 or ABC-7",
+  "Titel, Liste, Unterprojekt, #42 oder ABC-7": "Title, list, subproject, #42 or ABC-7",
+  "Wochenplan für %@: %@": "Weekly schedule for %@: %@",
+  "Tagesausnahme gespeichert": "Override saved for this day",
+  "Keine Tagesausnahme gespeichert": "No override saved for this day",
+  "Der Zeitblock oder seine Aufgabe ist nicht mehr verfügbar oder wurde geändert.": "The time block or its task has changed or is no longer available.",
+  "Der angezeigte Zeitraum ist nicht mehr verfügbar. Prüfe den freien Platz und versuche es erneut.": "The displayed time slot is no longer available. Check the available time and try again.",
+  "Die Kopie konnte nicht gesichert werden. %@": "Couldn’t save the copy. %@"
 }

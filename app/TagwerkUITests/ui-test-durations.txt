@@ -31,6 +31,8 @@ AccessibilityAuditUITests 765
 # AdviceLawUITests took 60.9 seconds in run 49939377741.
 AdviceLawUITests 61
 AdviceUITests 280
+# Initial estimate for two override flows using the mean of 13 DayPlanner cases.
+DayOverrideUITests 100
 DayPlannerUITests 650
 DayWaitingPreviewUITests 45
 AssistantBatchLayoutUITests 70

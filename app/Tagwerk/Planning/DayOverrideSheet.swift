@@ -5,17 +5,27 @@ import TagwerkCore
 struct DayOverrideSheet: View {
     let day: PlanDay
     let calendar: Calendar
-    let current: WorkHours?
+    let regularHours: WorkHours?
+    let hasOverride: Bool
     let onSave: (DayOverride?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var isOff: Bool
     @State private(set) var start: Date
     @State private(set) var end: Date
 
-    init(day: PlanDay, calendar: Calendar, current: WorkHours?, onSave: @escaping (DayOverride?) -> Void) {
+    init(day: PlanDay, model: PlanningModel, onSave: @escaping (DayOverride?) -> Void) {
+        self.init(day: day, calendar: model.calendar, schedule: model.settings.weekSchedule,
+                  dayOverride: model.planStore.override(on: day), onSave: onSave)
+    }
+
+    init(day: PlanDay, calendar: Calendar, schedule: WeekSchedule, dayOverride: DayOverride?,
+         onSave: @escaping (DayOverride?) -> Void) {
         self.day = day
         self.calendar = calendar
-        self.current = current
+        regularHours = schedule.hoursByWeekday[day.weekday(in: calendar)]
+        hasOverride = dayOverride != nil
+        let current = TagwerkCore.workHours(on: day, schedule: schedule,
+                                            overrides: dayOverride.map { [day: $0] } ?? [:], calendar: calendar)
         self.onSave = onSave
         let hours = current ?? WorkHours(startMinutes: 540, endMinutes: 1080)
         _isOff = State(initialValue: current == nil)
@@ -53,10 +63,16 @@ struct DayOverrideSheet: View {
                     }
                 }
                 Section {
+                    WrappingTextLabel(text: weeklySummary)
+                    WrappingTextLabel(text: hasOverride
+                        ? String(localized: "Tagesausnahme gespeichert")
+                        : String(localized: "Keine Tagesausnahme gespeichert"),
+                        style: .footnote, color: UIColor(Color.secondaryText))
                     Button("Auf Wochenplan zurücksetzen") {
                         onSave(nil)
                         dismiss()
                     }
+                    .disabled(!hasOverride)
                 }
             }
             .environment(\.calendar, calendar)
@@ -76,6 +92,21 @@ struct DayOverrideSheet: View {
             }
         }
         .formSheetPresentation(requiresFullHeight: true)
+    }
+
+    private var weeklySummary: String {
+        let weekday = day.startDate(in: calendar).formatted(
+            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.wide)
+        )
+        let hours: String
+        if let regularHours {
+            let start = DateText.time(minutes: regularHours.startMinutes, calendar: calendar)
+            let end = DateText.time(minutes: regularHours.endMinutes, calendar: calendar)
+            hours = "\(start)–\(end)"
+        } else {
+            hours = String(localized: "Freier Tag")
+        }
+        return String(localized: "Wochenplan für \(weekday): \(hours)")
     }
 
     var editedHours: WorkHours {

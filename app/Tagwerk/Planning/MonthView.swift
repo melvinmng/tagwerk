@@ -68,7 +68,7 @@ struct MonthView: View {
         .overlay(alignment: .bottom) { UnplannedDrawer(model: model, handleHeight: $drawerHandleHeight) }
         .sheet(item: $newEventDay) { day in NewEventSheet(model: model, day: day) }
         .sheet(item: $hoursDay) { day in
-            DayOverrideSheet(day: day, calendar: model.calendar, current: model.workHours(on: day)) { value in
+            DayOverrideSheet(day: day, model: model) { value in
                 model.setDayOverride(value, on: day)
                 Task { await model.reload() }
             }
@@ -249,7 +249,7 @@ struct PlanTaskPicker: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .adaptiveListSearch(text: $search, prompt: Text("Titel, #42 oder ABC-7"))
+            .adaptiveListSearch(text: $search, prompt: Text("Titel, Liste, Unterprojekt, #42 oder ABC-7"))
             .autocorrectionDisabled()
             .navigationTitle(day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))
             .navigationBarTitleDisplayMode(.inline)

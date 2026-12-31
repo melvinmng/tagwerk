@@ -991,7 +991,8 @@ struct PlanningModelTests {
         let model = await model()
         let original = try #require(calendarStore.event(id: block.id))
         #expect(model.duplicateTarget(for: original) == 900..<1020)
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copies = calendarStore.storedEvents.filter { $0.id != block.id }
         #expect(copies.map(\.start) == [at(18, 15)])
         #expect(copies.first?.end == at(18, 17))
@@ -1019,7 +1020,7 @@ struct PlanningModelTests {
         let target = try #require(planner.duplicateTarget(for: original))
         #expect(target.count == 30)
 
-        await planner.duplicateBlock(original)
+        try await planner.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(copy.start == day.date(wallMinutes: 15 * 60, calendar: calendar))
         #expect(copy.end.timeIntervalSince(copy.start) == 30 * 60)
@@ -1046,9 +1047,79 @@ struct PlanningModelTests {
         calendarStore.storedEvents.filter { $0.id != original.id }
     }
 
+    @Test func duplicateSheet_retriesWriteFailureOnceAndKeepsUndoThroughDismissal() async throws {
+        let (model, original) = try await blockWithAlarms([])
+        let target = try #require(model.duplicateTarget(for: original))
+        let action = BlockDuplication()
+        var dismissals = 0
+        calendarStore.createBlockError = TaskWriteError.failed("Calendar unavailable")
+        let attempt = action.submit(original, target: target, model: model) { dismissals += 1 }
+        await attempt?.value
+        #expect(dismissals == 0)
+        #expect(!action.isSubmitting)
+        #expect(action.errorMessage?.contains("Calendar unavailable") == true)
+        #expect(model.lastError == nil)
+        #expect(model.lastDuplicate == nil)
+        #expect(copies(of: original).isEmpty)
+
+        calendarStore.createBlockError = nil
+        let retry = action.submit(original, target: target, model: model) { dismissals += 1 }
+        #expect(action.errorMessage == nil)
+        let secondTap = action.submit(original, target: target, model: model) { dismissals += 1 }
+        #expect(secondTap == nil)
+        await retry?.value
+        let lateTap = action.submit(original, target: target, model: model) { dismissals += 1 }
+        #expect(lateTap == nil)
+        #expect(dismissals == 1)
+        #expect(calendarStore.writes == [.createBlock, .createBlock, .createBlock])
+        let copy = try #require(model.lastDuplicate)
+        #expect(copies(of: original).map(\.id) == [copy.id])
+        await model.undoDuplicate()
+        #expect(calendarStore.storedEvents.map(\.id) == [original.id])
+    }
+
+    @Test(arguments: [16, 23])
+    func duplicateSheet_rechecksPreviewBeforeWritingAndAllowsRetry(busyUntil: Int) async throws {
+        let (model, original) = try await blockWithAlarms([])
+        let preview = try #require(model.duplicateTarget(for: original))
+        let action = BlockDuplication()
+        var dismissals = 0
+        calendarStore.storedEvents.append(event("busy", "Meeting", day: 18, (15, 0), (busyUntil, 0)))
+        await action.submit(original, target: preview, model: model) { dismissals += 1 }?.value
+        #expect(dismissals == 0)
+        #expect(action.errorMessage?.isEmpty == false)
+        #expect(!action.isSubmitting)
+        #expect(model.lastError == nil)
+        #expect(model.lastDuplicate == nil)
+        #expect(calendarStore.writes == [.createBlock])
+        if busyUntil == 23 {
+            #expect(model.duplicateTarget(for: original) == nil)
+            calendarStore.storedEvents.removeAll { $0.id == "busy" }
+            await model.reload()
+        }
+        let updated = try #require(model.duplicateTarget(for: original))
+        await action.submit(original, target: updated, model: model) { dismissals += 1 }?.value
+        #expect(dismissals == 1)
+        #expect(action.errorMessage == nil)
+        #expect(model.lastDuplicate?.start == at(18, busyUntil == 16 ? 16 : 15))
+    }
+
+    @Test func duplicateSheet_missingSourceDoesNotDismissOrWrite() async throws {
+        let (model, original) = try await blockWithAlarms([])
+        let preview = try #require(model.duplicateTarget(for: original))
+        calendarStore.storedEvents.removeAll()
+        let action = BlockDuplication()
+        await action.submit(original, target: preview, model: model) { Issue.record("Unexpected dismissal") }?.value
+        #expect(action.errorMessage?.isEmpty == false)
+        #expect(!action.isSubmitting)
+        #expect(model.lastError == nil)
+        #expect(calendarStore.writes == [.createBlock])
+    }
+
     @Test func duplicate_copiesTheAlarmsOfTheOriginal() async throws {
         let (model, original) = try await blockWithAlarms([.before(amount: 15, unit: .minutes), .before(amount: 0, unit: .minutes)])
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(Set(calendarStore.alarms(ofEvent: copy.id)) == [.before(amount: 15, unit: .minutes), .before(amount: 0, unit: .minutes)])
         // The original keeps its alarms.
@@ -1061,7 +1132,8 @@ struct PlanningModelTests {
         settings.reminderDefaults = defaults
         let (model, original) = try await blockWithAlarms([])
         #expect(calendarStore.alarms(ofEvent: original.id).isEmpty)
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(calendarStore.alarms(ofEvent: copy.id).isEmpty)
     }
@@ -1070,14 +1142,16 @@ struct PlanningModelTests {
         let (model, original) = try await blockWithAlarms([.before(amount: 15, unit: .minutes)])
         // A fixed moment as the calendar app can set it; it would fire at the time of the original on the copy as well.
         calendarStore.alarmsByEvent[original.id] = [.before(amount: 15, unit: .minutes), .absolute(at(18, 13, 30))]
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(calendarStore.alarms(ofEvent: copy.id) == [.before(amount: 15, unit: .minutes)])
     }
 
     @Test func duplicate_keepsRelativeDistances_atTheNewStart() async throws {
         let (model, original) = try await blockWithAlarms([.before(amount: 15, unit: .minutes)])
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(copy.start != original.start)
         #expect(calendarStore.alarms(ofEvent: copy.id) == [.before(amount: 15, unit: .minutes)])
@@ -2334,6 +2408,43 @@ struct PlanningModelTests {
         let sections = model.unplannedSections(search: "fahr")
         #expect(sections.dueInRange.isEmpty)
         #expect(sections.other.map(\.title) == ["Fahrrad"])
+    }
+
+    @Test(arguments: [PlanScope.week, .month])
+    func unplannedSections_distinguishesEqualTitlesByPathAndRestoresOrder(scope: PlanScope) async {
+        var seminar = makeTask("seminar-id", source: .local, due: DueDate(year: 2026, month: 11, day: 18))
+        var lab = makeTask("lab-id", source: .local)
+        seminar.title = "Protokoll prüfen"
+        lab.title = seminar.title
+        seminar.container = TaskContainer(id: "study", name: "Studium", colorHex: nil)
+        lab.container = seminar.container
+        seminar.subContainers = [TaskContainer(id: "course", name: "Seminar", colorHex: nil),
+                                 TaskContainer(id: "group", name: "Gruppe Süd", colorHex: nil)]
+        lab.subContainers = [TaskContainer(id: "lab", name: "Labor", colorHex: nil)]
+        local.tasks += [lab, seminar]
+        let model = await model()
+        model.scope = scope
+        await model.reload()
+
+        let original = model.unplannedSections(search: "")
+        let both = model.unplannedSections(search: " STUDIUM ")
+        #expect(both.dueInRange.map(\.id) == [seminar.id])
+        #expect(both.other.map(\.id) == [lab.id])
+        let selected = model.unplannedSections(search: "studium · seminar · gruppe süd")
+        #expect(selected.dueInRange.map(\.id) == [seminar.id])
+        #expect(selected.other.isEmpty)
+        let mixed = model.unplannedSections(search: "Protokoll Studium Labor")
+        #expect(mixed.dueInRange.isEmpty)
+        #expect(mixed.other.map(\.id) == [lab.id])
+        let missing = model.unplannedSections(search: "Seminar Labor")
+        #expect(missing.dueInRange.isEmpty && missing.other.isEmpty)
+        let cleared = model.unplannedSections(search: "  \n")
+        #expect(cleared.dueInRange.map(\.id) == original.dueInRange.map(\.id))
+        #expect(cleared.other.map(\.id) == original.other.map(\.id))
+
+        await model.assign(lab.id, to: today)
+        #expect(model.unplannedSections(search: "Labor").other.isEmpty)
+        #expect(model.unplannedSections(search: "Protokoll").dueInRange.map(\.id) == [seminar.id])
     }
 
     @Test(arguments: [PlanScope.week, .month])
