@@ -12,6 +12,17 @@ struct FakeNutritionSample: Sendable {
 
 /// Records Health writes in memory. Saves suspend once, so concurrent runs can interleave in tests.
 final class FakeHealthStore: HealthStoring, @unchecked Sendable {
+    @MainActor var sleepPermissions: [SleepPermission] = []
+    @MainActor var sleepAccess: HealthWriteAccess = .notAsked
+    @MainActor var sleepChecks = 0
+    @MainActor var sleepReads: [DateInterval] = []
+    @MainActor var sleepSamples: [HealthSleepInterval] = []
+    @MainActor var sleepWrites: [(id: UUID, start: Date, end: Date, version: Int)] = []
+    @MainActor var sleepDeletes: [UUID] = []
+    @MainActor var sleepReadGate: Gate?
+    @MainActor var sleepAccessGate: Gate?
+    @MainActor var failSleepRead = false
+
     private let lock = NSLock()
     private var _access: HealthAccess
     private var _stepsAccess: StepsAccess
@@ -308,5 +319,41 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
         if let onStepsRead { await onStepsRead(interval) }
         if failStepReads { throw NSError(domain: "FakeHealth", code: 2) }
         return result
+    }
+}
+
+@MainActor
+extension FakeHealthStore: SleepHealthStoring {
+    func requestSleepPermission(_ permission: SleepPermission) async throws {
+        sleepPermissions.append(permission)
+        if failRequests { throw CocoaError(.fileReadNoPermission) }
+    }
+
+    func sleepWriteAccess() async -> HealthWriteAccess {
+        sleepChecks += 1
+        let result = sleepAccess
+        await sleepAccessGate?.wait()
+        return result
+    }
+
+    func foreignSleep(in interval: DateInterval) async throws -> [HealthSleepInterval] {
+        sleepReads.append(interval)
+        let result = sleepSamples.filter { $0.start < interval.end && $0.end > interval.start }
+        await sleepReadGate?.wait()
+        if failSleepRead { throw CocoaError(.fileReadNoPermission) }
+        return result
+    }
+
+    func saveTimeInBed(id: UUID, start: Date, end: Date, timeZoneID: String?, version: Int) async throws -> Bool {
+        guard sleepAccess == .allowed else { return false }
+        sleepWrites.append((id, start, end, version))
+        if failWrites { throw CocoaError(.fileWriteUnknown) }
+        return true
+    }
+
+    func deleteTimeInBed(id: UUID) async throws -> Bool {
+        guard sleepAccess == .allowed else { return false }
+        sleepDeletes.append(id)
+        return true
     }
 }

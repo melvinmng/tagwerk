@@ -1,3 +1,4 @@
+import HealthBridge
 import SwiftUI
 import UIKit
 import AVFoundation
@@ -33,10 +34,11 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
 
 @MainActor @Observable final class SleepSession {
     private static let startKey = "wake.sleepStart"
-    private static let pendingKey = "wake.pendingNight"
+    static let pendingKey = "wake.pendingNight"
     private let defaults: UserDefaults
     private let now: () -> Date
     let history: SleepHistoryStore
+    let healthSync: SleepHealthSync
     private(set) var start: Date?
     private(set) var nights: [Night] = []
     private(set) var historyError = false
@@ -51,7 +53,9 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
     private var engine: AVAudioEngine?
     private var analyzer: SnoreAnalyzer?
 
-    init(history: SleepHistoryStore, defaults: UserDefaults, now: @escaping () -> Date = Date.init) {
+    init(history: SleepHistoryStore, defaults: UserDefaults, now: @escaping () -> Date = Date.init,
+         sleepHealth: (any SleepHealthStoring)? = nil) {
+        healthSync = SleepHealthSync(health: sleepHealth, defaults: defaults, history: history)
         self.history = history
         self.defaults = defaults
         self.now = now
@@ -88,6 +92,7 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
             try history.migrate(defaults: defaults)
             nights = try history.nights()
             historyError = false
+            healthSync.schedule()
         } catch {
             historyError = true
         }
@@ -107,10 +112,11 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
 
     func delete(_ removed: [Night], undo: UndoCenter) {
         guard let first = removed.first, updateHistory({ try history.remove(removed) }) else { return }
+        healthSync.changed(removed, deleted: true)
         let title = first.start.formatted(date: .abbreviated, time: .shortened)
         undo.showDeletion(title) { [weak self, revision] in
             guard let self, self.revision == revision else { return }
-            _ = self.updateHistory { try self.history.insert(removed) }
+            if self.updateHistory({ try self.history.insert(removed) }) { self.healthSync.changed(removed) }
         }
     }
 
@@ -118,12 +124,15 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
         var proposed = nights
         guard let trim = proposed.shorten(original, to: end),
               updateHistory({ try history.setEnd(of: original, to: end) }) else { return nil }
+        healthSync.changed([trim.shortened])
         return trim
     }
 
     func undoTrim(_ trim: SleepTrim) {
         guard trim.restoredHistory(in: nights) != nil else { return }
-        _ = updateHistory { try history.setEnd(of: trim.shortened, to: trim.original.end) }
+        if updateHistory({ try history.setEnd(of: trim.shortened, to: trim.original.end) }) {
+            healthSync.changed([trim.original])
+        }
     }
 
     func begin(requestPermission: @MainActor () async -> Bool = { await AVAudioApplication.requestRecordPermission() }) async {
@@ -194,6 +203,7 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
                 let data = try JSONEncoder().encode(night)
                 defaults.set(data, forKey: Self.pendingKey)
                 guard defaults.data(forKey: Self.pendingKey) == data else { throw SleepHistoryStore.Failure.pendingMigration }
+                healthSync.stageStop(night)
                 defaults.removeObject(forKey: Self.startKey)
                 self.start = nil
                 reloadHistory()
@@ -289,6 +299,7 @@ struct SleepView: View {
                 )
             }
             .disabled(session.busy)
+            SleepHealthSection(sync: session.healthSync)
             if !nights.isEmpty {
                 Section {
                     ForEach(nights) { night in

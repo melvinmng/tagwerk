@@ -67,9 +67,9 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Tagwerk entsperrt damit gesperrte Notizen, private Ordner, Finanzen und Entscheidungen.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Tagwerk zeigt deine Trainings, Schritte, Aktivitätsenergie, dein Gewicht und deine Körperdaten aus Health im Tab „Erfassen“ und liest auf Wunsch Ernährungseinträge anderer Apps.</string>
+	<string>Tagwerk zeigt deine Trainings, Schritte, Aktivitätsenergie, dein Gewicht und deine Körperdaten aus Health im Tab „Erfassen“ und liest auf Wunsch Ernährungseinträge anderer Apps. Auf Wunsch zeigt der Wochenrückblick Schlafzeiten aus Health und von der Apple Watch.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Tagwerk speichert deine Mahlzeiten mit ihren Nährwerten, dein Wasser, deine Trainings und dein Gewicht in Health.</string>
+	<string>Tagwerk speichert deine Mahlzeiten mit ihren Nährwerten, dein Wasser, deine Trainings und dein Gewicht in Health. Auf Wunsch sichert Tagwerk die Dauer deiner Schlaftimer als Bettzeit.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Tagwerk verarbeitet Sprache und auf Wunsch Schlafgeräusche lokal auf deinem iPhone.</string>
 	<key>NSMotionUsageDescription</key>

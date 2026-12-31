@@ -6133,5 +6133,21 @@
   "Wiedervorlage am %@": "Review due on %@",
   "Wovon gehst du aus?": "What are your assumptions?",
   "Änderung nicht gespeichert": "Change not saved",
-  "Tatsächliches Ergebnis": "Actual outcome"
+  "Tatsächliches Ergebnis": "Actual outcome",
+  "Schlaf aus Health lesen": "Read sleep from Health",
+  "Der Wochenrückblick zeigt auch Schlafphasen der Apple Watch. Health-Daten bleiben nur in der Ansicht.": "The weekly review also shows sleep stages from Apple Watch. Health data stays in this view only.",
+  "Neue Bettzeiten in Health sichern": "Save new time in bed to Health",
+  "Nur hier beendete Timer samt späteren Änderungen und Löschungen. Beim Ausschalten bleiben bisherige Einträge in Health.": "Only timers stopped on this device, including later edits and deletions. Turning this off keeps existing entries in Health.",
+  "Health konnte die Anfrage nicht abschließen. Versuche es erneut.": "Health couldn’t complete the request. Try again.",
+  "Schreibzugriff fehlt. Prüfe in Health die Freigabe für Schlaf und schalte das Sichern erneut ein.": "Write access is missing. Check sleep permissions in Health, then turn saving back on.",
+  "Health konnte die Bettzeiten nicht aktualisieren.": "Health couldn’t update time in bed.",
+  "Geschlafen": "Asleep",
+  "Im Bett": "In bed",
+  "Der lokale Schlafverlauf ist unvollständig. Prüfe ihn unter Wecker.": "Local sleep history is incomplete. Check it under Alarm.",
+  "Keine Schlafdaten aus Health sichtbar. Möglicherweise fehlt die Lesefreigabe.": "No sleep data is visible from Health. Read access may be missing.",
+  "Schlafdaten aus Health konnten nicht geladen werden.": "Couldn’t load sleep data from Health.",
+  "Der Timer zählt als Bettzeit. Die Regelmäßigkeit vergleicht die Endzeiten der längsten Phasen an aufeinanderfolgenden Tagen.": "The timer measures time in bed. Regularity compares the end times of the longest periods on consecutive days.",
+  "Tagesmittel %@ · Erfasste Tage: %lld": "Daily average %1$@ · Days recorded: %2$lld",
+  "Mittlere Abweichung der Endzeit: %lld Min.": "Mean change in end time: %lld min",
+  "Für die Regelmäßigkeit fehlen zwei aufeinanderfolgende Tage.": "Regularity needs two consecutive days of data."
 }

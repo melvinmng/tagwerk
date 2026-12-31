@@ -70,6 +70,15 @@ public struct SleepHistoryStore {
         }
     }
 
+    /// Resolve a queued local export without reading unrelated nights or a different source.
+    func night(id: UUID) throws -> Night? {
+        let source = SleepNightRecord.tagwerk
+        let descriptor = FetchDescriptor<SleepNightRecord>(predicate: #Predicate { $0.sourceRaw == source && $0.id == id })
+        guard let night = try context.fetch(descriptor).first?.night else { return nil }
+        guard night.isValid else { throw Failure.invalidData }
+        return night
+    }
+
     /// Validate the complete legacy array before writing. A crash between save and
     /// removal replays identical UUIDs safely. Conflicting bytes stay recoverable.
     func migrate(defaults: UserDefaults) throws {

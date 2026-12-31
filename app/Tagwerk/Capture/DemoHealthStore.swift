@@ -64,4 +64,24 @@ final class DemoHealthStore: HealthStoring, @unchecked Sendable {
         return interval.contains(run.start) ? [run] : []
     }
 }
+
+extension DemoHealthStore: SleepHealthStoring {
+    func requestSleepPermission(_ permission: SleepPermission) async throws {}
+    func sleepWriteAccess() async -> HealthWriteAccess { .allowed }
+    func saveTimeInBed(id: UUID, start: Date, end: Date, timeZoneID: String?, version: Int) async throws -> Bool { true }
+    func deleteTimeInBed(id: UUID) async throws -> Bool { true }
+
+    func foreignSleep(in interval: DateInterval) async throws -> [HealthSleepInterval] {
+        let calendar = Calendar.tagwerk
+        let today = calendar.startOfDay(for: UITestMode.now())
+        var samples: [HealthSleepInterval] = []
+        for offset in [-1, 0] {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+            let wake = day.addingTimeInterval(offset == 0 ? 7.5 * 3600 : 7 * 3600)
+            let sleep = HealthSleepInterval(state: .asleep, start: wake.addingTimeInterval(-8 * 3600), end: wake)
+            samples += [sleep, sleep, HealthSleepInterval(state: .awake, start: day, end: day.addingTimeInterval(1800))]
+        }
+        return samples.filter { $0.start < interval.end && $0.end > interval.start }
+    }
+}
 #endif
