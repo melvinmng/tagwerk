@@ -49301,6 +49301,16 @@
         }
       }
     },
+    "Titel oder Kapitel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title or chapter"
+          }
+        }
+      }
+    },
     "Titel oder Zutat suchen": {
       "localizations": {
         "en": {
