@@ -6467,6 +6467,16 @@
         }
       }
     },
+    "3 bis 5 Kontrollfragen lokal erstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create 3 to 5 review questions on this device"
+          }
+        }
+      }
+    },
     "3 · Ergebnis": {
       "localizations": {
         "en": {
@@ -7463,6 +7473,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turn on Apple Intelligence in iOS Settings to use the local fallback."
+          }
+        }
+      }
+    },
+    "Aktiviere das lokale Apple-Modell in den Einstellungen, um Kontrollfragen zu erstellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Apple’s on-device model in Settings to create review questions."
           }
         }
       }
@@ -8485,6 +8505,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mark as deadline"
+          }
+        }
+      }
+    },
+    "Als Einheit hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add as a study unit"
           }
         }
       }
@@ -22176,6 +22206,26 @@
         }
       }
     },
+    "Einheit aus Quelle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study unit from a source"
+          }
+        }
+      }
+    },
+    "Einheit aus Quelle hinzufügen zu %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a study unit from a source to %@"
+          }
+        }
+      }
+    },
     "Einheit bearbeiten": {
       "localizations": {
         "en": {
@@ -26680,6 +26730,16 @@
         }
       }
     },
+    "Fristtermin auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a deadline event"
+          }
+        }
+      }
+    },
     "Früher": {
       "localizations": {
         "en": {
@@ -27082,6 +27142,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schedule for %@"
+          }
+        }
+      }
+    },
+    "Für Fristtermine ist voller Kalenderzugriff erforderlich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline events require full calendar access."
           }
         }
       }
@@ -27532,6 +27602,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No gratitude is entered for this day."
+          }
+        }
+      }
+    },
+    "Für dieses Kapitel konnten keine passenden Kontrollfragen erstellt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t create suitable review questions for this chapter."
           }
         }
       }
@@ -34019,12 +34099,42 @@
         }
       }
     },
+    "Kapitel mit Fragen übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save chapter with questions"
+          }
+        }
+      }
+    },
     "Kapitel prüfen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Review chapters"
+          }
+        }
+      }
+    },
+    "Kapitel verknüpfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link chapter"
+          }
+        }
+      }
+    },
+    "Kapitel verknüpfen und bisherige Frage ersetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link chapter and replace the existing question"
           }
         }
       }
@@ -34844,6 +34954,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No deadline at risk, nothing displaced, no overlap."
+          }
+        }
+      }
+    },
+    "Keine Fristtermine in diesem Monat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No deadline events this month."
           }
         }
       }
@@ -35755,6 +35875,26 @@
         }
       }
     },
+    "Keine verfügbaren freien Notizen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No regular notes available."
+          }
+        }
+      }
+    },
+    "Keine verfügbaren offenen Aufgaben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No open tasks available."
+          }
+        }
+      }
+    },
     "Keine vollständigen Projektdaten auf diesem Gerät verfügbar.": {
       "localizations": {
         "en": {
@@ -36477,6 +36617,36 @@
         }
       }
     },
+    "Kontrollfragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review questions"
+          }
+        }
+      }
+    },
+    "Kontrollfragen für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review questions for %@"
+          }
+        }
+      }
+    },
+    "Kontrollfragen werden erstellt …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating review questions…"
+          }
+        }
+      }
+    },
     "Kontrollzentrum": {
       "localizations": {
         "en": {
@@ -36920,6 +37090,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download the PDF or import the original again."
+          }
+        }
+      }
+    },
+    "Lade zuerst ein PDF im Modul Bücher.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download a PDF in Books first."
           }
         }
       }
@@ -38969,6 +39149,16 @@
         }
       }
     },
+    "Manuelles Datum verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a manual date"
+          }
+        }
+      }
+    },
     "Markennamen lassen": {
       "localizations": {
         "en": {
@@ -40174,6 +40364,16 @@
         }
       }
     },
+    "Mit Kontrollfragen hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add with review questions"
+          }
+        }
+      }
+    },
     "Mit Mühe erinnert": {
       "localizations": {
         "en": {
@@ -40831,6 +41031,16 @@
         }
       }
     },
+    "Monat auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a month"
+          }
+        }
+      }
+    },
     "Monat der Sondertilgung": {
       "localizations": {
         "en": {
@@ -41128,6 +41338,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Possible credentials detected"
+          }
+        }
+      }
+    },
+    "Mögliche private Angaben oder Zugangsdaten erkannt. Es wurden keine Fragen übernommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Possible private information or credentials detected. No questions were saved."
           }
         }
       }
@@ -43525,6 +43745,16 @@
         }
       }
     },
+    "Notizen und Aufgaben werden nur verknüpft. Ihre Titel sind nur bei aktuellem Zugriff sichtbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes and tasks are linked. Their titles are only visible while you have access."
+          }
+        }
+      }
+    },
     "Notizen und Gewohnheiten": {
       "localizations": {
         "en": {
@@ -44019,6 +44249,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only this day"
+          }
+        }
+      }
+    },
+    "Nur dieses Kapitel wird auf deinem iPhone verarbeitet. Wähle keine Kapitel mit privaten Angaben oder Zugangsdaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this chapter is processed on your iPhone. Don’t choose chapters containing private information or credentials."
           }
         }
       }
@@ -45713,6 +45953,16 @@
         }
       }
     },
+    "PDF-Kapitel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF chapters"
+          }
+        }
+      }
+    },
     "Paare %lld bis %lld von %lld": {
       "localizations": {
         "de": {
@@ -47374,12 +47624,32 @@
         }
       }
     },
+    "Prüfe die Fragen am Original. Erst nach deiner Bestätigung werden sie mit der Einheit gespeichert und bei aktivem iCloud-Abgleich synchronisiert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the questions against the original. Once you confirm, they’ll be saved with the unit and synced if iCloud sync is on."
+          }
+        }
+      }
+    },
     "Prüfe die GitHub-Anmeldung und die Freigabe deiner Projekte.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Check your GitHub sign-in and project permissions."
+          }
+        }
+      }
+    },
+    "Prüfe die Quelle und öffne das Lernziel erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the source and reopen the study goal."
           }
         }
       }
@@ -47720,6 +47990,16 @@
         }
       }
     },
+    "Quelle nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source unavailable"
+          }
+        }
+      }
+    },
     "Quelle oder Karte nicht verfügbar": {
       "localizations": {
         "en": {
@@ -47816,6 +48096,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sources"
+          }
+        }
+      }
+    },
+    "Quellen bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit sources"
+          }
+        }
+      }
+    },
+    "Quellen bearbeiten für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit sources for %@"
           }
         }
       }
@@ -56114,6 +56414,16 @@
         }
       }
     },
+    "Verknüpfte Quellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked sources"
+          }
+        }
+      }
+    },
     "Verknüpfter Prüfungstermin": {
       "localizations": {
         "en": {
@@ -56130,6 +56440,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Linked account unavailable"
+          }
+        }
+      }
+    },
+    "Verknüpfung entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove link"
           }
         }
       }
@@ -60482,6 +60802,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a folder, for example in iCloud Drive. When the app moves to the background, Tagwerk backs up if the last backup is older than 24 hours. The last %lld files are kept; older ones named “Tagwerk-Sicherung-…” are deleted. Tagwerk doesn’t touch other files in the folder."
+          }
+        }
+      }
+    },
+    "Wähle einen Tag im gewünschten Monat. Angezeigt werden Termine aus Fristenkalendern und als Frist markierte Termine.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose any day in the month. Events from deadline calendars and events marked as deadlines appear here."
           }
         }
       }
@@ -66871,6 +67201,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Session complete"
+          }
+        }
+      }
+    },
+    "Übungsaufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Practice task"
+          }
+        }
+      }
+    },
+    "Übungsaufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Practice tasks"
           }
         }
       }

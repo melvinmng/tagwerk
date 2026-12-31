@@ -1,3 +1,4 @@
+import RemindersKit
 import SwiftUI
 import TagwerkCore
 
@@ -10,6 +11,10 @@ struct StudyEditorTarget: Identifiable {
 
 struct StudyEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var phase
+    @State private var chosenEvent: CalendarEvent?
+    @State private var useManualDate = false
     private let target: StudyEditorTarget
     private let store: StudyGoalStore
     @State private var title: String
@@ -30,10 +35,10 @@ struct StudyEditor: View {
         _buffer = State(initialValue: String(goal?.bufferDays ?? 0))
         _initial = State(initialValue: String(target.unit?.initialMinutes ?? 30))
         _review = State(initialValue: String(target.unit?.reviewMinutes ?? 5))
-        if case .manual(let day) = goal?.exam {
-            _deadline = State(initialValue: day.startDate(in: .tagwerk))
-        } else {
-            _deadline = State(initialValue: Calendar.tagwerk.date(byAdding: .day, value: 1, to: .now) ?? .now)
+        switch goal?.exam {
+        case .manual(let day): _deadline = State(initialValue: day.startDate(in: .tagwerk))
+        case .event(let event): _deadline = State(initialValue: event.start)
+        case nil: _deadline = State(initialValue: Calendar.tagwerk.date(byAdding: .day, value: 1, to: .now) ?? .now)
         }
     }
 
@@ -89,10 +94,33 @@ struct StudyEditor: View {
         }
     }
 
+    private var linked: Bool {
+        if chosenEvent != nil { return true }
+        if case .event = target.original?.goal.exam { return !useManualDate }
+        return false
+    }
+
     private var goalFields: some View {
         Section {
-            if case .event = target.original?.goal.exam {
-                Text("Verknüpfter Prüfungstermin")
+            NavigationLink {
+                StudyDeadlinePicker(date: deadline) { event in
+                    chosenEvent = event
+                    useManualDate = false
+                    deadline = event.start
+                }
+            } label: { Label("Fristtermin auswählen", systemImage: "calendar") }
+            if linked {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Verknüpfter Prüfungstermin")
+                    if let chosenEvent, phase == .active, environment.planning.calendarStore.calendarAccessState == .fullAccess {
+                        Text(verbatim: chosenEvent.title)
+                    }
+                    Text(verbatim: deadline.formatted(date: .abbreviated, time: chosenEvent?.isAllDay == false ? .shortened : .omitted))
+                }
+                Button("Manuelles Datum verwenden") {
+                    chosenEvent = nil
+                    useManualDate = true
+                }
             } else {
                 VStack(alignment: .leading) {
                     Text("Prüfungsdatum").accessibilityHidden(true)
@@ -155,8 +183,10 @@ struct StudyEditor: View {
                 var goal = target.original?.goal ?? StudyGoal(title: title, exam: exam, units: [])
                 goal.title = title
                 goal.bufferDays = buffer
-                if case .manual = goal.exam { goal.exam = exam }
-                try store.save(goal, replacing: target.original)
+                if !linked { goal.exam = exam }
+                try store.save(goal, replacing: target.original, deadline: chosenEvent) { event in
+                    phase == .active && StudyDeadlines(planning: environment.planning).contains(event)
+                }
             }
             dismiss()
         } catch { failed = true }

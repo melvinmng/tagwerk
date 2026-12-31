@@ -63,9 +63,18 @@ struct StudyGoalStore {
     }
 
     /// The editor must not introduce unverified references, even through a pasted or stale draft.
-    func save(_ goal: StudyGoal, replacing original: StudyGoalArchive?) throws {
+    func save(_ draft: StudyGoal, replacing original: StudyGoalArchive?, deadline: CalendarEvent? = nil,
+              isAvailableDeadline: (CalendarEvent) -> Bool = { _ in false }) throws {
+        guard settings.studyGoalsModuleEnabled else { throw Failure.disabled }
         let previous = original?.goal
-        if case .event = goal.exam, previous?.exam != goal.exam { throw Failure.sourceUnavailable }
+        var goal = draft
+        if let deadline {
+            guard !deadline.isCancelled, isAvailableDeadline(deadline) else { throw Failure.sourceUnavailable }
+            goal.exam = .event(EventReference(eventKey: deadline.id, externalID: deadline.externalID,
+                                              calendarID: deadline.calendarID, title: "", start: deadline.start))
+        } else if case .event = goal.exam, previous?.exam != goal.exam {
+            throw Failure.sourceUnavailable
+        }
         let sources = Dictionary(uniqueKeysWithValues: (previous?.units ?? []).map { ($0.id, $0.sources) })
         for unit in goal.units where unit.sources != (sources[unit.id] ?? []) {
             throw Failure.sourceUnavailable
@@ -85,52 +94,98 @@ struct StudyGoalStore {
         try commit(next, replacing: original, retry: answer)
     }
 
-    /// Resolve access at the point of selection. Carry identities only, never source text.
+    /// One save per selection, including the source identity and any explicitly accepted questions.
+    /// Titles of notes and tasks are resolved live and never copied to the study archive.
+    func add(_ source: StudySource, in original: StudyGoalArchive, books: BookLibrary? = nil,
+             taskAvailable: (TaskID) -> Bool = { _ in false }, questions: [String]? = nil) throws {
+        try requireSource(source, books: books, taskAvailable: taskAvailable)
+        var goal = original.goal
+        let title: String
+        let prompt = try acceptedPrompt(questions, for: source)
+        switch source {
+        case .book(let id, let chapterID):
+            guard let chapterID, let chapter = books?.book(id)?.chapters.first(where: { $0.id == chapterID }),
+                  !StudyPrivacy.sensitive(chapter.title) else { throw Failure.sourceUnavailable }
+            title = chapter.title
+        case .note:
+            title = String(localized: "Notiz")
+        case .task:
+            title = String(localized: "Übungsaufgabe")
+        }
+        let unit = StudyUnit(title: title, prompt: prompt, sources: [source], initialMinutes: 30, reviewMinutes: 5)
+        goal.units.append(unit)
+        try commit(original.editing(goal), replacing: original)
+    }
+
+    private func acceptedPrompt(_ questions: [String]?, for source: StudySource) throws -> String? {
+        guard let questions else { return nil }
+        guard case .book(_, .some) = source, settings.appleModelFallbackEnabled else { throw Failure.sourceUnavailable }
+        return try StudyQuestionRequest.validate(questions.joined(separator: "\n")).joined(separator: "\n")
+    }
+
     func link(_ source: StudySource, to unitID: UUID, in original: StudyGoalArchive,
-              books: BookLibrary? = nil, taskAvailable: (TaskID) -> Bool = { _ in false }) throws {
+              books: BookLibrary? = nil, taskAvailable: (TaskID) -> Bool = { _ in false },
+              questions: [String]? = nil) throws {
+        try requireSource(source, books: books, taskAvailable: taskAvailable)
+        var goal = original.goal
+        guard let index = goal.units.firstIndex(where: { $0.id == unitID }) else { throw Failure.changed }
+        if !goal.units[index].sources.contains(source) { goal.units[index].sources.append(source) }
+        if let prompt = try acceptedPrompt(questions, for: source) { goal.units[index].prompt = prompt }
+        try commit(original.editing(goal), replacing: original)
+    }
+
+    func unlink(_ source: StudySource, from unitID: UUID, in original: StudyGoalArchive) throws {
+        var goal = original.goal
+        guard let index = goal.units.firstIndex(where: { $0.id == unitID }) else { throw Failure.changed }
+        goal.units[index].sources.removeAll { $0 == source }
+        try commit(original.editing(goal), replacing: original)
+    }
+
+    func linkDeadline(_ event: CalendarEvent, in original: StudyGoalArchive,
+                      isAvailableDeadline: (CalendarEvent) -> Bool) throws {
+        try save(original.goal, replacing: original, deadline: event, isAvailableDeadline: isAvailableDeadline)
+    }
+
+    private func requireSource(_ source: StudySource, books: BookLibrary?, taskAvailable: (TaskID) -> Bool) throws {
         guard settings.studyGoalsModuleEnabled else { throw Failure.disabled }
         switch source {
         case .note(let id):
-            guard settings.notesModuleEnabled != false, try allowsNote(id) else { throw Failure.sourceUnavailable }
+            guard try noteTitle(id) != nil else { throw Failure.sourceUnavailable }
         case .book(let id, let chapterID):
-            guard settings.booksModuleEnabled, let books, let book = books.book(id), books.stored(id),
-                  chapterID == nil || book.chapters.contains(where: { $0.id == chapterID }),
+            guard settings.booksModuleEnabled, let books, let book = books.book(id), book.valid, books.stored(id),
+                  chapterID == nil || book.chapters.filter({ $0.id == chapterID }).count == 1,
                   BookPDF.allowsStudyLink(books.file(id)) else { throw Failure.sourceUnavailable }
         case .task(let id):
             guard (!id.source.isRemote || settings.remoteModuleEnabled != false), taskAvailable(id) else {
                 throw Failure.sourceUnavailable
             }
         }
-        var goal = original.goal
-        guard let index = goal.units.firstIndex(where: { $0.id == unitID }) else { throw Failure.changed }
-        if !goal.units[index].sources.contains(source) { goal.units[index].sources.append(source) }
-        try commit(original.editing(goal), replacing: original)
-    }
-
-    func linkDeadline(_ event: CalendarEvent, in original: StudyGoalArchive,
-                      isAvailableDeadline: (CalendarEvent) -> Bool) throws {
-        guard settings.studyGoalsModuleEnabled else { throw Failure.disabled }
-        guard !event.isCancelled, isAvailableDeadline(event) else { throw Failure.sourceUnavailable }
-        var goal = original.goal
-        goal.exam = .event(EventReference(eventKey: event.id, externalID: event.externalID, calendarID: event.calendarID,
-                                          title: "", start: event.start))
-        try commit(original.editing(goal), replacing: original)
     }
 
     /// Fail closed on ambiguous, missing or cyclic ancestry. Temporary unlocks never grant export rights.
-    private func allowsNote(_ id: UUID) throws -> Bool {
+    func noteTitle(_ id: UUID) throws -> String? {
+        guard settings.studyGoalsModuleEnabled, settings.notesModuleEnabled != false else { return nil }
         let notes = try context.fetch(FetchDescriptor<NoteRecord>(predicate: #Predicate { $0.id == id }))
-        guard notes.count == 1, let note = notes.first, note.deletedAt == nil, !note.isLocked,
-              note.kindRaw == NoteKind.free.rawValue else { return false }
+        guard notes.count == 1, let note = notes.first else { return nil }
+        return try Self.visibleTitle(note) { folderID in
+            try context.fetch(FetchDescriptor<NoteFolderRecord>(predicate: #Predicate { $0.id == folderID }))
+        }
+    }
+
+    static func visibleTitle(_ note: NoteRecord, folders: (UUID) throws -> [NoteFolderRecord]) rethrows -> String? {
+        guard note.deletedAt == nil, !note.isLocked,
+              note.kindRaw == NoteKind.free.rawValue else { return nil }
         var parent = note.folderID
         var visited = Set<UUID>()
         while let folderID = parent {
-            let folders = try context.fetch(FetchDescriptor<NoteFolderRecord>(predicate: #Predicate { $0.id == folderID }))
+            let folders = try folders(folderID)
             guard visited.insert(folderID).inserted, folders.count == 1, let folder = folders.first,
-                  folder.roleRaw == nil || folder.role?.isPrivate == false else { return false }
+                  folder.roleRaw == nil || folder.role?.isPrivate == false else { return nil }
             parent = folder.parentID
         }
-        return true
+        let title = NoteText.title(note.text)
+        guard !title.isEmpty, !ChatRegistry.containsCredential(note.text), !ChatRegistry.containsCredential(title) else { return nil }
+        return title
     }
 
     private func commit(_ next: StudyGoalArchive?, replacing original: StudyGoalArchive?,
