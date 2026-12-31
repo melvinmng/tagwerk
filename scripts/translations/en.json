@@ -5879,5 +5879,14 @@
   "Dieser Kontakteintrag wurde inzwischen geändert. Kopiere bei Bedarf deine Notiz und öffne den Eintrag erneut.": "This contact entry has changed. Copy your note if needed, then reopen the entry.",
   "Der Kontakteintrag konnte nicht gespeichert werden. Versuche es erneut.": "The contact entry couldn’t be saved. Try again.",
   "Anhang: %@": "Attachment: %@",
-  "Webseitentitel: %@": "Page title: %@"
+  "Webseitentitel: %@": "Page title: %@",
+  "Betroffene Einträge (%lld)\nTagwerk entfernt nur Einträge aus der Auswahl, die weiterhin fehlen.": "Affected items (%lld)\nTagwerk will only remove items from your selection if they are still unavailable.",
+  "Das Foto konnte nicht geladen werden. Wähle es erneut aus oder entferne es.": "The photo couldn’t be loaded. Choose it again or remove it.",
+  "Die Messung wurde inzwischen geändert oder gelöscht. Öffne sie erneut, falls sie noch vorhanden ist.": "This measurement has been changed or deleted. Reopen it if it is still available.",
+  "Foto erneut auswählen": "Choose photo again",
+  "Foto wird geladen …": "Loading photo…",
+  "Keine passenden Wecker": "No matching alarms",
+  "Name oder Uhrzeit": "Name or time",
+  "Nicht verfügbare Einträge entfernen?": "Remove unavailable items?",
+  "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history."
 }
