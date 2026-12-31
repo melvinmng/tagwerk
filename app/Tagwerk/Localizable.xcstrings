@@ -14340,6 +14340,16 @@
         }
       }
     },
+    "Das Training wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Training erneut, falls es noch vorhanden ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The workout was changed or deleted while you were editing it. Your draft stays open. Reopen the workout if it still exists."
+          }
+        }
+      }
+    },
     "Das Zeitfenster ist zu kurz für die gewählte Dauer.": {
       "localizations": {
         "en": {
@@ -48197,6 +48207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete workout"
+          }
+        }
+      }
+    },
+    "Training nicht gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workout not saved"
           }
         }
       }
