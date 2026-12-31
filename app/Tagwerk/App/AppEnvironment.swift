@@ -373,7 +373,7 @@ final class AppEnvironment {
         let authenticator: any DeviceOwnerAuthenticating = deviceOwnerAuthenticator ?? Self.makeDeviceOwnerAuthenticator()
         let noteLock = NoteLock(settings: settings, authenticator: authenticator)
         self.noteLock = noteLock
-        let recall = RecallStore(context: context, sources: RecallSources(notes: noteStore, lock: noteLock, books: books))
+        let recall = RecallStore(context: context, sources: RecallSources(notes: noteStore, lock: noteLock, books: books, settings: settings))
         self.recall = recall
         let financeLock = FinanceLock(settings: settings, authenticator: authenticator)
         self.financeLock = financeLock
@@ -795,6 +795,7 @@ final class AppEnvironment {
             hasFinanceData: { financeStore.hasData },
             onChanged: { [weak self] module, enabled in
                 guard let self else { return }
+                if module == .recall && !enabled { self.pluginPath.removeAll { $0 == .recall } }
                 if module == .decisions && !enabled {
                     self.decisionLock.lockNow()
                     self.pluginPath.removeAll { $0 == .decisions }

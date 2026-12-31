@@ -6,6 +6,7 @@ enum TasksDestination: Hashable {
     case decisions
     case books
     case studyGoals
+    case recall
     case shopping
     case shoppingSettings
     case shoppingCategories

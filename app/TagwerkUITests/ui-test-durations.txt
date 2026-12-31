@@ -210,3 +210,6 @@ SourceSettingsLayoutUITests 390
 
 # Initial estimate for four local comparison and export scenarios.
 PatternLabUITests 140
+
+# Initial estimate for three flashcard tests.
+RecallUITests 155
