@@ -39,9 +39,10 @@ class ProjectProgressUITestCase: UITestCase {
                       file: file, line: line)
     }
 
-    /// Drags the page until the element is there: a lazy list creates no row below the fold, and a swipe can pass a short section.
-    func scrollTo(_ element: XCUIElement, what: String, file: StaticString = #filePath, line: UInt = #line) {
-        dragUntilExistsAndHittable(element, what: what, file: file, line: line)
+    /// Project tests normally start at the top or visit sections in page order.
+    func scrollTo(_ element: XCUIElement, position: ScrollTargetPosition = .below, what: String,
+                  file: StaticString = #filePath, line: UInt = #line) {
+        dragUntilExistsAndHittable(element, position: position, what: what, file: file, line: line)
     }
 }
 
@@ -52,7 +53,8 @@ final class ProjectProgressUITests: ProjectProgressUITestCase {
     func testOverviewOpensFromTasksAndListsEverySource() {
         openOverview()
         for title in ["Lokal", "Beispiel-Projekt", "Privat & Haushalt", "Studium"] {
-            scrollTo(row(title), what: "The project \(title)")
+            // The overview sorts by activity, independently of the order checked here.
+            scrollTo(row(title), position: .unknown, what: "The project \(title)")
         }
     }
 
@@ -174,16 +176,34 @@ final class ProjectProgressUITests: ProjectProgressUITestCase {
 
 
 extension UITestCase {
-    /// Drags the page until the element exists and can be hit: a lazy list creates no row below the fold, which happens at the
-    /// largest text size.
-    func dragUntilExistsAndHittable(_ element: XCUIElement, what: String, file: StaticString = #filePath, line: UInt = #line) {
-        // A list that was scrolled before keeps its position, so the element can lie above: first towards the top, then down.
-        var steps = 0
-        while !(element.exists && element.isHittable), steps < 24 {
-            dragPage(towardsTop: steps < 8)
-            steps += 1
+    enum ScrollTargetPosition { case above, below, unknown }
+
+    /// Use the expected position only until the lazy list supplies a frame. Lists with a restored offset
+    /// (such as the reading plan) can start on either side of the target.
+    func dragUntilExistsAndHittable(_ element: XCUIElement, position: ScrollTargetPosition = .unknown, what: String,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let screen = app.frame
+        // For an unknown starting offset, search below, retrace those steps, then search equally far above.
+        let searchRadius = 8
+        let maxDrags = 3 * searchRadius
+        for step in 0...maxDrags {
+            let frame = element.exists ? element.frame : .null
+            // A prefetched row outside the window has no safe activation point yet.
+            if !frame.isEmpty, screen.intersects(frame), element.isHittable { return }
+            guard step < maxDrags else { break }
+            let towardsTop: Bool
+            if !frame.isEmpty {
+                towardsTop = frame.midY < screen.midY
+            } else {
+                switch position {
+                case .above: towardsTop = true
+                case .below: towardsTop = false
+                case .unknown: towardsTop = step >= searchRadius
+                }
+            }
+            dragPage(towardsTop: towardsTop)
         }
-        XCTAssertTrue(element.exists && element.isHittable, "\(what) is not reachable by scrolling", file: file, line: line)
+        XCTFail("\(what) is not reachable by scrolling", file: file, line: line)
     }
 
     /// Drags the page in small steps until no text or row is covered by less than half by the navigation bar or the tab bar. The
@@ -283,7 +303,7 @@ extension UITestCase {
         waitUntilScreenIsStable()
         try audit("Projektfortschritt")
         let project = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.row("Beispiel-Projekt")].firstMatch
-        dragUntilExistsAndHittable(project, what: "The demo project")
+        dragUntilExistsAndHittable(project, position: .below, what: "The demo project")
         project.tap()
         // The title of the page, not the chart: at the largest text size the chart lies below the fold of the lazy list.
         XCTAssertTrue(app.navigationBars["Beispiel-Projekt"].waitForExistence(timeout: Self.timeout), "The page of the project did not open")
@@ -291,13 +311,13 @@ extension UITestCase {
         try audit("Projektseite")
         // The time section lies below the chart: scroll to it and audit that part of the page as well.
         let planned = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.timeRow("planned")].firstMatch
-        dragUntilExistsAndHittable(planned, what: "The time section of the project page")
+        dragUntilExistsAndHittable(planned, position: .below, what: "The time section of the project page")
         scrollPageClearOfBarEdges()
         waitUntilScreenIsStable()
         try audit("Projektseite Zeit")
         // The status history follows the time section: the third part of the page the audits cover.
         let changes = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.statusRow("changes")].firstMatch
-        dragUntilExistsAndHittable(changes, what: "The status history of the project page")
+        dragUntilExistsAndHittable(changes, position: .below, what: "The status history of the project page")
         scrollPageClearOfBarEdges()
         waitUntilScreenIsStable()
         try audit("Projektseite Änderungen")
