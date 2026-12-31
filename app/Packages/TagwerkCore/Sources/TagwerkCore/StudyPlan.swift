@@ -111,10 +111,7 @@ public struct StudyPlan: Codable, Equatable, Sendable {
                 continue
             }
             try Self.validate(exam, in: calendar)
-            let span = max(0, today.days(to: exam, calendar: Self.civil))
-            let count = max(0, span - goal.bufferDays)
-            let last = count > 0 ? today.adding(days: count - 1, calendar: Self.civil) : nil
-            windows.append(Window(goal: goal, exam: exam, last: last, dayCount: count))
+            windows.append(Window(goal: goal, exam: exam, today: today, calendar: calendar))
         }
 
         var loads: [GoalLoad] = []
@@ -165,8 +162,70 @@ public struct StudyPlan: Codable, Equatable, Sendable {
         let last: PlanDay?
         let dayCount: Int
 
+        init(goal: StudyGoal, exam: PlanDay, today: PlanDay, calendar: Calendar) {
+            self.goal = goal
+            self.exam = exam
+            let span = max(0, today.days(to: exam, calendar: civil))
+            guard span > goal.bufferDays else {
+                dayCount = 0
+                last = nil
+                return
+            }
+
+            // A date-line change can skip a whole date. Check transitions rather than walking
+            // every date in a long horizon. Ordinary clock changes leave the civil count intact.
+            var skipped: [PlanDay] = []
+            var cursor = today.startDate(in: calendar)
+            let deadline = exam.startDate(in: calendar)
+            while let change = calendar.timeZone.nextDaylightSavingTimeTransition(after: cursor),
+                  change > cursor, change <= deadline {
+                let before = PlanDay(date: change.addingTimeInterval(-1), calendar: calendar)
+                let after = PlanDay(date: change, calendar: calendar)
+                if before < after, before.days(to: after, calendar: civil) > 1 {
+                    skipped.append(before.adding(days: 1, calendar: civil))
+                }
+                cursor = change
+            }
+            dayCount = max(0, span - skipped.count - goal.bufferDays)
+            guard dayCount > 0 else {
+                last = nil
+                return
+            }
+            var candidate = today.adding(days: dayCount - 1, calendar: civil)
+            for date in skipped where date <= candidate {
+                candidate = candidate.adding(days: 1, calendar: civil)
+            }
+            last = candidate
+        }
+
         static func precedes(_ lhs: Self, _ rhs: Self) -> Bool {
             (lhs.dayCount, lhs.exam, lhs.goal.id) < (rhs.dayCount, rhs.exam, rhs.goal.id)
+        }
+    }
+}
+
+extension StudyPlan.Day {
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        day = try values.decode(PlanDay.self, forKey: .day)
+        capacityMinutes = try values.decode(Int.self, forKey: .capacityMinutes)
+        plannedMinutes = try values.decode(Int.self, forKey: .plannedMinutes)
+        allocations = try values.decode([StudyPlan.Allocation].self, forKey: .allocations)
+        guard plannedMinutes >= 0, plannedMinutes <= capacityMinutes else {
+            throw DecodingError.dataCorruptedError(forKey: .plannedMinutes, in: values,
+                                                   debugDescription: "Planned minutes must fit the daily capacity.")
+        }
+        var unaccounted = plannedMinutes
+        for allocation in allocations {
+            guard allocation.minutes > 0, allocation.minutes <= unaccounted else {
+                throw DecodingError.dataCorruptedError(forKey: .allocations, in: values,
+                                                       debugDescription: "Invalid allocation duration.")
+            }
+            unaccounted -= allocation.minutes
+        }
+        guard unaccounted == 0 else {
+            throw DecodingError.dataCorruptedError(forKey: .allocations, in: values,
+                                                   debugDescription: "Allocations must total the planned minutes.")
         }
     }
 }
