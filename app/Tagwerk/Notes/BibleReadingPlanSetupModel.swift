@@ -16,6 +16,7 @@ final class BibleReadingPlanSetupModel {
     /// `Calendar` weekdays (1 = Sunday) on which a section is due.
     var weekdays: Set<Int> = Set(1...7)
     var startDay: PlanDay
+    private var submitted = false
 
     /// The plan whose pace is changed; `nil` while a new plan is created.
     @ObservationIgnored private let editedPlan: BibleReadingPlanRecord?
@@ -153,7 +154,7 @@ final class BibleReadingPlanSetupModel {
         return isEditing ? preview.sections.count - preview.doneCount : preview.sections.count
     }
 
-    var canSave: Bool { !weekdays.isEmpty && sectionCount > 0 }
+    var canSave: Bool { !submitted && !weekdays.isEmpty && sectionCount > 0 }
 
     /// The day the last section is expected; `nil` without a reading day.
     var endDay: PlanDay? {
@@ -186,12 +187,18 @@ final class BibleReadingPlanSetupModel {
     @discardableResult
     func save() -> UUID? {
         guard canSave else { return nil }
+        // Block repeat taps and synchronous callbacks until the sheet closes or the write fails.
+        submitted = true
+        let id: UUID?
         if let editedPlan {
-            store.updateReadingPlan(editedPlan, unit: unit, amount: amount, weekdays: weekdays, today: today)
-            return editedPlan.id
+            let saved = store.updateReadingPlan(editedPlan, unit: unit, amount: amount, weekdays: weekdays, today: today)
+            id = saved ? editedPlan.id : nil
+        } else {
+            let range = usesWholeBook ? (1, chapterCount) : (fromChapter, toChapter)
+            id = store.createReadingPlan(book: book, fromChapter: range.0, toChapter: range.1, unit: unit, amount: amount,
+                                         weekdays: weekdays, startDay: startDay)?.id
         }
-        let range = usesWholeBook ? (1, chapterCount) : (fromChapter, toChapter)
-        return store.createReadingPlan(book: book, fromChapter: range.0, toChapter: range.1, unit: unit, amount: amount,
-                                       weekdays: weekdays, startDay: startDay)?.id
+        if id == nil { submitted = false }
+        return id
     }
 }

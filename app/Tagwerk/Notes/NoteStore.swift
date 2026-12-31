@@ -22,6 +22,7 @@ final class NoteStore {
 
     /// Internal, so the extensions for journal and Bible Study in other files write through the same context.
     @ObservationIgnored let context: ModelContext
+    @ObservationIgnored private let saveContext: (ModelContext) throws -> Void
     @ObservationIgnored private let logger = Logger(subsystem: "local.tagwerk", category: "notes")
     @ObservationIgnored let now: () -> Date
     /// Bumped by every write; views read it to follow changes.
@@ -49,8 +50,10 @@ final class NoteStore {
     /// its attachments with it.
     @ObservationIgnored let attachments: NoteAttachmentStore?
 
-    init(context: ModelContext, now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil) {
+    init(context: ModelContext, saveContext: @escaping (ModelContext) throws -> Void = { try $0.save() },
+         now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil) {
         self.context = context
+        self.saveContext = saveContext
         self.now = now
         self.attachments = attachments
         // Code that saves the context without the store (the backup restore) leaves the caches stale; its save invalidates them.
@@ -564,7 +567,7 @@ final class NoteStore {
     @discardableResult
     func save(affectsHabits: Bool = true, affectsBibleStudy: Bool = false) -> Bool {
         do {
-            try context.save()
+            try saveContext(context)
         } catch {
             logger.error("Saving notes failed: \(error.localizedDescription, privacy: .public)")
             return false
