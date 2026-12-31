@@ -435,6 +435,16 @@
         }
       }
     },
+    "%@ bis einschließlich %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ at or below %@"
+          }
+        }
+      }
+    },
     "%@ bisher gespart": {
       "localizations": {
         "en": {
@@ -1715,6 +1725,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · finished"
+          }
+        }
+      }
+    },
+    "%@ über %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ above %@"
           }
         }
       }
@@ -6613,6 +6633,16 @@
         }
       }
     },
+    "95-%-Intervall der Differenz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "95% interval for the difference"
+          }
+        }
+      }
+    },
     "= Noch": {
       "localizations": {
         "en": {
@@ -9670,6 +9700,16 @@
         }
       }
     },
+    "Anteil hoher Bewertungen an lokal erledigten Aufgaben mit noch belegbarer manueller Bewertung beim Abschluss.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share of high ratings among completed local tasks with a verifiable manual rating at completion."
+          }
+        }
+      }
+    },
     "Antippen setzt oder entfernt eine Erinnerung.": {
       "localizations": {
         "en": {
@@ -11431,6 +11471,16 @@
         }
       }
     },
+    "Ausgeschlossene Wochen einschließlich Randwochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluded weeks including partial weeks"
+          }
+        }
+      }
+    },
     "Ausgewählt": {
       "localizations": {
         "en": {
@@ -12021,6 +12071,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ended on %1$@ · %2$lld of %3$lld sections read"
+          }
+        }
+      }
+    },
+    "Beendete freie und lokale Aufgaben-Timer ohne Pausen, auf Kalendertage verteilt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished free and local task timers excluding breaks, split across calendar days."
           }
         }
       }
@@ -13211,6 +13271,16 @@
         }
       }
     },
+    "Bis einschließlich Grenze (n)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At or below threshold (n)"
+          }
+        }
+      }
+    },
     "Bis hier als gelesen markieren": {
       "localizations": {
         "en": {
@@ -14002,6 +14072,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Books, PDF, chapters, reading plan"
+          }
+        }
+      }
+    },
+    "CSV exportieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export CSV"
           }
         }
       }
@@ -15116,6 +15196,16 @@
         }
       }
     },
+    "Das konservative 95-%-Intervall setzt eine vorab festgelegte Grenze und unabhängige, innerhalb jeder Gruppe gleich verteilte Beobachtungen voraus. Zeitliche Abhängigkeiten, Trends und selektive Einträge können täuschen. Mehrfachvergleiche sind nicht korrigiert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The conservative 95% interval assumes a preset threshold and independent observations with the same distribution within each group. Serial dependence, trends and selective logging can mislead. There is no adjustment for multiple comparisons."
+          }
+        }
+      }
+    },
     "Das lokale Apple-Modell erhält nur die Vorschau. Prüfe die kürzere Auswahl vor der Übernahme.": {
       "localizations": {
         "en": {
@@ -16195,6 +16285,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This alert time has already passed."
+          }
+        }
+      }
+    },
+    "Der Interquartilsabstand (IQR) beschreibt die Streuung der mittleren Hälfte. Spearman reicht von −1 (gegenläufig) bis +1 (gleichläufig).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The interquartile range (IQR) measures the spread of the middle half. Spearman ranges from −1 (opposite directions) to +1 (same direction)."
           }
         }
       }
@@ -19057,12 +19157,32 @@
         }
       }
     },
+    "Die lokalen Daten sind nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local data is unavailable."
+          }
+        }
+      }
+    },
     "Die persönliche Planung hat sich geändert. Öffne sie erneut.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The personal plan has changed. Open it again."
+          }
+        }
+      }
+    },
+    "Die unverschlüsselte Datei enthält Datumsangaben und nur die beiden gewählten Messreihen mit Lücken. Wähle „Auf meinem iPhone“ für eine lokale Kopie.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The unencrypted file contains dates and only the two selected series, including gaps. Choose “On My iPhone” for a local copy."
           }
         }
       }
@@ -19890,6 +20010,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This iPhone"
+          }
+        }
+      }
+    },
+    "Differenz und Intervall erfordern mindestens sieben Paare je Gruppe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The difference and interval require at least seven pairs per group."
           }
         }
       }
@@ -21801,6 +21931,16 @@
         }
       }
     },
+    "Energieaufnahme (kcal)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Energy intake (kcal)"
+          }
+        }
+      }
+    },
     "Enge Freunde": {
       "localizations": {
         "en": {
@@ -22187,6 +22327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logged nutrients and water on %@"
+          }
+        }
+      }
+    },
+    "Erfasste Tagesmenge einschließlich gespeicherter Werte anderer Apps, falls aktiviert. Einträge können unvollständig sein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily amount logged, including saved values from other apps if enabled. Entries may be incomplete."
           }
         }
       }
@@ -23015,6 +23165,16 @@
         }
       }
     },
+    "Erstes Signal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First signal"
+          }
+        }
+      }
+    },
     "Ertrag": {
       "localizations": {
         "en": {
@@ -23276,6 +23436,16 @@
         }
       }
     },
+    "Experiment entwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft experiment"
+          }
+        }
+      }
+    },
     "Experiment konnte nicht starten": {
       "localizations": {
         "en": {
@@ -23332,6 +23502,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard experiment draft?"
+          }
+        }
+      }
+    },
+    "Explorativ. Ein Zusammenhang belegt keine Ursache.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exploratory only. An association does not establish causation."
+          }
+        }
+      }
+    },
+    "Export fehlgeschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export failed"
           }
         }
       }
@@ -23541,6 +23731,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Missing attachments"
+          }
+        }
+      }
+    },
+    "Fehlende Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing days"
           }
         }
       }
@@ -24271,6 +24471,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Focus time"
+          }
+        }
+      }
+    },
+    "Fokuszeit (Min.)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus time (min)"
           }
         }
       }
@@ -27725,6 +27935,16 @@
         }
       }
     },
+    "Gib einen gültigen Grenzwert ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid threshold."
+          }
+        }
+      }
+    },
     "Gib mindestens %lld Zeichen ein.": {
       "localizations": {
         "en": {
@@ -28437,6 +28657,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gold"
+          }
+        }
+      }
+    },
+    "Grenze für das erste Signal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First signal threshold"
+          }
+        }
+      }
+    },
+    "Grenzwert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Threshold"
           }
         }
       }
@@ -29178,6 +29418,16 @@
         }
       }
     },
+    "Hoher Anspruch (Anteil 0–1)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High demand (fraction 0–1)"
+          }
+        }
+      }
+    },
     "Häkchen": {
       "localizations": {
         "en": {
@@ -29325,6 +29575,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Listening … · say yes, no, or what should be different"
+          }
+        }
+      }
+    },
+    "IQR %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IQR %@"
           }
         }
       }
@@ -30804,12 +31064,32 @@
         }
       }
     },
+    "Ist minus Schätzung (Min.)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actual minus estimated (min)"
+          }
+        }
+      }
+    },
     "JJJJ-MM-TT": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "YYYY-MM-DD"
+          }
+        }
+      }
+    },
+    "JSON exportieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export JSON"
           }
         }
       }
@@ -34832,6 +35112,16 @@
     "Leeren": {
       "shouldTranslate": false
     },
+    "Lege die Grenze vor dem Vergleich fest. Der Startwert ist frei änderbar und keine Empfehlung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set the threshold before comparing. The initial value is editable and is not a recommendation."
+          }
+        }
+      }
+    },
     "Legt eine Notiz im Ordner „Rezepte“ an, mit den Zutaten in den Mengen des Rezepts.": {
       "localizations": {
         "en": {
@@ -36103,6 +36393,16 @@
         }
       }
     },
+    "Manuell abgehakte Gewohnheiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manually checked habits"
+          }
+        }
+      }
+    },
     "Manuell erfasst": {
       "localizations": {
         "en": {
@@ -36265,6 +36565,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep the units"
+          }
+        }
+      }
+    },
+    "Median %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Median %@"
+          }
+        }
+      }
+    },
+    "Median bis einschließlich Grenze": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Median at or below threshold"
+          }
+        }
+      }
+    },
+    "Median über der Grenze": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Median above threshold"
+          }
+        }
+      }
+    },
+    "Mediandifferenz (obere minus untere Gruppe)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difference in medians (upper minus lower group)"
           }
         }
       }
@@ -36863,6 +37203,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "At least %lld characters. Write the password down in a safe place: Tagwerk does not know it and cannot reset it."
+          }
+        }
+      }
+    },
+    "Mindestens ein Signal ist konstant. Eine Rangkorrelation ist nicht definiert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least one signal is constant. Rank correlation is undefined."
           }
         }
       }
@@ -38152,6 +38502,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Music note"
+          }
+        }
+      }
+    },
+    "Musterlabor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pattern lab"
+          }
+        }
+      }
+    },
+    "Musterlabor aktivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable pattern lab"
+          }
+        }
+      }
+    },
+    "Musterlabor öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open pattern lab"
           }
         }
       }
@@ -40747,6 +41127,16 @@
         }
       }
     },
+    "Nur bereits geladene Schrittzahlen aus Gewohnheiten und Wochenrückblick.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only step counts already loaded in habits and the weekly review."
+          }
+        }
+      }
+    },
     "Nur deine Änderungen werden gesichert.": {
       "localizations": {
         "en": {
@@ -40996,6 +41386,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only encrypted backup files protect the text of the note."
+          }
+        }
+      }
+    },
+    "Nur vollständige Paare zählen. Fehlt mindestens ein Wert, bleibt der Tag offen. Der heutige Tag kann noch unvollständig sein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only complete pairs count. Days missing either value stay blank. Today’s data may still be incomplete."
           }
         }
       }
@@ -43808,6 +44208,16 @@
         }
       }
     },
+    "Prüfe beide Varianten für einzelne Tage. Erst beim Start wird das Experiment gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that both options work for individual days. Nothing is saved until you start the experiment."
+          }
+        }
+      }
+    },
     "Prüfe das Startdatum und ob schon ein Experiment läuft. Deine Eingaben bleiben im Formular.": {
       "localizations": {
         "en": {
@@ -45401,6 +45811,16 @@
         }
       }
     },
+    "Schlafdauer (Min.)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep duration (min)"
+          }
+        }
+      }
+    },
     "Schlafverlauf": {
       "localizations": {
         "en": {
@@ -46740,6 +47160,16 @@
         }
       }
     },
+    "Signale vergleichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare signals"
+          }
+        }
+      }
+    },
     "Siri & Kurzbefehle": {
       "localizations": {
         "en": {
@@ -47262,6 +47692,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Savings goals"
+          }
+        }
+      }
+    },
+    "Spearman-Rangkorrelation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spearman rank correlation"
           }
         }
       }
@@ -49088,6 +49528,16 @@
         }
       }
     },
+    "Tagesmedian der Abweichungen lokaler Abschlüsse mit Messung und positiver Schätzung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily median error for completed local tasks with measured time and a positive estimate."
+          }
+        }
+      }
+    },
     "Tagesmittel": {
       "localizations": {
         "en": {
@@ -49114,6 +49564,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Daily mean · budget %@"
+          }
+        }
+      }
+    },
+    "Tagespaare (n)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily pairs (n)"
           }
         }
       }
@@ -49656,6 +50116,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pause Tagwerk notifications"
+          }
+        }
+      }
+    },
+    "Tagwerk-Schlaftimer, summiert am Tag des Aufwachens.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk sleep timer, added up on the day you wake up."
           }
         }
       }
@@ -51511,6 +51981,16 @@
         }
       }
     },
+    "Unter sieben vollständigen Paaren bleiben die Kennzahlen verborgen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistics are hidden for fewer than seven complete pairs."
+          }
+        }
+      }
+    },
     "Unteraufgaben": {
       "localizations": {
         "en": {
@@ -51862,12 +52342,42 @@
         }
       }
     },
+    "Vergleich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparison"
+          }
+        }
+      }
+    },
     "Vergleichbare Tage": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Comparable days"
+          }
+        }
+      }
+    },
+    "Vergleichbare Tage, an denen beide Varianten sicher möglich sind.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparable days when both options are safe."
+          }
+        }
+      }
+    },
+    "Vergleiche zwei Signale aus bereits vorhandenen Daten auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare two signals using data already on this device."
           }
         }
       }
@@ -52258,6 +52768,16 @@
         }
       }
     },
+    "Verschiedene manuelle Gewohnheiten mit Haken. Automatische Quellen zählen nie.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distinct manually checked manual habits. Automatic sources never count."
+          }
+        }
+      }
+    },
     "Verschlüsselt nicht: Datenbank und Sicherung enthalten gesperrte Notizen im Klartext.": {
       "localizations": {
         "en": {
@@ -52534,6 +53054,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change from previous week"
+          }
+        }
+      }
+    },
+    "Viel höher": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Much higher"
+          }
+        }
+      }
+    },
+    "Viel niedriger": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Much lower"
           }
         }
       }
@@ -54021,6 +54561,16 @@
         }
       }
     },
+    "Wasser (ml)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water (ml)"
+          }
+        }
+      }
+    },
     "Wasser erfassen": {
       "localizations": {
         "en": {
@@ -55008,6 +55558,16 @@
         }
       }
     },
+    "Wie hoch war „%@“ heute im Vergleich zu sonst?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How high was “%@” today compared with usual?"
+          }
+        }
+      }
+    },
     "Wie konzentriert warst du beim Üben?": {
       "localizations": {
         "en": {
@@ -55044,6 +55604,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "How are my goals, projects and tasks going?"
+          }
+        }
+      }
+    },
+    "Wie unterscheidet sich „%@“ bei zwei Varianten von „%@“?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How does “%@” differ between two variations of “%@”?"
           }
         }
       }
@@ -55713,6 +56283,16 @@
         }
       }
     },
+    "Wochenpaare (n)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly pairs (n)"
+          }
+        }
+      }
+    },
     "Wochenplan für %@: %@": {
       "localizations": {
         "en": {
@@ -55779,6 +56359,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekdays"
+          }
+        }
+      }
+    },
+    "Wochenwerte sind Mediane von Montag bis Sonntag. Nur sieben vollständig erfasste Tage bilden ein Wochenpaar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly values are medians from Monday to Sunday. A weekly pair requires seven complete days."
           }
         }
       }
@@ -56497,6 +57087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time pressure"
+          }
+        }
+      }
+    },
+    "Zeiteinheit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time unit"
           }
         }
       }
@@ -58131,6 +58731,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Two times with fewer consequences"
+          }
+        }
+      }
+    },
+    "Zweites Signal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second signal"
           }
         }
       }
@@ -61777,6 +62387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Above the target"
+          }
+        }
+      }
+    },
+    "Über der Grenze (n)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Above threshold (n)"
           }
         }
       }

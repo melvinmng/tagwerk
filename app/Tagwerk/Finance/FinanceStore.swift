@@ -342,6 +342,13 @@ final class FinanceStore {
 
     // MARK: Recurring items
 
+    /// Exclusion only. Project the linkage column without reading amounts, titles or notes.
+    func cancellationTaskKeysToExclude() throws -> Set<String> {
+        var descriptor = FetchDescriptor<FinanceRecurringRecord>(predicate: #Predicate { $0.cancelTaskKey != nil })
+        descriptor.propertiesToFetch = [\.cancelTaskKey]
+        return Set(try context.fetch(descriptor).compactMap(\.cancelTaskKey))
+    }
+
     /// Oldest first.
     func recurring() -> [FinanceRecurringRecord] {
         _ = revision

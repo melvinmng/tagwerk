@@ -29,7 +29,9 @@ struct WeekReflectionSections: View {
             Text("Gewohnheiten").foregroundStyle(.secondaryText)
         }
 
-        ExperimentReviewSection(planning: environment.planning, route: $experimentDestination)
+        if environment.modules.isEnabled(.experiments) {
+            ExperimentReviewSection(planning: environment.planning, route: $experimentDestination)
+        }
 
         WeekReflectionFields(reflection: $model.reflection)
 
