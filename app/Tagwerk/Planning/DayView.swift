@@ -65,7 +65,7 @@ struct DayView: View {
         .unmarkConfirmation(event: $unmarking, model: model, undo: environment.undo)
         .sheet(isPresented: $editingHours) {
             if let plan = model.days.first {
-                DayOverrideSheet(day: plan.day, calendar: model.calendar, current: model.workHours(on: plan.day)) { value in
+                DayOverrideSheet(day: plan.day, model: model) { value in
                     model.setDayOverride(value, on: plan.day)
                     Task { await model.reload() }
                 }
