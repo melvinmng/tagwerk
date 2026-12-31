@@ -15400,6 +15400,16 @@
         }
       }
     },
+    "Dein Entwurf weicht von der gespeicherten Notiz ab. Wähle eine Fassung aus. Die andere wird verworfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your draft differs from the saved note. Choose one version. The other will be discarded."
+          }
+        }
+      }
+    },
     "Dein Entwurf wird erst gesendet, wenn du auf Senden tippst.": {
       "localizations": {
         "en": {
@@ -15769,6 +15779,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This item is no longer available or visible to you in Jira."
+          }
+        }
+      }
+    },
+    "Der Entwurf bleibt nur verfügbar, solange die App läuft.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The draft is only available while the app is running."
           }
         }
       }
@@ -17721,6 +17741,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The note is too long to translate."
+          }
+        }
+      }
+    },
+    "Die Notiz konnte nicht gelesen oder gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t read or save the note."
           }
         }
       }
@@ -26407,6 +26437,26 @@
         }
       }
     },
+    "Gespeicherte Fassung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved version"
+          }
+        }
+      }
+    },
+    "Gespeicherte Fassung behalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep saved version"
+          }
+        }
+      }
+    },
     "Gespeicherte Filter": {
       "localizations": {
         "en": {
@@ -34033,6 +34083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This food has been changed or deleted."
+          }
+        }
+      }
+    },
+    "Leer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty"
           }
         }
       }
