@@ -58,19 +58,60 @@ struct RecallScheduleTests {
         #expect(schedule.dueDay == east)
     }
 
-    @Test func longSequencesBoundIntervalAndEase() throws {
-        var schedule = try RecallSchedule.review(.easy, on: start)
-        for _ in 0..<25 {
-            schedule = try RecallSchedule.review(.easy, on: schedule.dueDay, previous: schedule)
+    @Test func longSequenceUsesUncappedEaseAndIntervals() throws {
+        let expected = [1, 6, 17, 48, 140, 420, 1302, 4167, 13752, 46757, 163650]
+        var previous: RecallSchedule?
+        for (index, days) in expected.enumerated() {
+            let schedule = try RecallSchedule.review(.easy, on: previous?.dueDay ?? start, previous: previous)
+            #expect(schedule.intervalDays == days)
+            #expect(schedule.easeHundredths == 250 + (index + 1) * 10)
+            #expect(schedule.lastReviewDay.days(to: schedule.dueDay, calendar: makeCalendar("UTC")) == days)
+            let data = try JSONEncoder().encode(schedule)
+            #expect(try JSONDecoder().decode(RecallSchedule.self, from: data) == schedule)
+            previous = schedule
         }
-        #expect(schedule.easeHundredths == 300)
-        #expect(schedule.intervalDays == 36_500)
-        #expect(schedule.lastReviewDay.days(to: schedule.dueDay, calendar: makeCalendar("UTC")) == 36_500)
-        for _ in 0..<6 {
-            schedule = try RecallSchedule.review(.again, on: schedule.dueDay, previous: schedule)
+        let mature = try #require(previous)
+        let late = PlanDay(year: 9999, month: 12, day: 30)
+        #expect(throws: RecallSchedule.ScheduleError.invalidDay) {
+            try RecallSchedule.review(.easy, on: late, previous: mature)
+        }
+        let lapse = try RecallSchedule.review(.again, on: late, previous: mature)
+        #expect(lapse.easeHundredths == 306)
+        #expect(lapse.dueDay == PlanDay(year: 9999, month: 12, day: 31))
+    }
+
+    @Test func relearningAtMinimumEaseSurvivesRestore() throws {
+        var schedule = try RecallSchedule.review(.again, on: start)
+        for grade in [RecallRating.again, .again, .hard, .hard, .hard] {
+            schedule = try RecallSchedule.review(grade, on: schedule.dueDay, previous: schedule)
         }
         #expect(schedule.easeHundredths == 130)
-        #expect(schedule.intervalDays == 1)
+        #expect(schedule.intervalDays == 8)
+        let data = try JSONEncoder().encode(schedule)
+        #expect(try JSONDecoder().decode(RecallSchedule.self, from: data) == schedule)
+    }
+
+    @Test func decodesFixedVersionOneFixture() throws {
+        let fixture = """
+        {"version":1,"lastReviewDay":{"year":2028,"month":2,"day":28},
+         "repetitions":3,"intervalDays":17,"easeHundredths":280}
+        """
+        let restored = try JSONDecoder().decode(RecallSchedule.self, from: Data(fixture.utf8))
+        #expect(restored.dueDay == PlanDay(year: 2028, month: 3, day: 16))
+        #expect(try RecallSchedule.review(.easy, on: restored.dueDay, previous: restored).intervalDays == 48)
+    }
+
+    @Test func impossibleStreaksAreRejected() throws {
+        for (count, days, ease) in [(3, 36_500, 280), (Int.max, 8, 130), (3, 17, 130),
+                                    (3, 17, Int.max - 1), (0, 1, 10_000), (4, 17, 290)] {
+            let fixture = """
+            {"version":1,"lastReviewDay":{"year":2028,"month":2,"day":28},
+             "repetitions":\(count),"intervalDays":\(days),"easeHundredths":\(ease)}
+            """
+            #expect(throws: DecodingError.self) {
+                try JSONDecoder().decode(RecallSchedule.self, from: Data(fixture.utf8))
+            }
+        }
     }
 
     @Test func versionOneRoundTripPreservesNextReview() throws {
