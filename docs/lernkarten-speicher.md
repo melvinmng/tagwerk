@@ -74,7 +74,7 @@ Der vorherige SwiftData-Bestand enthält keine eigenen Lernkarten. `TagwerkSchem
 
 ## Privater Abgleich
 
-Die App nutzt den bestehenden privaten CloudKit-Datenbestand mit den Schlüsseln `RecallDeckRecord/<UUID>` und `RecallCardRecord/<UUID>`. Der Hauptsnapshot verwendet für Lernstapel mindestens Version 2. Sind zusätzlich neuere Tabellen vorhanden, gilt Version 3. Ältere Clients halten den Abgleich bis zur Aktualisierung an. Die getrennte Buchdatei und ihr Versionsfeld bleiben unverändert.
+Die App nutzt den bestehenden privaten CloudKit-Datenbestand mit den Schlüsseln `RecallDeckRecord/<UUID>` und `RecallCardRecord/<UUID>`. Der Hauptsnapshot verwendet für Lernstapel mindestens Version 2. Schlafnächte, Versuche, Lernziele und Playbooks erfordern mindestens Version 3, ein geführter Profilkatalog mindestens Version 4 und Entscheidungskarten Version 5. Bei mehreren Tabellen gilt die höchste erforderliche Version. Ältere Clients halten den Abgleich bis zur Aktualisierung an. Die getrennte Buchdatei und ihr Versionsfeld bleiben unverändert.
 
 Der Abgleich prüft beide Seiten und den zusammengeführten Bestand vor der Veröffentlichung. Änderungen verschiedener Karten können getrennt übernommen werden. Abweichende Versionen derselben Karte einschließlich ihrer Bewertungen erfordern eine Entscheidung. Löschung gegen Änderung eines Stapels umfasst die zugehörigen Karten. Dieselbe Ereignis-ID auf verschiedenen Karten erfordert eine gemeinsame Entscheidung. Ändert sich einer der geprüften Werte, verfällt die alte Auswahl. Die Konfliktanzeige enthält nur Gattungsbezeichnungen und Änderungsarten. Inhalte werden weder als Titel übernommen noch an Telemetrie übergeben.
 
