@@ -181,3 +181,100 @@ final class FoodLookupUITests: UITestCase {
         XCTAssertFalse(app.buttons[AccessibilityID.FoodLookup.agreeButton].firstMatch.exists, "The consent showed for an own food")
     }
 }
+
+/// Only the last word distinguishes these foods. A truncated label can still expose its full text to VoiceOver.
+final class FoodResultLayoutUITests: UITestCase {
+    private let prefix = "Demo Skyr mit feinen Haferflocken und gerösteten Mandeln in der Sorte"
+
+    override var extraLaunchArguments: [String] {
+        let size = name.contains("LargestText") ? ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestNarrow"] : []
+        return ["-TagwerkDemoFoodLookup", "-TagwerkUITestLongFoodNames"] + size
+    }
+
+    func testOwnFoodAtLargestTextOpensMatchingAmount() throws {
+        openFoods()
+        let food = try checkPair(online: false, large: true)
+        food.tap()
+        XCTAssertTrue(app.navigationBars["Menge"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts[prefix + " Vanille"].firstMatch.waitForExistence(timeout: Self.timeout))
+        scrollTo(app.textFields[AccessibilityID.Food.amountField].firstMatch)
+    }
+
+    func testOnlineFoodAtLargestTextOpensMatchingPreview() throws {
+        openFoods()
+        openOnlineSearch()
+        let product = try checkPair(online: true, large: true)
+        product.tap()
+        XCTAssertTrue(app.navigationBars["Produkt"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts[prefix + " Vanille"].firstMatch.waitForExistence(timeout: Self.timeout))
+        scrollTo(app.staticTexts["Demomolkerei · 150 g"].firstMatch)
+    }
+
+    func testLongFoodResultsStayCompactAtStandardSize() throws {
+        openFoods()
+        _ = try checkPair(online: false, large: false)
+        openOnlineSearch()
+        _ = try checkPair(online: true, large: false)
+    }
+
+    private func openFoods() {
+        tab("Erfassen")
+        let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen")).firstMatch
+        dragUntilClearOfBars(meal, towardsTopWhileAbsent: true, what: "Quick meal entry")
+        meal.tap()
+        typeIn("Was hast du gegessen?", text: "Skyr")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        waitUntilGone(app.keyboards.firstMatch)
+        scrollTo(app.buttons["Meine Lebensmittel"].firstMatch, maxSwipes: 16)
+        selectSegment("Meine Lebensmittel")
+    }
+
+    private func openOnlineSearch() {
+        let search = app.buttons[AccessibilityID.FoodLookup.searchRow].firstMatch
+        scrollTo(search, maxSwipes: 24)
+        search.tap()
+        let agree = app.buttons[AccessibilityID.FoodLookup.agreeButton].firstMatch
+        XCTAssertTrue(agree.waitForExistence(timeout: Self.timeout))
+        scrollTo(agree, maxSwipes: 40)
+        agree.tap()
+        XCTAssertTrue(app.navigationBars["Online suchen"].waitForExistence(timeout: Self.timeout))
+    }
+
+    private func checkPair(online: Bool, large: Bool) throws -> XCUIElement {
+        let rows = online
+            ? app.descendants(matching: .any).matching(identifier: AccessibilityID.FoodLookup.results)
+            : app.buttons.matching(identifier: AccessibilityID.Food.row)
+        func result(_ flavor: String) -> XCUIElement {
+            rows.matching(NSPredicate(format: "label CONTAINS %@", prefix + " " + flavor)).firstMatch
+        }
+        let natural = result("Natur")
+        let vanilla = result("Vanille")
+        scrollTo(natural, maxSwipes: 16)
+        XCTAssertTrue(natural.label.contains("je 100 g"))
+        XCTAssertTrue(natural.label.contains("62 kcal"))
+        scrollTo(vanilla, maxSwipes: 16)
+        // The entire row can be taller than the viewport. Bring its suffix and details above the bottom bar.
+        if large {
+            for _ in 0..<12 {
+                if vanilla.frame.maxY <= app.frame.maxY - 50 { break }
+                dragPage(towardsTop: false)
+            }
+            XCTAssertLessThanOrEqual(vanilla.frame.maxY, app.frame.maxY - 50)
+        }
+        waitUntilScreenIsStable()
+        XCTAssertTrue(vanilla.isHittable)
+        let details = online ? ["Demomolkerei", "150 g", "Angaben unvollständig"] : ["je 100 g", "87 kcal", "9 g Eiweiß"]
+        for detail in details {
+            XCTAssertTrue(vanilla.label.contains(detail), "Missing detail: \(detail)")
+        }
+        if large {
+            // At 320 points the name alone occupies at least seven AX5 body lines, before the captions.
+            XCTAssertLessThanOrEqual(vanilla.frame.width, 320)
+            XCTAssertGreaterThan(vanilla.frame.height, 450)
+            try AuditAllowlist.audit(app, screen: online ? "AX5 Online suchen" : "AX5 Meine Lebensmittel", for: [.textClipped])
+        } else {
+            XCTAssertLessThan(vanilla.frame.height, 115)
+        }
+        return vanilla
+    }
+}

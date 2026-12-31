@@ -284,6 +284,13 @@ final class AppEnvironment {
 
     private static func makeFoodStore(container: ModelContainer) -> FoodStore {
         #if DEBUG && targetEnvironment(simulator)
+        if UITestMode.isActive, DemoProductTransport.usesLongNames, DemoProductTransport.isRequested {
+            let store = FoodStore(container: container)
+            let prefix = DemoProductTransport.longNamePrefix
+            store.save(FoodValue(name: prefix + " Natur", reference: .per100g, kcal: 62, protein: 11))
+            store.save(FoodValue(name: prefix + " Vanille", reference: .per100g, kcal: 87, protein: 9))
+            return store
+        }
         if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFailFirstFoodSave") {
             var shouldFail = true
             return FoodStore(container: container, saveContext: { context in
