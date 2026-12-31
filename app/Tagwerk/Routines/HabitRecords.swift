@@ -88,16 +88,26 @@ final class HabitStore {
     }
 
     /// Inserts or updates by id; the name is trimmed and cut to `HabitRules.nameLimit` characters.
-    func save(_ habit: Habit) {
+    /// With an original, update only the same unchanged record. Reordering is independent of form edits.
+    @discardableResult
+    func save(_ habit: Habit, replacing original: Habit? = nil) -> Bool {
         var habit = habit
         habit.name = String(habit.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(HabitRules.nameLimit))
         habit.daysPerWeek = min(7, max(1, habit.daysPerWeek))
-        if let record = record(habit.id) {
+        let record = record(habit.id)
+        if var original {
+            guard let current = record?.value else { return false }
+            original.order = current.order
+            guard original == current else { return false }
+            habit.order = current.order
+        }
+        if let record {
             record.apply(habit)
         } else {
             context.insert(HabitRecord(habit, createdAt: now()))
         }
         try? context.save()
+        return true
     }
 
     /// Removes the habit and its manual checks.
