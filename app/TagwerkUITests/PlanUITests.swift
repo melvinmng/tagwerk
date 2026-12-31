@@ -193,7 +193,19 @@ final class PlanUITests: UITestCase {
         tapButton("Woche")
         // Today can lie further down in the list; the rows exist only while they are on screen.
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
-        dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: "Weekly appointment")
+        eventually("The week is not selected") { app.buttons["Woche"].firstMatch.isSelected }
+        // The day and week both expose this appointment during the transition.
+        // Query a single snapshot per step so a recycled cell cannot disappear
+        // between a separate existence check and a frame read.
+        waitUntilScreenIsStable()
+        for _ in 0..<8 {
+            if let snapshot = try? row.snapshot(), !snapshot.frame.isEmpty,
+               snapshot.frame.minY >= app.frame.height * 0.22,
+               snapshot.frame.maxY < app.tabBars.firstMatch.frame.minY { break }
+            dragPageSlowly(by: -app.frame.height * 0.30)
+            waitUntilScreenIsStable()
+        }
+        XCTAssertTrue(isClearOfBars(row), "The weekly appointment must be reachable")
         XCTAssertTrue(row.label.contains("15:00"))
         XCTAssertEqual(row.label.components(separatedBy: "16:00").count, 2)
         try Self.exportLayout(app, screen: "Planen › Wochenzeiten")
