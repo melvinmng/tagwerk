@@ -3,6 +3,7 @@ import TagwerkFinance
 
 struct FinanceRecurringPage: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var deletionFailed = false
     @State private var query = ""
     @State private var sheet: Sheet?
     @State private var newlyAddedID: UUID?
@@ -131,6 +132,9 @@ struct FinanceRecurringPage: View {
             }
         }
         .adaptiveListSearch(text: $query, prompt: Text("Nach Namen suchen"))
+        .alert("Löschen fehlgeschlagen. Bitte erneut versuchen.", isPresented: $deletionFailed) {
+            Button("OK", role: .cancel) {}
+        }
         .navigationTitle("Wiederkehrend")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -188,19 +192,32 @@ struct FinanceRecurringPage: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("financeRecurring.item.\(record.title)")
         .swipeActions {
-            Button(role: .destructive) { delete(record, model: model) } label: { Label("Löschen", systemImage: "trash") }
+            Button(role: .destructive) {
+                deletionFailed = !Self.delete(record.id, store: model.store, undo: environment.undo)
+            } label: {
+                Label("Löschen", systemImage: "trash")
+            }
         }
     }
 
-    private func delete(_ record: FinanceRecurringRecord, model: FinanceModel) {
-        let id = record.id
-        let date = record.createdAt
-        let paused = record.isPaused
-        let cancelTaskKey = record.cancelTaskKey
-        let draft = record.editDraft
-        model.store.deleteRecurring(id)
-        environment.undo.showDeletion(draft.title) {
-            model.store.restoreRecurring(draft, id: id, date: date, paused: paused, cancelTaskKey: cancelTaskKey)
+    static func delete(_ id: UUID, store: FinanceStore, undo: UndoCenter) -> Bool {
+        guard let snapshot = store.deleteRecurring(id) else { return false }
+        undo.showDeletion(snapshot.draft.title) { [weak undo] in
+            if let undo { restore(snapshot, store: store, undo: undo) }
         }
+        return true
+    }
+
+    private static func restore(_ snapshot: FinanceStore.DeletedRecurring, store: FinanceStore, undo: UndoCenter) {
+        guard !store.restoreRecurring(snapshot) else { return }
+        var notice = UndoCenter.Notice(title: snapshot.draft.title) { [weak undo] in
+            if let undo { restore(snapshot, store: store, undo: undo) }
+        }
+        notice.caption = "Speichern fehlgeschlagen"
+        notice.symbol = "exclamationmark.triangle"
+        notice.actionTitle = "Erneut versuchen"
+        notice.actionSymbol = "arrow.clockwise"
+        notice.actionHint = "Gelöschten Eintrag wiederherstellen"
+        undo.show(notice)
     }
 }

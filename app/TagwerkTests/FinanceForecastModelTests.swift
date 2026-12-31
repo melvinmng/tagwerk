@@ -248,14 +248,19 @@ struct FinanceForecastModelTests {
         let entry = store.addRecurring(draft)
         let id = entry.id
         let date = entry.createdAt
-        store.deleteRecurring(id)
-        store.restoreRecurring(draft, id: id, date: date, paused: true, cancelTaskKey: "local:cancel")
+        store.setPaused(id, true)
+        store.setCancelTaskKey("local:cancel", for: id)
+        let deleted = try #require(store.deleteRecurring(id))
+        #expect(store.restoreRecurring(deleted))
         let restored = try #require(store.recurring().first)
         #expect(restored.id == id)
         #expect(restored.goalID == goal.id)
         #expect(restored.isPaused)
         #expect(restored.cancelTaskKey == "local:cancel")
-        store.restoreRecurring(draft, id: id, date: date, paused: false, cancelTaskKey: nil)
+        #expect(restored.createdAt == date)
+        store.setPaused(id, false)
+        #expect(store.restoreRecurring(deleted))
+        #expect(!restored.isPaused)
         #expect(store.recurring().count == 1)
     }
 
