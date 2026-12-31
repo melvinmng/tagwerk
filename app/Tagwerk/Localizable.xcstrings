@@ -2097,6 +2097,16 @@
         }
       }
     },
+    "%lld / %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / %lld"
+          }
+        }
+      }
+    },
     "%lld Abschnitte": {
       "localizations": {
         "en": {
@@ -11547,6 +11557,16 @@
         }
       }
     },
+    "Auswahl zusammenfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarize selection"
+          }
+        }
+      }
+    },
     "Auswahl übernehmen": {
       "localizations": {
         "en": {
@@ -13852,6 +13872,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Book file"
+          }
+        }
+      }
+    },
+    "Buchnotiz öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open book note"
           }
         }
       }
@@ -17436,6 +17466,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can change your selection once your account has loaded."
+          }
+        }
+      }
+    },
+    "Die Auswahl oder der Buchtitel enthält möglicherweise Zugangsdaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selection or book title may contain credentials."
           }
         }
       }
@@ -29369,6 +29409,16 @@
         }
       }
     },
+    "Im Buch lesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read book"
+          }
+        }
+      }
+    },
     "Im Chat anpassen …": {
       "localizations": {
         "en": {
@@ -29970,6 +30020,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add to tasks"
+          }
+        }
+      }
+    },
+    "In Buchnotiz zitieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quote in book note"
           }
         }
       }
@@ -32292,6 +32352,16 @@
         }
       }
     },
+    "Kein auswählbarer Text auf dieser Seite.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This page has no selectable text."
+          }
+        }
+      }
+    },
     "Kein beschreibbares Fälligkeitsfeld": {
       "localizations": {
         "en": {
@@ -34518,6 +34588,16 @@
         }
       }
     },
+    "Lade das PDF oder importiere das Original erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the PDF or import the original again."
+          }
+        }
+      }
+    },
     "Lampe": {
       "localizations": {
         "en": {
@@ -34878,6 +34958,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete the reading plan? Sessions and notes are kept."
+          }
+        }
+      }
+    },
+    "Leseplan nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plan unavailable"
           }
         }
       }
@@ -41013,6 +41103,16 @@
         }
       }
     },
+    "Nächste Seite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next page"
+          }
+        }
+      }
+    },
     "Nächste Termine": {
       "localizations": {
         "en": {
@@ -42263,6 +42363,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download PDF"
+          }
+        }
+      }
+    },
+    "PDF nicht auf diesem Gerät": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF not on this device"
+          }
+        }
+      }
+    },
+    "PDF nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF unavailable"
           }
         }
       }
@@ -46037,6 +46157,16 @@
         }
       }
     },
+    "Seite %lld von %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page %lld of %lld"
+          }
+        }
+      }
+    },
     "Seiten %lld bis %lld": {
       "localizations": {
         "en": {
@@ -46073,6 +46203,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pages per day"
+          }
+        }
+      }
+    },
+    "Seitentext auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select page text"
           }
         }
       }
@@ -50226,6 +50366,16 @@
         }
       }
     },
+    "Textauswahl und Buchnotiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text selection and book note"
+          }
+        }
+      }
+    },
     "Tilgung": {
       "localizations": {
         "en": {
@@ -52873,6 +53023,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Previous pairs"
+          }
+        }
+      }
+    },
+    "Vorherige Seite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous page"
           }
         }
       }
@@ -56677,6 +56837,16 @@
         }
       }
     },
+    "Zitat nicht gespeichert. Prüfe die Buchnotiz, ihre Sperre und den Ordner.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quote not saved. Check the book note, its lock and its folder."
+          }
+        }
+      }
+    },
     "Zu Bible Study": {
       "localizations": {
         "en": {
@@ -57438,6 +57608,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Say something about the suggestion …"
+          }
+        }
+      }
+    },
+    "Zum Zitieren „Notizen“ aktivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Notes to save quotes"
           }
         }
       }

@@ -18,6 +18,7 @@ struct BookSession: View {
     let day: PlanDay
     var showsProgress = false
     @State private var excerpt: BookExcerpt?
+    @State private var reading: ReadingBook?
     @State private var editing: ReadingBook?
     @State private var shifting = false
     @State private var failure: BookLibrary.UpdateFailure?
@@ -40,6 +41,10 @@ struct BookSession: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
+            if environment.modules.isEnabled(.books) {
+                Button("Im Buch lesen") { reading = environment.books.book(book.id) }
+                    .bookAction("reader", for: book)
+            }
             if due, let today = sessions.first {
                 if position.next < day {
                     let missed = min(sessions.count, position.next.days(to: day, calendar: calendar))
@@ -79,6 +84,7 @@ struct BookSession: View {
         } message: {
             Text(verbatim: failure?.message ?? "")
         }
+        .sheet(item: $reading) { BookReader(book: $0, day: day) }
         .sheet(item: $excerpt) { BookSummary(excerpt: $0) }
         .sheet(isPresented: $shifting) { BookPlanEditor(book: book, shift: true, day: day, calendar: calendar) }
         .sheet(item: $editing) { snapshot in

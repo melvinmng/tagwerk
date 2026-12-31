@@ -172,7 +172,9 @@ final class BookLibrary {
 
     func file(_ id: String) -> URL { folder.appending(path: id + ".pdf") }
     func temporary() -> URL { folder.appending(path: UUID().uuidString + ".partial") }
-    func stored(_ id: String) -> Bool { localIDs.contains(id) }
+    func stored(_ id: String) -> Bool {
+        localIDs.contains(id) && FileManager.default.fileExists(atPath: file(id).path)
+    }
     func uploaded(_ id: String) -> Bool { state.files["BookFile/" + id] != nil }
     func book(_ id: String) -> ReadingBook? { state.books[id] }
 

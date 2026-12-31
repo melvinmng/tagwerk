@@ -168,6 +168,7 @@ enum DemoData {
     private static func seedReadingBooks(_ environment: AppEnvironment) throws {
         let library = environment.books
         let day = environment.routines.eveningDay
+        let reader = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBookReader")
         environment.settings.booksInEvening = true
         for (title, chapter) in [("Alpenlicht", "Wege über den Pass"), ("Blaue See", "An der Küste")] {
             let copy = library.temporary()
@@ -175,13 +176,21 @@ enum DemoData {
             try renderer.writePDF(to: copy) { context in
                 for page in 1...4 {
                     context.beginPage()
+                    if reader, page == 4 {
+                        let scan = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 100)).image { image in
+                            image.cgContext.fillEllipse(in: CGRect(x: 10, y: 20, width: 60, height: 60))
+                        }
+                        scan.draw(in: CGRect(x: 0, y: 0, width: 400, height: 500))
+                        continue
+                    }
                     ("\(chapter) \(page)" as NSString).draw(at: CGPoint(x: 30, y: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
                 }
             }
             let book = ReadingBook(id: try BookPDF.digest(copy), title: title, pages: 4, last: 4,
                                    chapters: [.init(title: chapter, start: 1), .init(title: "Rückweg", start: 3)],
-                                   position: .init(read: 0, next: day, budget: 1))
+                                   position: .init(read: reader ? 1 : 0, next: day, budget: 1))
             try library.install(book, copy: copy)
+            if reader, title == "Blaue See" { try FileManager.default.removeItem(at: library.file(book.id)) }
         }
     }
 
