@@ -796,7 +796,7 @@ final class EventLinkSubmission {
 struct TaskLinkPicker: View {
     let model: PlanningModel
     let eventID: String
-    let onDone: () -> Void
+    let onDone: @MainActor () -> Void
     @State private var search = ""
     @State private var linking = EventLinkSubmission()
 
