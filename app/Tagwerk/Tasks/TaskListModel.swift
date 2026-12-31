@@ -183,6 +183,7 @@ final class TaskListModel {
     @ObservationIgnored var onDeleted: ((TaskID) -> Void)?
     /// Called whenever a written task leaves the user's lists (handed over, in no project, done in the selection), on every path.
     @ObservationIgnored var onUnlisted: ((TaskItem, UnlistedReason) -> Void)?
+    @ObservationIgnored let confirmedBatches = ConfirmedTaskBatchService()
     let now: () -> Date
     let calendar: Calendar
 
@@ -962,6 +963,15 @@ final class TaskListModel {
         }
         onAssignmentChanged?(id)
         return updated
+    }
+
+    /// Publish only after the isolated local transaction committed every task and rating.
+    func didCreateLocalBatch(_ created: [TaskItem]) {
+        nextGeneration(for: .local)
+        items.append(contentsOf: created)
+        refreshReminderMarks()
+        refreshWaitingMarks()
+        onActivity?(created.map { TaskActivityRules.created($0, at: now()) })
     }
 
     func createReturning(_ draft: TaskDraft, in source: TaskSource) async throws -> TaskItem {
