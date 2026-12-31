@@ -41,14 +41,16 @@ final class PlanDayControlsUITests: UITestCase {
             let controls = choices + [today, toggle, previous, next]
             XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.plusMenu].firstMatch.isHittable)
             XCTAssertTrue(app.buttons[english ? "Search" : "Suchen"].firstMatch.isHittable)
-            if narrow { XCTAssertLessThanOrEqual(next.frame.maxX - choices[0].frame.minX, 320) }
+            // Read each frame once per stable day. Keep hittability checks live.
+            let frames = controls.map(\.frame)
+            if narrow { XCTAssertLessThanOrEqual(frames[frames.count - 1].maxX - frames[0].minX, 320) }
             for (index, control) in controls.enumerated() {
                 XCTAssertTrue(control.isHittable, "\(variant): \(control.label)")
-                XCTAssertEqual(control.frame.midY, stacked && index < choices.count ? choices[0].frame.midY : center,
+                XCTAssertEqual(frames[index].midY, stacked && index < choices.count ? frames[0].midY : center,
                                accuracy: 2, "\(variant): \(control.label)")
             }
-            for (left, right) in zip(controls, controls.dropFirst()) where left.frame.midY == right.frame.midY {
-                XCTAssertLessThanOrEqual(left.frame.maxX, right.frame.minX + 1)
+            for (left, right) in zip(frames, frames.dropFirst()) where left.midY == right.midY {
+                XCTAssertLessThanOrEqual(left.maxX, right.minX + 1)
             }
             today.tap()
             XCTAssertTrue(today.waitForNonExistence(timeout: Self.timeout))
