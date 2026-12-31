@@ -19,17 +19,21 @@ struct CloudSnapshot: Codable, Equatable {
 
     static func digest(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
 
+    static let decisionVersion = 5
+
     /// A downgraded app can inherit hashes for newer tables. If it can read their snapshot,
     /// its three-way merge can mistake missing adapters for local deletions.
     static func requiredVersion(for rows: CloudRows) -> Int {
         let protectedTables = [SleepNightBackup.modelName, ExperimentBackup.modelName,
-                               PlaybookBackup.modelName, StudyGoalBackup.modelName, DecisionBackup.modelName]
+                               PlaybookBackup.modelName, StudyGoalBackup.modelName]
         var version = 1
         for key in rows.keys {
-            if FocusProfileCloud.isProfile(key) { return FocusProfileCloud.snapshotVersion }
             let name = key.prefix { $0 != "/" }
-            if protectedTables.contains(where: { $0 == name }) {
-                version = 3
+            if name == DecisionBackup.modelName { return decisionVersion }
+            if FocusProfileCloud.isProfile(key) {
+                version = FocusProfileCloud.snapshotVersion
+            } else if protectedTables.contains(where: { $0 == name }) {
+                version = max(version, 3)
             } else if name == RecallDeckBackup.modelName || name == RecallCardBackup.modelName {
                 version = max(version, 2)
             }
@@ -39,21 +43,24 @@ struct CloudSnapshot: Codable, Equatable {
 
     /// Keep a tracked empty catalog distinct from an older writer that knew nothing about it.
     static func forSync(rows: CloudRows, tracksPlaybooks: Bool, tracksProfiles: Bool) -> Self {
-        let version = tracksProfiles ? FocusProfileCloud.snapshotVersion : requiredVersion(for: rows)
+        let hasCatalog = tracksProfiles || rows.keys.contains(where: FocusProfileCloud.isProfile)
+        let version = max(requiredVersion(for: rows), hasCatalog ? FocusProfileCloud.snapshotVersion : 1)
         return Self(version: version, rows: rows, playbooksVersion: tracksPlaybooks ? 1 : nil,
-                    focusProfilesVersion: version == FocusProfileCloud.snapshotVersion ? FocusProfileCloud.catalogVersion : nil)
+                    focusProfilesVersion: hasCatalog ? FocusProfileCloud.catalogVersion : nil)
     }
 
     static func decode(_ data: Data) throws -> Self {
         let snapshot = try PropertyListDecoder().decode(Self.self, from: data)
         let decisions = snapshot.rows.keys.contains { $0.hasPrefix(DecisionBackup.modelName + "/") }
         // Previous writers could store sleep, experiments, playbooks and goals in v1/v2.
-        // Decisions were first written in v3. Profile snapshots always carry their own marker.
+        // Accept interim decision snapshots, but always republish them as v5. Earlier
+        // readers may recognize a different table in the same v3/v4 payload and drop decisions.
         switch snapshot.version {
         case 1 where !decisions: break
         case 2 where !decisions && snapshot.rows.keys.contains(where: { $0.hasPrefix(RecallDeckBackup.modelName + "/") }): break
-        case 3 where requiredVersion(for: snapshot.rows) == 3: break
+        case 3 where decisions || requiredVersion(for: snapshot.rows) == 3: break
         case FocusProfileCloud.snapshotVersion: break
+        case decisionVersion where decisions: break
         default: throw CloudFailure.newerVersion
         }
         try FocusProfileCloud.validateVersion(of: snapshot)

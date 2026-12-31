@@ -125,12 +125,19 @@ struct DecisionTransferTests {
         #expect(try DecisionCloud.rows(for: [first, second, independent].map(DecisionBackup.init)) == merged)
     }
 
-    @Test func decisionRowsRequireVersionThreeAlongsideOtherDomains() throws {
+    @Test func decisionSnapshotsReadInterimVersionsAndRequireProfileMarkers() throws {
         var rows = try DecisionCloud.rows(for: [DecisionBackup(Self.card())])
         rows["RecallDeckRecord/example"] = Data([1])
         let snapshot = CloudSnapshot(version: 3, rows: rows)
         #expect(try CloudSnapshot.decode(PropertyListEncoder().encode(snapshot)) == snapshot)
-        for version in [1, 2, 4] {
+        let profiles = CloudSnapshot(version: 4, rows: rows, focusProfilesVersion: 1)
+        #expect(try CloudSnapshot.decode(PropertyListEncoder().encode(profiles)) == profiles)
+        let missingMarker = try PropertyListEncoder().encode(CloudSnapshot(version: 4, rows: rows))
+        #expect(throws: CloudFailure.invalidData) { try CloudSnapshot.decode(missingMarker) }
+        let current = CloudSnapshot.forSync(rows: rows, tracksPlaybooks: false, tracksProfiles: false)
+        #expect(current.version == 5 && current.focusProfilesVersion == nil)
+        #expect(try CloudSnapshot.decode(PropertyListEncoder().encode(current)) == current)
+        for version in [1, 2, 6] {
             let bytes = try PropertyListEncoder().encode(CloudSnapshot(version: version, rows: rows))
             #expect(throws: CloudFailure.newerVersion) { try CloudSnapshot.decode(bytes) }
         }

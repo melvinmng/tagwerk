@@ -54,7 +54,7 @@ struct DecisionCloudTests {
         first.settings.decisionLockEnabled = true
         await first.sync.sync()
         let snapshot = try #require(db.snapshot)
-        #expect(snapshot.version == 3)
+        #expect(snapshot.version == 5)
         #expect(snapshot.rows["settings/decisionLockEnabled"] == nil)
         #expect(snapshot.rows[DecisionCloud.preference] == Data("true".utf8))
         #expect(snapshot.rows.values.allSatisfy { !String(decoding: $0, as: UTF8.self).contains("local-only") })

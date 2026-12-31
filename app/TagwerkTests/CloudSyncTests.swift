@@ -1155,14 +1155,21 @@ struct CloudSyncTests {
             let legacy = CloudSnapshot(version: version, rows: base)
             #expect(throws: CloudFailure.newerVersion) { try CloudSnapshot.decode(encoder.encode(legacy)) }
         }
-        #expect(CloudSnapshot.requiredVersion(for: base) == 3)
+        #expect(CloudSnapshot.requiredVersion(for: base) == 5)
+        let interim = CloudSnapshot(version: 3, rows: base)
+        #expect(try CloudSnapshot.decode(encoder.encode(interim)) == interim)
+        let tracked = CloudSnapshot.forSync(rows: base, tracksPlaybooks: true, tracksProfiles: true)
+        #expect(tracked.version == 5 && tracked.focusProfilesVersion == 1)
+        #expect(try CloudSnapshot.decode(encoder.encode(tracked)) == tracked)
         var mixed = base
         mixed["FocusProfile/profile"] = Data([5])
         for rows in [mixed, Dictionary(uniqueKeysWithValues: mixed.sorted { $0.key > $1.key })] {
             let snapshot = CloudSnapshot.forSync(rows: rows, tracksPlaybooks: true, tracksProfiles: false)
-            #expect(snapshot.version == 4 && snapshot.playbooksVersion == 1 && snapshot.focusProfilesVersion == 1)
+            #expect(snapshot.version == 5 && snapshot.playbooksVersion == 1 && snapshot.focusProfilesVersion == 1)
             #expect(try CloudSnapshot.decode(encoder.encode(snapshot)) == snapshot)
         }
+        let unmarked = CloudSnapshot(version: 5, rows: mixed)
+        #expect(throws: CloudFailure.invalidData) { try CloudSnapshot.decode(encoder.encode(unmarked)) }
         let empty = CloudSnapshot.forSync(rows: ["settings/example": Data([0])], tracksPlaybooks: true, tracksProfiles: true)
         #expect(empty.version == 4 && empty.playbooksVersion == 1 && empty.focusProfilesVersion == 1)
         #expect(try CloudSnapshot.decode(encoder.encode(empty)) == empty)
