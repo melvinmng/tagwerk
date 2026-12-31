@@ -91,6 +91,9 @@ public struct SignalTable: Sendable {
         while index < daily.count {
             let first = daily[index].start
             let offset = (first.weekday(in: calendar) + 5) % 7
+            let start = first.adding(days: -offset, calendar: calendar)
+            // PlanDay has no era and would map a Monday before year 1 into the future.
+            guard start <= first else { throw InputError.invalidDay(first) }
             let end = min(index + 7 - offset, daily.count)
             var values: [DailySignal: Double] = [:]
             if end - index == 7 {
@@ -99,7 +102,7 @@ public struct SignalTable: Sendable {
                     if samples.count == 7 { values[signal] = samples.sorted()[3] }
                 }
             }
-            weeks.append(Row(start: first.adding(days: -offset, calendar: calendar),
+            weeks.append(Row(start: start,
                              days: first...daily[end - 1].start, values: values))
             index = end
         }

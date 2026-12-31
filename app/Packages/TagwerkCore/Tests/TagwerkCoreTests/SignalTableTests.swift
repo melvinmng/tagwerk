@@ -15,6 +15,40 @@ struct SignalTableTests {
             .compare(.sleepMinutes, with: .focusMinutes, threshold: threshold)
     }
 
+    @Test func weeklyStartCannotCrossIntoThePreviousEra() throws {
+        let first = PlanDay(year: 1, month: 1, day: 1)
+        let daily = try SignalTable(window: first...first, observations: [:])
+        #expect(daily.rows.first?.start == first)
+        #expect(throws: SignalTable.InputError.invalidDay(first)) {
+            try SignalTable(window: first...first, observations: [:], period: .week)
+        }
+    }
+
+    @Test func bothSignalsUseMidranksForDifferentTieGroups() throws {
+        let pair = try comparison([1, 1, 2, 2, 3, 3, 4, 4], [1, 2, 2, 4, 3, 1, 4, 4])
+        let stats = try pair.statistics.get()
+        // Centered midranks have cross product 23 and sums of squares 40 and 39.
+        #expect(abs(stats.spearman - 23 / (40.0 * 39).squareRoot()) < 1e-12)
+    }
+
+    @Test func medianBoundsSurviveUnderflowOfTheFirstBinomialMass() throws {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = .gmt
+        let first = day(1)
+        var input: [PlanDay: [DailySignal: Double]] = [:]
+        for index in 0..<2400 {
+            let date = first.adding(days: index, calendar: calendar)
+            input[date] = [.steps: Double(index), .focusMinutes: Double(index)]
+        }
+        let last = first.adding(days: 2399, calendar: calendar)
+        let table = try SignalTable(window: first...last, observations: input)
+        let pair = try table.compare(.steps, with: .focusMinutes, threshold: 1199)
+        let contrast = try pair.statistics.get().contrast.get()
+        // For Binomial(1200, 0.5), the CDF crosses 0.0125 between 560 and 561.
+        #expect(contrast.medianDifference == 1200)
+        #expect(contrast.interval95 == 1121...1279)
+    }
+
     @Test func tiedRanksAndInterpolatedQuartiles() throws {
         let result = try comparison([1, 1, 2, 2, 3, 3, 4, 4], [1, 2, 3, 4, 5, 6, 7, 100000], threshold: 2)
         let stats = try result.statistics.get()

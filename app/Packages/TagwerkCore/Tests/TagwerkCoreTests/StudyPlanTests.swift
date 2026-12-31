@@ -36,6 +36,55 @@ struct StudyPlanTests {
         return try StudyPlan(goals: goals, today: today, capacities: capacities, calendar: calendar)
     }
 
+    @Test func decodingRejectsInvalidDailyBudgets() throws {
+        for (capacity, planned) in [(1, Int.min), (-1, 0), (1, 2), (1, 1)] {
+            let data = Data("""
+                {"day":{"year":2026,"month":3,"day":23},"capacityMinutes":\(capacity),
+                 "plannedMinutes":\(planned),"allocations":[]}
+                """.utf8)
+            #expect(throws: DecodingError.self) { try JSONDecoder().decode(StudyPlan.Day.self, from: data) }
+        }
+    }
+
+    @Test func decodingRejectsAllocationsThatWouldOverflowTheirTotal() throws {
+        let allocation = """
+            {"goalID":"\(id(1))","unitID":"\(id(2))","activity":"review","minutes":\(Int.max)}
+            """
+        let data = Data("""
+            {"day":{"year":2026,"month":3,"day":23},"capacityMinutes":\(Int.max),
+             "plannedMinutes":\(Int.max),"allocations":[\(allocation),\(allocation)]}
+            """.utf8)
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(StudyPlan.Day.self, from: data) }
+    }
+
+    @Test func skippedLocalDatesProvideNeitherStudyTimeNorBufferDays() throws {
+        let apia = makeCalendar("Pacific/Apia")
+        let start = PlanDay(year: 2011, month: 12, day: 29)
+        let exam = PlanDay(year: 2011, month: 12, day: 31)
+        let hours = WorkHours(startMinutes: 540, endMinutes: 570)
+        let schedule = WeekSchedule(hoursByWeekday: [start.weekday(in: apia): hours])
+        let slot = DeadlineDayInput(day: start, calendar: apia, schedule: schedule)
+            .netCapacity(asOf: start.startDate(in: apia), calendar: apia)
+        var goal = StudyGoal(title: "Exam", exam: .manual(exam), units: [unit()])
+        let open = try StudyPlan(goals: [goal], today: start, capacities: [slot], calendar: apia)
+        #expect(open.goals.first?.lastStudyDay == start)
+        #expect(open.goals.first?.missingCapacityDays == 0)
+        #expect(open.days.first?.plannedMinutes == 30)
+        #expect(open.shortfallMinutes == 0)
+
+        goal.bufferDays = 1
+        let reserved = try StudyPlan(goals: [goal], today: start, capacities: [slot], calendar: apia)
+        #expect(reserved.goals.first?.lastStudyDay == nil)
+        #expect(reserved.goals.first?.missingCapacityDays == 0)
+        #expect(reserved.days.first?.plannedMinutes == 0)
+        #expect(reserved.shortfallMinutes == 30)
+
+        goal.exam = .manual(PlanDay(year: 2012, month: 1, day: 2))
+        let extended = try StudyPlan(goals: [goal], today: start, capacities: [slot], calendar: apia)
+        #expect(extended.goals.first?.lastStudyDay == exam)
+        #expect(extended.goals.first?.missingCapacityDays == 1)
+    }
+
     @Test func worksBackwardsFromTheLastStudyDayAndReservesEntireBufferDays() throws {
         let exam = goal(exam: 12, buffer: 2, units: [unit(initial: 45)])
         let result = try plan([exam], Array(repeating: 30, count: 13))
