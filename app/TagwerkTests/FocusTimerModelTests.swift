@@ -19,7 +19,7 @@ struct FocusTimerModelTests {
     }
 
     private func makeModel(settings: FocusTimerSettings = FocusTimerSettings(), store: FocusStore? = nil,
-                           activity: FakeFocusActivity? = nil, asksDuration: Bool = true) -> FocusTimerModel {
+                           activity: FocusActivityControlling? = nil, asksDuration: Bool = true) -> FocusTimerModel {
         FocusTimerModel(store: store ?? self.store, settings: { settings }, activity: activity ?? self.activity,
                         notifications: notifications, now: { [clock] in clock.now }, wakesAtPhaseEnd: false,
                         asksDurationAtStart: { asksDuration })
@@ -228,19 +228,125 @@ struct FocusTimerModelTests {
         #expect(store.finishedSessions().first?.outcome == .completed)
     }
 
-    /// A Live Activity that notes whether the sheet is still presented at the moment the activity ends: the model suspends there.
+    /// One-shot hooks delay the activity call until the intervening timer actions have completed.
     @MainActor
-    private final class PresentationProbeActivity: FocusActivityControlling {
+    private final class ProbeActivity: FocusActivityControlling {
         weak var model: FocusTimerModel?
         private(set) var presentedAtEnd: [Bool] = []
         func adopt() -> Bool { false }
         func start(_ content: FocusActivityContent) async {}
-        func update(_ content: FocusActivityContent) async {}
-        func end() async { presentedAtEnd.append(model?.isPresented ?? false) }
+        var duringUpdate: (@MainActor () async -> Void)?
+        var duringEnd: (@MainActor () async -> Void)?
+
+        func update(_ content: FocusActivityContent) async {
+            let action = duringUpdate
+            duringUpdate = nil
+            await action?()
+        }
+
+        func end() async {
+            presentedAtEnd.append(model?.isPresented ?? false)
+            let action = duringEnd
+            duringEnd = nil
+            await action?()
+        }
+    }
+
+    @Test func skipBreak_whilePaused_commitsTheSkipBeforeAReplacementStarts() async throws {
+        let probe = ProbeActivity()
+        let model = makeModel(activity: probe)
+        await model.start(task: nil, block: nil)
+        clock.advance(minutes: 26)
+        let pausedAt = clock.now
+        await model.pause()
+        clock.advance(minutes: 10)
+        probe.duringUpdate = {
+            #expect(model.snapshot(at: clock.now)?.phase == .work(round: 2))
+            await model.stop()
+            await model.start(task: makeTask("Replacement", source: .local), block: nil)
+        }
+
+        await model.skipBreak()
+
+        let ended = try #require(store.finishedSessions().first)
+        #expect(ended.state.pauses == [DateInterval(start: pausedAt, end: clock.now)])
+        #expect(ended.state.skips == [clock.now])
+        #expect(model.session?.taskKey == "local:Replacement")
+        #expect(model.session?.state.skips == [])
+        #expect(store.runningSession()?.state.skips == [])
+        #expect(notifications.pending?.taskKey == "local:Replacement")
+    }
+
+    @Test func finishKeepGoing_replacementDuringActivityEnd_keepsItsRecordAndNotice() async throws {
+        let probe = ProbeActivity()
+        let model = makeModel(settings: FocusTimerSettings(isPomodoro: false), activity: probe)
+        await model.start(task: makeTask("Original", source: .local), block: nil)
+        clock.advance(minutes: 26)
+        probe.duringEnd = {
+            await model.start(task: makeTask("Replacement", source: .local), block: nil)
+        }
+
+        await model.finish(.keepGoing)
+
+        let replacement = try #require(model.session)
+        #expect(replacement.taskKey == "local:Replacement")
+        #expect(store.openSessions().map(\.id) == [replacement.id])
+        #expect(store.finishedSessions().first?.outcome == .completed)
+        #expect(notifications.pending?.taskKey == replacement.taskKey)
+        #expect(notifications.scheduleCount == 2)
+    }
+
+    @Test func finishKeepGoing_replacementAlreadyStopped_doesNotRestartTheOriginal() async {
+        let probe = ProbeActivity()
+        let model = makeModel(settings: FocusTimerSettings(isPomodoro: false), activity: probe)
+        await model.start(task: nil, block: nil)
+        clock.advance(minutes: 26)
+        probe.duringEnd = {
+            await model.start(task: nil, block: nil)
+            await model.stop()
+        }
+
+        await model.finish(.keepGoing)
+
+        #expect(model.session == nil)
+        #expect(store.openSessions().isEmpty)
+        #expect(!model.isPresented)
+        #expect(notifications.pending == nil)
+    }
+
+    @MainActor
+    private final class DelayedCancellation: FocusNotificationScheduling {
+        var pending: FocusPhaseNotice?
+        var duringCancel: (@MainActor () async -> Void)?
+
+        func schedule(_ notice: FocusPhaseNotice) async { pending = notice }
+
+        func cancel() async {
+            let action = duringCancel
+            duringCancel = nil
+            await action?()
+            pending = nil
+        }
+    }
+
+    @Test func stop_cancellationFinishingAfterReplacement_restoresItsNotice() async {
+        let scheduler = DelayedCancellation()
+        let model = FocusTimerModel(store: store, settings: { FocusTimerSettings() }, activity: activity,
+                                    notifications: scheduler, now: { [clock] in clock.now }, wakesAtPhaseEnd: false)
+        await model.start(task: nil, block: nil)
+        scheduler.duringCancel = {
+            await model.start(task: makeTask("Replacement", source: .local), block: nil)
+        }
+
+        await model.stop()
+
+        #expect(model.session?.taskKey == "local:Replacement")
+        #expect(scheduler.pending?.taskKey == "local:Replacement")
+        #expect(scheduler.pending?.fireDate == clock.now.addingTimeInterval(25 * 60))
     }
 
     @Test func finishKeepGoing_keepsTheSheetOpenWhileTheFinishedSessionEnds() async {
-        let probe = PresentationProbeActivity()
+        let probe = ProbeActivity()
         let model = FocusTimerModel(store: store, settings: { FocusTimerSettings(isPomodoro: false) }, activity: probe,
                                     notifications: notifications, now: { [clock] in clock.now }, wakesAtPhaseEnd: false,
                                     asksDurationAtStart: { true })
@@ -255,7 +361,7 @@ struct FocusTimerModelTests {
     }
 
     @Test func stop_closesTheSheetBeforeTheActivityEnds() async {
-        let probe = PresentationProbeActivity()
+        let probe = ProbeActivity()
         let model = FocusTimerModel(store: store, settings: { FocusTimerSettings(isPomodoro: false) }, activity: probe,
                                     notifications: notifications, now: { [clock] in clock.now }, wakesAtPhaseEnd: false,
                                     asksDurationAtStart: { true })
