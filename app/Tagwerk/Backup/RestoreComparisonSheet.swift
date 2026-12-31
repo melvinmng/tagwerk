@@ -30,6 +30,10 @@ enum RestoreComparison {
         if device.finance > 0 || (fileHoldsFinance && file.finance > 0) {
             rows.append(Row(title: String(localized: "Finanzen"), device: device.finance, file: fileHoldsFinance ? file.finance : nil))
         }
+        if device.studyGoals > 0 || file.studyGoals > 0 {
+            rows.append(Row(title: String(localized: "Lernziele"), device: device.studyGoals,
+                            file: inspection.entities.studyGoals?.count))
+        }
         if device.sleepNights > 0 || file.sleepNights > 0 {
             rows.append(Row(title: String(localized: "Schlafverlauf"), device: device.sleepNights,
                             file: inspection.entities.sleepNights?.count))
@@ -97,6 +101,10 @@ struct RestoreComparisonSheet: View {
         RestoreComparison.warnsAboutSleep(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
 
+    private var warnsAboutStudyGoals: Bool {
+        inspection.entities.studyGoals != nil && device.studyGoals > 0 && !encryptionEnabled
+    }
+
     private var warnsAboutPlaybooks: Bool {
         RestoreComparison.warnsAboutPlaybooks(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
@@ -105,7 +113,7 @@ struct RestoreComparisonSheet: View {
         RestoreComparison.warnsAboutExperiments(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
 
-    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments || warnsAboutPlaybooks }
+    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments || warnsAboutPlaybooks || warnsAboutStudyGoals }
 
     var body: some View {
         NavigationStack {
@@ -168,6 +176,12 @@ struct RestoreComparisonSheet: View {
                                 WrappingTextLabel(
                                     text: String(localized: "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist."),
                                     identifier: "restore.financeWarning"
+                                )
+                            }
+                            if warnsAboutStudyGoals {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Lernziele werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Lernziele."),
+                                    identifier: "restore.studyWarning"
                                 )
                             }
                             if warnsAboutSleep {

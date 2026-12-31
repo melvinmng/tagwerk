@@ -561,6 +561,8 @@ struct BackupEntities: Codable, Equatable {
     var experiments: [ExperimentBackup]?
     /// Older archives omit this key. An encrypted, explicitly empty list clears the library.
     var playbooks: [PlaybookBackup]?
+    /// Encrypted archives only. Absence preserves all existing goals, an empty array clears them.
+    var studyGoals: [StudyGoalBackup]?
 
     init() {}
 
@@ -632,13 +634,16 @@ struct BackupEntities: Codable, Equatable {
             try PlaybookBackup.validate(values)
             playbooks = values
         }
+        studyGoals = try container.decodeIfPresent([StudyGoalBackup].self, forKey: .studyGoals)
+        if let studyGoals { try StudyGoalBackup.validate(studyGoals) }
     }
 
     /// Model names of everything the file holds, for the completeness check against the schema.
     static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, FriendBackup.modelName, FriendContactBackup.modelName, FinanceAccountBackup.modelName, FinanceBalanceBackup.modelName, FinanceRecurringBackup.modelName, FinancePlannedItemBackup.modelName, FinanceGoalBackup.modelName, FinanceCalculationBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName, WaitingMarkBackup.modelName, TaskLoadBackup.modelName, SleepNightBackup.modelName,
         RecallDeckBackup.modelName, RecallCardBackup.modelName,
         ExperimentBackup.modelName, ExperimentBackup.dayModelName,
-        PlaybookBackup.modelName]
+        PlaybookBackup.modelName,
+        StudyGoalBackup.modelName]
 }
 
 extension BackupEntities {
@@ -770,6 +775,7 @@ extension BackupEntities {
     private func replaceEntities(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, replaceFinance: Bool,
                                  attachments: NoteAttachmentStore?, obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL]) throws {
         // Validate provenance and local UUID collisions before the first destructive save.
+        if let studyGoals { try StudyGoalBackup.replace(studyGoals, in: context) }
         if let sleepNights { try SleepNightBackup.replace(sleepNights, in: context) }
         if let experiments { try ExperimentBackup.replace(experiments, in: context) }
         if let playbooks { try PlaybookBackup.replace(playbooks, in: context) }

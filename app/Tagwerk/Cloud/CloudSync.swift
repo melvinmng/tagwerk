@@ -218,6 +218,7 @@ final class CloudSync {
             let localExperiments = try CloudLocalStore.experiments(from: original)
             do { try ExperimentBackup.checkIdentities(remoteExperiments, against: localExperiments) }
             catch { throw CloudFailure.invalidData }
+            try CloudLocalStore.studyGoals(from: remote.rows)
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
@@ -227,6 +228,8 @@ final class CloudSync {
             case .merged(let rows):
                 // Individually valid snapshots can still contain two independently started plans.
                 _ = try CloudLocalStore.experiments(from: rows)
+                // Sharing a unit or answer ID across independently edited goals is invalid.
+                if rows != remote.rows && rows != original { try CloudLocalStore.studyGoals(from: rows) }
                 merged = rows
             case .needsReview(let current):
                 review = current

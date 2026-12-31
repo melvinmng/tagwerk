@@ -104,6 +104,7 @@ final class AppSettings {
     /// Device-local and independent of the notes and finance sessions.
     var decisionLockEnabled: Bool = false
     var booksModuleEnabled: Bool = false
+    var studyGoalsModuleEnabled: Bool = false
     var booksInEvening: Bool = false
     var journalModuleEnabled: Bool? = nil
     var bibleStudyModuleEnabled: Bool? = nil

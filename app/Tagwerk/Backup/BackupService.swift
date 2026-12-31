@@ -60,7 +60,8 @@ final class BackupService {
                           cards: entities.recall?.cards.count ?? 0,
                           experiments: entities.experiments?.count ?? 0,
                           experimentRatings: ExperimentBackup.ratingCount(in: entities.experiments ?? []),
-                          playbooks: entities.playbooks?.count ?? 0)
+                          playbooks: entities.playbooks?.count ?? 0,
+                          studyGoals: entities.studyGoals?.count ?? 0)
         }
     }
 
@@ -83,6 +84,7 @@ final class BackupService {
         var experimentRatings = 0
         var experimentsUnavailable = false
         var playbooks = 0
+        var studyGoals = 0
     }
 
     enum BackupError: Error, Equatable {
@@ -190,7 +192,8 @@ final class BackupService {
                       cards: (try? context.fetchCount(FetchDescriptor<RecallCardRecord>())) ?? 0,
                       experiments: experiments?.count ?? 0, experimentRatings: ExperimentBackup.ratingCount(in: experiments ?? []),
                       experimentsUnavailable: experiments == nil,
-                      playbooks: (try? context.fetchCount(FetchDescriptor<PlaybookRecord>())) ?? 0)
+                      playbooks: (try? context.fetchCount(FetchDescriptor<PlaybookRecord>())) ?? 0,
+                      studyGoals: (try? context.fetchCount(FetchDescriptor<StudyGoalRecord>())) ?? 0)
     }
 
     /// Accounts and items of the finance area on this device, and whether any finance record exists at all.
@@ -274,6 +277,8 @@ final class BackupService {
             catch { throw BackupError.writeFailed }
             entities.experiments = try collectExperiments()
             entities.playbooks = try collectPlaybooks()
+            do { entities.studyGoals = try StudyGoalBackup.collect(in: context) }
+            catch { throw BackupError.unreadable }
         }
         let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
@@ -318,7 +323,7 @@ final class BackupService {
         case .readable: break
         }
         guard let envelope = try? decoder.decode(Envelope.self, from: data),
-              encrypted || (envelope.entities.sleepNights == nil && envelope.entities.experiments == nil && envelope.entities.playbooks == nil) else { throw BackupError.damaged }
+              encrypted || (envelope.entities.sleepNights == nil && envelope.entities.experiments == nil && envelope.entities.playbooks == nil && envelope.entities.studyGoals == nil) else { throw BackupError.damaged }
         let entities = envelope.entities
         if !encrypted || header.includesFinance != true {
             guard header.includesFinance != true, entities.financeSettings == nil,
@@ -472,6 +477,15 @@ final class BackupService {
         } else {
             previousExperiments = nil
         }
+        // Preserve protected data in memory when the device only writes plain safety copies.
+        let previousGoals: [StudyGoalBackup]?
+        if let incoming = inspection.entities.studyGoals {
+            do { try StudyGoalBackup.validate(incoming) }
+            catch { throw BackupError.damaged }
+            previousGoals = try StudyGoalBackup.collect(in: context)
+        } else {
+            previousGoals = nil
+        }
         let previousSleep: [SleepNightBackup]?
         if let incoming = inspection.entities.sleepNights {
             do { try SleepNightBackup.validate(incoming) }
@@ -527,6 +541,7 @@ final class BackupService {
                 previous.entities.sleepNights = nil
                 previous.entities.experiments = nil
                 previous.entities.playbooks = nil
+                previous.entities.studyGoals = nil
                 try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
                                               replaceFinance: false, attachments: attachments)
             } catch {
@@ -553,6 +568,15 @@ final class BackupService {
             if let previousPlaybooks {
                 do {
                     try PlaybookBackup.replace(previousPlaybooks, in: context)
+                    try context.save()
+                } catch {
+                    context.rollback()
+                    recoveryError = error
+                }
+            }
+            if let previousGoals {
+                do {
+                    try StudyGoalBackup.replace(previousGoals, in: context)
                     try context.save()
                 } catch {
                     context.rollback()

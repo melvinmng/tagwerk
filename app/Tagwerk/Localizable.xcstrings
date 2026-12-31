@@ -7111,6 +7111,26 @@
         }
       }
     },
+    "Abruf bewerten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rate recall"
+          }
+        }
+      }
+    },
+    "Abruf bewerten für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rate recall for %@"
+          }
+        }
+      }
+    },
     "Abschließen": {
       "localizations": {
         "en": {
@@ -13160,6 +13180,16 @@
         }
       }
     },
+    "Bewertung nicht gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rating not saved"
+          }
+        }
+      }
+    },
     "Bezug entfernen": {
       "localizations": {
         "en": {
@@ -13549,6 +13579,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Previously: %@"
+          }
+        }
+      }
+    },
+    "Bisherige Abrufe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recall history"
           }
         }
       }
@@ -16601,6 +16641,16 @@
         }
       }
     },
+    "Der Lernbedarf lässt sich noch nicht berechnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study time can’t be estimated yet."
+          }
+        }
+      }
+    },
     "Der Lesestand hat sich geändert. Prüfe den Abschnitt erneut.": {
       "localizations": {
         "en": {
@@ -16678,6 +16728,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The planner alternates demanding and light tasks when times and deadlines allow it. The focus length says how long demanding work may run in a row before it costs points. Two demanding tasks in a row are always allowed."
+          }
+        }
+      }
+    },
+    "Der Prüfungstag und die Puffertage bleiben lernfrei. Gib für den Puffer eine ganze Zahl ab 0 ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No study sessions are planned for the exam day or the buffer days. Enter a whole number of buffer days, starting at 0."
           }
         }
       }
@@ -18348,6 +18408,26 @@
         }
       }
     },
+    "Die Lernziele lassen sich nicht lesen. Die Daten bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study goals can’t be read. Your data hasn’t changed."
+          }
+        }
+      }
+    },
+    "Die Lernziele werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Lernziele.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your study goals will be replaced. Without encryption, the safety copy won’t include your previous study goals."
+          }
+        }
+      }
+    },
     "Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert.": {
       "extractionState": "stale",
       "localizations": {
@@ -18787,6 +18867,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The estimate failed. Try again or enter the values yourself."
+          }
+        }
+      }
+    },
+    "Die Schätzung nimmt schwierige Abrufe an. Freie Zeit ist noch nicht berücksichtigt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The estimate assumes you recall with difficulty. It doesn’t account for your available time yet."
           }
         }
       }
@@ -21520,6 +21610,66 @@
         }
       }
     },
+    "Einheit bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit unit"
+          }
+        }
+      }
+    },
+    "Einheit bearbeiten: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit unit: %@"
+          }
+        }
+      }
+    },
+    "Einheit hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add unit"
+          }
+        }
+      }
+    },
+    "Einheit hinzufügen zu %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add unit to %@"
+          }
+        }
+      }
+    },
+    "Einheit löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete unit"
+          }
+        }
+      }
+    },
+    "Einheit mit allen Bewertungen löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this unit and all its ratings?"
+          }
+        }
+      }
+    },
     "Einige Einträge konnten nicht wiederhergestellt werden.": {
       "localizations": {
         "en": {
@@ -23625,6 +23775,16 @@
         }
       }
     },
+    "Erstes Lernen in Minuten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Initial study time in minutes"
+          }
+        }
+      }
+    },
     "Erstes Signal": {
       "localizations": {
         "en": {
@@ -25328,6 +25488,16 @@
         }
       }
     },
+    "Frage zum Abruf (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recall question (optional)"
+          }
+        }
+      }
+    },
     "Frage, Plan, Antworten und Fazit werden entfernt. Termine, Fokuszeiten und Gewohnheiten bleiben erhalten.": {
       "localizations": {
         "en": {
@@ -25630,6 +25800,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deadline %@ – ends %@."
+          }
+        }
+      }
+    },
+    "Frist am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline on %@"
           }
         }
       }
@@ -27749,6 +27929,16 @@
         }
       }
     },
+    "Geschätzter Lernbedarf: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated study time: %lld min"
+          }
+        }
+      }
+    },
     "Geschützt mit Face ID oder Gerätecode": {
       "localizations": {
         "en": {
@@ -28591,6 +28781,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter a valid threshold."
+          }
+        }
+      }
+    },
+    "Gib ganze Minuten ab 1 ein. Der erste Abruf gehört zum ersten Lernen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a whole number of minutes, starting at 1. Initial study time includes the first recall attempt."
           }
         }
       }
@@ -31870,6 +32070,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter each year separately"
+          }
+        }
+      }
+    },
+    "Je Wiederholung in Minuten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minutes per review"
           }
         }
       }
@@ -35932,6 +36142,16 @@
         }
       }
     },
+    "Lege zuerst eine Prüfung mit Frist an. Teile den Stoff danach in Lerneinheiten auf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start with an exam and a deadline. Then divide the material into study units."
+          }
+        }
+      }
+    },
     "Legt eine Notiz im Ordner „Rezepte“ an, mit den Zutaten in den Mengen des Rezepts.": {
       "localizations": {
         "en": {
@@ -35962,12 +36182,32 @@
         }
       }
     },
+    "Leicht erinnert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recalled easily"
+          }
+        }
+      }
+    },
     "Leitfragen einfügen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Insert guiding questions"
+          }
+        }
+      }
+    },
+    "Lerneinheit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study unit"
           }
         }
       }
@@ -35998,6 +36238,106 @@
           "stringUnit": {
             "state": "translated",
             "value": "Study time"
+          }
+        }
+      }
+    },
+    "Lernziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study goal"
+          }
+        }
+      }
+    },
+    "Lernziel anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create study goal"
+          }
+        }
+      }
+    },
+    "Lernziel bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit study goal"
+          }
+        }
+      }
+    },
+    "Lernziel löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete study goal"
+          }
+        }
+      }
+    },
+    "Lernziel mit allen Einheiten und Bewertungen löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this study goal, all its units and their ratings?"
+          }
+        }
+      }
+    },
+    "Lernziele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study goals"
+          }
+        }
+      }
+    },
+    "Lernziele mit Einheiten und Abrufbewertungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study goals with units and recall ratings"
+          }
+        }
+      }
+    },
+    "Lernziele werden nur mit Backup-Passwort gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study goals are backed up only when you set a backup password."
+          }
+        }
+      }
+    },
+    "Lernziele, Einheiten und Abrufbewertungen werden auch bei ausgeblendetem Modul mit deiner privaten iCloud abgeglichen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study goals, units and recall ratings sync with your private iCloud even when the module is hidden."
+          }
+        }
+      }
+    },
+    "Lernziele, Prüfung, Lernstoff, Abruf, Wiederholung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study goals, exam, study material, recall, review"
           }
         }
       }
@@ -36467,6 +36807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Latest entry"
+          }
+        }
+      }
+    },
+    "Letzter Lerntag: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last study day: %@"
           }
         }
       }
@@ -38618,6 +38968,16 @@
         }
       }
     },
+    "Mit Mühe erinnert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recalled with difficulty"
+          }
+        }
+      }
+    },
     "Mit Optic ID schützen": {
       "localizations": {
         "en": {
@@ -40660,6 +41020,16 @@
         }
       }
     },
+    "Nicht erinnert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t recall"
+          }
+        }
+      }
+    },
     "Nicht erkannt. Bitte erneut versuchen.": {
       "localizations": {
         "en": {
@@ -41478,6 +41848,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empty so far"
+          }
+        }
+      }
+    },
+    "Noch nicht bewertet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not rated yet"
           }
         }
       }
@@ -42679,6 +43059,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skip next alarm"
+          }
+        }
+      }
+    },
+    "Nächster Abruf am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next recall on %@"
           }
         }
       }
@@ -45518,6 +45908,16 @@
         }
       }
     },
+    "Prüfe deine Eingaben. Falls das Lernziel inzwischen geändert wurde, öffne es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your entries. If the study goal has changed, open it again."
+          }
+        }
+      }
+    },
     "Prüfe den Gerätecode und versuche es erneut.": {
       "localizations": {
         "en": {
@@ -45544,6 +45944,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check Reminders access and your lists in the Reminders app."
+          }
+        }
+      }
+    },
+    "Prüfe den aktuellen Lernstand und versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your current progress and try again."
           }
         }
       }
@@ -45661,6 +46071,16 @@
         }
       }
     },
+    "Prüfungsdatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam date"
+          }
+        }
+      }
+    },
     "Puffer": {
       "localizations": {
         "en": {
@@ -45728,6 +46148,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buffer: %lld min"
+          }
+        }
+      }
+    },
+    "Puffertage vor der Prüfung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer days before the exam"
+          }
+        }
+      }
+    },
+    "Puffertage: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer days: %lld"
           }
         }
       }
@@ -50246,6 +50686,16 @@
         }
       }
     },
+    "Stoff in Einheiten aufteilen und den Abruf vor einer Prüfung üben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Divide material into units and practice recall before an exam."
+          }
+        }
+      }
+    },
     "Stopp": {
       "localizations": {
         "en": {
@@ -53898,6 +54348,16 @@
         }
       }
     },
+    "Verknüpfter Prüfungstermin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked exam event"
+          }
+        }
+      }
+    },
     "Verknüpftes Konto nicht verfügbar": {
       "localizations": {
         "en": {
@@ -54772,6 +55232,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Before the target date"
+          }
+        }
+      }
+    },
+    "Vor der Frist bleibt kein Lerntag mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No study days remain before the deadline."
           }
         }
       }
@@ -57080,6 +57550,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "As spoken"
+          }
+        }
+      }
+    },
+    "Wie gut konntest du dich erinnern?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How well did you recall the material?"
           }
         }
       }

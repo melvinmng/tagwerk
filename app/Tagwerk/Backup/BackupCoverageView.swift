@@ -31,6 +31,7 @@ struct BackupCoverageView: View {
                     Text(BackupCoverage.readingPlans(encrypted: true))
                     Text("Eigene Lernstapel und Lernkarten mit Bewertungsverlauf")
                     Text(BackupCoverage.playbooks(encrypted: true))
+                    Text("Lernziele mit Einheiten und Abrufbewertungen")
                 }
             } header: {
                 Text("Gesichert")
@@ -46,6 +47,7 @@ struct BackupCoverageView: View {
                     Text(BackupCoverage.readingPlans(encrypted: false))
                     Text("Eigene Lernstapel, Lernkarten und Bewertungen sind nur mit Backup-Passwort gesichert.")
                     Text(BackupCoverage.playbooks(encrypted: false))
+                    Text("Lernziele werden nur mit Backup-Passwort gesichert.")
                 }
                 Text("Buch-PDFs bleiben separat. Importiere nach der Wiederherstellung dieselbe Datei, um sie wieder zu verknüpfen.")
             } header: {

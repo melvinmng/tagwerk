@@ -1156,6 +1156,77 @@ struct CloudSyncTests {
         #expect(db.snapshot?.rows[key] == nil)
     }
 
+    @Test func studyGoalsMergeSeparatelyAndConcurrentRatingsRequireAFreshChoice() async throws {
+        let db = Database()
+        let a = try Device(db)
+        let b = try Device(db)
+        defer { a.cleanUp(); b.cleanUp() }
+        a.context.insert(LocalTask(title: "Earlier snapshot"))
+        await a.sync.sync()
+        try #require(db.snapshot != nil)
+        let first = try StudyGoalBackupTests.sample()
+        let second = try StudyGoalBackupTests.sample()
+        a.context.insert(try StudyGoalBackup(first).makeRecord())
+        b.context.insert(try StudyGoalBackup(second).makeRecord())
+        await a.sync.sync()
+        await b.sync.sync()
+        await a.sync.sync()
+        #expect(a.sync.failure == nil && b.sync.failure == nil)
+        #expect(try StudyGoalBackup.collect(in: a.context).count == 2)
+        #expect(try StudyGoalBackup.collect(in: b.context).count == 2)
+        a.settings.studyGoalsModuleEnabled = true
+        b.settings.studyGoalsModuleEnabled = true
+        let local = StudyGoalStore(context: a.context, settings: a.settings)
+        let other = StudyGoalStore(context: b.context, settings: b.settings)
+        let unit = first.goal.units[0].id
+        let day = PlanDay(year: 2028, month: 5, day: 1)
+        try local.record(.init(unitID: unit, day: day, rating: .hard), in: first)
+        try other.record(.init(unitID: unit, day: day, rating: .easy), in: first)
+        await a.sync.sync()
+        await b.sync.sync()
+        #expect(b.sync.failure == .conflict)
+        let review = try #require(b.sync.review)
+        #expect(review.items.count == 1)
+        #expect(review.items.first?.title == String(localized: "Lernziel"))
+        let before = try #require(local.load().first { $0.id == first.id })
+        try local.delete(before)
+        await a.sync.sync()
+        await b.sync.sync(resolution: CloudResolution(review: review, choice: .remote))
+        #expect(b.sync.failure == .conflict)
+        #expect(try other.load().first { $0.id == first.id }?.answers.last?.rating == .easy)
+        let updated = try #require(b.sync.review)
+        #expect(updated.items.first?.remoteState == .deleted)
+        await b.sync.sync(resolution: CloudResolution(review: updated, choice: .remote))
+        #expect(b.sync.failure == nil)
+        #expect(try other.load() == [second])
+    }
+
+    @Test func invalidStudyRowsNeverRepublishOrReplaceNewerLocalAnswers() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+        let value = try StudyGoalBackup(StudyGoalBackupTests.sample())
+        device.context.insert(value.makeRecord())
+        await device.sync.sync()
+        let published = db.writes
+        db.snapshot?.rows[value.cloudKey] = Data()
+        device.context.insert(LocalTask(title: "Unrelated change"))
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == published)
+        #expect(try StudyGoalBackup.collect(in: device.context) == [value])
+        db.snapshot?.rows[value.cloudKey] = Data(#"{"version":3}"#.utf8)
+        await device.sync.sync()
+        #expect(device.sync.failure == .newerVersion && db.writes == published)
+        var stale = try device.store.read()
+        stale[value.cloudKey] = nil
+        var latest = try value.archive()
+        try latest.record(.init(unitID: latest.goal.units[0].id, day: .init(year: 2028, month: 5, day: 1), rating: .hard))
+        try StudyGoalBackup.replace([StudyGoalBackup(latest)], in: device.context)
+        try device.context.save()
+        #expect(throws: CloudFailure.changed) { try device.store.apply(stale, downloads: [:]) }
+        #expect(try StudyGoalBackup.collect(in: device.context).first?.archive() == latest)
+    }
+
     @Test func invalidSleepRowsAreRejectedBeforePublishAndConflictLabelsArePrivate() async throws {
         let db = Database()
         let device = try Device(db)
