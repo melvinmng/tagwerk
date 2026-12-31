@@ -18642,16 +18642,6 @@
         }
       }
     },
-    "Die Kopie des bisherigen Stands ließ sich nicht schreiben. Es wurde nichts ersetzt.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The copy of the previous state could not be written. Nothing was replaced."
-          }
-        }
-      }
-    },
     "Die Kopie konnte nicht gesichert werden. %@": {
       "localizations": {
         "en": {
@@ -19172,6 +19162,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The source page number is invalid."
+          }
+        }
+      }
+    },
+    "Die Sicherheitskopie konnte nicht erstellt oder geprüft werden. Es wurde nichts ersetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The safety copy could not be created or verified. Nothing was replaced."
           }
         }
       }
@@ -21561,6 +21561,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "One item per line."
+          }
+        }
+      }
+    },
+    "Ein Notizanhang lässt sich nicht vollständig lesen. Prüfe die Anhänge in den Notizen. Es wurde nichts ersetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A note attachment could not be read in full. Check your note attachments. Nothing was replaced."
           }
         }
       }
@@ -52811,6 +52821,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk could not load your local store. Your files were not deleted. You can try again, export the database files or restart with a fresh database."
+          }
+        }
+      }
+    },
+    "Tagwerk konnte nicht alle Daten lesen. Versuche die Sicherung erneut. Es wurde nichts ersetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk could not read all your data. Try backing up again. Nothing was replaced."
           }
         }
       }

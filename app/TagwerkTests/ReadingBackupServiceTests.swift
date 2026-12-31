@@ -18,9 +18,11 @@ struct ReadingBackupServiceTests {
         return book
     }
 
-    private func service(_ store: ModelContainer, books: BookLibrary, failAlarms: Bool = false) throws -> BackupService {
+    private func service(_ store: ModelContainer, books: BookLibrary, failAlarms: Bool = false,
+                         safetyDirectory: URL = URL.temporaryDirectory.appending(path: UUID().uuidString)) throws -> BackupService {
         let settings = try AppSettings.current(in: store.mainContext)
-        let service = BackupService(context: store.mainContext, settings: settings, keyStore: .inMemory(), books: books,
+        let service = BackupService(context: store.mainContext, settings: settings, keyStore: .inMemory(),
+                                    safetyCopyDirectory: safetyDirectory, books: books,
                                     wakePlansRestorer: { _ in
                                         if failAlarms { throw CocoaError(.fileWriteUnknown) }
                                     })
@@ -86,8 +88,15 @@ struct ReadingBackupServiceTests {
         let target = try ModelContainerFactory.make(inMemory: true)
         target.mainContext.insert(LocalTask(title: "Keep this task"))
         try target.mainContext.save()
-        let reader = try service(target, books: BookLibrary(folder: folder), failAlarms: true)
+        let reader = try service(target, books: BookLibrary(folder: folder), failAlarms: true,
+                                 safetyDirectory: root.appending(path: "safety"))
         let incoming = try reader.inspectFile(archive)
+        let failure = BackupService.BackupError.readingLibraryUnavailable
+        #expect(throws: failure) { try reader.makeBackupFile() }
+        #expect(throws: failure) { try reader.saveSafetyCopy() }
+        #expect(BackupSettingsView.performRestore(incoming, service: reader) == .stopped(BackupService.message(for: failure)))
+        #expect(reader.safetyCopies().isEmpty)
+        #expect(try reader.inspect(reader.makeBackupData()).readingLibrary == nil)
         #expect(throws: BackupService.BackupError.readingLibraryUnavailable) {
             try reader.restore(incoming)
         }

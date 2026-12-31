@@ -316,8 +316,8 @@ struct BackupTests {
     }
 
     private func entities(of context: ModelContext, settings: AppSettings, includePrivate: Bool = true,
-                          attachments: NoteAttachmentStore? = nil) -> BackupEntities {
-        BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate, attachments: attachments)
+                          attachments: NoteAttachmentStore? = nil) throws -> BackupEntities {
+        try BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate, attachments: attachments)
     }
 
     // MARK: Completeness
@@ -536,7 +536,7 @@ struct BackupTests {
                 if let list = child.value as? [any BackupEntity], let first = list.first { counts[type(of: first).modelName, default: 0] += list.count }
             }
         }
-        count(entities(of: source.mainContext, settings: sourceSettings, attachments: sourceFiles))
+        count(try entities(of: source.mainContext, settings: sourceSettings, attachments: sourceFiles))
         // The finance models only appear in an encrypted file and stay out of this data (a plain backup holds none, and the comparison
         // sheet shows a row for them): a second container holds a record of each, collected the way an encrypted file does.
         let finance = try ModelContainerFactory.make(inMemory: true)
@@ -829,7 +829,7 @@ struct BackupTests {
         try target.service.restore(try target.service.inspect(reloaded))
         // Restoring the same file again replaces, it does not duplicate.
         try target.service.restore(try target.service.inspect(reloaded))
-        let counts = entities(of: target.container.mainContext, settings: target.settings)
+        let counts = try entities(of: target.container.mainContext, settings: target.settings, attachments: target.files)
         #expect(counts.localTasks.count == 1 && counts.notes.count == 7 && counts.habits.count == 1 && counts.noteFolders.count == 6)
     }
 
@@ -1805,6 +1805,68 @@ struct BackupTests {
         #expect(!String(decoding: data, as: UTF8.self).contains(journalBytes.prefix(120)))
     }
 
+    @Test(arguments: [true, false], [true, false])
+    func incompleteAttachmentStopsExportAndRestoreBeforeReplacement(encrypted: Bool, missing: Bool) throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let target = try makeTargetWithAttachment(directory: directory)
+        let service = target.service
+        if encrypted { try service.enableEncryption(with: cheapMaterial()) }
+        let incoming = try service.inspect(backup.makeBackupData())
+        let oldCopy = try service.makeSafetyCopyData()
+        let id = try #require(target.files.records().first?.id)
+        if missing {
+            try FileManager.default.removeItem(at: target.oldFile)
+        } else {
+            try Data([1]).write(to: target.oldFile)
+        }
+
+        let failure = BackupService.BackupError.attachmentUnavailable
+        #expect(throws: failure) { try service.makeBackupFile() }
+        #expect(throws: failure) { try service.makeBackupData(includePrivate: true) }
+        #expect(throws: failure) { try service.saveSafetyCopy() }
+        #expect(throws: failure) { try service.restore(incoming) }
+        #expect(throws: failure) { try service.restore(incoming, recoveringFrom: oldCopy) }
+        #expect(BackupSettingsView.performRestore(incoming, service: service) == .stopped(BackupService.message(for: failure)))
+        #expect(service.safetyCopies().isEmpty)
+        #expect(try target.container.mainContext.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Nur auf dem Ziel"])
+        #expect(target.settings.goalKilocalories == 1234)
+        #expect(target.files.records().map(\.id) == [id])
+        #expect(target.files.data(for: id) == (missing ? nil : Data([1])))
+    }
+
+    @Test func excludedAttachmentsDoNotBlockAnExportButPrivateOnesAreRequiredForRecovery() throws {
+        let privateFile = try #require(sourceFiles.records().first { $0.fileName == "Gebet.pdf" })
+        try FileManager.default.removeItem(at: sourceFiles.fileURL(for: privateFile))
+        sourceSettings.backupIncludesPrivateNotes = false
+        let exported = try backup.inspectFile(backup.makeBackupFile().data)
+        #expect(exported.entities.noteAttachments.map(\.fileName) == ["Plan.pdf"])
+        #expect(throws: BackupService.BackupError.attachmentUnavailable) { try backup.makeBackupFile(includePrivate: true) }
+        #expect(throws: BackupService.BackupError.attachmentUnavailable) { try backup.makeSafetyCopyData() }
+        let withoutStore = BackupService(context: source.mainContext, settings: sourceSettings, keyStore: .inMemory())
+        #expect(throws: BackupService.BackupError.attachmentUnavailable) { try withoutStore.makeBackupFile() }
+    }
+
+    @Test func incompleteAutomaticBackupCannotOverwriteTheLastSuccess() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try backup.chooseFolder(folder)
+        sourceSettings.autoBackupEnabled = true
+        let name = backup.suggestedFileName
+        #expect(backup.runAutomaticBackup() == .written(name))
+        let file = folder.appending(path: name)
+        let original = try Data(contentsOf: file)
+        let lastSuccess = sourceSettings.lastAutoBackupAt
+        let attachment = try #require(sourceFiles.records().first { $0.fileName == "Plan.pdf" })
+        try FileManager.default.removeItem(at: sourceFiles.fileURL(for: attachment))
+        clock.now = clock.now.addingTimeInterval(1)
+        #expect(backup.runAutomaticBackup() == .failed(.attachmentUnavailable))
+        #expect(sourceSettings.lastAutoBackupAt == lastSuccess)
+        #expect(sourceSettings.lastBackupError == BackupService.message(for: .attachmentUnavailable))
+        #expect(try Data(contentsOf: file) == original)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [name])
+    }
+
     @Test func restore_writesAttachmentFiles() throws {
         let target = try makeTarget()
         try target.service.restore(try target.service.inspect(try backup.makeBackupData(includePrivate: true)))
@@ -2039,6 +2101,141 @@ struct BackupTests {
 
     // MARK: Safety copy and automatic backup
 
+    @MainActor
+    private struct UnreadableTable: BackupRecordSource {
+        let context: ModelContext
+        let unavailable: Any.Type
+
+        func backupRecords<Record: PersistentModel>(_ type: Record.Type) throws -> [Record] {
+            guard type != unavailable else { throw CocoaError(.fileReadUnknown) }
+            return try context.backupRecords(type)
+        }
+    }
+
+    @Test func tableReadFailuresAbortBothRestorePathsBeforeAnyChanges() throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let target = try makeTargetWithAttachment(directory: directory)
+        let context = target.container.mainContext
+        let prior = try target.service.makeSafetyCopyData()
+        let incoming = try backup.inspect(backup.makeBackupData())
+        let failure = BackupService.BackupError.recordsUnavailable
+        var reachedReplacement = false
+        for type: Any.Type in [NoteFolderRecord.self, NoteAttachmentRecord.self, TaskLoadRecord.self] {
+            let service = BackupService(context: context, settings: target.settings, attachments: target.files,
+                                        keyStore: .inMemory(), safetyCopyDirectory: directory.appending(path: "safety"),
+                                        recordSource: UnreadableTable(context: context, unavailable: type),
+                                        wakePlansRestorer: { _ in reachedReplacement = true },
+                                        afterRestore: { reachedReplacement = true })
+            #expect(throws: failure) { try service.makeBackupFile() }
+            #expect(throws: failure) { try service.makeSafetyCopyData() }
+            #expect(throws: failure) { try service.restore(incoming) }
+            #expect(throws: failure) { try service.restore(incoming, recoveringFrom: prior) }
+            #expect(BackupSettingsView.performRestore(incoming, service: service) == .stopped(BackupService.message(for: failure)))
+            #expect(service.safetyCopies().isEmpty)
+        }
+        #expect(!reachedReplacement)
+        #expect(try context.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Nur auf dem Ziel"])
+        #expect(try Data(contentsOf: target.oldFile) == Data(repeating: 5, count: 64))
+        #expect(target.settings.goalKilocalories == 1234)
+    }
+
+    @Test func excludedTablesAreNotReadAndEncryptedSafetyCopiesRequireAllFinanceTables() throws {
+        let context = source.mainContext
+        let service = BackupService(context: context, settings: sourceSettings, attachments: sourceFiles, keyStore: .inMemory(),
+                                    recordSource: UnreadableTable(context: context, unavailable: FinanceBalanceRecord.self))
+        sourceSettings.financeEnabled = false
+        sourceSettings.financeInBackup = true
+        #expect(try service.inspect(service.makeSafetyCopyData()).header.includesFinance == false)
+        try service.enableEncryption(with: cheapMaterial())
+        #expect(throws: BackupService.BackupError.recordsUnavailable) { try service.makeBackupFile() }
+        sourceSettings.financeInBackup = false
+        #expect(try service.inspectFile(service.makeBackupFile().data).header.includesFinance == false)
+        #expect(throws: BackupService.BackupError.recordsUnavailable) { try service.makeSafetyCopyData() }
+    }
+
+    @Test func plainCopyRequiresReadableFinanceRowsBeforeAnEncryptedFinanceRestore() throws {
+        FinanceBackupTests.populateFinance(source.mainContext, settings: sourceSettings, now: clock.now)
+        try backup.enableEncryption(with: cheapMaterial())
+        let incoming = try backup.inspectFile(backup.makeBackupFile().data)
+        try #require(incoming.header.includesFinance == true)
+        let directory = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let target = try makeTargetWithAttachment(directory: directory)
+        let context = target.container.mainContext
+        let service = BackupService(context: context, settings: target.settings, attachments: target.files,
+                                    keyStore: .inMemory(), safetyCopyDirectory: directory.appending(path: "safety"),
+                                    recordSource: UnreadableTable(context: context, unavailable: FinanceBalanceRecord.self))
+        #expect(throws: BackupService.BackupError.recordsUnavailable) { try service.restore(incoming) }
+        let result = BackupSettingsView.performRestore(incoming, service: service)
+        #expect(result == .stopped(BackupService.message(for: .recordsUnavailable)))
+        #expect(try context.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Nur auf dem Ziel"])
+        #expect(try Data(contentsOf: target.oldFile) == Data(repeating: 5, count: 64))
+        #expect(try context.fetchCount(FetchDescriptor<FinanceAccountRecord>()) == 0)
+    }
+
+    @Test func incompleteSuppliedSafetyCopyIsRejectedBeforeReplacement() throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let target = try makeTargetWithAttachment(directory: directory)
+        let incoming = try backup.inspect(backup.makeBackupData())
+        let previous = try JSONDecoder().decode(BackupService.Envelope.self, from: target.service.makeSafetyCopyData())
+        var noAttachments = previous
+        noAttachments.entities.noteAttachments = []
+        var noTasks = previous
+        noTasks.entities.localTasks = []
+        let incomplete = try [JSONEncoder().encode(noAttachments), JSONEncoder().encode(noTasks),
+                              target.service.makeBackupData(includePrivate: false), Data([0])]
+        for copy in incomplete {
+            #expect(throws: BackupService.BackupError.safetyCopyFailed) {
+                try target.service.restore(incoming, recoveringFrom: copy)
+            }
+        }
+        #expect(try target.container.mainContext.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Nur auf dem Ziel"])
+        #expect(try Data(contentsOf: target.oldFile) == Data(repeating: 5, count: 64))
+    }
+
+    @Test func settingsRestoreStopsIfRetentionRemovedTheNewCopyAfterClockRollback() throws {
+        let folder = try makeFolder()
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: sourceSafetyDirectory)
+        }
+        try backup.chooseFolder(folder)
+        let originalTime = clock.now
+        for _ in 0..<BackupRules.keptSafetyCopies {
+            clock.now = clock.now.addingTimeInterval(3600)
+            _ = try backup.saveSafetyCopy()
+        }
+        let existing = backup.safetyCopies()
+        clock.now = originalTime
+        let target = try makeTarget()
+        let incoming = try target.service.inspect(target.service.makeBackupData())
+        let result = BackupSettingsView.performRestore(incoming, service: backup)
+        #expect(result == .stopped(BackupService.message(for: .safetyCopyFailed)))
+        #expect(backup.safetyCopies() == existing)
+        #expect(try source.mainContext.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Quellen sichten"])
+        #expect(sourceFiles.records().count == 2)
+    }
+
+    @Test func settingsRestoreWritesACompleteEncryptedCopyBeforeReplacement() throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let target = try makeTargetWithAttachment(directory: directory)
+        let service = target.service
+        try service.enableEncryption(with: cheapMaterial())
+        let incoming = try backup.inspect(backup.makeBackupData())
+        #expect(BackupSettingsView.performRestore(incoming, service: service) == .restored)
+        let copies = service.safetyCopies()
+        try #require(copies.count == 1)
+        #expect(copies[0].isEncrypted)
+        let prior = try service.inspectFile(service.safetyCopyData(copies[0]))
+        #expect(prior.header.includesPrivateNotes)
+        #expect(prior.entities.noteAttachments.map(\.data) == [Data(repeating: 5, count: 64)])
+        #expect(prior.entities.localTasks.map(\.title) == ["Nur auf dem Ziel"])
+        #expect(target.settings.goalKilocalories == 2100)
+    }
+
     @Test func safetyCopy_holdsEverything_andIsNotAnOwnFile() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -2241,7 +2438,7 @@ struct BackupTests {
         let file = try backup.makeBackupData()
         let target = try makeTarget()
         try target.service.restore(try target.service.inspect(file))
-        let restored = entities(of: target.container.mainContext, settings: target.settings).habits
+        let restored = try entities(of: target.container.mainContext, settings: target.settings, attachments: target.files).habits
         let movement = try #require(restored.first { $0.name == "Bewegung" })
         #expect(HabitSource(rawValue: movement.source) == .movement)
     }
@@ -2559,7 +2756,7 @@ struct BackupTests {
         let target = try makeTarget()
         try target.service.enableEncryption(with: cheapMaterial())
         try target.service.restore(try target.service.inspectFile(file.data))
-        #expect(entities(of: target.container.mainContext, settings: target.settings).localTasks.map(\.title) == ["Quellen sichten"])
+        #expect(try entities(of: target.container.mainContext, settings: target.settings, attachments: target.files).localTasks.map(\.title) == ["Quellen sichten"])
     }
 
     @Test func encryptedBackup_onOtherDevice_needsPassword() throws {
@@ -2570,7 +2767,7 @@ struct BackupTests {
         #expect(throws: BackupService.BackupError.passwordRequired) { try target.service.inspectFile(file, password: "") }
         let inspection = try target.service.inspectFile(file, password: "tagwerk password")
         try target.service.restore(inspection)
-        #expect(entities(of: target.container.mainContext, settings: target.settings).localTasks.map(\.title) == ["Quellen sichten"])
+        #expect(try entities(of: target.container.mainContext, settings: target.settings, attachments: target.files).localTasks.map(\.title) == ["Quellen sichten"])
         // The target never learned the password: its Keychain stays empty.
         #expect(!target.service.hasKey)
     }
@@ -2622,7 +2819,7 @@ struct BackupTests {
         // Encryption on in the target does not stop it from reading an older plain file.
         let inspection = try target.service.inspectFile(file.data)
         try target.service.restore(inspection)
-        #expect(entities(of: target.container.mainContext, settings: target.settings).localTasks.count == 1)
+        #expect(try entities(of: target.container.mainContext, settings: target.settings, attachments: target.files).localTasks.count == 1)
     }
 
     @Test func autoBackup_withoutKey_writesNothingAndReports() throws {
@@ -3015,7 +3212,7 @@ struct BackupTests {
 
         let plan = WakePlan(title: "Arbeit", enabled: true, time: 6 * 60 + 45)
         var restoredPlans: [WakePlan]?
-        let backup = BackupService(context: context, settings: sourceSettings, keyStore: .inMemory(),
+        let backup = BackupService(context: context, settings: sourceSettings, attachments: sourceFiles, keyStore: .inMemory(),
                                    safetyCopyDirectory: directory.appending(path: "safety"),
                                    wakePlansProvider: { [plan] },
                                    wakePlansRestorer: { restoredPlans = $0 })
