@@ -45,21 +45,34 @@ struct CalendarImportSheet: View {
                         let last = draft.isAllDay ? draft.end.addingTimeInterval(-1) : draft.end
                         LabeledContent("Ende", value: last.formatted(date: .abbreviated, time: draft.isAllDay ? .omitted : .shortened))
                     }
-                    if environment.planning.writableCalendars.isEmpty {
+                    let calendars = environment.planning.importCalendars
+                    if calendars.isEmpty {
                         Text("Erlaube den Kalenderzugriff und richte einen beschreibbaren Kalender ein.")
                     } else {
-                        Picker("Kalender", selection: Binding(get: { draft.calendarID }, set: { self.draft?.calendarID = $0 })) {
-                            ForEach(environment.planning.writableCalendars) { Text($0.title).tag($0.id) }
+                        let available = calendars.contains { $0.id == draft.calendarID }
+                        Picker("Kalender", selection: Binding(get: { draft.calendarID }, set: {
+                            self.draft?.calendarID = $0
+                            error = nil
+                        })) {
+                            if !available { Text("Kalender auswählen").tag(draft.calendarID).disabled(true) }
+                            ForEach(calendars) { Text($0.title).tag($0.id) }
                         }
-                        if environment.planning.containsCopy(draft) {
+                        if !available {
+                            Text("Du kannst diesem Kalender keine Termine mehr hinzufügen. Wähle einen anderen Kalender.")
+                        } else if environment.planning.containsCopy(draft) {
                             Text("Dieser Termin ist in diesem Kalender bereits vorhanden.")
                         } else {
                             Button("Zum Kalender hinzufügen") {
+                                guard !saving else { return }
+                                error = nil
                                 AppTelemetry.client.record(.eventsImport)
                                 saving = true
                                 Task {
                                     do {
-                                        let created = try await environment.planning.createEventReportingErrors(draft)
+                                        guard let created = try await environment.planning.importEvent(draft) else {
+                                            saving = false
+                                            return
+                                        }
                                         environment.planning.showDay(of: created)
                                         dismiss()
                                     } catch {
@@ -82,7 +95,7 @@ struct CalendarImportSheet: View {
                 do {
                     let source = request
                     var item = try await Task.detached { try source.read() }.value
-                    item.calendarID = environment.planning.writableCalendars.first?.id ?? ""
+                    item.calendarID = environment.planning.importCalendars.first?.id ?? ""
                     draft = item
                 } catch CalendarFile.Failure.cancelled {
                     draft = nil
