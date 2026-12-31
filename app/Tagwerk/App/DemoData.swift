@@ -26,15 +26,23 @@ enum DemoData {
 
     private static var seedPretestWithReminder: Bool { UITestMode.probeScenario != nil || isBusyAgenda }
 
-    /// Creates the sample data. Returns `true` when it exists; the caller reports the app as ready (`isDemoDataReady`)
+    enum SeedResult: Equatable {
+        case notRequested
+        case reusedEventKit
+        case seeded(settled: Bool)
+
+        var created: Bool { self != .notRequested }
+    }
+
+    /// Creates the sample data. Returns how the data was prepared; the caller reports the app as ready (`isDemoDataReady`)
     /// only after the rest of the start, so the UI tests never see a screen that is still changing.
-    static func seedIfRequested(_ environment: AppEnvironment) async -> Bool {
-        guard isRequested else { return false }
+    static func seedIfRequested(_ environment: AppEnvironment) async -> SeedResult {
+        guard isRequested else { return .notRequested }
         // A second process can read the prior run's synthetic EventKit data through the
         // normal startup path, without requesting permissions, seeding or resetting the store.
         if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestReuseEventKit") {
             environment.settings.setupCompleted = true
-            return true
+            return .reusedEventKit
         }
         let store = EKEventStore()
         let handledBeforeSeed = environment.storeChangesHandled
@@ -42,7 +50,7 @@ enum DemoData {
             UITestMode.trace("requesting calendar and reminder access")
             guard try await store.requestFullAccessToEvents(), try await store.requestFullAccessToReminders() else {
                 print("DemoData: calendar or reminder access denied; grant it with simctl privacy")
-                return false
+                return .notRequested
             }
             UITestMode.trace("access granted, seeding")
             try wipe(store)
@@ -65,6 +73,7 @@ enum DemoData {
             }
             settings.deadlineCalendarIDs = [ids.deadlineCalendar]
             if !UITestMode.isPlannerDayRequested { seedRecurringLocalTask(environment) }
+            seedCompletedTasks(environment)
             // The UI tests show the same screens on every weekday: today and tomorrow are working days (see `uiTestWorkdayOverrides`).
             if UITestMode.isActive {
                 let planning = environment.planning
@@ -84,17 +93,19 @@ enum DemoData {
                 settings.weekPlanningCardDismissedDayKey = today.dayKey
                 // The daily advice adds a row to "Planen" and a section to the morning sheet; it is off unless a test asks for it.
                 settings.adviceEnabled = UITestMode.isAdviceRequested
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMergeRules") {
+                    seedMergeRules(environment.planning.marks, calendars: ids)
+                }
             }
             await environment.taskList.reload()
             if UITestMode.isPlannerDayRequested { await seedPlannerDay(environment) }
-            await planSamples(environment)
+            planSamples(environment)
             if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
                 UITestLayoutSheet.seedSuggestions(environment.planning, withUnscheduled: page == .planResult)
             }
-            if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMergeRules") {
-                seedMergeRules(environment.planning.marks, calendars: ids)
+            if !UITestMode.isActive {
+                await environment.planning.reload()
             }
-            await environment.planning.reload()
             try seedIntake(environment)
             if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGoalHistory") {
                 let calendar = environment.capture.calendar
@@ -106,7 +117,6 @@ enum DemoData {
                                                 stepsPerDay: 8000, workoutMinutesPerWeek: 150))
             }
             await environment.capture.reload()
-            seedCompletedTasks(environment)
             seedNotes(environment)
             if case .layout(.morningGratitude) = UITestMode.screen {
                 environment.routines.setGratitude(["An early walk before the rest of the city woke up",
@@ -118,15 +128,24 @@ enum DemoData {
                 seedFinanceForecast(environment)
             }
             if UITestMode.isWaitingRequested { await seedWaiting(environment) }
-            // Phase 4: the widget reads the demo plan right away.
-            environment.writeSnapshot()
+            let handledAfterMutations = environment.storeChangesHandled
             // The seeding wrote through its own store; the gateway's store reports that later and the app reloads.
-            if UITestMode.isActive { await waitForStoreChangeEcho(environment, handledBeforeSeed: handledBeforeSeed) }
+            var settled = false
+            if UITestMode.isActive {
+                settled = await waitForStoreChangeEcho(environment, handledBeforeSeed: handledBeforeSeed)
+                // If the EventKit echo was already handled before planSamples/seedPlannerDay/seedWaiting finished,
+                // reload planning once so every local assignment and block is guaranteed visible before demoReady.
+                if settled && environment.storeChangesHandled == handledAfterMutations {
+                    await environment.planning.reload()
+                }
+            }
+            // Phase 4: the widget reads the demo plan right away (after the UI-test store echo settled).
+            environment.writeSnapshot()
             print("DemoData: sample data created")
-            return true
+            return .seeded(settled: settled)
         } catch {
             print("DemoData: seeding failed: \(error)")
-            return false
+            return .notRequested
         }
     }
 
@@ -142,7 +161,8 @@ enum DemoData {
 
     /// UI test mode: waits until the app has handled the EventKit changes of the seeding and nothing new arrived for
     /// `StoreChangeSettle.quietTime`, at most `StoreChangeSettle.limit` seconds (then the run continues with a log line).
-    private static func waitForStoreChangeEcho(_ environment: AppEnvironment, handledBeforeSeed: Int) async {
+    /// Returns `true` when the store change echo settled cleanly, `false` when it timed out.
+    private static func waitForStoreChangeEcho(_ environment: AppEnvironment, handledBeforeSeed: Int) async -> Bool {
         let clock = ContinuousClock()
         func seconds(_ duration: Duration) -> TimeInterval {
             TimeInterval(duration.components.seconds) + TimeInterval(duration.components.attoseconds) / 1e18
@@ -160,10 +180,10 @@ enum DemoData {
                                                 isHandling: environment.isHandlingStoreChange,
                                                 quietFor: seconds(now - lastActivity), waited: seconds(now - started))
             switch state {
-            case .settled: return
+            case .settled: return true
             case .timedOut:
                 print("DemoData: no store change echo within \(Int(StoreChangeSettle.limit)) s")
-                return
+                return false
             case .waiting: try? await Task.sleep(for: .milliseconds(50))
             }
         }
@@ -533,21 +553,26 @@ enum DemoData {
 
     /// Tomorrow: "Pretest vorbereiten" with a 60-minute block at 14:00, a 30-minute block of the recurring
     /// "Training" at 07:00 and "Einkaufen" planned without time.
-    private static func planSamples(_ environment: AppEnvironment) async {
+    /// Writes blocks and assignments directly without triggering three intermediate `planning.reload()` passes;
+    /// the settled store-change echo (or `loadInitialSources`) reloads planning once afterwards.
+    private static func planSamples(_ environment: AppEnvironment) {
         let planning = environment.planning
         let tomorrow = planning.today.adding(days: 1, calendar: planning.calendar)
         let items = environment.taskList.items
-        if !seedPretestWithReminder, let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
+        if !seedPretestWithReminder, let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }),
+           planning.canAssign(pretest.id, to: tomorrow) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(14 * 3600)
-            await planning.createBlock(for: pretest, start: start, minutes: 60)
+            _ = try? planning.blocks.createBlock(for: pretest, start: start, minutes: 60)
         }
         // A block of the recurring "Training", to try the save question after changing its rule.
-        if let training = items.first(where: { $0.title == "Training" }) {
+        if let training = items.first(where: { $0.title == "Training" }),
+           planning.canAssign(training.id, to: tomorrow) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(7 * 3600)
-            await planning.createBlock(for: training, start: start, minutes: 30)
+            _ = try? planning.blocks.createBlock(for: training, start: start, minutes: 30)
         }
-        if let shopping = items.first(where: { $0.title == "Einkaufen" }) {
-            await planning.assign(shopping.id, to: tomorrow)
+        if let shopping = items.first(where: { $0.title == "Einkaufen" }),
+           planning.canAssign(shopping.id, to: tomorrow), planning.futureBlockCount(for: shopping.id) == 0 {
+            planning.planStore.assign(shopping.id, to: tomorrow)
         }
     }
 

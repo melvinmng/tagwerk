@@ -15,14 +15,14 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
     private func openInbox(_ id: String) {
         tab("Aufgaben")
         let entry = app.buttons[id].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout))
         scrollTo(entry)
         entry.tap()
     }
 
     private func pressRow(_ id: String) {
         let row = app.buttons[id].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         scrollClearOfTabBar(row).press(forDuration: 1.0)
     }
 
@@ -33,7 +33,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         XCTAssertTrue(onScreen(label: "Als erledigt schließen").isEnabled)
         XCTAssertTrue(onScreen(label: "Als nicht geplant schließen").isEnabled)
         onScreen(label: "Mir zuweisen").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["github.inbox.empty"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.descendants(matching: .any)["github.inbox.empty"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["github.inbox.issue.t10"].exists)
     }
 
@@ -44,7 +44,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         XCTAssertTrue(onScreen(label: "Zuweisen").isEnabled)
         XCTAssertTrue(onScreen(label: "Als erledigt schließen").isEnabled)
         onScreen(label: "Persönlich planen").tap()
-        XCTAssertTrue(app.navigationBars["Persönliche Planung"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Persönliche Planung"].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.switches["Startdatum"].firstMatch.exists)
         XCTAssertTrue(app.switches["Fälligkeit"].firstMatch.exists)
     }
@@ -53,7 +53,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         openInbox("github.personalInbox")
         pressRow("github.personalInbox.edit")
         onScreen(label: "Zuweisen").tap()
-        XCTAssertTrue(app.navigationBars["Zugewiesen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Zugewiesen"].fastWaitForExistence(timeout: Self.timeout))
         onScreen(label: "sam").tap()
         tapButton("Fertig")
         waitUntilGone(app.navigationBars["Zugewiesen"].firstMatch)
@@ -70,7 +70,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
     func testPersonalDetailCloseWithReasonAndReopen() {
         openInbox("github.personalInbox")
         let row = app.buttons["github.personalInbox.edit"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         row.tap()
         let picker = app.descendants(matching: .any)["github.issue.state"].firstMatch
         scrollTo(picker)
@@ -79,7 +79,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         onScreen(label: "Als nicht geplant schließen").tap()
         tapButton("Sichern")
         let closed = app.buttons["Geschlossenes Issue öffnen"].firstMatch
-        XCTAssertTrue(closed.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(closed.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(row.exists)
         closed.tap()
         scrollTo(picker)
@@ -87,7 +87,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         picker.tap()
         onScreen(label: "Wieder öffnen").tap()
         tapButton("Sichern")
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(closed.exists)
     }
 
@@ -97,10 +97,10 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         onScreen(label: "Als erledigt schließen").tap()
         tapButton("Sichern")
         let error = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Kein Zugriff auf diese Quelle."))
-        XCTAssertTrue(error.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(error.firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.navigationBars["Aufgabe"].exists)
         tapButton("Abbrechen")
-        XCTAssertTrue(app.buttons["github.personalInbox.edit"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["github.personalInbox.edit"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["Geschlossenes Issue öffnen"].exists)
     }
 
@@ -112,14 +112,14 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         scrollTo(picker)
         XCTAssertTrue((picker.value as? String ?? "").contains("Als erledigt schließen") || picker.label.contains("Als erledigt schließen"))
         tapButton("Abbrechen")
-        XCTAssertTrue(app.buttons["github.personalInbox.edit"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["github.personalInbox.edit"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["Geschlossenes Issue öffnen"].exists)
     }
 
     func testJiraAutomaticEmptyAndManualBoard() {
         openInbox("jira.inbox")
         let empty = app.staticTexts["jira.inbox.empty"].firstMatch
-        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(empty.fastWaitForExistence(timeout: Self.timeout))
         let picker = app.descendants(matching: .any)["jira.inbox.source"].firstMatch
         picker.tap()
         XCTAssertTrue(onScreen(label: "Alle Projekte").isEnabled)
@@ -128,7 +128,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         eventually("The board must stay selected") {
             (picker.value as? String ?? "").contains("Sprint") || picker.label.contains("Sprint")
         }
-        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(empty.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testJiraLongPressOffersPermittedWorkflow() {
@@ -140,11 +140,11 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         XCTAssertFalse(app.buttons["Als nicht geplant schließen"].exists)
         onScreen(label: "Status ändern").tap()
         let picker = app.descendants(matching: .any)["jira.inbox.workflow"].firstMatch
-        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(picker.fastWaitForExistence(timeout: Self.timeout))
         picker.tap()
         onScreen(label: "Fertig").tap()
         tapButton("Status ändern")
-        XCTAssertTrue(app.staticTexts["jira.inbox.empty"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["jira.inbox.empty"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["jira.inbox.issue.81"].exists)
     }
 
@@ -152,7 +152,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         openInbox("jira.inbox")
         pressRow("jira.inbox.issue.81")
         onScreen(label: "Mir zuweisen").tap()
-        XCTAssertTrue(app.staticTexts["jira.inbox.empty"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["jira.inbox.empty"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["jira.inbox.issue.81"].exists)
     }
 }

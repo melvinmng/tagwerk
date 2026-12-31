@@ -8,12 +8,12 @@ final class NoteEditorUITests: UITestCase {
     private func openDemoNote(file: StaticString = #filePath, line: UInt = #line) {
         openNotes(file: file, line: line)
         let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen, ")).firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout), "The folder \"Notizen\" is missing", file: file, line: line)
+        XCTAssertTrue(folder.fastWaitForExistence(timeout: Self.timeout), "The folder \"Notizen\" is missing", file: file, line: line)
         folder.tap()
         let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ideen Hausarbeit")).firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "The demo note is missing", file: file, line: line)
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout), "The demo note is missing", file: file, line: line)
         note.tap()
-        XCTAssertTrue(app.buttons["Mehr"].firstMatch.waitForExistence(timeout: Self.timeout), "The note did not open", file: file, line: line)
+        XCTAssertTrue(app.buttons["Mehr"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The note did not open", file: file, line: line)
     }
 
     /// An element of the rendered page (a link of the web view) with this label.
@@ -26,12 +26,12 @@ final class NoteEditorUITests: UITestCase {
     func testTapOnLineOpensEditorThere() throws {
         openDemoNote()
         let second = pageText("Gliederung überarbeiten")
-        XCTAssertTrue(second.waitForExistence(timeout: 3 * Self.timeout), "The page does not show the second line")
+        XCTAssertTrue(second.fastWaitForExistence(timeout: 3 * Self.timeout), "The page does not show the second line")
         XCTAssertFalse(app.buttons["Fertig"].exists, "The page is already in the writing mode")
         try Self.exportLayout(app, screen: "Notizen › Leseansicht")
         second.tap()
-        XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: Self.timeout), "A tap on the text did not start writing")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout), "The keyboard did not come up")
+        XCTAssertTrue(app.buttons["Fertig"].fastWaitForExistence(timeout: Self.timeout), "A tap on the text did not start writing")
+        XCTAssertTrue(app.keyboards.firstMatch.fastWaitForExistence(timeout: Self.timeout), "The keyboard did not come up")
         try Self.exportLayout(app, screen: "Notizen › Schreiben")
         app.typeText("X")
         let expected = "Ideen Hausarbeit\nGliederung überarbeitenX\nZwei weitere Quellen suchen"
@@ -41,15 +41,15 @@ final class NoteEditorUITests: UITestCase {
     func testTapOnCheckboxTogglesAndStaysInView() {
         openNotes()
         let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Brain Dump")).firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(folder.fastWaitForExistence(timeout: Self.timeout))
         folder.tap()
         typeIn("Neue Notiz", text: "- [ ] Milch kaufen")
         tapButton("Notiz sichern")
         let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Milch kaufen")).firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "The note is not in the folder")
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout), "The note is not in the folder")
         note.tap()
         let box = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d", XCUIElement.ElementType.switch.rawValue)).firstMatch
-        XCTAssertTrue(box.waitForExistence(timeout: 3 * Self.timeout), "The page shows no checkbox")
+        XCTAssertTrue(box.fastWaitForExistence(timeout: 3 * Self.timeout), "The page shows no checkbox")
         XCTAssertEqual(box.value as? String, "0")
         box.tap()
         eventually("The checkbox did not flip") {
@@ -63,9 +63,9 @@ final class NoteEditorUITests: UITestCase {
         openNotes()
         tapButton("Neue Notiz in Brain Dump")
         let editor = app.textViews.firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
         editor.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.keyboards.firstMatch.fastWaitForExistence(timeout: Self.timeout))
         let original = "Reiseplanung\n- [ ] Koffer packen\n- [ ] Zug buchen"
         editor.typeText(original)
         eventually("The checklist did not reach the editor") { self.editorText == original }
@@ -79,33 +79,33 @@ final class NoteEditorUITests: UITestCase {
         let marker = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "→ Aufgabe")).firstMatch
         let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
         func openTaskSheet() {
-            XCTAssertTrue(line.waitForExistence(timeout: 3 * Self.timeout))
-            XCTAssertTrue(box.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(line.fastWaitForExistence(timeout: 3 * Self.timeout))
+            XCTAssertTrue(box.fastWaitForExistence(timeout: Self.timeout))
             let row = line.frame
             XCTAssertTrue((row.minY...row.maxY).contains(box.frame.midY))
             box.press(forDuration: 1)
             let action = app.buttons["Als Aufgabe anlegen"].firstMatch
             // A press during the first paint can focus the checkbox without opening its menu.
-            if !action.waitForExistence(timeout: Self.timeout) { box.press(forDuration: 1) }
-            XCTAssertTrue(action.waitForExistence(timeout: Self.timeout))
+            if !action.fastWaitForExistence(timeout: Self.timeout) { box.press(forDuration: 1) }
+            XCTAssertTrue(action.fastWaitForExistence(timeout: Self.timeout))
             action.tap()
             waitFor("Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.")
             XCTAssertFalse(title.exists)
             tapButton("Weiter")
-            XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
             XCTAssertEqual(title.value as? String, "Zug buchen")
         }
 
         openTaskSheet()
         tapButton("Abbrechen")
         waitUntilGone(title)
-        XCTAssertTrue(line.waitForExistence(timeout: 3 * Self.timeout))
+        XCTAssertTrue(line.fastWaitForExistence(timeout: 3 * Self.timeout))
         XCTAssertFalse(marker.exists)
 
         openTaskSheet()
         tapButton("Hinzufügen")
         waitUntilGone(title)
-        XCTAssertTrue(marker.waitForExistence(timeout: 3 * Self.timeout))
+        XCTAssertTrue(marker.fastWaitForExistence(timeout: 3 * Self.timeout))
         tapButton("Mehr")
         tapButton("Bearbeiten")
         eventually("Only the selected line should be marked") {
@@ -117,10 +117,10 @@ final class NoteEditorUITests: UITestCase {
     /// at the nearest line (stage B of the line mapping).
     func testTapBelowTheTextWritesAtTheEnd() {
         openDemoNote()
-        XCTAssertTrue(pageText("Gliederung überarbeiten").waitForExistence(timeout: 3 * Self.timeout))
+        XCTAssertTrue(pageText("Gliederung überarbeiten").fastWaitForExistence(timeout: 3 * Self.timeout))
         app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
-        XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: Self.timeout), "A tap below the text did not start writing")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Fertig"].fastWaitForExistence(timeout: Self.timeout), "A tap below the text did not start writing")
+        XCTAssertTrue(app.keyboards.firstMatch.fastWaitForExistence(timeout: Self.timeout))
         app.typeText("X")
         eventually("The X is not at the end of the text: \(editorText ?? "nil")") { editorText == Self.demoText + "X" }
     }
@@ -128,12 +128,12 @@ final class NoteEditorUITests: UITestCase {
     func testDoneReturnsToView() {
         openDemoNote()
         let second = pageText("Gliederung überarbeiten")
-        XCTAssertTrue(second.waitForExistence(timeout: 3 * Self.timeout))
+        XCTAssertTrue(second.fastWaitForExistence(timeout: 3 * Self.timeout))
         second.tap()
         let done = app.buttons["Fertig"]
-        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(done.fastWaitForExistence(timeout: Self.timeout))
         done.tap()
-        XCTAssertTrue(pageText("Gliederung überarbeiten").waitForExistence(timeout: 3 * Self.timeout), "The page is not back")
+        XCTAssertTrue(pageText("Gliederung überarbeiten").fastWaitForExistence(timeout: 3 * Self.timeout), "The page is not back")
         XCTAssertFalse(app.buttons["Fertig"].exists)
         XCTAssertFalse(app.textViews.firstMatch.exists, "The text field is still there")
     }
@@ -141,12 +141,12 @@ final class NoteEditorUITests: UITestCase {
     func testEmptyNoteOpensForWriting() {
         openNotes()
         let recipes = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rezepte")).firstMatch
-        XCTAssertTrue(recipes.waitForExistence(timeout: Self.timeout), "The folder \"Rezepte\" is missing")
+        XCTAssertTrue(recipes.fastWaitForExistence(timeout: Self.timeout), "The folder \"Rezepte\" is missing")
         recipes.tap()
         // A new recipe is the untouched template: it opens for writing.
         tapButton("Neues Rezept")
-        XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: Self.timeout), "The untouched note did not open for writing")
-        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Fertig"].fastWaitForExistence(timeout: Self.timeout), "The untouched note did not open for writing")
+        XCTAssertTrue(app.textViews.firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testEditFromMenu() {
@@ -154,7 +154,7 @@ final class NoteEditorUITests: UITestCase {
         XCTAssertFalse(app.buttons["Fertig"].exists)
         app.buttons["Mehr"].firstMatch.tap()
         tapButton("Bearbeiten")
-        XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: Self.timeout), "The menu entry did not start writing")
+        XCTAssertTrue(app.buttons["Fertig"].fastWaitForExistence(timeout: Self.timeout), "The menu entry did not start writing")
         XCTAssertEqual(editorText, Self.demoText, "The text field shows another text")
     }
 
@@ -163,38 +163,38 @@ final class NoteEditorUITests: UITestCase {
         let picker = app.navigationBars["Bewegen nach"]
         tapButton("Mehr")
         tapButton("Bearbeiten")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.keyboards.firstMatch.fastWaitForExistence(timeout: Self.timeout))
         let newLine = "Letzte Eingabe"
         app.typeText("\n" + newLine)
         tapButton("Mehr")
         tapButton("Bewegen")
-        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(picker.fastWaitForExistence(timeout: Self.timeout))
         let destination = app.buttons["Brain Dump"].firstMatch
         scrollTo(destination)
         destination.tap()
-        XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(picker.fastWaitForNonExistence(timeout: Self.timeout))
         XCTAssertEqual(editorText, Self.demoText + "\n" + newLine, "Moving lost the latest edit")
 
         tapButton("Fertig")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Notizen"].fastWaitForExistence(timeout: Self.timeout))
         let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ideen Hausarbeit")).firstMatch
         XCTAssertFalse(note.exists, "The moved note still appears in the source folder")
         app.navigationBars.buttons.firstMatch.tap()
         let folder = app.buttons["Brain Dump, 1"].firstMatch
         scrollTo(folder)
         folder.tap()
-        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "The note is missing from the destination")
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout), "The note is missing from the destination")
         note.tap()
-        XCTAssertTrue(pageText(newLine).waitForExistence(timeout: 3 * Self.timeout), "The latest edit was not saved")
+        XCTAssertTrue(pageText(newLine).fastWaitForExistence(timeout: 3 * Self.timeout), "The latest edit was not saved")
 
         tapButton("Mehr")
         tapButton("Bewegen")
-        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(picker.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Abbrechen")
-        XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(picker.fastWaitForNonExistence(timeout: Self.timeout))
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "Cancel removed the note from its folder")
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout), "Cancel removed the note from its folder")
     }
 
     func testJournalEntryHasNoMoveAction() {
@@ -203,21 +203,21 @@ final class NoteEditorUITests: UITestCase {
         scrollTo(journal)
         journal.tap()
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ruhig und dankbar")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout))
         entry.tap()
         tapButton("Mehr")
-        XCTAssertTrue(app.buttons["Text teilen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Text teilen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["Bewegen"].exists)
     }
 
     func testCheckboxButtonInsertsCheckbox() {
         openDemoNote()
         let second = pageText("Gliederung überarbeiten")
-        XCTAssertTrue(second.waitForExistence(timeout: 3 * Self.timeout))
+        XCTAssertTrue(second.fastWaitForExistence(timeout: 3 * Self.timeout))
         second.tap()
         // The bar above the keyboard turns the line of the cursor into a checkbox line.
         let checkbox = app.buttons["Checkbox"]
-        XCTAssertTrue(checkbox.waitForExistence(timeout: Self.timeout), "The formatting bar did not show")
+        XCTAssertTrue(checkbox.fastWaitForExistence(timeout: Self.timeout), "The formatting bar did not show")
         XCTAssertTrue(app.buttons["Überschrift"].exists && app.buttons["Fettschrift"].exists && app.buttons["Kursiv"].exists && app.buttons["Liste"].exists)
         checkbox.tap()
         let expected = "Ideen Hausarbeit\n- [ ] Gliederung überarbeiten\nZwei weitere Quellen suchen"

@@ -12,7 +12,7 @@ final class UnplannedDayChoicesUITests: UITestCase {
         let today = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "30. Dez")).firstMatch
         let tomorrow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "31. Dez")).firstMatch
         let yesterday = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "29. Dez")).firstMatch
-        XCTAssertTrue(today.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(today.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(tomorrow.exists)
         XCTAssertFalse(yesterday.exists)
     }

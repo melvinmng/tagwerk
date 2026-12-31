@@ -166,7 +166,7 @@ final class DayGridDragUITests: UITestCase {
         waitUntilScreenIsStable()
         let moved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde, 16:00–17:00")).firstMatch
         let existing = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sport, 17:00–18:00")).firstMatch
-        XCTAssertTrue(moved.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(moved.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(existing.exists)
         XCTAssertEqual(moved.frame.midY, targetY, accuracy: 10, "The grid jumped away from the drop")
         XCTAssertEqual(existing.frame.minY, moved.frame.maxY, accuracy: 2)
@@ -194,7 +194,7 @@ final class DayGridDragUITests: UITestCase {
         waitForDayCaption("Morgen")
         waitUntilScreenIsStable()
         let sport = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sport, 17:00–18:00")).firstMatch
-        XCTAssertTrue(sport.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(sport.fastWaitForExistence(timeout: Self.timeout))
         // Cross the upper scroll band diagonally on every run. Its position relative
         // to the card would otherwise depend on the summary and the day's first event.
         let header = app.buttons["Nächster Tag"].firstMatch.frame.maxY
@@ -206,7 +206,7 @@ final class DayGridDragUITests: UITestCase {
         sport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.8, thenDragTo: edge, withVelocity: .fast, thenHoldForDuration: 0.7)
 
-        XCTAssertTrue(app.buttons["Nur diesen Termin"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Nur diesen Termin"].fastWaitForExistence(timeout: Self.timeout))
         let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde, 15:00–16:00")).firstMatch
         XCTAssertTrue(today.exists, "The original day is still behind the series question")
         let preview = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sport, 16:00–17:00")).firstMatch
@@ -221,9 +221,9 @@ final class DayGridDragUITests: UITestCase {
         } else {
             tapButton("Abbrechen")
         }
-        XCTAssertTrue(app.buttons["Nur diesen Termin"].waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Nur diesen Termin"].fastWaitForNonExistence(timeout: Self.timeout))
         waitForDayCaption("Morgen")
-        XCTAssertTrue(sport.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(sport.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(today.exists)
         XCTAssertFalse(preview.exists)
     }
@@ -307,7 +307,7 @@ final class DayGridDragUITests: UITestCase {
         // Hold past the first change (350 ms), release before the next one (1.2 s).
         moveAppointment(to: CGPoint(x: windowFrame.maxX - 16, y: appointment.frame.midY), hold: 0.65)
         waitForDayCaption("Morgen")
-        XCTAssertTrue(appointment.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(appointment.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(appointment.label.contains("15:00–16:00"), appointment.label)
     }
 
@@ -317,7 +317,7 @@ final class DayGridDragUITests: UITestCase {
         let wednesday = windowFrame.minX + windowFrame.width * 2.5 / 7
         moveAppointment(to: CGPoint(x: wednesday, y: header + 30), hold: 0.5)
         waitForDayCaption("Morgen")
-        XCTAssertTrue(appointment.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(appointment.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(appointment.label.contains("15:00–16:00"), appointment.label)
     }
 

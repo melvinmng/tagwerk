@@ -9,12 +9,12 @@ final class VoiceChoiceUITests: UITestCase {
     }
 
     func testLargeVoiceCatalogKeepsSampleSeparateFromSelection() throws {
-        XCTAssertTrue(app.navigationBars["Spracheingabe und Vorlesen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Spracheingabe und Vorlesen"].fastWaitForExistence(timeout: Self.timeout))
         let voice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stimme Deutsch")).firstMatch
         scrollClearOfTabBar(voice, maxSwipes: 16).tap()
         let bar = app.navigationBars["Stimme Deutsch"].firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Probe Automatisch"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Probe Automatisch"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         let choice = app.buttons["Alexandra Maria"].firstMatch
         let sample = app.buttons["Probe Alexandra Maria"].firstMatch
         scrollTo(sample)
@@ -30,7 +30,7 @@ final class VoiceChoiceUITests: UITestCase {
         choice.tap()
         eventually("Tapping the title did not select the voice") { choice.isSelected }
         bar.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Spracheingabe und Vorlesen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Spracheingabe und Vorlesen"].fastWaitForExistence(timeout: Self.timeout))
         eventually("The settings row did not reflect the selection") {
             voice.exists && [voice.label, voice.value as? String ?? ""].joined(separator: " ").contains("Alexandra Maria")
         }
@@ -38,20 +38,20 @@ final class VoiceChoiceUITests: UITestCase {
     }
 
     func testVoicePageOpensFromItsRowAndKeepsAutomaticChosen() throws {
-        XCTAssertTrue(app.navigationBars["Spracheingabe und Vorlesen"].waitForExistence(timeout: Self.timeout), "Voice settings did not open")
+        XCTAssertTrue(app.navigationBars["Spracheingabe und Vorlesen"].fastWaitForExistence(timeout: Self.timeout), "Voice settings did not open")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stimme Deutsch")).firstMatch
         scrollTo(row)
         row.tap()
-        XCTAssertTrue(app.navigationBars["Stimme Deutsch"].waitForExistence(timeout: Self.timeout), "The voice page did not open")
+        XCTAssertTrue(app.navigationBars["Stimme Deutsch"].fastWaitForExistence(timeout: Self.timeout), "The voice page did not open")
         let automatic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Automatisch")).firstMatch
-        XCTAssertTrue(automatic.waitForExistence(timeout: Self.timeout), "The row Automatisch is missing")
+        XCTAssertTrue(automatic.fastWaitForExistence(timeout: Self.timeout), "The row Automatisch is missing")
         XCTAssertTrue(app.buttons["Probe Automatisch"].exists, "The sample of Automatisch is missing")
         XCTAssertTrue(app.buttons["iOS-Einstellungen öffnen"].exists, "The link to the iOS settings is missing")
         try Self.exportLayout(app, screen: "Sprache › Stimme Deutsch")
         automatic.tap()
         // The back button leads to the settings page, which names the choice.
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Spracheingabe und Vorlesen"].waitForExistence(timeout: Self.timeout), "The settings page did not come back")
+        XCTAssertTrue(app.navigationBars["Spracheingabe und Vorlesen"].fastWaitForExistence(timeout: Self.timeout), "The settings page did not come back")
         // The row "Stimme Deutsch" names the choice: its label (or value) carries "Automatisch".
         let chosenRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stimme Deutsch")).firstMatch
         scrollTo(chosenRow)

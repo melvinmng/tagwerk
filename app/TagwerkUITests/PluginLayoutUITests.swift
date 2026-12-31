@@ -9,7 +9,7 @@ final class PluginLayoutUITests: UITestCase {
 
     private func open(_ name: String) throws {
         tab("Plugins")
-        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Plugins"].fastWaitForExistence(timeout: Self.timeout))
         if name == "Wecker" { try Self.exportLayout(app, screen: "Plugins › Übersicht") }
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         scrollClearOfNotice(tile)
@@ -20,7 +20,7 @@ final class PluginLayoutUITests: UITestCase {
     private func inspect(_ name: String, title: String? = nil) throws {
         try open(name)
         let destination = title ?? name
-        guard app.navigationBars[destination].waitForExistence(timeout: Self.timeout) else {
+        guard app.navigationBars[destination].fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("The tile \(name) did not open \(destination)")
             return
         }
@@ -34,19 +34,19 @@ final class PluginLayoutUITests: UITestCase {
         app.navigationBars.buttons["wake.add"].firstMatch.press(forDuration: 1.0)
         tapButton("Wecker für morgen")
         let tomorrow = app.navigationBars["Nur morgen"]
-        XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(tomorrow.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.staticTexts["Nur diese Ausführung wird geändert. Die Serie bleibt erhalten."].exists)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "in 1 Tag · ")).firstMatch
-            .waitForExistence(timeout: Self.timeout))
+            .fastWaitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Wecker › Nur morgen")
         tomorrow.buttons["Abbrechen"].tap()
         waitUntilGone(tomorrow)
         let sleep = app.buttons["Schlaf & Geräusche"].firstMatch
         scrollTo(sleep)
         sleep.tap()
-        XCTAssertTrue(app.navigationBars["Schlaf"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Schlaf"].fastWaitForExistence(timeout: Self.timeout))
         let preview = app.descendants(matching: .any)["sleep.nextAlarm"].firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(preview.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(preview.label.contains("Kein Alarm geplant"), "Cancelling the alarm editor must leave the sleep preview empty")
         try AuditAllowlist.audit(app, screen: "Plugins › Schlaf", for: [.textClipped])
     }
@@ -59,11 +59,11 @@ final class PluginLayoutUITests: UITestCase {
         XCTAssertTrue(setup.isHittable)
         setup.tap()
         let settings = app.navigationBars["Routinen"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(settings.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Standard-Checkliste einfügen"].firstMatch.exists)
         settings.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(setup.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Tagesabschluss"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(setup.fastWaitForExistence(timeout: Self.timeout))
     }
     func testNotes() throws { try inspect("Notizen") }
     func testRecipes() throws {
@@ -71,15 +71,15 @@ final class PluginLayoutUITests: UITestCase {
         XCTAssertTrue(app.buttons["Neues Rezept"].firstMatch.isHittable)
         assertTemplateFreeCapture()
         let recipe = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Demo Linsensuppe")).firstMatch
-        XCTAssertTrue(recipe.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(recipe.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(recipe.label.contains("4 Portionen · 5 Zutaten · 2 Schritte"))
     }
 
     func testLargeTextRecipeSearch() throws {
         try open("Rezepte")
-        XCTAssertTrue(app.navigationBars["Rezepte"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Rezepte"].fastWaitForExistence(timeout: Self.timeout))
         let field = adaptiveListSearchField
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         field.typeText("Zitronensorbet\n")
         let empty = app.staticTexts["Keine Rezepte gefunden."].firstMatch
@@ -102,7 +102,7 @@ final class PluginLayoutUITests: UITestCase {
 
     private func assertTemplateFreeCapture() {
         let field = app.descendants(matching: .any)["Notiz ohne Vorlage"].firstMatch
-        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing free note field") }
+        guard field.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing free note field") }
         XCTAssertTrue(field.isHittable)
         XCTAssertLessThanOrEqual(field.frame.maxY, app.tabBars.firstMatch.frame.minY + 1)
     }
@@ -111,11 +111,11 @@ final class PluginLayoutUITests: UITestCase {
 
     func testShopping() throws {
         try open("Einkaufsliste")
-        XCTAssertTrue(app.textFields["Artikel hinzufügen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.textFields["Artikel hinzufügen"].fastWaitForExistence(timeout: Self.timeout))
         let source = app.staticTexts["shopping.source"].firstMatch
         let heading = app.staticTexts["Was fehlt noch?"].firstMatch
         let guidance = app.staticTexts["Artikel eingeben und auf Plus tippen."].firstMatch
-        guard source.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing shopping list name") }
+        guard source.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing shopping list name") }
         XCTAssertTrue(source.label.hasPrefix("Demo Einkauf"))
         XCTAssertLessThanOrEqual(heading.frame.maxY, guidance.frame.minY)
         XCTAssertLessThanOrEqual(guidance.frame.maxY, source.frame.minY)
@@ -125,7 +125,7 @@ final class PluginLayoutUITests: UITestCase {
 
     func testLargeTextPluginTiles() throws {
         tab("Plugins")
-        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Plugins"].fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Plugins", for: [.textClipped, .contrast])
         for title in ["Wecker", "Tagesstart", "Tagesabschluss", "Notizen", "Rezepte", "Einkaufsliste",
                       "Finanzen", "Freunde", "Journal", "Bible Study"] {

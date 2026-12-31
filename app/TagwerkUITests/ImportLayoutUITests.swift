@@ -7,7 +7,7 @@ final class ImportLayoutUITests: UITestCase {
     private func inspect(_ target: String, title: String) throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "share.\(target)"])
         let bar = app.navigationBars[title].firstMatch
-        guard bar.waitForExistence(timeout: Self.timeout) else {
+        guard bar.fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("Missing import preview for \(target)")
             return
         }
@@ -16,7 +16,7 @@ final class ImportLayoutUITests: UITestCase {
         if target == "note" || target == "task" {
             let actionName = target == "note" ? "Sichern" : "Hinzufügen"
             let confirm = bar.buttons[actionName].firstMatch
-            guard confirm.waitForExistence(timeout: Self.timeout) else {
+            guard confirm.fastWaitForExistence(timeout: Self.timeout) else {
                 return XCTFail("Missing \(actionName) in \(title)")
             }
             XCTAssertEqual(cancel.label, "Abbrechen")
@@ -25,7 +25,7 @@ final class ImportLayoutUITests: UITestCase {
         }
         if target == "task" || target == "mailTask" {
             let field = app.descendants(matching: .any).matching(identifier: AccessibilityID.Tasks.sharedTitle).firstMatch
-            guard field.waitForExistence(timeout: Self.timeout) else {
+            guard field.fastWaitForExistence(timeout: Self.timeout) else {
                 return XCTFail("Missing multiline title in shared task")
             }
             waitUntilScreenIsStable()
@@ -36,7 +36,7 @@ final class ImportLayoutUITests: UITestCase {
         if target == "recipe" {
             let excerpt = app.staticTexts[AccessibilityID.Shopping.recipeExcerpt]
             let list = app.buttons[AccessibilityID.Shopping.recipeToList]
-            XCTAssertTrue(excerpt.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(excerpt.fastWaitForExistence(timeout: Self.timeout))
             XCTAssertTrue(excerpt.label.contains("2 apples") && excerpt.label.contains("2 bananas"))
             XCTAssertTrue(list.isHittable && app.buttons[AccessibilityID.Shopping.recipeSaveOnly].isHittable)
             XCTAssertLessThanOrEqual(excerpt.frame.maxY, list.frame.minY)
@@ -44,7 +44,7 @@ final class ImportLayoutUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "Teilen › \(title)", for: [.textClipped])
         if target == "task" {
             let list = app.buttons["Liste"].firstMatch
-            guard list.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list menu") }
+            guard list.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list menu") }
             XCTAssertEqual(list.value as? String, "Standard")
             list.tap()
             onScreen(label: "Demo Aufgaben").tap()
@@ -78,7 +78,7 @@ final class ImportLayoutUITests: UITestCase {
         scrollTo(detail)
         try Self.exportLayout(app, screen: "Notion › Vorschau \(page)")
         detail.tap()
-        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars[title].fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Notion › \(title)", for: [.textClipped])
     }
 
@@ -121,10 +121,10 @@ final class ImportLayoutUITests: UITestCase {
     func testTextInShareExtension() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.shareText"])
         let bar = app.navigationBars["In Tagwerk sichern"].firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(bar.buttons["Abbrechen"].firstMatch.isHittable)
         let title = app.descendants(matching: .any)["share.title"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(title.isHittable)
         XCTAssertEqual(title.value as? String, "Meeting agenda and next steps for the spring picnic with the whole team")
         XCTAssertGreaterThanOrEqual(title.frame.height, 43.5)
@@ -143,7 +143,7 @@ final class ImportLayoutUITests: UITestCase {
 
     private func checkShareConfirmation(screen: String) throws {
         let done = app.buttons["Fertig"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(done.fastWaitForExistence(timeout: Self.timeout))
         let instruction = app.staticTexts["Beim nächsten Öffnen in Tagwerk prüfen und speichern."].firstMatch
         let heading = app.staticTexts["In Tagwerk vorgemerkt"].firstMatch
         XCTAssertTrue(heading.exists && instruction.exists)
@@ -158,7 +158,7 @@ final class ImportLayoutUITests: UITestCase {
     func testShareExtensionFilesAtLargeText() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.shareFiles", "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
         let withoutFiles = app.buttons["share.save"].firstMatch
-        XCTAssertTrue(app.navigationBars["In Tagwerk sichern"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["In Tagwerk sichern"].fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "AX3/dark Teilen › Dateien", for: [.textClipped])
         scrollTo(withoutFiles, maxSwipes: 16)
         waitUntilScreenIsStable()
@@ -183,7 +183,7 @@ final class ImportLayoutUITests: UITestCase {
     func testShareExtensionError() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.shareFailure", "-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"])
         let cancel = app.buttons["Abbrechen"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(cancel.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(cancel.isHittable)
         XCTAssertFalse(app.buttons["share.save"].exists)
         XCTAssertTrue(app.staticTexts["Es gab nichts zum Sichern."].firstMatch.exists)
@@ -196,18 +196,18 @@ final class ImportLayoutUITests: UITestCase {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.pendingAttachments",
                                    "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
         let bar = app.navigationBars["Anhänge"]
-        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout))
         let retry = bar.buttons["Erneut versuchen"]
         let later = bar.buttons["Später"]
         XCTAssertTrue(retry.isHittable && later.isHittable)
         XCTAssertFalse(app.buttons["Ordner"].exists)
         XCTAssertLessThanOrEqual(later.frame.maxX, retry.frame.minX)
         let file = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "December.pdf")).firstMatch
-        XCTAssertTrue(file.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(file.fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "AX3/dark Teilen › Fehlende Anhänge", for: [.textClipped])
         retry.tap()
         let unavailable = app.staticTexts["Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch."]
-        XCTAssertTrue(unavailable.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(unavailable.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(retry.isHittable && later.isHittable)
         try Self.exportLayout(app, screen: "AX3/dark Teilen › Notiz nicht verfügbar")
         later.tap()
@@ -217,7 +217,7 @@ final class ImportLayoutUITests: UITestCase {
     func testSharedNoteKeepsEditsUntilDiscardIsConfirmed() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "share.note"])
         let bar = app.navigationBars["Neue Notiz"].firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout))
         let editor = app.textViews["Notiz"].firstMatch
         typeIn("Notiz", text: "8472")
         tapButton("Tastatur ausblenden")
@@ -261,12 +261,12 @@ final class ImportLayoutUITests: UITestCase {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "share.note", "-TagwerkUITestTextSize", "accessibility3"])
         let bar = app.navigationBars["Neue Notiz"].firstMatch
         let folder = app.buttons["Ordner"].firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(folder.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(folder.value as? String, "Notizen")
         XCTAssertGreaterThanOrEqual(folder.frame.height, Self.minimumTapTarget)
         folder.tap()
         let search = adaptiveListSearchField
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         search.tap()
         search.typeText("Studium/Hausarbeit\n")
         onScreen(label: "(?s)Hausarbeit.*", matching: true).tap()
@@ -281,7 +281,7 @@ final class ImportLayoutUITests: UITestCase {
         scrollTo(subfolder)
         subfolder.tap()
         let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Planning the spring picnic")).firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testSharedTask() throws { try inspect("task", title: "Neue Aufgabe") }
@@ -290,7 +290,7 @@ final class ImportLayoutUITests: UITestCase {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "share.task"])
         let bar = app.navigationBars["Neue Aufgabe"].firstMatch
         let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         title.tap()
         title.typeText("123")
         tapButton("Tastatur ausblenden")
@@ -300,13 +300,13 @@ final class ImportLayoutUITests: UITestCase {
 
         tapButton("Verwerfen")
         let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.staticTexts["Der geteilte Inhalt wird ebenfalls aus dem Eingang entfernt."].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alert.staticTexts["Der geteilte Inhalt wird ebenfalls aus dem Eingang entfernt."].fastWaitForExistence(timeout: Self.timeout))
         alert.buttons["Weiterbearbeiten"].tap()
         waitUntilGone(alert)
         XCTAssertEqual(title.value as? String, edited)
 
         bar.buttons["Abbrechen"].tap()
-        XCTAssertTrue(alert.staticTexts["Der geteilte Inhalt bleibt im Eingang."].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alert.staticTexts["Der geteilte Inhalt bleibt im Eingang."].fastWaitForExistence(timeout: Self.timeout))
         alert.buttons["Verwerfen"].tap()
         waitUntilGone(bar)
     }
@@ -315,7 +315,7 @@ final class ImportLayoutUITests: UITestCase {
     func testSharedNote() throws {
         try inspect("note", title: "Neue Notiz")
         openNotes()
-        XCTAssertTrue(app.buttons["Brain Dump, 0"].waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.buttons["Brain Dump, 0"].fastWaitForExistence(timeout: Self.timeout),
                       "Cancelling the import created a note")
     }
     func testSharedShoppingListAddsAllLinesWithOneTap() {
@@ -325,7 +325,7 @@ final class ImportLayoutUITests: UITestCase {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "share.shopping", "-TagwerkUITestShoppingText", encoded])
         let bar = app.navigationBars["Einkauf"].firstMatch
         let add = bar.buttons["28 hinzufügen"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.fastWaitForExistence(timeout: Self.timeout))
         add.tap()
         waitUntilGone(bar)
         openShoppingList()
@@ -343,15 +343,15 @@ final class SetupLayoutUITests: UITestCase {
         scrollTo(restart, maxSwipes: 16)
         restart.tap()
         let setup = app.navigationBars["Willkommen"].firstMatch
-        XCTAssertTrue(setup.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(setup.fastWaitForExistence(timeout: Self.timeout))
         for number in 1...6 {
             let title = app.staticTexts["setup.title.\(number)"].firstMatch
             // A previously connected account or an existing notification grant can skip the last steps.
-            if number >= 5 && !title.waitForExistence(timeout: 2) { continue }
-            XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "Missing setup step \(number)")
+            if number >= 5 && !title.fastWaitForExistence(timeout: 2) { continue }
+            XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout), "Missing setup step \(number)")
             try AuditAllowlist.audit(app, screen: "Einrichtung \(number)", for: [.textClipped])
             if number <= 2 {
-                XCTAssertTrue(app.staticTexts["Erlaubt"].firstMatch.waitForExistence(timeout: Self.timeout))
+                XCTAssertTrue(app.staticTexts["Erlaubt"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
                 XCTAssertFalse(app.buttons["Erlauben"].exists)
             }
             if number == 5 {

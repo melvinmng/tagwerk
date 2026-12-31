@@ -114,16 +114,21 @@ struct TagwerkApp: App {
                 // (and waited for by `DemoData`) instead of arriving later, while a test already runs.
                 if UITestMode.isActive { environment.startObservingChanges() }
                 #if DEBUG && targetEnvironment(simulator)
-                let demoDataCreated = await DemoData.seedIfRequested(environment)
+                let demoSeedResult = await DemoData.seedIfRequested(environment)
+                let demoDataCreated = demoSeedResult.created
+                let demoSourcesSettled = demoSeedResult == .seeded(settled: true)
                 UITestMode.trace("demo data created: \(demoDataCreated)")
                 #else
                 let demoDataCreated = false
+                let demoSourcesSettled = false
                 #endif
                 // Notes in "Zuletzt gelöscht" go for good after 30 days.
                 environment.notes.purgeExpired(calendar: environment.planning.calendar)
                 environment.startObservingChanges()
                 // The "Planen" tab is shown first; it needs the tasks without waiting for the task tab.
-                if environment.settings.setupCompleted {
+                // In UI test mode, a settled DemoData echo has already refreshed deviceSources, reminders, planning, shopping
+                // and event alarm defaults; avoid duplicating that reload on every cold UI test launch.
+                if environment.settings.setupCompleted && !demoSourcesSettled {
                     await environment.loadInitialSources()
                     environment.eventAlarmDefaults.requestRun()
                 }

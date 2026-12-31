@@ -15,9 +15,9 @@ final class ShoppingTranslateUITests: UITestCase {
 
     private func openTranslationPreview() {
         tapButton("Mit ChatGPT übersetzen")
-        XCTAssertTrue(app.navigationBars["Mit ChatGPT übersetzen"].waitForExistence(timeout: Self.timeout), "The consent sheet did not open")
+        XCTAssertTrue(app.navigationBars["Mit ChatGPT übersetzen"].fastWaitForExistence(timeout: Self.timeout), "The consent sheet did not open")
         tapButton("Einverstanden und übersetzen")
-        XCTAssertTrue(app.navigationBars["Übersetzung"].waitForExistence(timeout: Self.timeout), "The preview did not open")
+        XCTAssertTrue(app.navigationBars["Übersetzung"].fastWaitForExistence(timeout: Self.timeout), "The preview did not open")
     }
 
     private func editName(for item: String, to name: String) {
@@ -30,7 +30,7 @@ final class ShoppingTranslateUITests: UITestCase {
 
     private func waitForExplanation(_ reason: String) {
         let explained = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", reason)).firstMatch
-        XCTAssertTrue(explained.waitForExistence(timeout: Self.timeout), "Missing explanation: \(reason)")
+        XCTAssertTrue(explained.fastWaitForExistence(timeout: Self.timeout), "Missing explanation: \(reason)")
     }
 
     func testTranslateOffer_previewApplyUndo() throws {

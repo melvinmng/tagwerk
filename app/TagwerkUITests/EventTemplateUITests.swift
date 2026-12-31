@@ -16,14 +16,14 @@ final class EventTemplateUITests: UITestCase {
         original.tap()
 
         let details = app.navigationBars["Termin"]
-        XCTAssertTrue(details.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(details.fastWaitForExistence(timeout: Self.timeout))
         let useTemplate = app.buttons["Als Vorlage verwenden"].firstMatch
         scrollClearOfNotice(useTemplate, inHalfSheet: true)
         useTemplate.tap()
 
         let cancel = waitForSystemEventEditor()
         let title = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Sprechstunde")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         // The editor uses the device's clock format. At 09:30 the suggested start is 10:00.
         for (row, time) in [("start-date-picker-cell", "10:00"), ("end-date-picker-cell", "11:00")] {
             let button = systemEventTimeButton(in: row)

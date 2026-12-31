@@ -8,13 +8,13 @@ final class WakeUITests: UITestCase {
     private func openEditor() {
         tab("Plugins")
         let alarm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
-        XCTAssertTrue(alarm.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alarm.fastWaitForExistence(timeout: Self.timeout))
         alarm.tap()
         let add = app.navigationBars.buttons["wake.add"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(add.isHittable)
         add.tap()
-        XCTAssertTrue(app.navigationBars["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Neuer Wecker"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     private func tapFormButton(_ title: String) {
@@ -42,7 +42,7 @@ final class WakeUITests: UITestCase {
         let weekdays = (1...7).map { app.switches["weekday.\($0)"].firstMatch }
         let monday = weekdays[1]
         let daily = app.switches["wake.daily"].firstMatch
-        XCTAssertTrue(monday.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(monday.fastWaitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Wecker › Bearbeiten")
         monday.tap()
         eventually("Monday was not selected") { monday.value as? String == "1" }
@@ -58,24 +58,24 @@ final class WakeUITests: UITestCase {
         let menuLabels = ["Rechnen", "Fehlendes Zeichen", "Abtippen", "Merken", "Farbkacheln",
                           "Schritte", "Kniebeugen", "Schütteln", "Gegenstand finden", "Vergleichsfoto",
                           "QR- oder Strichcode", "Im Takt sprechen"]
-        XCTAssertTrue(app.buttons["Rechnen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Rechnen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Wecker › Challenge auswählen")
         let titles = Set(app.buttons.allElementsBoundByIndex.map(\.label))
         XCTAssertEqual(titles.intersection(menuLabels), Set(menuLabels))
         tapButton("Rechnen")
         tapFormButton("wake.step.math")
-        XCTAssertTrue(app.navigationBars["Rechnen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Rechnen"].fastWaitForExistence(timeout: Self.timeout))
         app.navigationBars["Rechnen"].buttons.firstMatch.tap()
         tapFormButton("Bearbeiten")
-        XCTAssertTrue(app.navigationBars["Challenges"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Challenges"].fastWaitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Wecker › Challenges")
         tapButton("Keine Challenge")
-        XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine Challenge"].fastWaitForExistence(timeout: Self.timeout))
         let check = app.switches["Wach-Prüfung"].firstMatch
         scrollTo(check)
         XCTAssertTrue(check.isHittable)
         tapButton("Abbrechen")
-        XCTAssertTrue(app.buttons["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Neuer Wecker"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     private func createDisabledDailyAlarm(named name: String) -> XCUIElement {
@@ -98,7 +98,7 @@ final class WakeUITests: UITestCase {
         tapButton("Sichern")
         waitUntilGone(active)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(row.label.contains("Aus"))
         return row
     }
@@ -175,7 +175,7 @@ final class WakeUITests: UITestCase {
         var changedHour: String?
         for save in [false, true] {
             row.tap()
-            XCTAssertTrue(wheel.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(wheel.fastWaitForExistence(timeout: Self.timeout))
             waitUntilScreenIsStable()
             XCTAssertEqual(active.value as? String, "0")
             if initialHour == nil { initialHour = try XCTUnwrap(wheel.value as? String) }
@@ -189,11 +189,11 @@ final class WakeUITests: UITestCase {
             XCTAssertNotEqual(changedHour, initialHour)
             tapButton(save ? "Sichern" : "Abbrechen")
             waitUntilGone(active)
-            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
             XCTAssertEqual(row.label.contains("Aus"), !save)
         }
         row.tap()
-        XCTAssertTrue(wheel.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(wheel.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(wheel.value as? String, changedHour)
         XCTAssertEqual(active.value as? String, "1")
     }
@@ -202,11 +202,11 @@ final class WakeUITests: UITestCase {
         let row = createDisabledDailyAlarm(named: "Aufgabe" + String(UUID().uuidString.prefix(6)))
         let active = app.switches["Aktiv"].firstMatch
         row.tap()
-        XCTAssertTrue(active.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(active.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(active.value as? String, "0")
         tapFormButton("Challenge hinzufügen")
         tapButton("Rechnen")
-        XCTAssertTrue(app.buttons["wake.step.math"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["wake.step.math"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Sichern")
         waitUntilGone(active)
         eventually("The saved challenge should be active") {
@@ -214,7 +214,7 @@ final class WakeUITests: UITestCase {
         }
         try Self.exportLayout(app, screen: "Wecker › Nach Challenge aktiviert")
         row.tap()
-        XCTAssertTrue(active.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(active.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(active.value as? String, "1")
         tapSettingsSwitch(active)
         eventually("The explicit switch should take precedence") { active.value as? String == "0" }
@@ -230,7 +230,7 @@ final class WakeUITests: UITestCase {
         // Keep the first occurrence away from the test's start time, including runs around midnight.
         let weekday = (Calendar.current.component(.weekday, from: Date()) + 2) % 7 + 1
         let day = app.switches["weekday.\(weekday)"].firstMatch
-        XCTAssertTrue(day.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(day.fastWaitForExistence(timeout: Self.timeout))
         day.tap()
         eventually("Missing weekly schedule") { day.value as? String == "1" }
         let name = "Serie" + String(UUID().uuidString.prefix(6))
@@ -238,7 +238,7 @@ final class WakeUITests: UITestCase {
         tapButton("Sichern")
         waitUntilGone(day)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         for count in 1...2 {
             waitUntilScreenIsStable()
             row.press(forDuration: 1.0)
@@ -250,7 +250,7 @@ final class WakeUITests: UITestCase {
         let restore = app.buttons.matching(identifier: "wake.restoreSkipped")
         for save in [false, true] {
             row.tap()
-            XCTAssertTrue(day.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(day.fastWaitForExistence(timeout: Self.timeout))
             revealFormControl(restore.firstMatch)
             eventually("Both skipped dates should be available") { restore.count == 2 }
             if save { try Self.exportLayout(app, screen: "Wecker › Übersprungene Weckzeiten") }
@@ -275,12 +275,12 @@ final class WakeUITests: UITestCase {
         let originals = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", originalName))
         let editor = app.navigationBars["Neuer Wecker"].firstMatch
         for cancel in [true, false] {
-            XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(original.fastWaitForExistence(timeout: Self.timeout))
             waitUntilScreenIsStable()
             XCTAssertEqual(originals.count, 1)
             original.press(forDuration: 1.0)
             tapButton("Duplizieren")
-            XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
             XCTAssertEqual(title.value as? String, originalName)
             XCTAssertEqual(active.value as? String, "0")
             XCTAssertEqual(daily.value as? String, "1")
@@ -296,7 +296,7 @@ final class WakeUITests: UITestCase {
             waitUntilGone(editor)
         }
         let copy = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", copyName)).firstMatch
-        XCTAssertTrue(copy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(copy.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(original.exists)
         waitUntilScreenIsStable()
         copy.press(forDuration: 1.0)
@@ -320,12 +320,12 @@ final class WakeUITests: UITestCase {
         waitUntilGone(editor)
 
         let original = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Frühschicht")).firstMatch
-        XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(original.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         original.press(forDuration: 1.0)
         tapButton("Duplizieren")
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(notice.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(notice.label.contains("Frühschicht"))
 
         tapSettingsSwitch(active)
@@ -333,18 +333,18 @@ final class WakeUITests: UITestCase {
         waitUntilGone(notice)
         tapSettingsSwitch(active)
         eventually("The draft is still disabled") { active.value as? String == "1" }
-        XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(notice.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(editor.buttons["Sichern"].firstMatch.isEnabled)
 
         replaceText(of: title, with: "Reserve")
         tapButton("Sichern")
         waitUntilGone(editor)
         let copy = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Reserve")).firstMatch
-        XCTAssertTrue(copy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(copy.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(original.exists)
 
         copy.tap()
-        XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(notice.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(notice.label.contains("Frühschicht"))
         XCTAssertFalse(notice.label.contains("Reserve"))
     }
@@ -363,7 +363,7 @@ final class WakeUITests: UITestCase {
             tapButton("Sichern")
             let alarm = NSPredicate(format: "label CONTAINS %@", title)
             let row = app.buttons.matching(alarm).firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
             if useMenu {
                 waitUntilScreenIsStable()
                 row.press(forDuration: 1.0)
@@ -371,13 +371,13 @@ final class WakeUITests: UITestCase {
             } else {
                 // The editor button now shares the cell with a switch. Swipe across the entire cell.
                 let cell = app.cells.containing(alarm).firstMatch
-                guard cell.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing alarm cell") }
+                guard cell.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing alarm cell") }
                 fullSwipeLeft(cell)
             }
             let action = useMenu ? "context menu" : "full swipe"
             eventually("The alarm should disappear after deletion via the \(action)") { !row.exists }
             tapButton("Rückgängig")
-            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Undo should restore the disabled alarm")
+            XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "Undo should restore the disabled alarm")
             let restored = app.cells.containing(alarm).firstMatch
             waitUntilScreenIsStable()
             fullSwipeLeft(restored)
@@ -400,7 +400,7 @@ final class WakeUITests: UITestCase {
                 tapFormButton("Challenge hinzufügen")
                 tapButton("Farbkacheln")
             }
-            XCTAssertTrue(typing.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(typing.fastWaitForExistence(timeout: Self.timeout))
             waitUntilScreenIsStable()
             typing.press(forDuration: 1.0)
             tapButton("Löschen")
@@ -424,7 +424,7 @@ final class WakeUITests: UITestCase {
             tapButton("Löschen")
             eventually("Only the selected challenge should be deleted") { tiles.count == remaining }
         }
-        XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine Challenge"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testFullSwipeRemovesChallengeWithoutConfirmation() throws {
@@ -435,17 +435,17 @@ final class WakeUITests: UITestCase {
         }
         tapFormButton("Bearbeiten")
         let row = app.descendants(matching: .any)["wake.row.math"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         fullSwipeLeft(row)
         eventually("A full swipe should remove math without a second tap") { !row.exists }
         let typing = app.descendants(matching: .any)["wake.row.typing"].firstMatch
         XCTAssertTrue(typing.exists)
         let undo = app.buttons["Rückgängig"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(undo.isHittable)
         try Self.exportLayout(app, screen: "Wecker › Challenge rückgängig")
         undo.tap()
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertLessThan(row.frame.maxY, typing.frame.maxY)
     }
 
@@ -458,7 +458,7 @@ final class WakeUITests: UITestCase {
         let preview = app.buttons["Ablauf testen"]
         tapFormButton("Ablauf testen")
         let prompt = app.staticTexts["Heute starte ich wach"]
-        XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(prompt.fastWaitForExistence(timeout: Self.timeout))
         let sound = app.staticTexts["wake.sound.status"].firstMatch
         XCTAssertEqual(sound.label, "Test ohne Ton")
         try AuditAllowlist.audit(app, screen: "Wecker › Abtippen im Test", for: [.textClipped, .contrast])
@@ -476,32 +476,32 @@ final class WakeUITests: UITestCase {
         try Self.exportLayout(app, screen: "Wecker › Ruhe während der Texteingabe")
         tapButton("Prüfen")
         let sum = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ [+] [0-9]+")).firstMatch
-        guard sum.waitForExistence(timeout: Self.timeout) else { return XCTFail("Math did not follow typing") }
+        guard sum.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Math did not follow typing") }
         let operands = sum.label.components(separatedBy: " + ").compactMap { Int($0) }
         XCTAssertEqual(operands.count, 2)
         try AuditAllowlist.audit(app, screen: "Wecker › Rechnen im Test", for: [.textClipped, .contrast])
         typeIn("Antwort", text: String(operands.reduce(0, +)))
         tapButton("Prüfen")
-        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(preview.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testTomorrowAlarmVerifiesTheTimeAndKeepsTheAddButtonVisible() throws {
         tab("Plugins")
         let alarm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
-        XCTAssertTrue(alarm.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alarm.fastWaitForExistence(timeout: Self.timeout))
         alarm.tap()
         let add = app.navigationBars.buttons["wake.add"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.fastWaitForExistence(timeout: Self.timeout))
         add.press(forDuration: 1.0)
         tapButton("Wecker für morgen")
         let editor = app.navigationBars["Nur morgen"].firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["wake.preset.workweek"].exists)
         XCTAssertFalse(app.buttons["wake.preset.weekend"].exists)
         editor.buttons["Sichern"].firstMatch.tap()
         waitUntilGone(editor)
         let verified = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Weckzeiten mit iOS abgeglichen")).firstMatch
-        XCTAssertTrue(verified.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(verified.fastWaitForExistence(timeout: Self.timeout))
         let countdown = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Noch ")).firstMatch
         XCTAssertTrue(countdown.exists)
         XCTAssertLessThanOrEqual(countdown.frame.maxY, verified.frame.minY)
@@ -515,7 +515,7 @@ final class WakeUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "Wecker › Bei iOS angemeldet", for: [.textClipped])
         next.press(forDuration: 1.0)
         tapButton("Nur morgen ändern")
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
         editor.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(editor)
         let help = app.buttons["wake.soundHelp"].firstMatch
@@ -525,7 +525,7 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(add.isHittable)
         try AuditAllowlist.audit(app, screen: "Wecker › Hinweise zum Weckton", for: [.textClipped])
         add.tap()
-        XCTAssertTrue(app.navigationBars["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Neuer Wecker"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testEscalatingSoundIsOfferedAlongsideTheSystemTone() throws {
@@ -536,7 +536,7 @@ final class WakeUITests: UITestCase {
         try Self.exportLayout(app, screen: "Wecker › Ton")
         sound.tap()
         let system = app.buttons["iOS-Standard"].firstMatch
-        XCTAssertTrue(system.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(system.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Morgenlicht"].exists)
         try Self.exportLayout(app, screen: "Wecker › Tonauswahl")
         system.tap()
@@ -562,7 +562,7 @@ final class WakeUITests: UITestCase {
         check.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         eventually("Wake check did not switch on") { check.value as? String == "1" }
         let delay = app.descendants(matching: .any)["wake.check.delay"].firstMatch
-        XCTAssertTrue(delay.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(delay.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(delay.value as? String, "5 min")
         replaceStepperValue(delay, text: "17")
         eventually("The typed delay was not applied") { delay.value as? String == "17 min" }
