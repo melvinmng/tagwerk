@@ -57,6 +57,8 @@ struct FocusProfileControls: View {
                 Group {
                     if allowedApps > 0, focus.shield.problem != .access {
                         Text("Erlaubte Apps · \(allowedApps)")
+                    } else if focus.profiles.selectionID(for: profile) != nil && focus.shield.needsProfileVerification {
+                        Text("Tagwerk prüft die gespeicherte App-Auswahl beim Start.")
                     } else {
                         Text("Dieses Profil startet ohne App-Sperre.")
                     }

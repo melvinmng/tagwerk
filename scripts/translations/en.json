@@ -6412,5 +6412,7 @@
   "Die Auswahl gilt jeweils für das ganze Fokusprofil. Bei geänderten Profilen musst du erlaubte Apps auf diesem Gerät neu wählen.": "Your choice applies to each entire focus profile. For changed profiles, choose allowed apps again on this device.",
   "Das Fokusprofil wurde geändert oder gelöscht. Schließe den Entwurf und wähle das Profil erneut.": "The focus profile was changed or deleted. Close the draft and choose the profile again.",
   "Das Fokusprofil wurde geändert oder gelöscht. Wähle das Profil erneut.": "The focus profile was changed or deleted. Choose the profile again.",
-  "Die Zeiträume zweier Experimente überschneiden sich. Prüfe beide Versuche vor dem nächsten Abgleich. Einen laufenden oder geplanten Versuch kannst du vorzeitig beenden. Deine Einträge bleiben erhalten.": "Two experiments overlap. Review both before syncing again. You can end a current or scheduled experiment early. Your entries will be kept."
+  "Die Zeiträume zweier Experimente überschneiden sich. Prüfe beide Versuche vor dem nächsten Abgleich. Einen laufenden oder geplanten Versuch kannst du vorzeitig beenden. Deine Einträge bleiben erhalten.": "Two experiments overlap. Review both before syncing again. You can end a current or scheduled experiment early. Your entries will be kept.",
+  "Die App-Auswahl ist gerade nicht lesbar. Beim Sichern bleibt sie unverändert.": "The app selection is currently unavailable. Saving will leave it unchanged.",
+  "Tagwerk prüft die gespeicherte App-Auswahl beim Start.": "Tagwerk will check the saved app selection when you start the timer."
 }

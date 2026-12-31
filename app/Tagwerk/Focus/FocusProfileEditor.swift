@@ -5,8 +5,9 @@ import TagwerkCore
 /// Changes stay in the draft until the profile and its local selection can be saved together.
 struct FocusProfileEditor: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
     @State private var draft: FocusProfile
-    @State private var selection: FamilyActivitySelection
+    @State private var apps = FocusProfileAppSelection.unchanged(nil)
     @State private var showsPicker = false
     @State private var newLabel = ""
     @State private var confirmsDeletion = false
@@ -20,20 +21,31 @@ struct FocusProfileEditor: View {
         self.focus = focus
         self.saved = saved
         _draft = State(initialValue: profile)
-        _selection = State(initialValue: focus.shield.profileSelection(focus.profiles.selectionID(for: profile))
-                           ?? FamilyActivitySelection(includeEntireCategory: false))
     }
 
     private var existing: FocusProfile? { focus.profiles.catalog.profiles.first { $0.id == draft.id } }
     private var shield: FocusShieldController { focus.shield }
-    private var hasSelection: Bool {
-        !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty
+    private var storedID: UUID? { existing.flatMap { focus.profiles.selectionID(for: $0) } }
+    private var unavailable: Bool {
+        if case .unchanged(nil) = apps { return storedID != nil }
+        return false
     }
 
     private var validSelection: Bool {
-        !hasSelection || FocusShieldController.accepts(apps: selection.applicationTokens.count,
-                                                      categories: selection.categoryTokens.count,
-                                                      websites: selection.webDomainTokens.count)
+        guard case .replace(let selection) = apps else { return true }
+        return FocusShieldController.accepts(apps: selection.applicationTokens.count,
+                                             categories: selection.categoryTokens.count,
+                                             websites: selection.webDomainTokens.count)
+    }
+
+    private func reloadSelection() {
+        if shield.canChooseProfileApps {
+            apps.reload(shield.profileSelection(storedID))
+        } else {
+            showsPicker = false
+            if case .remove = apps { return }
+            apps = .unchanged(nil)
+        }
     }
 
     var body: some View {
@@ -85,8 +97,9 @@ struct FocusProfileEditor: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .onChange(of: shield.hasVerifiedAccess) { _, granted in
-            if !granted { selection = FamilyActivitySelection(includeEntireCategory: false) }
+        .onChange(of: shield.hasVerifiedAccess, initial: true) { _, _ in reloadSelection() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reloadSelection() }
         }
         .onChange(of: shield.problem) { _, problem in
             if problem == .access { selection = FamilyActivitySelection(includeEntireCategory: false) }
@@ -170,13 +183,19 @@ struct FocusProfileEditor: View {
                 Text("Bildschirmzeit-Zugriff wird geprüft …")
             } else if shield.canChooseProfileApps {
                 Button { showsPicker = true } label: {
-                    Text("Erlaubte Apps · \(selection.applicationTokens.count)")
+                    if unavailable {
+                        Text("Erlaubte Apps")
+                    } else {
+                        Text("Erlaubte Apps · \(apps.value?.applicationTokens.count ?? 0)")
+                    }
                 }
                 .familyActivityPicker(
                     title: String(localized: "Erlaubte Apps"),
                     headerText: String(localized: "Wähle 1 bis 50 einzelne Apps, die Tagwerk während deiner Fokuszeit nicht sperren soll."),
                     footerText: String(localized: "Öffne eine Kategorie, um einzelne Apps auszuwählen. Websites und ganze Kategorien sind keine Ausnahmen."),
-                    isPresented: $showsPicker, selection: $selection
+                    isPresented: $showsPicker,
+                    selection: Binding(get: { apps.value ?? FamilyActivitySelection(includeEntireCategory: false) },
+                                       set: { if shield.canChooseProfileApps { apps.pick($0) } })
                 )
             } else {
                 Button("Bildschirmzeit freigeben") { shield.requestAccess(forProfile: true) }
@@ -184,8 +203,13 @@ struct FocusProfileEditor: View {
                     Text("Dieses Profil startet ohne App-Sperre.").foregroundStyle(.secondaryText)
                 }
             }
-            if hasSelection {
-                Button("App-Auswahl entfernen") { selection = FamilyActivitySelection(includeEntireCategory: false) }
+            if unavailable {
+                Text("Die App-Auswahl ist gerade nicht lesbar. Beim Sichern bleibt sie unverändert.")
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if apps.value != nil || unavailable {
+                Button("App-Auswahl entfernen") { apps = .remove }
             }
             if !validSelection {
                 Text("Wähle 1 bis 50 einzelne Apps ohne Kategorien oder Websites. Deine bisherige Auswahl bleibt erhalten.")
@@ -209,7 +233,7 @@ struct FocusProfileEditor: View {
         guard existing == original else { return }
         addLabel()
         do {
-            let profile = try shield.saveProfile(draft, selection: hasSelection ? selection : nil, in: focus.profiles)
+            let profile = try shield.saveProfile(draft, selection: apps, in: focus.profiles)
             saved(profile)
         } catch { saveFailed = true }
     }

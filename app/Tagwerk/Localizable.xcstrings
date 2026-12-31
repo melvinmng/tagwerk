@@ -18115,6 +18115,16 @@
         }
       }
     },
+    "Die App-Auswahl ist gerade nicht lesbar. Beim Sichern bleibt sie unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app selection is currently unavailable. Saving will leave it unchanged."
+          }
+        }
+      }
+    },
     "Die App-Sperre ist hier nicht verfügbar. Der Fokus-Timer funktioniert weiterhin.": {
       "localizations": {
         "en": {
@@ -53832,6 +53842,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk uses the default model of your plan"
+          }
+        }
+      }
+    },
+    "Tagwerk prüft die gespeicherte App-Auswahl beim Start.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk will check the saved app selection when you start the timer."
           }
         }
       }
