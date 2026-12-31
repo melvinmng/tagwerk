@@ -45,12 +45,12 @@ class FakeListing:
 class Runner:
     """Runs gate.check with a fake listing and a recorded pause."""
 
-    def __init__(self, *listings, expected=4, attempts=6, delay=10):
+    def __init__(self, *listings, expected=4, attempts=6, delay=10, allow_listing_error=False):
         self.listing = FakeListing(*listings)
         self.pauses = []
         self.out = io.StringIO()
         self.code = gate.check("owner/repo", "1", expected, attempts=attempts, delay=delay, list_jobs=self.listing,
-                               sleep=self.pauses.append, out=self.out)
+                               sleep=self.pauses.append, out=self.out, allow_listing_error=allow_listing_error)
 
     @property
     def text(self):
@@ -85,6 +85,24 @@ class EvaluateTests(unittest.TestCase):
     def test_wrongNumberOfJobs_isACountError(self):
         self.assertIn("Expected 4 UI shard jobs in this run, found 3", gate.evaluate(all_green()[:3], 4)[2])
         self.assertIn("found 5", gate.evaluate(all_green() + [job(5)], 4)[2])
+        self.assertIsNotNone(gate.evaluate([], 0)[2])
+
+    def test_fiveJobsMustMatchEveryIndexAndDenominatorOnce(self):
+        complete = all_green(5)
+        self.assertEqual(Runner(complete[::-1], expected=5).code, 0)
+        for replacement in [job(4, total=5), job(6, total=5), job(5, total=4), job("05", total=5)]:
+            with self.subTest(replacement=replacement):
+                runner = Runner(complete[:4] + [replacement], expected=5)
+                self.assertEqual(runner.code, 1)
+                self.assertIn("Missing required UI shard jobs: UI shard (5/5)", runner.text)
+                self.assertEqual(runner.pauses, [])
+
+    def test_fifthJobMustFinishSuccessfully(self):
+        for conclusion in ["failure", "skipped", "cancelled", "timed_out", None]:
+            with self.subTest(conclusion=conclusion):
+                runner = Runner(all_green(5)[:4] + [job(5, conclusion, total=5)], expected=5)
+                self.assertEqual(runner.code, 1)
+                self.assertIn("::error::UI shard (5/5)", runner.text)
 
 
 class CheckTests(unittest.TestCase):
@@ -148,9 +166,16 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(runner.code, 1)
         self.assertIn("found 0", runner.text)
 
-    def test_listingThatFails_warnsAndReliesOnTheMatrixResult(self):
-        # A listing error keeps the old behaviour: a warning, and the gate relies on the result of the matrix job.
-        runner = Runner(gate.ListingError("HTTP 502"))
+    def test_listingErrorRetriesAndRequiresPositiveEvidence(self):
+        error = gate.ListingError("HTTP 502")
+        self.assertEqual(Runner(error, all_green(5), expected=5).code, 0)
+        runner = Runner(error, expected=5)
+        self.assertEqual(runner.code, 1)
+        self.assertEqual(runner.pauses, [10] * 5)
+        self.assertIn("::error::The shard jobs could not be listed", runner.text)
+
+    def test_nonPrListingFallback_warnsAndReliesOnTheMatrixResult(self):
+        runner = Runner(gate.ListingError("HTTP 502"), allow_listing_error=True)
         self.assertEqual(runner.code, 0)
         self.assertEqual(runner.listing.calls, 1)
         self.assertIn("::warning::The shard jobs could not be listed (HTTP 502)", runner.text)

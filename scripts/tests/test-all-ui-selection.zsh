@@ -63,6 +63,23 @@ for test_set in pr full; do
     check "shard $test_set: the last shard skips exactly shard 1" "$first" "$last_skips"
   fi
 done
+# The four immediate PR jobs select disjoint classes. The fifth uses their exact complement,
+# so it also catches a class unknown to the source scan. Every job keeps the same method exclusions.
+early_classes="$WORK_DIR/early-classes.txt"
+for index in 1 2 3 4; do
+  arguments=$(selection TAGWERK_UI_TEST_SET=pr TAGWERK_UI_SHARD=$index/5)
+  check "PR shard $index/5 succeeds" "rc=0" "$(print -r -- "$arguments" | tail -1)"
+  check "PR shard $index/5 excludes nightly tests" "$skip_arguments" "$(print -r -- "$arguments" | grep '^-skip-testing:')"
+  print -r -- "$arguments" | sed -n 's#^-only-testing:TagwerkUITests/##p' >> "$early_classes"
+done
+last_arguments=$(selection TAGWERK_UI_TEST_SET=pr TAGWERK_UI_SHARD=5/5)
+check "PR shard 5/5 uses the exact complement and nightly exclusions" \
+  "$({ sed 's#^#-skip-testing:TagwerkUITests/#' "$early_classes"; print -r -- "$skip_arguments"; print rc=0; } | sort)" \
+  "$(print -r -- "$last_arguments" | sort)"
+check "all PR classes occur exactly once across five shards" \
+  "$(/usr/bin/python3 -I "$ROOT/scripts/ui-test-shards.py" shard 1/1 --set pr | sort)" \
+  "$({ cat "$early_classes"; /usr/bin/python3 -I "$ROOT/scripts/ui-test-shards.py" shard 5/5 --set pr; } | sort)"
+
 check "shard pr: the nightly-only entries are skipped inside shard 1" "$skip_arguments" \
   "$(selection TAGWERK_UI_TEST_SET=pr TAGWERK_UI_SHARD=1/2 | grep '^-skip-testing:')"
 check "shard full: shard 1 has no skip arguments" "" "$(selection TAGWERK_UI_TEST_SET=full TAGWERK_UI_SHARD=1/2 | grep '^-skip-testing:')"
