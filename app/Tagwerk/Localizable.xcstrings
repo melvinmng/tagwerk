@@ -5046,6 +5046,16 @@
         }
       }
     },
+    "%lld zurückgesetzt, %lld übersprungen, %lld fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld restored, %lld skipped, %lld failed."
+          }
+        }
+      }
+    },
     "%lld zusammengefasst": {
       "localizations": {
         "en": {

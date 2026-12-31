@@ -2354,6 +2354,7 @@
   "%lld von %lld Artikeln übersetzt.": "%1$lld of %2$lld items translated.",
   "1 Artikel wurde inzwischen geändert und bleibt.": "1 item has changed in the meantime and stays.",
   "%lld Artikel wurden inzwischen geändert und bleiben.": "%lld items have changed in the meantime and stay.",
+  "%lld zurückgesetzt, %lld übersprungen, %lld fehlgeschlagen.": "%lld restored, %lld skipped, %lld failed.",
   "Ein Artikel ließ sich nicht schreiben.": "One item could not be written.",
   "Die Zutaten stehen in der Sprache der Notiz (%@). Neue Artikel aus dieser Notiz kommen so auf die Liste. Über „•••“ › „Artikel übersetzen …“ kannst du sie danach übersetzen.": "The ingredients are in the language of the note (%@). New items from this note go on the list like this. Afterwards you can translate them via “•••” › “Translate items …”.",
   "Damit der Assistent deine Notizen finden, lesen, überarbeiten, anlegen und löschen kann, sendet Tagwerk Notizen an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.": "To let the assistant find, read, revise, create and delete your notes, Tagwerk sends notes to ChatGPT (OpenAI) through the account you are signed in with.",

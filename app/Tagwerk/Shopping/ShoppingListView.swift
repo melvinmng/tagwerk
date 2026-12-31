@@ -696,7 +696,22 @@ struct ShoppingListView: View {
         }
         let caption: LocalizedStringResource = environment.settings.contentLanguages.shoppingLanguage() == .english ? "Englisch" : "Deutsch"
         var notice = UndoCenter.Notice(id: new, title: String(localized: "\(translation.undo.count) Artikel übersetzt"),
-                                       action: { Task { await translation.undoLast() } })
+                                       action: { [weak center = environment.undo] in
+            Task {
+                guard let line = await translation.undoLast(new), let center else { return }
+                // The shopping page may have closed. Keep any newer action available.
+                guard center.notice == nil else {
+                    translation.notice = line
+                    return
+                }
+                var result = UndoCenter.Notice(title: line, action: {})
+                result.caption = "Übersetzung"
+                result.symbol = "exclamationmark.triangle"
+                result.showsAction = false
+                result.titleLineLimit = nil
+                center.show(result)
+            }
+        })
         notice.caption = caption
         notice.actionHint = "Stellt die alten Namen wieder her"
         notice.duration = 8

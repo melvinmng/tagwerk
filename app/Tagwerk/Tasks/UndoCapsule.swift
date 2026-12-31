@@ -5,6 +5,7 @@ import SwiftUI
 /// The button undoes the action by default; a notice may give it another title, symbol and hint (e.g. "Auf GitHub öffnen").
 struct UndoCapsuleContent: View {
     let title: String
+    var titleLineLimit: Int? = 2
     var caption: LocalizedStringResource = "Erledigt"
     var symbol = "checkmark.circle.fill"
     var actionTitle: LocalizedStringResource = "Rückgängig"
@@ -77,7 +78,7 @@ struct UndoCapsuleContent: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(caption).font(.caption).foregroundStyle(.secondaryText)
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(titleLineLimit)
             }
         }
         .accessibilityElement(children: .combine)
@@ -201,7 +202,8 @@ private struct UndoCapsuleHost: ViewModifier {
         let undo = environment.undo
         ZStack {
             if let notice = visibleNotice {
-                UndoCapsuleContent(title: notice.title, caption: notice.caption, symbol: notice.symbol,
+                UndoCapsuleContent(title: notice.title, titleLineLimit: notice.titleLineLimit,
+                                   caption: notice.caption, symbol: notice.symbol,
                                    actionTitle: notice.actionTitle, actionSymbol: notice.actionSymbol, actionHint: notice.actionHint,
                                    showsAction: notice.showsAction,
                                    duration: notice.duration, expiresAt: notice.expiresAt,
