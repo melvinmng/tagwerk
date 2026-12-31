@@ -1147,6 +1147,22 @@ struct CloudSyncTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func profileReaderCannotDropOtherPrivateTablesAfterDowngrade(emptyCatalog: Bool) throws {
+        let encoder = PropertyListEncoder()
+        for table in ["SleepNightRecord", "ExperimentRecord", "StudyGoalRecord", "PlaybookRecord"] {
+            var rows: CloudRows = [table + "/example": Data([1])]
+            if !emptyCatalog { rows["FocusProfile/profile"] = Data([2]) }
+            let old = CloudSnapshot(version: 4, rows: rows, focusProfilesVersion: 1)
+            let restored = try CloudSnapshot.decode(encoder.encode(old))
+            let current = CloudSnapshot.forSync(rows: restored.rows, tracksPlaybooks: false,
+                                                tracksProfiles: restored.focusProfilesVersion != nil)
+            #expect(current.version == 5 && current.focusProfilesVersion == 1)
+            #expect(try CloudSnapshot.decode(encoder.encode(current)) == current)
+            #expect(current.rows == rows)
+        }
+    }
+
     @Test func mixedPrivateTablesPreserveTheHighestVersionAndBothDeletionMarkers() throws {
         let encoder = PropertyListEncoder()
         let base: CloudRows = ["RecallDeckRecord/deck": Data([1]), "DecisionRecord/card": Data([2]),
