@@ -52,6 +52,26 @@ struct DeadlineForecastTests {
         #expect(day.freeMinutes == 295)
     }
 
+    @Test func cancelledMeetingAndBlockNeitherOccupyTimeNorCoverEffort() throws {
+        let item = task("report", 90, due: due(today))
+        var meeting = event("meeting", 540..<600)
+        var block = event("block", 660..<720)
+        meeting.isCancelled = true
+        block.isCancelled = true
+        let links = [block.id: item.id]
+        let direct = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard, bufferMinutes: 15,
+                                      events: [meeting, block], links: links)
+        let resolved = CapacityInput(hours: WorkHours(startMinutes: 540, endMinutes: 1080), lunchStartMinutes: 0,
+                                     lunchMinutes: 0, bufferMinutes: 0, busyIntervals: [],
+                                     untimedPlannedMinutes: 0, estimatedCount: 0, blockIntervals: [660..<720])
+        let snapshot = DeadlineDayInput(day: today, capacityInput: resolved, calendar: calendar, blocks: [block], links: links)
+        for input in [direct, snapshot] {
+            let result = try DeadlineForecast(days: [input], asOf: time(540), calendar: calendar, tasks: [item])
+            #expect(result.days.map(\.freeMinutes) == [540])
+            #expect(result.risks.map(\.known.nominalOpenMinutes) == [90])
+        }
+    }
+
     @Test func resolvedSnapshotKeepsReservationAndUsesOneObservationTime() throws {
         var resolved = CapacityInput(hours: WorkHours(startMinutes: 540, endMinutes: 720), lunchStartMinutes: 0,
                                      lunchMinutes: 0, bufferMinutes: 0, busyIntervals: [],
@@ -99,6 +119,55 @@ struct DeadlineForecastTests {
         #expect(result.days.map(\.freeMinutes) == [0, 0, 0, 540])
         #expect(result.days.map(\.recurringOverflowMinutes) == [0, 30, 0, 0])
         #expect(result.risks.map(\.known.nominalShortfallMinutes) == [10])
+    }
+
+    @Test func weeklyOccurrenceUsesWednesdaysBlockOnceForThursday() throws {
+        let series = id("weekly")
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        let wednesday = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard,
+                                         events: [event("prep", 600..<660)], links: ["prep": series])
+        let thursday = DeadlineDayInput(day: tomorrow, calendar: calendar, schedule: .standard,
+                                        recurringMinutes: [series: 60])
+        let forecast = try DeadlineForecast(days: [thursday, wednesday], asOf: time(540), calendar: calendar,
+                                            checkpoints: [due(tomorrow)],
+                                            recurrenceRules: [series: .weekly(interval: 1, weekdays: [5])])
+        #expect(forecast.days.map(\.freeMinutes) == [480, 540])
+        #expect(forecast.days.map(\.recurringMinutes) == [0, 0])
+        #expect(forecast.risks.map(\.known.freeMinutes) == [1020])
+    }
+
+    @Test func overlappingSessionsShareNoCreditAndCloseAtCompletedOccurrences() throws {
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        let friday = today.adding(days: 2, calendar: calendar)
+        var series = task("series", 90, due: due(tomorrow))
+        series.recurrence = Recurrence(rule: .weekly(interval: 1, weekdays: [5, 6]), start: today, end: nil, count: nil)
+        let prep = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard,
+                                    events: [event("prep", 540..<660), event("meeting", 585..<600)],
+                                    links: ["prep": series.id])
+        let next = DeadlineDayInput(day: friday, calendar: calendar, schedule: .standard, recurringMinutes: [series.id: 90])
+        for remaining in [0, 30, 90] {
+            let first = DeadlineDayInput(day: tomorrow, calendar: calendar, schedule: .standard,
+                                         recurringMinutes: [series.id: remaining])
+            let forecast = try DeadlineForecast(days: [prep, first, next], asOf: time(570), calendar: calendar, tasks: [series])
+            // 75 usable minutes remain after 09:30. An excess or a completed session cannot benefit Friday.
+            #expect(forecast.days.map(\.recurringMinutes) == [0, max(0, remaining - 75), 90])
+            #expect(forecast.risks.isEmpty)
+        }
+    }
+
+    @Test func sessionWindowRejectsEarlyBlocksAndCombinesEligibleDaysWithTheOccurrence() throws {
+        let series = id("alternate")
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        let friday = today.adding(days: 2, calendar: calendar)
+        let days = [today, tomorrow, friday].map { day in
+            DeadlineDayInput(day: day, calendar: calendar, schedule: .standard,
+                             events: [event("work", 600..<620, on: day)], links: ["work": series],
+                             recurringMinutes: day == friday ? [series: 60] : [:])
+        }
+        let forecast = try DeadlineForecast(days: days, asOf: time(540), calendar: calendar,
+                                            recurrenceRules: [series: .daily(interval: 2)])
+        #expect(forecast.days.map(\.recurringMinutes) == [0, 0, 20])
+        #expect(forecast.days.map(\.freeMinutes) == [520, 520, 500])
     }
 
     @Test func overdueAndEarlierWorkCarryForwardWithoutHistoricalCapacity() throws {
@@ -226,6 +295,47 @@ struct DeadlineForecastTests {
         #expect(result.risks.map(\.taskIDs) == [[late.id], [], []])
         #expect(result.risks.map(\.known.nominalOpenMinutes) == [50, 50, 50])
         #expect(result.risks.map(\.known.freeMinutes) == [0, 60, 540])
+    }
+
+    @Test func overflowingEstimatesHistoryAndSimulationsThrowInsteadOfWrapping() throws {
+        let input = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard)
+        let large = task("large", Int.max, due: due(today))
+        let small = task("small", 1, due: due(today))
+        let unknown = task("missing", nil, due: due(today))
+        let limit = try DeadlineForecast(days: [input], asOf: time(540), calendar: calendar, tasks: [large])
+        #expect(limit.risks.first?.known.nominalOpenMinutes == Int.max)
+        let overflow = DeadlineForecast.CalculationError.minuteOverflow
+        #expect(throws: overflow) {
+            try DeadlineForecast(days: [input], asOf: time(540), calendar: calendar, tasks: [large, small])
+        }
+        #expect(throws: overflow) {
+            try DeadlineForecast(days: [input], asOf: time(540), calendar: calendar,
+                                 tasks: [small, task("other", 1, due: due(today))], expectedMinutes: [small.id.key: Int.max])
+        }
+        #expect(throws: overflow) {
+            try DeadlineForecast(days: [input], asOf: time(540), calendar: calendar,
+                                 tasks: [large, unknown], defaultTaskMinutes: 1)
+        }
+        #expect(throws: overflow) {
+            try DeadlineForecast(days: [input], asOf: time(540), calendar: calendar,
+                                 tasks: [unknown, task("other", nil, due: due(today))], defaultTaskMinutes: Int.max)
+        }
+    }
+
+    @Test func overflowingCreditsAndRecurringEffortThrow() {
+        let item = task("task", 15, due: due(today))
+        let block = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard,
+                                     events: [event("one", 540..<541)], links: ["one": item.id])
+        let overflow = DeadlineForecast.CalculationError.minuteOverflow
+        #expect(throws: overflow) {
+            try DeadlineForecast(days: [block], asOf: time(540), calendar: calendar, tasks: [item],
+                                 workedMinutes: [item.id: Int.max])
+        }
+        let series = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard,
+                                      recurringMinutes: [id("one"): Int.max, id("two"): 1])
+        #expect(throws: overflow) {
+            try DeadlineForecast(days: [series], asOf: time(540), calendar: calendar)
+        }
     }
 
     @Test func missingSnapshotsAndDuplicateDaysAreNeverCountedAsCoverage() {

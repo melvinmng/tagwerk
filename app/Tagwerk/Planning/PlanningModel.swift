@@ -452,8 +452,9 @@ final class PlanningModel {
     /// Each consumer keeps its own calendar selection and local date boundaries.
     private func events(in interval: DateInterval, calendarIDs: Set<String>?, window: CalendarEventWindow?) -> [CalendarEvent] {
         guard calendarStore.calendarAccessState == .fullAccess else { return [] }
-        return window?.events(in: interval, calendarIDs: calendarIDs)
+        let events = window?.events(in: interval, calendarIDs: calendarIDs)
             ?? calendarStore.events(in: interval, calendarIDs: calendarIDs)
+        return events.filter { !$0.isCancelled }
     }
 
     /// Share the asynchronous reminder read across callers. Page, tasks, waiting marks and
@@ -726,7 +727,8 @@ final class PlanningModel {
         let readable = readableCalendarIDs()
         var raw = events(in: interval, calendarIDs: readable, window: window)
         raw += hypothetical.filter { event in
-            event.end > interval.start && event.start < interval.end && (readable?.contains(event.calendarID) ?? true)
+            !event.isCancelled && event.end > interval.start && event.start < interval.end
+                && (readable?.contains(event.calendarID) ?? true)
         }
         return raw
     }
@@ -748,8 +750,7 @@ final class PlanningModel {
             guard let eventID = deadline.eventID, let id = taskID(eventID) else { continue }
             let due = deadline.time.map { DueDate(date: $0, includeTime: true, calendar: calendar) }
                 ?? DueDate(year: deadline.day.year, month: deadline.day.month, day: deadline.day.day)
-            if let existing = anchors[id], existing.startDate(in: calendar) <= due.startDate(in: calendar) { continue }
-            anchors[id] = due
+            anchors[id] = earlierLimit(anchors[id], due)
         }
         return anchors
     }

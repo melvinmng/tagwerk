@@ -83,6 +83,25 @@ struct EventProbePipelineTests {
         #expect(tomorrow.events.isEmpty)
     }
 
+    @Test func cancelledEventsDoNotEnterCapacityOrTaskLinks() async throws {
+        let harness = try ProbeHarness(tasks: [ProbeHarness.task("Report")])
+        var meeting = harness.store("Meeting", from: harness.at(19, 9))
+        var block = harness.store("Report", from: harness.at(19, 10))
+        meeting.isCancelled = true
+        block.isCancelled = true
+        harness.calendarStore.storedEvents = [meeting, block]
+        let model = await harness.makeModel()
+        let day = harness.planDay(11, 19)
+        var draft = hypothetical(from: harness.at(19, 14))
+        draft.isCancelled = true
+        let state = await model.dayPlansAndState(in: day...day, hypothetical: [draft])
+        let plan = try #require(state.plans.first)
+        #expect(plan.capacityInput.busyIntervals.isEmpty)
+        #expect(plan.capacityInput.blockIntervals.isEmpty)
+        #expect(plan.blocks.isEmpty)
+        #expect(state.links.isEmpty)
+    }
+
     @Test func hypotheticalEvent_inADeadlineCalendar_isADeadline() async throws {
         let harness = try ProbeHarness()
         harness.settings.deadlineCalendarIDs = ["deadlines"]
@@ -149,6 +168,26 @@ struct EventProbePipelineTests {
     }
 
     // MARK: Anchors (E2)
+
+    @Test func timedDeadlinePrecedesAllDayAnchorOnTheSameDateInEitherOrder() async throws {
+        let task = ProbeHarness.task("Report")
+        let harness = try ProbeHarness(tasks: [task])
+        harness.settings.deadlineCalendarIDs = ["deadlines"]
+        harness.store("all-day", title: task.title, from: harness.at(19, 0), minutes: 1440,
+                      calendarID: "deadlines", isAllDay: true)
+        harness.store("timed", title: task.title, from: harness.at(19, 10), calendarID: "deadlines")
+        let model = await harness.makeModel()
+        let day = harness.planDay(11, 19)
+        let state = await model.dayPlansAndState(in: day...day)
+        let deadlines = state.plans.flatMap(\.deadlines)
+        #expect(deadlines.count == 2)
+        #expect(state.links["all-day"] == task.id)
+        #expect(state.links["timed"] == task.id)
+        for order in [deadlines, Array(deadlines.reversed())] {
+            let anchors = model.deadlineAnchors(for: order) { state.links[$0] }
+            #expect(anchors[task.id] == DueDate(year: 2026, month: 11, day: 19, hour: 10))
+        }
+    }
 
     @Test func anchors_matchTheFormerPlannerFunction() async throws {
         let harness = try ProbeHarness(tasks: [ProbeHarness.task("Bericht"), ProbeHarness.task("Vortrag")])
