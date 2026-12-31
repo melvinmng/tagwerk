@@ -33,6 +33,14 @@ struct ShoppingBulkActionTextTests {
         #expect(ShoppingListView.remindersNotice(count: 5) == "Sie verschwinden auch aus Apple Erinnerungen.")
     }
 
+    @Test func deletionNoticeReportsIncompleteActionsAlongsideUndo() {
+        #expect(ShoppingListView.deletionNotice(.init(deleted: 3)) == nil)
+        #expect(ShoppingListView.deletionNotice(.init(deleted: 2, skipped: 1, failed: 3))
+            == "2 gelöscht, 1 übersprungen, 3 fehlgeschlagen.")
+        #expect(ShoppingListView.deletionNotice(.init(skipped: 2)) == "0 gelöscht, 2 übersprungen, 0 fehlgeschlagen.")
+        #expect(ShoppingListView.deletionNotice(.init(failed: 1)) == "0 gelöscht, 0 übersprungen, 1 fehlgeschlagen.")
+    }
+
     @Test func removeCompletedCount_usesTheLargerOfTheTwoSources() {
         // The section "Erledigt" holds the last seven days; the total also counts older items. Right after a check-off the
         // total can lag behind the section, so the larger number counts.

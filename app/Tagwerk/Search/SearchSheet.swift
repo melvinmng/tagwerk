@@ -162,7 +162,8 @@ struct SearchSheet: View {
                     if model.eventState != .loading || model.filter == .tasks {
                         ProgressView().accessibilityLabel(Text("Suchen"))
                     }
-                } else if model.results.isEmpty, model.jiraTargets.isEmpty, model.jiraHits.isEmpty, model.eventState != .loading {
+                } else if model.results.isEmpty, model.jiraTargets.isEmpty, model.jiraHits.isEmpty,
+                          model.eventState != .loading, !model.isLoadingGitHubTargets {
                     noResults
                 }
                 if !model.jiraTargets.isEmpty {
@@ -528,6 +529,7 @@ struct SearchSheet: View {
         model.results.sectionOrder.filter { kind in
             if model.results.sections.contains(where: { $0.kind == kind }) { return true }
             switch kind {
+            case .githubTargets: return model.showsGitHubTargetRetry || model.isLoadingGitHubTargets
             case .pastEvents: return showsOlderEventsRow
             // The row "Auf GitHub suchen" lives in "Aufgaben", also without hits there.
             case .openTasks: return model.showsOnlineSearchRow || model.onlineState == .loading || model.showsJiraSearch
@@ -561,6 +563,14 @@ struct SearchSheet: View {
             if let section, model.hiddenCount(in: section) > 0 {
                 Button { model.showMore(kind) } label: {
                     Text("Weitere \(min(SearchModel.pageSize, model.hiddenCount(in: section))) zeigen")
+                }
+            }
+            if kind == .githubTargets {
+                if model.showsGitHubTargetRetry {
+                    Text("Repositories und Projekte konnten nicht geladen werden.").foregroundStyle(.secondaryText)
+                    Button("Erneut laden", systemImage: "arrow.clockwise") { model.retryGitHubTargets() }
+                } else if model.isLoadingGitHubTargets {
+                    ProgressView("Wird geladen …")
                 }
             }
             if kind == .online, model.onlineState == .loaded, section == nil {

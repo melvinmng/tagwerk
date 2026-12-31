@@ -45,6 +45,7 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
     /// Write permissions per type; "not asked" until a sheet covered the type (see `requestAuthorization()`).
     private var _writeAccess: [HealthWriteTarget: HealthWriteAccess] = [:]
 
+    var failForeignWorkoutReads = false
     /// Step reads throw, like HealthKit while the device is locked.
     var failStepReads = false
     /// Active energy and foreign nutrition reads throw, like HealthKit while the device is locked.
@@ -195,10 +196,12 @@ final class FakeHealthStore: HealthStoring, @unchecked Sendable {
     }
 
     func foreignWorkouts(in interval: DateInterval) async throws -> [ForeignWorkout] {
-        lock.withLock {
+        let result = lock.withLock {
             _foreignReads.append(interval)
             return _foreign.filter { $0.start >= interval.start && $0.start < interval.end }
         }
+        if failForeignWorkoutReads { throw NSError(domain: "FakeHealth", code: 6) }
+        return result
     }
 
     func stepsAccess() async -> StepsAccess {

@@ -41,6 +41,7 @@ struct MealSheet: View {
     @State private var editingItem: EditedItem?
     @State private var prepared = false
     @State private var saving = false
+    @State private var showsConflict = false
     @State private var itemUndoID: UUID?
     @State private var voice: VoiceInputModel?
     /// The items with their marks and the follow-up about them (plan ki-vorschlaege-anpassen, task D1).
@@ -82,16 +83,28 @@ struct MealSheet: View {
                             saving = true
                             let meal = draft.value
                             let estimatedAt = draft.estimatedAt
-                            let isNew = existing == nil
-                            Task { await model.saveMeal(meal, estimatedAt: estimatedAt, isNew: isNew) }
-                            dismiss()
+                            let original = draft.original
+                            Task {
+                                if await model.saveMeal(meal, estimatedAt: estimatedAt, original: original) {
+                                    dismiss()
+                                } else {
+                                    saving = false
+                                    showsConflict = true
+                                }
+                            }
                         }
                         .disabled(!draft.canSave || saving)
                     }
                 }
             }
             .onAppear(perform: prepare)
-            .interactiveDismissDisabled(needsDiscardConfirmation)
+            .disabled(saving)
+            .interactiveDismissDisabled(needsDiscardConfirmation || saving)
+            .alert("Mahlzeit nicht gesichert", isPresented: $showsConflict) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Die Mahlzeit wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne die Mahlzeit erneut, falls sie noch vorhanden ist.")
+            }
             .alert("Änderungen an der Mahlzeit verwerfen?", isPresented: $showsDiscardConfirmation) {
                 Button("Verwerfen", role: .destructive) { cancel() }
                 Button("Weiter bearbeiten", role: .cancel) {}
@@ -398,7 +411,7 @@ struct MealSheet: View {
 
     private var provenance: String {
         var lines: [String] = []
-        if let estimatedAt = existing.flatMap({ model.estimatedAt(meal: $0.id) }) {
+        if let estimatedAt = draft.estimatedAt {
             let date = CaptureText.date(PlanDay(date: estimatedAt, calendar: model.calendar), calendar: model.calendar)
             let time = CaptureText.time(estimatedAt, calendar: model.calendar)
             lines.append(String(localized: "Geschätzt von ChatGPT am \(date) um \(time)."))
@@ -708,6 +721,8 @@ struct MealDraft {
 
     /// Copies, estimates and selected foods already contain unsaved input when the editor opens.
     private var baseline: MealValue?
+    /// Only edits have a stored original. A blank manual form also has a discard baseline.
+    private(set) var original: MealValue?
 
     var hasUnsavedChanges: Bool {
         guard let baseline else { return true }
@@ -739,6 +754,7 @@ struct MealDraft {
                   estimatedAt: estimatedAt)
         id = meal.id
         baseline = meal
+        original = meal
     }
 
     /// A new entry starts with fresh identities and no estimate timestamp of its own.

@@ -90,6 +90,8 @@ struct BarcodeScannerSheet: View {
                 manualEntryView(model)
             case .cameraDenied:
                 cameraDeniedView(model)
+            case .scannerFailed(let failure):
+                scannerFailureView(model, failure: failure)
             case .needsConsent(let code):
                 messageForm(code: code, message: String(localized: "Dieser Strichcode ist nicht in „Meine Lebensmittel“. Bevor Tagwerk bei Open Food Facts nachfragt, brauchen wir deine Einwilligung."),
                             model: model, offersRetry: false, offersLabelPhoto: false)
@@ -130,11 +132,11 @@ struct BarcodeScannerSheet: View {
                 onOutcome(.ownFood(food))
                 dismiss()
             }
-            if old == .scanning, new != .scanning {
+            if old == .scanning, new.hasRecognizedCode {
                 AccessibilityNotification.Announcement(String(localized: "Strichcode erkannt")).post()
             }
         }
-        .sensoryFeedback(trigger: model.phase) { old, new in old == .scanning && new != .scanning ? .success : nil }
+        .sensoryFeedback(trigger: model.phase) { old, new in old == .scanning && new.hasRecognizedCode ? .success : nil }
     }
 
     private func foundBinding(_ model: BarcodeScanModel) -> Binding<Bool> {
@@ -153,9 +155,14 @@ struct BarcodeScannerSheet: View {
     private func scanningView(_ model: BarcodeScanModel) -> some View {
         ScrollView {
             VStack(spacing: 16) {
-                BarcodeCameraView(isActive: model.phase == .scanning) { code in
-                    Task { await model.handleScanned(code) }
+                let session = model.scanSession
+                BarcodeCameraView { result in
+                    switch result {
+                    case .success(let code): await model.handleScanned(code, session: session)
+                    case .failure(let failure): model.scannerFailed(failure, session: session)
+                    }
                 }
+                .id(session)
                 .frame(height: 320)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay {
@@ -176,6 +183,25 @@ struct BarcodeScannerSheet: View {
                     .font(.footnote).foregroundStyle(.secondaryText).multilineTextAlignment(.center)
             }
             .padding()
+        }
+    }
+
+    private func scannerFailureView(_ model: BarcodeScanModel, failure: BarcodeScanModel.ScannerFailure) -> some View {
+        Form {
+            Section {
+                switch failure {
+                case .startFailed:
+                    Text("Der Strichcode-Scanner konnte nicht gestartet werden.")
+                case .interrupted:
+                    Text("Der Scan wurde unterbrochen. Die Kamera ist nicht mehr verfügbar.")
+                }
+                Button("Nummer eingeben", systemImage: "keyboard") { model.showManualEntry() }
+                    .accessibilityIdentifier(AccessibilityID.FoodLookup.manualEntryButton)
+                Button("Erneut scannen", systemImage: "barcode.viewfinder") { model.rescan() }
+                    .accessibilityIdentifier(AccessibilityID.FoodLookup.scanAgain)
+            } footer: {
+                Text("Du kannst die Nummer unter dem Strichcode auch von Hand eingeben.").foregroundStyle(.secondaryText)
+            }
         }
     }
 
@@ -307,36 +333,33 @@ struct BarcodeScannerSheet: View {
 
 // MARK: Camera view
 
-/// The camera of the system scanner (`DataScannerViewController`). It reads EAN-13 and EAN-8 codes (a UPC-A code is reported as EAN-13
-/// with a leading zero) and stops at the first one; the scan starts again only when `isActive` turns on.
+/// Each controller belongs to one scan session and delivers at most one result.
 struct BarcodeCameraView: UIViewControllerRepresentable {
-    let isActive: Bool
-    let onCode: (String) -> Void
+    typealias Completion = @MainActor (Result<String, BarcodeScanModel.ScannerFailure>) async -> Void
+    let onResult: Completion
 
     func makeUIViewController(context: Context) -> BarcodeCameraController {
-        BarcodeCameraController(onCode: onCode)
+        BarcodeCameraController(onResult: onResult)
     }
 
-    func updateUIViewController(_ controller: BarcodeCameraController, context: Context) {
-        controller.onCode = onCode
-        controller.setActive(isActive)
-    }
+    func updateUIViewController(_ controller: BarcodeCameraController, context: Context) {}
 
     static func dismantleUIViewController(_ controller: BarcodeCameraController, coordinator: ()) {
-        controller.setActive(false)
+        controller.invalidate()
     }
 }
 
 @MainActor
 final class BarcodeCameraController: UIViewController, DataScannerViewControllerDelegate {
-    var onCode: (String) -> Void
+    private let onResult: BarcodeCameraView.Completion
     private let scanner = DataScannerViewController(
         recognizedDataTypes: [.barcode(symbologies: [.ean13, .ean8])], qualityLevel: .balanced,
         recognizesMultipleItems: false, isHighlightingEnabled: true)
-    private var wantsScanning = false
+    private var finished = false
+    private var invalidated = false
 
-    init(onCode: @escaping (String) -> Void) {
-        self.onCode = onCode
+    init(onResult: @escaping BarcodeCameraView.Completion) {
+        self.onResult = onResult
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -360,32 +383,40 @@ final class BarcodeCameraController: UIViewController, DataScannerViewController
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        applyScanState()
-    }
-
-    func setActive(_ active: Bool) {
-        wantsScanning = active
-        applyScanState()
-    }
-
-    /// The camera runs only while the view is on screen and the flow wants a code.
-    private func applyScanState() {
-        if !wantsScanning {
-            if scanner.isScanning { scanner.stopScanning() }
-            return
+        guard !finished, !scanner.isScanning else { return }
+        do {
+            try scanner.startScanning()
+        } catch {
+            finish(.failure(.startFailed))
         }
-        guard isViewLoaded, view.window != nil else { return }
-        if !scanner.isScanning { try? scanner.startScanning() }
+    }
+
+    func invalidate() {
+        invalidated = true
+        finished = true
+        scanner.delegate = nil
+        if scanner.isScanning { scanner.stopScanning() }
+    }
+
+    private func finish(_ result: Result<String, BarcodeScanModel.ScannerFailure>) {
+        guard !finished else { return }
+        finished = true
+        if scanner.isScanning { scanner.stopScanning() }
+        // Defer SwiftUI state changes until the presentation callback has returned.
+        Task { [weak self] in
+            guard let self, !self.invalidated else { return }
+            await self.onResult(result)
+        }
+    }
+
+    func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+        finish(.failure(.interrupted))
     }
 
     func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
-        guard wantsScanning else { return }
         for case .barcode(let barcode) in addedItems {
             guard let payload = barcode.payloadStringValue, Barcode.normalized(payload) != nil else { continue }
-            // One code ends the scan: the camera stops here, the flow decides what comes next.
-            wantsScanning = false
-            dataScanner.stopScanning()
-            onCode(payload)
+            finish(.success(payload))
             return
         }
     }

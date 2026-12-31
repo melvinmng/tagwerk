@@ -24,19 +24,38 @@ struct FinanceGoalForm {
     }
 }
 
+struct FinanceGoalFormValues: Equatable {
+    let title: String
+    let target: String
+    let saved: String
+    let targetDay: PlanDay
+    let usesAccount: Bool
+    let accountID: UUID?
+
+    init(_ form: FinanceGoalForm, calendar: Calendar) {
+        title = form.title
+        target = form.target
+        saved = form.saved
+        targetDay = PlanDay(date: form.targetDate, calendar: calendar)
+        usesAccount = form.usesAccount
+        accountID = form.usesAccount ? form.accountID : nil
+    }
+}
+
 struct FinanceGoalSheet: View {
     let recordID: UUID?
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @State private var form = FinanceGoalForm()
-    @State private var loaded = false
+    @State private var initialValues: FinanceGoalFormValues?
 
     var body: some View {
         let model = environment.finance
         let allAccounts = model.store.accounts(includingArchived: true)
         let accounts = allAccounts.filter { !$0.isArchived || $0.id == form.accountID }
-        let draft = loaded ? form.draft(calendar: model.calendar, accounts: accounts) : nil
+        let values = FinanceGoalFormValues(form, calendar: model.calendar)
+        let draft = initialValues != nil ? form.draft(calendar: model.calendar, accounts: accounts) : nil
         let canSave = draft != nil && !form.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         NavigationStack {
             Form {
@@ -83,13 +102,14 @@ struct FinanceGoalSheet: View {
             }
             .environment(\.calendar, model.calendar)
             .scrollDismissesKeyboard(.interactively)
-            .modifier(FinanceSheetActions(title: recordID == nil ? Text("Neues Sparziel") : Text("Sparziel ändern"),
-                                          cancelID: "financeGoal.cancel", saveID: "financeGoal.save", canSave: canSave) {
+            .modifier(FinanceDraftActions(title: recordID == nil ? Text("Neues Sparziel") : Text("Sparziel ändern"),
+                                          cancelID: "financeGoal.cancel", saveID: "financeGoal.save", canSave: canSave,
+                                          hasChanges: initialValues != nil && values != initialValues) {
                 if canSave, let draft { save(draft) }
             })
             .onAppear {
-                guard !loaded else { return }
-                loaded = true
+                guard initialValues == nil else { return }
+                defer { initialValues = FinanceGoalFormValues(form, calendar: model.calendar) }
                 form.targetDate = model.store.today.startDate(in: model.calendar)
                 guard let record = model.store.goals().first(where: { $0.id == recordID }) else { return }
                 form.title = record.title

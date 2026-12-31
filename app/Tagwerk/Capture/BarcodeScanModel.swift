@@ -21,12 +21,17 @@ protocol CameraAccessProviding: AnyObject {
 /// The state of the barcode scan sheet.
 ///
 /// A scanned or typed code is checked (`Barcode`), then looked up in "Meine Lebensmittel" first: a hit needs no connection and no
-/// consent. Only an unknown code goes to Open Food Facts, and the consent is asked only then. `handleScanned(_:)` and
+/// consent. Only an unknown code goes to Open Food Facts, and the consent is asked only then. `handleScanned(_:session:)` and
 /// `submitManual()` are the only ways a lookup starts, and while one is running or has finished no further code is taken until
 /// `rescan()`, because the scanner reports the same code many times per second.
 @MainActor
 @Observable
 final class BarcodeScanModel {
+    enum ScannerFailure: Error, Equatable {
+        case startFailed
+        case interrupted
+    }
+
     enum Phase: Equatable {
         /// The camera permission is being checked.
         case starting
@@ -35,6 +40,7 @@ final class BarcodeScanModel {
         /// The digits are typed (no camera, or the user chose it).
         case manualEntry
         case cameraDenied
+        case scannerFailed(ScannerFailure)
         /// A valid, unknown code that needs the consent before it is sent.
         case needsConsent(String)
         case lookingUp(String)
@@ -47,8 +53,16 @@ final class BarcodeScanModel {
         /// The consent was declined: the code is not in "Meine Lebensmittel" and was not sent.
         case notInOwnFoods(String)
         case failed(code: String, message: String)
+
+        var hasRecognizedCode: Bool {
+            switch self {
+            case .starting, .scanning, .manualEntry, .cameraDenied, .scannerFailed: false
+            case .needsConsent, .lookingUp, .found, .ownFood, .notFound, .notInOwnFoods, .failed: true
+            }
+        }
     }
 
+    private(set) var scanSession = UUID()
     private(set) var phase: Phase = .starting
     /// The digits typed in the manual entry.
     var manualText = ""
@@ -78,9 +92,6 @@ final class BarcodeScanModel {
     /// "Etikett fotografieren" needs the ChatGPT sign-in.
     var offersLabelPhoto: Bool { isSignedIn() }
 
-    /// Whether a code is taken now (a scan or typed digits).
-    private var acceptsCode: Bool { phase == .scanning || phase == .manualEntry }
-
     // MARK: Start and input mode
 
     /// Decides how the sheet starts: manual entry without a scanner, the permission dialog on the first use, the camera otherwise.
@@ -102,8 +113,16 @@ final class BarcodeScanModel {
         }
     }
 
+    func scannerFailed(_ failure: ScannerFailure, session: UUID) {
+        guard phase == .scanning, session == scanSession else { return }
+        phase = camera.status == .denied ? .cameraDenied : .scannerFailed(failure)
+    }
+
     func showManualEntry() {
-        guard phase == .scanning || phase == .cameraDenied else { return }
+        switch phase {
+        case .scanning, .cameraDenied, .scannerFailed: break
+        default: return
+        }
         manualError = nil
         phase = .manualEntry
     }
@@ -112,14 +131,28 @@ final class BarcodeScanModel {
     func rescan() {
         manualText = ""
         manualError = nil
-        phase = isScannerAvailable && camera.status == .authorized ? .scanning : .manualEntry
+        resumeInput()
+    }
+
+    private func resumeInput() {
+        guard isScannerAvailable else {
+            phase = .manualEntry
+            return
+        }
+        guard camera.status == .authorized else {
+            phase = .cameraDenied
+            return
+        }
+        // A queued callback from the previous controller must not match the new scan.
+        scanSession = UUID()
+        phase = .scanning
     }
 
     // MARK: Codes
 
     /// A code read by the camera. A misread (wrong check digit) is ignored: the camera simply goes on.
-    func handleScanned(_ text: String) async {
-        guard phase == .scanning else { return }
+    func handleScanned(_ text: String, session: UUID) async {
+        guard phase == .scanning, session == scanSession else { return }
         guard let code = Barcode.normalized(text) else { return }
         await process(code)
     }
@@ -180,7 +213,7 @@ final class BarcodeScanModel {
                 phase = .notFound(code)
             }
         } catch is CancellationError {
-            phase = isScannerAvailable && camera.status == .authorized ? .scanning : .manualEntry
+            resumeInput()
         } catch let error as ProductLookupError {
             phase = .failed(code: code, message: error.message)
         } catch {

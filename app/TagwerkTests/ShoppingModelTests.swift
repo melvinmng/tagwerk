@@ -702,7 +702,7 @@ struct ShoppingModelTests {
         let done = try store.create(title: "Brot", notes: nil, due: nil, ekPriority: 0, listID: "shop", recurrence: nil)
         try await model.checkOff(id: done.id)
         #expect(plan.count == 6)
-        #expect(await model.remove(plan) == 6)
+        #expect(await model.remove(plan) == .init(deleted: 6))
         #expect(Set(store.records.keys) == [late.id, done.id, "essay", "foreign-done"])
     }
 
@@ -713,7 +713,7 @@ struct ShoppingModelTests {
         try await model.reopen(id: "eggs-old")
         try await model.checkOff(id: "milk")
         #expect(plan.count == 3)
-        #expect(await model.remove(plan) == 2)
+        #expect(await model.remove(plan) == .init(deleted: 2, skipped: 1))
         #expect(store.records["eggs-old"]?.isCompleted == false)
         #expect(store.records["milk"]?.isCompleted == true)
         #expect(store.records["rice"] == nil && store.records["eggs-new"] == nil)
@@ -728,7 +728,7 @@ struct ShoppingModelTests {
         store.failingDeleteIDs = ["eggs-new", "eggs-old"]
         store.records["rice"]?.notes = "2 kg"
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
-        #expect(await model.remove(plan, undo: undo) == 1)
+        #expect(await model.remove(plan, undo: undo) == .init(deleted: 1, skipped: 2, failed: 2))
         #expect(undo.notice?.title == "Reis")
         #expect(store.records["milk"]?.listID == "uni")
         #expect(store.records["eggs-new"] != nil && store.records["eggs-old"] != nil)
@@ -745,8 +745,8 @@ struct ShoppingModelTests {
         settings.shoppingListID = "uni"
         #expect(await model.prepareDeletion(.entireList, in: "uni") == nil)
         #expect(await model.prepareDeletion(.completed, in: "shop") == nil)
-        #expect(await model.clearList() == 0)
-        #expect(await model.removeAllCompleted() == 0)
+        #expect(await model.clearList() == .init())
+        #expect(await model.removeAllCompleted() == .init())
         #expect(store.records == original)
     }
 
@@ -765,7 +765,7 @@ struct ShoppingModelTests {
         await model.reload()
         let original = store.records
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
-        #expect(await model.remove(plan, undo: undo) == 0)
+        #expect(await model.remove(plan, undo: undo) == .init(skipped: plan.count))
         #expect(store.records == original)
         #expect(undo.notice == nil)
     }
@@ -775,10 +775,10 @@ struct ShoppingModelTests {
         let plan = try #require(await model.prepareDeletion(.entireList, in: "shop"))
         let original = store.records
         store.accessState = .denied
-        #expect(await model.remove(plan) == 0)
+        #expect(await model.remove(plan) == .init(skipped: plan.count))
         store.accessState = .fullAccess
         store.listInfos.removeAll { $0.id == "shop" }
-        #expect(await model.remove(plan) == 0)
+        #expect(await model.remove(plan) == .init(skipped: plan.count))
         #expect(store.records == original)
     }
 
@@ -790,13 +790,14 @@ struct ShoppingModelTests {
         store.failingDeleteIDs = ["eggs-new"]
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
         var refreshed = false
-        let removed: Int
+        let report: ShoppingModel.DeletionReport
         if completedOnly {
-            removed = await model.removeAllCompleted(undo: undo) { refreshed = true }
+            report = await model.removeAllCompleted(undo: undo) { refreshed = true }
         } else {
-            removed = await model.clearList(undo: undo) { refreshed = true }
+            report = await model.clearList(undo: undo) { refreshed = true }
         }
-        #expect(removed == (completedOnly ? 2 : 4))
+        let removed = completedOnly ? 2 : 4
+        #expect(report == .init(deleted: removed, failed: 1))
         #expect(undo.notice?.title == "\(removed) Artikel")
         #expect(store.records["eggs-new"] != nil)
         #expect(store.records["rice"] == nil)
@@ -817,13 +818,29 @@ struct ShoppingModelTests {
         #expect(undo.notice == nil)
     }
 
+    @Test(arguments: [ShoppingModel.DeletionScope.entireList, .completed])
+    func failedRemovalPreservesPreviousUndoAndLaterAdditions(scope: ShoppingModel.DeletionScope) async throws {
+        await model.reload()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        try await model.delete(id: "milk", undo: undo)
+        let offer = try #require(undo.notice?.id)
+        let plan = try #require(await model.prepareDeletion(scope, in: "shop"))
+        store.failingDeleteIDs = plan.itemIDs
+        let late = try store.create(title: "Reis", notes: nil, due: nil, ekPriority: 0, listID: "shop", recurrence: nil)
+        try await model.checkOff(id: late.id)
+        let before = store.records
+        #expect(await model.remove(plan, undo: undo) == .init(failed: plan.count))
+        #expect(store.records == before)
+        #expect(undo.notice?.id == offer)
+    }
+
     @Test func emptyRemovalDoesNotReplaceAnUndoOffer() async throws {
         await model.reload()
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
         _ = await model.removeAllCompleted(undo: undo)
         let offer = try #require(undo.notice?.id)
-        let secondCount = await model.removeAllCompleted(undo: undo)
-        #expect(secondCount == 0)
+        let secondReport = await model.removeAllCompleted(undo: undo)
+        #expect(secondReport == .init())
         #expect(undo.notice?.id == offer)
     }
 
@@ -845,7 +862,7 @@ struct ShoppingModelTests {
     func removeAllCompleted_deletesOlderThanSevenDaysToo(reloadFirst: Bool) async {
         if reloadFirst { await model.reload() }
         let removed = await model.removeAllCompleted()
-        #expect(removed == 3)
+        #expect(removed == .init(deleted: 3))
         #expect(!store.records.values.contains { $0.listID == "shop" && $0.isCompleted })
         #expect(store.records["rice"] == nil)
         #expect(model.completedItems.isEmpty)
@@ -863,7 +880,7 @@ struct ShoppingModelTests {
     @Test func clearList_deletesOpenAndCompleted() async {
         await model.reload()
         let cleared = await model.clearList()
-        #expect(cleared == 5)
+        #expect(cleared == .init(deleted: 5))
         #expect(!store.records.values.contains { $0.listID == "shop" })
         #expect(model.state == .ready && model.openItems.isEmpty && model.completedItems.isEmpty && model.sections.isEmpty)
         // The list itself stays and takes new items.
@@ -897,7 +914,7 @@ struct ShoppingModelTests {
         let cleared = await model.clearList()
         let removed = await model.removeAllCompleted()
         let counted = await model.allCompletedCount()
-        #expect(cleared == 0 && removed == 0 && counted == 0)
+        #expect(cleared == .init() && removed == .init() && counted == 0)
         #expect(store.records.count == 7)
     }
 

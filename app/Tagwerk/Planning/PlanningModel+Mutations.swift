@@ -638,6 +638,19 @@ extension PlanningModel {
         }
     }
 
+    var importCalendars: [ListInfo] {
+        guard calendarStore.calendarAccessState == .fullAccess else { return [] }
+        return writableCalendars.filter(\.isWritable)
+    }
+
+    /// The preview can be stale. Keep both reads and the write on the main actor without a suspension point.
+    func importEvent(_ draft: EventDraft) async throws -> CalendarEvent? {
+        guard importCalendars.contains(where: { $0.id == draft.calendarID }), !containsCopy(draft) else { return nil }
+        let created = try calendarStore.createEvent(draft)
+        await reload()
+        return created
+    }
+
     func createEvent(_ draft: EventDraft) async -> CalendarEvent? {
         var created: CalendarEvent?
         do {

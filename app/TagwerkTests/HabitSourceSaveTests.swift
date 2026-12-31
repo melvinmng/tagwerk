@@ -25,6 +25,74 @@ struct HabitSourceSaveTests {
         HabitSheetDraft(habit: habit, today: model.today, calendar: model.calendar)
     }
 
+    @Test func deletedOriginalCannotBeRecreatedByRetryingAnEdit() {
+        let original = Habit(name: "Read", symbol: "book", order: 0, start: model.today)
+        model.save(original)
+        var draft = draft(for: original)
+        draft.values.name = "Read at night"
+        draft.values.isPaused = true
+        let edits = draft.values
+        store.delete(original.id)
+        var listChanges = 0
+        model.onListChanged = { listChanges += 1 }
+
+        #expect(draft.save(in: model) == .staleOriginal)
+        #expect(model.habits.isEmpty)
+        #expect(draft.save(in: model) == .staleOriginal)
+        #expect(store.habits().isEmpty)
+        #expect(listChanges == 0)
+        #expect(draft.values == edits)
+        #expect(draft.hasChanges)
+    }
+
+    @Test func concurrentFieldChangesBlockTheEntireEdit() {
+        let today = model.today
+        let yesterday = today.adding(days: -1, calendar: model.calendar)
+        let original = Habit(name: "Read", symbol: "book", order: 0, start: today)
+        model.save(original)
+        var draft = draft(for: original)
+        draft.values.name = "Read at night"
+        draft.values.isPaused = true
+        let edits = draft.values
+        let changes: [(inout Habit) -> Void] = [
+            { $0.name = "Read at noon" }, { $0.symbol = "leaf" }, { $0.source = .journal },
+            { $0.daysPerWeek = 4 }, { $0.start = yesterday }, { $0.daylightMinutes = 30 },
+            { $0.pausedSince = yesterday }, { $0.pauses = [HabitPause(from: yesterday, to: yesterday)] }
+        ]
+        store.setCheck(original.id, on: today, checked: true, at: testNow())
+        for change in changes {
+            var current = original
+            change(&current)
+            store.save(current)
+            #expect(draft.save(in: model) == .staleOriginal)
+            #expect(store.habits() == [current])
+            #expect(model.habits == [current])
+            #expect(store.checks(in: today...today)[original.id] == [today])
+            #expect(draft.values == edits)
+            #expect(draft.hasChanges)
+        }
+    }
+
+    @Test func concurrentReorderAndManualCheckSurviveAnEdit() {
+        let original = Habit(name: "Read", symbol: "book", order: 0, start: model.today)
+        let other = Habit(name: "Write", symbol: "pencil", order: 1, start: model.today)
+        model.save(original)
+        model.save(other)
+        var draft = draft(for: original)
+        draft.values.name = "Read at night"
+        store.reorder([other.id, original.id])
+        store.setCheck(original.id, on: model.today, checked: true, at: testNow())
+
+        #expect(draft.save(in: model) == .saved)
+        var updated = original
+        updated.name = draft.values.name
+        updated.order = 1
+        var first = other
+        first.order = 0
+        #expect(store.habits() == [first, updated])
+        #expect(model.facts.manualChecks[original.id] == [model.today])
+    }
+
     @Test(arguments: [false, true])
     func reservationAfterSelectionBlocksCreationAndRefreshesPicker(paused: Bool) {
         var draft = draft()
@@ -38,7 +106,7 @@ struct HabitSourceSaveTests {
         var listChanges = 0
         model.onListChanged = { listChanges += 1 }
 
-        let result = draft.save(habit: nil, in: model)
+        let result = draft.save(in: model)
         #expect(result == .sourceTaken(by: owner))
         #expect(HabitText.sourceReservation(owner).contains(owner.name))
         #expect(model.sourceOwners(excluding: nil)[.movement] == owner)
@@ -58,11 +126,11 @@ struct HabitSourceSaveTests {
         let owner = Habit(name: "Writing", symbol: "pencil", order: 1, source: .journal, start: model.today)
         store.save(owner)
 
-        #expect(draft.save(habit: original, in: model) == .sourceTaken(by: owner))
+        #expect(draft.save(in: model) == .sourceTaken(by: owner))
         #expect(store.habits() == [original, owner])
         #expect(draft.hasChanges)
         draft.values.source = .bibleStudy
-        #expect(draft.save(habit: original, in: model) == .saved)
+        #expect(draft.save(in: model) == .saved)
         let updated = try #require(store.habits().first { $0.id == original.id })
         #expect(updated.name == "Evening reading")
         #expect(updated.source == .bibleStudy)
@@ -76,12 +144,12 @@ struct HabitSourceSaveTests {
         draft.values.source = .water
         var owner = Habit(name: "Morning routine", symbol: "drop", order: 0, source: .water, start: model.today)
         store.save(owner)
-        #expect(draft.save(habit: nil, in: model) == .sourceTaken(by: owner))
+        #expect(draft.save(in: model) == .sourceTaken(by: owner))
 
         owner.source = .manual
         store.save(owner)
         #expect(model.sourceOwners(excluding: nil)[.water] != nil)
-        #expect(draft.save(habit: nil, in: model) == .saved)
+        #expect(draft.save(in: model) == .saved)
         #expect(store.habits().filter { $0.source == .water }.map(\.name) == ["Drink water"])
     }
 

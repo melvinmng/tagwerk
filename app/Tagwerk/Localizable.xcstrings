@@ -3928,6 +3928,16 @@
         }
       }
     },
+    "%lld gelöscht, %lld übersprungen, %lld fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld deleted, %lld skipped, %lld failed."
+          }
+        }
+      }
+    },
     "%lld geplante Zeitblöcke werden gelöscht.": {
       "localizations": {
         "de": {
@@ -15896,6 +15906,16 @@
         }
       }
     },
+    "Der Scan wurde unterbrochen. Die Kamera ist nicht mehr verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanning stopped because the camera is no longer available."
+          }
+        }
+      }
+    },
     "Der Schalter pausiert die Sperre. Deine Auswahl bleibt nur auf diesem Gerät, bis du sie zurücksetzt. In Pausen und nach Fokusende gibt Tagwerk die Apps frei.": {
       "localizations": {
         "en": {
@@ -15983,6 +16003,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The status applies per project, regardless of “Change in”."
+          }
+        }
+      }
+    },
+    "Der Strichcode-Scanner konnte nicht gestartet werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The barcode scanner couldn’t start."
           }
         }
       }
@@ -16814,6 +16844,16 @@
         }
       }
     },
+    "Die Aufgabe konnte nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task could not be loaded."
+          }
+        }
+      }
+    },
     "Die Aufgabe wurde inzwischen geändert.": {
       "localizations": {
         "en": {
@@ -17171,6 +17211,16 @@
         }
       }
     },
+    "Die Gewohnheit wurde inzwischen geändert oder gelöscht. Deine Eingaben bleiben im Formular. Kopiere sie bei Bedarf, bevor du den Entwurf verwirfst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This habit has been changed or deleted. Your entries are still in the form. Copy anything you need before discarding the draft."
+          }
+        }
+      }
+    },
     "Die Jira-Anmeldung ist abgelaufen.": {
       "localizations": {
         "en": {
@@ -17384,6 +17434,16 @@
         }
       }
     },
+    "Die Mahlzeit wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne die Mahlzeit erneut, falls sie noch vorhanden ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The meal was changed or deleted while you were editing it. Your draft stays open. Reopen the meal if it still exists."
+          }
+        }
+      }
+    },
     "Die Markierungen sind freiwillig. Wenn du sie vor allem an schlechten Tagen setzt, kann auch der gefilterte Vergleich verzerrt sein.": {
       "localizations": {
         "en": {
@@ -17511,6 +17571,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The note couldn’t be translated. Try again."
+          }
+        }
+      }
+    },
+    "Die Notiz wurde auch an anderer Stelle geändert. Welche Fassung möchtest du behalten?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The note was also edited elsewhere. Which version do you want to keep?"
           }
         }
       }
@@ -19481,6 +19551,16 @@
         }
       }
     },
+    "Du kannst diesem Kalender keine Termine mehr hinzufügen. Wähle einen anderen Kalender.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can no longer add events to this calendar. Choose another calendar."
+          }
+        }
+      }
+    },
     "Du kannst sie in den Einstellungen einschalten.": {
       "localizations": {
         "en": {
@@ -21331,6 +21411,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Draft · %@"
+          }
+        }
+      }
+    },
+    "Entwurf übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use draft"
           }
         }
       }
@@ -26097,6 +26187,26 @@
         }
       }
     },
+    "Gespeicherte Notiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved note"
+          }
+        }
+      }
+    },
+    "Gespeicherte Notiz behalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep saved note"
+          }
+        }
+      }
+    },
     "Gespeicherte Rechnungen suchen": {
       "localizations": {
         "de": {
@@ -26552,6 +26662,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete habit?"
+          }
+        }
+      }
+    },
+    "Gewohnheit nicht gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habit not saved"
           }
         }
       }
@@ -30494,6 +30614,16 @@
         }
       }
     },
+    "Kalender auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a calendar"
+          }
+        }
+      }
+    },
     "Kalender hinzufügen": {
       "localizations": {
         "en": {
@@ -33607,6 +33737,16 @@
         }
       }
     },
+    "Leere Notiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty note"
+          }
+        }
+      }
+    },
     "Leeren": {
       "shouldTranslate": false
     },
@@ -34626,6 +34766,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete meal"
+          }
+        }
+      }
+    },
+    "Mahlzeit nicht gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meal not saved"
           }
         }
       }
@@ -42954,6 +43104,16 @@
         }
       }
     },
+    "Repositories und Projekte konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load repositories and projects."
+          }
+        }
+      }
+    },
     "Repositories und Projekte, %lld": {
       "localizations": {
         "en": {
@@ -43823,6 +43983,16 @@
         }
       }
     },
+    "Schlafzeit gekürzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep time shortened"
+          }
+        }
+      }
+    },
     "Schlafzeit kürzen": {
       "localizations": {
         "en": {
@@ -44066,6 +44236,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Steps come from Health (iPhone and Apple Watch, merged by Health)."
+          }
+        }
+      }
+    },
+    "Schritte konnten nicht aus Health geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load steps from Health."
           }
         }
       }
@@ -46454,6 +46634,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restores the old date"
+          }
+        }
+      }
+    },
+    "Stellt das vorherige Ende der Schlafzeit wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the previous end time of this sleep session"
           }
         }
       }
@@ -49104,6 +49294,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change or delete workouts from Health in the Fitness or Health app."
+          }
+        }
+      }
+    },
+    "Trainings aus anderen Apps konnten nicht aus Health geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load other apps’ workouts from Health."
           }
         }
       }
@@ -53875,12 +54075,12 @@
         }
       }
     },
-    "Wähle ein früheres Ende. Nach dem Sichern kannst du die Schlafzeit nicht wieder verlängern.": {
+    "Wähle ein früheres Ende. Direkt nach dem Sichern kannst du die Kürzung rückgängig machen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose an earlier end time. Once you save, you can’t extend this sleep session again."
+            "value": "Choose an earlier end time. You can undo the change immediately after saving."
           }
         }
       }

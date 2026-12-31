@@ -57,3 +57,63 @@ struct ProjectBoardOpeningTests {
         #expect(action(ProjectItemFact(id: "x", title: "X"), kind: .local, hasProvider: everySource) == nil)
     }
 }
+
+@MainActor
+struct ProjectTaskOpeningTests {
+    private let id = TaskID(source: .reminders, rawValue: "r1")
+    private var item: TaskItem {
+        TaskItem(id: id, title: "Test", notes: nil, due: nil, priority: nil, estimateMinutes: nil, isCompleted: true,
+                 container: TaskContainer(id: "list", name: "List", colorHex: nil), url: nil, version: "1", editableFields: [])
+    }
+
+    @Test(arguments: [false, true])
+    func failedReadWithoutLinkCanRetryTheSameTask(throwsError: Bool) async throws {
+        var opening = ProjectTaskOpening()
+        opening.begin(.fetch(id, fallback: nil))
+        let request = try #require(opening.pending)
+        let outcome = await request.resolve { _ in
+            if throwsError { throw URLError(.notConnectedToInternet) }
+            return nil
+        }
+        opening.finish()
+        guard case .failed(let failedID) = outcome else {
+            Issue.record("Expected a retryable failure")
+            return
+        }
+        opening.begin(.fetch(failedID, fallback: nil))
+        let retry = try #require(opening.pending)
+        let result = await retry.resolve { requestedID in
+            #expect(requestedID == id)
+            return item
+        }
+        #expect(result == .edit(item))
+    }
+
+    @Test func linkIsOnlyUsedWhenReadingFails() async throws {
+        let url = try #require(URL(string: "https://example.org/1"))
+        let request = ProjectTaskOpening.Request.fetch(id, fallback: url)
+        let missing = await request.resolve { _ in nil }
+        let offline = await request.resolve { _ in throw URLError(.notConnectedToInternet) }
+        let found = await request.resolve { _ in item }
+        #expect(missing == .link(url))
+        #expect(offline == .link(url))
+        #expect(found == .edit(item))
+    }
+
+    @Test func tapsCannotReplaceAnOpeningUntilItFinishes() async throws {
+        var opening = ProjectTaskOpening()
+        opening.begin(.fetch(id, fallback: nil))
+        opening.begin(.fetch(id, fallback: nil))
+        opening.begin(.loaded(item))
+        #expect(opening.pending == .fetch(id, fallback: nil))
+        opening.finish()
+        opening.begin(.loaded(item))
+        opening.begin(.fetch(id, fallback: nil))
+        let request = try #require(opening.pending)
+        let result = await request.resolve { _ in
+            Issue.record("An already loaded task must not be fetched")
+            return nil
+        }
+        #expect(result == .edit(item))
+    }
+}

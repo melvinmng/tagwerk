@@ -77,12 +77,15 @@ struct EffortTrackerTests {
         #expect(samples.first?.trimmedOriginalEnd == at(18, 15, 0))
     }
 
-    @Test func undo_restoresTheBlockEnd() async throws {
+    @Test(arguments: [0, 300, 86_400])
+    func undo_withinWindow_restoresTheBlockEnd(ageInSeconds: Int) async throws {
         let item = task()
         let block = try addBlock(item, from: (14, 0), to: (15, 0))
-        let tracker = tracker(now: at(18, 14, 25))
-        await tracker.didComplete(item, at: at(18, 14, 20))
-        await tracker.didReopen(item.id)
+        let completedAt = at(18, 14, 20)
+        let tracker = tracker(now: completedAt.addingTimeInterval(TimeInterval(ageInSeconds)))
+        await tracker.didComplete(item, at: completedAt)
+        let restored = await tracker.didReopen(item.id)
+        #expect(restored)
         #expect(calendarStore.event(id: block.id)?.end == at(18, 15, 0))
         #expect(samples.isEmpty)
     }
@@ -100,12 +103,17 @@ struct EffortTrackerTests {
         #expect(samples.isEmpty)
     }
 
-    @Test func undo_afterADay_keepsTheSample() async throws {
+    @Test(arguments: [-1, 86_401])
+    func undo_outsideWindow_keepsTheBlockAndSample(ageInSeconds: Int) async throws {
         let item = task()
-        try addBlock(item, from: (14, 0), to: (15, 0))
-        await tracker(now: at(20, 9)).didComplete(item, at: at(18, 14, 20))
-        await tracker(now: at(20, 9)).didReopen(item.id)
-        #expect(samples.count == 1)
+        let block = try addBlock(item, from: (14, 0), to: (15, 0))
+        let completedAt = at(18, 14, 20)
+        let tracker = tracker(now: completedAt.addingTimeInterval(TimeInterval(ageInSeconds)))
+        await tracker.didComplete(item, at: completedAt)
+        let restored = await tracker.didReopen(item.id)
+        #expect(!restored)
+        #expect(calendarStore.event(id: block.id)?.end == completedAt)
+        #expect(samples.map(\.completedAt) == [completedAt])
     }
 
     @Test func trimConflict_keepsTheBlockButRecordsTheSample() async throws {

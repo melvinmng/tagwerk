@@ -268,17 +268,21 @@ final class HabitsModel {
 
     enum SaveResult: Equatable {
         case saved
+        case staleOriginal
         case sourceTaken(by: Habit)
     }
 
     @discardableResult
-    func save(_ habit: Habit) -> SaveResult {
+    func save(_ habit: Habit, replacing original: Habit? = nil) -> SaveResult {
         // The picker may predate a change in the store. Check again without yielding before the write.
         if habit.source != .manual, let owner = sourceOwners(in: store.habits(), excluding: habit.id)[habit.source] {
             refreshLocal(notify: false)
             return .sourceTaken(by: owner)
         }
-        store.save(habit)
+        guard store.save(habit, replacing: original) else {
+            refreshLocal(notify: false)
+            return .staleOriginal
+        }
         changedList()
         return .saved
     }
