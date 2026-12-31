@@ -59,9 +59,8 @@ struct SuggestionFacts: Equatable {
         }
     }
 
-    init(unscheduled: UnscheduledTask, task: TaskItem?, effort: Int?, blocked: Int, today: PlanDay, now: Date, calendar: Calendar) {
+    init(unscheduledTask task: TaskItem?, remaining: Int?, today: PlanDay, now: Date, calendar: Calendar) {
         self.init(task: task, today: today, now: now, calendar: calendar)
-        let remaining = unscheduled.adjustedRemainingMinutes ?? effort.flatMap { $0 > 0 ? max(0, $0 - blocked) : nil }
         if let remaining {
             self.effort = String(localized: "\(CapacityText.duration(remaining)) offen")
         }
@@ -123,10 +122,19 @@ extension PlanningModel {
                                today: today, now: now(), calendar: calendar)
     }
 
-    func facts(for entry: UnscheduledTask) -> SuggestionFacts {
+    /// Older previews and failed placements may have no snapshot. Resolve those from the loaded occurrence.
+    func unscheduledWork(for entry: UnscheduledTask, on day: PlanDay?) -> (task: TaskItem?, remaining: Int?) {
         let task = taskList.items.first { $0.id.key == entry.taskKey }
-        return SuggestionFacts(unscheduled: entry, task: task, effort: task.flatMap { effortMinutes(of: $0) },
-                               blocked: task.map { blockedMinutes(of: $0.id) } ?? 0,
-                               today: today, now: now(), calendar: calendar)
+        if let remaining = entry.adjustedRemainingMinutes { return (task, remaining) }
+        guard let task else { return (nil, nil) }
+        let occurrence = day ?? (scope == .day ? anchor : today)
+        let effort = effortMinutes(of: task, on: occurrence) ?? task.estimateMinutes
+        guard let effort, effort > 0 else { return (task, day == nil ? nil : defaultTaskMinutes) }
+        return (task, max(0, effort - loadedBlockedMinutes(of: task.id, on: occurrence)))
+    }
+
+    func facts(for entry: UnscheduledTask, on day: PlanDay? = nil) -> SuggestionFacts {
+        let work = unscheduledWork(for: entry, on: day)
+        return SuggestionFacts(unscheduledTask: work.task, remaining: work.remaining, today: today, now: now(), calendar: calendar)
     }
 }

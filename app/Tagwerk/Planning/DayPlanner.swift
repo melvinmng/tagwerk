@@ -21,6 +21,13 @@ final class DayPlanner {
         var total: Int
         /// The placements that failed the check against fresh data (`code == "failedOnApply"`).
         var failed: [UnscheduledTask]
+
+        var announcement: String {
+            if applied > 0, applied == total { return DayPlanText.appliedAnnouncement }
+            let count = DayPlanText.appliedCount(applied: applied, total: total)
+            guard let first = failed.first else { return count }
+            return [count, first.title, first.reason].joined(separator: ", ")
+        }
     }
 
     /// The state of an applied plan on the day, read from the calendar as it is now.
@@ -180,8 +187,7 @@ final class DayPlanner {
             let task = tasks[entry.taskKey]
             let reason = DayPlanText.explainEffort(DayPlanText.leftOver(entry.reason), adjusted: task?.expectedMinutes != nil)
             return UnscheduledTask(taskKey: entry.taskKey, title: titles[entry.taskKey] ?? entry.taskKey, reason: reason,
-                                   code: entry.reason.code,
-                                   adjustedRemainingMinutes: task?.expectedMinutes == nil ? nil : task?.remainingMinutes)
+                                   code: entry.reason.code, adjustedRemainingMinutes: task?.remainingMinutes)
         }
         var batch = SuggestionBatch(id: UUID(), scope: .day, days: [day], createdAt: planning.now(), suggestions: suggestions,
                                     unscheduled: rejected + leftOver, risks: [], estimates: [:], origin: .rules,
@@ -504,9 +510,10 @@ final class DayPlanner {
         for suggestion in attempted where !createdKeys.contains(suggestion.taskKey) {
             // A write error leaves the suggestion in the batch for another try; a failed check moved it to "nicht eingeplant".
             if current?.suggestions.contains(where: { $0.id == suggestion.id }) == true { continue }
-            let detail = current?.unscheduled.first { $0.taskKey == suggestion.taskKey }?.reason ?? ""
+            let entry = current?.unscheduled.first { $0.taskKey == suggestion.taskKey }
             failed.append(UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
-                                          reason: DayPlanText.failedOnApplyReason(detail), code: UnscheduledCode.failedOnApply))
+                                          reason: DayPlanText.failedOnApplyReason(entry?.reason ?? ""),
+                                          code: UnscheduledCode.failedOnApply, adjustedRemainingMinutes: entry?.adjustedRemainingMinutes))
         }
         if !created.isEmpty {
             // Blocks of the same preview add up (one by one with ✓ or all at once); another preview starts a new plan.

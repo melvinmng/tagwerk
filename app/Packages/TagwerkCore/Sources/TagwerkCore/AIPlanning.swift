@@ -684,7 +684,7 @@ public struct PlanViolation: Sendable, Hashable {
     public enum Reason: Sendable, Hashable, CaseIterable {
         case unknownTask, duplicate, invalidMinutes, invalidTime, invalidDay, outsidePeriod, inThePast, dayOff
         case outsideWorkHours, overlapsLunch, overlapsEvent, overlapsBlock, afterDue, afterDeadline
-        case alreadyAssigned, overCapacity, wrongScope, invalidDayChange, notAnExtension, notPlannedThatDay, noEffect
+        case alreadyAssigned, noRemainingEffort, overCapacity, wrongScope, invalidDayChange, notAnExtension, notPlannedThatDay, noEffect
 
         /// The rule that was broken, in the app language (shown on the screen and sent back to the model).
         public var text: String {
@@ -704,6 +704,7 @@ public struct PlanViolation: Sendable, Hashable {
             case .afterDue: String(localized: "Der Vorschlag liegt nach der Fälligkeit.", bundle: .module)
             case .afterDeadline: String(localized: "Der Vorschlag liegt nach der zugehörigen Deadline.", bundle: .module)
             case .alreadyAssigned: String(localized: "Die Aufgabe ist schon einem Tag zugeordnet.", bundle: .module)
+            case .noRemainingEffort: String(localized: "Für diese Aufgabe ist kein Aufwand mehr offen.", bundle: .module)
             case .overCapacity: String(localized: "Die Kapazität des Tages ist überschritten.", bundle: .module)
             case .wrongScope: String(localized: "Die Antwort passt nicht zum Zeitraum.", bundle: .module)
             case .invalidDayChange: String(localized: "Die längere Arbeitszeit liegt außerhalb von 7 bis 21 Uhr oder über 12 Stunden.", bundle: .module)
@@ -881,6 +882,7 @@ private func validateBlocks(_ blocks: [PlanBlock], input: PlanInput,
         guard !seen.contains(block.taskId) else { reject(.duplicate); continue }
         guard let task = tasks[block.taskId] else { reject(.unknownTask); continue }
         seen.insert(block.taskId)
+        guard task.remainingMinutes != 0 else { reject(.noRemainingEffort); continue }
         if let earliest = task.earliestStartDay, day.day < earliest { reject(.outsidePeriod); continue }
         guard block.minutes > 0 else { reject(.invalidMinutes); continue }
         guard let wallStart = minutes(fromTime: block.start) else { reject(.invalidTime); continue }

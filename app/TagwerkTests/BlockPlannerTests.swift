@@ -47,6 +47,31 @@ struct BlockPlannerTests {
         #expect(calendarStore.readCount == reads + 1)
     }
 
+    @Test func sessionReadsIgnoreCancelledBlocksAndRequireCalendarAccess() {
+        let blocks = planner()
+        let now = at(18, 12)
+        var cancelled = CalendarEvent(id: "cancelled", externalID: nil, calendarID: "plan", title: issue.title,
+                                      start: at(19, 9), end: at(19, 10), isAllDay: false, url: TaskLinkURL.make(issue.id),
+                                      isBusy: true, version: "1")
+        cancelled.isCancelled = true
+        var active = cancelled
+        active.id = "active"
+        active.isCancelled = false
+        calendarStore.storedEvents = [cancelled, active]
+        let combined = blocks.blocksForReload(since: at(17, 0), now: now)
+        #expect(combined.sessions[issue.id] == [active])
+        #expect(combined.future[issue.id] == [active])
+        #expect(blocks.blocksByTask(after: now)[issue.id] == [active])
+        #expect(blocks.futureBlocks(for: issue.id, after: now) == [active])
+
+        calendarStore.calendarAccessState = .writeOnly
+        let reads = calendarStore.readCount
+        #expect(blocks.blocksForReload(since: at(17, 0), now: now).sessions.isEmpty)
+        #expect(blocks.blocksByTask(after: now).isEmpty)
+        #expect(blocks.futureBlocks(for: issue.id, after: now).isEmpty)
+        #expect(calendarStore.readCount == reads)
+    }
+
     @Test func createBlock_setsDayAssignmentTitleAndLink() throws {
         var github = issue
         github.url = URL(string: "https://github.com/beispiel/app/issues/42")

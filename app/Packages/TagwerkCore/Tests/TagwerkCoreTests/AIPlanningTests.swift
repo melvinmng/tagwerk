@@ -66,6 +66,17 @@ struct AIPlanningTests {
         #expect(result.violations.isEmpty)
     }
 
+    @Test func validate_coveredEffortDoesNotOccupyAnOtherwiseFreeSlot() {
+        var covered = task("covered")
+        covered.remainingMinutes = 0
+        var short = task("short")
+        short.remainingMinutes = 5
+        let output = dayOutput([block("covered", "14:00"), block("short", "14:00", 15), block("unknown", "15:00")])
+        let result = validate(output, input: input(tasks: [covered, short, task("unknown", minutes: nil)]))
+        #expect(acceptedBlocks(result.accepted) == ["local:short", "local:unknown"])
+        #expect(result.violations == [PlanViolation(taskId: "local:covered", reason: .noRemainingEffort)])
+    }
+
     @Test func validate_blockOverEvent_rejected() {
         let day = planDay(today, events: [event("Meeting", 14, to: 15)])
         let result = validate(dayOutput([block("a", "14:30", 30)]), input: input(days: [day], tasks: [task("a")]))

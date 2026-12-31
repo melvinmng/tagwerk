@@ -141,6 +141,7 @@
   "Die Antwort passt nicht zum Zeitraum.": "The response doesn’t match the period.",
   "Die Aufgabe ist an diesem Tag nicht eingeplant.": "The task isn’t scheduled on this day.",
   "Die Aufgabe ist schon einem Tag zugeordnet.": "The task is already assigned to a day.",
+  "Für diese Aufgabe ist kein Aufwand mehr offen.": "There’s no remaining work for this task.",
   "Die Aufgabe wurde doppelt vorgeschlagen.": "The task was suggested twice.",
   "Die Dauer ist ungültig.": "The duration is invalid.",
   "Die Kapazität des Tages ist überschritten.": "The day’s capacity is exceeded.",

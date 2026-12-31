@@ -15,7 +15,13 @@ extension PlanSuggestion {
 extension AppEnvironment {
     /// ✓ on a suggestion: a placement by rules is applied by the day planner, everything else by the AI planner.
     func acceptSuggestion(_ suggestion: PlanSuggestion) async {
-        if suggestion.isRuleBased { _ = await dayPlanner.accept(suggestion) } else { await planner.accept(suggestion) }
+        if suggestion.isRuleBased {
+            if let outcome = await dayPlanner.accept(suggestion), outcome.applied == 0 {
+                AccessibilityNotification.Announcement(outcome.announcement).post()
+            }
+        } else {
+            await planner.accept(suggestion)
+        }
     }
 
     /// ✕ on a suggestion: a placement by rules becomes "von dir abgelehnt" in its preview.
