@@ -98,6 +98,33 @@ struct ConfirmedTaskBatchServiceTests {
         try await service.run(batch, request: request, journal: journal, writer: writer, calendar: calendar)
     }
 
+    @Test func meetingApprovalCommitsOfflineAndDispatchesOnlyIndividuallyApprovedSteps() async throws {
+        var issue = github
+        issue.sourceAccountID = "node"
+        var plan = MeetingFollowUpPlan()
+        plan.steps = [issue, local, jira]
+        plan.local.decisions = "Internal only"
+        let initial = try #require(try plan.prepared(calendar: calendar))
+        try journal.replace(initial, expecting: nil)
+        let selection = MeetingFollowUpProgress(completed: false, record: initial).localSelection
+        writer.unavailable = issue.id
+        let saved = try await run(initial.batch, .resume(selection))
+        #expect(writer.validated == [local.id] && writer.local.count == 1 && writer.external.isEmpty)
+        #expect(saved.pendingIDs == [issue.id, jira.id])
+        writer.unavailable = nil
+        writer.replies[issue.id] = .unconfirmed
+        let uncertain = try await run(saved.batch, .resume([issue.id]))
+        #expect(MeetingFollowUpProgress(completed: true, record: uncertain).needsMatch(issue))
+        await #expect(throws: TaskBatchError.unsafeRetry) { try await run(saved.batch, .resume([issue.id])) }
+        writer.replies[jira.id] = .notCreated(.unavailable)
+        let failed = try await run(saved.batch, .resume([jira.id]))
+        #expect(failed.retryableIDs == [jira.id])
+        writer.replies[jira.id] = .jiraCreated(key: "APP-7")
+        let done = try await run(saved.batch, .resume([jira.id]))
+        #expect(done.retryableIDs.isEmpty && done.pendingIDs.isEmpty)
+        #expect(writer.external == [issue, jira, jira] && writer.local.count == 1)
+    }
+
     @Test func validatesEverythingBeforeOneLocalCommitThenWritesInOrder() async throws {
         let other = Step(id: UUID(), target: .local, title: "Summary")
         let batch = ConfirmedTaskBatch(id: UUID(), steps: [reminder, local, github, other, jira])

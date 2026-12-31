@@ -11,6 +11,14 @@ Diese Schnittstellen stehen in `AppEnvironment` bereit. Die aufrufende Ansicht �
 5. Beim erneuten Öffnen `restoreTaskBatch` mit der gespeicherten Lauf-ID aufrufen. `DeviceTaskBatchJournal.batchIDs()` liefert die lokalen IDs auch dann, wenn der Navigationsverweis fehlt. Eine fehlende oder unlesbare Datei erfordert eine Prüfung. Keinen Ersatzlauf anlegen.
 6. Für `resumeTaskBatch` nur erneut bestätigte IDs aus `pendingIDs` und `retryableIDs` wählen. Eine fehlgeschlagene lokale Gruppe kann nur gemeinsam wiederholt werden. Ein externer Wiederholungsversuch wiederholt den lokalen Abschluss nie.
 
+## Nachbereitung im Termin
+
+Unter „Nachbereiten“ erzeugt „Lokal abschließen“ eine eigene Entscheidungsnotiz, die gewählten lokalen Aufgaben und auf Wunsch Wartevermerke mit Nachfasstermin sowie einen Kontakteintrag für den Termintag. Ein Wartevermerk gehört zu einer neuen lokalen Aufgabe. Die Kontaktauswahl erfolgt von Hand. Eine bereits vermerkte Begegnung am selben Tag bleibt erhalten. Die Nachbereitung liest keine vorhandenen Notiztexte und verändert weder den Termin noch die Einladung.
+
+Der bisherige SwiftData-Speicher erhält die zusätzliche Tabelle `MeetingFollowUpRecord`. Für frühere Termine wird kein Abschluss abgeleitet. Pro Kalender und Termininstanz identifiziert ein Hash den lokalen Beleg. Er verknüpft die Lauf-ID mit der Notiz-ID und den lokalen Aufgaben-IDs. Ein reiner Notizabschluss benötigt kein Journal. Für lokale Aufgaben bleiben die lokalen Eingaben bis zum erfolgreichen Speichern als ausstehend im Beleg. Derselbe Speichervorgang legt die Ergebnisse an, entfernt diese Eingaben und setzt die Abschlusszeit. Der Beleg gehört weder zur App-Sicherung noch zum privaten Abgleich.
+
+Bei Aufgaben beginnt der Lauf mit einem verschlüsselten Journal aus ausschließlich ausstehenden Schritten. Der erste Aufruf über `resumeTaskBatch` umfasst nur die lokale Gruppe. Externe Ziele dürfen offline bleiben. Das Öffnen des Belegs sendet nichts. Erst „Zum Senden freigeben“ und „Jetzt senden“ bestätigen genau eine externe Aufgabe. Der Dienst vergleicht bei Erinnerungen Liste und EventKit-Quelle, bei GitHub Anmeldung und stabile Benutzer-ID, bei Jira Konto und standortgebundene Projekt-ID. Das zusätzliche optionale Feld `sourceAccountID` lässt ältere Journale lesbar. Ein fehlendes Journal bei vorhandenem Aufgabenbeleg blockiert die Ausführung.
+
 ## Unklare Ergebnisse abgleichen
 
 Den ursprünglichen Dienst im bestätigten Konto aktualisieren. Bei Erinnerungen die genaue Liste öffnen, bei GitHub im Repository und bei Jira im betreffenden Projekt suchen. Titel, Notiz, Checkliste, Fälligkeit, Erstellzeit und gegebenenfalls die Projektzuordnung vergleichen.

@@ -56,14 +56,15 @@ extension AppEnvironment {
     }
 
     /// Opening a meeting or playbook after relaunch is read-only for task sources.
-    func restoreTaskBatch(_ id: UUID) throws -> TaskBatchRecord {
-        try taskList.confirmedBatches.restore(id, journal: DeviceTaskBatchJournal(), local: batchStorage)
+    func restoreTaskBatch(_ id: UUID, journal: any TaskBatchJournal = DeviceTaskBatchJournal()) throws -> TaskBatchRecord {
+        try taskList.confirmedBatches.restore(id, journal: journal, local: batchStorage)
     }
 
-    func resumeTaskBatch(_ id: UUID, confirmedSteps: Set<UUID>, stageLocal: TaskBatchAppWriter.StageLocal? = nil,
+    func resumeTaskBatch(_ id: UUID, confirmedSteps: Set<UUID>,
+                         journal: any TaskBatchJournal = DeviceTaskBatchJournal(), stageLocal: TaskBatchAppWriter.StageLocal? = nil,
                          progress: (ConfirmedTaskBatchService.Progress) -> Void = { _ in }) async throws -> TaskBatchRecord {
-        let saved = try restoreTaskBatch(id)
-        return try await createConfirmedTasks(saved.batch, request: .resume(confirmedSteps),
+        let saved = try restoreTaskBatch(id, journal: journal)
+        return try await createConfirmedTasks(saved.batch, request: .resume(confirmedSteps), journal: journal,
                                               stageLocal: stageLocal, progress: progress)
     }
 
@@ -75,18 +76,24 @@ extension AppEnvironment {
         try taskList.confirmedBatches.undoConfirmed(preview, journal: DeviceTaskBatchJournal(), local: batchStorage)
     }
 
+    /// Read-only UI gate. Validation and dispatch both repeat the same account checks.
+    func canUseTaskBatchTarget(_ step: ConfirmedTaskBatch.Step) -> Bool {
+        (try? batchWriter().authorizedProvider(for: step)) != nil
+    }
+
     /// Have the user refresh the original source, check the exact destination, title and
     /// contents (including the Jira key if known), and explicitly select the existing task.
     /// Missing, ambiguous or hidden results stay unresolved. Never infer absence from a list.
     /// This action records only a receipt. It cannot change the matched item or its rating.
-    func confirmTaskBatchMatch(_ item: TaskItem, stepID: UUID, in batchID: UUID) throws -> TaskBatchRecord {
-        let saved = try restoreTaskBatch(batchID)
+    func confirmTaskBatchMatch(_ item: TaskItem, stepID: UUID, in batchID: UUID,
+                               journal: any TaskBatchJournal = DeviceTaskBatchJournal()) throws -> TaskBatchRecord {
+        let saved = try restoreTaskBatch(batchID, journal: journal)
         guard let step = saved.batch.steps.first(where: { $0.id == stepID }), step.target != .local,
               taskList.sourceStates[item.id.source] == .loaded, taskList.items.contains(item) else {
             throw TaskBatchError.invalidMatch
         }
         _ = try batchWriter().authorizedProvider(for: step)
-        return try taskList.confirmedBatches.confirmMatch(item, stepID: stepID, in: batchID, journal: DeviceTaskBatchJournal())
+        return try taskList.confirmedBatches.confirmMatch(item, stepID: stepID, in: batchID, journal: journal)
     }
 }
 
@@ -108,9 +115,13 @@ struct TaskBatchAppWriter: TaskBatchWriter {
         case .local:
             guard provider is LocalTaskProvider else { throw TaskWriteError.accessDenied }
         case .reminders(let list):
-            guard provider is RemindersTaskProvider, reminderAllowed(list) else { throw TaskWriteError.accessDenied }
+            guard let reminders = provider as? RemindersTaskProvider, reminderAllowed(list),
+                  step.sourceAccountID == nil || reminders.sourceID(forList: list) == step.sourceAccountID
+            else { throw TaskWriteError.accessDenied }
         case .github(let login, _, _):
-            guard let github = provider as? GitHubTaskProvider, github.login == login else { throw TaskWriteError.accessDenied }
+            guard let github = provider as? GitHubTaskProvider, github.login == login,
+                  step.sourceAccountID == nil || github.viewerID == step.sourceAccountID
+            else { throw TaskWriteError.accessDenied }
         case .jira(let account, let project, _, _, _, _):
             guard let jira = provider as? JiraTaskProvider, jira.api.session.active, jira.account.site.canWrite,
                   jira.account.accountID == account, jira.catalog.projects.contains(where: { $0.id == project })

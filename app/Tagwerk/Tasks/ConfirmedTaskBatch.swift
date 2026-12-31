@@ -34,6 +34,8 @@ struct ConfirmedTaskBatch: Codable, Equatable, Sendable {
         var estimateMinutes: Int?
         var priority: Priority?
         var load: CognitiveLoad?
+        /// Optional stable identity in addition to the list or login. Never sent as a task field.
+        var sourceAccountID: String?
 
         /// Use this same projection for preview and creation. Checkboxes are plain task notes
         /// on sources without native checklist support. Load stays in the local planning store.

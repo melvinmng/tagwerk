@@ -157,6 +157,15 @@ enum AccessibilityID {
         static let prepare = "meeting.prepare"
         static let note = "meeting.note"
         static let upcoming = "meeting.upcoming"
+        static let followUp = "meeting.followUp"
+        static let decisions = "meeting.decisions"
+        static let addAction = "meeting.addAction"
+        static let actionTitle = "meeting.actionTitle"
+        static let waiting = "meeting.waiting"
+        static let followUpDate = "meeting.followUpDate"
+        static let addDraft = "meeting.addDraft"
+        static let confirm = "meeting.confirm"
+        static let completed = "meeting.completed"
     }
 
     enum EventLink {

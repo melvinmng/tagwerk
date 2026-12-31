@@ -32,6 +32,20 @@ struct RemindersTaskProviderTests {
         return edit
     }
 
+    @Test func listAccountLookupRequiresCurrentAccessAndWritePermission() {
+        let tasks = provider()
+        store.listInfos = [ListInfo(id: "work", title: "Work", colorHex: nil, kind: .calDAV, sourceID: "original")]
+        #expect(tasks.sourceID(forList: "work") == "original")
+        #expect(tasks.sourceID(forList: "other") == nil)
+        store.listInfos = [ListInfo(id: "work", title: "Work", colorHex: nil, kind: .calDAV, sourceID: "replacement")]
+        #expect(tasks.sourceID(forList: "work") == "replacement")
+        store.accessState = .denied
+        #expect(tasks.sourceID(forList: "work") == nil)
+        store.accessState = .fullAccess
+        store.listInfos = [ListInfo(id: "work", title: "Work", colorHex: nil, kind: .calDAV, isWritable: false, sourceID: "original")]
+        #expect(tasks.sourceID(forList: "work") == nil)
+    }
+
     @Test func completedTasks_useSelectedListsWithoutShoppingList() async {
         store.listInfos.append(ListInfo(id: "shop", title: "Einkauf", colorHex: nil, kind: .local))
         let day = Date(timeIntervalSince1970: 50_000)
