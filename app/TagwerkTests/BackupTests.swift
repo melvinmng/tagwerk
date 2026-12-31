@@ -2143,6 +2143,27 @@ struct BackupTests {
         #expect(backup.status == .backedUp(at: clock.now))
     }
 
+    @Test(arguments: [false, true])
+    func automaticBackup_clockRollbackKeepsTheWrittenFile(encrypted: Bool) throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try backup.chooseFolder(folder)
+        if encrypted { try backup.enableEncryption(with: cheapMaterial()) }
+        sourceSettings.autoBackupEnabled = true
+        for day in 1...7 {
+            let future = clock.now.addingTimeInterval(Double(day) * 86_400)
+            let name = BackupRules.fileName(for: future, calendar: calendar, encrypted: day.isMultiple(of: 2))
+            try Data("old".utf8).write(to: folder.appendingPathComponent(name))
+            sourceSettings.lastAutoBackupAt = future
+        }
+        let name = backup.suggestedFileName
+        #expect(backup.runAutomaticBackupIfDue() == .written(name))
+        let data = try Data(contentsOf: folder.appendingPathComponent(name))
+        #expect(BackupCrypto.isEncrypted(data) == encrypted)
+        #expect(backup.folderSummary()?.count == BackupRules.keptFiles)
+        #expect(sourceSettings.lastAutoBackupAt == clock.now)
+    }
+
     @Test func automaticBackup_keepsSevenOwnFiles_andNeverTouchesOthers() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
