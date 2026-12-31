@@ -107,7 +107,7 @@ public struct SearchQuery: Sendable, Equatable {
     }
 
     /// At most `snippetLength` characters around the hit, with "…" where text was cut.
-    private static func excerpt(of text: String, around hit: Range<String.Index>) -> String {
+    static func excerpt(of text: String, around hit: Range<String.Index>) -> String {
         guard text.count > snippetLength else { return text }
         let budget = snippetLength - 2
         let offset = text.distance(from: text.startIndex, to: hit.lowerBound)

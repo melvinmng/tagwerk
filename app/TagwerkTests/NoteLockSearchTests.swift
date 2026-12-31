@@ -83,6 +83,28 @@ struct NoteLockSearchTests {
         #expect(NotesListView.matchesSearch(locked, gratitude: [], query: "passwort", titleOnly: false))
     }
 
+    @Test func listSearchOnlyReplacesOrdinaryTextPreviews() throws {
+        let store = environment.notes
+        let text = "Umzug\nInventarliste\n" + String(repeating: "Weitere Kartons\n", count: 8) + "Post im Briefkasten"
+        let regular = NoteText.preview(text)
+        let own = try note(text)
+        let all = NotesListView(store: store, scope: .all)
+        let standard = NotesListView(store: store, scope: .standard)
+        let excerpt = standard.textPreview(own, query: "Briefkasten")
+        #expect(excerpt.contains("Post im Briefkasten") && !excerpt.contains("Inventarliste"))
+        #expect(all.textPreview(own, query: "Briefkasten") == excerpt)
+        #expect(standard.textPreview(own, query: "") == regular)
+        #expect(NotesListView(store: store, scope: .trash).textPreview(own, query: "Briefkasten") == regular)
+
+        for role in NoteFolderRole.allCases where role.acceptsOwnNotes {
+            let folder = store.ensureSystemFolder(role, name: role.rawValue)
+            let entry = try note(text, folderID: folder.id)
+            let list = NotesListView(store: store, scope: .folder(folder.id))
+            #expect(list.textPreview(entry, query: "Briefkasten") == regular)
+            #expect(all.textPreview(entry, query: "Briefkasten") == regular)
+        }
+    }
+
     @Test func lockNow_rebuildsSearchItems() async throws {
         let locked = try note()
         #expect(await environment.noteLock.setEnabled(true))
