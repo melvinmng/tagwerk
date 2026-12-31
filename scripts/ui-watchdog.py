@@ -190,6 +190,10 @@ class Watchdog:
 
     def follow(self, reader):
         arguments = self.arguments
+        # A blocking wait wakes the log reader on exit. Popen.wait(timeout=...) can poll the child
+        # repeatedly on POSIX, so put the timeout on the thread join instead.
+        waiter = threading.Thread(target=self.process.wait, daemon=True)
+        waiter.start()
         pending = b""
         while True:
             chunk = reader.read(65536)
@@ -224,7 +228,7 @@ class Watchdog:
                 self.last_heartbeat = now
                 self.heartbeat(now)
             if not chunk:
-                time.sleep(arguments.poll)
+                waiter.join(timeout=arguments.poll)
 
     def trigger(self, reason):
         arguments = self.arguments
