@@ -2,7 +2,10 @@ import XCTest
 
 final class BooksUITests: UITestCase {
     override var extraLaunchArguments: [String] {
-        var arguments = Self.morningClockArguments + ["-TagwerkUITestModules", "books"]
+        let reader = name.contains("testReader")
+        var arguments = Self.morningClockArguments + ["-TagwerkUITestModules", reader ? "books,notes" : "books"]
+        if reader { arguments += ["-TagwerkUITestParallelBooks", "-TagwerkUITestBookReader"] }
+        if name.contains("English") { arguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"] }
         if name.contains("testMinuteGoal") { arguments.append("-TagwerkUITestBookGoal") }
         if name.contains("Parallel") { arguments.append("-TagwerkUITestParallelBooks") }
         if name.contains("AX5") { arguments += ["-TagwerkUITestTextSize", "accessibility5"] }
@@ -14,7 +17,8 @@ final class BooksUITests: UITestCase {
         let tile = app.buttons["plugins.books"]
         scrollTo(tile)
         tile.tap()
-        XCTAssertTrue(app.navigationBars["Bücher"].waitForExistence(timeout: Self.timeout))
+        let title = name.contains("English") ? "Books" : "Bücher"
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: Self.timeout))
     }
 
     private func openEvening() {
@@ -34,6 +38,81 @@ final class BooksUITests: UITestCase {
     func testPluginOpensImporter() {
         openBooks()
         XCTAssertTrue(app.buttons["books.import"].waitForExistence(timeout: Self.timeout))
+    }
+
+    private func readerPage(_ page: Int) {
+        let label = app.staticTexts["books.reader.page"].firstMatch
+        let expected = name.contains("English") ? "Page \(page) of 4" : "Seite \(page) von 4"
+        eventually("The reader should be on page \(page)") {
+            label.exists && label.label == expected
+        }
+    }
+
+    private func selectPageAndChoose(_ action: String) {
+        tapButton("books.reader.menu")
+        let select = tapButton("Seitentext auswählen")
+        waitUntilGone(select)
+        tapButton("books.reader.menu")
+        tapButton(action)
+    }
+
+    func testReaderResumesTheDisplayedPageWithoutCheckingOffAX5() throws {
+        openBooks()
+        action("reader", book: "Alpenlicht").tap()
+        readerPage(2)
+        let next = tapButton("books.reader.next")
+        readerPage(3)
+        XCTAssertEqual(next.label, "Nächste Seite")
+        XCTAssertGreaterThanOrEqual(next.frame.height, Self.minimumTapTarget)
+        try AuditAllowlist.audit(app, screen: "AX5 Buch lesen", for: [.textClipped])
+        waitUntilGone(tapButton("books.reader.close"))
+        action("reader", book: "Alpenlicht").tap()
+        readerPage(3)
+        // Check the PDF itself, not just the page counter restored by SwiftUI.
+        selectPageAndChoose("Auswahl zusammenfassen")
+        let preview = app.staticTexts["books.summary.selection"].firstMatch
+        XCTAssertTrue(preview.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(preview.label, "Wege über den Pass 3")
+        tapButton("Schließen")
+        waitUntilGone(preview)
+        waitUntilGone(tapButton("books.reader.close"))
+        _ = action("read", book: "Alpenlicht")
+    }
+
+    func testReaderEveningQuoteAndEditableTaskUseTheSelectedPage() {
+        tab("Plugins")
+        openEvening()
+        action("reader", book: "Alpenlicht").tap()
+        readerPage(2)
+        selectPageAndChoose("In Buchnotiz zitieren")
+        for label in ["Seite 2", "Wege über den Pass 2"] {
+            let line = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+            XCTAssertTrue(line.fastWaitForExistence(timeout: 3 * Self.timeout))
+        }
+        tapButton("Fertig")
+        waitUntilGone(app.webViews.firstMatch)
+        selectPageAndChoose("Als Aufgabe anlegen")
+        let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, "Wege über den Pass 2")
+        tapButton("Hinzufügen")
+        waitUntilGone(title)
+        readerPage(2)
+    }
+
+    func testReaderAllowsImageOnlyPagesAndExplainsMissingFilesInEnglish() {
+        openBooks()
+        action("reader", book: "Alpenlicht").tap()
+        readerPage(2)
+        tapButton("books.reader.next")
+        readerPage(3)
+        tapButton("books.reader.next")
+        readerPage(4)
+        waitFor("This page has no selectable text.")
+        waitUntilGone(tapButton("books.reader.close"))
+        action("reader", book: "Blaue See").tap()
+        waitFor("PDF not on this device")
+        XCTAssertFalse(app.buttons["books.reader.next"].exists)
     }
 
     func testMinuteGoalPreservesPagesAndSavesTheTypedBudget() {

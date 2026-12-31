@@ -30,6 +30,13 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
     var position: Position
     var history: [Position] = []
     var canUndo = false
+    /// Browsing a PDF never completes a session or creates an undo entry.
+    var lastViewedPage: Int?
+
+    func readerStart(on day: PlanDay) -> Int {
+        if let page = lastViewedPage, page > 0, page <= pages { return page }
+        return excerpt(on: day)?.lowerBound ?? sessions.first?.lowerBound ?? last
+    }
 
     var schedule: BookSchedule? { BookSchedule(starts: chapters.map(\.start), last: last) }
     var valid: Bool {
@@ -63,10 +70,12 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
     mutating func change(_ update: (inout Position) -> Void) {
         history.append(position)
         update(&position)
+        if position.read != history.last?.read { lastViewedPage = nil }
         canUndo = true
     }
     mutating func undo() {
         guard canUndo, let previous = history.popLast() else { return }
+        if previous.read != position.read { lastViewedPage = nil }
         position = previous
         canUndo = false
     }

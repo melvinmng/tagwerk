@@ -1,6 +1,7 @@
 import AIKit
 import SwiftData
 import Foundation
+import PDFKit
 import TagwerkCore
 import Testing
 import UIKit
@@ -8,6 +9,108 @@ import UIKit
 
 @MainActor
 struct ReadingBookTests {
+    @Test func bookmarkReopensWithoutChangingPlanAndCannotOverwriteNewerEdits() throws {
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = BookLibrary(folder: folder)
+        let original = try installBook(in: library, day: day)
+        let legacy = try JSONEncoder().encode(original)
+        #expect(!String(decoding: legacy, as: UTF8.self).contains("lastViewedPage"))
+        var old = try JSONDecoder().decode(ReadingBook.self, from: legacy)
+        old.position.read = 8
+        #expect(old.readerStart(on: day) == 9)
+        old.lastViewedPage = 49
+        #expect(old.readerStart(on: day) == 9)
+        library.update(original) {
+            $0.title = "Renamed"
+            $0.change { $0.budget = 6 }
+        }
+        let revised = try #require(library.active)
+        try library.saveReaderPage(12, for: original, replacing: nil)
+        try library.saveReaderPage(15, for: original, replacing: 12)
+        var expected = revised
+        expected.lastViewedPage = 15
+        let reopened = try #require(BookLibrary(folder: folder).active)
+        #expect(reopened == expected)
+        #expect(reopened.readerStart(on: day) == 15)
+        #expect(reopened.due(day))
+        #expect(throws: BookLibrary.UpdateFailure.changed) {
+            try library.saveReaderPage(16, for: original, replacing: 12)
+        }
+        #expect(throws: BookLibrary.UpdateFailure.changed) {
+            try library.saveReaderPage(49, for: reopened, replacing: 15)
+        }
+        #expect(library.active == expected)
+        library.update(reopened) { $0.recordSession(through: 6, on: day, calendar: .tagwerk) }
+        let completed = try #require(library.active)
+        #expect(completed.lastViewedPage == nil)
+        #expect(completed.readerStart(on: completed.position.next) == 7)
+        #expect(throws: BookLibrary.UpdateFailure.changed) {
+            try library.saveReaderPage(17, for: original, replacing: nil)
+        }
+        library.update(completed, delete: true)
+        #expect(throws: BookLibrary.UpdateFailure.changed) {
+            try library.saveReaderPage(3, for: completed, replacing: nil)
+        }
+        #expect(library.active == nil)
+    }
+
+    @Test func readerOpensTheActualPDFPageAndExtractsOnlyTheSelection() throws {
+        let url = try fixture()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let view = BookReaderPDF(frame: .zero)
+        try view.open(url, page: 2, count: 3)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 480)
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        #expect(view.pageNumber == 2)
+        let page = try #require(view.currentPage)
+        let text = try #require(page.string)
+        let range = (text as NSString).range(of: "Hafen")
+        try #require(range.location != NSNotFound)
+        let selection = try #require(page.selection(for: range))
+        view.setCurrentSelection(selection, animate: false)
+        #expect(view.passage == BookPassage(text: "Hafen", pages: 2...2))
+        #expect(view.selectPageText())
+        #expect(view.passage?.text == "Im Hafen")
+        #expect(BookPassage(text: " \n ", pages: 1...1) == nil)
+    }
+
+    @Test func protectedAndUnavailableBookNotesDoNotCreatePublicCopies() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let notes = NoteStore(context: container.mainContext)
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let book = ReadingBook(id: String(repeating: "a", count: 64), title: "Test", pages: 3, last: 3,
+                               chapters: [.init(title: "Chapter", start: 1)], position: .init(read: 0, next: day))
+        let passage = try #require(BookPassage(text: "A quote", pages: 2...2))
+        let denied = NoteStore(context: container.mainContext, saveContext: { _ in throw CloudFailure.unavailable })
+        #expect(denied.appendQuote(passage, to: book) == nil)
+        #expect(notes.count == 0)
+        let id = try #require(notes.appendQuote(passage, to: book))
+        let note = try #require(notes.note(id: id))
+        let original = note.text
+        #expect(denied.appendQuote(passage, to: book) == nil)
+        #expect(note.text == original)
+        notes.setLocked([id], true)
+        notes.lockHoldsBack = { _ in false }
+        #expect(notes.appendQuote(passage, to: book) == nil)
+        notes.setLocked([id], false)
+        let privateFolder = notes.ensureJournalFolder()
+        notes.move(noteIDs: [id], to: privateFolder.id)
+        #expect(notes.appendQuote(passage, to: book) == nil)
+        notes.move(noteIDs: [id], to: nil)
+        notes.trash(id)
+        #expect(notes.appendQuote(passage, to: book) == nil)
+        #expect(note.text == original)
+        #expect(notes.allNotes().count == 1)
+        #expect(notes.count == 0)
+        #expect(passage.taskTitle == "A quote")
+        #expect(passage.taskNotes(in: book) == "Test · " + passage.reference)
+        let sensitive = try #require(BookPassage(text: "Password: example", pages: 2...2))
+        #expect(sensitive.taskNotes(in: book) == nil)
+    }
+
     @Test(arguments: [false, true])
     func failedBookEditCanRetryWithoutDuplicatingHistory(editPlan: Bool) throws {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -123,6 +226,8 @@ struct ReadingBookTests {
                                settings: settings, localModel: LocalSummary())
         await ai.refreshAccount()
         let denied = BookSummaryRequest(ai: ai, generation: ai.accountGeneration, selected: .chatGPT, language: "de") { false }
+        let passage = try #require(BookPassage(text: "Hafen", pages: 2...2))
+        await #expect(throws: CloudConsentDeniedError.self) { try await denied.summarize(selection: passage) }
         await #expect(throws: CloudConsentDeniedError.self) { try await denied.summarize(url, pages: 2...2) }
         #expect(transport.requests.isEmpty)
         transport.enqueue("/v1/models", AIEnvironmentTests.modelsBody)
@@ -139,12 +244,24 @@ struct ReadingBookTests {
         #expect(!payload.contains("Ankunft"))
         #expect(!payload.contains("Leuchtturm"))
         #expect(!payload.contains("Insellicht"))
+        transport.enqueue("/v1/responses", """
+        data: {"type":"response.output_text.delta","delta":"Selected"}
+        data: {"type":"response.completed"}
+        """)
+        let selected = try await online.summarize(selection: passage)
+        #expect(selected == "Selected")
+        let selectedBody = try #require(transport.requests.last?.httpBody)
+        let selectedPayload = String(decoding: selectedBody, as: UTF8.self)
+        #expect(selectedPayload.contains("Hafen"))
+        #expect(!selectedPayload.contains("Im Hafen"))
+        #expect(!selectedPayload.contains("Insellicht"))
         // With no further response queued the fake transport fails offline.
         await #expect(throws: ChatGPTError.network) { try await online.summarize(url, pages: 2...2) }
         let calls = transport.requests.count
         try await session.signOut()
         await ai.refreshAccount()
         await #expect(throws: CloudConsentDeniedError.self) { try await online.summarize(url, pages: 2...2) }
+        await #expect(throws: CloudConsentDeniedError.self) { try await online.summarize(selection: passage) }
         let local = BookSummaryRequest(ai: ai, generation: ai.accountGeneration, selected: .device, language: "de") { true }
         let summary = try await local.summarize(url, pages: 1...2)
         #expect(summary.contains("Ankunft") && summary.contains("Hafen") && !summary.contains("Leuchtturm"))

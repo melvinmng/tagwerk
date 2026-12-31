@@ -27,7 +27,7 @@ enum BookPDF {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func document(_ url: URL) throws -> PDFDocument {
+    static func document(_ url: URL) throws -> PDFDocument {
         guard let pdf = PDFDocument(url: url) else { throw Failure.unreadable }
         guard !pdf.isLocked, !pdf.isEncrypted, pdf.allowsCopying else { throw Failure.protected }
         guard pdf.pageCount > 0 else { throw Failure.unreadable }

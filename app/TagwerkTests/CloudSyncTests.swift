@@ -420,6 +420,40 @@ struct CloudSyncTests {
         #expect(database.files.count == 1)
     }
 
+    @Test func bookQuotesSyncAsOneSearchableFreeNoteAcrossTitleChanges() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        let library = BookLibrary(folder: first.directory.appending(path: "library"))
+        var book = try installBook("Island", in: library)
+        let source = NoteStore(context: first.context)
+        let target = NoteStore(context: second.context)
+        let passage = try #require(BookPassage(text: "Harbor [west]\n> Coast", pages: 4...4))
+        let id = try #require(source.appendQuote(passage, to: book))
+        #expect(id == book.noteID)
+        await first.sync.sync()
+        await second.sync.sync()
+        let note = try #require(target.note(id: id))
+        #expect(note.kind == .free && note.bookKey == book.noteKey)
+        let result = AppEnvironment.searchItem(for: note, folderNames: [:])
+        #expect(result.text.contains("Harbor [west]"))
+        #expect(result.text.contains(passage.reference))
+        let original = note.text
+        book.title = "Renamed"
+        let next = try #require(BookPassage(text: "Lighthouse", pages: 6...7))
+        #expect(target.appendQuote(next, to: book) == id)
+        #expect(target.count == 1)
+        #expect(note.text.hasPrefix(original))
+        await second.sync.sync()
+        await first.sync.sync()
+        let returned = try #require(source.note(id: id))
+        #expect(returned.text == note.text)
+        #expect(returned.text.contains(next.reference))
+        #expect(returned.text.contains("Lighthouse"))
+        #expect(db.files.isEmpty)
+    }
+
     @Test func privateBooksDownloadOnDemandAndRetainProgress() async throws {
         let db = Database()
         let first = try Device(Database())
@@ -452,6 +486,14 @@ struct CloudSyncTests {
         #expect(target.active?.position.read == 8)
         #expect(target.active?.position.next == PlanDay(year: 2027, month: 1, day: 3))
         #expect(db.files.count == 1)
+        let originalFiles = db.snapshot?.files
+        try source.saveReaderPage(12, for: item, replacing: nil)
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        #expect(target.active?.lastViewedPage == 12)
+        #expect(target.active?.position.read == 8)
+        #expect(db.snapshot?.files == originalFiles)
         let changed = try #require(target.active)
         target.update(changed, delete: true)
         await target.waitForSync()
