@@ -3928,6 +3928,16 @@
         }
       }
     },
+    "%lld gelöscht, %lld übersprungen, %lld fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld deleted, %lld skipped, %lld failed."
+          }
+        }
+      }
+    },
     "%lld geplante Zeitblöcke werden gelöscht.": {
       "localizations": {
         "de": {

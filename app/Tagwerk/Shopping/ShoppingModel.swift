@@ -658,34 +658,54 @@ final class ShoppingModel {
         return DeletionPlan(scope: scope, listID: listID, itemIDs: ids, completedCount: completed.count)
     }
 
+    /// Each confirmed ID contributes to exactly one outcome. Later additions are outside the plan.
+    struct DeletionReport: Equatable {
+        var deleted = 0
+        var skipped = 0
+        var failed = 0
+    }
+
     /// Immediate actions for callers without a confirmation dialog.
     @discardableResult
-    func removeAllCompleted(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
-        guard let listID = settings.shoppingListID else { return 0 }
+    func removeAllCompleted(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> DeletionReport {
+        guard let listID = settings.shoppingListID else { return DeletionReport() }
         if state != .ready { await reload() }
-        guard let plan = await prepareDeletion(.completed, in: listID) else { return 0 }
+        guard let plan = await prepareDeletion(.completed, in: listID) else { return DeletionReport() }
         return await remove(plan, undo: undo, didRestore: didRestore)
     }
 
     @discardableResult
-    func clearList(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
+    func clearList(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> DeletionReport {
         guard state == .ready, let listID = settings.shoppingListID,
-              let plan = await prepareDeletion(.entireList, in: listID) else { return 0 }
+              let plan = await prepareDeletion(.entireList, in: listID) else { return DeletionReport() }
         return await remove(plan, undo: undo, didRestore: didRestore)
     }
 
     @discardableResult
-    func remove(_ plan: DeletionPlan, undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
-        guard canDelete(in: plan.listID) else { return 0 }
+    func remove(_ plan: DeletionPlan, undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> DeletionReport {
+        guard canDelete(in: plan.listID) else { return DeletionReport(skipped: plan.count) }
         var deleted: [ReminderRecord] = []
+        var skipped = 0
+        var failed = 0
         for id in plan.itemIDs {
-            guard let fresh = try? shoppingRecord(id), fresh.id == id, fresh.listID == plan.listID,
-                  plan.scope == .entireList || fresh.isCompleted else { continue }
-            if (try? store.delete(id: id)) != nil { deleted.append(fresh) }
+            do {
+                let fresh = try shoppingRecord(id)
+                guard fresh.id == id, fresh.listID == plan.listID, plan.scope == .entireList || fresh.isCompleted else {
+                    skipped += 1
+                    continue
+                }
+                try store.delete(id: id)
+                deleted.append(fresh)
+            } catch TaskWriteError.notFound {
+                // A reminder may disappear between the fresh lookup and the delete.
+                skipped += 1
+            } catch {
+                failed += 1
+            }
         }
         offerDeletionUndo(deleted, undo: undo, didRestore: didRestore)
         await reload()
-        return deleted.count
+        return DeletionReport(deleted: deleted.count, skipped: skipped, failed: failed)
     }
 
     /// Remembers the category for the item's name; it then applies to every item of that name.
