@@ -474,6 +474,10 @@ final class JiraTaskProvider: TaskProvider {
         }
         do {
             let actual = try await fresh(before.taskID)
+            if let requested = plan.fields["duedate"] {
+                let confirmed = actual.due.map { JiraJSON.string(TaskActivityRules.dueText($0)) } ?? .null
+                guard requested == confirmed else { throw JiraFailure.unknownWrite }
+            }
             let result = try await adopt(actual)
             if let transition = plan.transition, actual.statusID != transition.target { throw JiraFailure.unknownWrite }
             return result

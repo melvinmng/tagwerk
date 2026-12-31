@@ -49,7 +49,7 @@ public final class RemindersTaskProvider: TaskProvider {
         let lists = listsByID()
         let listIDs = ShoppingListFilter.taskListIDs(selected: selectedListIDs(), all: Array(lists.keys),
                                                      shopping: excludedListID())
-        let reminders = await store.openReminders(in: listIDs)
+        let reminders = try await store.openTaskReminders(in: listIDs)
         try requireAccess()
         // Alarms were written for a due date; one that moved outside Tagwerk takes them along.
         alarmReconciler?.reconcile(loaded: reminders)
@@ -94,6 +94,7 @@ public final class RemindersTaskProvider: TaskProvider {
         if let expectedVersion, expectedVersion != currentItem.version {
             throw TaskWriteError.conflict(current: currentItem)
         }
+        guard lists[current.listID]?.isWritable == true else { throw TaskWriteError.accessDenied }
         var reminderEdit = edit
         reminderEdit.estimateMinutes = .unchanged
         reminderEdit.recurrence = try ReminderMapping.recurrenceChange(for: edit, current: current)
@@ -103,8 +104,15 @@ public final class RemindersTaskProvider: TaskProvider {
             persistEstimate(edit.estimateMinutes, for: current.id)
             return map(current, lists: lists)
         }
-        let saved = try perform {
+        var saved = try perform {
             try store.save(ReminderMapping.applying(reminderEdit, to: current), recurrence: reminderEdit.recurrence)
+        }
+        if case .set(let requested) = edit.due {
+            try requireAccess()
+            guard let actual = store.reminder(id: saved.id), actual.due == requested else {
+                throw TaskWriteError.unconfirmedDate
+            }
+            saved = actual
         }
         alarmReconciler?.reanchor(afterWriting: saved, previousDue: current.due)
         persistEstimate(edit.estimateMinutes, for: current.id)
@@ -118,6 +126,7 @@ public final class RemindersTaskProvider: TaskProvider {
         if let expectedVersion, expectedVersion != currentItem.version {
             throw TaskWriteError.conflict(current: currentItem)
         }
+        guard listsByID()[current.listID]?.isWritable == true else { throw TaskWriteError.accessDenied }
         try perform { try store.delete(id: id.rawValue) }
     }
 

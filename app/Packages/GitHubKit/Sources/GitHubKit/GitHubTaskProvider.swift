@@ -31,6 +31,7 @@ public final class GitHubTaskProvider: TaskProvider {
     @ObservationIgnored private let personalStore: (any PersonalIssuePlanStore)?
     public private(set) var viewerID: String?
     private var personalPlans: [String: PersonalIssuePlan] = [:]
+    public private(set) var personalPlansUnavailable = false
     private var assignedIDs = Set<String>()
     @ObservationIgnored private var writes = Set<String>()
 
@@ -76,6 +77,7 @@ public final class GitHubTaskProvider: TaskProvider {
         labelCatalogs.removeAll()
         viewerID = nil
         personalPlans.removeAll()
+        personalPlansUnavailable = false
         assignedIDs.removeAll()
         currentRead = nil
         for task in backgroundSettles { task.cancel() }
@@ -106,11 +108,19 @@ public final class GitHubTaskProvider: TaskProvider {
             login = result.login
             viewerID = result.viewerID
             projects = result.projects
-            personalPlans = result.viewerID.flatMap { try? personalStore?.plans(viewerID: $0) } ?? [:]
-            assignedIDs = Set((visible + result.unplaced).filter {
+            do {
+                personalPlans = try result.viewerID.flatMap { try personalStore?.plans(viewerID: $0) } ?? [:]
+                personalPlansUnavailable = false
+            } catch {
+                // A failed local read is not proof that a personal issue has no due date.
+                personalPlans = [:]
+                personalPlansUnavailable = true
+            }
+            let available = personalPlansUnavailable ? visible : visible + result.unplaced
+            assignedIDs = Set(available.filter {
                 AssigneeRules.contains($0.assignees, result.login)
             }.map(\.issueID))
-            remember(visible + result.unplaced)
+            remember(available)
             cache.store(visible, fetchedAt: now())
             offlineSince = nil
             offlineReason = nil
@@ -169,6 +179,9 @@ public final class GitHubTaskProvider: TaskProvider {
             throw TaskWriteError.accessDenied
         }
         try personalStore.set(plan, viewerID: viewerID, issueID: issue.id)
+        guard try personalStore.plans(viewerID: viewerID)[issue.id] == plan else {
+            throw TaskWriteError.unconfirmedDate
+        }
         personalPlans[issue.id] = plan
         return displayedItem(record, selection: selectedProjectIDs() ?? defaultSelectedProjectIDs)
     }
@@ -314,12 +327,22 @@ public final class GitHubTaskProvider: TaskProvider {
             }
             try Task.checkCancellation()
             guard offlineSince == nil else { throw TaskWriteError.offline }
-            try await write(edit, to: current)
+            let dueTargets = try duePlacements(for: edit, in: current)
+            try await write(edit, to: current, dueTargets: dueTargets)
             guard startedIn == account else { throw CancellationError() }
             guard let fresh = try await api.issue(nodeID: id.rawValue), fresh.issueID == id.rawValue else {
                 throw TaskWriteError.notFound
             }
             guard startedIn == account else { throw CancellationError() }
+            if case .set(let requested) = edit.due {
+                for target in dueTargets {
+                    guard let actual = fresh.placements.first(where: { $0.itemID == target.itemID && $0.project.id == target.project.id }),
+                          actual.project.field(named: GitHubMapping.dueField)?.id == target.project.field(named: GitHubMapping.dueField)?.id,
+                          actual.due.map(PlanDay.init) == requested.map(PlanDay.init) else {
+                        throw TaskWriteError.unconfirmedDate
+                    }
+                }
+            }
             if let login, !AssigneeRules.belongsInTaskList(fresh.assignees, viewer: login) {
                 // Handed over: the issue no longer belongs to the user's lists. Closed issues stay
                 // remembered as before, because completing and undoing build on the record.
@@ -327,7 +350,7 @@ public final class GitHubTaskProvider: TaskProvider {
             } else {
                 records[fresh.issueID] = fresh
             }
-            if let login, !edit.assignees.isUnchanged || !edit.isCompleted.isUnchanged || !edit.statusChanges.isEmpty {
+            if let login, !edit.assignees.isUnchanged || !edit.isCompleted.isUnchanged || !edit.statusChanges.isEmpty || !edit.due.isUnchanged {
                 updateCachedAssignment(fresh, viewer: login)
             }
             if case .set(let closed) = edit.isCompleted, fresh.isOpen == closed ||
@@ -573,7 +596,22 @@ public final class GitHubTaskProvider: TaskProvider {
 
     // MARK: Helpers
 
-    private func write(_ edit: TaskEdit, to record: GitHubIssueRecord) async throws {
+    /// The full issue read also contains placements outside the user's selection.
+    /// Resolve date targets before any REST write and confirm each item independently.
+    private func duePlacements(for edit: TaskEdit, in record: GitHubIssueRecord) throws -> [ProjectPlacement] {
+        guard !edit.due.isUnchanged else { return [] }
+        let selection = selectedProjectIDs()
+        let targets = record.placements.filter { placement in
+            let project = placement.project
+            return project.canWrite && project.field(named: GitHubMapping.dueField) != nil
+                && (selection?.contains(project.id) ?? true)
+                && (edit.targetSubContainerIDs?.contains(project.id) ?? true)
+        }
+        guard !targets.isEmpty else { throw TaskWriteError.accessDenied }
+        return targets
+    }
+
+    private func write(_ edit: TaskEdit, to record: GitHubIssueRecord, dueTargets: [ProjectPlacement]) async throws {
         let writer = GitHubWriter(api: api)
         if record.placements.isEmpty && (!edit.due.isUnchanged || !edit.priority.isUnchanged || !edit.estimateMinutes.isUnchanged) {
             throw TaskWriteError.accessDenied
@@ -617,7 +655,7 @@ public final class GitHubTaskProvider: TaskProvider {
 
         let targets = writable.filter { edit.targetSubContainerIDs?.contains($0.project.id) ?? true }
         for placement in targets {
-            if case .set(let due) = edit.due {
+            if case .set(let due) = edit.due, dueTargets.contains(where: { $0.itemID == placement.itemID }) {
                 try await writer.setField(placement, fieldName: GitHubMapping.dueField, value: due.map { .date($0) })
             }
             if case .set(let priority) = edit.priority {

@@ -4,13 +4,15 @@ import TagwerkCore
 /// GraphQL documents and response shapes for reading projects and issues.
 enum ProjectsQuery {
     static let fieldsSelection = """
+    dueField: field(name: "\(GitHubMapping.dueField)") { ... on ProjectV2FieldCommon { id name dataType } }
     fields(first: 30) { nodes {
-      ... on ProjectV2FieldCommon { id name }
+      ... on ProjectV2FieldCommon { id name dataType }
       ... on ProjectV2SingleSelectField { options { id name } }
     } }
     """
 
     static let fieldValuesSelection = """
+    dueValue: fieldValueByName(name: "\(GitHubMapping.dueField)") { ... on ProjectV2ItemFieldDateValue { date } }
     fieldValues(first: 20) { nodes {
       ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
       ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
@@ -21,6 +23,7 @@ enum ProjectsQuery {
     /// The field values of the items of a project as the board reads them (#355): every field type of the project with the IDs and the
     /// colour of the option. Used by `projectItems` only; the task list keeps the cheaper `fieldValuesSelection`.
     static let boardFieldValuesSelection = """
+    dueValue: fieldValueByName(name: "\(GitHubMapping.dueField)") { ... on ProjectV2ItemFieldDateValue { date } }
     fieldValues(first: 50) { nodes {
       ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }
       ... on ProjectV2ItemFieldSingleSelectValue { name optionId color field { ... on ProjectV2FieldCommon { id name } } }
@@ -164,6 +167,7 @@ enum ProjectsQuery {
         let id: String?
         let name: String?
         let options: [Option]?
+        let dataType: String?
     }
 
     struct ProjectNode: Decodable {
@@ -173,13 +177,19 @@ enum ProjectsQuery {
         let closed: Bool
         let viewerCanUpdate: Bool?
         let fields: Nodes<FieldNode>
+        let dueField: FieldNode?
         let repositories: Nodes<IssueContent.Repository>?
 
         var info: ProjectInfo {
-            ProjectInfo(
+            var available = fields.nodes
+            if let dueField, !available.contains(where: { $0.name == GitHubMapping.dueField }) {
+                available.append(dueField)
+            }
+            return ProjectInfo(
                 id: id, number: number, title: title,
-                fields: fields.nodes.compactMap { node in
+                fields: available.compactMap { node in
                     guard let id = node.id, let name = node.name else { return nil }
+                    if name == GitHubMapping.dueField && (node.dataType != "DATE" || viewerCanUpdate != true) { return nil }
                     return ProjectField(id: id, name: name,
                                         orderedOptions: (node.options ?? []).map { ProjectFieldOption(id: $0.id, name: $0.name) })
                 },
@@ -336,6 +346,7 @@ enum ProjectsQuery {
         let updatedAt: Date
         let isArchived: Bool
         let fieldValues: Nodes<FieldValueNode>
+        let dueValue: FieldValueNode?
         let content: IssueContent?
         let project: ProjectReference?
 
@@ -354,6 +365,8 @@ enum ProjectsQuery {
                 default: break
                 }
             }
+            // The named field may be beyond the first page of populated field values.
+            if let date = dueValue?.date { placement.due = ProjectsQuery.dueDate(date) }
             return placement
         }
     }

@@ -5716,5 +5716,22 @@
   "„%@“ konnte nicht abgehakt werden.": "Couldn’t check off “%@”.",
   "Lokal abgemeldet. GitHub-Zugangsdaten sind möglicherweise noch im Schlüsselbund gespeichert.": "Signed out locally. Your GitHub credentials may still be stored in the Keychain.",
   "Die Zugangsdaten konnten erneut nicht gelöscht werden. Versuche es später noch einmal.": "Your credentials still couldn’t be deleted. Try again later.",
-  "GitHub-Zugangsdaten erneut löschen": "Retry deleting GitHub credentials"
+  "GitHub-Zugangsdaten erneut löschen": "Retry deleting GitHub credentials",
+  "Ohne Fälligkeitsdatum": "No due date",
+  "Keine offenen Aufgaben ohne Fälligkeitsdatum": "No open tasks without a due date",
+  "Aus deinen ausgewählten Listen. Bei geteilten Listen kann Tagwerk nicht erkennen, wem eine Erinnerung zugewiesen ist.": "From your selected lists. For shared lists, Tagwerk can’t tell who a reminder is assigned to.",
+  "Kein beschreibbares Fälligkeitsfeld": "No editable due date field",
+  "Gedrückt halten für Aktionen": "Touch and hold for actions",
+  "Keine Aufgabenquelle verbunden": "No task source connected",
+  "Offline. Die Liste kann unvollständig sein und ist nur lesbar.": "Offline. The list may be incomplete and is read-only.",
+  "Persönliche GitHub-Daten konnten nicht geladen werden.": "Couldn’t load your personal GitHub dates.",
+  "Unzugewiesene Jira-Vorgänge prüfen": "Check for unassigned Jira issues",
+  "Posteingänge werden aktualisiert …": "Refreshing inboxes…",
+  "Erinnerungen konnten nicht geladen werden.": "Couldn’t load reminders.",
+  "Das Datum wurde nicht bestätigt. Lade die Aufgabe neu.": "The date wasn’t confirmed. Reload the task.",
+  "1 geänderte Aufgabe übersprungen": "Skipped 1 changed task",
+  "%lld geänderte Aufgaben übersprungen": "Skipped %lld changed tasks",
+  "Rückgängig nicht möglich": "Unable to undo",
+  "Teilweise rückgängig gemacht": "Partially undone",
+  "In diesem Kreis ist noch niemand.": "No one is in this circle yet."
 }

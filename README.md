@@ -146,6 +146,18 @@ Für die Geräteprüfung auf einem signierten iPhone zwei entbehrliche Apps ohne
 
 Unter **Aufgaben → Neue Aufgabe** setzt **Heute**, **Morgen** oder **Nächster Montag** die Fälligkeit mit einem Tipp. Am Montag meint **Nächster Montag** den Montag der folgenden Woche. Eine gewählte Uhrzeit bleibt bei lokalen Aufgaben und Apple Erinnerungen erhalten. Über **Datum** kannst du ein beliebiges Datum wählen. Schalte **Fällig** aus, um die Fälligkeit zu entfernen. Bei Jira erscheinen die Schaltflächen, wenn das gewählte Projekt und der Vorgangstyp eine Fälligkeit zulassen.
 
+## Posteingänge unter Aufgaben
+
+**Ohne Fälligkeitsdatum** zeigt offene Erinnerungen aus den für Aufgaben gewählten Listen sowie dir zugewiesene offene GitHub-Issues und Jira-Vorgänge ohne eigene Fälligkeit. Ein Startdatum, ein Wartevermerk oder die Frist der übergeordneten Aufgabe ändern daran nichts. Die Projektauswahl gilt auch hier. Ein Issue in mehreren ausgewählten Projekten erscheint einmal. Tagwerk berücksichtigt die früheste Fälligkeit dieser Projekte. Lokale Aufgaben und die Einkaufsliste bleiben außen vor.
+
+Bei Apple gilt die Listenauswahl. In geteilten Listen können auch fremde oder nicht zugewiesene Erinnerungen erscheinen. Apples öffentliche Schnittstellen [EKReminder](https://developer.apple.com/documentation/eventkit/ekreminder) und [EKCalendarItem](https://developer.apple.com/documentation/eventkit/ekcalendaritem) liefern keine verlässliche persönliche Zuweisung. Wer nur eigene Erinnerungen sehen möchte, wählt persönliche Listen aus.
+
+Tippe auf die Aufgabe, um sie zu bearbeiten. Halte sie gedrückt oder öffne **Aktionen → Fälligkeit festlegen**. Bei Erinnerungen wird das Datum in Apple Erinnerungen gespeichert, bei GitHub im Datumsfeld **Due date** der gewählten beschreibbaren Projekte und bei Jira im Feld **duedate** mit Bearbeitungs- und Planungsrecht. Ohne sichtbares Projekt öffnet sich die persönliche GitHub-Planung auf diesem Gerät. Andere Issue-Änderungen gehen weiterhin an GitHub. Nach bestätigtem Speichern verschwindet die Aufgabe aus der Ansicht. Entfernst du die Fälligkeit, erscheint sie nach der Aktualisierung wieder.
+
+Über **Aktionen** kannst du beschreibbare Erinnerungen erledigen und die Erledigung rückgängig machen oder die Erinnerung nach Bestätigung endgültig löschen. GitHub bietet je nach Recht Zuweisung, Projektstatus, Schließen mit Grund und erneutes Öffnen an. **Als nicht geplant schließen** erhält das Issue. Jira zeigt verfügbare Statusübergänge und prüft vor dem Speichern die Berechtigungen. Die eingebundenen Dienste prüfen keine Rechte zum endgültigen Löschen von Remote-Issues. Tagwerk bietet diese Aktion daher weder für GitHub noch für Jira an.
+
+Leere Posteingänge verschwinden nach erfolgreichem Laden aus **Aufgaben**. Bereits geöffnete Ansichten bleiben offen. Die Anzahl bezieht sich auf den vollständigen Posteingang vor einer Suche oder einem Anzeigefilter. Bei fehlender Verbindung kann der Stand unvollständig sein. **Unzugewiesene Jira-Vorgänge prüfen** öffnet die manuelle Abfrage, wenn der Gesamtstand noch unbekannt, gefiltert oder veraltet ist. Ziehe die Aufgabenliste nach unten, um auch einen zuvor leeren Jira-Posteingang erneut zu prüfen. Das Öffnen des Aufgaben-Tabs startet keine zusätzliche Abfrage unzugewiesener Jira-Vorgänge.
+
 ## Projektauswahl für GitHub und Jira
 
 Öffne **Einstellungen → Quellen und Zugriff** und wähle unter **Remote · GitHub** den Eintrag **Projekte** oder unter **Remote · Jira** den Eintrag **Projekte, Boards und Filter**.
@@ -276,7 +288,7 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 - **Plugins → Einkaufsliste** – Wähle **Mehr → Offene Artikel teilen …**. Prüfe in der Vorschau die offenen Artikel mit Kategorien und Mengen in Listenreihenfolge. Erledigte Artikel, mehrzeilige Notizen und unklare Mengenangaben lässt Tagwerk aus. Über **Teilen** wählst du anschließend in iOS den Empfänger aus.
 - **Plugins → Notizen** – Halte eine normale Notiz oder ein Rezept gedrückt und wähle **Duplizieren**. Die Kopie öffnet sich im selben Ordner und hat eigene Anhänge. Gesperrte Notizen und Inhalte privater Ordner sind ausgeschlossen. Fehlt ein Anhang, legt Tagwerk keine unvollständige Kopie an.
 - **Einstellungen → Notizen → Aus Notion importieren** – Wähle **Tagebuch mit Gott** oder **Bible Study** und den entpackten Notion-Export „Markdown & CSV“. Vorschau und Ergebnis zeigen getrennt, wie viele Markdown- und CSV-Dateien zu groß (über 2.000.000 Byte), unlesbar oder ungültig in UTF-8 kodiert sind. Andere Dateitypen zählen dabei nicht mit. Die übrigen passenden Seiten kannst du importieren. Ist keine Datei lesbar, prüfe die genannten Ursachen und wähle den Ordner erneut.
-- **Plugins → Freunde** – Gib einen Namen in die Suche ein. Die Treffer bleiben nach Ampelfarbe gruppiert. Du findest auch pausierte Personen und alle unter **Jetzt melden** eingeklappten Einträge.
+- **Plugins → Freunde** – Wähle unter **Kreis** zwischen **Alle**, **Enge Freunde**, **Freunde** und **Bekannte**. Die Namenssuche grenzt die Auswahl weiter ein. Bei aktiver Suche oder Kreisauswahl siehst du alle passenden Personen in der gewohnten Ampelreihenfolge, auch pausierte und sonst eingeklappte Einträge. Kalendervorschläge sind dann ausgeblendet. Bei leeren Ergebnissen löscht **Filter zurücksetzen** die Suche und stellt **Alle** wieder her.
 
 ## Finanzen
 

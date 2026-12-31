@@ -75,6 +75,36 @@ final class CaptureUITests: UITestCase {
         eventually("The water value did not change from \(before)") { !waterValue.isEmpty && waterValue != before }
     }
 
+    func testWorkoutSheetProtectsInvalidCaloriesUntilExplicitDiscard() {
+        tab("Erfassen")
+        onScreen(label: "Training").tap()
+        let editor = app.navigationBars["Training"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        let calories = app.textFields["Kalorien (optional)"].firstMatch
+        scrollTo(calories)
+        calories.tap()
+        calories.typeText("0")
+        editor.staticTexts["Training"].firstMatch.tap()
+        waitUntilGone(app.keyboards.firstMatch)
+        editor.swipeDown()
+        waitUntilScreenIsStable()
+        XCTAssertEqual(calories.value as? String, "0")
+        XCTAssertFalse(editor.buttons["Sichern"].firstMatch.isEnabled)
+
+        tapButton("Abbrechen")
+        tapButton("Weiterbearbeiten")
+        XCTAssertEqual(calories.value as? String, "0")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
+        waitUntilGone(editor)
+
+        onScreen(label: "Training").tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.buttons["Sichern"].firstMatch.isEnabled)
+        tapButton("Abbrechen")
+        waitUntilGone(editor)
+    }
+
     func testMealSheet_existingMealRequiresExplicitDiscardOnlyAfterEditing() {
         tab("Erfassen")
         captureButton("Tagesprotokoll").tap()

@@ -18,6 +18,13 @@ final class FriendsLargeTextUITests: FriendsUITestCase {
         try audit("Freunde")
     }
 
+    func testCircleFilterLargestTextAndDark() throws {
+        openFriends()
+        chooseCircle("Enge Freunde")
+        XCTAssertGreaterThanOrEqual(circleFilter.frame.height, Self.minimumTapTarget)
+        try audit("Freunde · Enge Freunde")
+    }
+
     func testAuditFriendPageLargestTextAndDark() throws {
         openFriends()
         openFriend("Jonas")

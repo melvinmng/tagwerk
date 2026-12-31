@@ -13,7 +13,7 @@ struct AppTaskEditorSheet: View {
     var allowsComments = false
     /// Offline GitHub tasks are read-only in the editor.
     var respectsOffline = false
-    var inboxIntent: GitHubInboxEdit.Intent = .details
+    var inboxIntent: InboxEdit.Intent = .details
     var onShowDay: ((PlanDay) -> Void)?
     @Environment(AppEnvironment.self) private var environment
 

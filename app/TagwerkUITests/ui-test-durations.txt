@@ -100,7 +100,8 @@ ProjectProgressPageUITests 530
 ProjectProgressUITests 400
 ReminderDefaultsUITests 215
 # Nine cases measured in run 52875205165.
-RemoteInboxUITests 422
+# Estimate for 18 cases at the previous nine-case average, pending the first combined run.
+RemoteInboxUITests 844
 # Three cases measured in run 52624586662.
 RemoteSelectionUITests 196
 RoutineUITests 435
