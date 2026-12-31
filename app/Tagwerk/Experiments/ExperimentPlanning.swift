@@ -9,10 +9,14 @@ extension PlanningModel {
     }
 
     func localCapacity(_ plan: DayPlan) -> DayCapacity {
-        guard let window = experiments.buffer(on: plan.day) else { return plan.capacity }
+        let input = localCapacityInput(plan)
+        return input.reservation == plan.capacityInput.reservation ? plan.capacity : TagwerkCore.capacity(input)
+    }
+
+    func localCapacityInput(_ plan: DayPlan) -> CapacityInput {
         var input = plan.capacityInput
-        input.reservation = window
-        return TagwerkCore.capacity(input)
+        if let window = experiments.buffer(on: plan.day) { input.reservation = window }
+        return input
     }
 
     /// Check the full interval, not just the extra minutes beyond the usual event buffer.

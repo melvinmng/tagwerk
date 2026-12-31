@@ -124,6 +124,19 @@ public struct DeadlineForecast: Sendable {
         self.risks = risks
     }
 
+    /// Compute an arbitrary contiguous interval without a cumulative forecast. Include any earlier
+    /// future days in the first occurrence's session when their preparation should count.
+    public static func dailyCapacities(_ inputs: [DeadlineDayInput], asOf now: Date, calendar: Calendar,
+                                       recurrenceRules: [TaskID: RecurrenceRule]) throws -> [DeadlineCapacity] {
+        let ordered = inputs.sorted { $0.day < $1.day }
+        for (previous, next) in zip(ordered, ordered.dropFirst()) {
+            let expected = previous.day.adding(days: 1, calendar: calendar)
+            guard next.day != previous.day else { throw CoverageError.duplicateDay(next.day) }
+            guard next.day == expected else { throw CoverageError.missingDay(expected) }
+        }
+        return try capacities(ordered, rules: recurrenceRules, now: now, calendar: calendar)
+    }
+
     /// Close each session at its occurrence, even if adjacent session windows overlap. A block can
     /// reduce one reservation only. Same-day credit is handled by the single-day capacity calculation.
     private static func capacities(_ inputs: [DeadlineDayInput], rules: [TaskID: RecurrenceRule],

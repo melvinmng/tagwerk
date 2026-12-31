@@ -5889,5 +5889,22 @@
   "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history.",
   "Minuten pro Seite": "Minutes per page",
   "Für eine Seite brauchst du mindestens %lld Min. pro Tag.": "Allow at least %lld minutes per day to read one page.",
-  "Dauer nach Historie angepasst.": "Duration adjusted based on past activity."
+  "Dauer nach Historie angepasst.": "Duration adjusted based on past activity.",
+  "Zurück zur Wochenplanung": "Back to weekly planning",
+  "Die Planung hat sich geändert. Prüfe die Aufgabe und ihre Zeitblöcke.": "The plan has changed. Check the task and its time blocks.",
+  "Die Zuordnung konnte nicht gesichert werden. Versuche es erneut.": "The assignment couldn’t be saved. Try again.",
+  "Die Kapazität konnte nicht berechnet werden. Prüfe die Aufwandswerte.": "Capacity couldn’t be calculated. Check the effort estimates.",
+  "Ohne Kalenderzugriff fehlen Termine und Zeitblöcke.": "Events and time blocks are missing because calendar access is unavailable.",
+  "Frei nach Terminen, Pausen, Fahrzeiten, Puffern, Zeitblöcken und Wiederholungen. Eine Tageszuordnung reserviert keine Uhrzeit.": "Free time accounts for events, breaks, travel, buffers, time blocks and recurring tasks. Assigning a day doesn’t reserve a time slot.",
+  "Vor dieser Woche fällig": "Due before this week",
+  "Wiederholung · %@ offen": "Recurring · %@ remaining",
+  "Kalenderfrist · %@": "Calendar deadline · %@",
+  "Kalenderfrist": "Calendar deadline",
+  "Zugeordnet · %@ offen": "Assigned · %@ remaining",
+  "„%@“ für %@ eingeplant.": "“%1$@” scheduled for %2$@.",
+  "Tag zuordnen": "Assign day",
+  "„%@“ einem Tag zuordnen": "Assign “%@” to a day",
+  "Geplant am %@": "Planned for %@",
+  "Zeitblöcke · %@": "Time blocks · %@",
+  "Aufwand fehlt": "No effort estimate"
 }

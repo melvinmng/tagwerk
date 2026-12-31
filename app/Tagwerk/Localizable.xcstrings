@@ -10984,6 +10984,16 @@
         }
       }
     },
+    "Aufwand fehlt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No effort estimate"
+          }
+        }
+      }
+    },
     "Aufwand geändert: %@ → %@": {
       "localizations": {
         "de": {
@@ -17411,6 +17421,16 @@
         }
       }
     },
+    "Die Kapazität konnte nicht berechnet werden. Prüfe die Aufwandswerte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capacity couldn’t be calculated. Check the effort estimates."
+          }
+        }
+      }
+    },
     "Die Karte wurde nicht verschoben.": {
       "localizations": {
         "en": {
@@ -17831,6 +17851,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This planning no longer exists."
+          }
+        }
+      }
+    },
+    "Die Planung hat sich geändert. Prüfe die Aufgabe und ihre Zeitblöcke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The plan has changed. Check the task and its time blocks."
           }
         }
       }
@@ -18417,6 +18447,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The link is local to Tagwerk. Open dependencies use your default follow-up interval."
+          }
+        }
+      }
+    },
+    "Die Zuordnung konnte nicht gesichert werden. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assignment couldn’t be saved. Try again."
           }
         }
       }
@@ -24098,6 +24138,16 @@
         }
       }
     },
+    "Frei nach Terminen, Pausen, Fahrzeiten, Puffern, Zeitblöcken und Wiederholungen. Eine Tageszuordnung reserviert keine Uhrzeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free time accounts for events, breaks, travel, buffers, time blocks and recurring tasks. Assigning a day doesn’t reserve a time slot."
+          }
+        }
+      }
+    },
     "Frei starten": {
       "localizations": {
         "en": {
@@ -25919,6 +25969,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planned"
+          }
+        }
+      }
+    },
+    "Geplant am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned for %@"
           }
         }
       }
@@ -30950,6 +31010,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calendar diagnostics"
+          }
+        }
+      }
+    },
+    "Kalenderfrist": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar deadline"
+          }
+        }
+      }
+    },
+    "Kalenderfrist · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar deadline · %@"
           }
         }
       }
@@ -40771,6 +40851,16 @@
         }
       }
     },
+    "Ohne Kalenderzugriff fehlen Termine und Zeitblöcke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events and time blocks are missing because calendar access is unavailable."
+          }
+        }
+      }
+    },
     "Ohne Medienlautstärke testen": {
       "localizations": {
         "en": {
@@ -47609,6 +47699,16 @@
         }
       }
     },
+    "Tag zuordnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign day"
+          }
+        }
+      }
+    },
     "Tag öffnen": {
       "localizations": {
         "en": {
@@ -51492,6 +51592,16 @@
         }
       }
     },
+    "Vor dieser Woche fällig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due before this week"
+          }
+        }
+      }
+    },
     "Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Die letzten %lld bleiben, höchstens %lld Tage. Sie enthalten immer auch Tagebuch und Bible Study.": {
       "extractionState": "stale",
       "localizations": {
@@ -53842,6 +53952,16 @@
         }
       }
     },
+    "Wiederholung · %@ offen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring · %@ remaining"
+          }
+        }
+      }
+    },
     "Wiederholung, Teilnehmende und Hinweise stellst du in Apples Termin-Editor ein.": {
       "localizations": {
         "en": {
@@ -55083,6 +55203,16 @@
         }
       }
     },
+    "Zeitblöcke · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time blocks · %@"
+          }
+        }
+      }
+    },
     "Zeitdruck": {
       "localizations": {
         "en": {
@@ -55585,6 +55715,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "One of %lld challenges at random"
+          }
+        }
+      }
+    },
+    "Zugeordnet · %@ offen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assigned · %@ remaining"
           }
         }
       }
@@ -56400,6 +56540,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Back to the probe"
+          }
+        }
+      }
+    },
+    "Zurück zur Wochenplanung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to weekly planning"
           }
         }
       }
@@ -60887,12 +61037,32 @@
         }
       }
     },
+    "„%@“ einem Tag zuordnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign “%@” to a day"
+          }
+        }
+      }
+    },
     "„%@“ endgültig löschen?": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Delete “%@” permanently?"
+          }
+        }
+      }
+    },
+    "„%@“ für %@ eingeplant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” scheduled for %2$@."
           }
         }
       }

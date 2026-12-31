@@ -72,12 +72,13 @@ public struct DeadlineDayInput: Sendable {
             window.hours = WorkHours(startMinutes: max(hours.startMinutes, sinceStart), endMinutes: hours.endMinutes)
         }
         let credits = usableBlocks(in: window)
-        let recurring = recurringMinutes.reduce(Int128.zero) { total, entry in
-            let covered = credits[entry.key]?.count ?? 0
-            return total + max(0, Int128(entry.value) - Int128(covered))
+        var remaining: [TaskID: Int] = [:]
+        for (id, minutes) in recurringMinutes {
+            remaining[id] = max(0, max(0, minutes) - (credits[id]?.count ?? 0))
         }
+        let recurring = remaining.values.reduce(Int128.zero) { $0 + Int128($1) }
         return DeadlineCapacity(day: day, calendarFreeMinutes: max(0, capacity(window).freeMinutes),
-                                recurringTotal: recurring, window: window, credits: credits)
+                                recurringTotal: recurring, recurringByTask: remaining, window: window, credits: credits)
     }
 
     /// Only minutes that can actually serve a task count as planned work. Match the breakdown order
@@ -92,9 +93,13 @@ public struct DeadlineDayInput: Sendable {
         for range in events + window.travelIntervals { available.remove(integersIn: range.clamped(to: bounds)) }
         if let lunch = window.lunch { available.remove(integersIn: lunch.clamped(to: bounds)) }
 
+        return Self.uncontestedMinutes(linkedBlocks, within: available)
+    }
+
+    static func uncontestedMinutes(_ blocks: [TaskID: [Range<Int>]], within available: IndexSet) -> [TaskID: IndexSet] {
         var claimed = IndexSet()
         var conflicts = IndexSet()
-        let credits = linkedBlocks.mapValues { ranges in
+        let credits = blocks.mapValues { ranges in
             var minutes = IndexSet()
             for range in ranges { minutes.insert(integersIn: range) }
             minutes.formIntersection(available)
@@ -115,11 +120,16 @@ public struct DeadlineCapacity: Sendable {
     /// The single-day view caps unrepresentable totals. The multi-day forecast reports an error.
     public var recurringMinutes: Int { Int(clamping: recurringTotal) }
     let recurringTotal: Int128
+    /// Per-occurrence remainder after all usable work. Zero entries also close a session.
+    public let recurringByTask: [TaskID: Int]
     public var freeMinutes: Int { max(0, calendarFreeMinutes - recurringMinutes) }
     public var recurringOverflowMinutes: Int { max(0, recurringMinutes - calendarFreeMinutes) }
 
     fileprivate let window: CapacityInput
     let credits: [TaskID: IndexSet]
+
+    /// Usable future work only. The same minutes have already been removed from calendar capacity.
+    public func creditedMinutes(for task: TaskID) -> Int { credits[task]?.count ?? 0 }
 
     /// Untimed occurrences can use the end of the day. Only the part that cannot fit later
     /// competes with a timed deadline. Keep the original meeting buffers across the cutoff.

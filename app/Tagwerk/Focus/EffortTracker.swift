@@ -130,9 +130,9 @@ final class EffortTracker {
     /// Expected minutes per task (`TaskID.key`) from the measured samples: the estimate times the correction factor of
     /// the task's label or source, rounded to 5 minutes. Empty while the setting is off and for tasks without estimate or
     /// without enough samples. This is the only number derived from the samples that ever leaves the device.
-    func expectedMinutes(for tasks: [TaskItem]) -> [String: Int] {
+    func expectedMinutes(for tasks: [TaskItem], asOf observation: Date? = nil) -> [String: Int] {
         guard settings.effortHistoryInPlanning else { return [:] }
-        let current = now()
+        let current = observation ?? now()
         let samples = samples(until: current.addingTimeInterval(1))
         guard !samples.isEmpty else { return [:] }
         let groups = EffortStats.groups(samples, now: current)

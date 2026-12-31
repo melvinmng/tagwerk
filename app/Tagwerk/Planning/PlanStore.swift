@@ -32,6 +32,24 @@ final class PlanStore {
         if let previous, previous != day { onDayMoved?(id, previous, day) }
     }
 
+    /// A quick assignment may replace a stale day only if it still matches the reviewed state.
+    /// Restore just this record on failure. The shared context can contain unrelated edits.
+    func assignOpen(_ id: TaskID, to day: PlanDay, replacing previous: PlanDay?) throws -> Bool {
+        let existing = try fetchAssignment(for: id)
+        guard existing?.planDay == previous else { return false }
+        let record = existing ?? DayAssignment(taskKey: id.key, day: day)
+        if existing == nil { context.insert(record) }
+        record.planDay = day
+        do {
+            try context.save()
+        } catch {
+            if let previous { record.planDay = previous } else { context.delete(record) }
+            throw error
+        }
+        if let previous, previous != day { onDayMoved?(id, previous, day) }
+        return true
+    }
+
     /// Puts a task back on the day it had before a move ("Widerrufen"). Not a reschedule of its own: it reports `onDayMoveUndone`
     /// instead of `onDayMoved`.
     func restore(_ id: TaskID, to day: PlanDay) {
@@ -126,10 +144,14 @@ final class PlanStore {
     // MARK: Private
 
     private func record(for id: TaskID) -> DayAssignment? {
+        try? fetchAssignment(for: id)
+    }
+
+    private func fetchAssignment(for id: TaskID) throws -> DayAssignment? {
         let key = id.key
         var descriptor = FetchDescriptor<DayAssignment>(predicate: #Predicate { $0.taskKey == key })
         descriptor.fetchLimit = 1
-        return try? context.fetch(descriptor).first
+        return try context.fetch(descriptor).first
     }
 
     private func allAssignments() -> [DayAssignment] {
