@@ -509,6 +509,45 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
 
     func testCollection() throws { try inspect("collection", title: "Sammlung") }
 
+    func testFocusHistorySearchFiltersWeeksAndResetsAfterClearing() throws {
+        try inspect("focusSearchWeeks", title: "Sammlung")
+        let search = adaptiveListSearchField
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing focus history search") }
+        let period = "focus.collection.search.period"
+        let total = app.staticTexts["focus.collection.search.total"].firstMatch
+        let first = app.descendants(matching: .any)["focus.collection.search.session.0"].firstMatch
+        let second = app.descendants(matching: .any)["focus.collection.search.session.1"].firstMatch
+        func checkResults(_ title: String, minutes: Int, multiple: Bool) {
+            eventually("Expected \(title) and \(minutes) minutes of focus") {
+                total.exists && total.label == "Insgesamt \(minutes) min Fokus"
+                    && first.exists && first.label.contains(title) && second.exists == multiple
+            }
+        }
+
+        search.tap()
+        search.typeText("notes")
+        checkResults("Notes January", minutes: 27, multiple: true)
+        tapButton(period)
+        tapButton("Diese Woche")
+        checkResults("Notes January", minutes: 15, multiple: false)
+        tapButton(period)
+        tapButton("Letzte Woche")
+        checkResults("Notes December", minutes: 8, multiple: false)
+        tapButton(period)
+        tapButton("Alle Wochen")
+        checkResults("Notes January", minutes: 27, multiple: true)
+
+        tapButton(period)
+        tapButton("Letzte Woche")
+        checkResults("Notes December", minutes: 8, multiple: false)
+        search.tap()
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "notes".count))
+        XCTAssertTrue(app.buttons["focus.collection.day.0"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons[period].firstMatch.exists)
+        search.typeText("notes")
+        checkResults("Notes January", minutes: 27, multiple: true)
+    }
+
     func testFocusHistorySearchShowsFreeFocusAndRestoresWeeksAfterNoMatches() throws {
         try inspect("focusWeek", title: "Sammlung")
         let day = app.buttons["focus.collection.day.0"].firstMatch

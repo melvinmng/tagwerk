@@ -16,7 +16,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case experimentResults, experimentMarkedResults
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
-    case shoppingChanges, table, collection, focusWeek, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
+    case shoppingChanges, table, collection, focusWeek, focusSearchWeeks, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
     case financeIntro, noteLock, noteConsent, assistantNotes, sortConsent, translateConsent, mailConsent, parked, parkedRetention
 }
 
@@ -323,7 +323,20 @@ struct UITestLayoutSheet: View {
                  "Complete the quarterly progress report for the entire project", .completed(.four), 50 * 60),
                 (monday.addingTimeInterval(83 * 3600 - 5400), monday.addingTimeInterval(83 * 3600), "Reading", .completed(.five), 5400)
             ]
-            NavigationStack { FocusCollectionList(weeks: FocusCollection.weeks(sessionDetails: sessions, calendar: calendar)) }
+            NavigationStack {
+                FocusCollectionList(weeks: FocusCollection.weeks(sessionDetails: sessions, calendar: calendar), now: planning.now)
+            }
+        case .focusSearchWeeks:
+            let calendar = Calendar.tagwerk
+            let reference = calendar.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 12))!
+            let sessions: [FocusCollection.Session] = [
+                (nil, reference, "Notes January", .completed(.two), 15 * 60),
+                (nil, calendar.date(byAdding: .day, value: -5, to: reference)!, "Notes December", .completed(.one), 8 * 60),
+                (nil, calendar.date(byAdding: .day, value: -12, to: reference)!, "Notes archive", .completed(.one), 4 * 60)
+            ]
+            NavigationStack {
+                FocusCollectionList(weeks: FocusCollection.weeks(sessionDetails: sessions, calendar: calendar), now: { reference })
+            }
         case .filters:
             NavigationStack { FocusFilterGuideView() }
         case .calculator:
