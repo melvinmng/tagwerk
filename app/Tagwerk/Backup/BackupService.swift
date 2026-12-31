@@ -55,7 +55,8 @@ final class BackupService {
                                                   privateFolderIDs: privateFolders)
             }.count
             return Counts(tasks: tasks, notes: notes - privateNotes, habits: habits, meals: meals, friends: friends, privateNotes: privateNotes,
-                          finance: financeCount, sleepNights: entities.sleepNights?.count ?? 0)
+                          finance: financeCount, sleepNights: entities.sleepNights?.count ?? 0,
+                          playbooks: entities.playbooks?.count ?? 0)
         }
     }
 
@@ -72,6 +73,7 @@ final class BackupService {
         /// Accounts, recurring items and planned items of the finance area; a plain file holds none.
         var finance = 0
         var sleepNights = 0
+        var playbooks = 0
     }
 
     enum BackupError: Error, Equatable {
@@ -85,6 +87,7 @@ final class BackupService {
         case restoreFailed
         case wakePlansRestoreFailed
         case sleepHistoryUnavailable
+        case playbooksUnavailable
         /// The restore failed and so did putting the previous state back from the safety copy.
         case recoveryFailed
         /// The file is encrypted and neither the key of this device nor a password is available.
@@ -170,7 +173,8 @@ final class BackupService {
                       meals: (try? context.fetchCount(FetchDescriptor<MealRecord>())) ?? 0,
                       friends: (try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0, privateNotes: privateNotes,
                       finance: financeCounts().items,
-                      sleepNights: (try? SleepHistoryStore(context: context).nights().count) ?? 0)
+                      sleepNights: (try? SleepHistoryStore(context: context).nights().count) ?? 0,
+                      playbooks: (try? context.fetchCount(FetchDescriptor<PlaybookRecord>())) ?? 0)
     }
 
     /// Accounts and items of the finance area on this device, and whether any finance record exists at all.
@@ -249,7 +253,10 @@ final class BackupService {
         let includePrivate = includePrivate ?? settings.backupIncludesPrivateNotes
         var entities = BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate,
                                       includeFinance: includeFinance, attachments: attachments, wakePlans: wakePlansProvider())
-        if encrypted { entities.sleepNights = try collectSleepHistory() }
+        if encrypted {
+            entities.sleepNights = try collectSleepHistory()
+            entities.playbooks = try collectPlaybooks()
+        }
         let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
                                 includesFinance: includeFinance, entities: entities,
@@ -257,6 +264,11 @@ final class BackupService {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(envelope)
+    }
+
+    private func collectPlaybooks() throws -> [PlaybookBackup] {
+        do { return try PlaybookBackup.collect(in: context) }
+        catch { throw BackupError.playbooksUnavailable }
     }
 
     private func collectSleepHistory() throws -> [SleepNightBackup] {
@@ -283,7 +295,7 @@ final class BackupService {
         case .readable: break
         }
         guard let envelope = try? decoder.decode(Envelope.self, from: data),
-              encrypted || envelope.entities.sleepNights == nil else { throw BackupError.damaged }
+              encrypted || (envelope.entities.sleepNights == nil && envelope.entities.playbooks == nil) else { throw BackupError.damaged }
         if let library = envelope.readingLibrary {
             guard encrypted else { throw BackupError.damaged }
             do { try library.validate() }
@@ -369,7 +381,17 @@ final class BackupService {
             try books.checkRestore(metadata)
         }
         let replacesFinance = inspection.header.includesFinance == true
-        let recoveryCopy = try safetyCopy ?? (replacesFinance ? makeBackupData(includePrivate: true) : nil)
+        let previousPlaybooks: [PlaybookBackup]?
+        if let incoming = inspection.entities.playbooks {
+            do { try PlaybookBackup.validate(incoming) }
+            catch { throw BackupError.damaged }
+            let previous = try collectPlaybooks()
+            previousPlaybooks = incoming.isEmpty && previous.isEmpty ? nil : previous
+        } else {
+            previousPlaybooks = nil
+        }
+        let needsRecoveryCopy = replacesFinance || previousPlaybooks != nil
+        let recoveryCopy = try safetyCopy ?? (needsRecoveryCopy ? makeBackupData(includePrivate: true) : nil)
         let previousFinance = try replacesFinance ? financeRecovery() : nil
         var undoBooks: (@MainActor () throws -> Void)?
         // A device without a backup password can still open an encrypted archive.
@@ -418,13 +440,25 @@ final class BackupService {
                 do {
                     var previous = try inspectFile(recoveryCopy)
                     previousFinance?(&previous.entities)
-                    // Recover sleep separately even when this copy is missing or damaged.
+                    // Recover sleep and playbooks separately even when this copy is missing or damaged.
                     previous.entities.sleepNights = nil
+                    previous.entities.playbooks = nil
                     try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
                                                   replaceFinance: replacesFinance, attachments: attachments)
                 } catch {
                     context.rollback()
                     logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
+                    recoveryError = error
+                }
+            }
+            // The archive password can be supplied just for this import. A plain or damaged
+            // safety copy cannot recover templates, so undo them independently from memory.
+            if let previousPlaybooks {
+                do {
+                    try PlaybookBackup.replace(previousPlaybooks, in: context)
+                    try context.save()
+                } catch {
+                    context.rollback()
                     recoveryError = error
                 }
             }
@@ -671,6 +705,7 @@ final class BackupService {
         case .noFolder: String(localized: "Wähle zuerst einen Ordner für die automatische Sicherung.")
         case .folderUnavailable: String(localized: "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.")
         case .writeFailed: String(localized: "Die Sicherung ließ sich nicht schreiben. Prüfe den Ordner und den freien Speicher.")
+        case .playbooksUnavailable: String(localized: "Die Playbooks konnten nicht vollständig gelesen werden.")
         case .sleepHistoryUnavailable: String(localized: "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.")
         case .wakePlansRestoreFailed: String(localized: "Die Wiederherstellung ist fehlgeschlagen. Die bisherigen Wecker bleiben unverändert.")
         case .passwordRequired: String(localized: "Diese Sicherung ist mit einem Passwort verschlüsselt.")

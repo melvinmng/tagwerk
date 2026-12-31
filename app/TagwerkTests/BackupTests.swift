@@ -537,6 +537,7 @@ struct BackupTests {
         let financeSettings = try AppSettings.current(in: finance.mainContext)
         FinanceBackupTests.populateFinance(finance.mainContext, settings: financeSettings, now: clock.now)
         finance.mainContext.insert(SleepNightRecord(Night(start: clock.now, end: clock.now.addingTimeInterval(60), snores: 0)))
+        try PlaybookStore(container: finance).save(samplePlaybook())
         let service = BackupService(context: finance.mainContext, settings: financeSettings, keyStore: .inMemory())
         try service.enableEncryption(with: cheapMaterial())
         count(try service.inspectFile(service.makeBackupFile().data).entities)
@@ -2979,5 +2980,169 @@ struct BackupTests {
         let copies = store.list()
         #expect(copies.map(\.id) == [name])
         #expect(try store.data(of: copies[0]) == payload)
+    }
+}
+
+extension BackupTests {
+    private func samplePlaybook() -> PlaybookTemplate {
+        PlaybookTemplate(title: "Synthetic launch", steps: [
+            PlaybookStep(title: "Review", offsetDays: -4, movesToPreviousWorkday: true, estimateMinutes: 45,
+                         load: .high, priority: .p2, source: .jira, checklist: ["One", "Two"], note: "Synthetic detail"),
+            PlaybookStep(title: "Review", offsetDays: 2, source: .github)
+        ], holidays: [PlanDay(year: 2028, month: 2, day: 29), PlanDay(year: 2027, month: 1, day: 1)])
+    }
+
+    @Test func playbooksTravelOnlyInEncryptedBackupsAndPreserveOrderedSteps() throws {
+        let store = PlaybookStore(container: source)
+        let template = samplePlaybook()
+        try store.save(template)
+        let plain = try backup.makeBackupFile().data
+        for data in [plain, try backup.makeBackupData(includePrivate: true), try backup.makeSafetyCopyData()] {
+            let text = String(decoding: data, as: UTF8.self)
+            #expect(!text.contains("playbooks") && !text.contains(template.id.uuidString))
+            #expect(!text.contains(template.title) && !text.contains("Synthetic detail"))
+        }
+        let material = cheapMaterial()
+        try backup.enableEncryption(with: material)
+        let file = try backup.makeBackupFile(includePrivate: false).data
+        #expect(BackupCrypto.isEncrypted(file))
+        let target = try makeTarget()
+        let restored = PlaybookStore(container: target.container)
+        let inspection = try target.service.inspectFile(file, password: "tagwerk password")
+        #expect(inspection.counts.playbooks == 1 && backup.currentCounts().playbooks == 1)
+        let safety = try backup.inspectFile(backup.makeSafetyCopyData())
+        #expect(try safety.entities.playbooks?.first?.makeRecord().template() == template)
+        try target.service.restore(inspection)
+        #expect(try restored.templates() == [template])
+
+        let device = target.service.currentCounts()
+        let legacy = try BackupCrypto.encrypt(plain, with: material)
+        for data in [legacy, plain] {
+            let old = try target.service.inspectFile(data, password: "tagwerk password")
+            #expect(old.entities.playbooks == nil)
+            #expect(RestoreComparison.rows(device: device, inspection: old).contains {
+                $0.title == "Playbooks" && $0.file == nil && $0.device == 1
+            })
+            #expect(!RestoreComparison.warnsAboutPlaybooks(device: device, inspection: old, encryptionEnabled: false))
+            try target.service.restore(old)
+            #expect(try restored.templates() == [template])
+        }
+
+        try store.delete(template)
+        let empty = try backup.inspectFile(backup.makeBackupFile().data)
+        #expect(empty.entities.playbooks == [])
+        #expect(RestoreComparison.rows(device: device, inspection: empty).contains {
+            $0.title == "Playbooks" && $0.file == 0 && $0.hasFewerEntriesInBackup
+        })
+        #expect(RestoreComparison.warnsAboutPlaybooks(device: device, inspection: empty, encryptionEnabled: false))
+        #expect(!RestoreComparison.warnsAboutPlaybooks(device: device, inspection: empty, encryptionEnabled: true))
+        try target.service.restore(empty)
+        #expect(try restored.templates().isEmpty)
+    }
+
+    @Test func playbookTransferIsTypedAndDoesNotTruncateTemplatesWithEqualTitles() throws {
+        let templates = (0..<128).map { _ in samplePlaybook() }
+        for template in templates {
+            var fields = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(template)) as? [String: Any])
+            fields["deviceToken"] = "synthetic-device-only"
+            fields["accountID"] = "synthetic-device-only"
+            fields["targetEvent"] = "synthetic-device-only"
+            let payload = try JSONSerialization.data(withJSONObject: fields)
+            source.mainContext.insert(PlaybookRecord(id: template.id, payload: payload))
+        }
+        try source.mainContext.save()
+        let material = cheapMaterial()
+        try backup.enableEncryption(with: material)
+        let file = try backup.makeBackupFile().data
+        let decoded = try BackupCrypto.decrypt(file, key: material.key)
+        #expect(!String(decoding: decoded, as: UTF8.self).contains("synthetic-device-only"))
+        let target = try makeTarget()
+        try target.service.restore(backup.inspectFile(file))
+        let actual = try PlaybookStore(container: target.container).templates()
+        #expect(actual == templates.sorted { $0.id.uuidString < $1.id.uuidString })
+    }
+
+    @Test func malformedPlaybooksAndPlainInjectionFailBeforeRestore() throws {
+        let material = cheapMaterial()
+        let template = samplePlaybook()
+        try PlaybookStore(container: source).save(template)
+        try backup.enableEncryption(with: material)
+        let encrypted = try backup.makeBackupFile().data
+        let plain = try BackupCrypto.decrypt(encrypted, key: material.key)
+        var file = try #require(try JSONSerialization.jsonObject(with: plain) as? [String: Any])
+        var entities = try #require(file["entities"] as? [String: Any])
+        entities["sleepNights"] = nil
+        file["entities"] = entities
+        let injected = try JSONSerialization.data(withJSONObject: file)
+        #expect(throws: BackupService.BackupError.damaged) { try backup.inspectFile(injected) }
+
+        let rows = try #require(entities["playbooks"] as? [[String: Any]])
+        let row = try #require(rows.first)
+        var fields = try #require(row["template"] as? [String: Any])
+        var future = row
+        future["version"] = 2
+        let steps = try #require(fields["steps"] as? [[String: Any]])
+        fields["steps"] = steps + steps
+        var duplicatedSteps = row
+        duplicatedSteps["template"] = fields
+        fields["steps"] = steps
+        fields["holidays"] = [["year": 2027, "month": 2, "day": 29]]
+        var invalidDate = row
+        invalidDate["template"] = fields
+        let invalid: [Any] = [NSNull(), [row, row], [duplicatedSteps], [invalidDate], [future]]
+        for value in invalid {
+            entities["playbooks"] = value
+            file["entities"] = entities
+            let bytes = try BackupCrypto.encrypt(JSONSerialization.data(withJSONObject: file), with: material)
+            #expect(throws: BackupService.BackupError.damaged) { try backup.inspectFile(bytes) }
+        }
+        let target = try makeTarget()
+        target.container.mainContext.insert(PlaybookRecord(id: UUID(), payload: try JSONEncoder().encode(template)))
+        try target.container.mainContext.save()
+        try target.service.enableEncryption(with: material)
+        #expect(throws: BackupService.BackupError.playbooksUnavailable) { try target.service.makeBackupFile() }
+        #expect(throws: BackupService.BackupError.playbooksUnavailable) { try target.service.makeSafetyCopyData() }
+        let incoming = try backup.inspectFile(encrypted)
+        #expect(throws: BackupService.BackupError.playbooksUnavailable) { try target.service.restore(incoming) }
+        #expect(try target.container.mainContext.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+    }
+
+    @Test(arguments: ["plain", "encrypted", "missing", "damaged"])
+    func lateFailureRestoresUpdatedDeletedAndAddedPlaybooks(copy: String) throws {
+        let target = try makeTarget()
+        let local = PlaybookStore(container: target.container)
+        let previous = samplePlaybook()
+        var removed = samplePlaybook()
+        removed.title = "Temporary"
+        try local.save(previous)
+        try local.save(removed)
+        let before = try local.templates()
+        let other = PlaybookStore(container: source)
+        var changed = previous
+        changed.steps.reverse()
+        let added = samplePlaybook()
+        try other.save(changed)
+        try other.save(added)
+        try backup.enableEncryption(with: cheapMaterial())
+        let file = try backup.makeBackupFile().data
+        var reachedAlarmRestore = false
+        let service = BackupService(context: target.container.mainContext, settings: target.settings, keyStore: .inMemory(),
+                                    wakePlansRestorer: { _ in
+            reachedAlarmRestore = true
+            #expect(try local.templates() == other.templates())
+            throw CocoaError(.fileWriteOutOfSpace)
+        })
+        if copy == "encrypted" { try service.enableEncryption(with: cheapMaterial()) }
+        let incoming = try service.inspectFile(file, password: "tagwerk password")
+        let safety: Data?
+        switch copy {
+        case "missing": safety = nil
+        case "damaged": safety = Data([0])
+        default: safety = try service.makeSafetyCopyData()
+        }
+        let expected: BackupService.BackupError = copy == "damaged" ? .recoveryFailed : .wakePlansRestoreFailed
+        #expect(throws: expected) { try service.restore(incoming, recoveringFrom: safety) }
+        #expect(reachedAlarmRestore)
+        #expect(try local.templates() == before)
     }
 }

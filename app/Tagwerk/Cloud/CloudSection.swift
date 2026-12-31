@@ -29,6 +29,7 @@ struct CloudSection: View {
         } footer: {
             Text("Standardmäßig gleicht Tagwerk Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Dazu gehören auch gesperrte Notizen und dein Tagebuch. Löschungen gelten auf allen verbundenen Geräten. Beim Ausschalten bleiben die Daten in iCloud.")
                 .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Playbooks werden mit allen Schritten und Notizen abgeglichen. Der gewählte Zieltermin und die Auswahl in der Vorschau bleiben auf diesem Gerät.")
             WrappingTextLabel.footnote("Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.")
         }
         .sheet(item: $presentedReview) { presented in

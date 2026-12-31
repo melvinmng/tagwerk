@@ -190,6 +190,45 @@ final class CloudLocalStore {
         register(TaskActivityBackup.self) { $0.id.uuidString }
         register(TaskLoadBackup.self) { $0.taskKey }
         registerSleepHistory()
+        registerPlaybooks()
+    }
+
+    private func registerPlaybooks() {
+        let name = PlaybookBackup.modelName
+        let read: () throws -> CloudRows = { [context, encoder] in
+            var rows: CloudRows = [:]
+            do {
+                for value in try PlaybookBackup.collect(in: context) {
+                    rows[name + "/" + value.id.uuidString] = try encoder.encode(value)
+                }
+            } catch { throw CloudFailure.invalidData }
+            return rows
+        }
+        adapters[name] = TableAdapter(modelName: name, read: read, apply: { [context] previous, incoming in
+            guard previous != incoming else { return }
+            // A draft may have been committed in a separate context during a download.
+            guard try read() == previous else { throw CloudFailure.changed }
+            try PlaybookBackup.replace(Self.playbooks(from: incoming), in: context) { id in
+                let key = name + "/" + id.uuidString
+                return previous[key] != incoming[key]
+            }
+        })
+    }
+
+    /// Reject mismatched keys and unrecognized fields before republishing any remote bytes.
+    static func playbooks(from rows: CloudRows) throws -> [PlaybookBackup] {
+        let prefix = PlaybookBackup.modelName + "/"
+        guard rows[PlaybookBackup.modelName] == nil else { throw CloudFailure.invalidData }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let decoder = JSONDecoder()
+        return try rows.compactMap { key, data in
+            guard key.hasPrefix(prefix) else { return nil }
+            guard let value = try? decoder.decode(PlaybookBackup.self, from: data),
+                  prefix + value.id.uuidString == key,
+                  try encoder.encode(value) == data else { throw CloudFailure.invalidData }
+            return value
+        }
     }
 
     private func registerSleepHistory() {

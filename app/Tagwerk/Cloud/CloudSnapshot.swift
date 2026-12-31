@@ -12,6 +12,8 @@ struct CloudSnapshot: Codable, Equatable {
     var version = 1
     var rows: CloudRows
     var files: [String: UUID] = [:]
+    /// Remains present after the last deletion, unlike a snapshot from before playbook support.
+    var playbooksVersion: Int?
 
     static func digest(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
 
@@ -126,6 +128,7 @@ enum CloudConflictDescriber {
         case "NoteAttachmentRecord": String(localized: "Anhang")
         case "HabitRecord", "HabitCheckRecord": String(localized: "Gewohnheit")
         case "SleepNightRecord": String(localized: "Schlafverlauf")
+        case "PlaybookRecord": String(localized: "Playbook")
         case "RoutineDayRecord", "EveningChecklistItemRecord": String(localized: "Routine")
         case "FriendRecord", "FriendContactRecord": String(localized: "Freunde")
         case "WaitingMark": String(localized: "Warte-Vermerk")
@@ -157,7 +160,7 @@ enum CloudConflictDescriber {
             return String(localized: "Gesperrte Notiz")
         }
         if prefix.hasPrefix("Finance") { return String(localized: "Finanzeintrag") }
-        if prefix == "SleepNightRecord" || prefix.hasPrefix("Note") {
+        if prefix == "SleepNightRecord" || prefix == "PlaybookRecord" || prefix.hasPrefix("Note") {
             return categoryName(for: prefix)
         }
         if let label = firstString(in: [localData, remoteData], keys: ["title", "name", "filename", "book", "person", "dayKey", "weekKey"]) {

@@ -10,6 +10,12 @@ enum BackupCoverage {
             : String(localized: "Lesepläne und Verlauf sind nur mit Backup-Passwort gesichert.")
     }
 
+    static func playbooks(encrypted: Bool) -> String {
+        encrypted
+            ? String(localized: "Playbooks mit Schritten, relativen Fristen und Feiertagen")
+            : String(localized: "Playbooks sind nur mit Backup-Passwort gesichert.")
+    }
+
     /// Models left out on purpose, with the reason.
     static let excluded: [String: String] = [
         "CachedGitHubIssue": "Cache of GitHub issues; loaded again after the next sync.",

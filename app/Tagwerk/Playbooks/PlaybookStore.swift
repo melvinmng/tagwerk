@@ -23,6 +23,8 @@ final class PlaybookRecord {
 /// Value snapshots isolate drafts from SwiftData. Each write commits only its own changes.
 @MainActor
 struct PlaybookStore {
+    /// Writes use short-lived contexts, outside the main context's save notifications.
+    static let didCommit = Notification.Name("Tagwerk.PlaybookStore.didCommit")
     let container: ModelContainer
 
     enum Failure: Error, Equatable { case changed }
@@ -47,6 +49,7 @@ struct PlaybookStore {
             context.insert(PlaybookRecord(id: value.id, payload: payload))
         }
         try context.save()
+        NotificationCenter.default.post(name: Self.didCommit, object: container.mainContext)
     }
 
     func delete(_ value: PlaybookTemplate) throws {
@@ -56,6 +59,7 @@ struct PlaybookStore {
         }
         context.delete(record)
         try context.save()
+        NotificationCenter.default.post(name: Self.didCommit, object: container.mainContext)
     }
 
     private func record(for id: UUID, in context: ModelContext) throws -> PlaybookRecord? {

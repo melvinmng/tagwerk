@@ -34,6 +34,10 @@ enum RestoreComparison {
             rows.append(Row(title: String(localized: "Schlafverlauf"), device: device.sleepNights,
                             file: inspection.entities.sleepNights?.count))
         }
+        if device.playbooks > 0 || file.playbooks > 0 {
+            rows.append(Row(title: String(localized: "Playbooks"), device: device.playbooks,
+                            file: inspection.entities.playbooks?.count))
+        }
         rows.append(Row(title: String(localized: "Tagebuch, Bible Study"), device: device.privateNotes,
                         file: inspection.header.includesPrivateNotes ? file.privateNotes : nil))
         return rows
@@ -47,6 +51,10 @@ enum RestoreComparison {
 
     static func warnsAboutSleep(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
         inspection.entities.sleepNights != nil && device.sleepNights > 0 && !encryptionEnabled
+    }
+
+    static func warnsAboutPlaybooks(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
+        inspection.entities.playbooks != nil && device.playbooks > 0 && !encryptionEnabled
     }
 
     /// The moment the file was written; `nil` when the header holds no readable date.
@@ -72,6 +80,14 @@ struct RestoreComparisonSheet: View {
 
     private var warnsAboutSleep: Bool {
         RestoreComparison.warnsAboutSleep(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var warnsAboutPlaybooks: Bool {
+        RestoreComparison.warnsAboutPlaybooks(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var warnsAboutUnprotectedCopy: Bool {
+        warnsAboutFinance || warnsAboutSleep || warnsAboutPlaybooks
     }
 
     var body: some View {
@@ -120,7 +136,7 @@ struct RestoreComparisonSheet: View {
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
                     WrappingTextLabel(text: addedLater, style: .subheadline)
-                    if warnsAboutFinance || warnsAboutSleep {
+                    if warnsAboutUnprotectedCopy {
                         VStack(alignment: .leading, spacing: 10) {
                             if warnsAboutFinance {
                                 Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
@@ -136,6 +152,12 @@ struct RestoreComparisonSheet: View {
                                     identifier: "restore.sleepWarning"
                                 )
                             }
+                            if warnsAboutPlaybooks {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Playbooks auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie die bisherigen Vorlagen nicht."),
+                                    identifier: "restore.playbooksWarning"
+                                )
+                            }
                             Button(action: onProtect) {
                                 Text("Abbrechen und Verschlüsselung öffnen")
                                     .multilineTextAlignment(.center)
@@ -149,7 +171,7 @@ struct RestoreComparisonSheet: View {
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
                     Button(role: .destructive, action: onReplace) {
-                        Text(warnsAboutFinance || warnsAboutSleep ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                        Text(warnsAboutUnprotectedCopy ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .secondaryFormAction()
