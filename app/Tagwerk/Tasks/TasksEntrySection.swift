@@ -110,6 +110,7 @@ struct TasksEntrySection: View {
         } else {
             Section {
                 projectProgressRow
+                PlaybookEntry()
                 inboxEntries
             }
         }

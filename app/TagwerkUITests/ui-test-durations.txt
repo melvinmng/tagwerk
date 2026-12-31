@@ -94,6 +94,8 @@ PersonalExperimentsUITests 259
 # Day controls: 146.5 s in 52346934118 and 219 s at the year boundary in 52353317033.
 PlanDayControlsUITests 225
 PlanUITests 355
+# Initial estimate for the template round trip and English accessibility audit.
+PlaybookUITests 125
 # Estimate for the two drawer scenarios based on the PlanUITests average, pending runner timings.
 UnplannedDayChoicesUITests 80
 # Estimate for two identifier searches based on the adjacent drawer coverage.
