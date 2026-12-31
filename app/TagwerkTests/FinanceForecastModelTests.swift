@@ -174,8 +174,8 @@ struct FinanceForecastModelTests {
     @Test func excludingAPlannedExpenseUpdatesTheTableAndTheFollowingMonths() throws {
         let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
         store.setBalance(accountID: cash.id, day: today, cents: 500_000)
-        let item = store.addPlannedItem(FinancePlannedItemDraft(title: "Computer", amountCents: 140_000,
-                                                               dayKey: "2027-03-05"))
+        let draft = FinancePlannedItemDraft(title: "Computer", amountCents: 140_000, dayKey: "2027-03-05")
+        let item = try #require(store.addPlannedItem(draft))
         let before = try #require(model.forecastSnapshot)
         #expect(before.forecast.months[3].plannedItemIDs == [item.id])
         #expect(before.forecast.months[3].plannedNet.cents == -140_000)
