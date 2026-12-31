@@ -140,9 +140,9 @@ private struct UnplannedDrawerContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Ungeplante suchen", text: $search, prompt: Text("Titel, #42 oder ABC-7").foregroundStyle(.secondaryText))
+            TextField("Ungeplante suchen", text: $search, prompt: Text("Titel, Liste, Unterprojekt, #42 oder ABC-7").foregroundStyle(.secondaryText))
                 .accessibilityLabel("Ungeplante suchen")
-                .accessibilityHint("Titel, #42 oder ABC-7")
+                .accessibilityHint("Titel, Liste, Unterprojekt, #42 oder ABC-7")
                 .autocorrectionDisabled()
                 .focused(isSearching)
                 .submitLabel(.search)
@@ -193,11 +193,12 @@ private struct UnplannedDrawerList: View {
 
     private func row(_ task: TaskItem, choices: UnplannedDayChoices) -> some View {
         let days = choices.days(for: task)
+        let path = TaskLinkSearch.pathComponents(for: task).joined(separator: " · ")
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: BlockPlanner.blockTitle(for: task)).fixedSize(horizontal: false, vertical: true)
-                if task.id.source.isRemote && !task.container.name.isEmpty {
-                    Text(verbatim: task.container.name)
+                if !path.isEmpty {
+                    Text(verbatim: path)
                         .font(.caption).foregroundStyle(.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -228,7 +229,7 @@ private struct UnplannedDrawerList: View {
                     Image(systemName: "plus.circle.fill").font(.title3).minimumTapTarget()
                 }
                 .accessibilityLabel("Auf einen Tag einplanen")
-                .accessibilityValue(task.title)
+                .accessibilityValue([task.title, path].filter { !$0.isEmpty }.joined(separator: " · "))
             }
         }
         .draggable(task.id.key)

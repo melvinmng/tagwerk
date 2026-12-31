@@ -2337,6 +2337,43 @@ struct PlanningModelTests {
     }
 
     @Test(arguments: [PlanScope.week, .month])
+    func unplannedSections_distinguishesEqualTitlesByPathAndRestoresOrder(scope: PlanScope) async {
+        var seminar = makeTask("seminar-id", source: .local, due: DueDate(year: 2026, month: 11, day: 18))
+        var lab = makeTask("lab-id", source: .local)
+        seminar.title = "Protokoll prüfen"
+        lab.title = seminar.title
+        seminar.container = TaskContainer(id: "study", name: "Studium", colorHex: nil)
+        lab.container = seminar.container
+        seminar.subContainers = [TaskContainer(id: "course", name: "Seminar", colorHex: nil),
+                                 TaskContainer(id: "group", name: "Gruppe Süd", colorHex: nil)]
+        lab.subContainers = [TaskContainer(id: "lab", name: "Labor", colorHex: nil)]
+        local.tasks += [lab, seminar]
+        let model = await model()
+        model.scope = scope
+        await model.reload()
+
+        let original = model.unplannedSections(search: "")
+        let both = model.unplannedSections(search: " STUDIUM ")
+        #expect(both.dueInRange.map(\.id) == [seminar.id])
+        #expect(both.other.map(\.id) == [lab.id])
+        let selected = model.unplannedSections(search: "studium · seminar · gruppe süd")
+        #expect(selected.dueInRange.map(\.id) == [seminar.id])
+        #expect(selected.other.isEmpty)
+        let mixed = model.unplannedSections(search: "Protokoll Studium Labor")
+        #expect(mixed.dueInRange.isEmpty)
+        #expect(mixed.other.map(\.id) == [lab.id])
+        let missing = model.unplannedSections(search: "Seminar Labor")
+        #expect(missing.dueInRange.isEmpty && missing.other.isEmpty)
+        let cleared = model.unplannedSections(search: "  \n")
+        #expect(cleared.dueInRange.map(\.id) == original.dueInRange.map(\.id))
+        #expect(cleared.other.map(\.id) == original.other.map(\.id))
+
+        await model.assign(lab.id, to: today)
+        #expect(model.unplannedSections(search: "Labor").other.isEmpty)
+        #expect(model.unplannedSections(search: "Protokoll").dueInRange.map(\.id) == [seminar.id])
+    }
+
+    @Test(arguments: [PlanScope.week, .month])
     func unplannedSections_exactGitHubNumberAcrossRepositoriesAndReset(scope: PlanScope) async {
         var due = makeTask("Login", source: .github, due: DueDate(year: 2026, month: 11, day: 19))
         due.url = URL(string: "https://github.com/team/app/issues/42")

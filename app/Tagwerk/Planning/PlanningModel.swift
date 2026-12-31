@@ -836,8 +836,22 @@ final class PlanningModel {
             // As in the global search, "#42" never matches a title containing "#420".
             matching = unplanned.filter { $0.id.source == .github && $0.issueNumber == number }
         } else {
-            matching = unplanned.filter {
-                $0.title.localizedCaseInsensitiveContains(query) || $0.jiraKey?.caseInsensitiveCompare(query) == .orderedSame
+            let terms = query.split { $0.isWhitespace || $0 == "·" }.map(String.init)
+            matching = unplanned.filter { task in
+                if task.title.localizedCaseInsensitiveContains(query) || task.jiraKey?.caseInsensitiveCompare(query) == .orderedSame {
+                    return true
+                }
+                let path = TaskLinkSearch.pathComponents(for: task)
+                // Keep title-only queries contiguous, but allow a path to qualify a title.
+                var matchedPath = false
+                for term in terms {
+                    if path.contains(where: { $0.localizedStandardContains(term) }) {
+                        matchedPath = true
+                    } else if !task.title.localizedCaseInsensitiveContains(term) {
+                        return false
+                    }
+                }
+                return matchedPath
             }
         }
         let range = self.range
