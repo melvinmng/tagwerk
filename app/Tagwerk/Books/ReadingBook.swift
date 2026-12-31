@@ -37,6 +37,14 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
     }
     func chapter(_ page: Int) -> String { chapters.last { $0.start <= page }?.title ?? title }
     func due(_ day: PlanDay) -> Bool { position.next <= day && position.read < last && position.action != day }
+    /// Keep the original day selection available after a check-off, including after a schedule edit.
+    func excerpt(on day: PlanDay) -> ClosedRange<Int>? {
+        if due(day) { return sessions.first }
+        guard position.action == day, !position.skipped,
+              let before = history.last(where: { $0.action != day }) else { return nil }
+        return schedule?.sessions(after: before.read, budget: before.budget).first
+    }
+
     mutating func change(_ update: (inout Position) -> Void) {
         history.append(position)
         update(&position)

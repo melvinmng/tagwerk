@@ -29,23 +29,25 @@ struct BookSession: View {
                 }
                 Button("Als gelesen markieren") { record(today.upperBound) }
                     .accessibilityIdentifier("books.read")
-                Button("Heutigen Abschnitt zusammenfassen") { excerpt = BookExcerpt(book: book, pages: today) }
                 Button("Heute überspringen") { record(nil) }
             } else if position.action == day {
                 if position.skipped { Text("Heute übersprungen") } else { Text("Bis Seite \(position.read) gelesen") }
+            }
+            if let pages = book.excerpt(on: day) {
+                Button("Heutigen Abschnitt zusammenfassen") { excerpt = BookExcerpt(book: book, pages: pages) }
             }
             if let upcoming {
                 VStack(alignment: .leading) {
                     Text(next.startDate(in: calendar), style: .date).font(.subheadline)
                     Text(book.chapter(upcoming.lowerBound) + " · " + bookPages(upcoming))
-                }.foregroundStyle(.secondary)
+                }.foregroundStyle(.secondaryText)
             } else if !due { Text("Buch beendet") }
             Button("Lesestand ändern") { page = position.read; editing = true }
             if book.canUndo {
                 Button("Rückgängig") { environment.books.update(book) { $0.undo() } }
             }
         } header: {
-            Label(book.title, systemImage: "books.vertical")
+            Label(book.title, systemImage: "books.vertical").foregroundStyle(.secondaryText)
         }
         .sheet(item: $excerpt) { BookSummary(excerpt: $0) }
         .sheet(isPresented: $shifting) { BookPlanEditor(book: book, shift: true, day: day, calendar: calendar) }

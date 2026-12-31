@@ -18,6 +18,7 @@ struct BookExcerpt: Identifiable {
 
 struct BookSummary: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     let excerpt: BookExcerpt
@@ -54,12 +55,12 @@ struct BookSummary: View {
                         Text("Melde dich für Zusammenfassungen unter Einstellungen › KI an.")
                     }
                 }
-                if let failure { Text(failure).foregroundStyle(.secondary) }
+                if let failure { Text(failure).foregroundStyle(.secondaryText) }
                 if !response.isEmpty {
                     Section {
                         Text(response).textSelection(.enabled)
                     } footer: {
-                        Text("Prüfe wichtige Details im Original.")
+                        Text("Prüfe wichtige Details im Original.").foregroundStyle(.secondaryText)
                     }
                 }
             }
@@ -67,13 +68,18 @@ struct BookSummary: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Schließen") { dismiss() } }
         }
-        .task { await ai.refreshAccount(); checked = true }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { checked = false; return }
+            await ai.refreshAccount()
+            checked = true
+        }
         .onDisappear { request?.cancel() }
     }
 
     private func run(_ selected: BookSummaryRoute?) {
         guard request == nil else { return }
         failure = nil
+        response = ""
         request = Task {
             defer { request = nil }
             do {

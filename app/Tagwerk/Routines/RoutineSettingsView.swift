@@ -19,8 +19,10 @@ struct RoutineSettingsView: View {
             weekEnabled: settings.weekPlanningReminderEnabled, weekMinutes: settings.weekPlanningReminderMinutes)
         Form {
             if environment.modules.isEnabled(.books) {
-                Section("Bücher") {
+                Section {
                     Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
+                } header: {
+                    Text("Bücher").foregroundStyle(.secondaryText)
                 }
             }
             Section {

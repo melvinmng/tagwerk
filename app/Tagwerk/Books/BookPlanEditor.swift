@@ -49,7 +49,7 @@ struct BookPlanEditor: View {
         NavigationStack {
             Form {
                 if copy != nil && !preview { chapters } else { plan }
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(.redText) }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -75,9 +75,9 @@ struct BookPlanEditor: View {
                 TextField("Buchtitel", text: $book.title)
                 Stepper("Letzte Leseseite: \(book.last)", value: $book.last, in: 1...book.pages)
             } footer: {
-                Text("Nutze die Seitenzahlen der PDF-Datei. Prüfe Titel und Startseiten. Wische nach links, um ein Kapitel zu entfernen.")
+                Text("Nutze die Seitenzahlen der PDF-Datei. Prüfe Titel und Startseiten. Wische nach links, um ein Kapitel zu entfernen.").foregroundStyle(.secondaryText)
             }
-            Section("Kapitel") {
+            Section {
                 ForEach($book.chapters) { $chapter in
                     VStack(alignment: .leading) {
                         TextField("Kapiteltitel", text: $chapter.title)
@@ -87,7 +87,7 @@ struct BookPlanEditor: View {
                                 .keyboardType(.numberPad).multilineTextAlignment(.trailing)
                         }
                         if chapter.inferred {
-                            Text("Vorschlag · bitte prüfen").font(.footnote).foregroundStyle(.secondary)
+                            Text("Vorschlag · bitte prüfen").font(.footnote).foregroundStyle(.secondaryText)
                         }
                     }
                 }
@@ -96,6 +96,8 @@ struct BookPlanEditor: View {
                     book.chapters.append(.init(title: "", start: min(book.last, (book.chapters.last?.start ?? 0) + 1)))
                 }
                 Button("Nach Startseite sortieren") { book.chapters.sort { $0.start < $1.start } }
+            } header: {
+                Text("Kapitel").foregroundStyle(.secondaryText)
             }
             if !book.valid { Text("Gib Titel und aufsteigende Startseiten innerhalb des Lesebereichs ein.") }
             Button("Kapitel übernehmen") { preview = true }.disabled(!book.valid)
@@ -105,7 +107,7 @@ struct BookPlanEditor: View {
     private var plan: some View {
         let days = book.schedule?.sessions(after: read, budget: budget) ?? []
         return Group {
-            Section(book.title) {
+            Section {
                 DatePicker("Weiter ab", selection: $start, in: minimum..., displayedComponents: .date)
                 if shift {
                     LabeledContent("Bisheriges Ende", value: original.position.next.adding(days: max(0, days.count - 1), calendar: calendar)
@@ -123,6 +125,8 @@ struct BookPlanEditor: View {
                     }
                     Stepper("Minuten pro Seite: \(book.position.minutesPerPage)", value: $book.position.minutesPerPage, in: 1...Int.max)
                 }
+            } header: {
+                Text(book.title).foregroundStyle(.secondaryText)
             }
             if days.isEmpty {
                 Text("Wähle mehr Zeit. Jeder Lesetag umfasst mindestens eine Seite und höchstens ein Kapitel.")
@@ -138,15 +142,17 @@ struct BookPlanEditor: View {
                     }
                     .disabled(start < minimum)
                 }
-                Section("Vorschau") {
+                Section {
                     ForEach(days.indices, id: \.self) { index in
                         VStack(alignment: .leading) {
                             Text(book.chapter(days[index].lowerBound))
                             Text(first.adding(days: index, calendar: calendar).startDate(in: calendar), style: .date)
                             Text(bookPages(days[index]) + " · " + String(localized: "ca. \(days[index].count * book.position.minutesPerPage) Min."))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryText)
                         }
                     }
+                } header: {
+                    Text("Vorschau").foregroundStyle(.secondaryText)
                 }
             }
         }

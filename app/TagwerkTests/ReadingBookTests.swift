@@ -43,6 +43,13 @@ struct ReadingBookTests {
         #expect(book.position.read == old.read)
         book.undo()
         #expect(book.position == old)
+        book.change {
+            $0.read = 2
+            $0.action = day
+            $0.next = day.adding(days: 1, calendar: .tagwerk)
+        }
+        #expect(book.excerpt(on: day) == 1...2)
+        #expect(book.excerpt(on: book.position.next) == 3...3)
         #expect(try BookPDF.digest(source) == book.id)
     }
 

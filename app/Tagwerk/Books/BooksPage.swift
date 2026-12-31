@@ -37,7 +37,7 @@ struct BooksPage: View {
                     Text("\(book.position.read - offset) von \(book.last - offset) Seiten")
                 }
                 BookSession(book: book, day: day)
-                Section("Leseplan") {
+                Section {
                     if environment.modules.isEnabled(.books) {
                         Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
                     }
@@ -48,15 +48,19 @@ struct BooksPage: View {
                     } else {
                         Button("Plan archivieren") { library.update(book, activate: false) }
                     }
+                } header: {
+                    Text("Leseplan").foregroundStyle(.secondaryText)
                 }
                 fileActions(book)
             }
             ForEach(library.books.filter { $0.id != library.active?.id }) { book in
-                Section(book.title) {
+                Section {
                     if book.position.read < book.last {
                         Button("Plan fortsetzen") { activating = book }
                     } else { Text("Buch beendet") }
                     fileActions(book)
+                } header: {
+                    Text(book.title).foregroundStyle(.secondaryText)
                 }
             }
             if environment.modules.isEnabled(.books) { importSection }
@@ -118,12 +122,12 @@ struct BooksPage: View {
                     .accessibilityIdentifier("books.import")
             }
         } footer: {
-            Text("Tagwerk prüft ungeschützte PDFs auf diesem Gerät. Bei aktiviertem Abgleich werden Buchdatei, Kapitel, Plan und Lesestand in deiner privaten iCloud gespeichert.")
+            Text("Tagwerk prüft ungeschützte PDFs auf diesem Gerät. Bei aktiviertem Abgleich werden Buchdatei, Kapitel, Plan und Lesestand in deiner privaten iCloud gespeichert.").foregroundStyle(.secondaryText)
         }
     }
 
     private var cloudSection: some View {
-        Section("iCloud") {
+        Section {
             if !library.configured { Text("iCloud ist in dieser Version nicht verfügbar.") }
             else if !library.enabled { Text("Abgleich ausgeschaltet. Aktiviere iCloud unter Datensicherung.") }
             else if library.busy { ProgressView("Abgleich läuft …") }
@@ -136,6 +140,8 @@ struct BooksPage: View {
                     Button("iCloud-Änderungen übernehmen") { library.requestSync(.remote) }
                 } else { Button("Jetzt abgleichen") { library.requestSync() } }
             }
+        } header: {
+            Text("iCloud").foregroundStyle(.secondaryText)
         }
     }
 

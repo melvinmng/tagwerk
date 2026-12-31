@@ -271,8 +271,10 @@ struct AIPrivacyView: View {
             } header: {
                 Text("Aufgaben und Planung").foregroundStyle(.secondaryText)
             }
-            Section("Bücher") {
+            Section {
                 WrappingTextLabel(text: String(localized: "Für eine Zusammenfassung mit ChatGPT wird nur der Text des gewählten Abschnitts oder Kapitels verwendet. Ohne Anmeldung kannst du auf unterstützten Geräten lokal zusammenfassen. Die Zusammenfassung wird nicht im Chat gespeichert."))
+            } header: {
+                Text("Bücher").foregroundStyle(.secondaryText)
             }
             Section {
                 WrappingTextLabel(text: String(localized: "Für eine geteilte Mail sendet Tagwerk nur dann Betreff, Absendername und Text (höchstens 12 000 Zeichen) an ChatGPT, wenn du in der Einstellung „Mails von ChatGPT zusammenfassen“ zugestimmt hast und auf „Mit ChatGPT zusammenfassen“ tippst. Anhänge, Adressen, Empfänger und der Link zur Mail gehören nicht zur Zusammenfassung. Fragst du später den Assistenten nach der Aufgabe, kann deren Notiz mit dem Link an ChatGPT gehen, wie bei jeder Aufgabe. Der Eingang für geteilte Inhalte liegt nur auf diesem iPhone und gehört nicht zur Datensicherung."))
