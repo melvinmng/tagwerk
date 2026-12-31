@@ -2001,12 +2001,24 @@ struct BackupTests {
         let directory = FileManager.default.temporaryDirectory.appending(path: "backup-target-" + UUID().uuidString, directoryHint: .isDirectory)
         defer { unlockDirectory(directory); try? FileManager.default.removeItem(at: directory) }
         let target = try makeTargetWithAttachment(directory: directory)
+        let context = target.container.mainContext
+        let account = FinanceAccountRecord(name: "Original", kind: .cash, createdAt: clock.now)
+        let accountID = account.id
+        context.insert(account)
+        target.settings.financeBufferCents = 43
+        try context.save()
         let safetyCopy = try target.service.makeSafetyCopyData()
-        let inspection = try target.service.inspect(try backup.makeBackupData(includePrivate: true))
+        #expect(!BackupCrypto.isEncrypted(safetyCopy))
+        FinanceBackupTests.populateFinance(source.mainContext, settings: sourceSettings, now: clock.now)
+        try backup.enableEncryption(with: cheapMaterial())
+        let inspection = try backup.inspectFile(backup.makeBackupFile(includePrivate: true).data)
+        #expect(inspection.header.includesFinance == true)
         // The safety copy holds an attachment, so putting the old state back needs the folder that is read-only now.
         try lockDirectory(directory)
         #expect(throws: BackupService.BackupError.recoveryFailed) { try target.service.restore(inspection, recoveringFrom: safetyCopy) }
         #expect(!BackupService.message(for: .recoveryFailed).isEmpty)
+        #expect(try context.fetch(FetchDescriptor<FinanceAccountRecord>()).map(\.id) == [accountID])
+        #expect(target.settings.financeBufferCents == 43)
     }
 
     // MARK: Safety copy and automatic backup

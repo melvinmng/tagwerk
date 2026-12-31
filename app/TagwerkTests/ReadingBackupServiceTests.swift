@@ -93,7 +93,8 @@ struct ReadingBackupServiceTests {
         #expect(try Data(contentsOf: file) == damaged)
     }
 
-    @Test func laterAlarmFailureRollsBackMetadataAndPreservesTheLocalPDF() throws {
+    @Test(arguments: [true, false])
+    func laterAlarmFailureRollsBackMetadataAndPreservesTheLocalPDF(explicitCopy: Bool) throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let books = BookLibrary(folder: folder)
@@ -104,10 +105,13 @@ struct ReadingBackupServiceTests {
         incoming.entities.wakePlans = [WakePlan(time: 420, date: Date(timeIntervalSince1970: 1_800_000_000))]
         try books.saveUpdate(original) { $0.recordSession(through: 5, on: day, calendar: .current) }
         let previous = try books.backupMetadata()
-        let safety = try backup.makeSafetyCopyData()
+        store.mainContext.insert(LocalTask(title: "Only on this device"))
+        try store.mainContext.save()
+        let safety = explicitCopy ? try backup.makeSafetyCopyData() : nil
         #expect(throws: BackupService.BackupError.wakePlansRestoreFailed) {
             try backup.restore(incoming, recoveringFrom: safety)
         }
+        #expect(try store.mainContext.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Only on this device"])
         #expect(try books.backupMetadata() == previous)
         #expect(try BookLibrary(folder: folder).backupMetadata() == previous)
         #expect(try Data(contentsOf: books.file(original.id)) == bytes)

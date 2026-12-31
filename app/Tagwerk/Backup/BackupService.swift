@@ -240,10 +240,9 @@ final class BackupService {
         return (try BackupCrypto.encrypt(plain, with: key), BackupRules.fileName(for: now(), calendar: calendar, encrypted: true))
     }
 
-    /// The whole backup as JSON. `includePrivate` defaults to the setting "Tagebuch und Bible Study einschließen". `includeFinance`
-    /// stays off unless the caller writes an encrypted file (`makeBackupFile`, `makeSafetyCopyData`): a plain JSON never holds finance.
-    func makeBackupData(includePrivate: Bool? = nil, includeFinance: Bool = false) throws -> Data {
-        try encodeBackup(includePrivate: includePrivate, includeFinance: includeFinance, encrypted: false)
+    /// Plain exports and unencrypted safety copies never include financial records.
+    func makeBackupData(includePrivate: Bool? = nil) throws -> Data {
+        try encodeBackup(includePrivate: includePrivate, includeFinance: false, encrypted: false)
     }
 
     private func encodeBackup(includePrivate: Bool?, includeFinance: Bool, encrypted: Bool) throws -> Data {
@@ -285,6 +284,13 @@ final class BackupService {
         }
         guard let envelope = try? decoder.decode(Envelope.self, from: data),
               encrypted || envelope.entities.sleepNights == nil else { throw BackupError.damaged }
+        let entities = envelope.entities
+        if !encrypted || header.includesFinance != true {
+            guard header.includesFinance != true, entities.financeSettings == nil,
+                  entities.financeAccounts.isEmpty, entities.financeBalances.isEmpty,
+                  entities.financeRecurring.isEmpty, entities.financePlannedItems.isEmpty,
+                  entities.financeGoals.isEmpty, entities.financeCalculations.isEmpty else { throw BackupError.damaged }
+        }
         if let library = envelope.readingLibrary {
             guard encrypted else { throw BackupError.damaged }
             do { try library.validate() }
@@ -340,7 +346,7 @@ final class BackupService {
 
     /// A plain safety copy deliberately excludes finance. Capture these rows with throwing fetches
     /// before replacing them, and keep the result in memory only for the duration of this restore.
-    private func financeRecovery() throws -> (inout BackupEntities) -> Void {
+    private func financeRecovery() throws -> @MainActor () throws -> Void {
         let accounts = try context.fetch(FetchDescriptor<FinanceAccountRecord>()).map(FinanceAccountBackup.init)
         let balances = try context.fetch(FetchDescriptor<FinanceBalanceRecord>()).map(FinanceBalanceBackup.init)
         let recurring = try context.fetch(FetchDescriptor<FinanceRecurringRecord>()).map(FinanceRecurringBackup.init)
@@ -348,14 +354,27 @@ final class BackupService {
         let goals = try context.fetch(FetchDescriptor<FinanceGoalRecord>()).map(FinanceGoalBackup.init)
         let calculations = try context.fetch(FetchDescriptor<FinanceCalculationRecord>()).map(FinanceCalculationBackup.init)
         let preferences = FinanceSettingsBackup(settings)
-        return { entities in
-            entities.financeAccounts = accounts
-            entities.financeBalances = balances
-            entities.financeRecurring = recurring
-            entities.financePlannedItems = planned
-            entities.financeGoals = goals
-            entities.financeCalculations = calculations
-            entities.financeSettings = preferences
+        return { [context, settings] in
+            // Attachment recovery can fail after deletion has already been saved. Restore these
+            // tables independently, without reading or writing any attachment files.
+            func clear<Record: PersistentModel>(_ type: Record.Type) throws {
+                for record in try context.fetch(FetchDescriptor<Record>()) { context.delete(record) }
+            }
+            try clear(FinanceAccountRecord.self)
+            try clear(FinanceBalanceRecord.self)
+            try clear(FinanceRecurringRecord.self)
+            try clear(FinancePlannedItemRecord.self)
+            try clear(FinanceGoalRecord.self)
+            try clear(FinanceCalculationRecord.self)
+            try context.save()
+            for item in accounts { context.insert(item.makeRecord()) }
+            for item in balances { context.insert(item.makeRecord()) }
+            for item in recurring { context.insert(item.makeRecord()) }
+            for item in planned { context.insert(item.makeRecord()) }
+            for item in goals { context.insert(item.makeRecord()) }
+            for item in calculations { context.insert(item.makeRecord()) }
+            preferences.apply(to: settings)
+            try context.save()
         }
     }
 
@@ -372,7 +391,7 @@ final class BackupService {
             catch { throw BackupError.readingLibraryUnavailable }
         }
         let replacesFinance = inspection.header.includesFinance == true
-        let recoveryCopy = try safetyCopy ?? (replacesFinance ? makeBackupData(includePrivate: true) : nil)
+        let recoveryCopy = try safetyCopy ?? makeBackupData(includePrivate: true)
         let previousFinance = try replacesFinance ? financeRecovery() : nil
         var undoBooks: (@MainActor () throws -> Void)?
         // A device without a backup password can still open an encrypted archive.
@@ -417,19 +436,21 @@ final class BackupService {
             var recoveryError: Error?
             do { try undoBooks?() }
             catch { recoveryError = error }
-            if let recoveryCopy {
-                do {
-                    var previous = try inspectFile(recoveryCopy)
-                    previousFinance?(&previous.entities)
-                    // Recover sleep separately even when this copy is missing or damaged.
-                    previous.entities.sleepNights = nil
-                    try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
-                                                  replaceFinance: replacesFinance, attachments: attachments)
-                } catch {
-                    context.rollback()
-                    logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
-                    recoveryError = error
-                }
+            do {
+                var previous = try inspectFile(recoveryCopy)
+                // Recover protected rows independently, even if an attachment cannot be written.
+                previous.entities.sleepNights = nil
+                try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
+                                              replaceFinance: false, attachments: attachments)
+            } catch {
+                context.rollback()
+                logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
+                recoveryError = error
+            }
+            do { try previousFinance?() }
+            catch {
+                context.rollback()
+                recoveryError = error
             }
             if let previousSleep {
                 do {

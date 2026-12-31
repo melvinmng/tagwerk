@@ -351,6 +351,24 @@ struct FinanceBackupTests {
         #expect(target.settings.financeBufferCents == 60_000)
     }
 
+    @Test func plainFilesCannotAdvertiseOrCarryFinance() throws {
+        let side = try makeSide(withFinance: true)
+        let before = snapshot(side)
+        var file = try JSONDecoder().decode(BackupService.Envelope.self, from: side.service.makeBackupData())
+        file.includesFinance = true
+        let flagOnly = try JSONEncoder().encode(file)
+        #expect(throws: BackupService.BackupError.damaged) { try side.service.inspectFile(flagOnly) }
+        file.includesFinance = false
+        file.entities.financeSettings = FinanceSettingsBackup(side.settings)
+        let preferences = try JSONEncoder().encode(file)
+        #expect(throws: BackupService.BackupError.damaged) { try side.service.inspectFile(preferences) }
+        file.entities.financeSettings = nil
+        file.entities.financeAccounts = try side.context.fetch(FetchDescriptor<FinanceAccountRecord>()).map(FinanceAccountBackup.init)
+        let rows = try JSONEncoder().encode(file)
+        #expect(throws: BackupService.BackupError.damaged) { try side.service.inspectFile(rows) }
+        #expect(snapshot(side) == before)
+    }
+
     @Test func lateAlarmFailureRestoresFinanceEvenWithAPlainSafetyCopy() throws {
         let source = try makeSide(withFinance: true)
         try source.service.enableEncryption(with: cheapMaterial())
