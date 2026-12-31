@@ -52,6 +52,11 @@ final class NotificationScheduler {
     /// change reaches them on the next run; sources that are not loaded keep their requests until they load.
     @ObservationIgnored private let locale: () -> Locale
     @ObservationIgnored private var pendingRun: Task<Void, Never>?
+    @ObservationIgnored private let waitForRetry: @MainActor () async -> Void
+    @ObservationIgnored private(set) var pendingRetry: Task<Void, Never>?
+    @ObservationIgnored private var retryIDs: Set<String> = []
+    // A regular change can arrive while a run is suspended inside the notification center.
+    @ObservationIgnored private var generation = 0
     /// The last queued change; runs wait for it, so an older run never re-adds what a newer one removed.
     @ObservationIgnored private var queue: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "local.tagwerk", category: "notifications")
@@ -62,7 +67,9 @@ final class NotificationScheduler {
          settings: AppSettings, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk,
          locale: @escaping () -> Locale = { .current }, reminderOverrides: ReminderOverrideStore? = nil,
          eventsWithReminders: @escaping (DateInterval) -> [CalendarEvent]? = { _ in [] },
+         waitForRetry: @escaping @MainActor () async -> Void = { try? await Task.sleep(for: .seconds(5)) },
          followUps: @escaping @MainActor () -> [FollowUpReminder] = { [] }) {
+        self.waitForRetry = waitForRetry
         self.followUps = followUps
         self.reminderOverrides = reminderOverrides
         self.eventsWithReminders = eventsWithReminders
@@ -92,17 +99,47 @@ final class NotificationScheduler {
 
     /// Reschedules after a short pause, so a burst of changes leads to one run.
     func scheduleSoon() {
+        invalidateRetry()
         pendingRun?.cancel()
         pendingRun = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
+            self?.pendingRun = nil
             await self?.reschedule()
         }
     }
 
     /// Brings the pending requests in line with the current tasks and deadline events.
     func reschedule() async {
-        await enqueue { await $0.performReschedule() }
+        pendingRun?.cancel()
+        pendingRun = nil
+        invalidateRetry()
+        let currentGeneration = generation
+        await enqueue { await $0.performReschedule(generation: currentGeneration) }
+    }
+
+    private func invalidateRetry() {
+        generation += 1
+        pendingRetry?.cancel()
+        pendingRetry = nil
+        retryIDs.removeAll()
+    }
+
+    /// Keep only identifiers. Rebuild the plan after the delay, including permission and the minimum lead time.
+    private func scheduleRetry(for ids: Set<String>, generation: Int) {
+        retryIDs = ids
+        pendingRetry = Task { [weak self, waitForRetry] in
+            await waitForRetry()
+            guard !Task.isCancelled else { return }
+            await self?.enqueue { scheduler in
+                guard scheduler.generation == generation else { return }
+                let ids = scheduler.retryIDs
+                scheduler.retryIDs.removeAll()
+                scheduler.pendingRetry = nil
+                guard !ids.isEmpty else { return }
+                await scheduler.performReschedule(generation: generation, retrying: ids)
+            }
+        }
     }
 
     /// Runs `work` after every earlier queued run has finished.
@@ -117,13 +154,15 @@ final class NotificationScheduler {
         await next.value
     }
 
-    private func performReschedule() async {
+    private func performReschedule(generation: Int, retrying: Set<String>? = nil) async {
         await refreshAuthorization()
         guard authorization == .authorized else { return }
-        let current = now()
         // Only task and deadline notifications belong to this plan. The routine reminders and other features have their own
         // prefixes, schedulers and places in the budget and are left alone.
         let ours = await center.pendingRequests().filter { PlannedNotification.isBudgeted($0.id) }
+
+        guard generation == self.generation else { return }
+        let current = now()
 
         // A temporary source failure leaves the existing requests in place. Sign-out makes them replaceable.
         let knownSources = Set(TaskSource.allCases.filter { source in
@@ -196,14 +235,27 @@ final class NotificationScheduler {
             }
         }
 
-        let stale = ours.map(\.id).filter { !keep.contains($0) }
+        // A retry only owns failed requests, even if a different task now occupies a budget slot.
+        let stale = ours.map(\.id).filter { !keep.contains($0) && (retrying?.contains($0) ?? true) }
         if !stale.isEmpty { await center.removePending(stale) }
+        var failed = Set<String>()
         for notification in plan {
+            guard generation == self.generation else { return }
+            if let retrying, !retrying.contains(notification.id) { continue }
             do {
                 try await center.add(notification)
             } catch {
+                failed.insert(notification.id)
+                // A failed replacement can leave the old trigger active at the wrong time.
+                if let previous = pendingDates[notification.id] ?? nil,
+                   abs(previous.timeIntervalSince(notification.fireDate)) >= 1 {
+                    await center.removePending([notification.id])
+                }
                 log.error("Adding a notification failed: \(error.localizedDescription, privacy: .public)")
             }
+        }
+        if retrying == nil, !failed.isEmpty, generation == self.generation {
+            scheduleRetry(for: failed, generation: generation)
         }
     }
 
@@ -214,6 +266,11 @@ final class NotificationScheduler {
 
     private func performRemoval(of source: TaskSource) async {
         let prefix = PlannedNotification.identifierPrefix(for: source)
+        retryIDs = retryIDs.filter { !$0.hasPrefix(prefix) }
+        if retryIDs.isEmpty {
+            pendingRetry?.cancel()
+            pendingRetry = nil
+        }
         let ids = await center.pendingRequests().map(\.id).filter { $0.hasPrefix(prefix) }
         if !ids.isEmpty { await center.removePending(ids) }
     }

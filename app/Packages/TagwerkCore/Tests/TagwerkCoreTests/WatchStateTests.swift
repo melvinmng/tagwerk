@@ -34,6 +34,32 @@ struct WatchStateTests {
         #expect(state.snapshot?.createdAt == start.addingTimeInterval(10))
     }
 
+    @Test func receive_olderSnapshotPreservesFilesForRestartAndComplications() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        var state = WatchState()
+        let confirmed = state.completeTask(task("A"), now: start)
+        let pending = state.completeTask(task("B"), now: start)
+        var newest = snapshot(at: 10, applied: [confirmed.id])
+        newest.tasks = [task("B")]
+        let older = snapshot(at: 5, applied: [pending.id])
+
+        let accepted = state.receive(newest, persistingTo: directory)
+        #expect(accepted)
+        let acceptedOlder = state.receive(older, persistingTo: directory)
+        #expect(!acceptedOlder)
+        #expect(state.snapshot == newest)
+        #expect(state.queue.entries.map(\.action) == [pending])
+
+        let stored = try #require(WatchSnapshot.load(from: directory))
+        let queue = WatchActionQueue.load(from: directory)
+        let restarted = WatchState(snapshot: stored, queue: queue)
+        #expect(restarted.snapshot == newest)
+        #expect(restarted.queue.entries.map(\.action) == [pending])
+        #expect(stored.applying(queue.entries.map(\.action)).tasks.isEmpty)
+    }
+
     @Test func checkedTask_staysVisibleForOneSecond_thenLeaves() {
         var state = WatchState(snapshot: snapshot())
         state.completeTask(task("A"), now: start)
@@ -78,11 +104,23 @@ struct WatchStateTests {
     }
 
     @Test func water_isAddedAtOnce() {
-        var state = WatchState(snapshot: snapshot())
-        state.logWater(milliliters: 250, now: start)
-        state.logWater(milliliters: 250, now: start.addingTimeInterval(1))
-        #expect(state.display(at: start.addingTimeInterval(2))?.water?.milliliters == 500)
+        let original = snapshot()
+        let midnight = original.day.startDate(in: Calendar(identifier: .gregorian))
+        var state = WatchState(snapshot: original)
+        state.logWater(milliliters: 250, now: midnight)
+        state.logWater(milliliters: 250, now: midnight.addingTimeInterval(1))
+        #expect(state.display(at: midnight.addingTimeInterval(2))?.water?.milliliters == 500)
         #expect(state.pendingCount == 2)
+    }
+
+    @Test func water_yesterdaysTapStaysQueuedWithoutIncreasingToday() {
+        let original = snapshot()
+        let midnight = original.day.startDate(in: Calendar(identifier: .gregorian))
+        var state = WatchState()
+        let tap = state.logWater(milliliters: 330, now: midnight.addingTimeInterval(-1))
+        state.receive(original)
+        #expect(state.display(at: midnight)?.water?.milliliters == 0)
+        #expect(state.pending(now: midnight) == [tap])
     }
 
     @Test func ingest_addsTheComplicationActions() {

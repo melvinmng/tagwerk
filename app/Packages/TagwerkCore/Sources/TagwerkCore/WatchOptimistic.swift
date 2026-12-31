@@ -4,7 +4,7 @@ extension WatchSnapshot {
     /// The snapshot with the actions that are not applied by the phone yet already carried out locally: checked tasks
     /// are gone, habits are checked, water is added. Actions the phone reports as applied are skipped (the snapshot
     /// contains them already), and so are actions that were taken back by an `undo` in the same list.
-    public func applying(_ actions: [WatchAction]) -> WatchSnapshot {
+    public func applying(_ actions: [WatchAction], calendar: Calendar = Calendar(identifier: .gregorian)) -> WatchSnapshot {
         let applied = Set(appliedActionIDs)
         let undone = Set(actions.compactMap { action -> UUID? in
             if case .undo(let target) = action.kind { return target }
@@ -20,6 +20,8 @@ extension WatchSnapshot {
                     result.habits[index].done = checked
                 }
             case .logWater(let milliliters, _):
+                // The queue can span midnight, but the water total belongs to the snapshot day.
+                guard PlanDay(date: action.createdAt, calendar: calendar) == day else { continue }
                 result.water?.milliliters += milliliters
             case .undo:
                 break

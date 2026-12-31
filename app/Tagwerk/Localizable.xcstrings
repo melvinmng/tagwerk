@@ -58,6 +58,16 @@
         }
       }
     },
+    "%@\nDieser Stand lässt sich danach nicht mehr zurückholen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\nThis state can no longer be restored afterwards."
+          }
+        }
+      }
+    },
     "%@ %@ am %@": {
       "extractionState": "stale",
       "localizations": {
@@ -7369,6 +7379,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Currently open"
+          }
+        }
+      }
+    },
+    "Aktuelle Konflikte prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review current conflicts"
           }
         }
       }
@@ -17011,6 +17031,16 @@
         }
       }
     },
+    "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The conflicts have changed. Review the updated list."
+          }
+        }
+      }
+    },
     "Die Kopie des bisherigen Stands ließ sich nicht schreiben. Es wurde nichts ersetzt.": {
       "localizations": {
         "en": {
@@ -17441,6 +17471,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The safety copy could not be read. The backup folder may not be reachable."
+          }
+        }
+      }
+    },
+    "Die Sicherheitskopie vom %@ ließ sich nicht löschen. Prüfe, ob der Ordner erreichbar ist und du Dateien löschen darfst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t delete the safety copy from %@. Check that the folder is available and you have permission to delete files."
           }
         }
       }
@@ -18603,16 +18643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "This folder itself"
-          }
-        }
-      }
-    },
-    "Dieser Stand lässt sich danach nicht mehr zurückholen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This state can no longer be restored afterwards."
           }
         }
       }
@@ -21569,6 +21599,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reload"
+          }
+        }
+      }
+    },
+    "Erneut löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try deleting again"
           }
         }
       }
@@ -32526,6 +32566,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Header row, column %lld"
+          }
+        }
+      }
+    },
+    "Kopie vom %@ erneut löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try deleting the copy from %@ again"
           }
         }
       }

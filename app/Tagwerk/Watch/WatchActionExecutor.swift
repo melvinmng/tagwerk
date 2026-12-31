@@ -46,7 +46,7 @@ final class WatchActionExecutor: WatchActionPerforming {
         case .checkHabit(let id, let checked):
             return await setHabit(id, checked: checked, actionID: action.id)
         case .logWater(let milliliters, let entryID):
-            _ = await services.logWater(milliliters: milliliters, entryID: entryID)
+            _ = await services.logWater(milliliters: milliliters, entryID: entryID, at: action.createdAt)
             remember(.deleteWater(entryID), for: action.id)
             return .done
         case .undo(let target):

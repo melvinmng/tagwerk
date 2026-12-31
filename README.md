@@ -107,6 +107,10 @@ Das mitgelieferte Skript prüft die Restlaufzeit bei der Mac-Anmeldung und ansch
 
 Tagwerk hat eine Watch-App mit den Komplikationen „Als Nächstes“ und „Fortschritt“. Auf der Uhr lassen sich Aufgaben von heute, Gewohnheiten und Wasser abhaken (Plan: [W1 Apple Watch](docs/superpowers/plans/2026-11-19-w1-watch.md)). Die Watch-Ziele `TagwerkWatch` und `TagwerkWatchWidget` stehen in `app/project-watch.yml` und gehören **nur dann** zum Xcode-Projekt, wenn XcodeGen mit `TAGWERK_WATCH=1` läuft. Ohne den Schalter bauen und signieren die Installationsskripte das iPhone allein, wie bisher. Grund: Mit eingebetteter Watch-App signiert jeder Geräte-Build zwei weitere App-IDs mit App Group, und das kostenlose Personal Team braucht dafür **einmal** die Anmeldung in der Xcode-Oberfläche.
 
+Die Uhr ignoriert verspätete Stände mit älterem Erstellungszeitpunkt einschließlich ihrer Aktionsbestätigungen. So behalten die Komplikationen und die Watch-App nach einem Neustart den neuesten Stand und alle noch offenen Aktionen.
+
+Wasser zählt für den Tag der Erfassung auf der Uhr. Auch bei einer Übertragung nach Mitternacht übernehmen Verlauf und Health die ursprüngliche Uhrzeit. Ausstehende Einträge von gestern erhöhen den heutigen Zähler auf der Uhr und in der Komplikation nicht.
+
 Nach einer Aktion auf der Uhr sendet das iPhone den aktuellen Stand sofort, sofern die Verbindung zur Watch-App bereit ist. Sind die Aufgabenquellen im Hintergrund noch nicht geladen, übernimmt es Aufgaben und Termine aus dem letzten heute gesendeten Stand und aktualisiert Gewohnheiten, Zähler, Wasser und Aktionsbestätigungen. Fehlt ein Stand von heute, wartet das iPhone mit dem Versand, bis die Aufgabenquellen geladen sind.
 
 Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:
@@ -145,6 +149,8 @@ Für die Geräteprüfung auf einem signierten iPhone zwei entbehrliche Apps ohne
 ## Aufgaben anlegen
 
 Unter **Aufgaben → Neue Aufgabe** setzt **Heute**, **Morgen** oder **Nächster Montag** die Fälligkeit mit einem Tipp. Am Montag meint **Nächster Montag** den Montag der folgenden Woche. Eine gewählte Uhrzeit bleibt bei lokalen Aufgaben und Apple Erinnerungen erhalten. Über **Datum** kannst du ein beliebiges Datum wählen. Schalte **Fällig** aus, um die Fälligkeit zu entfernen. Bei Jira erscheinen die Schaltflächen, wenn das gewählte Projekt und der Vorgangstyp eine Fälligkeit zulassen.
+
+Scheitert das Einplanen lokaler Mitteilungen für Aufgaben oder Termine, versucht Tagwerk es nach fünf Sekunden einmal gebündelt erneut, sofern die App noch laufen kann. Dabei gelten die aktuellen Fälligkeiten und Einstellungen. Eine reguläre Neuplanung ersetzt den ausstehenden Versuch.
 
 ## Posteingänge unter Aufgaben
 
@@ -223,6 +229,8 @@ Bei einer wartenden Aufgabe öffnest du **Nachfassen verschieben → Datum wähl
 
 Unter **Einstellungen → Datensicherung → Sicherheitskopien** findest du den Stand vor jeder Wiederherstellung. Bei mehreren Kopien aus derselben Minute steht die neueste oben. Die Nummerierung beginnt bei der ältesten sichtbaren Kopie dieser Minute mit **Kopie 1**. Über das Menü der jeweiligen Zeile kannst du genau diesen Stand zurückholen, als Datei sichern oder löschen.
 
+Schlägt das Löschen fehl, bleibt die betroffene Kopie mit einer Fehlermeldung in der Liste. Prüfe den Zugriff auf den Ordner und wähle bei dieser Kopie **Erneut löschen**. Fehlt die Datei bereits und ist der Ordner lesbar, gilt die Kopie als gelöscht.
+
 Ist der Sicherungsordner nicht erreichbar, speichert Tagwerk die neue Kopie lokal auf dem iPhone. Sobald der Ordner wieder erreichbar ist, erscheinen beide Stände zusammen. Mit Sicherungsordner bleiben die drei neuesten Kopien bis zu 30 Tage erhalten. Ohne Sicherungsordner bleiben lokale Kopien erhalten, bis du sie löschst.
 
 ## iCloud-Synchronisation
@@ -232,7 +240,7 @@ In einem Build mit CloudKit ist der Abgleich bei der ersten Nutzung und nach ein
 - Tagwerk synchronisiert lokale Aufgaben, Tagesplanung und Schätzungen, Notizen samt Anhängen, Tagebuch und Bible Study, Routinen, Gewohnheiten, Freunde mit Verlauf, Warte-Vermerke, abgeschlossene Fokuszeiten, Finanzen, Einkaufskategorien und übertragbare Einstellungen. Der Abgleich ist unabhängig von den Schaltern für den Dateiexport.
 - Kalender, Erinnerungen, GitHub und Jira liefern ihre Einträge nach Freigabe oder Anmeldung selbst. Kalender- und Listenkennungen können sich beim Wechsel ändern. Prüfe dann die Quellenauswahl und die Zuordnungen.
 - Zugangsdaten, Berechtigungen, lokale Sperren, Wecker und laufende Timer, Chats, Cache und persönliche Gesundheitsdaten sind ausgenommen. Health gibt erlaubte Werte erneut frei. Tagwerk filtert selbst geschriebene Messwerte beim Lesen heraus. Für vollständige eigene Erfassungen einschließlich der Mahlzeitendetails nutze zusätzlich eine verschlüsselte lokale Dateisicherung.
-- Tagwerk gleicht nach Änderungen, beim Wechsel in den Hintergrund und während der Nutzung regelmäßig ab. Offline bleiben Änderungen lokal, bis ein Abgleich gelingt. Der Abgleich überträgt auch Löschungen. Bei konkurrierenden Änderungen am selben Eintrag bestimmst du unter **Datensicherung**, welche Fassung gilt. Ausschalten beendet den Abgleich auf diesem Gerät und lässt den Stand in iCloud erhalten.
+- Tagwerk gleicht nach Änderungen, beim Wechsel in den Hintergrund und während der Nutzung regelmäßig ab. Offline bleiben Änderungen lokal, bis ein Abgleich gelingt. Der Abgleich überträgt auch Löschungen. Bei konkurrierenden Änderungen am selben Eintrag bestimmst du unter **Datensicherung**, welche Fassung gilt. Ändert sich während der Prüfung ein Konflikt oder kommt einer hinzu oder fällt weg, zeigt Tagwerk die verbleibenden Konflikte erneut zur Prüfung an. Ohne Konflikte läuft der Abgleich automatisch weiter. Unabhängige Änderungen bleiben erhalten. Ausschalten beendet den Abgleich auf diesem Gerät und lässt den Stand in iCloud erhalten.
 
 ### CloudKit für signierte Builds
 

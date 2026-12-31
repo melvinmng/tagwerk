@@ -2993,7 +2993,6 @@
   "Die Sicherheitskopie ließ sich nicht lesen. Der Sicherungsordner ist vielleicht nicht erreichbar.": "The safety copy could not be read. The backup folder may not be reachable.",
   "Die Sicherung ließ sich nicht wiederherstellen. Der vorherige Stand wurde zurückgeholt; eine Kopie steht unter „Sicherheitskopien“ in der Datensicherung.": "The backup could not be restored. The previous state was brought back; a copy is under “Safety copies” in the data backup.",
   "Diesen Stand zurückholen": "Restore this state",
-  "Dieser Stand lässt sich danach nicht mehr zurückholen.": "This state can no longer be restored afterwards.",
   "Kein Sicherungsordner gewählt. Die Kopien liegen nur auf diesem iPhone.": "No backup folder chosen. The copies are only on this iPhone.",
   "Noch keine Sicherheitskopien.": "No safety copies yet.",
   "Sicherheitskopie löschen?": "Delete safety copy?",
@@ -5733,5 +5732,11 @@
   "%lld geänderte Aufgaben übersprungen": "Skipped %lld changed tasks",
   "Rückgängig nicht möglich": "Unable to undo",
   "Teilweise rückgängig gemacht": "Partially undone",
-  "In diesem Kreis ist noch niemand.": "No one is in this circle yet."
+  "In diesem Kreis ist noch niemand.": "No one is in this circle yet.",
+  "%@\nDieser Stand lässt sich danach nicht mehr zurückholen.": "%@\nThis state can no longer be restored afterwards.",
+  "Die Sicherheitskopie vom %@ ließ sich nicht löschen. Prüfe, ob der Ordner erreichbar ist und du Dateien löschen darfst.": "Couldn’t delete the safety copy from %@. Check that the folder is available and you have permission to delete files.",
+  "Erneut löschen": "Try deleting again",
+  "Kopie vom %@ erneut löschen": "Try deleting the copy from %@ again",
+  "Aktuelle Konflikte prüfen": "Review current conflicts",
+  "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": "The conflicts have changed. Review the updated list."
 }
