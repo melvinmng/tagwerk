@@ -87,6 +87,13 @@ struct FinanceRecurringGroup: Identifiable {
     let monthlyTotal: Money
 
     var id: FinanceItemDirection { direction }
+
+    static func monthlyEquivalent(_ records: [FinanceRecurringRecord], today: FinanceDay) -> Decimal {
+        records.compactMap(\.forecastItem).reduce(0) { total, item in
+            guard !item.isPaused, item.end.map({ $0 >= today }) ?? true else { return total }
+            return total + FinanceRecurrence.monthlyEquivalent(of: item, on: today)
+        }
+    }
 }
 
 struct FinanceTrackedGoal {
@@ -139,7 +146,7 @@ extension FinanceModel {
         let today = forecastDay
         return FinanceItemDirection.allCases.map { direction in
             let members = records.filter { $0.direction == direction }
-            let monthlyTotal = monthlyEquivalent(members, today: today)
+            let monthlyTotal = FinanceRecurringGroup.monthlyEquivalent(members, today: today)
             return FinanceRecurringGroup(direction: direction, records: members, monthlyTotal: Money(rounding: monthlyTotal))
         }
     }
@@ -161,7 +168,7 @@ extension FinanceModel {
         let today = forecastDay
         let assignedPerMonth = recordID.map { id in
             let assigned = store.recurring().filter { $0.direction == .saving && $0.goalID == id }
-            return monthlyEquivalent(assigned, today: today)
+            return FinanceRecurringGroup.monthlyEquivalent(assigned, today: today)
         } ?? Decimal.zero
         let status = SavingsGoal.status(target: target, saved: saved, today: today, targetDay: targetDay, assignedPerMonth: assignedPerMonth)
         return FinanceTrackedGoal(saved: saved, remaining: max(.zero, target - saved),
@@ -201,13 +208,6 @@ extension FinanceModel {
     private var liquidAccounts: [FinanceAccountRecord] { store.accounts().filter(\.countsAsLiquid) }
 
     func monthlyAmount(for record: FinanceRecurringRecord) -> Money {
-        Money(rounding: monthlyEquivalent([record], today: forecastDay))
-    }
-
-    private func monthlyEquivalent(_ records: [FinanceRecurringRecord], today: FinanceDay) -> Decimal {
-        records.compactMap(\.forecastItem).reduce(0) { total, item in
-            guard !item.isPaused, item.end.map({ $0 >= today }) ?? true else { return total }
-            return total + FinanceRecurrence.monthlyEquivalent(of: item, on: today)
-        }
+        Money(rounding: FinanceRecurringGroup.monthlyEquivalent([record], today: forecastDay))
     }
 }

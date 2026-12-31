@@ -34,6 +34,7 @@ struct FinanceRecurringPage: View {
         struct Group: Identifiable {
             let source: FinanceRecurringGroup
             let records: [FinanceRecurringRecord]
+            let matchingMonthlyTotal: Money?
 
             var id: FinanceItemDirection { source.id }
         }
@@ -46,9 +47,11 @@ struct FinanceRecurringPage: View {
             let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
             search = term
             self.groups = groups.compactMap { group in
-                guard !term.isEmpty else { return Group(source: group, records: group.records) }
+                guard !term.isEmpty else { return Group(source: group, records: group.records, matchingMonthlyTotal: nil) }
                 let matches = group.records.filter { $0.title.localizedStandardContains(term) }
-                return matches.isEmpty ? nil : Group(source: group, records: matches)
+                guard !matches.isEmpty else { return nil }
+                let subtotal = FinanceRecurringGroup.monthlyEquivalent(matches, today: today)
+                return Group(source: group, records: matches, matchingMonthlyTotal: Money(rounding: subtotal))
             }
             deadlines = CancellationDeadline.upcoming(for: self.groups.flatMap(\.records), today: today)
         }
@@ -107,6 +110,13 @@ struct FinanceRecurringPage: View {
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondaryText)
                                 .accessibilityIdentifier("financeRecurring.total.\(group.source.direction.rawValue)")
+                        }
+                        if let subtotal = group.matchingMonthlyTotal {
+                            Text("Treffer: Ø \(FinanceText.forecastAmount(subtotal)) je Monat")
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(Color.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("financeRecurring.matches.\(group.id.rawValue)")
                         }
                         if group.source.records.contains(where: { !$0.isPaused && $0.intervalMonths > 1 && $0.endDay(before: today) == nil }) {
                             Text("Die Summe je Monat zählt Posten mit längerem Rhythmus anteilig. Die Prognose rechnet sie im Monat der Fälligkeit.").font(.caption).foregroundStyle(.secondaryText)
