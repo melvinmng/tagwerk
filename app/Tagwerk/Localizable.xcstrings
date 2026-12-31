@@ -18647,6 +18647,16 @@
         }
       }
     },
+    "Dieser Termin wurde abgesagt. Du kannst ihn nicht hinzufügen. Bestehende Termine bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event was cancelled. You can’t add it to your calendar. Existing events remain unchanged."
+          }
+        }
+      }
+    },
     "Dieser Zeitblock endet nach der Aufgabenfrist (%@).": {
       "localizations": {
         "en": {
