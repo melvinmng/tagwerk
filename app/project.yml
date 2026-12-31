@@ -76,7 +76,7 @@ targets:
         NSMicrophoneUsageDescription: "Tagwerk verarbeitet Sprache und auf Wunsch Schlafgeräusche lokal auf deinem iPhone."
         NSAlarmKitUsageDescription: "Tagwerk stellt deine Wecker und Wach-Prüfungen auch bei gesperrtem Bildschirm."
         NSMotionUsageDescription: "Tagwerk zählt Schritte und Bewegungen für deine Weckaufgaben."
-        NSFaceIDUsageDescription: "Tagwerk entsperrt damit gesperrte Notizen, private Ordner und den Bereich Finanzen."
+        NSFaceIDUsageDescription: "Tagwerk entsperrt damit gesperrte Notizen, private Ordner, Finanzen und Entscheidungen."
         NSCameraUsageDescription: "Tagwerk nutzt die Kamera für Fotos, Strichcodes und lokale Weckaufgaben."
         GitHubClientID: $(GITHUB_CLIENT_ID)
         JiraOAuthOrigin: $(JIRA_OAUTH_ORIGIN)

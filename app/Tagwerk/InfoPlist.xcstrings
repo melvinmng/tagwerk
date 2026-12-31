@@ -86,13 +86,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk entsperrt damit gesperrte Notizen, private Ordner und den Bereich Finanzen."
+            "value": "Tagwerk entsperrt damit gesperrte Notizen, private Ordner, Finanzen und Entscheidungen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk uses this to unlock locked notes, private folders and the Finance area."
+            "value": "Tagwerk uses this to unlock locked notes, private folders, finances and decisions."
           }
         }
       }

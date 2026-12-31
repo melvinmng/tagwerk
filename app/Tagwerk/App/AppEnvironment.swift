@@ -73,6 +73,8 @@ final class AppEnvironment {
     let noteLock: NoteLock
     /// The lock session of the finance area; separate from the one of the notes.
     let financeLock: FinanceLock
+    let decisionLock: DecisionLock
+    let decisions: DecisionStore
     let taskList: TaskListModel
     let financeTasks: FinanceTasks
     /// The one confirmation capsule ("Erledigt", "Vergeben", the plan's "Verschoben" …) with its timer; drawn by `undoCapsuleHost`.
@@ -367,6 +369,9 @@ final class AppEnvironment {
         self.noteLock = NoteLock(settings: settings, authenticator: authenticator)
         let financeLock = FinanceLock(settings: settings, authenticator: authenticator)
         self.financeLock = financeLock
+        let decisionLock = DecisionLock(settings: settings, authenticator: authenticator)
+        self.decisionLock = decisionLock
+        self.decisions = DecisionStore(container: context.container, lock: decisionLock)
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() },
                                     books: books,
@@ -776,6 +781,10 @@ final class AppEnvironment {
             hasFinanceData: { financeStore.hasData },
             onChanged: { [weak self] module, enabled in
                 guard let self else { return }
+                if module == .decisions && !enabled {
+                    self.decisionLock.lockNow()
+                    self.pluginPath.removeAll { $0 == .decisions }
+                }
                 if module == .remote {
                     Task {
                         if enabled {

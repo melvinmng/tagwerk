@@ -68,6 +68,7 @@ struct DestinationPage: View {
 
     @ViewBuilder private var page: some View {
         switch destination {
+        case .decisions: DecisionsPage()
         case .books: BooksPage()
         case .shopping: ShoppingListView(model: environment.shopping)
         case .shoppingSettings: ShoppingSettingsView()
