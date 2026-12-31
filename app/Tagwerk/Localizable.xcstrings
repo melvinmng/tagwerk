@@ -355,16 +355,6 @@
         }
       }
     },
-    "%@ Unterstützte Text-Hilfen (Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung, Text-Rezepte und Mahlzeitenschätzungen aus Text) laufen damit ausschließlich lokal auf deinem iPhone, ohne Daten an OpenAI zu senden und ohne ChatGPT-Freigabe. Fotos, Web-Links und ChatGPT-Planung erfordern weiterhin ChatGPT und deine jeweilige Freigabe.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ Supported text helpers (mail summaries, shopping sorting, translation, plain-text recipes and text-based meal estimates) run strictly on your iPhone without sending data to OpenAI and without ChatGPT consent. Photos, web links and ChatGPT planning still require ChatGPT and your respective consent."
-          }
-        }
-      }
-    },
     "%@ an %@": {
       "localizations": {
         "de": {
@@ -8309,6 +8299,16 @@
         }
       }
     },
+    "Als Aufgabennotiz übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as task notes"
+          }
+        }
+      }
+    },
     "Als Datei sichern": {
       "localizations": {
         "en": {
@@ -8515,6 +8515,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mark as read"
+          }
+        }
+      }
+    },
+    "Als neue Notiz sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as a new note"
           }
         }
       }
@@ -8854,6 +8864,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose another note …"
+          }
+        }
+      }
+    },
+    "Andere unterstützte Texthilfen können bei fehlender Verbindung auf das Apple-Modell ausweichen. Fotos, Weblinks und ChatGPT-Planung benötigen eine eigene Freigabe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other supported text features can use the Apple model when offline. Photos, web links and ChatGPT planning require separate permission."
           }
         }
       }
@@ -10514,6 +10534,16 @@
         }
       }
     },
+    "Auf diesem Gerät erstellt. Prüfe den Inhalt vor der Übernahme.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created on this device. Check the content before using it."
+          }
+        }
+      }
+    },
     "Auf diesem Gerät verdichten": {
       "localizations": {
         "en": {
@@ -10930,6 +10960,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Task details including notes and links"
+          }
+        }
+      }
+    },
+    "Aufgabennotiz ersetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace task notes"
           }
         }
       }
@@ -13558,6 +13598,16 @@
         }
       }
     },
+    "Brain Dump lokal gliedern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organize brain dump on this device"
+          }
+        }
+      }
+    },
     "Brain Dump mit laufendem Diktat": {
       "localizations": {
         "en": {
@@ -14896,6 +14946,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The on-device Apple model receives only the preview. Review the shorter selection before accepting it."
+          }
+        }
+      }
+    },
+    "Das lokale Modell hat zu wenig Platz für Text und Antwort. Versuche es mit einem kürzeren Abschnitt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local model cannot fit both the text and the response. Try a shorter section."
           }
         }
       }
@@ -22659,6 +22719,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Created"
+          }
+        }
+      }
+    },
+    "Erstellt auf diesem Gerät eine Vorschau. Speichert nichts automatisch.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creates a preview on this device. Nothing is saved automatically."
           }
         }
       }
@@ -32847,6 +32917,16 @@
         }
       }
     },
+    "Keine gültige lokale Vorschau. Es wurde nichts gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No valid local preview. Nothing was sent."
+          }
+        }
+      }
+    },
     "Keine kürzere Auswahl verfügbar.": {
       "localizations": {
         "en": {
@@ -35196,6 +35276,26 @@
         }
       }
     },
+    "Lokale Aufgabe anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create local task"
+          }
+        }
+      }
+    },
+    "Lokale Aufgabe anlegen: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create local task: %@"
+          }
+        }
+      }
+    },
     "Lokale Aufgaben": {
       "localizations": {
         "en": {
@@ -35232,6 +35332,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel local inspection"
+          }
+        }
+      }
+    },
+    "Lokale Vorschau": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local preview"
+          }
+        }
+      }
+    },
+    "Lokale Vorschau nicht mehr verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local preview is no longer available."
+          }
+        }
+      }
+    },
+    "Lokale Vorschau wird erstellt …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating local preview…"
           }
         }
       }
@@ -36929,6 +37059,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check against the package"
+          }
+        }
+      }
+    },
+    "Mit diesem Schalter kannst du Brain Dumps gliedern, Mails zusammenfassen und die Tagesübersicht erklären lassen. Wähle dafür die lokale Aktion. Sie sendet nichts an ChatGPT, auch bei Fehlern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn this on to organize brain dumps, summarize emails and explain your day. Choose the local action. It sends nothing to ChatGPT, even if an error occurs."
           }
         }
       }
@@ -46550,6 +46690,16 @@
         }
       }
     },
+    "Speichern fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save."
+          }
+        }
+      }
+    },
     "Speichern fehlgeschlagen. Bitte erneut versuchen.": {
       "localizations": {
         "en": {
@@ -48459,6 +48609,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Day assignments %lld"
+          }
+        }
+      }
+    },
+    "Tagesübersicht lokal erklären": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explain day on this device"
           }
         }
       }
