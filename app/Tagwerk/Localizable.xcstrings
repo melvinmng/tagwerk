@@ -19994,6 +19994,16 @@
         }
       }
     },
+    "Einige Einträge konnten nicht wiederhergestellt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some entries couldn’t be restored."
+          }
+        }
+      }
+    },
     "Einkauf": {
       "localizations": {
         "en": {
@@ -20865,22 +20875,22 @@
         }
       }
     },
+    "Entfernt alle Einträge ohne Notiz für diesen Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes all entries without a note for this day"
+          }
+        }
+      }
+    },
     "Entfernt den Artikel aus der Eingabe": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Removes the item from the input"
-          }
-        }
-      }
-    },
-    "Entfernt den Eintrag": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Removes the entry"
           }
         }
       }
