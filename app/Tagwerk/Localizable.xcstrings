@@ -47718,22 +47718,22 @@
         }
       }
     },
-    "Treffer: Ø %@ je Monat": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Matches: average of %@ per month"
-          }
-        }
-      }
-    },
     "Treffer auswählen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Select results"
+          }
+        }
+      }
+    },
+    "Treffer: Ø %@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matches: average of %@ per month"
           }
         }
       }

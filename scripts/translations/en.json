@@ -150,6 +150,8 @@
   "Die längere Arbeitszeit liegt außerhalb von 7 bis 21 Uhr oder über 12 Stunden.": "The longer working time is outside 7 AM to 9 PM or exceeds 12 hours.",
   "Die längere Arbeitszeit wird nicht gebraucht.": "The longer working time isn’t needed.",
   "Diese Aufgabe gibt es nicht.": "That task doesn’t exist.",
+  "Alle Wochen": "All weeks",
+  "Letzte Woche": "Last week",
   "Diese Woche": "This week",
   "Frühstück": "Breakfast",
   "Fällig %@ · %@": "Due %1$@ · %2$@",
@@ -4148,6 +4150,7 @@
   "minus %@": "minus %@",
   "Schulden": "Debts",
   "nicht liquide": "not liquid",
+  "Treffer: Ø %@ je Monat": "Matches: average of %@ per month",
   "Stand vom %@": "Data from %@",
   "Manuell erfasst": "Entered manually",
   "Verknüpftes Konto nicht verfügbar": "Linked account unavailable",
@@ -5686,7 +5689,5 @@
   "Nachname": "Last name",
   "Ein Vorname oder ein Nachname genügt.": "A first name or a last name is enough.",
   "Der Name konnte nicht geändert werden.": "Couldn’t change the name.",
-  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor.",
-  "Alle Wochen": "All weeks",
-  "Letzte Woche": "Last week"
+  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor."
 }
