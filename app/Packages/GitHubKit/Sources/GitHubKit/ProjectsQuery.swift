@@ -101,9 +101,11 @@ enum ProjectsQuery {
     /// Never run an unscoped no:assignee search. Each board has its own cursor.
     /// Request only IDs first so a card on multiple boards needs just one full read.
     static let unassignedItems = """
-    query($ids: [ID!]!, $cursor: String) {
+    query($ids: [ID!]!, $cursor: String, $includeMetadata: Boolean!) {
+      viewer { id login }
       nodes(ids: $ids) { ... on ProjectV2 {
         id closed
+        ... @include(if: $includeMetadata) { number title viewerCanUpdate \(fieldsSelection) }
         items(first: 100, after: $cursor, query: "is:issue is:open no:assignee") {
           pageInfo { hasNextPage endCursor }
           nodes { isArchived content { ... on Issue { id state repository { isArchived } } } }
@@ -135,7 +137,19 @@ enum ProjectsQuery {
             let id: String
             let closed: Bool
             let items: Page
+            let metadata: ProjectNode?
+
+            private enum CodingKeys: CodingKey { case id, closed, items, fields }
+
+            init(from decoder: Decoder) throws {
+                let values = try decoder.container(keyedBy: CodingKeys.self)
+                id = try values.decode(String.self, forKey: .id)
+                closed = try values.decode(Bool.self, forKey: .closed)
+                items = try values.decode(Page.self, forKey: .items)
+                metadata = values.contains(.fields) ? try ProjectNode(from: decoder) : nil
+            }
         }
+        let viewer: SearchData.Identity?
         let nodes: [Board?]
     }
 

@@ -24,6 +24,7 @@ struct FriendContactSheet: View {
     private enum DayChoice: Hashable { case today, yesterday, dayBefore, other }
 
     @State private var draft: FriendContactDraft
+    @State private var confirmsDiscard = false
     @State private var dayChoice: DayChoice = .today
     @State private var otherDate = Date()
 
@@ -111,7 +112,7 @@ struct FriendContactSheet: View {
                         }
                         .disabled(cannotSave)
                         .accessibilityIdentifier(AccessibilityID.Friends.contactSave)
-                        Button(role: .cancel, action: { dismiss() }) {
+                        Button(role: .cancel, action: cancel) {
                             Text("Abbrechen").frame(minHeight: 44)
                         }
                         .accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
@@ -125,7 +126,7 @@ struct FriendContactSheet: View {
             .toolbar {
                 if !putsPromptActionsInForm {
                     ToolbarItem(placement: .cancellationAction) {
-                        SheetToolbarButton(.cancel) { dismiss() }.accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
+                        SheetToolbarButton(.cancel, action: cancel).accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         SheetToolbarButton(.save, action: save)
@@ -136,6 +137,19 @@ struct FriendContactSheet: View {
             }
             .onChange(of: dayChoice) { updateDay(calendar: calendar, today: today) }
             .onChange(of: otherDate) { updateDay(calendar: calendar, today: today) }
+        }
+        .interactiveDismissDisabled(draft.hasNoteChanges)
+        .alert("Änderungen am Kontakteintrag verwerfen?", isPresented: $confirmsDiscard) {
+            Button("Verwerfen", role: .destructive) { dismiss() }
+            Button("Weiter bearbeiten", role: .cancel) {}
+        }
+    }
+
+    private func cancel() {
+        if draft.hasNoteChanges {
+            confirmsDiscard = true
+        } else {
+            dismiss()
         }
     }
 

@@ -192,14 +192,18 @@ private struct MonthDayDetail: View {
     }
 
     private func timedEventLabel(_ event: CalendarEvent, deadline: ImportantDeadline? = nil) -> some View {
-        let layout = typeSize >= .xxLarge
+        let time = MonthEventTime(event, calendar: model.calendar)
+        let stacked = typeSize >= .xxLarge || time?.spansDays == true
+        let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         return layout {
-            Text(DateText.time(event.start, calendar: model.calendar))
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: 64, alignment: .leading)
+            if let time {
+                Text("\(time.start)–\(time.end)")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: !stacked, vertical: true)
+                    .accessibilityLabel(Text("\(time.start) bis \(time.end)"))
+            }
             HStack(alignment: .firstTextBaseline) {
                 if let deadline {
                     DeadlineLine(deadline: deadline)
@@ -214,6 +218,7 @@ private struct MonthDayDetail: View {
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -231,7 +236,9 @@ struct PlanTaskPicker: View {
                 Button {
                     Task { await model.assign(task.id, to: day) }
                     dismiss()
-                } label: { TaskChoiceLabel(task: task, symbol: "calendar.badge.plus") }
+                } label: {
+                    TaskChoiceLabel(task: task, symbol: "calendar.badge.plus", titleOverride: BlockPlanner.blockTitle(for: task))
+                }
                 .foregroundStyle(.primary)
             }
             .overlay {
@@ -241,7 +248,8 @@ struct PlanTaskPicker: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .adaptiveListSearch(text: $search, prompt: Text("Aufgabe suchen"))
+            .adaptiveListSearch(text: $search, prompt: Text("Titel, #42 oder ABC-7"))
+            .autocorrectionDisabled()
             .navigationTitle(day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()

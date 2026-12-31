@@ -87,11 +87,14 @@ enum AccessibilityID {
         static let detailLogContact = "friendDetail.logContact"
         static let detailStatus = "friendDetail.status"
         static let historyRow = "friendDetail.historyRow"
+        static let historySearch = "friendDetail.historySearch"
+        static let historyClearSearch = "friendDetail.historyClearSearch"
         static let detailShowAll = "friendDetail.showAll"
         static let detailNote = "friendDetail.note"
         static let detailCircle = "friendDetail.circle"
         static let detailCustomToggle = "friendDetail.customToggle"
         static let detailCustomStepper = "friendDetail.customStepper"
+        static let detailRename = "friendDetail.rename"
         static let detailRefresh = "friendDetail.refresh"
         static let detailDelete = "friendDetail.delete"
         static let detailDeleteConfirm = "friendDetail.deleteConfirm"
@@ -113,10 +116,16 @@ enum AccessibilityID {
         static let contactPromptTitle = "friendContact.promptTitle"
         /// The sheet "Person ohne Kontakt anlegen".
         static let addGivenName = "friendAdd.givenName"
+        static let addNameWarning = "friendAdd.nameWarning"
         static let addFamilyName = "friendAdd.familyName"
         static let addCircle = "friendAdd.circle"
         static let addSave = "friendAdd.save"
         static let addCancel = "friendAdd.cancel"
+        /// The name editor for a person without a linked contact.
+        static let renameGivenName = "friendRename.givenName"
+        static let renameFamilyName = "friendRename.familyName"
+        static let renameSave = "friendRename.save"
+        static let renameCancel = "friendRename.cancel"
         /// The page Einstellungen › Freunde.
         /// `circle` is the raw value of the circle: close, friends or acquaintances.
         static func settingsCircle(_ circle: String) -> String { "friendsSettings.circle.\(circle)" }
@@ -253,6 +262,11 @@ enum AccessibilityID {
         static let health = "settings.access.health"
     }
 
+    enum SettingsSources {
+        static let activateVisible = "settings.sources.activateVisible"
+        static let deactivateVisible = "settings.sources.deactivateVisible"
+    }
+
     enum SettingsWaiting {
         static let followUpSwitch = "settings.waitingFollowUps"
         static let defaultFollowUp = "settings.waitingDefaultFollowUp"
@@ -363,6 +377,7 @@ enum AccessibilityID {
 
     enum Capture {
         static let waterMetric = "capture.waterMetric"
+        static let drinkDate = "capture.drinkDate"
         static let drinkBalance = "capture.drinkBalance"
         /// The budget line of the day head ("Ziel + Aktiv − Gegessen = Noch"): one element with a spoken sentence.
         static let budgetLine = "capture.budgetLine"
@@ -378,6 +393,8 @@ enum AccessibilityID {
         static let quickWeight = "capture.quickWeight"
         static let weightField = "capture.weightField"
         static let weightSave = "capture.weightSave"
+        static let workoutStart = "capture.workoutStart"
+        static let workoutEnd = "capture.workoutEnd"
         /// The weight row of the morning start.
         static let morningWeight = "capture.morningWeight"
         static let earlierGoalPlan = "capture.earlierGoalPlan"
@@ -396,6 +413,7 @@ enum AccessibilityID {
         static let steps = "weekReview.steps"
         static let calorieChart = "weekReview.calorieChart"
         static let stepChart = "weekReview.stepChart"
+        static let waterChart = "weekReview.waterChart"
         /// The link from the weight section of the weekly review to "Verlauf und Ziele".
         static let trendLink = "weekReview.trendLink"
         /// The line under the weight figures when the week holds no measurement.
@@ -556,6 +574,7 @@ enum AccessibilityID {
         /// The row of an account on the overview, named by the account.
         static func accountRow(_ name: String) -> String { "finance.account.\(name)" }
         /// The sheet of an account.
+        static let accountNameHint = "financeAccount.nameHint"
         static let accountName = "financeAccount.name"
         static let accountKind = "financeAccount.kind"
         static let accountLiquid = "financeAccount.liquid"
@@ -563,8 +582,9 @@ enum AccessibilityID {
         static let accountFirstBalance = "financeAccount.firstBalance"
         static let accountSave = "financeAccount.save"
         static let accountCancel = "financeAccount.cancel"
-        /// The sheet "Stände eintragen": the date, one field per account (named by the account) and "Sichern".
+        /// Balance entry sheet with the selected date, preview total and a field per account.
         static let balancesDate = "financeBalances.date"
+        static let balancesTotal = "financeBalances.total"
         static func balancesField(_ name: String) -> String { "financeBalances.field.\(name)" }
         static let balancesSave = "financeBalances.save"
         static let balancesCancel = "financeBalances.cancel"

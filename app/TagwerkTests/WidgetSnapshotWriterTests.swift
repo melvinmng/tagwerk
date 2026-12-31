@@ -144,6 +144,26 @@ struct WidgetSnapshotEnvironmentTests {
         #expect(day.goalKcal == budget.budget && day.kcal == budget.eatenKcal)
     }
 
+    @Test func makeSnapshot_usesNewerTodayCountAfterNavigatingToYesterday() async throws {
+        let health = FakeHealthStore()
+        let environment = try environment(health: health)
+        let capture = environment.capture
+        let today = capture.today.startDate(in: capture.calendar)
+        let yesterday = capture.today.adding(days: -1, calendar: capture.calendar)
+        let yesterdayStart = yesterday.startDate(in: capture.calendar)
+        health.steps = [DailySteps(start: today, count: 100)]
+        health.onStepsRead = { _ in
+            guard capture.isToday else { return }
+            health.steps = [DailySteps(start: today, count: 300), DailySteps(start: yesterdayStart, count: 500)]
+            await capture.go(to: yesterday)
+        }
+        defer { health.onStepsRead = nil }
+        await capture.reload()
+        await capture.waitForPrefetch()
+        #expect(capture.steps == 500)
+        #expect(environment.makeSnapshot().days[0].intake?.steps == 300)
+    }
+
     @Test func makeSnapshot_noStepsWithoutStepPermission() async throws {
         let health = FakeHealthStore(stepsAccess: .notAsked)
         let environment = try environment(health: health)

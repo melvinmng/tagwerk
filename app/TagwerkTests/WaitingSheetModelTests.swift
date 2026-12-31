@@ -158,7 +158,9 @@ struct WaitingSheetModelTests {
         let resting = task("Später", due: 5)
         let tasks = [active, resting]
         let model = make(tasks, planned: [active.id: today], blocks: [active.id: 3, resting.id: 1])
-        #expect(model.showsPlanning && model.deletesBlocks)
+        #expect(model.showsPlanning && !model.deletesBlocks)
+        model.deleteFutureBlocks = true
+        #expect(model.deletesBlocks)
         #expect(model.plannedDaysText == nil)
         #expect(model.futureBlocksText == "1 künftigen Zeitblock löschen")
         #expect(model.hint.contains("Bereits fällige Aufgaben bleiben sichtbar"))
@@ -166,6 +168,7 @@ struct WaitingSheetModelTests {
         #expect(!untouched.showsPlanning && !untouched.deletesBlocks)
         model.choice = .date(today)
         #expect(!model.showsPlanning && model.futureBlocksText == nil)
+        #expect(!model.deletesBlocks)
     }
 
     @Test func planning_editorUsesTheUnsavedDeadline() {
@@ -173,13 +176,75 @@ struct WaitingSheetModelTests {
         let model = make([item], planned: [item.id: today], blocks: [item.id: 2])
         #expect(!model.showsPlanning && !model.deletesBlocks)
         model.updateEditorDue(nil)
-        #expect(model.showsPlanning && model.deletesBlocks)
+        #expect(model.showsPlanning && !model.deletesBlocks)
+        model.deleteFutureBlocks = true
+        #expect(model.deletesBlocks)
         #expect(model.hint == "Bis dahin ruht die Aufgabe.")
         #expect(model.plannedDaysText == "Geplant für heute wird entfernt")
         #expect(model.futureBlocksText == "2 künftige Zeitblöcke löschen")
         model.updateEditorDue(item.due)
         #expect(!model.showsPlanning && !model.deletesBlocks)
         #expect(model.plannedDaysText == nil && model.futureBlocksText == nil)
+    }
+
+    @Test func planning_hiddenDeletionDoesNotReturnWithTheSameFollowUp() {
+        let item = task(due: 5)
+        let model = make([item], blocks: [item.id: 1])
+        model.deleteFutureBlocks = true
+        #expect(model.deletesBlocks)
+
+        model.choice = .beforeDue(7)
+        #expect(model.futureBlocksText == nil && !model.deleteFutureBlocks)
+        model.choice = .beforeDue(3)
+        #expect(model.futureBlocksText != nil && !model.deletesBlocks)
+        model.deleteFutureBlocks = true
+        #expect(model.deletesBlocks)
+    }
+
+    @Test func planning_changingWhichTasksLoseBlocksRequiresANewChoiceInBothDirections() {
+        let soon = task("Soon", due: 2)
+        let later = task("Later", due: 10)
+        let model = make([soon, later], blocks: [soon.id: 1, later.id: 1])
+        #expect(model.futureBlocksText == "1 künftigen Zeitblock löschen")
+        model.deleteFutureBlocks = true
+
+        model.choice = .days(3)
+        #expect(model.futureBlocksText == "2 künftige Zeitblöcke löschen")
+        #expect(!model.deleteFutureBlocks && !model.deletesBlocks)
+        model.deleteFutureBlocks = true
+        model.choice = .beforeDue(3)
+        #expect(model.futureBlocksText == "1 künftigen Zeitblock löschen")
+        #expect(!model.deleteFutureBlocks && !model.deletesBlocks)
+    }
+
+    @Test func planning_changesToTasksWithoutBlocksPreserveTheDeletionChoice() {
+        let planned = task("Planned", due: 2)
+        let blocked = task("With blocks", due: 10)
+        let model = make([planned, blocked], planned: [planned.id: today], blocks: [blocked.id: 1])
+        model.deleteFutureBlocks = true
+        #expect(model.plannedDaysText == nil)
+        model.choice = .none
+        #expect(model.plannedDaysText != nil && model.deletesBlocks)
+        model.choice = .date(day(7))
+        #expect(model.deletesBlocks)
+        model.deleteFutureBlocks = false
+        model.choice = .beforeDue(3)
+        #expect(!model.deleteFutureBlocks)
+    }
+
+    @Test func planning_editorResetsDeletionOnlyWhenTheUnsavedDeadlineChangesTheAffectedTasks() {
+        let item = task()
+        let model = make([item], blocks: [item.id: 1])
+        model.deleteFutureBlocks = true
+        model.updateEditorDue(task(due: 10).due)
+        #expect(model.choice == .beforeDue(3) && model.deletesBlocks)
+        model.updateEditorDue(task(due: 5).due)
+        #expect(model.deletesBlocks)
+
+        model.updateEditorDue(task(due: 3).due)
+        #expect(!model.showsPlanning && !model.deleteFutureBlocks)
+        model.updateEditorDue(nil)
+        #expect(model.choice == .days(3) && model.showsPlanning && !model.deletesBlocks)
     }
 
     @Test func overdueMark_isPreservedUntilANewDayIsChosen() throws {
@@ -205,12 +270,14 @@ struct WaitingSheetModelTests {
         #expect(!make([dueToday], planned: [dueToday.id: today]).showsPlanning)
     }
 
-    @Test func planning_countsFutureBlocks_switchDefaultsToDelete() {
+    @Test func planning_keepsFutureBlocksUntilDeletionIsEnabled() {
         let item = task()
         let model = make([item], blocks: [item.id: 2])
         #expect(model.showsPlanning && model.plannedDaysText == nil)
         #expect(model.futureBlocksText == "2 künftige Zeitblöcke löschen")
-        #expect(model.deleteFutureBlocks && model.deletesBlocks)
+        #expect(!model.deleteFutureBlocks && !model.deletesBlocks)
+        model.deleteFutureBlocks = true
+        #expect(model.deletesBlocks)
         model.deleteFutureBlocks = false
         #expect(!model.deletesBlocks)
         #expect(make([item], blocks: [item.id: 1]).futureBlocksText == "1 künftigen Zeitblock löschen")

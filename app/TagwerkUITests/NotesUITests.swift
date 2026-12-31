@@ -1,6 +1,26 @@
 import XCTest
 
 final class NotesUITests: UITestCase {
+    func testFolderSearchOnlyMatchesPathsAndOpensTheSelectedSubfolder() {
+        openNotes()
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        // The demo folder "Studium" contains a note with this title.
+        field.typeText("Literaturliste")
+        let empty = app.staticTexts["Keine eigenen Ordner gefunden."].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["Studium, 2"].exists)
+
+        replaceText(of: field, with: "Studium/Haus")
+        let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Studium › Hausarbeit")).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout))
+        hit.tap()
+        XCTAssertTrue(app.navigationBars["Hausarbeit"].waitForExistence(timeout: Self.timeout))
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Gliederung")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout))
+    }
+
     func testDuplicateFromContextMenuOpensIndependentCopy() {
         openNotes()
         let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen, ")).firstMatch

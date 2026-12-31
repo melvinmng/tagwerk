@@ -1,6 +1,5 @@
 import Foundation
 import GitHubKit
-import RemindersKit
 import SwiftUI
 
 /// "GitHub" section of the settings: login state, project choice and sign-out.
@@ -9,15 +8,19 @@ struct GitHubSettingsSection: View {
     @State private var loginModel: GitHubLoginModel?
 
     var body: some View {
-        @Bindable var settings = environment.settings
         Section {
             if environment.isGitHubActive {
                 LabeledContent("Angemeldet als") {
                     Text(verbatim: environment.gitHub.login ?? "…").foregroundStyle(.secondaryText)
                 }
                 NavigationLink(value: SettingsDestination.githubProjects) {
-                    LabeledContent("Projekte") { Text(verbatim: projectSummary).foregroundStyle(.secondaryText) }
+                    AdaptiveValueRow {
+                        Text("Projekte")
+                    } value: {
+                        Text(verbatim: projectSummary).foregroundStyle(.secondaryText)
+                    }
                 }
+                .accessibilityIdentifier("github.selection")
                 if environment.jira.provider == nil {
                     NavigationLink("GitHub-Kontakte") { RemoteContactLinksPage() }
                 }
@@ -38,38 +41,50 @@ struct GitHubSettingsSection: View {
     }
 
     private var projectSummary: String {
-        let all = environment.gitHub.projects
-        guard !all.isEmpty else { return "–" }
-        let selected = environment.settings.selectedProjectIDs.map(Set.init) ?? environment.gitHub.defaultSelectedProjectIDs
-        let count = selected.intersection(all.map(\.id)).count
-        return String(localized: "\(count) von \(all.count)")
+        RemoteSelection.summary(environment.settings.selectedProjectIDs.map(Set.init))
     }
 }
 
-/// The page "Projekte" of the GitHub settings: which projects the task lists show.
 struct GitHubProjectsPage: View {
     var preferredIDs: Set<String> = []
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        @Bindable var settings = environment.settings
         if environment.isGitHubActive {
-            SourceSelectionView(title: "Projekte", items: projectItems,
-                                defaultSelection: environment.gitHub.defaultSelectedProjectIDs,
-                                selection: $settings.selectedProjectIDs, source: .projects,
-                                reloading: environment.taskList.loadingSources.contains(.github),
-                                onReload: { Task { await environment.taskList.reload(only: [.github]) } })
-                .onChange(of: settings.selectedProjectIDs) { _, _ in
-                    Task { await environment.taskList.reload(only: [.github]) }
+            let settings = environment.settings
+            let session = environment.gitHub.account
+            let key = isDemo ? "github:demo" : environment.gitHub.viewerID.map { "github:" + $0 }
+            let selection = RemoteSelection(active: settings.selectedProjectIDs.map(Set.init),
+                                            remembered: key.flatMap { settings.rememberedSelection(for: $0) })
+            let group = RemoteSelectionPage.Group(id: "github", title: String(localized: "Projekte"), entries: projectItems)
+            RemoteSelectionPage(source: .github, groups: [group], selection: selection, canEdit: key != nil) {
+                await environment.taskList.reload(only: [.github])
+            } commit: { original, draft in
+                guard environment.isGitHubActive, environment.gitHub.account == session,
+                      settings.selectedProjectIDs.map(Set.init) == original.active else { return }
+                if let key { settings.rememberSelection(draft.manual, for: key) }
+                guard draft.active != original.active else { return }
+                settings.selectedProjectIDs = draft.active?.sorted()
+                Task {
+                    await environment.taskList.reload(only: [.github])
+                    await environment.projectProgress.reloadCatalog()
                 }
+            }
+            .id(session)
+            .id(key)
         } else {
             Form { GitHubLoginView(model: environment.makeGitHubLoginModel()) }
                 .navigationTitle("Projekte")
         }
     }
 
-    private var projectItems: [ListInfo] {
-        environment.gitHub.projects.sorted { preferredIDs.contains($0.id) && !preferredIDs.contains($1.id) }
-            .map { ListInfo(id: $0.id, title: $0.title, colorHex: nil, kind: .other) }
+    private var isDemo: Bool { environment.taskList.provider(for: .github) is DemoGitHubTaskProvider }
+
+    private var projectItems: [RemoteSelectionPage.Entry] {
+        if isDemo {
+            return [.init(id: DemoGitHubTaskProvider.projectID, title: "Beispiel-Projekt")]
+        }
+        return environment.gitHub.projects.sorted { preferredIDs.contains($0.id) && !preferredIDs.contains($1.id) }
+            .map { .init(id: $0.id, title: $0.title) }
     }
 }

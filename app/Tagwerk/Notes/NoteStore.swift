@@ -35,6 +35,7 @@ final class NoteStore {
     @ObservationIgnored let foldersCache = NoteFetchCache<NoteFolderRecord>()
     @ObservationIgnored let sessionsCache = NoteFetchCache<BibleStudySessionRecord>()
     @ObservationIgnored var dismissReadingPlanUndo: (@MainActor () -> Void)?
+    @ObservationIgnored var redistributionUndo: (planID: UUID, noticeID: UUID, dismiss: @MainActor () -> Void)?
     @ObservationIgnored let readingPlansCache = NoteFetchCache<BibleReadingPlanRecord>()
     @ObservationIgnored private var privateFolderIDsCache: Set<UUID>?
     @ObservationIgnored private var pendingFlushes: [UUID: @MainActor () -> Void] = [:]

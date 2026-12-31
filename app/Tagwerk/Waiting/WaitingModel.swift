@@ -176,8 +176,9 @@ final class WaitingModel {
             if let existing = entry.existing,
                WaitingDraft(personName: existing.personName, friendID: existing.friendID, note: existing.note,
                             followUp: existing.followUp, leadDays: existing.leadDays.flatMap { $0 > 0 ? $0 : nil }) == draft {
-                // A deadline edit can put a task to rest without changing the waiting mark.
-                if let original = entry.tasks.first, !entry.rests(withDue: original.due), entry.rests(withDue: task.due) {
+                // The user can request block deletion or change the deadline without editing the mark.
+                if let original = entry.tasks.first, entry.rests(withDue: task.due),
+                   entry.deletesBlocks || !entry.rests(withDue: original.due) {
                     _ = await planning.releaseForWaiting([task.id], deleteFutureBlocks: entry.deletesBlocks)
                 }
                 return

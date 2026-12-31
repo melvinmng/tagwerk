@@ -2,6 +2,10 @@ import XCTest
 
 /// The page of a person, taking people over, and deleting (#427, S2). Shared steps and the demo data: `FriendsUITestCase`.
 final class FriendsManageUITests: FriendsUITestCase {
+    override var friendsArguments: [String] {
+        super.friendsArguments + (name.contains("testHistorySearch") ? ["-TagwerkUITestFriendsHistorySearch"] : [])
+    }
+
     private func audit(_ screen: String) throws {
         try AuditAllowlist.audit(app, screen: screen, for: .all)
     }
@@ -11,6 +15,18 @@ final class FriendsManageUITests: FriendsUITestCase {
     }
 
     private var statusText: XCUIElement { app.staticTexts[AccessibilityID.Friends.detailStatus] }
+
+    private var historySearch: XCUIElement {
+        app.descendants(matching: .any)[AccessibilityID.Friends.historySearch].firstMatch
+    }
+
+    private var historySearchClear: XCUIElement { app.buttons[AccessibilityID.Friends.historyClearSearch] }
+
+    private func searchHistory(for query: String) {
+        dragUntilClearOfBars(historySearch, towardsTopWhileAbsent: true, what: "Contact history search")
+        historySearch.tap()
+        historySearch.typeText(query + "\n")
+    }
 
     func testContactPickerListsTheDemoContacts() throws {
         openFriends()
@@ -93,6 +109,30 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue(anna.label.contains("Noch offen"), "A person without an entry is not \"Noch offen\": \(anna.label)")
     }
 
+    func testMatchingNameShowsExistingCircleAndAllowsCreation() {
+        openFriends()
+        openAddMenu(AccessibilityID.Friends.addWithoutContact)
+        let given = app.textFields[AccessibilityID.Friends.addGivenName]
+        XCTAssertTrue(given.waitForExistence(timeout: Self.timeout))
+        given.tap()
+        given.typeText("Jonas")
+        let warning = app.staticTexts[AccessibilityID.Friends.addNameWarning]
+        XCTAssertFalse(warning.exists)
+        let family = app.textFields[AccessibilityID.Friends.addFamilyName]
+        family.tap()
+        family.typeText("Weber")
+        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(warning.label.contains("Enge Freunde"))
+        family.typeText("s")
+        XCTAssertTrue(warning.waitForNonExistence(timeout: Self.timeout))
+        family.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        let save = app.buttons[AccessibilityID.Friends.addSave]
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: Self.timeout))
+    }
+
     func testImportAddsTwoAndUpdatesOne() {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addFromContacts)
@@ -137,6 +177,42 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertEqual(historyRows.count, 3, "Undo did not restore the meeting")
     }
 
+    func testContactNoteSurvivesSwipeAndCancelAndDiscardKeepsSavedText() {
+        openFriends()
+        openFriend("Jonas")
+        openContactSheet()
+        let save = app.buttons[AccessibilityID.Friends.contactSave]
+        let note = app.descendants(matching: .any)[AccessibilityID.Friends.contactNote].firstMatch
+        typeIn(AccessibilityID.Friends.contactNote, text: "Umzug besprochen")
+        app.navigationBars.containing(.button, identifier: AccessibilityID.Friends.contactSave).firstMatch.swipeDown()
+        XCTAssertTrue(save.exists)
+        tapButton(AccessibilityID.Friends.contactCancel)
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(note.value as? String, "Umzug besprochen")
+        save.tap()
+        waitUntilGone(save)
+
+        let entry = historyRows.firstMatch
+        scrollClearOfNotice(entry)
+        dragUntilClearOfBars(entry, towardsTopWhileAbsent: true, what: "The saved contact")
+        XCTAssertTrue(entry.label.contains("Umzug besprochen"))
+        entry.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        tapButton(AccessibilityID.Friends.contactCancel)
+        waitUntilGone(save)
+
+        entry.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        replaceText(of: note, with: "Termin geplant")
+        tapButton(AccessibilityID.Friends.contactCancel)
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(note.value as? String, "Termin geplant")
+        tapButton(AccessibilityID.Friends.contactCancel)
+        tapButton("Verwerfen")
+        waitUntilGone(save)
+        XCTAssertTrue(entry.label.contains("Umzug besprochen"))
+    }
+
     func testDetailEditsAnExistingContactAndCanCancel() {
         openFriends()
         openFriend("Jonas")
@@ -170,6 +246,62 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertEqual(historyRows.count, 3, "Editing changed the number of entries")
         dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Contact status")
         XCTAssertTrue(statusText.label.contains("Heute telefoniert"))
+    }
+
+    func testHistorySearchFindsHiddenNoteAndOpensItsEditor() {
+        openFriends()
+        openFriend("Jonas")
+        let showAll = app.buttons[AccessibilityID.Friends.detailShowAll]
+        let olderEntry = historyRows.matching(NSPredicate(format: "label CONTAINS %@", "Übergabe am Bahnhof")).firstMatch
+        scrollTo(showAll)
+        XCTAssertFalse(olderEntry.exists)
+
+        searchHistory(for: "UBERGABE")
+        XCTAssertTrue(olderEntry.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(historyRows.count, 1, "The search also included another person's contact")
+        XCTAssertFalse(showAll.exists)
+
+        dragUntilClearOfBars(olderEntry, towardsTopWhileAbsent: false, what: "The older search result")
+        olderEntry.tap()
+        let save = app.buttons[AccessibilityID.Friends.contactSave]
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        let kind = app.segmentedControls[AccessibilityID.Friends.contactKind]
+        XCTAssertTrue(kind.buttons["Telefoniert"].isSelected)
+        let note = app.descendants(matching: .any)[AccessibilityID.Friends.contactNote].firstMatch
+        scrollTo(note)
+        XCTAssertEqual(note.value as? String, "Übergabe am Bahnhof")
+        tapButton(AccessibilityID.Friends.contactCancel)
+        waitUntilGone(save)
+
+        dragUntilClearOfBars(historySearchClear, towardsTopWhileAbsent: true, what: "Clear history search")
+        historySearchClear.tap()
+        scrollTo(showAll)
+        XCTAssertFalse(olderEntry.exists, "Clearing the search expanded the collapsed history")
+    }
+
+    func testHistorySearchMatchesContactKindAndRestoresExpandedHistory() {
+        openFriends()
+        openFriend("Jonas")
+        let showAll = app.buttons[AccessibilityID.Friends.detailShowAll]
+        scrollTo(showAll)
+        showAll.tap()
+        let olderEntry = historyRows.matching(NSPredicate(format: "label CONTAINS %@", "Übergabe am Bahnhof")).firstMatch
+        scrollTo(olderEntry)
+
+        searchHistory(for: "Zugfahrt")
+        let empty = app.staticTexts["Keine Kontakteinträge gefunden"]
+        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(historyRows.count, 0)
+        dragUntilClearOfBars(historySearchClear, towardsTopWhileAbsent: true, what: "Clear history search")
+        historySearchClear.tap()
+
+        searchHistory(for: "telefon")
+        XCTAssertTrue(olderEntry.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(historyRows.count, 1)
+        dragUntilClearOfBars(historySearchClear, towardsTopWhileAbsent: true, what: "Clear history search")
+        historySearchClear.tap()
+        scrollTo(olderEntry)
+        XCTAssertFalse(showAll.exists, "Clearing the search collapsed the expanded history")
     }
 
     func testCustomRhythmChangesTheLamp() {

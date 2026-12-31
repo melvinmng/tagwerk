@@ -28,6 +28,8 @@ final class InMemoryReminderStore: ReminderStore {
     private(set) var openReminderCalls = 0
     /// Lets a test exercise another action while a model is waiting for its reload.
     var beforeReadingOpenReminders: (@MainActor () async -> Void)?
+    /// Runs once after taking the snapshot, before returning it to the caller.
+    var afterReadingCompletedReminders: (@MainActor () async -> Void)?
     /// The periods `completedReminders` was asked for.
     private(set) var completedIntervals: [DateInterval] = []
 
@@ -54,12 +56,16 @@ final class InMemoryReminderStore: ReminderStore {
 
     func completedReminders(in interval: DateInterval, listIDs: Set<String>) async -> [ReminderRecord] {
         completedIntervals.append(interval)
-        return records.values
+        let completed = records.values
             .filter { record in
                 guard record.isCompleted, listIDs.contains(record.listID), let date = record.completedAt else { return false }
                 return interval.contains(date)
             }
             .sorted { $0.id < $1.id }
+        let afterReading = afterReadingCompletedReminders
+        afterReadingCompletedReminders = nil
+        await afterReading?()
+        return completed
     }
 
     func completionDates(in interval: DateInterval, listIDs: Set<String>?) async -> [Date] {

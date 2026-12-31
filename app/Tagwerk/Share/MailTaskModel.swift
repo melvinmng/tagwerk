@@ -59,6 +59,8 @@ final class MailTaskModel {
     private(set) var lastFollowUpMessage = ""
     private(set) var canUndoRevision = false
     @ObservationIgnored private var undoSnapshot: Snapshot?
+    /// An edit can restore the sent value, and confirming a suggestion never changes its value.
+    @ObservationIgnored private var editedSinceSend: Set<Field> = []
     /// Counts follow-ups and cancellations; an answer for an older count is dropped.
     @ObservationIgnored private var followUpGeneration = 0
 
@@ -137,22 +139,19 @@ final class MailTaskModel {
     func editTitle(_ value: String) {
         dropUndo()
         title = value
-        edited.insert(.title)
-        suggestedFields.remove(.title)
+        confirm(.title)
     }
 
     func editNotes(_ value: String) {
         dropUndo()
         notes = value
-        edited.insert(.notes)
-        suggestedFields.remove(.notes)
+        confirm(.notes)
     }
 
     func editDue(_ value: DueDate?) {
         dropUndo()
         updateDue(value)
-        edited.insert(.due)
-        suggestedFields.remove(.due)
+        confirm(.due)
     }
 
     func setDueTimeEnabled(_ enabled: Bool) {
@@ -171,10 +170,15 @@ final class MailTaskModel {
         }
     }
 
-    /// Keeps a proposed value as it is: the mark "Vorschlag" goes, a later proposal does not replace it.
+    /// Keep a typed or accepted value until the user asks for another revision.
     func confirm(_ field: Field) {
         suggestedFields.remove(field)
         edited.insert(field)
+        if followUpState == .sending {
+            editedSinceSend.insert(field)
+            // An older undo step could otherwise discard a confirmation if this answer changes nothing.
+            if canUndoRevision { dropUndo() }
+        }
     }
 
     // MARK: Summary
@@ -221,14 +225,14 @@ final class MailTaskModel {
     /// "Mit ChatGPT besprechen" is offered with the consent of the summary and while the mail has a text.
     var canFollowUp: Bool { hasConsent() && !bodyText.isEmpty }
 
-    /// One more request about the proposal: the mail again (subject, sender name, text), the fields as they are now with the ones
-    /// the user set by hand, and the message. A field the answer changes carries the mark "Vorschlag" again, also when the
-    /// user had set it (the message was about it); a field it repeats stays as it is. A due date the answer leaves out stays:
-    /// removing one is done by hand. One step of "Rückgängig" brings the fields from before back.
+    /// Send the mail, current fields, manual selections and comment. A revision can change fields set before sending.
+    /// Edits and confirmations made while waiting take precedence. Only the user can remove a due date.
+    /// Undo restores the fields and suggestion marks from immediately before the answer was applied.
     func revise(_ comment: String) async {
         let comment = comment.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canFollowUp, followUpState != .sending, phase != .loading, !comment.isEmpty else { return }
         lastFollowUpMessage = comment
+        editedSinceSend.removeAll()
         followUpState = .sending
         followUpGeneration += 1
         let mine = followUpGeneration
@@ -258,19 +262,19 @@ final class MailTaskModel {
         let before = Snapshot(title: title, notes: notes, due: due, lastDueTime: lastDueTime,
                               suggestedFields: suggestedFields, edited: edited)
         var changed = false
-        if answer.title != current.title {
+        if !editedSinceSend.contains(.title), answer.title != current.title {
             title = answer.title
             suggestedFields.insert(.title)
             edited.remove(.title)
             changed = true
         }
-        if answer.summary != current.summary {
+        if !editedSinceSend.contains(.notes), answer.summary != current.summary {
             notes = answer.summary
             if notes.isEmpty { suggestedFields.remove(.notes) } else { suggestedFields.insert(.notes) }
             edited.remove(.notes)
             changed = true
         }
-        if let newDue = answer.due, newDue != current.due {
+        if !editedSinceSend.contains(.due), let newDue = answer.due, newDue != current.due {
             updateDue(newDue)
             suggestedFields.insert(.due)
             edited.remove(.due)

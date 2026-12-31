@@ -19,11 +19,27 @@ final class ShoppingModel {
         case ready
     }
 
-    /// Result of adding items; each list holds item names.
+    /// The last saved quantity per open item in one submission.
+    struct QuantityChange: Equatable {
+        let name: String
+        let quantity: String
+
+        var feedback: String {
+            String(localized: "Menge für \(name) auf \(quantity) geändert")
+        }
+    }
+
+    /// Result of adding items.
     struct AddReport: Equatable {
         var added: [String] = []
         var reopened: [String] = []
+        /// Includes quantity changes for callers that need all duplicate names in input order.
         var alreadyOnList: [String] = []
+        var quantityChanges: [QuantityChange] = []
+        var unchanged: [String] {
+            let changed = Set(quantityChanges.map(\.name))
+            return alreadyOnList.filter { !changed.contains($0) }
+        }
         /// Names of open items whose quantity a recipe raised (EK4b); a second entry counts as added.
         var raised: [String] = []
         /// Names that could not be written.
@@ -57,6 +73,8 @@ final class ShoppingModel {
     @ObservationIgnored var onNamesChanged: (() -> Void)?
     @ObservationIgnored private var nameSignature: Set<String>?
 
+    @ObservationIgnored private var reloadID = 0
+    @ObservationIgnored private var loadedListID: String?
     @ObservationIgnored private var openRecords: [ReminderRecord] = []
     @ObservationIgnored private var completedRecords: [ReminderRecord] = []
 
@@ -72,20 +90,36 @@ final class ShoppingModel {
     // MARK: Loading
 
     func reload() async {
-        guard store.accessState == .fullAccess else { return clear(.accessDenied) }
-        guard let listID = settings.shoppingListID else { return clear(.noList) }
-        guard let list = store.lists().first(where: { $0.id == listID }) else { return clear(.listMissing) }
-        let current = now()
-        // The end lies slightly ahead, so an item completed this very moment is not cut off by clock rounding.
-        let window = DateInterval(start: current.addingTimeInterval(-Self.completedWindow), end: current.addingTimeInterval(60))
-        openRecords = await store.openReminders(in: [listID])
-        completedRecords = await store.completedReminders(in: window, listIDs: [listID])
-            .sorted { ($0.completedAt ?? .distantPast, $0.id) > ($1.completedAt ?? .distantPast, $1.id) }
-        state = .ready
-        listTitle = list.title
-        completedItems = completedRecords.map(Self.item)
-        refreshSections()
-        notifyIfNamesChanged()
+        reloadID &+= 1
+        let currentReloadID = reloadID
+        func isCurrent(_ listID: String) -> Bool {
+            currentReloadID == reloadID && store.accessState == .fullAccess && settings.shoppingListID == listID
+        }
+
+        // Settings can change before their reload starts. Follow the selection only until a newer reload takes over.
+        while currentReloadID == reloadID {
+            guard store.accessState == .fullAccess else { return clear(.accessDenied) }
+            guard let listID = settings.shoppingListID else { return clear(.noList) }
+            guard store.lists().contains(where: { $0.id == listID }) else { return clear(.listMissing) }
+            let current = now()
+            // The end lies slightly ahead, so an item completed this very moment is not cut off by clock rounding.
+            let window = DateInterval(start: current.addingTimeInterval(-Self.completedWindow), end: current.addingTimeInterval(60))
+            let open = await store.openReminders(in: [listID])
+            guard isCurrent(listID) else { continue }
+            let completed = await store.completedReminders(in: window, listIDs: [listID])
+            guard isCurrent(listID) else { continue }
+            guard let list = store.lists().first(where: { $0.id == listID }) else { return clear(.listMissing) }
+
+            loadedListID = listID
+            openRecords = open
+            completedRecords = completed.sorted { ($0.completedAt ?? .distantPast, $0.id) > ($1.completedAt ?? .distantPast, $1.id) }
+            state = .ready
+            listTitle = list.title
+            completedItems = completedRecords.map(Self.item)
+            refreshSections()
+            notifyIfNamesChanged()
+            return
+        }
     }
 
     /// Open and completed items of the shopping list with the date they were last touched; the source of the
@@ -161,6 +195,7 @@ final class ShoppingModel {
     }
 
     private func clear(_ newState: State) {
+        loadedListID = nil
         state = newState
         listTitle = nil
         openRecords = []
@@ -193,6 +228,7 @@ final class ShoppingModel {
     /// its quantity), a recently completed one is reopened, anything else becomes a new plain reminder.
     /// A caller that loaded the list just before passes `reloadFirst: false` to save the second read.
     func add(_ items: [ParsedItem], reloadFirst: Bool = true, existing policy: ExistingItemPolicy = .replaceQuantity) async -> AddReport {
+        let requestedListID = settings.shoppingListID
         if reloadFirst { await reload() }
         var report = AddReport()
         guard state == .ready, let listID = settings.shoppingListID else {
@@ -201,6 +237,13 @@ final class ShoppingModel {
             report.errorMessage = state == .accessDenied
                 ? TaskListModel.message(for: TaskWriteError.accessDenied)
                 : String(localized: "Es ist keine Einkaufsliste eingerichtet.")
+            return report
+        }
+        // A refresh may have followed a new selection while this submission was waiting.
+        guard requestedListID == listID, loadedListID == listID, store.accessState == .fullAccess else {
+            report.failed = items.map(\.name)
+            report.failedIndices = Array(items.indices)
+            report.errorMessage = String(localized: "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar.")
             return report
         }
         // The loaded state is carried along item by item, so a name given twice in one input is created once.
@@ -213,7 +256,13 @@ final class ShoppingModel {
                 if let existing = open[key] {
                     switch policy {
                     case .replaceQuantity:
-                        open[key] = try settingQuantity(item.quantity, on: existing, reopening: false)
+                        let saved = try settingQuantity(item.quantity, on: existing, reopening: false)
+                        open[key] = saved
+                        if let quantity = ShoppingItem.quantity(fromNotes: saved.notes).quantity,
+                           quantity != ShoppingItem.quantity(fromNotes: existing.notes).quantity {
+                            report.quantityChanges.removeAll { $0.name == existing.title }
+                            report.quantityChanges.append(QuantityChange(name: existing.title, quantity: quantity))
+                        }
                         report.alreadyOnList.append(existing.title)
                     case .raiseOrAppend(let locale):
                         let listed = ShoppingItem.quantity(fromNotes: existing.notes)
@@ -513,42 +562,77 @@ final class ShoppingModel {
     /// The start of "all time" for completed items. Not `Date.distantPast`: EventKit may refuse a range that wide.
     private static let beginningOfTime = Date(timeIntervalSince1970: 0)
 
-    /// Every completed reminder of the shopping list, however long ago it was completed; empty without a usable list.
-    private func allCompletedRecords() async -> [ReminderRecord] {
-        guard store.accessState == .fullAccess, let listID = settings.shoppingListID,
-              store.lists().contains(where: { $0.id == listID }) else { return [] }
+    private func allCompletedRecords(in listID: String) async -> [ReminderRecord] {
         let interval = DateInterval(start: Self.beginningOfTime, end: now().addingTimeInterval(60))
         return await store.completedReminders(in: interval, listIDs: [listID])
     }
 
     /// How many completed items the shopping list holds, also those older than the "Erledigt" section shows.
     func allCompletedCount() async -> Int {
-        await allCompletedRecords().count
+        guard store.accessState == .fullAccess, let listID = settings.shoppingListID,
+              store.lists().contains(where: { $0.id == listID }) else { return 0 }
+        return await allCompletedRecords(in: listID).count
     }
 
-    /// Deletes every completed item of the shopping list, also those completed longer ago than the "Erledigt" section
-    /// shows. Each one is checked against the shopping list first, so no other list is touched. Returns the number deleted.
+    enum DeletionScope {
+        case completed
+        case entireList
+    }
+
+    /// The question and the destructive button must refer to the same set, even across a reload.
+    struct DeletionPlan {
+        let scope: DeletionScope
+        let listID: String
+        let itemIDs: Set<String>
+        let completedCount: Int
+
+        var count: Int { itemIDs.count }
+    }
+
+    private func canDelete(in listID: String) -> Bool {
+        loadedListID == listID && settings.shoppingListID == listID && store.accessState == .fullAccess
+            && store.lists().contains { $0.id == listID && $0.isWritable }
+    }
+
+    /// Read both sets from the original list. An item checked off between reads can occur in both.
+    func prepareDeletion(_ scope: DeletionScope, in listID: String) async -> DeletionPlan? {
+        guard canDelete(in: listID) else { return nil }
+        var ids = Set<String>()
+        if scope == .entireList {
+            let open = await store.openReminders(in: [listID])
+            guard canDelete(in: listID) else { return nil }
+            ids.formUnion(open.map(\.id))
+        }
+        let completed = await allCompletedRecords(in: listID)
+        guard canDelete(in: listID) else { return nil }
+        ids.formUnion(completed.map(\.id))
+        return DeletionPlan(scope: scope, listID: listID, itemIDs: ids, completedCount: completed.count)
+    }
+
+    /// Immediate actions for callers without a confirmation dialog.
     @discardableResult
     func removeAllCompleted(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
-        let records = await allCompletedRecords()
-        return await remove(records, completedOnly: true, undo: undo, didRestore: didRestore)
+        guard let listID = settings.shoppingListID else { return 0 }
+        if state != .ready { await reload() }
+        guard let plan = await prepareDeletion(.completed, in: listID) else { return 0 }
+        return await remove(plan, undo: undo, didRestore: didRestore)
     }
 
-    /// The list, its categories and all name assignments stay in place.
     @discardableResult
     func clearList(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
-        guard state == .ready, let listID = settings.shoppingListID else { return 0 }
-        let records = await store.openReminders(in: [listID]) + (await allCompletedRecords())
-        guard settings.shoppingListID == listID else { return 0 }
-        return await remove(records, completedOnly: false, undo: undo, didRestore: didRestore)
+        guard state == .ready, let listID = settings.shoppingListID,
+              let plan = await prepareDeletion(.entireList, in: listID) else { return 0 }
+        return await remove(plan, undo: undo, didRestore: didRestore)
     }
 
-    private func remove(_ records: [ReminderRecord], completedOnly: Bool, undo: UndoCenter?,
-                        didRestore: @escaping @MainActor () -> Void) async -> Int {
+    @discardableResult
+    func remove(_ plan: DeletionPlan, undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
+        guard canDelete(in: plan.listID) else { return 0 }
         var deleted: [ReminderRecord] = []
-        for record in records {
-            guard let fresh = try? shoppingRecord(record.id), !completedOnly || fresh.isCompleted else { continue }
-            if (try? store.delete(id: fresh.id)) != nil { deleted.append(fresh) }
+        for id in plan.itemIDs {
+            guard let fresh = try? shoppingRecord(id), fresh.id == id, fresh.listID == plan.listID,
+                  plan.scope == .entireList || fresh.isCompleted else { continue }
+            if (try? store.delete(id: id)) != nil { deleted.append(fresh) }
         }
         offerDeletionUndo(deleted, undo: undo, didRestore: didRestore)
         await reload()

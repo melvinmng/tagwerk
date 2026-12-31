@@ -6,6 +6,7 @@ struct FinanceForecastPage: View {
     @State private var addsAccount = false
     @State private var entersBalances = false
     @State private var showTable = false
+    @State private var showsOnlyCountedItems = false
     @State private var sheet: PlannedSheet?
 
     private struct PlannedSheet: Identifiable {
@@ -17,6 +18,8 @@ struct FinanceForecastPage: View {
         let model = environment.finance
         let snapshot = model.forecastSnapshot
         let plannedDateWindow = snapshot?.plannedDateWindow
+        let filteredForecast = showsOnlyCountedItems ? snapshot?.forecast : nil
+        let plannedItems = model.plannedItems(in: filteredForecast)
         List {
             if let snapshot {
                 Section {
@@ -50,7 +53,16 @@ struct FinanceForecastPage: View {
             }
 
             Section {
-                ForEach(model.store.plannedItems(), id: \.id) { record in
+                if snapshot != nil {
+                    Toggle("Nur Posten in der Prognose", isOn: $showsOnlyCountedItems)
+                        .accessibilityIdentifier("financeForecast.onlyCountedItems")
+                }
+                if filteredForecast != nil && plannedItems.isEmpty {
+                    Text("Keine Einmalposten in der Prognose.")
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityIdentifier("financeForecast.noCountedItems")
+                }
+                ForEach(plannedItems, id: \.id) { record in
                     plannedRow(record, model: model, dateWindow: plannedDateWindow)
                 }
                 Button { sheet = PlannedSheet(mode: .create) } label: { Label("Einmalposten hinzufügen", systemImage: "plus.circle") }

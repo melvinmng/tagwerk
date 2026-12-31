@@ -6,7 +6,12 @@ public struct SavingsGoalStatus: Sendable, Hashable {
     public var assignedPerMonth: Money
     public var gapPerMonth: Money
     /// The target day is today or in the past.
-    public var isDue: Bool
+    public var isDue: Bool { remainingDays == 0 }
+    public var remainingDays: Int
+    /// Open goals with no complete month left use a countdown instead of a monthly comparison.
+    public var countdownDays: Int? {
+        !isReached && !isDue && remainingMonths == 0 ? remainingDays : nil
+    }
     public var isReached: Bool
     public var isOnTrack: Bool
 }
@@ -29,6 +34,6 @@ public enum SavingsGoal {
         let gap = isOnTrack ? Decimal(0) : max(0, required - assignedPerMonth)
         return SavingsGoalStatus(remainingMonths: months, requiredPerMonth: Money(rounding: required),
                                  assignedPerMonth: Money(rounding: assignedPerMonth), gapPerMonth: Money(rounding: gap),
-                                 isDue: months == 0, isReached: isReached, isOnTrack: isOnTrack)
+                                 remainingDays: max(0, today.days(to: targetDay)), isReached: isReached, isOnTrack: isOnTrack)
     }
 }

@@ -22,6 +22,7 @@ struct FocusCollectionView: View {
 struct FocusCollectionList: View {
     let weeks: [FocusCollectionWeek]
     @ScaledMetric(relativeTo: .body) private var scaledHeight = 150.0
+    @State private var query = ""
     @State private var selectedWeek: Date?
     @State private var selectedDay = 0
 
@@ -35,9 +36,26 @@ struct FocusCollectionList: View {
     }
 
     var body: some View {
-        List {
+        Group {
             if weeks.isEmpty {
-                firstSession
+                List { firstSession }
+            } else {
+                collection
+                    .adaptiveListSearch(text: $query, prompt: Text("Aufgabentitel suchen"))
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .scrollDismissesKeyboard(.interactively)
+            }
+        }
+        .navigationTitle("Sammlung")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
+    }
+
+    private var collection: some View {
+        List {
+            if let matches = FocusCollection.search(in: weeks, query: query, title: FocusTimerText.sessionTitle) {
+                searchResults(matches)
             } else {
                 DisclosureGroup {
                     WrappingTextLabel(text: String(localized: "Höhe nach Dauer (1, 10, 25, 50, 90 min) · gestrichelt: vorzeitig beendet"),
@@ -49,50 +67,65 @@ struct FocusCollectionList: View {
                     }
                     .frame(minHeight: 44)
                 }
-            }
-            ForEach(weeks) { week in
-                Section {
-                    ViewThatFits(in: .horizontal) {
-                        weekView(week).frame(minWidth: 7 * 44)
-                        ScrollView(.horizontal) { weekView(week).frame(width: 7 * 44) }
-                    }
-                    .padding(.vertical, 8)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6))
-                    if selectedWeek == week.start {
-                        let bricks = week.days[selectedDay]
-                        let name = FocusTimerText.weekdayNames(calendar: .tagwerk).long[selectedDay]
-                        WrappingTextLabel(text: FocusTimerText.dayAccessibility(weekday: name, bricks: bricks), style: .headline,
-                                          identifier: "focus.collection.summary")
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(Array(bricks.enumerated()), id: \.offset) { index, brick in
-                            sessionRow(brick)
-                                .accessibilityIdentifier("focus.collection.session.\(index)")
-                        }
-                    }
-                } header: {
-                    AdaptiveValueRow {
-                        WrappingTextLabel(text: String(localized: "Woche ab \(week.start.formatted(.dateTime.day().month()))"),
-                                          style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
-                    } value: {
-                        WrappingTextLabel(text: String(localized: "\(IntakeFormat.duration(minutes: week.focusedMinutes)) Fokus"),
-                                          style: .subheadline, compact: true, bold: true)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(FocusTimerText.weekHeader(start: week.start, focusedMinutes: week.focusedMinutes))
-                    .accessibilityAddTraits(.isHeader)
-                } footer: {
-                    Text(FocusTimerText.collectionSummary(week.summary)).foregroundStyle(.secondaryText)
+                ForEach(weeks) { week in
+                    weekSection(week)
                 }
             }
         }
-        .navigationTitle("Sammlung")
-        .navigationBarTitleDisplayMode(.inline)
-        .opaqueNavigationBar()
     }
 
-    private func sessionRow(_ brick: FocusBrick) -> some View {
+    @ViewBuilder private func searchResults(_ matches: [FocusBrick]) -> some View {
+        let duration = IntakeFormat.duration(minutes: FocusCollection.totalMinutes(matches))
+        WrappingTextLabel(text: String(localized: "Insgesamt \(duration) Fokus"), style: .headline,
+                          identifier: "focus.collection.search.total")
+            .accessibilityAddTraits(.isHeader)
+        if matches.isEmpty {
+            WrappingTextLabel(text: String(localized: "Keine Treffer für „\(query)“."), identifier: "focus.collection.search.empty")
+        }
+        ForEach(matches.indices, id: \.self) { index in
+            sessionRow(matches[index], showDate: true)
+                .accessibilityIdentifier("focus.collection.search.session.\(index)")
+        }
+    }
+
+    private func weekSection(_ week: FocusCollectionWeek) -> some View {
+        Section {
+            ViewThatFits(in: .horizontal) {
+                weekView(week).frame(minWidth: 7 * 44)
+                ScrollView(.horizontal) { weekView(week).frame(width: 7 * 44) }
+            }
+            .padding(.vertical, 8)
+            .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6))
+            if selectedWeek == week.start {
+                let bricks = week.days[selectedDay]
+                let name = FocusTimerText.weekdayNames(calendar: .tagwerk).long[selectedDay]
+                WrappingTextLabel(text: FocusTimerText.dayAccessibility(weekday: name, bricks: bricks), style: .headline,
+                                  identifier: "focus.collection.summary")
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(bricks.enumerated()), id: \.offset) { index, brick in
+                    sessionRow(brick)
+                        .accessibilityIdentifier("focus.collection.session.\(index)")
+                }
+            }
+        } header: {
+            AdaptiveValueRow {
+                WrappingTextLabel(text: String(localized: "Woche ab \(week.start.formatted(.dateTime.day().month()))"),
+                                  style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+            } value: {
+                WrappingTextLabel(text: String(localized: "\(IntakeFormat.duration(minutes: week.focusedMinutes)) Fokus"),
+                                  style: .subheadline, compact: true, bold: true)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(FocusTimerText.weekHeader(start: week.start, focusedMinutes: week.focusedMinutes))
+            .accessibilityAddTraits(.isHeader)
+        } footer: {
+            Text(FocusTimerText.collectionSummary(week.summary)).foregroundStyle(.secondaryText)
+        }
+    }
+
+    private func sessionRow(_ brick: FocusBrick, showDate: Bool = false) -> some View {
         let title = FocusTimerText.sessionTitle(brick)
-        let detail = FocusTimerText.sessionDetail(brick, calendar: .tagwerk)
+        let detail = FocusTimerText.sessionDetail(brick, calendar: .tagwerk, showDate: showDate)
         return HStack(alignment: .top, spacing: 8) {
             BrickShape(isEndedEarly: brick.piece.isEndedEarly)
                 .frame(width: 16, height: 16)

@@ -174,8 +174,16 @@ final class RoutineUITests: UITestCase {
     private func openWeeklyPlanning(reviewing week: String) {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick", matching: true).tap()
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        let shortcut = app.buttons["Woche reflektieren"].firstMatch
+        scrollTo(shortcut)
+        shortcut.tap()
+        let question = app.staticTexts["Was lief gut?"].firstMatch
+        eventually("The reflection shortcut did not reach the questions") { question.exists && question.isHittable }
+        waitUntilScreenIsStable()
         let start = app.buttons["Wochenplanung starten"].firstMatch
-        scrollTo(start)
+        dragUntilClearOfBars(start, towardsTopWhileAbsent: false, what: "Weekly planning action")
         start.tap()
         XCTAssertTrue(app.navigationBars["Wochenplanung"].waitForExistence(timeout: Self.timeout), "The weekly planning did not open")
         let heading = app.descendants(matching: .any).matching(

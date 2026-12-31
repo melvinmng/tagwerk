@@ -46,9 +46,27 @@ struct RecipeListedItemsTests {
 
     @Test func apply_checkedExistingItem_raisesQuantity() async {
         let report = await RecipeImporter.apply([candidate("Zwiebeln", "1")], model: model, categories: categories, locale: german)
-        #expect(report.raised == ["Zwiebeln"])
+        #expect(report.raised == ["Zwiebeln"] && report.quantityChanges.isEmpty)
         #expect(report.added.isEmpty && report.failed.isEmpty)
         #expect(records(titled: "Zwiebeln").map(\.notes) == ["3"], "one entry, quantity raised from 2 to 3")
+    }
+
+    @Test func partialImportReportsFailedQuantitiesAndKeepsTheSuccessfulIncreaseOnce() async throws {
+        store.failingSaveIDs = ["plain", "pinch"]
+        let items = [candidate("Ingwer", "10 g"), candidate("Zwiebeln", "1"), candidate("Salz", "1 Prise")]
+        var submission = RecipeSubmission.ready
+        let started = submission.begin()
+        #expect(started)
+        let report = await RecipeImporter.apply(items, model: model, categories: categories, locale: german)
+        #expect(submission.complete(report, saveNote: { false }) == nil)
+        #expect(submission.begin() == false)
+        let acknowledged = submission.acknowledge()
+        let feedback = try #require(acknowledged)
+        #expect(feedback.summary == "1 übernommen, 2 fehlgeschlagen.")
+        #expect(feedback.failed == ["Ingwer", "Salz"])
+        #expect(feedback.reason == "save failed")
+        #expect(records(titled: "Zwiebeln").map(\.notes) == ["3"])
+        #expect(store.saveCount == 1 && store.createCount == 0)
     }
 
     @Test func apply_checkedExistingItem_withoutSum_addsSecondEntry() async {

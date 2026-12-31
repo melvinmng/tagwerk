@@ -174,3 +174,87 @@ extension GitHubAssigneeTests {
         #expect(transport.requests.last?.url?.query == "per_page=100&page=2")
     }
 }
+
+extension GitHubTaskProviderReadTests {
+    @Test func automaticDiscoveryAddsSharedBoardsWithoutEnumeratingRepositories() async throws {
+        startDiscovery()
+        enqueueNodes([])
+        let source = makeProvider()
+        _ = try await source.openTasks()
+        #expect(!source.projects.contains { $0.id == "PVT_foreign" })
+        Fixtures.enqueueAssignedIssues(on: transport)
+        let tasks = try await source.openTasks()
+        let shared = try #require(tasks.first { $0.id.rawValue == "I_3" })
+        #expect(shared.statuses.map(\.subContainerID) == ["PVT_foreign"])
+        #expect(shared.due == DueDate(year: 2026, month: 11, day: 25))
+        #expect(transport.requests.count == 7)
+        #expect(transport.requests.allSatisfy { $0.url?.path == "/graphql" })
+        #expect(transport.requests.last?.bodyString.contains(#""includeMetadata":false"#) == true)
+    }
+
+    @Test func deselectedSharedBoardNeverExpandsTheUnassignedSearch() async throws {
+        Fixtures.enqueueAssignedIssues(on: transport)
+        let source = makeProvider(selection: ["PVT_1"])
+        let tasks = try await source.openTasks()
+        #expect(tasks.map(\.id.rawValue) == ["I_1"])
+        #expect(source.projects.contains { $0.id == "PVT_foreign" })
+        let request = try #require(transport.requests.last?.bodyString)
+        #expect(request.contains("no:assignee") && !request.contains("PVT_foreign"))
+    }
+
+    @Test func explicitlySelectedSharedBoardSurvivesItsLastAssignmentAndCanReturnAfterRevocation() async throws {
+        let source = makeProvider(selection: ["PVT_foreign"])
+        let team = #"{"id":"PVT_foreign","number":4,"title":"Team","closed":false,"viewerCanUpdate":false,"fields":{"nodes":[]},"items":{"nodes":[],"pageInfo":{"hasNextPage":false}}}"#
+        for entry in [team, "null", team] {
+            startDiscovery()
+            enqueueNodes([entry])
+            let tasks = try await source.openTasks()
+            #expect(tasks.isEmpty)
+            let project = source.projects.first { $0.id == "PVT_foreign" }
+            #expect((project != nil) == (entry == team))
+            #expect(project?.canWrite != true)
+            #expect(transport.requests.last?.bodyString.contains(#""includeMetadata":true"#) == true)
+        }
+        #expect(transport.requests.count == 9)
+    }
+
+    @Test func revokedDuringDiscoveryDropsThePlacementAndDoesNotInventAPersonalIssue() async throws {
+        Fixtures.enqueueAssignedIssues(on: transport, unassigned: #"{"data":{"nodes":[null]}}"#)
+        let source = makeProvider(selection: ["PVT_foreign"])
+        let tasks = try await source.openTasks()
+        #expect(tasks.isEmpty && source.outsideProjects.isEmpty)
+        #expect(!source.projects.contains { $0.id == "PVT_foreign" })
+        #expect(cache.snapshot?.records.map(\.issueID) == ["I_1"])
+    }
+
+    @Test func partialRateLimitPreservesCacheButAccountMismatchCannotReuseIt() async throws {
+        let source = makeProvider()
+        Fixtures.enqueueAssignedIssues(on: transport)
+        let first = try await source.openTasks()
+        startDiscovery()
+        transport.enqueueJSON("/graphql", #"{"errors":[{"type":"RATE_LIMITED","message":"Slow down"}],"data":{"nodes":[null,null,null]}}"#)
+        let offline = try await source.openTasks()
+        #expect(offline == first && source.offlineReason == "Slow down")
+        startDiscovery()
+        transport.enqueueJSON("/graphql", #"{"data":{"viewer":{"id":"U2","login":"another"},"nodes":[]}}"#)
+        await #expect(throws: TaskWriteError.accessDenied) { try await source.openTasks() }
+        #expect(source.cachedTasks.isEmpty && source.projects.isEmpty)
+        #expect(cache.snapshot?.records.isEmpty == true)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func logoutDuringBoardLookupDiscardsLateDiscovery() async throws {
+        let source = makeProvider()
+        let gate = AsyncGate()
+        transport.enqueueJSON("/graphql", Fixtures.viewerProjects)
+        transport.enqueueJSON("/graphql", Fixtures.assignedPage1)
+        transport.enqueueJSON("/graphql", Fixtures.assignedPage2)
+        transport.enqueue("/graphql", .gatedJSON(gate, Fixtures.noUnassigned))
+        let reading = Task { try await source.openTasks() }
+        await gate.waitUntilEntered()
+        source.forgetAccount()
+        await gate.release()
+        let tasks = try await reading.value
+        #expect(tasks.isEmpty && source.projects.isEmpty && source.login == nil)
+        #expect(cache.snapshot == nil)
+    }
+}

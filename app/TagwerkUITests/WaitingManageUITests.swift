@@ -197,6 +197,25 @@ final class WaitingManageUITests: WaitingUITestCase {
         XCTAssertEqual(open, (closed ?? 0) + 3, "\"Alle\" must count the resting tasks only while their section is open")
     }
 
+    func testCollapsingWaitingDropsSelectionEvenAfterReopening() throws {
+        openTasks()
+        expandWaiting()
+        tapButton("Auswählen")
+        tapButton("Alle")
+        let summary = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
+        eventually("Select all should include the three resting tasks") { (self.selectedCount() ?? 0) > 3 }
+        let open = try XCTUnwrap(selectedCount())
+        scrollClearOfTabBar(waitingHeader, above: summary, maxSwipes: 16).tap()
+        eventually("Closing the section should drop all three resting tasks") {
+            (self.waitingHeader.value as? String) == "eingeklappt" && self.selectedCount() == open - 3
+        }
+        scrollClearOfTabBar(waitingHeader, above: summary).tap()
+        eventually("Reopening should leave the resting tasks unselected") {
+            (self.waitingHeader.value as? String) == "aufgeklappt" && self.app.navigationBars.buttons["Alle"].exists
+        }
+        XCTAssertEqual(selectedCount(), open - 3)
+    }
+
     func testEditorWaitingSectionAudit() throws {
         openTasks()
         openEditor(of: "Bericht überarbeiten")
@@ -248,7 +267,13 @@ final class WaitingManageUITests: WaitingUITestCase {
         XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The resting task is not found")
         XCTAssertTrue(hit.label.contains("wartet auf Mira"), "The hit has no badge: \(hit.label)")
         hit.press(forDuration: 1.0)
-        onScreen(label: "Vermerk bearbeiten …").tap()
+        let edit = onScreen(label: "Vermerk bearbeiten …")
+        for label in ["Heute", "Morgen", "Anderer Tag …"] {
+            let actions = app.buttons.matching(NSPredicate(format: "label == %@", label))
+            XCTAssertFalse(actions.allElementsBoundByIndex.contains { $0.isHittable },
+                           "The resting task still offers \(label)")
+        }
+        edit.tap()
         // The search closes first, then the sheet of the mark opens.
         XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout + 5),
                       "The waiting sheet did not open")

@@ -132,6 +132,7 @@ struct BibleReadingPlanSheet: View {
             }
             .frame(minHeight: 44)
             .accessibilityIdentifier("readingPlan.setup.amount")
+            weekdayPresets(model)
             weekdayButtons(model)
             resultRow(model)
         } header: {
@@ -159,6 +160,41 @@ struct BibleReadingPlanSheet: View {
         }
         .frame(minHeight: 44)
         .accessibilityIdentifier("readingPlan.setup.unit")
+    }
+
+    private func weekdayPresets(_ model: BibleReadingPlanSetupModel) -> some View {
+        ActionGridLayout(gap: 6) {
+            weekdayPreset(.workweek, title: Text("Mo–Fr"), spokenTitle: Text("Montag bis Freitag"), model: model)
+            weekdayPreset(.weekend, title: Text("Wochenende"), model: model)
+            weekdayPreset(.daily, title: Text("Täglich"), model: model)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Lesetage")
+    }
+
+    private func weekdayPreset(_ preset: BibleReadingPlanSetupModel.WeekdayPreset, title: Text,
+                               spokenTitle: Text? = nil, model: BibleReadingPlanSetupModel) -> some View {
+        let selected = model.weekdayPreset == preset
+        let shape = RoundedRectangle(cornerRadius: 12)
+        return Button {
+            model.apply(preset)
+        } label: {
+            title
+                .font(.subheadline.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(selected ? Color.accentColor.opacity(0.17) : Color.primary.opacity(0.055), in: shape)
+                .overlay {
+                    if selected { shape.strokeBorder(Color.accentColor, lineWidth: 1.5) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spokenTitle ?? title)
+        .accessibilityInputLabels(spokenTitle.map { [$0, title] } ?? [title])
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("readingPlan.setup.preset.\(preset.rawValue)")
     }
 
     /// Seven buttons Monday to Sunday, laid out like the reminder times of Bible Study.

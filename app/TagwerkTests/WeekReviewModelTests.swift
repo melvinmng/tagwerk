@@ -261,6 +261,34 @@ struct WeekReviewModelTests {
         GoalPlan(validFrom: day, kcal: kcal, waterMilliliters: 2000, stepsPerDay: 8000, workoutMinutesPerWeek: 150)
     }
 
+    @Test func waterChart_usesEachDaysGoalAndDistinguishesZeroMissingAndFuture() async throws {
+        let monday = PlanDay(year: 2026, month: 11, day: 16)
+        let tuesday = monday.adding(days: 1, calendar: calendar)
+        var first = plan(from: monday, kcal: 2300)
+        first.waterMilliliters = 1750
+        let model = makeWithBudgets(FakeHealthStore(), plans: [first, plan(from: tuesday, kcal: 2300)])
+        store.addDrink(DrinkValue(id: UUID(), date: monday.startDate(in: calendar), milliliters: 1825))
+        await model.reload()
+        let days = try #require(model.review?.days)
+        #expect(days[0].waterChartValue == 1825)
+        #expect(days[0].waterChartLabel(weekday: "Mo").filter(\.isNumber) == "18251750")
+        #expect(days[1].waterChartValue == nil)
+        let missing = days[1].waterChartLabel(weekday: "Day")
+        #expect(missing.filter(\.isNumber) == "2000")
+
+        var zero = days[2]
+        zero.waterMilliliters = 0
+        #expect(zero.waterChartValue == 0)
+        #expect(zero.waterChartLabel(weekday: "Day").filter(\.isNumber) == "02000")
+
+        var future = days[3]
+        future.waterMilliliters = 500
+        #expect(future.waterChartValue == nil)
+        let upcoming = future.waterChartLabel(weekday: "Day")
+        #expect(upcoming.filter(\.isNumber) == "2000")
+        #expect(upcoming != missing)
+    }
+
     @Test func weekReview_dayWithinBudget_usesPlanAndStoredHealthOfThatDay() async {
         let monday = PlanDay(year: 2026, month: 11, day: 16)
         let health = FakeHealthStore()

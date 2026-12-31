@@ -4,7 +4,7 @@ import XCTest
 /// balance them (`ui-test-durations.txt`); every audit is one test with a fresh start and the fixed clock.
 ///
 /// The demo data holds six local tasks with a waiting mark and two marks whose task is gone (`-TagwerkUITestWaiting`, see
-/// `DemoData.seedWaiting`). The tests check identifiers and the beginning of texts, never a date. The advice card stays off (no
+/// `DemoData.seedWaiting`). Date assertions use a fixed clock. The advice card stays off (no
 /// `-TagwerkUITestAdvice`), so the head of the list does not move.
 @MainActor
 class WaitingUITestCase: UITestCase {

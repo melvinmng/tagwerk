@@ -197,6 +197,26 @@ final class FinanceModel {
         (balancesAgeInDays ?? 0) >= Self.staleAfterDays
     }
 
+    enum AccountNameMatch: Equatable {
+        case active, archived, both
+    }
+
+    /// The sheet only needs to know where the name occurs. Never look up accounts behind the lock.
+    func accountNameMatch(_ name: String, excluding id: UUID?) -> AccountNameMatch? {
+        let candidate = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !candidate.isEmpty, settings.financeEnabled, !lock.isConcealed else { return nil }
+
+        var match: AccountNameMatch?
+        for account in store.accounts(includingArchived: true) where account.id != id {
+            let existing = account.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard existing.caseInsensitiveCompare(candidate) == .orderedSame else { continue }
+            let status: AccountNameMatch = account.isArchived ? .archived : .active
+            if let match, match != status { return .both }
+            match = status
+        }
+        return match
+    }
+
     // MARK: Writing accounts
 
     /// Creates an account (`id == nil`) or changes one. A new account may get a first balance, dated today by default.
@@ -213,6 +233,24 @@ final class FinanceModel {
     }
 
     // MARK: Balances
+
+    struct HistoryLine {
+        let balance: FinanceBalanceRecord
+        let changeCents: Decimal?
+    }
+
+    func balanceHistory(of accountID: UUID) -> [HistoryLine] {
+        let balances = store.balances(of: accountID)
+        // The store returns newest first. Subtract in Decimal so even opposite extremes from a backup fit.
+        return balances.indices.map { index in
+            let balance = balances[index]
+            let previous = index + 1
+            let change = previous < balances.count
+                ? Decimal(balance.amountCents) - Decimal(balances[previous].amountCents)
+                : nil
+            return HistoryLine(balance: balance, changeCents: change)
+        }
+    }
 
     struct BalanceEntryLine: Identifiable {
         let id: UUID

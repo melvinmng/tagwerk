@@ -47,15 +47,18 @@ public struct GitHubAPI: Sendable {
             )
             if let viewer = data.viewer {
                 guard viewer.login == login, !viewer.id.isEmpty, viewerID == nil || viewer.id == viewerID else {
-                    throw GitHubAPIError.decoding("Inconsistent GitHub account")
+                    throw TaskWriteError.accessDenied
                 }
                 viewerID = viewer.id
             }
             for case let node? in data.search.nodes {
+                // A stale search hit must never expand discovery to another person's boards.
+                guard let assignees = node.content.assignees,
+                      AssigneeRules.contains(assignees.nodes.map(\.login), login), node.content.state == "OPEN" else { continue }
                 guard let record = Self.record(node, projects: projectsByID) else {
                     // Report what the query can see. A hidden project is not proof that none exists.
                     guard data.viewer != nil, node.content.assignees != nil,
-                          node.projectItems?.nodes.allSatisfy({ !$0.isArchived && $0.project == nil }) == true,
+                          node.projectItems?.nodes.isEmpty == true,
                           let candidate = node.content.record(placements: []), candidate.isOpen,
                           AssigneeRules.contains(candidate.assignees, login) else { continue }
                     unplaced[candidate.issueID] = candidate
@@ -70,7 +73,10 @@ public struct GitHubAPI: Sendable {
 
         // Retain a selected team board when its last personal assignment is removed.
         let scope = selectedProjectIDs ?? Set(projectsByID.keys).union(knownProjectIDs)
-        let candidates = try await unassignedIssueIDs(in: scope).sorted()
+        let boards = try await unassignedIssueIDs(in: scope, missing: scope.subtracting(projectsByID.keys),
+                                                  login: login, viewerID: viewerID)
+        for project in boards.projects { projectsByID[project.id] = project }
+        let candidates = boards.ids.sorted()
         for start in stride(from: 0, to: candidates.count, by: 50) {
             let batch = Array(candidates[start...].prefix(50))
             let data: ProjectsQuery.Nodes<ProjectsQuery.IssueData.IssueNode?> = try await query(
@@ -89,6 +95,15 @@ public struct GitHubAPI: Sendable {
                     projectsByID[placement.project.id] = placement.project
                 }
                 issues[id] = record
+            }
+        }
+        // The later board lookup can observe a revocation during the assigned search.
+        // Never reinterpret a revoked placement as a projectless personal issue.
+        for id in boards.revoked { projectsByID[id] = nil }
+        if !boards.revoked.isEmpty {
+            for id in Array(issues.keys) {
+                issues[id]?.placements.removeAll { boards.revoked.contains($0.project.id) }
+                if issues[id]?.placements.isEmpty == true { issues[id] = nil }
             }
         }
         let projects = projectsByID.values.sorted { ($0.number, $0.id) < ($1.number, $1.id) }
@@ -110,23 +125,41 @@ public struct GitHubAPI: Sendable {
     private struct BoardPage: Encodable, Sendable {
         let ids: [String]
         let cursor: String?
+        var includeMetadata = false
     }
 
-    private func unassignedIssueIDs(in scope: Set<String>) async throws -> Set<String> {
+    private struct BoardSnapshot {
+        var ids = Set<String>()
+        var projects = [ProjectInfo]()
+        var revoked = Set<String>()
+    }
+
+    private func unassignedIssueIDs(in scope: Set<String>, missing: Set<String>, login: String,
+                                    viewerID: String?) async throws -> BoardSnapshot {
         let projects = scope.sorted()
         var pages = stride(from: 0, to: projects.count, by: 50).map {
-            BoardPage(ids: Array(projects[$0...].prefix(50)), cursor: nil)
+            let ids = Array(projects[$0...].prefix(50))
+            return BoardPage(ids: ids, cursor: nil, includeMetadata: !missing.isDisjoint(with: ids))
         }
         var cursors = [String: Set<String>]()
-        var ids = Set<String>()
+        var snapshot = BoardSnapshot()
         while let page = pages.popLast() {
             try Task.checkCancellation()
             let data: ProjectsQuery.UnassignedData = try await query(ProjectsQuery.unassignedItems, variables: page, allowPartial: true)
-            for case let board? in data.nodes where !board.closed && page.ids.contains(board.id) {
+            if let viewer = data.viewer, viewer.login != login || (viewerID != nil && viewer.id != viewerID) {
+                throw TaskWriteError.accessDenied
+            }
+            // nodes(ids:) uses null placeholders for inaccessible nodes.
+            if data.nodes.count == page.ids.count {
+                snapshot.revoked.formUnion(Set(page.ids).subtracting(data.nodes.compactMap { $0?.id }))
+            }
+            for case let board? in data.nodes where page.ids.contains(board.id) {
+                guard !board.closed else { snapshot.revoked.insert(board.id); continue }
+                if missing.contains(board.id), let info = board.metadata?.info { snapshot.projects.append(info) }
                 for case let card? in board.items.nodes where !card.isArchived {
                     guard let issue = card.content, issue.state == "OPEN", issue.repository?.isArchived == false,
                           let id = issue.id else { continue }
-                    ids.insert(id)
+                    snapshot.ids.insert(id)
                 }
                 let info = board.items.pageInfo
                 if info.hasNextPage, let next = info.endCursor, cursors[board.id, default: []].insert(next).inserted {
@@ -134,7 +167,7 @@ public struct GitHubAPI: Sendable {
                 }
             }
         }
-        return ids
+        return snapshot
     }
 
     /// Fresh state of one issue with its items in open projects, or `nil` if it is gone.
@@ -177,6 +210,9 @@ public struct GitHubAPI: Sendable {
             envelope = try decoder.decode(GraphQLResponse<Result>.self, from: data)
         } catch {
             throw GitHubAPIError.decoding(String(describing: error))
+        }
+        if let limit = envelope.errors?.first(where: { $0.type == "RATE_LIMITED" }) {
+            throw GitHubAPIError.graphQL(limit.message)
         }
         if allowPartial, let result = envelope.data { return result }
         if let message = envelope.errors?.first?.message { throw GitHubAPIError.graphQL(message) }
@@ -313,6 +349,10 @@ public struct GitHubAPI: Sendable {
     }
 
     private func check(_ data: Data, _ response: HTTPURLResponse) throws -> Data {
+        if response.statusCode == 403,
+           response.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0" || response.value(forHTTPHeaderField: "Retry-After") != nil {
+            throw GitHubAPIError.http(429)
+        }
         guard (200..<300).contains(response.statusCode) else { throw GitHubAPIError.http(response.statusCode) }
         return data
     }
@@ -323,7 +363,7 @@ public struct GitHubAPI: Sendable {
     }
 
     private struct GraphQLResponse<Result: Decodable>: Decodable {
-        struct Message: Decodable { let message: String }
+        struct Message: Decodable { let message: String; let type: String? }
         let data: Result?
         let errors: [Message]?
     }

@@ -8,6 +8,9 @@ final class CaptureUITests: UITestCase {
             // The preceding week includes both years and has to share the row with the Today button.
             return ["-TagwerkUITestNow", "2027-01-05T09:30"]
         }
+        if name.contains("MovingADrinkToYesterday") {
+            return ["-TagwerkUITestNow", "2026-12-24T09:30"]
+        }
         if name.contains("EnglishDrinkBalance") {
             return Self.morningClockArguments + ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB",
                                                  "-TagwerkUITestTextSize", "accessibility3"]
@@ -70,6 +73,53 @@ final class CaptureUITests: UITestCase {
         let before = waterValue
         onScreen(label: "250 Milliliter Wasser erfassen").tap()
         eventually("The water value did not change from \(before)") { !waterValue.isEmpty && waterValue != before }
+    }
+
+    func testMealSheet_existingMealRequiresExplicitDiscardOnlyAfterEditing() {
+        tab("Erfassen")
+        captureButton("Tagesprotokoll").tap()
+        let original = "2 Brötchen mit Käse"
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", original)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        scrollClearOfTabBar(row).tap()
+        let title = app.textFields["Name der Mahlzeit"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, original)
+        replaceText(of: title, with: "Frühstück")
+        let editor = app.navigationBars["Essen"].firstMatch
+        editor.staticTexts["Essen"].firstMatch.tap()
+        waitUntilGone(app.keyboards.firstMatch)
+        editor.swipeDown()
+        XCTAssertTrue(editor.exists)
+
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(title.value as? String, "Frühstück")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
+        waitUntilGone(editor)
+
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        scrollClearOfTabBar(row).tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, original)
+        tapButton("Abbrechen")
+        waitUntilGone(editor)
+    }
+
+    func testMealSheet_newMealProtectsIncompleteNutrientEntry() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        tapButton("Nährwerte eintragen")
+        typeIn("Kalorien", text: "95")
+        XCTAssertFalse(app.buttons["Sichern"].firstMatch.isEnabled, "A meal without a name cannot be saved")
+        tapButton("Abbrechen")
+        tapButton("Weiter bearbeiten")
+        XCTAssertEqual(app.textFields["Kalorien"].firstMatch.value as? String, "95")
+        tapButton("Abbrechen")
+        tapButton("Verwerfen")
+        waitUntilGone(app.navigationBars["Essen"].firstMatch)
     }
 
     func testCopyYesterdayMealToTodayOpensAnIndependentDraft() throws {
@@ -195,6 +245,64 @@ final class CaptureUITests: UITestCase {
         XCTAssertEqual(editAmount.value as? String, "375 ml")
     }
 
+    func testMovingADrinkToYesterdayUpdatesBothDaysAndCanBeCancelled() {
+        tab("Erfassen")
+        captureButton("Trinken").tap()
+        let drinks = app.navigationBars["Trinken"]
+        let editSheet = app.navigationBars["Wasser"]
+        let balance = app.descendants(matching: .any)[AccessibilityID.Capture.drinkBalance].firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 500 ml")).firstMatch
+        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(balance.label.contains("Bisher 0,75 l"), balance.label)
+        scrollTo(row)
+        let originalLabel = row.label
+
+        for action in ["Abbrechen", "Sichern"] {
+            scrollTo(row)
+            row.tap()
+            XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
+            let picker = app.datePickers[AccessibilityID.Capture.drinkDate].firstMatch
+            let date = picker.buttons["24.12.2026"].firstMatch
+            XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
+            date.tap()
+            let yesterday = app.buttons["Mittwoch, 23. Dezember"].firstMatch
+            XCTAssertTrue(yesterday.waitForExistence(timeout: Self.timeout))
+            yesterday.tap()
+            // The compact calendar can stay over the sheet toolbar after a day is selected.
+            waitUntilScreenIsStable()
+            if yesterday.exists {
+                let backdrop = app.buttons["PopoverDismissRegion"].firstMatch
+                XCTAssertTrue(backdrop.waitForExistence(timeout: Self.timeout))
+                backdrop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+                waitUntilGone(yesterday)
+            }
+            eventually("The drink must be dated December 23 before committing or cancelling") {
+                picker.buttons["23.12.2026"].firstMatch.exists && picker.buttons["09:10"].firstMatch.exists
+                    && editSheet.buttons[action].isHittable
+            }
+            editSheet.buttons[action].tap()
+            waitUntilGone(editSheet)
+            if action == "Abbrechen" {
+                XCTAssertEqual(row.label, originalLabel)
+                XCTAssertTrue(balance.label.contains("Bisher 0,75 l"), balance.label)
+            }
+        }
+
+        waitUntilGone(row)
+        eventually("Today's balance still counts the moved entry") { balance.label.contains("Bisher 0,25 l") }
+        drinks.buttons["Fertig"].tap()
+        waitUntilGone(drinks)
+        let previous = app.buttons["Vorheriger Tag"].firstMatch
+        dragUntilClearOfBars(previous, towardsTopWhileAbsent: true, what: "The previous day button")
+        previous.tap()
+        XCTAssertTrue(app.staticTexts["Gestern"].firstMatch.waitForExistence(timeout: Self.timeout))
+        captureButton("Trinken").tap()
+        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        scrollTo(row)
+        XCTAssertEqual(row.label, originalLabel)
+        XCTAssertTrue(balance.label.contains("Bisher 0,5 l"), balance.label)
+    }
+
     func testDrinkPresets_keepExactAmountAfterReopeningSettings() {
         tab("Einstellungen")
         openSettingsRow("Erfassen", fromTop: false)
@@ -315,6 +423,7 @@ final class CaptureUITests: UITestCase {
         tapButton("Entfernen")
         eventually("Undo is missing after the second removal") { undo.exists && undo.isHittable }
         tapButton("Abbrechen")
+        tapButton("Verwerfen")
         let sheet = app.navigationBars["Essen"]
         eventually("The meal sheet did not close") { !sheet.exists }
         XCTAssertFalse(undo.exists, "The discarded meal draft left an Undo action on the capture tab")
@@ -476,6 +585,7 @@ final class CaptureUITests: UITestCase {
         let completed = all.matching(NSPredicate(format: "label CONTAINS %@", "1 task")).firstMatch
         XCTAssertTrue(completed.exists)
         XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
+        XCTAssertFalse(all[AccessibilityID.WeekReview.waterChart].exists)
         XCTAssertFalse(app.staticTexts["Calories"].exists)
         XCTAssertFalse(app.staticTexts["No workouts"].exists)
         let reflection = onScreen(label: "Reflect on this week")
@@ -496,6 +606,25 @@ final class CaptureUITests: UITestCase {
         XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
         XCTAssertTrue(reflection.isHittable)
         try Self.exportLayout(app, screen: "English dark Weekly review without data")
+    }
+
+    func testEnglishDarkLogWeeklyWaterAnnouncesAmountsAndGoals() {
+        tab("Log")
+        onScreen(label: "Log 500 milliliters of water").tap()
+        let water = app.descendants(matching: .any).matching(identifier: AccessibilityID.Capture.waterMetric)
+            .matching(NSPredicate(format: "value BEGINSWITH %@", "0.5")).firstMatch
+        XCTAssertTrue(water.waitForExistence(timeout: Self.timeout))
+        onScreen(label: "Weekly review").tap()
+        let all = app.descendants(matching: .any)
+        let chart = all[AccessibilityID.WeekReview.waterChart].firstMatch
+        dragUntilClearOfBars(chart, towardsTopWhileAbsent: false, what: "Weekly water chart")
+        // The sparse fixture is pinned to Thursday, 24 December 2026.
+        for prefix in ["Monday, no water logged", "Thursday, 500 milliliters of water", "Friday, future day"] {
+            let day = all.matching(NSPredicate(format: "label BEGINSWITH %@", prefix + ", water goal ")).firstMatch
+            guard day.exists else { return XCTFail("Missing water announcement: \(prefix)") }
+            XCTAssertTrue(day.label.hasSuffix(" milliliters"), day.label)
+            XCTAssertTrue(day.label.filter(\.isNumber).hasSuffix("2000"), day.label)
+        }
     }
 
     func testYearBoundaryWeekKeepsBothDatesClearOfTheControls() throws {
@@ -643,6 +772,8 @@ final class CaptureUITests: UITestCase {
         let hideKeyboard = app.buttons[AccessibilityID.Common.hideKeyboard].firstMatch
         XCTAssertTrue(hideKeyboard.waitForExistence(timeout: Self.timeout), "The button above the keyboard is missing")
         hideKeyboard.tap()
+        typeIn("Eiweiß", text: "11")
+        hideKeyboard.tap()
         tapButton(AccessibilityID.Food.saveButton)
 
         // The new food is in the list; choosing it asks for the amount (100 g to start with).
@@ -652,7 +783,19 @@ final class CaptureUITests: UITestCase {
         row.tap()
         let amount = app.textFields[AccessibilityID.Food.amountField].firstMatch
         XCTAssertTrue(amount.waitForExistence(timeout: Self.timeout), "The amount field is missing")
+        // A labeled row can expose the grams as a separate value or as part of its label.
+        func showsGrams(_ text: String) -> Bool {
+            app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label ENDSWITH %@ OR value == %@", text, text)).firstMatch.exists
+        }
+        let add = app.buttons[AccessibilityID.Food.addButton].firstMatch
+        eventually("Missing protein for the initial 100 g") { showsGrams("11 g") }
+        replaceText(of: amount, with: "0")
+        eventually("An invalid amount must clear the preview and disable adding") {
+            !add.isEnabled && !showsGrams("11 g")
+        }
         replaceText(of: amount, with: "250")
+        eventually("Protein must update before adding the food") { add.isEnabled && showsGrams("27,5 g") }
         tapButton(AccessibilityID.Food.addButton)
 
         // The meal view shows the item with its amount and the exact energy (250 g of 62 kcal per 100 g).

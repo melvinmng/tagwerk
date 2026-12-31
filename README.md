@@ -146,6 +146,15 @@ Für die Geräteprüfung auf einem signierten iPhone zwei entbehrliche Apps ohne
 
 Unter **Aufgaben → Neue Aufgabe** setzt **Heute**, **Morgen** oder **Nächster Montag** die Fälligkeit mit einem Tipp. Am Montag meint **Nächster Montag** den Montag der folgenden Woche. Eine gewählte Uhrzeit bleibt bei lokalen Aufgaben und Apple Erinnerungen erhalten. Über **Datum** kannst du ein beliebiges Datum wählen. Schalte **Fällig** aus, um die Fälligkeit zu entfernen. Bei Jira erscheinen die Schaltflächen, wenn das gewählte Projekt und der Vorgangstyp eine Fälligkeit zulassen.
 
+## Projektauswahl für GitHub und Jira
+
+Öffne **Einstellungen → Quellen und Zugriff** und wähle unter **Remote · GitHub** den Eintrag **Projekte** oder unter **Remote · Jira** den Eintrag **Projekte, Boards und Filter**.
+
+- **Automatisch** ist die Voreinstellung. Beim Aktualisieren kommen dir zugewiesene offene Aufgaben aus neu erkannten Projekten hinzu, auch aus Projekten anderer Teams, auf die du Zugriff hast.
+- **Manuell** zeigt Aufgaben aus den ausgewählten Projekten und bei Jira auch aus ausgewählten Boards und gespeicherten Filtern. Ein Treffer genügt. Wählst du keinen Eintrag aus, bleiben alle Projektaufgaben dieses Dienstes ausgeblendet. Persönlich geplante GitHub-Issues ohne Projekt behältst du.
+
+**Zurück**, Zurückwischen und **Fertig** speichern die Änderung. Beim Wechsel zu **Automatisch** merkt sich Tagwerk die manuelle Auswahl für das verbundene Konto. Bestehende Auswahlen, auch leere, gelten nach dem Update als **Manuell**. Nicht mehr verfügbare Einträge bleiben ausgewählt, bis du sie entfernst. Ziehe die Liste nach unten, um die Quellen neu zu laden.
+
 ## GitHub-Aufgaben verbinden (optional)
 
 Für Aufgaben aus GitHub verwendest du eine **eigene OAuth App**. Die lokale App und Apple Erinnerungen kannst du bereits nach Schritt 3 verwenden.
@@ -182,7 +191,7 @@ Solange der Kommentar offen ist, kannst du den Editor weder wegwischen noch von 
 
 In **Einstellungen → Quellen und Zugriff → Remote · Jira** öffnet **Mit Jira anmelden** die Atlassian-Anmeldung im Systembrowser. Bei mehreren freigegebenen Instanzen wählst du eine aus. GitHub bleibt unabhängig davon verbunden. In **Aufgaben → Remote** kannst du beide Dienste gemeinsam ansehen oder einzeln filtern. Die Herkunft erkennst du am Dienst und am Schlüssel, zum Beispiel **APP-42**.
 
-Ohne Einschränkung siehst du alle dir zugewiesenen offenen Jira-Vorgänge. Unter **Projekte, Boards und Filter** kannst du stattdessen mehrere Sichten auswählen. Ein Treffer in einer davon genügt. Eine bewusst leere Auswahl zeigt keine Vorgänge. Beim Anlegen wählst du Projekt und Vorgangstyp. Ob der neue Vorgang auf einem Board oder in einem Filter erscheint, bestimmt Jira.
+Die persönliche Aufgabenliste enthält nur dir zugewiesene offene Jira-Vorgänge. Für unzugewiesene Vorgänge wählst du im **Jira-Posteingang** eine Quelle oder verwendest deine manuelle Auswahl. Beim Anlegen wählst du Projekt und Vorgangstyp. Ob der neue Vorgang auf einem Board oder in einem Filter erscheint, bestimmt Jira.
 
 Die Fälligkeit ist ein Datum. Aufwand bezeichnet die ursprüngliche Zeitschätzung. Hat ein ausgewähltes Board ein eigenes numerisches Schätzfeld wie Story Points, zeigt Tagwerk es getrennt an und prüft vor Änderungen die Board-Konfiguration und die Schreibrechte für das Feld. Aus Punkten werden keine Stunden berechnet. Ein geplanter Arbeitstag und Kalenderblöcke bleiben in Tagwerk. Beim Abhaken verwendet Tagwerk einen eindeutigen zulässigen Übergang. Für mehrere mögliche Schritte öffnest du den Status im Editor. Bei fehlenden Rechten oder einem nicht unterstützten Formular führt der Link direkt zum Vorgang. Ein unklarer Speicherausgang muss vor einem erneuten Versuch in Jira geprüft werden.
 
@@ -313,11 +322,23 @@ Im Sprechmodus zeigt die Bedienleiste die aktive Erkennungssprache (Deutsch oder
 
 ## Anleitungen für den Alltag
 
+- **Planen und Aufgaben** – [Aufgabentitel kopieren](docs/aufgabentitel-kopieren.md), [Fristen beim Anlegen von Zeitblöcken](docs/zeitblock-aufgabenfrist.md), [Zeitblöcke verschieben](docs/zeitblock-verschieben.md) und [Terminänderungen schützen](docs/termin-aenderungen.md)
+- **Einkauf und Ernährung** – [Einkaufsmengen ändern](docs/einkauf-mengenaenderung.md), [Rezepte nach Zutaten suchen](docs/recipe-ingredient-picker-search.md) und [Mahlzeiten wiederfinden](docs/mahlzeiten-zutatensuche.md)
+- **Finanzen** – [Restzeit bei Sparzielen](docs/sparziele-zieltag.md), [Änderungen im Kontoverlauf](docs/kontostand-aenderung.md) und [wiederkehrende Zahlungen suchen](docs/wiederkehrende-zahlungen-suchen.md)
+- **Training und Routinen** – [Training als Vorlage verwenden](docs/training-vorlage.md) und [Gewohnheiten pausieren](docs/gewohnheiten-pausieren.md)
+- **Chat** – [Mit einem ungesendeten Entwurf schließen](docs/chat-entwurf-schliessen.md)
+
 - [Notizen im Papierkorb](docs/notizen-papierkorb.md) erklärt, welche Notizen bei einer Suche oder Mehrfachauswahl endgültig gelöscht werden.
 - [Weckzeit in der Schlafansicht](docs/schlaf-weckzeit.md) zeigt, wie du den nächsten Alarm und die verbleibende Zeit abliest.
 - [Abfahrtszeit bei fester Fahrdauer](docs/fahrzeit-abfahrt.md) erklärt die Vorschau bei Fahrten über Mitternacht und bei Zeitumstellungen.
 - [Kontostände nachtragen](docs/kontostaende-nachtragen.md) zeigt an Beispielen, welche Beträge leere Felder am gewählten Datum übernehmen.
 - [Fokusverlauf](docs/fokusverlauf.md) erklärt, wie du die Sitzungen eines Tages aufrufst und wie sich die Fokuszeit berechnet.
+
+- **Zeitblöcke** – [Terminkollisionen beim Anlegen erkennen](docs/new-block-overlap.md) und [Löschwahl bei „Warte auf“ prüfen](docs/warten-zeitbloecke.md)
+- **Wecker und Leseplan** – [Mehrere Weckzeiten überspringen](docs/wecker-mehrfachauswahl.md) und [Lesetermine wiederherstellen](docs/daily/undo-reading-plan-redistribution.md)
+- **Erfassen** – [Schrittzahlen beim Tageswechsel](docs/schritte-tageswechsel.md) und [Suchbegriff in der Lebensmittelsuche ändern](docs/online-lebensmittelsuche.md)
+- **Entwürfe** – [Notiztabellen](docs/notizen-tabellenentwurf.md) und [Einmalposten in der Finanzprognose](docs/einmalposten-entwurf.md) weiterbearbeiten oder verwerfen
+- **Kontakte** – [Zuordnungen für GitHub und Jira durchsuchen](docs/search-contact-links.md)
 
 ## Tagwerk verbessern
 

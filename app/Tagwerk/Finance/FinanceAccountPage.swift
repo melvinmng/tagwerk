@@ -27,7 +27,7 @@ struct FinanceAccountPage: View {
     }
 
     private func content(_ account: FinanceAccountRecord, model: FinanceModel) -> some View {
-        let balances = environment.financeStore.balances(of: accountID)
+        let history = model.balanceHistory(of: accountID)
         let status = FinanceText.accountStatus(kind: account.kind, countsAsLiquid: account.countsAsLiquid)
         return List {
             if showsAccountHeading || account.isArchived || !account.note.isEmpty || status != nil {
@@ -50,16 +50,16 @@ struct FinanceAccountPage: View {
                 }
             }
             Section {
-                if balances.isEmpty {
+                if history.isEmpty {
                     Text("Noch kein Stand").foregroundStyle(.secondaryText)
                 }
-                ForEach(balances, id: \.id) { balance in
-                    historyRow(balance, model: model, isLatest: balance.id == balances.first?.id)
+                ForEach(history, id: \.balance.id) { line in
+                    historyRow(line, model: model, isLatest: line.balance.id == history.first?.balance.id)
                 }
             } header: {
                 Text("Verlauf").foregroundStyle(.secondaryText)
             } footer: {
-                if !balances.isEmpty {
+                if !history.isEmpty {
                     WrappingTextLabel.footnote("Wische über einen Stand, um ihn zu löschen.")
                 }
             }
@@ -105,14 +105,16 @@ struct FinanceAccountPage: View {
         }
     }
 
-    private func historyRow(_ balance: FinanceBalanceRecord, model: FinanceModel, isLatest: Bool) -> some View {
+    private func historyRow(_ line: FinanceModel.HistoryLine, model: FinanceModel, isLatest: Bool) -> some View {
+        let balance = line.balance
+        let change = FinanceText.balanceChange(line.changeCents)
         let day = NoteDayKey.day(balance.dayKey)
         let date = day.map { Self.dayText($0, calendar: model.calendar, locale: .current) } ?? balance.dayKey
         return Button {
             balanceToCorrect = BalanceCorrection(id: balance.id, dayKey: balance.dayKey, date: date, cents: balance.amountCents)
         } label: {
             HStack(spacing: 12) {
-                Group {
+                VStack(alignment: .leading, spacing: 5) {
                     if isLatest {
                         VStack(alignment: .leading, spacing: 5) {
                             WrappingTextLabel(text: date, style: .subheadline, color: UIColor(Color.secondaryText))
@@ -126,6 +128,7 @@ struct FinanceAccountPage: View {
                             Text(FinanceText.amount(balance.amountCents)).font(.body.monospacedDigit())
                         }
                     }
+                    WrappingTextLabel(text: change.visible, style: .footnote, color: UIColor(Color.secondaryText))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "pencil")
@@ -137,6 +140,7 @@ struct FinanceAccountPage: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(date), \(FinanceText.spokenAmount(balance.amountCents))")
+        .accessibilityValue(Text(verbatim: change.spoken))
         .accessibilityHint("Betrag korrigieren")
         .accessibilityIdentifier(AccessibilityID.Finance.historyRow(balance.dayKey))
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {

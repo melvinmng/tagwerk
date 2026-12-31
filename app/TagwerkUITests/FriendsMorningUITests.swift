@@ -160,6 +160,19 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
         eventually("Jonas did not turn green after the call") { jonas.label.contains("Alles gut") }
     }
 
+    func testContactPromptKeepsNoteWhenDiscardIsCancelled() {
+        adoptSuggestionAndClose()
+        completeTask(for: "Jonas")
+        XCTAssertTrue(promptTitle.waitForExistence(timeout: Self.timeout))
+        typeIn(AccessibilityID.Friends.contactNote, text: "Anruf")
+        tapButton(AccessibilityID.Friends.contactCancel)
+        tapButton("Weiter bearbeiten")
+        let note = app.descendants(matching: .any)[AccessibilityID.Friends.contactNote].firstMatch
+        XCTAssertEqual(note.value as? String, "Anruf")
+        tapButton(AccessibilityID.Friends.contactSave)
+        waitUntilGone(promptTitle)
+    }
+
     func testDecliningThePromptLogsNothing() throws {
         adoptSuggestionAndClose()
         completeTask(for: "Jonas")

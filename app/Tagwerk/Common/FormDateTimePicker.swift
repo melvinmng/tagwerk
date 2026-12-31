@@ -9,6 +9,7 @@ struct FormDateTimePicker: View {
     @Binding var selection: Date
     var includesTime = true
     var latest: Date?
+    var identifier: String?
 
     var body: some View {
         if includesTime && typeSize.isAccessibilitySize {
@@ -18,15 +19,20 @@ struct FormDateTimePicker: View {
                 }
                 WrappingRowLayout(spacing: 6) {
                     picker(.date, label: Text(title))
-                        .accessibilityIdentifier("moment.date")
+                        .accessibilityIdentifier("\(identifier ?? "moment").date")
                     picker(.hourAndMinute, label: Text("\(Text(title)) · Uhrzeit"))
-                        .accessibilityIdentifier("moment.time")
+                        .accessibilityIdentifier("\(identifier ?? "moment").time")
                 }
                 .labelsHidden()
                 .datePickerStyle(.compact)
             }
         } else {
-            picker(includesTime ? [.date, .hourAndMinute] : [.date], label: Text(title))
+            let control = picker(includesTime ? [.date, .hourAndMinute] : [.date], label: Text(title))
+            if let identifier {
+                control.accessibilityIdentifier(identifier)
+            } else {
+                control
+            }
         }
     }
 

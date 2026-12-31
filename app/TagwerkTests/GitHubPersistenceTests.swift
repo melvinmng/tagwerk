@@ -147,3 +147,43 @@ struct SwiftDataCatalogStoreTests {
         #expect(store.load()?.assignable["beispiel/app"]?.fetchedAt == Date(timeIntervalSince1970: 5))
     }
 }
+
+extension AppSettingsGitHubTests {
+    @Test func cloudRoundTripPreservesEmptyManualScopeAndInactiveChoices() throws {
+        let origin = AppSettings()
+        origin.selectedProjectIDs = []
+        origin.jiraSelections = ["site": []]
+        origin.rememberSelection(["board"], for: "jira:other")
+        let preferences = CloudPreferences()
+        var rows = try preferences.read(origin)
+        let target = AppSettings()
+        try preferences.apply(rows, to: target)
+        #expect(target.selectedProjectIDs == [] && target.jiraSelections["site"] == [])
+        #expect(target.rememberedSelection(for: "jira:other") == ["board"])
+        rows["settings/remoteManualSelectionsData"] = nil
+        let legacy = AppSettings()
+        try preferences.apply(rows, to: legacy)
+        #expect(legacy.selectedProjectIDs == [] && legacy.jiraSelections["site"] == [])
+        #expect(legacy.remoteManualSelectionsData == nil)
+    }
+
+    @Test func automaticAndManualRestoreExplicitEmptyAndHiddenChoicesPerAccount() {
+        let settings = AppSettings()
+        let first = "github:one"
+        let second = "github:two"
+        let jira = "jira:one"
+        settings.rememberSelection(["hidden", "visible"], for: first)
+        settings.rememberSelection([], for: jira)
+        var draft = RemoteSelection(active: nil, remembered: settings.rememberedSelection(for: first))
+        #expect(draft.mode == .automatic && draft.active == nil)
+        draft.mode = .manual
+        #expect(draft.active == ["hidden", "visible"])
+        draft.manual.remove("visible")
+        draft.mode = .automatic
+        #expect(draft.active == nil && draft.manual == ["hidden"])
+        #expect(settings.rememberedSelection(for: second) == nil)
+        #expect(settings.rememberedSelection(for: jira) == [])
+        let empty = RemoteSelection(active: [], remembered: settings.rememberedSelection(for: first))
+        #expect(empty.mode == .manual && empty.active == [] && empty.manual.isEmpty)
+    }
+}

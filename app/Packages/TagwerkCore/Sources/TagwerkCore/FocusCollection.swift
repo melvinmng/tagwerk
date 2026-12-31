@@ -81,9 +81,28 @@ public enum FocusCollection {
         }
     }
 
-    /// Count partial minutes across sessions before dropping the day's remaining seconds.
-    public static func dayMinutes(_ bricks: [FocusBrick]) -> Int {
+    /// A blank query leaves the weekly collection visible. Search the displayed titles, newest session first.
+    public static func search(in weeks: [FocusCollectionWeek], query: String, title: (FocusBrick) -> String) -> [FocusBrick]? {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return nil }
+        var matches: [FocusBrick] = []
+        for week in weeks {
+            for day in week.days.reversed() {
+                for brick in day.reversed() where title(brick).localizedStandardContains(needle) {
+                    matches.append(brick)
+                }
+            }
+        }
+        return matches
+    }
+
+    /// Keep partial minutes across all sessions in a day or search result.
+    public static func totalMinutes(_ bricks: [FocusBrick]) -> Int {
         bricks.reduce(0) { $0 + $1.focusedSeconds } / 60
+    }
+
+    public static func dayMinutes(_ bricks: [FocusBrick]) -> Int {
+        totalMinutes(bricks)
     }
 
     /// Height of a brick in points for a column of `available` points that holds `bricks`; stages 1...5 map to

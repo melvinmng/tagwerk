@@ -56,9 +56,9 @@ struct FinanceGoalsPage: View {
                 }
                 Text("\(FinanceText.forecastAmount(tracked.saved)) bisher gespart")
                     .font(.subheadline).foregroundStyle(.secondaryText)
-                Text("\(FinanceText.forecastAmount(Self.remaining(for: goal, tracked: tracked))) fehlen noch")
+                Text("\(FinanceText.forecastAmount(tracked.remaining)) fehlen noch")
                     .font(.subheadline).foregroundStyle(.secondaryText)
-                if !tracked.status.isReached && !tracked.status.isDue {
+                if !tracked.status.isReached && tracked.status.remainingMonths > 0 {
                     Text("\(FinanceText.forecastAmount(tracked.status.requiredPerMonth)) je Monat nötig")
                         .font(.subheadline.monospacedDigit())
                     AdaptiveValueRow {
@@ -77,16 +77,17 @@ struct FinanceGoalsPage: View {
         .contentShape(Rectangle())
     }
 
-    static func remaining(for goal: FinanceGoalRecord, tracked: FinanceTrackedGoal) -> Money {
-        let target = Int64(goal.targetCents)
-        return Money(cents: target > tracked.saved.cents ? target - tracked.saved.cents : 0)
-    }
-
     @ViewBuilder private func goalStatus(_ status: SavingsGoalStatus) -> some View {
         if status.isReached {
             Label("Erreicht", systemImage: "checkmark.circle.fill").foregroundStyle(.greenText)
         } else if status.isDue {
             Label("Fällig", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orangeText)
+        } else if let days = status.countdownDays {
+            if days == 1 {
+                Label("Noch 1 Tag", systemImage: "calendar")
+            } else {
+                Label("Noch \(days) Tage", systemImage: "calendar")
+            }
         } else if status.isOnTrack {
             Label("Im Plan", systemImage: "checkmark.circle").foregroundStyle(.greenText)
         } else {

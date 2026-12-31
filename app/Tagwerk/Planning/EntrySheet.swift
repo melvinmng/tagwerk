@@ -22,6 +22,7 @@ struct EntrySheet: View {
     @State private var savingTime = false
     @State private var timeError: String?
     @State private var copiedEventLink: URL?
+    @State private var showingStaleEventLink = false
     @State private var editing = false
     @State private var usingTemplate = false
     @State private var movingDay = false
@@ -55,6 +56,11 @@ struct EntrySheet: View {
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
+            .alert("Hinweis", isPresented: $showingStaleEventLink) {
+                Button("OK") {}
+            } message: {
+                Text("Der Termin wurde geändert oder ist nicht mehr verfügbar. Prüfe den Link im Kalender.")
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.done) {
@@ -641,10 +647,19 @@ struct EntrySheet: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func withConfirmedLink(_ link: EventWebLink, perform: (URL) -> Void) {
+        guard let opened = entry.calendarEvent, let url = model.confirmedEventLink(link, for: opened) else {
+            copiedEventLink = nil
+            showingStaleEventLink = true
+            return
+        }
+        perform(url)
+    }
+
     @ViewBuilder
     private func eventLinkRows(_ link: EventWebLink) -> some View {
         Button {
-            openURL(link.url)
+            withConfirmedLink(link) { openURL($0) }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Link öffnen")
@@ -661,9 +676,11 @@ struct EntrySheet: View {
         .accessibilityIdentifier(AccessibilityID.EventLink.open)
 
         Button {
-            UIPasteboard.general.url = link.url
-            copiedEventLink = link.url
-            AccessibilityNotification.Announcement(String(localized: "Link kopiert")).post()
+            withConfirmedLink(link) { url in
+                UIPasteboard.general.url = url
+                copiedEventLink = url
+                AccessibilityNotification.Announcement(String(localized: "Link kopiert")).post()
+            }
         } label: {
             FormActionLabel("Link kopieren", systemImage: "doc.on.doc")
         }
@@ -675,15 +692,22 @@ struct EntrySheet: View {
         }
     }
 
+    /// Free slots count elapsed minutes from the original block's local midnight.
+    static func duplicateStartText(blockStart: Date, target: Range<Int>, calendar: Calendar, locale: Locale = .current) -> String {
+        let day = PlanDay(date: blockStart, calendar: calendar)
+        return DateText.time(elapsedMinutes: target.lowerBound, on: day, calendar: calendar, locale: locale)
+    }
+
     /// "Duplizieren" with its target (mockup DU1); disabled with a reason when the day has no free stretch.
     @ViewBuilder
     private func duplicateRow(_ event: CalendarEvent) -> some View {
         if let target = model.duplicateTarget(for: event) {
+            let start = Self.duplicateStartText(blockStart: event.start, target: target, calendar: model.calendar)
             Button {
                 Task { await model.duplicateBlock(event); dismiss() }
             } label: {
                 LabeledContent("Duplizieren") {
-                    Text(verbatim: "\(DateText.time(minutes: target.lowerBound, calendar: model.calendar)) · \(CapacityText.duration(target.count))")
+                    Text(verbatim: "\(start) · \(CapacityText.duration(target.count))")
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -711,7 +735,8 @@ struct TaskLinkPicker: View {
     @State private var search = ""
 
     var body: some View {
-        let items = filtered
+        let query = TaskLinkSearch(search)
+        let items = query.results(in: model.taskList.items, calendar: model.calendar)
         List(items) { task in
             Button {
                 Task {
@@ -723,21 +748,15 @@ struct TaskLinkPicker: View {
         }
         .overlay {
             if items.isEmpty {
-                if search.isEmpty { ContentUnavailableView("Keine offenen Aufgaben", systemImage: "checkmark.circle") }
+                if query.isEmpty { ContentUnavailableView("Keine offenen Aufgaben", systemImage: "checkmark.circle") }
                 else { ContentUnavailableView.search(text: search) }
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .adaptiveListSearch(text: $search, prompt: Text("Aufgabe suchen"))
+        .adaptiveListSearch(text: $search, prompt: Text("Titel, Liste, Unterprojekt"))
         .navigationTitle("Aufgabe wählen")
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
-    }
-
-    private var filtered: [TaskItem] {
-        let open = sortedTasks(model.taskList.items.filter { !$0.isCompleted }, calendar: model.calendar)
-        guard !search.isEmpty else { return open }
-        return open.filter { $0.title.localizedCaseInsensitiveContains(search) }
     }
 }
 
@@ -745,12 +764,13 @@ struct TaskLinkPicker: View {
 struct TaskChoiceLabel: View {
     let task: TaskItem
     let symbol: String
+    var titleOverride: String? = nil
 
     var body: some View {
-        let path = ([task.container.name] + task.subContainers.map(\.name)).filter { !$0.isEmpty }.joined(separator: " · ")
+        let path = TaskLinkSearch.pathComponents(for: task).joined(separator: " · ")
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(task.title)
+                Text(titleOverride ?? task.title)
                 if !path.isEmpty { Text(path).font(.caption).foregroundStyle(.secondaryText) }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -760,7 +780,7 @@ struct TaskChoiceLabel: View {
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(task.title)
+        .accessibilityLabel(titleOverride ?? task.title)
         .accessibilityValue(path)
     }
 }

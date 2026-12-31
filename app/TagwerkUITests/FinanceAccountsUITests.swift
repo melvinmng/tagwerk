@@ -49,6 +49,44 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertTrue(debt.hasPrefix("Studienkredit, Schulden, minus 3.200,00"), "The debt is not spoken as one: \(debt)")
     }
 
+    func testDuplicateAccountNameAllowsCreation() {
+        openFinance()
+        openAccountSheet()
+        let field = app.textFields[AccessibilityID.Finance.accountName]
+        let hint = app.staticTexts[AccessibilityID.Finance.accountNameHint]
+        XCTAssertFalse(hint.exists)
+        enter("DEPOT", into: field)
+        XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(hint.label, "Ein aktives Konto hat bereits diesen Namen. Du kannst trotzdem speichern.")
+        let save = app.buttons[AccessibilityID.Finance.accountSave]
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        waitUntilGone(field)
+    }
+
+    func testRenamingAccountShowsArchivedNameHint() {
+        openFinance()
+        visibleAccount("Depot").tap()
+        XCTAssertTrue(app.navigationBars["Depot"].waitForExistence(timeout: Self.timeout))
+        app.buttons["Mehr"].tap()
+        app.buttons[AccessibilityID.Finance.historyArchive].tap()
+        XCTAssertTrue(app.staticTexts[AccessibilityID.Finance.netWorth].waitForExistence(timeout: Self.timeout))
+        visibleAccount("Tagesgeld").tap()
+        XCTAssertTrue(app.navigationBars["Tagesgeld"].waitForExistence(timeout: Self.timeout))
+        app.buttons["Mehr"].tap()
+        app.buttons[AccessibilityID.Finance.historyEdit].tap()
+        let field = app.textFields[AccessibilityID.Finance.accountName]
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        let hint = app.staticTexts[AccessibilityID.Finance.accountNameHint]
+        XCTAssertFalse(hint.exists)
+        replaceText(of: field, with: "Depot")
+        XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(hint.label, "Ein archiviertes Konto hat bereits diesen Namen. Du kannst trotzdem speichern.")
+        app.buttons[AccessibilityID.Finance.accountSave].tap()
+        waitUntilGone(field)
+        XCTAssertTrue(app.navigationBars["Depot"].waitForExistence(timeout: Self.timeout))
+    }
+
     func testAddAccountWithFirstBalance() throws {
         openFinance()
         let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
@@ -159,6 +197,48 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "financeHistory.row."))
     }
 
+    func testBalanceEntryProtectsInvalidInputAndDiscardsOnlyAfterConfirmation() {
+        openFinance()
+        let original = netWorthLabel()
+        tapButton(AccessibilityID.Finance.balances)
+        let field = app.textFields[AccessibilityID.Finance.balancesField("Girokonto")]
+        let save = app.buttons[AccessibilityID.Finance.balancesSave]
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        enter("12,345", into: field)
+        eventually("An invalid balance must block saving") { !save.isEnabled }
+
+        app.navigationBars["Stände eintragen"].swipeDown()
+        XCTAssertEqual(field.value as? String, "12,345")
+        tapButton(AccessibilityID.Finance.balancesCancel)
+        let prompt = app.alerts["Ungesicherte Änderungen verwerfen?"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        prompt.buttons["Weiter bearbeiten"].firstMatch.tap()
+        waitUntilGone(prompt)
+        XCTAssertEqual(field.value as? String, "12,345")
+        XCTAssertFalse(save.isEnabled)
+
+        replaceText(of: field, with: "12,34")
+        eventually("The corrected balance must be valid") { save.isEnabled }
+        tapButton(AccessibilityID.Finance.balancesCancel)
+        XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        prompt.buttons["Verwerfen"].firstMatch.tap()
+        waitUntilGone(save)
+        XCTAssertEqual(netWorthLabel(), original)
+    }
+
+    func testBalanceEntryCancelsDirectlyAfterClearingTheLastField() {
+        openFinance()
+        tapButton(AccessibilityID.Finance.balances)
+        let field = app.textFields[AccessibilityID.Finance.balancesField("Girokonto")]
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        enter("0", into: field)
+        field.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(text(beginningWith: "Übernimmt 2.340,18").waitForExistence(timeout: Self.timeout))
+        tapButton(AccessibilityID.Finance.balancesCancel)
+        waitUntilGone(app.buttons[AccessibilityID.Finance.balancesSave])
+        XCTAssertFalse(app.alerts["Ungesicherte Änderungen verwerfen?"].exists)
+    }
+
     func testRecordBalancesUpdatesNetWorth() {
         openFinance()
         let before = text(beginningWith: "Stände vom")
@@ -184,16 +264,22 @@ final class FinanceAccountsUITests: FinanceUITestCase {
 
         let field = app.textFields[AccessibilityID.Finance.balancesField("Girokonto")]
         let inherited = text(beginningWith: "Übernimmt 2.340,18")
+        let total = app.staticTexts[AccessibilityID.Finance.balancesTotal]
         let save = app.buttons[AccessibilityID.Finance.balancesSave]
         XCTAssertTrue(inherited.waitForExistence(timeout: Self.timeout), "The empty field has no carry-forward preview")
         XCTAssertTrue(inherited.label.contains(" vom "), "The preview does not name its source date")
+        XCTAssertTrue(total.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(total.label.hasPrefix("21.850,18"), "The total must include the carried debt")
         enter("12,345", into: field)
         XCTAssertTrue(app.staticTexts["Kein gültiger Betrag"].waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(inherited.exists, "The invalid input is still shown as a carry-forward")
+        XCTAssertFalse(total.exists, "Invalid input must hide the total")
         XCTAssertFalse(save.isEnabled, "An invalid balance can be saved")
 
         field.typeText(XCUIKeyboardKey.delete.rawValue)
         XCTAssertTrue(text(beginningWith: "Neuer Stand am").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(total.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(total.label.hasPrefix("19.522,34"), "The corrected balance must replace the carried amount")
         XCTAssertTrue(save.isEnabled, "The valid manual balance cannot be saved")
     }
 
@@ -227,6 +313,10 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         let older = historyRows().element(boundBy: 1)
         let latestLabel = newest.label
         let originalLabel = older.label
+        XCTAssertEqual(older.value as? String, "Kein früherer Stand")
+        let originalChange = newest.value as? String
+        XCTAssertTrue(originalChange?.hasPrefix("141,78") == true)
+        XCTAssertTrue(originalChange?.hasSuffix("Euro weniger als zuvor") == true)
 
         older.tap()
         let field = app.textFields[AccessibilityID.Finance.balanceCorrectionAmount]
@@ -253,6 +343,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
             self.historyRows().count == 2 && older.label.contains(", 0,00")
         }
         XCTAssertEqual(newest.label, latestLabel)
+        XCTAssertTrue((newest.value as? String)?.hasSuffix("Euro mehr als zuvor") == true)
     }
 
     func testArchivedAccountLeavesTheOverview() {

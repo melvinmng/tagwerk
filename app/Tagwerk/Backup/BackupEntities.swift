@@ -19,6 +19,7 @@ struct AppSettingsBackup: Codable, Equatable {
     var selectedReminderListIDs: [String]?
     var setupCompleted: Bool
     var selectedProjectIDs: [String]?
+    var remoteManualSelectionsData: Data?
     var weekScheduleData: Data?
     var planCalendarID: String?
     var deadlineCalendarIDs: [String]?
@@ -190,6 +191,7 @@ struct AppSettingsBackup: Codable, Equatable {
         selectedReminderListIDs = record.selectedReminderListIDs
         setupCompleted = record.setupCompleted
         selectedProjectIDs = record.selectedProjectIDs
+        remoteManualSelectionsData = record.remoteManualSelectionsData
         weekScheduleData = record.weekScheduleData
         planCalendarID = record.planCalendarID
         deadlineCalendarIDs = record.deadlineCalendarIDs
@@ -334,6 +336,9 @@ struct AppSettingsBackup: Codable, Equatable {
         record.selectedReminderListIDs = selectedReminderListIDs
         record.setupCompleted = setupCompleted
         record.selectedProjectIDs = selectedProjectIDs
+        if let remoteManualSelectionsData {
+            record.remoteManualSelectionsData = remoteManualSelectionsData
+        }
         record.weekScheduleData = weekScheduleData
         record.planCalendarID = planCalendarID
         record.deadlineCalendarIDs = deadlineCalendarIDs

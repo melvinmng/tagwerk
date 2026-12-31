@@ -44,6 +44,8 @@ struct TaskListView: View {
         let waitingHints = model.waitingDetached
         let waitingCount = waitingTasks.count + waitingHints.count
         let waitingExpanded = environment.settings.waitingSectionExpanded
+        let visibleIDs = isSelecting ? model.visibleTaskIDs(waitingExpanded: waitingExpanded) : []
+        let selected = selection.intersection(visibleIDs)
         let lastRow: AnyHashable? = {
             if waitingCount > 0 {
                 guard waitingExpanded else { return Self.waitingAnchor }
@@ -216,8 +218,10 @@ struct TaskListView: View {
             // Preserve the list's bottom margin unless a floating undo capsule needs extra clearance.
             .contentMargins(.bottom, environment.undo.notice == nil || isSelecting ? nil : undoClearance, for: .scrollContent)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
-            // Initial too: after a cold start the list may appear only after the task was marked.
             .onChange(of: model.shownSources) { _, _ in selection.removeAll() }
+            // Discard hidden IDs so expanding the section or reloading a task cannot select it again.
+            .onChange(of: visibleIDs, initial: true) { _, ids in selection.formIntersection(ids) }
+            // Initial too: after a cold start the list may appear only after the task was marked.
             .onChange(of: model.highlightedTaskID, initial: true) { _, id in
                 guard let id else { return }
                 model.filter = .all
@@ -242,7 +246,9 @@ struct TaskListView: View {
                 }
             }
             }
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            .safeAreaInset(edge: .bottom) {
+                if isSelecting { selectionBar(selected).undoCapsuleHost(.aboveFooter) }
+            }
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
             .navigationBarTitleDisplayMode(.inline)
@@ -264,9 +270,9 @@ struct TaskListView: View {
                 }
                 if isSelecting {
                     ToolbarItem(placement: .topBarLeading) {
-                        // Rows of the closed section are not on screen, so "Alle" leaves them out.
-                        let all = model.visibleTaskIDs(waitingExpanded: waitingExpanded)
-                        Button(selection == all ? "Keine" : "Alle") { selection = selection == all ? [] : all }
+                        Button(selected == visibleIDs ? "Keine" : "Alle") {
+                            selection = selected == visibleIDs ? [] : visibleIDs
+                        }
                     }
                 } else {
                     ToolbarItem(placement: .topBarLeading) { SearchButton() }
@@ -389,13 +395,13 @@ struct TaskListView: View {
     }
 
     private func row(_ item: TaskItem, section: TaskSection, waitingLeads: Bool = false) -> some View {
-        TaskRow(item: item, section: section, now: model.now(), calendar: model.calendar, isReadOnly: !isWritable(item),
+        TaskRow(item: item, section: section, now: model.now(), calendar: model.calendar, isReadOnly: !model.isWritable(item),
                 isSelecting: isSelecting,
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
                 waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), issueLink: TaskIssueLink(item),
                 onOpen: { openOrSelect(item) }) {
-            if isWritable(item) { Task { await model.complete(item.id) } }
+            if model.isWritable(item) { Task { await model.complete(item.id) } }
             else if item.id.source == .jira { openOrSelect(item) }
             else { showsOfflineInfo = true }
         }
@@ -425,7 +431,7 @@ struct TaskListView: View {
             Button(Self.deleteTitle(for: item), role: .destructive) { Task { await model.delete(item.id) } }
         }
         .swipeActions(edge: .leading) {
-            if isWritable(item), item.canToggleCompletion {
+            if model.isWritable(item), item.canToggleCompletion {
                 Button { Task { await model.complete(item.id) } } label: {
                     Label("Erledigt", systemImage: "checkmark")
                 }
@@ -450,7 +456,7 @@ struct TaskListView: View {
                     Label("Nachfassen", systemImage: "calendar.badge.clock")
                 }
                 .tint(.orange)
-            } else if isWritable(item) {
+            } else if model.isWritable(item) {
                 if item.id.source != .jira || item.editableFields.contains(.due) {
                     Button { reschedulingItem = item } label: {
                         Label("Verschieben", systemImage: "calendar")
@@ -491,15 +497,15 @@ struct TaskListView: View {
     }
 
     /// Mockup G1: selected effort against the time still free today.
-    private var selectionBar: some View {
-        let minutes = environment.planning.plannedMinutes(for: Array(selection))
+    private func selectionBar(_ selected: Set<TaskID>) -> some View {
+        let minutes = environment.planning.plannedMinutes(for: Array(selected))
         let remaining = environment.planning.days.first { $0.day == environment.planning.today }?.capacity.remainingMinutes
         let layout = typeSize >= .xxLarge
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(spacing: 10))
         return layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text(selection.isEmpty ? "\(selection.count) ausgewählt" : "\(selection.count) ausgewählt · \(CapacityText.duration(minutes))")
+                Text(selected.isEmpty ? "\(selected.count) ausgewählt" : "\(selected.count) ausgewählt · \(CapacityText.duration(minutes))")
                     .font(.subheadline.weight(.semibold))
                     .accessibilityIdentifier(AccessibilityID.Tasks.selectionSummary)
                 if let remaining {
@@ -507,7 +513,7 @@ struct TaskListView: View {
                         .font(.caption).foregroundStyle(minutes > remaining ? Color.redText : Color.secondaryText)
                 }
             }
-            if !selection.isEmpty {
+            if !selected.isEmpty {
                 HStack(spacing: 12) {
                     Spacer(minLength: 0)
                     Menu {
@@ -524,7 +530,7 @@ struct TaskListView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal)
-        .padding(.vertical, selection.isEmpty ? 8 : 12)
+        .padding(.vertical, selected.isEmpty ? 8 : 12)
         .background(Color(.systemGroupedBackground))
         .sheet(item: $bulkDate) { target in
             BulkDateSheet(title: target == .plan ? "Einplanen am" : "Fällig am", calendar: model.calendar) { date in
@@ -534,17 +540,24 @@ struct TaskListView: View {
                 }
             }
         }
-        .confirmationDialog("\(selection.count) Aufgaben löschen?", isPresented: $confirmsBulkDelete, titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) { runBulk(writableOnly: true) { ids in await model.delete(ids) } }
+        .confirmationDialog("\(selected.count) Aufgaben löschen?", isPresented: $confirmsBulkDelete, titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) { runBulk(.completeOrDelete) { ids in await model.delete(ids) } }
         } message: {
             Text("Erinnerungen und lokale Aufgaben werden gelöscht, GitHub-Issues als „nicht geplant“ geschlossen.")
-            if selection.contains(where: { $0.source == .jira }) { Text("Jira-Vorgänge bleiben unverändert.") }
+            if selected.contains(where: { $0.source == .jira }) { Text("Jira-Vorgänge bleiben unverändert.") }
         }
     }
 
-    /// Mockup F1 for a selection: planned day, due date, done, delete.
+    /// Actions for the current task selection.
     @ViewBuilder private var bulkMenu: some View {
         let dueCount = model.dueRescheduleIDs(in: selection).count
+        Button("Aufgabentitel kopieren", systemImage: "doc.on.doc") {
+            let expanded = environment.settings.waitingSectionExpanded
+            guard let titles = model.selectedTaskTitles(in: selection, waitingExpanded: expanded) else { return }
+            UIPasteboard.general.string = titles
+            selection.removeAll()
+            isSelecting = false
+        }
         Section("Einplanen · nur in Tagwerk") {
             ControlGroup {
                 Button("Heute", systemImage: "sun.max") { runBulk { ids in await environment.planning.planToday(ids) } }
@@ -572,7 +585,7 @@ struct TaskListView: View {
             .disabled(dueCount == 0)
         }
         Section {
-            Button("Erledigt", systemImage: "checkmark.circle") { runBulk(writableOnly: true) { ids in await model.complete(ids) } }
+            Button("Erledigt", systemImage: "checkmark.circle") { runBulk(.completeOrDelete) { ids in await model.complete(ids) } }
             if selection.contains(where: { $0.source != .jira }) {
                 Button("Löschen …", systemImage: "trash", role: .destructive) { confirmsBulkDelete = true }
             }
@@ -585,26 +598,15 @@ struct TaskListView: View {
     }
 
     private func bulkDue(_ option: RescheduleOption) {
-        let ids = model.dueRescheduleIDs(in: selection)
+        runBulk(.due) { ids in await model.reschedule(ids, option: option) }
+    }
+
+    private func runBulk(_ target: TaskListModel.BulkTarget = .planOrWait, _ action: @escaping ([TaskID]) async -> Void) {
+        let ids = model.bulkTaskIDs(in: selection, waitingExpanded: environment.settings.waitingSectionExpanded, for: target)
         guard !ids.isEmpty else { return }
-        runBulk(ids) { ids in await model.reschedule(ids, option: option) }
-    }
-
-    /// Runs an action on the selection and leaves selection mode. Writes to the source skip offline (read-only) tasks.
-    private func runBulk(writableOnly: Bool = false, _ action: @escaping ([TaskID]) async -> Void) {
-        let ids = model.items.filter { selection.contains($0.id) && (!writableOnly || isWritable($0)) }.map(\.id)
-        runBulk(ids, action)
-    }
-
-    private func runBulk(_ ids: [TaskID], _ action: @escaping ([TaskID]) async -> Void) {
         selection.removeAll()
         isSelecting = false
         Task { await action(ids) }
-    }
-
-    /// Keep the selection and its actions reachable during the entire undo window.
-    @ViewBuilder private var bottomBar: some View {
-        if isSelecting { selectionBar.undoCapsuleHost(.aboveFooter) }
     }
 
     /// Time of the cached GitHub data while GitHub is offline.
@@ -674,16 +676,11 @@ struct TaskListView: View {
                 let today = environment.planning.today
                 return environment.planning.recurringItem(for: item, on: today).map { recurring in { open(recurring, today) } }
             },
-            isWritable: isWritable(item),
+            isWritable: model.isWritable(item),
             plannedText: environment.planning.plannedText(for: item.id),
             setStatus: { projectID, status in Task { await model.setStatus(item.id, subContainerID: projectID, to: status) } },
             waitingAnswer: { environment.waiting.askAnswer(item, surface: .taskList) }
         )
-    }
-
-    /// Offline sources (GitHub cache) are read-only.
-    private func isWritable(_ item: TaskItem) -> Bool {
-        model.sourceStates[item.id.source]?.isOffline != true
     }
 
     private func commentAction(for provider: any TaskProvider) -> TaskEditorModel.CommentAction? {

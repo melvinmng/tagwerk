@@ -126,7 +126,7 @@ struct BibleReadingPlanPage: View {
         if case .behind(let days) = plan.status(today: today, calendar: calendar) {
             Text(BibleReadingPlanText.backlog(readingDays: days)).font(.subheadline).foregroundStyle(.secondaryText)
             if let record = store.activeReadingPlan {
-                Button { store.redistributeReadingPlan(record, today: today) } label: {
+                Button { store.redistributeReadingPlan(record, today: today, undo: environment.undo) } label: {
                     WrappingTextLabel(text: String(localized: "Ab heute neu verteilen"), alignment: .center)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
