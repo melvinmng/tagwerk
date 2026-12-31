@@ -94,14 +94,15 @@ final class AdviceUITests: UITestCase {
         let firstPart = element(AccessibilityID.Advice.part(1))
         XCTAssertTrue(firstPart.waitForExistence(timeout: Self.timeout), "The list of all cards did not open")
         try Self.exportLayout(app, screen: "Rat des Tages › Alle Karten")
-        // The four Carnegie parts: each heading shows while the list is dragged down.
-        for part in 1...4 { scrollTo(element(AccessibilityID.Advice.part(part))) }
-        // Today's card can lie in any part, and the list builds its rows lazily: look for the mark down the list, then up again.
+        scrollTo(firstPart)
+        // adviceArguments pins card 1. Reveal its lazy row before scrolling past the first part.
         let today = element(AccessibilityID.Advice.todayRow)
-        for _ in 0..<12 where !today.exists { dragPage(towardsTop: false) }
-        for _ in 0..<24 where !today.exists { dragPage(towardsTop: true) }
+        scrollTo(today, maxSwipes: 2)
         XCTAssertTrue(today.exists, "Today's card is not marked in the list")
-        XCTAssertTrue(today.label.contains("Heute"), "The row of today's card has no mark \"Heute\": \(today.label)")
+        let todayLabel = today.label
+        XCTAssertTrue(todayLabel.hasPrefix("1 · "), "Expected card 1 to be marked today: \(todayLabel)")
+        XCTAssertTrue(todayLabel.hasSuffix(", Heute"), "The row of today's card has no mark \"Heute\": \(todayLabel)")
+        for part in 2...4 { scrollTo(element(AccessibilityID.Advice.part(part))) }
 
         app.navigationBars.buttons.firstMatch.tap()
         tapButton("Fertig")

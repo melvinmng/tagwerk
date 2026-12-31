@@ -6,7 +6,10 @@ import XCTest
 @MainActor
 final class ProjectProgressPageUITests: ProjectProgressUITestCase {
     override var extraLaunchArguments: [String] {
-        if name.contains("testLongStatusLists") { return ["-TagwerkUITestManyStatusGroups"] }
+        if name.contains("testLongStatusLists") {
+            // Keep the one-day phases away from daylight saving changes that alter their length and order.
+            return ["-TagwerkUITestManyStatusGroups", "-TagwerkUITestNow", "2026-12-31T09:30"]
+        }
         return name.contains("testCompletingAnOpenIssueFromProjectProgress") ? ["-TagwerkUITestGitHubTasks"] : []
     }
 
@@ -32,7 +35,7 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
 
         XCTAssertTrue(editorTitle.waitForNonExistence(timeout: Self.timeout), "The editor did not close")
         XCTAssertTrue(row.waitForNonExistence(timeout: Self.timeout), "The completed issue is still listed as open")
-        scrollTo(openCount, what: "The refreshed open issue count")
+        scrollTo(openCount, position: .above, what: "The refreshed open issue count")
         eventually("The project still counts the completed issue as open") { (openCount.value as? String) == "4" }
     }
 
@@ -52,15 +55,18 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
         XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.ProjectProgress.timeChart].firstMatch.exists, "The time chart is missing")
         try Self.exportLayout(app, screen: "Projekte › Zeitverlauf")
         // The demo records lie in the last three weeks: a longer period shows the same time.
-        // The picker lies above the section: drag back to the top of the page, where it sits clear of the navigation bar.
-        for _ in 0..<8 { dragPage(towardsTop: true) }
-        selectSegment("3 Monate")
+        selectThreeMonthsFromLowerSection()
         scrollTo(timeRow("planned"), what: "The planned time after the change of the period")
         XCTAssertEqual(timeRow("planned").value as? String, "7 h")
     }
 
     private func statusRow(_ name: String) -> XCUIElement {
         app.descendants(matching: .any)[AccessibilityID.ProjectProgress.statusRow(name)].firstMatch
+    }
+
+    private func selectThreeMonthsFromLowerSection(file: StaticString = #filePath, line: UInt = #line) {
+        dragUntilClearOfBars(app.buttons["3 Monate"].firstMatch, towardsTopWhileAbsent: true, what: "Period picker", file: file, line: line)
+        selectSegment("3 Monate", file: file, line: line)
     }
 
     /// The demo log of "Beispiel-Projekt" (see `ProjectProgressSources.demo`): four status changes (two of them Ready to In progress),
@@ -93,23 +99,26 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
         openProject("Beispiel-Projekt")
         let transitions = app.buttons["project.status.showTransitions"]
         let durations = app.buttons["project.status.showDurations"]
-        scrollTo(transitions, what: "The action for additional transitions")
-        XCTAssertFalse(statusRow("transition.Extra 7>Phase 7").exists)
-        transitions.tap()
         let extraTransition = statusRow("transition.Extra 7>Phase 7")
+        let extraDuration = statusRow("duration.Phase 6")
+        scrollTo(transitions, what: "The action for additional transitions")
+        XCTAssertFalse(extraTransition.exists)
+        transitions.tap()
         scrollTo(extraTransition, what: "A transition beyond the first five")
         XCTAssertEqual(extraTransition.value as? String, "1×")
         scrollTo(durations, what: "The separate action for additional durations")
+        XCTAssertFalse(extraDuration.exists)
         durations.tap()
-        let extraDuration = statusRow("duration.Phase 6")
         scrollTo(extraDuration, what: "A duration beyond the initial groups")
         XCTAssertTrue(extraDuration.exists)
-        dragUntilClearOfBars(app.buttons["3 Monate"].firstMatch, towardsTopWhileAbsent: true, what: "Period picker")
-        selectSegment("3 Monate")
+        XCTAssertEqual(extraDuration.value as? String, "24 h")
+        selectThreeMonthsFromLowerSection()
         scrollTo(transitions, what: "The transitions action after changing the period")
         XCTAssertTrue(transitions.exists)
+        XCTAssertFalse(extraTransition.exists)
         scrollTo(durations, what: "The durations action after changing the period")
         XCTAssertTrue(durations.exists)
+        XCTAssertFalse(extraDuration.exists)
     }
 
     func testProjectWithoutLogEntriesSaysSoAndStillShowsTheNote() {
