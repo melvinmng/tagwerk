@@ -34,8 +34,17 @@ struct ConfirmedTaskBatch: Codable, Equatable, Sendable {
         var estimateMinutes: Int?
         var priority: Priority?
         var load: CognitiveLoad?
-        /// Optional stable identity in addition to the list or login. Never sent as a task field.
+        /// Optional for decoding older receipts. Never infer a missing identity from the current session.
         var sourceAccountID: String?
+
+        var hasAccountBinding: Bool {
+            switch target {
+            case .reminders, .github:
+                sourceAccountID?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            case .local, .jira:
+                true
+            }
+        }
 
         /// Use this same projection for preview and creation. Checkboxes are plain task notes
         /// on sources without native checklist support. Load stays in the local planning store.
@@ -62,7 +71,7 @@ struct ConfirmedTaskBatch: Codable, Equatable, Sendable {
 
         func isValid(calendar: Calendar) -> Bool {
             func filled(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            guard filled(title), !title.contains(where: \.isNewline),
+            guard hasAccountBinding, filled(title), !title.contains(where: \.isNewline),
                   (1...EstimateHours.maximumMinutes).contains(estimateMinutes ?? 1),
                   checklist.allSatisfy({ filled($0) && !$0.contains(where: \.isNewline) }) else { return false }
             if let due {

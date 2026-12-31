@@ -37,4 +37,15 @@ final class DecisionRecord {
         guard id == card.id, card.isValid, pendingDayKey == card.pendingReview?.day.dayKey else { throw DecisionStoreError.invalid }
         return card
     }
+
+    /// Referential integrity must also hold while locked. Decode no question, prediction or review.
+    func linkedLocalTaskID() throws -> UUID? {
+        struct Reference: Decodable {
+            let id: UUID
+            let links: DecisionLinks
+        }
+        guard formatVersion == 1, let reference = try? JSONDecoder().decode(Reference.self, from: payload),
+              reference.id == id, reference.links.isValid else { throw DecisionStoreError.invalid }
+        return reference.links.localTaskID
+    }
 }

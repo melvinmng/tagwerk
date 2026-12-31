@@ -27666,6 +27666,16 @@
         }
       }
     },
+    "Für diesen Schritt fehlt die Kontokennung. Senden und Abgleichen sind gesperrt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This step has no account ID. Sending and matching are disabled."
+          }
+        }
+      }
+    },
     "Für diesen Tag freigeben": {
       "localizations": {
         "en": {

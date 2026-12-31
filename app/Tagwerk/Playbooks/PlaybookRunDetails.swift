@@ -15,14 +15,14 @@ struct PlaybookTaskDetails: View {
         switch step.target {
         case .local: return source
         case .reminders(let id):
-            let list = environment.playbookLists.first { $0.id == id }
+            let list = environment.playbookLists.first { $0.id == id && $0.sourceID == step.sourceAccountID }
             return source + " · " + (list?.title ?? id)
         case .github(let login, let repository, let projects):
-            let catalog = environment.playbookAccountMatches(step.target) ? environment.gitHub.storedCatalog : nil
+            let catalog = environment.playbookAccountMatches(step) ? environment.gitHub.storedCatalog : nil
             let names = projects.map { id in catalog?.projects.first { $0.id == id }?.title ?? id }
             return ([source, "@" + login, repository] + names).joined(separator: " · ")
         case .jira(let account, let project, let type, _, _, _):
-            if environment.playbookAccountMatches(step.target), let jira = environment.activeJiraInboxSource,
+            if environment.playbookAccountMatches(step), let jira = environment.activeJiraInboxSource,
                let scope = jira.catalog.projects.first(where: { $0.id == project }) {
                 return [source, jira.account.site.url.absoluteString, jira.account.displayName, scope.title, type]
                     .joined(separator: " · ")
@@ -34,8 +34,8 @@ struct PlaybookTaskDetails: View {
     private var identifiers: [String] {
         switch step.target {
         case .local: []
-        case .reminders(let id): [id]
-        case .github(_, _, let ids): ids
+        case .reminders(let id): [id, step.sourceAccountID].compactMap { $0 }
+        case .github(_, _, let ids): [step.sourceAccountID].compactMap { $0 } + ids
         case .jira(let account, let project, let type, _, _, _): [account, project, type]
         }
     }
@@ -203,12 +203,12 @@ struct PlaybookMatchSheet: View {
         matches = []
         checked = false
         failed = false
-        guard environment.playbookAccountMatches(step.target, requireLoaded: false) else { failed = true; return }
+        guard environment.playbookAccountMatches(step, requireLoaded: false) else { failed = true; return }
         loading = true
         Task {
             defer { loading = false }
             await environment.taskList.reload(only: [step.target.source])
-            guard environment.playbookAccountMatches(step.target) else { failed = true; return }
+            guard environment.playbookAccountMatches(step) else { failed = true; return }
             matches = record.playbookMatches(for: step, among: environment.taskList.items)
             checked = true
         }
@@ -217,7 +217,7 @@ struct PlaybookMatchSheet: View {
     private func match(_ item: TaskItem) {
         do {
             let current = try environment.restoreTaskBatch(record.batch.id)
-            guard environment.playbookAccountMatches(step.target),
+            guard environment.playbookAccountMatches(step),
                   current.playbookMatches(for: step, among: environment.taskList.items) == [item] else {
                 throw TaskBatchError.invalidMatch
             }

@@ -171,7 +171,7 @@ private struct PlaybookPreviewRow: View {
                 .accessibilityIdentifier("playbooks.destination")
                 if destination == nil && step.source != .local {
                     Text("Wähle ein konkretes Ziel oder entferne den Schritt aus der Auswahl.")
-                } else if !row.task(target: destination?.target ?? .local).isValid(calendar: calendar) {
+                } else if (try? row.resolvedTask(destination: destination, calendar: calendar)) == nil {
                     Text("Prüfe Titel, Frist, Priorität und Checkliste dieses Schritts.")
                 }
             }

@@ -12,20 +12,22 @@ struct PlaybookRun: Identifiable, Codable, Equatable, Sendable {
 struct PlaybookDestination: Equatable {
     let target: ConfirmedTaskBatch.Target
     let name: String
+    let sourceAccountID: String?
 }
 
 extension PlaybookPreviewStep {
     func resolvedTask(destination: PlaybookDestination?, calendar: Calendar) throws -> ConfirmedTaskBatch.Step {
         guard destination != nil || step.source == .local else { throw TaskBatchError.unavailable(id) }
-        let value = task(target: destination?.target ?? .local)
+        let value = task(target: destination?.target ?? .local, sourceAccountID: destination?.sourceAccountID)
         guard value.isValid(calendar: calendar) else { throw TaskBatchError.invalidStep(id) }
         return value
     }
 
-    func task(target: ConfirmedTaskBatch.Target) -> ConfirmedTaskBatch.Step {
+    func task(target: ConfirmedTaskBatch.Target, sourceAccountID: String? = nil) -> ConfirmedTaskBatch.Step {
         ConfirmedTaskBatch.Step(id: id, target: target, title: step.title, notes: step.note,
                                 checklist: step.checklist, due: DueDate(year: due.year, month: due.month, day: due.day),
-                                estimateMinutes: step.estimateMinutes, priority: step.priority, load: step.load)
+                                estimateMinutes: step.estimateMinutes, priority: step.priority, load: step.load,
+                                sourceAccountID: sourceAccountID)
     }
 }
 
@@ -125,13 +127,18 @@ extension TaskBatchRecord {
         return Set(batch.steps.filter { $0.target == .local && eligible.contains($0.id) }.map(\.id))
     }
 
+    var playbookSendableIDs: Set<UUID> {
+        let eligible = pendingIDs.union(retryableIDs)
+        return Set(batch.steps.filter { $0.hasAccountBinding && eligible.contains($0.id) }.map(\.id))
+    }
+
     func canContinuePlaybook(with selected: Set<UUID>) -> Bool {
-        !selected.isEmpty && selected.isSubset(of: retryableIDs.union(pendingIDs))
+        !selected.isEmpty && selected.isSubset(of: playbookSendableIDs)
             && playbookLocalGroup.isSubset(of: selected)
     }
 
     func playbookMatches(for step: ConfirmedTaskBatch.Step, among items: [TaskItem]) -> [TaskItem] {
-        guard step.target != .local, batch.steps.contains(step) else { return [] }
+        guard step.hasAccountBinding, step.target != .local, batch.steps.contains(step) else { return [] }
         let known = Set(outcomes.values.compactMap { outcome -> TaskID? in
             if case .created(let id, _, _) = outcome { return id }
             return nil

@@ -109,18 +109,19 @@ struct TaskBatchAppWriter: TaskBatchWriter {
 
     fileprivate func authorizedProvider(for step: Step) throws -> any TaskProvider {
         let source = step.target.source
-        guard let provider = model.provider(for: source), NewTaskSheet.availableTargets(in: model).contains(source),
+        guard step.hasAccountBinding, let provider = model.provider(for: source),
+              NewTaskSheet.availableTargets(in: model).contains(source),
               provider.offlineSince == nil, !source.isRemote || remoteAllowed(source) else { throw TaskWriteError.accessDenied }
         switch step.target {
         case .local:
             guard provider is LocalTaskProvider else { throw TaskWriteError.accessDenied }
         case .reminders(let list):
             guard let reminders = provider as? RemindersTaskProvider, reminderAllowed(list),
-                  step.sourceAccountID == nil || reminders.sourceID(forList: list) == step.sourceAccountID
+                  reminders.sourceID(forList: list) == step.sourceAccountID
             else { throw TaskWriteError.accessDenied }
         case .github(let login, _, _):
             guard let github = provider as? GitHubTaskProvider, github.login == login,
-                  step.sourceAccountID == nil || github.viewerID == step.sourceAccountID
+                  github.viewerID == step.sourceAccountID
             else { throw TaskWriteError.accessDenied }
         case .jira(let account, let project, _, _, _, _):
             guard let jira = provider as? JiraTaskProvider, jira.api.session.active, jira.account.site.canWrite,

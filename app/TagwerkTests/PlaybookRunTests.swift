@@ -16,11 +16,11 @@ struct PlaybookRunTests {
     private let journal = PlaybookTestJournal()
 
     private var destinations: [UUID: PlaybookDestination] {
-        [reminder.id: PlaybookDestination(target: .reminders(listID: "work"), name: "Work"),
+        [reminder.id: PlaybookDestination(target: .reminders(listID: "work"), name: "Work", sourceAccountID: "source-A"),
          github.id: PlaybookDestination(target: .github(login: "viewer", repository: "team/demo", projectIDs: ["board"]),
-                                        name: "Release"),
+                                        name: "Release", sourceAccountID: "viewer-A"),
          jira.id: PlaybookDestination(target: .jira(accountID: "viewer", projectID: "site:project:10", issueTypeID: "1"),
-                                      name: "Team")]
+                                      name: "Team", sourceAccountID: nil)]
     }
 
     private func review(_ template: PlaybookTemplate, previous: Set<UUID> = []) throws -> PlaybookReview {
@@ -36,6 +36,7 @@ struct PlaybookRunTests {
                                           destinations: destinations, previous: [])
         let steps = proposal.batch.steps
         #expect(steps.map(\.id) == [github.id, local.id, reminder.id, jira.id])
+        #expect(steps.map(\.sourceAccountID) == ["viewer-A", nil, "source-A", nil])
         #expect(proposal.external == [github.id, reminder.id, jira.id])
         #expect(steps[0].draft.containerID == "team/demo" && steps[0].draft.subContainerIDs == ["board"])
         #expect(steps[0].draft.due == DueDate(year: 2027, month: 1, day: 6))
@@ -62,6 +63,49 @@ struct PlaybookRunTests {
         }
     }
 
+    @Test func missingAccountCannotBeApprovedOrInferredWhenReopeningAnOlderReceipt() async throws {
+        for row in [reminder, github] {
+            let destination = try #require(destinations[row.id])
+            let template = PlaybookTemplate(title: "Release", steps: [row])
+            for identity: String? in [nil, "", "  "] {
+                let choice = PlaybookDestination(target: destination.target, name: destination.name, sourceAccountID: identity)
+                #expect(throws: TaskBatchError.invalidStep(row.id)) {
+                    try PlaybookReview(template: template, target: day, calendar: calendar, excluded: [],
+                                       destinations: [row.id: choice], previous: [])
+                }
+            }
+
+            var step = try #require(try review(template).batch.steps.first)
+            step.sourceAccountID = nil
+            let batch = ConfirmedTaskBatch(id: UUID(), steps: [step])
+            let journal = TestTaskBatchJournal()
+            let writer = PlaybookTestWriter()
+            let service = ConfirmedTaskBatchService()
+            for outcome: TaskBatchRecord.Outcome in [.pending, .notCreated(.unavailable)] {
+                try journal.save(TaskBatchRecord(batch: batch, outcomes: [step.id: outcome]))
+                let saved = try #require(try journal.load(batch.id))
+                #expect(saved.isConsistent && !saved.canContinuePlaybook(with: [step.id]))
+                await #expect(throws: TaskBatchError.invalidStep(step.id)) {
+                    try await service.run(saved.batch, request: .resume([step.id]), journal: journal,
+                                          writer: writer, calendar: calendar)
+                }
+                #expect(try journal.load(batch.id) == saved)
+            }
+            #expect(writer.calls.isEmpty)
+            let item = TaskItem(id: TaskID(source: row.source, rawValue: "existing"), title: row.title, notes: nil,
+                                due: step.due, priority: step.priority, estimateMinutes: step.estimateMinutes, isCompleted: false,
+                                container: TaskContainer(id: try #require(step.draft.containerID), name: "Team", colorHex: nil),
+                                url: nil, version: "1", editableFields: [])
+            let unknown = TaskBatchRecord(batch: batch, outcomes: [step.id: .unconfirmed])
+            try journal.save(unknown)
+            #expect(unknown.playbookMatches(for: step, among: [item]).isEmpty)
+            #expect(throws: TaskBatchError.invalidMatch) {
+                try service.confirmMatch(item, stepID: step.id, in: batch.id, journal: journal)
+            }
+            #expect(try journal.load(batch.id) == unknown)
+        }
+    }
+
     @Test func approvalRequiresEveryExternalReleaseAndSurvivesReopeningWithoutTaskContentInLinks() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let template = PlaybookTemplate(title: "Release", steps: [local, reminder, github, jira])
@@ -80,7 +124,7 @@ struct PlaybookRunTests {
         #expect(try reopened.previous(templateID: template.id, target: day.adding(days: 1, calendar: calendar)).isEmpty)
         let file = directory.appendingPathComponent(first.id.uuidString + ".run")
         let bytes = try Data(contentsOf: file)
-        for text in ["Outline", "Notes", "Release", "team/demo", "viewer"] {
+        for text in ["Outline", "Notes", "Release", "team/demo", "viewer", "source-A", "viewer-A"] {
             #expect(bytes.range(of: Data(text.utf8)) == nil)
         }
         #expect(throws: TaskBatchError.mismatchedRecord) {
