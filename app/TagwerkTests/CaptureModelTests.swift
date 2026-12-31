@@ -398,10 +398,12 @@ struct CaptureModelTests {
         #expect(model.figures.totals.waterMilliliters == 575)
         // Read the destination before saving to exercise invalidation of the neighbouring preview.
         #expect(model.page(for: destination).figures.totals.waterMilliliters == 600)
-        var moved = try #require(model.drinks.first { $0.id == id })
+        let original = try #require(model.drinks.first { $0.id == id })
+        var moved = original
         moved.date = destination.date(wallMinutes: 615, calendar: calendar)
 
-        await model.updateDrink(moved)
+        let result = await model.updateDrink(moved, original: original)
+        #expect(result == .saved)
 
         #expect(model.day == source)
         #expect(model.figures.totals.waterMilliliters == 200)
@@ -413,6 +415,24 @@ struct CaptureModelTests {
         model.show(destination)
         #expect(model.figures.totals.waterMilliliters == 975)
         #expect(model.drinks.filter { $0.id == id } == [moved])
+    }
+
+    @Test func staleDrinkEditRefreshesTheDayWithoutSendingAnotherHealthEntry() async throws {
+        let health = FakeHealthStore()
+        let model = make(health)
+        await model.addWater(250, offersUndo: false)
+        let original = try #require(model.drinks.first)
+        var newer = original
+        newer.milliliters = 375
+        #expect(store.updateDrink(newer, original: original) == .saved)
+        var draft = original
+        draft.date = now.addingTimeInterval(-3600)
+        let result = await model.updateDrink(draft, original: original)
+        #expect(result == .conflict)
+        #expect(model.drinks == [newer])
+        #expect(model.intake.waterMilliliters == 375)
+        #expect(health.drinks.map(\.version) == [1])
+        #expect(store.unsyncedEntries().map(\.version) == [2])
     }
 
     @Test func addWater_updatesTotal_andUndoRemovesIt() async {

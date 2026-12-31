@@ -179,13 +179,43 @@ final class IntakeStore {
         save()
     }
 
-    func updateDrink(_ drink: DrinkValue) {
-        guard let record = drinkRecord(drink.id) else { return addDrink(drink) }
-        record.date = drink.date
-        record.milliliters = drink.milliliters
-        record.healthVersion += 1
-        record.healthSynced = false
-        save()
+    enum DrinkEditResult: Equatable {
+        case saved, unchanged, conflict, failed
+    }
+
+    func updateDrink(_ drink: DrinkValue, original: DrinkValue,
+                     persist: (ModelContext) throws -> Void = { try $0.save() }) -> DrinkEditResult {
+        let id = original.id
+        guard drink.id == id else { return .conflict }
+        let descriptor = FetchDescriptor<DrinkRecord>(predicate: #Predicate { $0.id == id })
+        do {
+            // The editing context may still cache a drink changed or deleted elsewhere.
+            let reader = ModelContext(context.container)
+            guard let record = try context.fetch(descriptor).first, record.value == original,
+                  let persisted = try reader.fetch(descriptor).first,
+                  persisted.value == original, persisted.healthVersion == record.healthVersion else { return .conflict }
+            guard drink != original else { return .unchanged }
+
+            let version = record.healthVersion
+            let synced = record.healthSynced
+            record.date = drink.date
+            record.milliliters = drink.milliliters
+            record.healthVersion += 1
+            record.healthSynced = false
+            do {
+                try persist(context)
+                return .saved
+            } catch {
+                // Leave unrelated pending changes in the shared context intact.
+                record.date = original.date
+                record.milliliters = original.milliliters
+                record.healthVersion = version
+                record.healthSynced = synced
+                return .failed
+            }
+        } catch {
+            return .failed
+        }
     }
 
     func addWorkout(_ workout: WorkoutValue) {
