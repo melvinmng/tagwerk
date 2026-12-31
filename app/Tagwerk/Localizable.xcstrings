@@ -1456,6 +1456,16 @@
         }
       }
     },
+    "%@ · Kopie %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Copy %lld"
+          }
+        }
+      }
+    },
     "%@ · Nur für „Tag planen“ frei gehalten.": {
       "localizations": {
         "en": {
@@ -5006,6 +5016,16 @@
         }
       }
     },
+    "%lld zurückgesetzt, %lld übersprungen, %lld fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld restored, %lld skipped, %lld failed."
+          }
+        }
+      }
+    },
     "%lld zusammengefasst": {
       "localizations": {
         "en": {
@@ -7833,6 +7853,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discuss all suggestions"
+          }
+        }
+      }
+    },
+    "Alle Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All weeks"
           }
         }
       }
@@ -14130,6 +14160,26 @@
         }
       }
     },
+    "Das Konto und alle seine Stände werden gelöscht. %lld verknüpfte Sparziele bleiben erhalten und verwenden danach ihre manuell gespeicherten Beträge.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The account and all its balances will be deleted. %lld linked savings goals will be kept and will use their manually saved amounts."
+          }
+        }
+      }
+    },
+    "Das Konto und alle seine Stände werden gelöscht. 1 verknüpftes Sparziel bleibt erhalten und verwendet danach den manuell gespeicherten Betrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The account and all its balances will be deleted. 1 linked savings goal will be kept and will use its manually saved amount."
+          }
+        }
+      }
+    },
     "Das Nachfassdatum ist erreicht: Die Aufgabe steht unter „Nachfassen“.": {
       "localizations": {
         "en": {
@@ -15908,6 +15958,16 @@
         }
       }
     },
+    "Der Zeitblock oder seine Aufgabe ist nicht mehr verfügbar oder wurde geändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block or its task has changed or is no longer available."
+          }
+        }
+      }
+    },
     "Der Zeitblock überschneidet sich mit %lld Terminen.": {
       "localizations": {
         "en": {
@@ -15964,6 +16024,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The period is invalid."
+          }
+        }
+      }
+    },
+    "Der angezeigte Zeitraum ist nicht mehr verfügbar. Prüfe den freien Platz und versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The displayed time slot is no longer available. Check the available time and try again."
           }
         }
       }
@@ -16917,6 +16987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The copy of the previous state could not be written. Nothing was replaced."
+          }
+        }
+      }
+    },
+    "Die Kopie konnte nicht gesichert werden. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the copy. %@"
           }
         }
       }
@@ -31031,6 +31111,16 @@
         }
       }
     },
+    "Keine Markdown- oder CSV-Datei konnte gelesen werden. Prüfe die Dateien und wähle den Ordner erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Markdown or CSV files could be read. Check the files and select the folder again."
+          }
+        }
+      }
+    },
     "Keine Messungen in diesem Zeitraum.": {
       "localizations": {
         "en": {
@@ -31147,6 +31237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No estimates"
+          }
+        }
+      }
+    },
+    "Keine Tagesausnahme gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No override saved for this day"
           }
         }
       }
@@ -33149,6 +33249,16 @@
         }
       }
     },
+    "Letzte Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last week"
+          }
+        }
+      }
+    },
     "Letzten Eintrag bearbeiten": {
       "localizations": {
         "en": {
@@ -33977,6 +34087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manual"
+          }
+        }
+      }
+    },
+    "Manuell erfasst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entered manually"
           }
         }
       }
@@ -37075,6 +37195,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not now"
+          }
+        }
+      }
+    },
+    "Nicht lesbar: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unreadable: %lld"
           }
         }
       }
@@ -46140,6 +46270,16 @@
         }
       }
     },
+    "Tagesausnahme gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Override saved for this day"
+          }
+        }
+      }
+    },
     "Tagesgeld oder Sparen": {
       "localizations": {
         "en": {
@@ -47681,16 +47821,6 @@
         }
       }
     },
-    "Titel, #42 oder ABC-7": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Title, #42 or ABC-7"
-          }
-        }
-      }
-    },
     "Titel, Inhalt, Abschnitt oder Quelle": {
       "localizations": {
         "en": {
@@ -47701,12 +47831,22 @@
         }
       }
     },
-    "Titel, Liste, Unterprojekt": {
+    "Titel, Liste, #42 oder ABC-7": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Title, list, or subproject"
+            "value": "Title, list, #42 or ABC-7"
+          }
+        }
+      }
+    },
+    "Titel, Liste, Unterprojekt, #42 oder ABC-7": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title, list, subproject, #42 or ABC-7"
           }
         }
       }
@@ -47984,6 +48124,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select results"
+          }
+        }
+      }
+    },
+    "Treffer: Ø %@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matches: average of %@ per month"
           }
         }
       }
@@ -48462,6 +48612,16 @@
         }
       }
     },
+    "Ungültige UTF-8-Kodierung: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid UTF-8 encoding: %lld"
+          }
+        }
+      }
+    },
     "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": {
       "localizations": {
         "en": {
@@ -48920,6 +49080,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Linked to %@"
+          }
+        }
+      }
+    },
+    "Verknüpftes Konto nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked account unavailable"
           }
         }
       }
@@ -52495,6 +52665,16 @@
         }
       }
     },
+    "Wochenplan für %@: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly schedule for %@: %@"
+          }
+        }
+      }
+    },
     "Wochenplanung": {
       "localizations": {
         "en": {
@@ -53675,6 +53855,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "At a time of day"
+          }
+        }
+      }
+    },
+    "Zu groß (über 2 MB): %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too large (over 2 MB): %lld"
           }
         }
       }
@@ -58711,6 +58901,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skipped %lld of %lld alarms. Still selected: %lld."
+          }
+        }
+      }
+    },
+    "Übersprungene Markdown- und CSV-Dateien": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped Markdown and CSV files"
           }
         }
       }

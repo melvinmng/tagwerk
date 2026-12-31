@@ -12,10 +12,10 @@ class FriendsCalendarUITestCase: FriendsUITestCase {
 
     func openSuggestion() {
         openFriends()
-        XCTAssertTrue(review.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(review.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(question.exists)
         review.tap()
-        XCTAssertTrue(question.waitForExistence(timeout: Self.timeout), "The past calendar event was not suggested")
+        XCTAssertTrue(question.fastWaitForExistence(timeout: Self.timeout), "The past calendar event was not suggested")
     }
 }
 
@@ -43,7 +43,7 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
         eventually("The declined suggestion did not disappear") { !self.question.exists }
         app.navigationBars["Freunde"].buttons.firstMatch.tap()
         openFriends()
-        XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row("Jonas").fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(review.waitForExistence(timeout: 3), "The declined event was suggested again")
     }
 
@@ -55,7 +55,7 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
         tapSettingsSwitch(toggle)
         eventually("Calendar suggestions did not switch off") { (toggle.value as? String) == "0" }
         openFriends()
-        XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row("Jonas").fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(review.waitForExistence(timeout: 3), "A suggestion appeared with the switch off")
     }
 

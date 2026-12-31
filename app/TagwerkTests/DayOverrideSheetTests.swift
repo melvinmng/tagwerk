@@ -5,6 +5,22 @@ import TagwerkCore
 
 @MainActor
 struct DayOverrideSheetTests {
+    @Test
+    func savedDayOffKeepsTheCustomWeekdayHoursVisible() {
+        let calendar = Calendar(identifier: .gregorian)
+        let friday = PlanDay(year: 2026, month: 12, day: 11)
+        let hours = WorkHours(startMinutes: 495, endMinutes: 975)
+        let schedule = WeekSchedule(hoursByWeekday: [6: hours])
+        let sheet = DayOverrideSheet(day: friday, calendar: calendar, schedule: schedule, dayOverride: .off) { _ in }
+        #expect(sheet.regularHours == hours)
+        #expect(sheet.hasOverride)
+
+        let regular = DayOverrideSheet(day: friday, calendar: calendar, schedule: schedule, dayOverride: nil) { _ in }
+        #expect(regular.regularHours == hours)
+        #expect(!regular.hasOverride)
+        #expect(regular.editedHours == hours)
+    }
+
     @Test(arguments: [
         PlanDay(year: 2026, month: 3, day: 29),
         PlanDay(year: 2026, month: 10, day: 25),
@@ -17,7 +33,8 @@ struct DayOverrideSheetTests {
 
         let currentOptions: [WorkHours?] = [expected, nil]
         for current in currentOptions {
-            let sheet = DayOverrideSheet(day: day, calendar: calendar, current: current, onSave: { _ in })
+            let sheet = DayOverrideSheet(day: day, calendar: calendar, schedule: .standard,
+                                         dayOverride: current.map(DayOverride.hours) ?? .off) { _ in }
 
             #expect(PlanDay(date: sheet.start, calendar: calendar) == day)
             #expect(PlanDay(date: sheet.end, calendar: calendar) == day)

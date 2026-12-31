@@ -31,7 +31,7 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
     }
 
     private func checkIssueMenu(of row: XCUIElement, openTitle: String, excludedTitle: String) {
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         scrollClearOfTabBar(row).press(forDuration: 1.0)
         XCTAssertTrue(onScreen(label: openTitle).isEnabled)
         XCTAssertFalse(app.buttons[excludedTitle].firstMatch.exists)
@@ -55,7 +55,7 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
 
     func testJiraOnlyDiscardingCommentSavesTheEditedTask() {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         jiraRow.tap()
         let title = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
         eventually("The Jira title must be editable") { title.exists && title.isEnabled && title.isHittable }
@@ -70,15 +70,15 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         tapButton("Sichern")
         tapButton("Kommentar verwerfen und sichern")
         waitUntilGone(app.navigationBars["Aufgabe"].firstMatch)
-        XCTAssertTrue(app.buttons[AccessibilityID.Tasks.row("Prüfung läuft")].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Tasks.row("Prüfung läuft")].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testJiraOnlyCommentSurvivesSwipeAndCancelUntilExplicitSend() {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         jiraRow.tap()
         let editor = app.navigationBars["Aufgabe"].firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
         enterComment()
         editor.swipeDown()
         XCTAssertTrue(editor.exists)
@@ -96,10 +96,10 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
 
     func testJiraOnlyOpeningTheDayPlanRequiresDiscardingTheComment() {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         jiraRow.tap()
         let editor = app.navigationBars["Aufgabe"].firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
         let workday = app.switches["Arbeitstag"].firstMatch
         scrollTo(workday, maxSwipes: 12)
         if workday.value as? String != "1" { tapSettingsSwitch(workday) }
@@ -125,10 +125,10 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
 
     func testGitHubOnlyFailedCommentStaysProtectedUntilDiscard() {
         openRemote()
-        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
         githubRow.tap()
         let editor = app.navigationBars["Aufgabe"].firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
         enterComment()
         let send = app.buttons["Jetzt auf GitHub senden"].firstMatch
         scrollTo(send)
@@ -146,38 +146,38 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
 
     func testJiraOnlyOpensAnIssueAndSavesTheTitle() throws {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(jiraRow.label.contains("APP-42"), jiraRow.label)
         XCTAssertFalse(service.exists)
         XCTAssertFalse(app.buttons["github.inbox"].exists)
         try Self.exportLayout(app, screen: "Remote › Jira")
         jiraRow.tap()
         let title = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         try Self.exportLayout(app, screen: "Remote › Jira › Aufgabe")
         replaceText(of: title, with: "Prüfung abgeschlossen")
         tapButton("Sichern")
         waitUntilGone(title)
-        XCTAssertTrue(app.buttons[AccessibilityID.Tasks.row("Prüfung abgeschlossen")].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Tasks.row("Prüfung abgeschlossen")].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(jiraRow.exists)
     }
 
     func testJiraOnlyCompletesAndReopensTheIssueThroughTheWorkflow() {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         tapButton(AccessibilityID.Tasks.completion("Beispielvorgang"))
         waitUntilGone(jiraRow)
         tapButton("Rückgängig")
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testJiraOnlyCreatesAnIssueWithTheAvailableProjectAndType() throws {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Neue Aufgabe")
         let sheet = app.navigationBars["Neue Aufgabe"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(sheet.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Jira-Vorgang"].firstMatch.isSelected)
         typeIn("Titel", text: "Neue Prüfung")
         let add = app.buttons["Hinzufügen"].firstMatch
@@ -201,7 +201,7 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
 
     func testJiraOnlyHidesDueShortcutsWhenTheCreateFormHasNoDueField() {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Neue Aufgabe")
         typeIn("Titel", text: "Vorgang ohne Fälligkeit")
         let add = app.buttons["Hinzufügen"].firstMatch
@@ -218,26 +218,26 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
 
     func testJiraOnlyProjectBoardOpensTheSameIssue() throws {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         openOverview()
         selectSegment("Remote")
         openProject("APP · Entwicklung")
         let entry = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.entryRow].firstMatch
         scrollTo(entry, what: "Jira board entry")
         entry.tap()
-        XCTAssertTrue(app.navigationBars["Board"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Board"].fastWaitForExistence(timeout: Self.timeout))
         let issue = card("APP-42 Beispielvorgang")
-        XCTAssertTrue(issue.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(issue.fastWaitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Remote › Jira › Board")
         issue.tap()
         let title = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, "Beispielvorgang")
     }
 
     func testJiraOnlyTimeBlockCarriesTheIssueKeyIntoTheDayPlan() throws {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         jiraRow.tap()
         let addBlock = app.buttons["Zeitblock hinzufügen"].firstMatch
         scrollTo(addBlock)
@@ -245,13 +245,13 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         tapButton("Sichern")
         tab("Planen")
         let block = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "APP-42 Beispielvorgang")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The day plan is missing the Jira block or its issue key")
+        XCTAssertTrue(block.fastWaitForExistence(timeout: Self.timeout), "The day plan is missing the Jira block or its issue key")
         try Self.exportLayout(app, screen: "Remote › Jira › Zeitblock")
     }
 
     func testJiraOnlyWorkflowPickerClosesTheIssueAndKeepsUndoAvailable() throws {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         jiraRow.tap()
         let workflow = app.descendants(matching: .any)["jira.workflow"].firstMatch
         scrollTo(workflow)
@@ -262,41 +262,41 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         waitUntilGone(app.navigationBars["Aufgabe"].firstMatch)
         waitUntilGone(jiraRow)
         tapButton("Rückgängig")
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testGitHubOnlyKeepsTheIssueEditorAndCompletionSwitch() {
         openRemote()
-        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(service.exists)
         XCTAssertFalse(jiraRow.exists)
         githubRow.tap()
-        XCTAssertTrue(app.switches["Erledigt"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.switches["Erledigt"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.descendants(matching: .any)["jira.workflow"].firstMatch.exists)
     }
 
     func testMixedCreationFollowsTheFilterAndCanSwitchService() throws {
         openRemote()
-        XCTAssertTrue(service.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(service.fastWaitForExistence(timeout: Self.timeout))
         service.tap()
         tapButton("Jira")
         waitUntilGone(githubRow)
         tapButton("Neue Aufgabe")
-        XCTAssertTrue(app.navigationBars["Neue Aufgabe"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Neue Aufgabe"].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Jira"].firstMatch.isSelected)
         try Self.exportLayout(app, screen: "Remote › Beide Dienste › Neue Aufgabe")
         selectSegment("GitHub")
         selectSegment("Jira")
         tapButton("Abbrechen")
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(githubRow.exists)
     }
 
     func testMixedSourcesCanBeFilteredSeparately() throws {
         openRemote()
-        XCTAssertTrue(service.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(service.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Remote › Beide Dienste")
         service.tap()
         tapButton("Jira")
@@ -306,17 +306,17 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         service.tap()
         tapButton("GitHub")
         waitUntilGone(jiraRow)
-        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
         service.tap()
         tapButton("Beide Dienste")
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(githubRow.exists)
     }
 
     func testMixedBulkDueMenuShowsEligibleCountBeforeChoosingADate() {
         openRemote()
-        XCTAssertTrue(jiraRow.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Auswählen")
         let summary = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
         scrollClearOfTabBar(jiraRow, above: summary).tap()
@@ -328,7 +328,7 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         tapButton("Fälligkeit verschieben · 2 Aufgaben")
         tapButton("Datum wählen …")
         let dateSheet = app.navigationBars["Fällig am"].firstMatch
-        XCTAssertTrue(dateSheet.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(dateSheet.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Abbrechen")
         waitUntilGone(dateSheet)
         XCTAssertTrue(summary.label.hasPrefix("2 ausgewählt"))

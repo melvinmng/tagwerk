@@ -48,7 +48,7 @@ struct HabitsModelTests {
         habitStore.save(habit)
         let model = makeModel()
 
-        let displayedStart = HabitStartDateSelection.initial(existing: habit.start, today: today, calendar: calendar)
+        let displayedStart = HabitSheetDraft(habit: habit, today: today, calendar: calendar).startDate
         habit.name = "Read daily"
         habit.start = PlanDay(date: displayedStart, calendar: calendar)
         model.save(habit)

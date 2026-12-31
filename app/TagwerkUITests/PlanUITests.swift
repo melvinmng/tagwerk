@@ -7,6 +7,8 @@ final class PlanUITests: UITestCase {
         // The month test selects the 15th. The travel test expects a day without a clock change or UTC offset label.
         let fixedDate = name.contains("MonthPagesBySwiping") || name.contains("TravelMenu")
         let clock = fixedDate ? ["-TagwerkUITestNow", "2026-12-14T09:30"] : Self.morningClockArguments
+        if name.contains("LinkEventByGitHub") { return clock + ["-TagwerkUITestGitHubTasks"] }
+        if name.contains("LinkEventByJira") { return clock + ["-TagwerkUITestJiraTasks"] }
         return clock + (name.contains("TravelMenu") ? ["-TagwerkDemoTravel"] : [])
             // The route `plan/unplanned` of the widget "Ungeplant", handled once at launch (see `UITestMode.route`).
             + (name.contains("UnplannedRequest") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
@@ -23,14 +25,14 @@ final class PlanUITests: UITestCase {
     private func draftLiteratureBlock(file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
         let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")]
-        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout), "The task row is missing", file: file, line: line)
+        XCTAssertTrue(task.fastWaitForExistence(timeout: Self.timeout), "The task row is missing", file: file, line: line)
         dragPage(towardsTop: false)
         let save = app.buttons["Sichern"].firstMatch
         var attempts = 0
         while !save.exists && attempts < 3 {
             if !task.isHittable { dragPage(towardsTop: false) }
             if task.isHittable { task.tap() }
-            _ = save.waitForExistence(timeout: Self.timeout / 2)
+            _ = save.fastWaitForExistence(timeout: Self.timeout / 2)
             attempts += 1
         }
         XCTAssertTrue(save.exists, "The task editor did not open", file: file, line: line)
@@ -55,7 +57,7 @@ final class PlanUITests: UITestCase {
             save.tap()
             waitUntilGone(save)
             scrollClearOfTabBar(task).tap()
-            XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
             dragUntilClearOfBars(workday, towardsTopWhileAbsent: false, what: "Workday")
         }
 
@@ -95,14 +97,14 @@ final class PlanUITests: UITestCase {
         try Self.exportLayout(app, screen: "Aufgabe › Neuer Zeitblock")
         remove.tap()
         let undo = app.buttons["Rückgängig"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(remove.exists)
         undo.tap()
-        XCTAssertTrue(remove.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(remove.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Sichern")
         tab("Planen")
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "Saving omitted the restored time block")
+        XCTAssertTrue(block.fastWaitForExistence(timeout: Self.timeout), "Saving omitted the restored time block")
     }
 
     func testDayViewBlockAndPaging() {
@@ -112,11 +114,11 @@ final class PlanUITests: UITestCase {
         // A time block through the task editor, "Geplant" › "Zeitblock hinzufügen".
         addTimeBlockToTheLiteratureTask()
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
+        XCTAssertTrue(block.fastWaitForExistence(timeout: Self.timeout), "The time block is not in the day")
 
         // Paging: the arrow goes to tomorrow, a swipe to the right returns to today.
         let today = dayTitle(startingWith: "Heute")
-        XCTAssertTrue(today.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(today.fastWaitForExistence(timeout: Self.timeout))
         let todayTitle = today.label
         // The arrows exist once (the neighbouring pages have no control row), so no on-screen check is needed. Such a check
         // asks whether the arrow is hittable, and the control row is no bar in the accessibility tree: the content that the
@@ -133,19 +135,42 @@ final class PlanUITests: UITestCase {
         eventually("The swipe did not return to today") { backToToday.exists && backToToday.isHittable }
     }
 
+    func testDuplicatingTimeBlockClosesSheetAndUndoLeavesOriginal() {
+        waitFor("Sprechstunde")
+        addTimeBlockToTheLiteratureTask()
+        let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, "))
+        let original = blocks.firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
+        let originalLabel = original.label
+        original.tap()
+        let entry = app.navigationBars["Zeitblock"]
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout))
+        let duplicate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Duplizieren")).firstMatch
+        scrollTo(duplicate)
+        duplicate.tap()
+        waitUntilGone(entry)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        eventually("Expected one original and one copy") { blocks.count == 2 }
+        undo.tap()
+        eventually("Undo did not leave just the original block") {
+            blocks.count == 1 && blocks.firstMatch.label == originalLabel
+        }
+    }
+
     func testMovingOneBlockToTomorrowClosesBothSheetsAfterSaving() {
         waitFor("Sprechstunde")
         addTimeBlockToTheLiteratureTask()
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(block.fastWaitForExistence(timeout: Self.timeout))
         block.tap()
         let entry = app.navigationBars["Zeitblock"]
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout))
         let moveDay = app.buttons["Auf anderen Tag …"].firstMatch
         scrollTo(moveDay)
         moveDay.tap()
         let sheet = app.navigationBars["Auf anderen Tag"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(sheet.fastWaitForExistence(timeout: Self.timeout))
         onScreen(label: "Morgen").tap()
         onScreen(label: "Verschieben").tap()
         waitUntilGone(sheet)
@@ -160,8 +185,22 @@ final class PlanUITests: UITestCase {
     }
 
     func testLinkEventSearchesTaskTitleAndList() {
+        linkEvent(searching: "sichten Demo Aufgaben", label: "Literatur sichten")
+    }
+
+    func testLinkEventByGitHubNumberShowsRepository() {
+        linkEvent(searching: "#301", label: "#301 Sprachmodell wechseln", path: "melvinmng/tagwerk-beispiel")
+    }
+
+    func testLinkEventByJiraKeyShowsProject() {
+        linkEvent(searching: "app-42", label: "APP-42 Beispielvorgang", path: "Jira · Entwicklung")
+    }
+
+    private func linkEvent(searching query: String, label: String, path: String? = nil) {
         waitFor("Sprechstunde")
         tapButton("Woche")
+        eventually("The week is not selected") { app.buttons["Woche"].firstMatch.isSelected }
+        waitUntilScreenIsStable()
         let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
         scrollTo(event)
         event.tap()
@@ -170,13 +209,18 @@ final class PlanUITests: UITestCase {
         scrollTo(linkTask)
         linkTask.tap()
         let picker = app.navigationBars["Aufgabe wählen"].firstMatch
-        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(picker.fastWaitForExistence(timeout: Self.timeout))
         let search = adaptiveListSearchField
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         search.tap()
-        search.typeText("sichten Demo Aufgaben")
+        search.typeText(query)
 
-        onScreen(label: "Literatur sichten").tap()
+        let choice = onScreen(label: label)
+        if let path {
+            XCTAssertTrue((choice.value as? String)?.contains(path) == true)
+            XCTAssertFalse(app.buttons["Literatur sichten"].firstMatch.exists)
+        }
+        choice.tap()
         waitUntilGone(picker)
         waitUntilGone(app.navigationBars["Termin"].firstMatch)
         scrollTo(event)
@@ -210,11 +254,11 @@ final class PlanUITests: UITestCase {
         XCTAssertEqual(row.label.components(separatedBy: "16:00").count, 2)
         try Self.exportLayout(app, screen: "Planen › Wochenzeiten")
         row.tap()
-        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
         let address = app.descendants(matching: .any).matching(NSPredicate(
             format: "label CONTAINS %@ AND label CONTAINS %@", "Ort", "Hauptstraße 5"
         )).firstMatch
-        XCTAssertTrue(address.waitForExistence(timeout: Self.timeout), "The address must remain associated with its label")
+        XCTAssertTrue(address.fastWaitForExistence(timeout: Self.timeout), "The address must remain associated with its label")
         try Self.exportLayout(app, screen: "Planen › Termin")
         tapButton("Fertig")
         waitUntilGone(app.buttons["Fertig"].firstMatch)
@@ -225,7 +269,7 @@ final class PlanUITests: UITestCase {
         openSettingsRow("Planung und Zeiten", fromTop: false)
         openSettingsRow("Fahrzeit", fromTop: false)
         let travel = app.switches["Fahrzeit berücksichtigen"].firstMatch
-        XCTAssertTrue(travel.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(travel.fastWaitForExistence(timeout: Self.timeout))
         if travel.value as? String == "1" { tapSettingsSwitch(travel) }
         eventually("Travel time should be disabled") { travel.value as? String == "0" }
 
@@ -235,10 +279,10 @@ final class PlanUITests: UITestCase {
         let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
         scrollTo(event)
         event.tap()
-        XCTAssertTrue(app.navigationBars["Termin"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Termin"].fastWaitForExistence(timeout: Self.timeout))
         for action in ["Ort kopieren", "In Apple Karten suchen"] {
             let button = app.buttons[action].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "Missing location action: \(action)")
+            XCTAssertTrue(button.fastWaitForExistence(timeout: Self.timeout), "Missing location action: \(action)")
             XCTAssertTrue(button.isEnabled)
         }
     }
@@ -247,7 +291,7 @@ final class PlanUITests: UITestCase {
     /// in the collapsed drawer the search field lies below the screen, so it is only reachable when the drawer is open.
     func testUnplannedRequestOpensDrawerInWeek() throws {
         let search = app.textFields["Ungeplante suchen"].firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The drawer 'Ungeplant' did not appear")
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout), "The drawer 'Ungeplant' did not appear")
         eventually("The drawer stayed collapsed") { search.isHittable }
         eventually("The week is not selected") { app.buttons["Woche"].firstMatch.isSelected }
         try Self.exportLayout(app, screen: "Planen › Ungeplant")
@@ -258,22 +302,22 @@ final class PlanUITests: UITestCase {
         waitFor("Sprechstunde")
         tapButton("Monat")
         let current = dayTitle(startingWith: "Dieser Monat")
-        XCTAssertTrue(current.waitForExistence(timeout: Self.timeout), "The month view does not show the current month")
+        XCTAssertTrue(current.fastWaitForExistence(timeout: Self.timeout), "The month view does not show the current month")
         let month = current.label
         app.swipeLeft()
         // A month that is not the current one carries only the year as its caption.
         let other = app.staticTexts.matching(NSPredicate(format: "value MATCHES %@", "\\d{4}")).firstMatch
-        XCTAssertTrue(other.waitForExistence(timeout: Self.timeout), "The swipe did not page to the next month")
+        XCTAssertTrue(other.fastWaitForExistence(timeout: Self.timeout), "The swipe did not page to the next month")
         XCTAssertNotEqual(other.label, month)
         // Swiping back returns to the current month.
         app.swipeRight()
-        XCTAssertTrue(dayTitle(startingWith: "Dieser Monat").waitForExistence(timeout: Self.timeout), "The swipe did not return")
+        XCTAssertTrue(dayTitle(startingWith: "Dieser Monat").fastWaitForExistence(timeout: Self.timeout), "The swipe did not return")
         // A tap on a day still works inside the container, and scrolling up and down starts no page change.
         let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "15. Dezember 2026")).firstMatch
-        XCTAssertTrue(cell.waitForExistence(timeout: Self.timeout), "The 15th is not in the month grid")
+        XCTAssertTrue(cell.fastWaitForExistence(timeout: Self.timeout), "The 15th is not in the month grid")
         cell.tap()
         let detail = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "15. Dezember")).firstMatch
-        XCTAssertTrue(detail.waitForExistence(timeout: Self.timeout), "Tapping the 15th did not select the day in the month")
+        XCTAssertTrue(detail.fastWaitForExistence(timeout: Self.timeout), "Tapping the 15th did not select the day in the month")
         app.swipeUp()
         app.swipeDown()
         waitUntilScreenIsStable()
@@ -283,13 +327,13 @@ final class PlanUITests: UITestCase {
     /// The travel block opens a menu with three actions (PL11b); "Fahrzeit ändern …" opens the page of the event as a sheet.
     func testTravelMenuOffersThreeActions() throws {
         let travel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Fahrzeit ")).firstMatch
-        XCTAssertTrue(travel.waitForExistence(timeout: Self.timeout), "No travel block on screen")
+        XCTAssertTrue(travel.fastWaitForExistence(timeout: Self.timeout), "No travel block on screen")
         travel.tap()
         for action in ["Route in Karten", "Fahrzeit ändern …", "Keine Fahrzeit für diesen Termin"] {
-            XCTAssertTrue(app.buttons[action].firstMatch.waitForExistence(timeout: Self.timeout), "\(action) is not in the menu")
+            XCTAssertTrue(app.buttons[action].firstMatch.fastWaitForExistence(timeout: Self.timeout), "\(action) is not in the menu")
         }
         app.buttons["Fahrzeit ändern …"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Fahrzeit"].waitForExistence(timeout: Self.timeout), "The page \"Fahrzeit\" does not open")
+        XCTAssertTrue(app.navigationBars["Fahrzeit"].fastWaitForExistence(timeout: Self.timeout), "The page \"Fahrzeit\" does not open")
         let automatic = app.buttons["Automatisch"].firstMatch
         let fixed = app.buttons["Feste Dauer"].firstMatch
         let departure = app.descendants(matching: .any)[AccessibilityID.Travel.departurePreview].firstMatch
@@ -299,7 +343,7 @@ final class PlanUITests: UITestCase {
         try Self.exportLayout(app, screen: "Planen › Fahrzeit")
         fixed.tap()
         eventually("A fixed duration should replace automatic travel") { fixed.isSelected && !automatic.isSelected }
-        XCTAssertTrue(departure.waitForExistence(timeout: Self.timeout), "The fixed duration has no departure preview")
+        XCTAssertTrue(departure.fastWaitForExistence(timeout: Self.timeout), "The fixed duration has no departure preview")
         XCTAssertEqual(departure.label, "Abfahrtszeit")
         let departureTime = try XCTUnwrap(departure.value as? String)
         XCTAssertNotNil(departureTime.range(of: #"^\d{2}:\d{2}$"#, options: .regularExpression))
@@ -318,15 +362,15 @@ final class PlanUITests: UITestCase {
         waitFor("Sprechstunde")
         addTimeBlockToTheLiteratureTask()
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
+        XCTAssertTrue(block.fastWaitForExistence(timeout: Self.timeout), "The time block is not in the day")
         let button = app.buttons[AccessibilityID.Focus.planButton].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "The block carries no focus button")
+        XCTAssertTrue(button.fastWaitForExistence(timeout: Self.timeout), "The block carries no focus button")
         // Frames come back as layout values with rounding noise (27.999999999999943 on CI), so the minimums allow half a point.
         XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.5, "The focus button is narrower than 44 pt")
         XCTAssertGreaterThanOrEqual(button.frame.height, 28 - 0.5, "The focus button is lower than 28 pt")
         button.tap()
         // The timer runs at once, with the sheet of the timer and not the sheet of the block.
-        XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].waitForExistence(timeout: Self.timeout), "The timer did not start")
+        XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].fastWaitForExistence(timeout: Self.timeout), "The timer did not start")
         XCTAssertFalse(app.buttons["Zeitblock löschen"].exists, "The sheet of the block opened as well")
     }
 }

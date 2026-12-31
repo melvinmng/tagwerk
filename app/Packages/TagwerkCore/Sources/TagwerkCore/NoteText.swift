@@ -67,18 +67,35 @@ public enum NoteText {
         return String(line.prefix(maxTitleLength))
     }
 
-    /// The non-empty lines of the plain text after the title line.
-    public static func preview(_ text: String) -> String {
-        lines(text).filter { !$0.isEmpty }.dropFirst().joined(separator: "\n")
+    /// Keep the usual lines below the title unless a search term needs context outside the displayed title.
+    public static func preview(_ text: String, matching query: String = "") -> String {
+        let content = lines(text).filter { !$0.isEmpty }
+        return searchExcerpt(in: content, query: query) ?? content.dropFirst().joined(separator: "\n")
+    }
+
+    private static func searchExcerpt(in lines: [String], query: String) -> String? {
+        guard !query.isEmpty, let first = lines.first else { return nil }
+        let title = SearchText.fold(String(first.prefix(maxTitleLength)))
+        guard let word = searchWords(query).first(where: { !title.contains($0) }) else { return nil }
+
+        // Include a truncated first line so even a match crossing the title cut is visible.
+        let source = first.count > maxTitleLength ? lines[...] : lines.dropFirst()
+        let flat = source.joined(separator: " ")
+        guard let hit = SearchText.ranges(of: String(word), in: flat).first else { return nil }
+        return SearchQuery.excerpt(of: flat, around: hit)
     }
 
     /// Whether every word of `query` occurs in the plain text of `text`, ignoring case, accents and umlaut spelling like
     /// the global search does. An empty query matches everything. Markup and attachment references are not searched.
     public static func matches(_ text: String, query: String) -> Bool {
-        let words = SearchText.fold(query).split(whereSeparator: \.isWhitespace)
+        let words = searchWords(query)
         guard !words.isEmpty else { return true }
         let folded = SearchText.fold(MarkdownText.plainText(text))
         return words.allSatisfy { folded.contains($0) }
+    }
+
+    private static func searchWords(_ query: String) -> [Substring] {
+        SearchText.fold(query).split(whereSeparator: \.isWhitespace)
     }
 
     private static func lines(_ text: String) -> [String] {

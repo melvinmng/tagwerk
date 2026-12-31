@@ -67,12 +67,72 @@ struct SafetyCopyStoreTests {
         #expect(names(in: local) == [copy.id])
     }
 
+    @Test(arguments: [true, false])
+    func sameMinute_keepsBothCopiesIndependently(withBackupFolder: Bool) throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store(withBackupFolder: withBackupFolder)
+        let first = try store.write(Data([1]))
+        let second = try store.write(Data([2]))
+        #expect(first.id != second.id)
+        #expect(store.list() == [second, first])
+        #expect(SafetyCopy.numbersByID(newestFirst: store.list()) == [first.id: 1, second.id: 2])
+        #expect(try store.data(of: first) == Data([1]))
+        #expect(try store.data(of: second) == Data([2]))
+        store.delete(first)
+        #expect(store.list() == [second])
+        #expect(SafetyCopy.numbersByID(newestFirst: store.list()).isEmpty)
+        #expect(try store.data(of: second) == Data([2]))
+    }
+
+    @Test func sameMinute_offlineCopySurvivesReconnection() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try store().write(Data([1]))
+        let offline = try store(withBackupFolder: false).write(Data([2]))
+        let reconnected = store()
+        reconnected.adoptLegacyCopies(from: local)
+        let copies = reconnected.list()
+        #expect(copies.map(\.id) == [offline.id, first.id])
+        let newest = try #require(copies.first)
+        #expect(try reconnected.data(of: newest) == Data([2]))
+        #expect(try reconnected.data(of: offline) == Data([2]))
+        reconnected.delete(newest)
+        #expect(try reconnected.data(of: first) == Data([1]))
+    }
+
+    @Test func sameMinute_failedFolderWriteKeepsLocalAndHiddenCopies() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try store().write(Data([1]))
+        let unavailable = root.appendingPathComponent("unavailable")
+        try FileManager.default.moveItem(at: hidden, to: unavailable)
+        try Data([0]).write(to: hidden)
+        let second = try store().write(Data([2]))
+        #expect(!second.isInBackupFolder)
+        try FileManager.default.removeItem(at: hidden)
+        try FileManager.default.moveItem(at: unavailable, to: hidden)
+        #expect(store().list() == [second, first])
+        store().delete(second)
+        #expect(try store().data(of: first) == Data([1]))
+    }
+
+    @Test func sameMinute_pruningKeepsTheLastThreeWrites() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store()
+        for value in UInt8(1)...12 { try store.write(Data([value])) }
+        let contents = try store.list().map { try store.data(of: $0) }
+        #expect(contents == [Data([12]), Data([11]), Data([10])])
+    }
+
     @Test func write_marksAnEncryptedFileByItsExtension() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let material = BackupCrypto.KeyMaterial(key: Data(repeating: 1, count: 32), salt: Data(repeating: 2, count: 16), iterations: 1_000)
         let encrypted = try BackupCrypto.encrypt(Data("backup".utf8), with: material)
         let copy = try store().write(encrypted)
         #expect(copy.isEncrypted && copy.id.hasSuffix(".tagwerk"))
+        #expect(try store().data(of: copy) == encrypted)
+        let next = try BackupCrypto.encrypt(Data("second".utf8), with: material)
+        let second = try store().write(next)
+        #expect(second.isEncrypted && second.id != copy.id)
+        #expect(try store().data(of: second) == next)
         #expect(try store().data(of: copy) == encrypted)
     }
 

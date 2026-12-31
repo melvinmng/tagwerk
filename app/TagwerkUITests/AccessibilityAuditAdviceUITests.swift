@@ -15,9 +15,9 @@ class AdviceAuditCase: UITestCase {
         _ = onScreenElement(AccessibilityID.Advice.row, revealingByScrollingUp: true, file: file, line: line)
         waitUntilScreenIsStable(file: file, line: line)
         onScreenElement(AccessibilityID.Advice.row, file: file, line: line).tap()
-        XCTAssertTrue(app.navigationBars["Rat des Tages"].waitForExistence(timeout: Self.timeout), "The advice sheet did not open",
+        XCTAssertTrue(app.navigationBars["Rat des Tages"].fastWaitForExistence(timeout: Self.timeout), "The advice sheet did not open",
                       file: file, line: line)
-        XCTAssertTrue(element(AccessibilityID.Advice.showAnswer).waitForExistence(timeout: Self.timeout), file: file, line: line)
+        XCTAssertTrue(element(AccessibilityID.Advice.showAnswer).fastWaitForExistence(timeout: Self.timeout), file: file, line: line)
         waitUntilScreenIsStable(file: file, line: line)
     }
 
@@ -33,7 +33,7 @@ class AdviceAuditCase: UITestCase {
         let show = element(AccessibilityID.Advice.showAnswer)
         scrollTo(show, file: file, line: line)
         show.tap()
-        XCTAssertTrue(element(AccessibilityID.Advice.sectionIdea).waitForExistence(timeout: Self.timeout), "The card did not turn",
+        XCTAssertTrue(element(AccessibilityID.Advice.sectionIdea).fastWaitForExistence(timeout: Self.timeout), "The card did not turn",
                       file: file, line: line)
         waitUntilScreenIsStable(file: file, line: line)
     }
@@ -42,7 +42,7 @@ class AdviceAuditCase: UITestCase {
         let link = element(AccessibilityID.Advice.allCards)
         scrollTo(link)
         link.tap()
-        XCTAssertTrue(element(AccessibilityID.Advice.part(1)).waitForExistence(timeout: Self.timeout), "The list did not open",
+        XCTAssertTrue(element(AccessibilityID.Advice.part(1)).fastWaitForExistence(timeout: Self.timeout), "The list did not open",
                       file: file, line: line)
         waitUntilScreenIsStable(file: file, line: line)
     }
@@ -84,7 +84,7 @@ final class AccessibilityAuditAdviceLargeTextUITests: AdviceAuditCase {
         // The tab bar in the accessibility tree belongs to the page behind
         // this sheet. Scroll until the whole button clears the sheet's own edges.
         let question = app.buttons[AccessibilityID.Advice.hideAnswer].firstMatch
-        guard question.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing return to question") }
+        guard question.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing return to question") }
         let bottom = app.frame.maxY - 12
         for _ in 0..<18 {
             if question.frame.maxY <= bottom { break }
@@ -98,14 +98,14 @@ final class AccessibilityAuditAdviceLargeTextUITests: AdviceAuditCase {
         attachScreenshot("ax5-back-bottom")
         try AuditAllowlist.audit(app, screen: "AX5/dark Rat des Tages (Rückseite, unten)", for: [.textClipped, .contrast])
         question.tap()
-        XCTAssertTrue(element(AccessibilityID.Advice.showAnswer).waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(element(AccessibilityID.Advice.showAnswer).fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testAuditAdviceListLargestTextAndDark() throws {
         openAdviceSheet()
         openList()
         let search = adaptiveListSearchField
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout) && search.isHittable)
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout) && search.isHittable)
         try Self.exportLayout(app, screen: "AX5/dark Rat des Tages (Suche)")
         scrollPageClearOfBarEdges()
         attachScreenshot("ax5-list")

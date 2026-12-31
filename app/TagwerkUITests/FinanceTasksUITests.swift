@@ -24,7 +24,7 @@ final class FinanceTasksUITests: FinanceUITestCase {
         let create = app.buttons["financeTasks.createBalance"]
         scrollTo(create, maxSwipes: 20)
         create.tap()
-        XCTAssertTrue(element("financeTasks.balanceCreated").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(element("financeTasks.balanceCreated").fastWaitForExistence(timeout: Self.timeout))
 
         tab("Aufgaben")
         let row = element(AccessibilityID.Tasks.row("Kontostände eintragen"))
@@ -38,7 +38,7 @@ final class FinanceTasksUITests: FinanceUITestCase {
         let create = app.buttons["financeRecurring.cancelTask"]
         scrollTo(create, maxSwipes: 20)
         create.tap()
-        XCTAssertTrue(app.staticTexts["Kündigungsaufgabe angelegt"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Kündigungsaufgabe angelegt"].fastWaitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Finanzen › Kündigung als Aufgabe")
 
         app.buttons["Abbrechen"].firstMatch.tap()
@@ -72,7 +72,7 @@ final class FinanceTasksUITests: FinanceUITestCase {
         scrollTo(create, maxSwipes: 20)
         XCTAssertFalse(prompt.exists)
         create.tap()
-        XCTAssertTrue(app.staticTexts["Kündigungsaufgabe angelegt"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Kündigungsaufgabe angelegt"].fastWaitForExistence(timeout: Self.timeout))
         app.buttons["financeRecurring.cancel"].tap()
         waitUntilGone(save)
         tab("Aufgaben")
@@ -97,20 +97,20 @@ final class FinanceTasksUITests: FinanceUITestCase {
         dragUntilClearOfBars(setting, towardsTopWhileAbsent: false, what: "Cancellation task switch")
         setSwitchByDragging(setting, to: false)
         openRecurringItem()
-        XCTAssertTrue(app.textFields["financeRecurring.title"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.textFields["financeRecurring.title"].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["financeRecurring.cancelTask"].exists)
     }
 
     func testBalanceTaskOpensTheBalancesSheetWhenCompleted() throws {
         completeBalanceTaskFromSettings()
-        XCTAssertTrue(app.buttons[AccessibilityID.Finance.balancesSave].waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.balancesSave].fastWaitForExistence(timeout: Self.timeout),
                       "The balance sheet did not open")
         try Self.exportLayout(app, screen: "Finanzen › Kontostände")
     }
 
     func testBalanceTaskWithLockStaysOnTheLockScreenAfterDenial() throws {
         completeBalanceTaskFromSettings()
-        XCTAssertTrue(app.buttons[AccessibilityID.Finance.unlock].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.unlock].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons[AccessibilityID.Finance.balancesSave].waitForExistence(timeout: 2))
         try Self.exportLayout(app, screen: "Finanzen › Gesperrte Kontostände")
     }

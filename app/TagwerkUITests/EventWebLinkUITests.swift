@@ -45,9 +45,9 @@ final class EventWebLinkUITests: DayPlannerUITestCase {
         let hit = openSearchMenu("Team-Jour-fixe")
         let open = app.buttons["Link öffnen · meet.conference.example.com"].firstMatch
         let copy = app.buttons["Link kopieren · meet.conference.example.com"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(open.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(open.isEnabled)
-        XCTAssertTrue(copy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(copy.fastWaitForExistence(timeout: Self.timeout))
         copy.tap()
         waitUntilGone(copy)
         eventually("Search did not return after copying") { hit.exists && hit.isHittable }
@@ -74,10 +74,10 @@ final class EventWebLinkUITests: DayPlannerUITestCase {
         openSearch(typing: title + "\n")
         waitUntilGone(app.keyboards.firstMatch)
         let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Termin, " + title)).firstMatch
-        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         hit.press(forDuration: 1)
-        XCTAssertTrue(app.buttons["Im Plan zeigen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Im Plan zeigen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         return hit
     }
 
@@ -86,7 +86,7 @@ final class EventWebLinkUITests: DayPlannerUITestCase {
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         guard revealInDayView(entry, english: english) else { return }
         entry.tap()
-        XCTAssertTrue(app.buttons[english ? "Done" : "Fertig"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[english ? "Done" : "Fertig"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(app.staticTexts["entry.title"].firstMatch.label, title)
     }
 

@@ -92,12 +92,12 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         let leftOut = element(AccessibilityID.DayPlanner.leftOut)
         guard revealInDayView(leftOut) else { return }
         leftOut.tap()
-        XCTAssertTrue(element(AccessibilityID.DayPlanner.leftOutSheet).waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(element(AccessibilityID.DayPlanner.leftOutSheet).fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         let navigation = app.navigationBars["Nicht eingeplant"].firstMatch
         let done = app.buttons["Fertig"].firstMatch
         let postpone = app.buttons[AccessibilityID.DayPlanner.postpone].firstMatch
-        guard navigation.waitForExistence(timeout: Self.timeout), done.waitForExistence(timeout: Self.timeout) else {
+        guard navigation.fastWaitForExistence(timeout: Self.timeout), done.fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("Missing navigation or dismissal control in the left-out tasks sheet")
             return
         }
@@ -109,7 +109,7 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         let review = placement("Code-Review PR 412")
         guard revealInDayView(review) else { return }
         review.tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         try audit("Planen › Tag, Platzierung")
         tapButton("Schließen")

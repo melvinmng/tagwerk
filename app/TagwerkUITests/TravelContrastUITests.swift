@@ -21,9 +21,9 @@ final class TravelContrastUITests: UITestCase {
     /// UI test mode the seminar had a column of its own and the capsule fitted into it.
     func testAttachmentSitsAboveItsEventInTheGrid() throws {
         let capsule = capsules.firstMatch
-        XCTAssertTrue(capsule.waitForExistence(timeout: Self.timeout), "No capsule on screen")
+        XCTAssertTrue(capsule.fastWaitForExistence(timeout: Self.timeout), "No capsule on screen")
         let seminarButtons = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Seminar"))
-        XCTAssertTrue(seminarButtons.firstMatch.waitForExistence(timeout: Self.timeout), "The seminar is not on screen")
+        XCTAssertTrue(seminarButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "The seminar is not on screen")
         // The grid scrolls to "now" when the day opens (`DayGridScreen.scrollToNowOnOpening()`); the frames are only read once that
         // scroll has finished and the capsule and the seminar buttons keep their position.
         waitUntilScreenIsStable()

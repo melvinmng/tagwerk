@@ -27,6 +27,7 @@ struct FoodEditSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: FoodEditDraft
+    @State private var showsDiscardConfirmation = false
     @State private var confirmsDelete = false
     @State private var showsSaveError = false
     @State private var didSave = false
@@ -69,6 +70,11 @@ struct FoodEditSheet: View {
 
     private var canSave: Bool {
         !draft.fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draft.fields.kcal?.isFinite == true
+    }
+
+    /// A scan can finish while another dialog is open. Keep its proposal until the editor is available again.
+    private var canPromptForReplacement: Bool {
+        draft.pendingReading != nil && !showsDiscardConfirmation && !confirmsDelete && !showsSaveError
     }
 
     var body: some View {
@@ -147,7 +153,15 @@ struct FoodEditSheet: View {
             .navigationTitle(seed.isExisting ? "Lebensmittel" : "Neues Lebensmittel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { close() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) {
+                        if draft.hasChanges {
+                            showsDiscardConfirmation = true
+                        } else {
+                            close()
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) { save() }
                         .disabled(!canSave || didSave)
@@ -190,6 +204,7 @@ struct FoodEditSheet: View {
                 if UIImagePickerController.isSourceTypeAvailable(.camera), environment.ai.isSignedIn { showsCamera = true }
             }
             .onDisappear { stopReading() }
+            .onChange(of: canPromptForReplacement) { _, show in showsReplacementAlert = show }
             .alert("Lebensmittel konnte nicht gesichert werden.", isPresented: $showsSaveError) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -214,6 +229,11 @@ struct FoodEditSheet: View {
             }
         }
         .presentationDetents([.large])
+        .interactiveDismissDisabled(draft.hasChanges)
+        .alert("Änderungen verwerfen?", isPresented: $showsDiscardConfirmation) {
+            Button("Weiterbearbeiten", role: .cancel) {}
+            Button("Verwerfen", role: .destructive) { close() }
+        }
     }
 
     private func row(_ title: LocalizedStringKey, _ unit: String, _ value: Binding<Double?>) -> some View {
@@ -318,7 +338,6 @@ struct FoodEditSheet: View {
                 guard !Task.isCancelled, draft.scanID == id else { return }
                 readTask = nil
                 draft.receive(reading, for: id)
-                showsReplacementAlert = draft.pendingReading != nil
             } catch {
                 guard !Task.isCancelled, draft.scanID == id else { return }
                 stopReading()

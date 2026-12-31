@@ -12,7 +12,7 @@ final class TelemetryUITests: UITestCase {
         privacy.tap()
         tapButton("Tagwerk verbessern")
         let usage = app.switches["telemetry.usage"].firstMatch
-        XCTAssertTrue(usage.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Datenschutz › Tagwerk verbessern", for: [.textClipped])
         tapSettingsSwitch(usage)
         eventually("Usage did not opt in") { usage.value as? String == "1" }
@@ -28,7 +28,7 @@ final class TelemetryUITests: UITestCase {
         scrollTo(pending)
         // Exercise the normal batching interval with the in-memory receipt transport.
         let show = app.buttons["Letzte Sendung anzeigen"].firstMatch
-        XCTAssertTrue(show.waitForExistence(timeout: 45))
+        XCTAssertTrue(show.fastWaitForExistence(timeout: 45))
         scrollTo(show)
         show.tap()
         let receipt = app.descendants(matching: .any)["telemetry.receipt.usage"].firstMatch
@@ -46,11 +46,11 @@ final class TelemetryUITests: UITestCase {
         XCTAssertEqual(event["kind"] as? String, "task_saved")
         // Reopen at the top so expanding the receipt cannot move the switch during withdrawal.
         app.navigationBars["Tagwerk verbessern"].buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Datenschutz"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Datenschutz"].fastWaitForExistence(timeout: Self.timeout))
         tapButton("Tagwerk verbessern")
-        XCTAssertTrue(usage.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(usage.value as? String, "1")
-        XCTAssertTrue(show.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(show.fastWaitForExistence(timeout: Self.timeout))
         tapSettingsSwitch(usage)
         eventually("Usage did not withdraw") { usage.value as? String == "0" }
         scrollTo(pending)
@@ -61,17 +61,17 @@ final class TelemetryUITests: UITestCase {
     func testIndependentConsentSearchAndWithdrawal() throws {
         tab("Einstellungen")
         let field = adaptiveListSearchField
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         field.typeText("Telemetrie")
         let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagwerk verbessern")).firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(result.fastWaitForExistence(timeout: Self.timeout))
         result.tap()
         let bar = app.navigationBars["Tagwerk verbessern"]
-        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout))
         let usage = app.switches["telemetry.usage"].firstMatch
         let diagnostics = app.switches["telemetry.diagnostics"].firstMatch
-        XCTAssertTrue(usage.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(usage.value as? String, "0")
         XCTAssertEqual(diagnostics.value as? String, "0")
         tapSettingsSwitch(usage)
@@ -89,7 +89,7 @@ final class TelemetryUITests: UITestCase {
         tapButton("Neue Aufgabe")
         tapButton("Abbrechen")
         tab("Einstellungen")
-        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout))
         let pending = app.staticTexts["telemetry.pending.usage"].firstMatch
         scrollTo(pending)
         eventually("Expected three distinct tabs and one cancellation") { pending.label.contains("4") }
@@ -103,7 +103,7 @@ final class TelemetryUITests: UITestCase {
         scrollTo(pending)
         eventually("Withdrawal did not empty the queue") { pending.label.contains("0") }
         bar.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Datenschutz"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Datenschutz"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testSetupOffersBothChoicesWithoutBlockingSkip() throws {
@@ -111,12 +111,12 @@ final class TelemetryUITests: UITestCase {
         let restart = app.buttons["Einrichtung erneut starten"].firstMatch
         scrollTo(restart, maxSwipes: 16)
         restart.tap()
-        XCTAssertTrue(app.navigationBars["Willkommen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Willkommen"].fastWaitForExistence(timeout: Self.timeout))
         let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagwerk verbessern")).firstMatch
         scrollTo(options)
         options.tap()
         let page = app.navigationBars["Tagwerk verbessern"].firstMatch
-        XCTAssertTrue(page.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(page.fastWaitForExistence(timeout: Self.timeout))
         for id in ["telemetry.usage", "telemetry.diagnostics"] {
             let toggle = app.switches[id].firstMatch
             scrollTo(toggle)
@@ -124,11 +124,11 @@ final class TelemetryUITests: UITestCase {
         }
         try AuditAllowlist.audit(app, screen: "Einrichtung › Tagwerk verbessern", for: [.textClipped])
         page.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Willkommen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Willkommen"].fastWaitForExistence(timeout: Self.timeout))
         let skip = app.buttons["Weiter"].firstMatch
         for _ in 0..<5 where !skip.isHittable { dragPage(towardsTop: true) }
         skip.tap()
-        XCTAssertTrue(app.staticTexts["setup.title.2"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["setup.title.2"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 }
 
@@ -139,7 +139,7 @@ final class TelemetryLaunchUITests: UITestCase {
     func testNoticePrecedesChoicesOnNarrowScreenAndRefusalPreservesWidgetRoute() throws {
         launchApp(extraArguments: fresh + ["-TagwerkUITestNarrow", "-TagwerkUITestRoute", "plan/unplanned"])
         let privacy = app.staticTexts["telemetry.start.privacy"].firstMatch
-        XCTAssertTrue(privacy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(privacy.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(privacy.label.contains("Kalendertexte"))
         XCTAssertTrue(privacy.label.contains("Zugangsdaten"))
         let withdrawal = app.staticTexts["telemetry.start.withdrawal"].firstMatch
@@ -174,7 +174,7 @@ final class TelemetryLaunchUITests: UITestCase {
         customize.tap()
         let usage = app.switches["telemetry.start.usage"].firstMatch
         let diagnostics = app.switches["telemetry.start.diagnostics"].firstMatch
-        XCTAssertTrue(usage.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(usage.value as? String, "0")
         XCTAssertEqual(diagnostics.value as? String, "0")
         scrollTo(diagnostics)
@@ -206,9 +206,9 @@ final class TelemetryLaunchUITests: UITestCase {
         launchApp(extraArguments: fresh + ["-TagwerkUITestScreen", "layout.wakeConfirmation"])
         tapButton("Ablauf testen")
         let wake = app.buttons["Ich bin wach"].firstMatch
-        XCTAssertTrue(wake.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(wake.fastWaitForExistence(timeout: Self.timeout))
         wake.tap()
-        XCTAssertTrue(app.textFields["Titel"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.textFields["Titel"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 }
 
@@ -228,7 +228,7 @@ final class LabelUsageUITests: UITestCase {
         // The presenting button repeats the chip name once the draft includes the label.
         let row = NSPredicate(format: "identifier != %@ AND label CONTAINS %@", "github.labels", "ExampleMarker")
         let label = app.buttons.matching(row).firstMatch
-        XCTAssertTrue(label.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(label.fastWaitForExistence(timeout: Self.timeout))
         for _ in 0..<2 {
             label.tap()
             eventually("Label was not selected") { label.isSelected }

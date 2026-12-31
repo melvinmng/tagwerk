@@ -9,7 +9,7 @@ class SettingsLayoutTestCase: UITestCase {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(page.rawValue)"])
         let title = String(localized: page.title)
         let bar = app.navigationBars[title].firstMatch
-        guard bar.waitForExistence(timeout: Self.timeout) else {
+        guard bar.fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("Missing settings page \(page.rawValue) with title \(title)")
             return
         }
@@ -36,7 +36,7 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         scrollClearOfTabBar(copy).tap()
 
         let confirmation = app.alerts["Arbeitszeit kopieren?"].firstMatch
-        guard confirmation.waitForExistence(timeout: Self.timeout) else {
+        guard confirmation.fastWaitForExistence(timeout: Self.timeout) else {
             return XCTFail("The work hours copy confirmation did not open")
         }
         let message = confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Arbeitszeit von Montag")).firstMatch
@@ -68,12 +68,12 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.deadlineCalendars.rawValue)",
                                    "-TagwerkUITestTextSize", "accessibility3"])
         let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " aktiv")).firstMatch
-        guard summary.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar count") }
+        guard summary.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar count") }
         let initialCount = summary.label
         scrollClearOfTabBar(app.buttons["Aktiv"].firstMatch).tap()
 
         let field = adaptiveListSearchField
-        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
+        guard field.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
         field.tap()
         field.typeText("freigabe\n")
         let empty = app.staticTexts["Keine Quellen gefunden."].firstMatch
@@ -89,7 +89,7 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         field.tap()
         field.typeText("uni\n")
         let university = app.buttons["Demo Uni"].firstMatch
-        XCTAssertTrue(university.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(university.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(university.isSelected, "Selecting a visible calendar removed a hidden selection")
     }
 
@@ -97,7 +97,7 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.deadlineCalendars.rawValue)",
                                    "-TagwerkUITestTextSize", "accessibility1"])
         let field = adaptiveListSearchField
-        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
+        guard field.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
         field.tap()
         field.typeText("demo\n")
 
@@ -136,58 +136,58 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         let sameTitle = rule("übergabe", calendar: "Demo Tagwerk", decision: "wird immer zusammengefasst")
         let selected = rule("übergabe", calendar: "Demo Uni", decision: "bleibt immer getrennt")
         let noMatches = app.staticTexts["Keine passenden Regeln"].firstMatch
-        XCTAssertTrue(app.navigationBars["Zusammenfassen-Regeln"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Zusammenfassen-Regeln"].fastWaitForExistence(timeout: Self.timeout))
         let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(search.placeholderValue, "Titel oder Kalender")
-        XCTAssertTrue(storedFirst.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(storedFirst.fastWaitForExistence(timeout: Self.timeout))
 
         search.tap()
         search.typeText("UBERGABE")
-        XCTAssertTrue(sameTitle.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(selected.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(storedFirst.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(sameTitle.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(selected.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(storedFirst.fastWaitForNonExistence(timeout: Self.timeout))
 
         replaceText(of: search, with: "ohne Treffer")
-        XCTAssertTrue(noMatches.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(noMatches.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.staticTexts["Keine Regeln"].exists)
 
         replaceText(of: search, with: "Demo Uni")
-        XCTAssertTrue(selected.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(sameTitle.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(selected.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(sameTitle.fastWaitForNonExistence(timeout: Self.timeout))
         selected.swipeLeft()
         let delete = app.buttons["Löschen"].firstMatch
-        if delete.waitForExistence(timeout: 2) { delete.tap() }
-        XCTAssertTrue(noMatches.waitForExistence(timeout: Self.timeout))
+        if delete.fastWaitForExistence(timeout: 2) { delete.tap() }
+        XCTAssertTrue(noMatches.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(selected.exists)
 
         tapButton("Rückgängig")
-        XCTAssertTrue(selected.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(selected.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(sameTitle.exists)
         XCTAssertFalse(noMatches.exists)
 
         let clear = search.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch
-        XCTAssertTrue(clear.waitForExistence(timeout: Self.timeout) && clear.isHittable)
+        XCTAssertTrue(clear.fastWaitForExistence(timeout: Self.timeout) && clear.isHittable)
         clear.tap()
-        XCTAssertTrue(storedFirst.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(sameTitle.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(storedFirst.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(sameTitle.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(selected.exists)
     }
     func testCalendarDiagnostics() throws {
         try inspect(.calendarDiagnostics)
         let summary = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
                                                             "Demo Uni", "Deadline-Kalender")).firstMatch
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(summary.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(summary.label.contains("wird gelesen"))
 
         let identifiers = app.buttons["calendarDiagnostics.identifiers"].firstMatch
         scrollClearOfTabBar(identifiers).tap()
         let details = app.navigationBars["Termin-IDs"]
-        guard details.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing event identifiers") }
+        guard details.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing event identifiers") }
         let local = app.descendants(matching: .any)["calendarDiagnostics.id"].firstMatch
         let external = app.descendants(matching: .any)["calendarDiagnostics.externalID"].firstMatch
         for code in [local, external] {
-            guard code.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing identifier text") }
+            guard code.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing identifier text") }
             let content = code.value as? String ?? code.label
             XCTAssertFalse(content.isEmpty)
             XCTAssertFalse(content.contains("…"))
@@ -209,12 +209,12 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         // The fresh settings have no plan calendar. Open the system default without saving.
         app.buttons[AccessibilityID.EventProbe.plusMenu].firstMatch.tap()
         let newEvent = app.buttons["Neuer Termin"].firstMatch
-        XCTAssertTrue(newEvent.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(newEvent.fastWaitForExistence(timeout: Self.timeout))
         newEvent.tap()
         waitForSystemEventEditor().tap()
         tab("Aufgaben")
         let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")].firstMatch
-        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(task.fastWaitForExistence(timeout: Self.timeout))
 
         tab("Einstellungen")
         let disclosure = app.buttons["Quellen und Zugriff"].firstMatch
@@ -222,19 +222,19 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         let calendar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kalender")).firstMatch
         scrollClearOfTabBar(calendar).tap()
         let source = app.buttons["Demo Uni"].firstMatch
-        XCTAssertTrue(source.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(source.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(source.isSelected)
         source.tap()
         eventually("The calendar was not deselected") { !source.isSelected }
         XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
         app.activate()
-        XCTAssertTrue(source.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(source.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(source.isSelected)
         app.navigationBars["Kalender"].buttons.firstMatch.tap()
         let lists = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Erinnerungslisten")).firstMatch
         scrollClearOfTabBar(lists).tap()
         let reminder = app.buttons["Demo Aufgaben"].firstMatch
-        XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(reminder.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(reminder.isSelected)
         app.navigationBars["Erinnerungslisten"].buttons.firstMatch.tap()
         for identifier in [AccessibilityID.SettingsAccess.reminders, AccessibilityID.SettingsAccess.calendars] {
@@ -260,13 +260,13 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testCalendarNameSearchKeepsDefaultSelectionAndCount() {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.calendars.rawValue)"])
         let university = app.buttons["Demo Uni"].firstMatch
-        guard university.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing default calendar") }
+        guard university.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing default calendar") }
         XCTAssertTrue(university.isSelected)
         let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " aktiv")).firstMatch
         let initialCount = summary.label
 
         let field = adaptiveListSearchField
-        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
+        guard field.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
         field.tap()
         field.typeText("freigabe\n")
         let sharedCalendar = app.buttons["Demo Freigabe"].firstMatch
@@ -280,7 +280,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.calendars.rawValue)",
                                    "-TagwerkUITestTextSize", "accessibility1"])
         let field = adaptiveListSearchField
-        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
+        guard field.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }
         field.tap()
         field.typeText("freigabe\n")
 
@@ -290,14 +290,14 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         }
         scrollClearOfTabBar(deactivate).tap()
         let confirmation = app.alerts["Sichtbare Quellen deaktivieren?"].firstMatch
-        guard confirmation.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing confirmation") }
+        guard confirmation.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing confirmation") }
         XCTAssertTrue(confirmation.staticTexts["1 sichtbare Quelle wird in Tagwerk deaktiviert."].exists)
         confirmation.buttons["Abbrechen"].tap()
         waitUntilGone(confirmation)
         XCTAssertEqual(deactivate.label, "Deaktivieren (1)")
 
         scrollClearOfTabBar(deactivate).tap()
-        guard confirmation.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing confirmation") }
+        guard confirmation.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing confirmation") }
         confirmation.buttons["Deaktivieren"].tap()
         let activate = app.buttons[AccessibilityID.SettingsSources.activateVisible].firstMatch
         eventually("The shared calendar should become inactive after confirmation") {
@@ -328,7 +328,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testReminderListNameSearchKeepsShoppingListLocked() {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.reminderLists.rawValue)"])
         let field = adaptiveListSearchField
-        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list search") }
+        guard field.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list search") }
         field.tap()
         field.typeText("einkauf\n")
         let shopping = app.descendants(matching: .any).matching(NSPredicate(
@@ -343,7 +343,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.reminderLists.rawValue)",
                                    "-TagwerkUITestTextSize", "accessibility1"])
         let field = adaptiveListSearchField
-        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list search") }
+        guard field.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list search") }
         field.tap()
         field.typeText("einkauf\n")
 
@@ -362,7 +362,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         }
         scrollClearOfTabBar(deactivate).tap()
         let confirmation = app.alerts["Sichtbare Quellen deaktivieren?"].firstMatch
-        guard confirmation.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing confirmation") }
+        guard confirmation.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing confirmation") }
         confirmation.buttons["Deaktivieren"].tap()
         eventually("Only the task list should be offered for activation") {
             activate.exists && activate.label == "Aktivieren (1)" && activate.isEnabled
@@ -387,7 +387,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         let answer = app.buttons["Sprachchat-Antwort"].firstMatch
         scrollClearOfTabBar(answer).tap()
         let english = app.buttons["English"].firstMatch
-        guard english.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing English language choice") }
+        guard english.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing English language choice") }
         english.tap()
         eventually("The chosen language did not appear in the row") { answer.value as? String == "English" }
         try Self.exportLayout(app, screen: "Einstellungen › Sprachauswahl")
@@ -396,7 +396,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
 
     func testBackupActionsAndRetentionAtLargestSize() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.backup", "-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"])
-        guard app.navigationBars["Datensicherung"].waitForExistence(timeout: Self.timeout) else {
+        guard app.navigationBars["Datensicherung"].fastWaitForExistence(timeout: Self.timeout) else {
             return XCTFail("Missing backup settings")
         }
         let restore = app.buttons["Wiederherstellen"].firstMatch
@@ -408,7 +408,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         let copies = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sicherheitskopien'")).firstMatch
         dragUntilClearOfBars(copies, towardsTopWhileAbsent: false, what: "Safety copies")
         copies.tap()
-        guard app.navigationBars["Sicherheitskopien"].waitForExistence(timeout: Self.timeout) else {
+        guard app.navigationBars["Sicherheitskopien"].fastWaitForExistence(timeout: Self.timeout) else {
             return XCTFail("Missing safety copies")
         }
         let contents = app.descendants(matching: .any)["backup.copies.contents"].firstMatch
@@ -433,7 +433,7 @@ final class ModuleSettingsLayoutUITests: SettingsLayoutTestCase {
         let choices = app.buttons["Gewohnheiten auswählen"].firstMatch
         XCTAssertTrue(choices.isHittable)
         choices.tap()
-        XCTAssertTrue(app.navigationBars["Gewohnheiten auswählen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Gewohnheiten auswählen"].fastWaitForExistence(timeout: Self.timeout))
     }
     func testNotes() throws { try inspect(.notes) }
     func testFriends() throws { try inspect(.friends) }
@@ -447,14 +447,14 @@ final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testVoicePermissionUsesTheAppLanguage() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.aiVoice.rawValue)",
                                    "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
-        XCTAssertTrue(app.navigationBars["Voice input and read-aloud"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Voice input and read-aloud"].fastWaitForExistence(timeout: Self.timeout))
         // The simulator may already have granted or denied access. Opening settings must never request it.
         let states = ["Allowed", "Not allowed · Open Settings", "You’ll be asked the first time you speak"]
         let predicate = NSCompoundPredicate(orPredicateWithSubpredicates: states.map {
             NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", $0, $0)
         })
         let status = app.descendants(matching: .any).matching(predicate).firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: Self.timeout), "The microphone status is missing or untranslated")
+        XCTAssertTrue(status.fastWaitForExistence(timeout: Self.timeout), "The microphone status is missing or untranslated")
         waitUntilGone(app.staticTexts["…"].firstMatch)
         try AuditAllowlist.audit(app, screen: "Settings › Voice input and read-aloud", for: [.textClipped])
     }

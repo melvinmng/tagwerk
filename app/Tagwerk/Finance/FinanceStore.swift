@@ -125,6 +125,11 @@ final class FinanceStore {
         save()
     }
 
+    func goals(linkedTo accountID: UUID) -> [FinanceGoalRecord] {
+        _ = revision
+        return goalRecords().filter { $0.accountID == accountID }
+    }
+
     /// Removes the account and its balances; a goal that read the account keeps its typed amount.
     func deleteAccount(_ id: UUID, undo: UndoCenter? = nil) {
         guard let record = accountRecord(id) else { return }
@@ -141,8 +146,9 @@ final class FinanceStore {
             context.delete(balance)
             return snapshot
         }
-        let linked = Set(goalRecords().filter { $0.accountID == id }.map(\.id))
-        for goal in goalRecords() where goal.accountID == id { goal.accountID = nil }
+        let linkedGoals = goals(linkedTo: id)
+        let linked = Set(linkedGoals.map(\.id))
+        for goal in linkedGoals { goal.accountID = nil }
         context.delete(record)
         save()
         undo?.showDeletion(copy.name) { [self] in

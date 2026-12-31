@@ -31,6 +31,8 @@ AccessibilityAuditUITests 765
 # AdviceLawUITests took 60.9 seconds in run 49939377741.
 AdviceLawUITests 61
 AdviceUITests 280
+# Initial estimate for two override flows using the mean of 13 DayPlanner cases.
+DayOverrideUITests 100
 DayPlannerUITests 650
 DayWaitingPreviewUITests 45
 AssistantBatchLayoutUITests 70
@@ -57,6 +59,8 @@ EventWebLinkUITests 195
 # Estimate for the four report launches and two accessibility checks.
 ExperimentResultsUITests 145
 FoodLookupUITests 410
+# Estimate for three food selection flows, including two large-text audits.
+FoodResultLayoutUITests 240
 GitHubProjectPickerUITests 55
 GitHubRepositoryPickerUITests 70
 GitHubSearchUITests 300

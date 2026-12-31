@@ -3,7 +3,7 @@ import TagwerkCore
 
 /// One safety copy, the state of the data before a restore replaced it.
 struct SafetyCopy: Identifiable, Equatable {
-    /// The file name, unique per minute.
+    /// The file name identifies one copy across both storage locations.
     let id: String
     let createdAt: Date
     let bytes: Int
@@ -11,6 +11,15 @@ struct SafetyCopy: Identifiable, Equatable {
     let daysLeft: Int
     /// Whether the copy lies in the hidden folder of the backup folder, otherwise in the app documents of this iPhone.
     let isInBackupFolder: Bool
+
+    /// Number only ambiguous minutes, starting with the oldest visible copy.
+    static func numbersByID(newestFirst copies: [SafetyCopy]) -> [String: Int] {
+        var numbers: [String: Int] = [:]
+        for group in Dictionary(grouping: copies, by: \.createdAt).values where group.count > 1 {
+            for (index, copy) in group.reversed().enumerated() { numbers[copy.id] = index + 1 }
+        }
+        return numbers
+    }
 
     var isEncrypted: Bool { id.hasSuffix("." + BackupRules.encryptedFileExtension) }
 }
@@ -44,12 +53,23 @@ final class SafetyCopyStore {
     /// `localDirectory` instead: a restore never goes ahead without a safety copy somewhere.
     @discardableResult
     func write(_ data: Data) throws -> SafetyCopy {
-        let name = BackupRules.safetyCopyName(for: now(), calendar: calendar, encrypted: BackupCrypto.isEncrypted(data))
-        var inBackupFolder = false
-        if let hiddenDirectory, (try? writeFile(data, named: name, into: hiddenDirectory, protected: false)) != nil {
+        let date = now()
+        let encrypted = BackupCrypto.isEncrypted(data)
+        let bareName = BackupRules.safetyCopyName(for: date, calendar: calendar, encrypted: encrypted)
+        let stem = bareName.prefix { $0 != "." }
+        let sameMinute = places.flatMap { names(in: $0.directory) }.filter { $0.hasPrefix(stem) }
+        // A disconnected folder may already contain the bare name. Always qualify local writes, even in an empty directory.
+        let qualifiedName = nextName(for: date, encrypted: encrypted, existing: sameMinute)
+        let preferredName = sameMinute.isEmpty ? bareName : qualifiedName
+        let name: String
+        let inBackupFolder: Bool
+        if let hiddenDirectory, (try? writeFile(data, named: preferredName, into: hiddenDirectory, protected: false)) != nil {
+            name = preferredName
             inBackupFolder = true
         } else {
-            try writeFile(data, named: name, into: localDirectory, protected: true)
+            try writeFile(data, named: qualifiedName, into: localDirectory, protected: true)
+            name = qualifiedName
+            inBackupFolder = false
         }
         prune()
         return entry(named: name, in: inBackupFolder ? hiddenDirectory : localDirectory, isInBackupFolder: inBackupFolder)
@@ -68,9 +88,11 @@ final class SafetyCopyStore {
     }
 
     func data(of copy: SafetyCopy) throws -> Data {
-        let directory = copy.isInBackupFolder ? hiddenDirectory : localDirectory
-        guard let directory else { throw CocoaError(.fileNoSuchFile) }
-        return try Data(contentsOf: directory.appendingPathComponent(copy.id))
+        // The folder may have reconnected and adopted a local copy since the list was displayed.
+        let local = localDirectory.appendingPathComponent(copy.id)
+        if !copy.isInBackupFolder, fileManager.fileExists(atPath: local.path) { return try Data(contentsOf: local) }
+        guard let hiddenDirectory else { throw CocoaError(.fileNoSuchFile) }
+        return try Data(contentsOf: hiddenDirectory.appendingPathComponent(copy.id))
     }
 
     func delete(_ copy: SafetyCopy) {
@@ -128,8 +150,19 @@ final class SafetyCopyStore {
                           isInBackupFolder: isInBackupFolder)
     }
 
+    private func nextName(for date: Date, encrypted: Bool, existing: [String]) -> String {
+        // Physical write time orders copies across offline periods even when the restore clock is fixed.
+        let timestamp = UInt64(Date.now.timeIntervalSince1970 * 1_000_000)
+        let latest = existing.compactMap(BackupRules.safetyCopyWriteID).max() ?? 0
+        let writeID = latest >= timestamp && latest < UInt64.max ? latest + 1 : timestamp
+        return BackupRules.safetyCopyName(for: date, calendar: calendar, encrypted: encrypted, writeID: writeID)
+    }
+
     private func writeFile(_ data: Data, named name: String, into directory: URL, protected: Bool) throws {
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: directory.appendingPathComponent(name), options: protected ? [.atomic, .completeFileProtection] : [.atomic])
+        let temporary = directory.appendingPathComponent("." + UUID().uuidString)
+        defer { try? fileManager.removeItem(at: temporary) }
+        try data.write(to: temporary, options: protected ? [.withoutOverwriting, .completeFileProtection] : [.withoutOverwriting])
+        try fileManager.moveItem(at: temporary, to: directory.appendingPathComponent(name))
     }
 }

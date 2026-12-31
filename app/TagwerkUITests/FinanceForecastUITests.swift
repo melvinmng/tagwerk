@@ -3,6 +3,9 @@ import XCTest
 @MainActor
 class FinanceForecastUITestCase: FinanceUITestCase {
     override var auditLaunchArguments: [String] {
+        if name.contains("testGoalSources") {
+            return ["-TagwerkUITestNow", "2026-12-31T09:30", "-TagwerkUITestFinanceGoalSources"]
+        }
         if name.contains("PlannedDateNotice") || name.contains("testForecastFilterShowsOnlyCountedItems") {
             return ["-TagwerkUITestNow", "2026-12-31T09:30", "-TagwerkUITestFinanceDateNotices"]
         }
@@ -20,6 +23,9 @@ class FinanceForecastUITestCase: FinanceUITestCase {
 final class FinanceForecastUITests: FinanceForecastUITestCase {
     override var extraLaunchArguments: [String] {
         var arguments = super.extraLaunchArguments
+        if name.contains("testRecurringSearchProratesAnnual") {
+            arguments.append("-TagwerkUITestRecurringSearch")
+        }
         let plannedDateNotice = name.contains("testPlannedDateNoticeForLateItem")
         if plannedDateNotice || name.contains("LargestText") {
             arguments += ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
@@ -31,7 +37,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
     func testOverviewShowsFreeUntilMonthEndAndNetWorth() {
         openFinance()
         let free = app.staticTexts["financeForecast.freeUntilMonthEnd"]
-        XCTAssertTrue(free.waitForExistence(timeout: Self.timeout), "The available amount did not show")
+        XCTAssertTrue(free.fastWaitForExistence(timeout: Self.timeout), "The available amount did not show")
         let wealth = app.staticTexts[AccessibilityID.Finance.netWorth]
         scrollTo(wealth, maxSwipes: 12)
         XCTAssertTrue(wealth.exists, "The net worth did not show below the forecast summary")
@@ -52,20 +58,44 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
     func testRecurringSearchShowsFullGroupTotalAndClears() {
         openForecastArea("recurring")
         let field = adaptiveListSearchField
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         let query = "studio"
         field.typeText(query)
         let salary = app.buttons["financeRecurring.item.Gehalt"]
         waitUntilGone(salary)
         let total = app.staticTexts["financeRecurring.total.expense"]
-        XCTAssertTrue(total.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(total.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(total.label.hasPrefix("Gesamte Gruppe: Ø 1.024,23"), total.label)
-        XCTAssertTrue(app.buttons["financeRecurring.item.Fitnessstudio"].waitForExistence(timeout: Self.timeout))
+        let matches = app.staticTexts["financeRecurring.matches.expense"]
+        XCTAssertTrue(matches.fastWaitForExistence(timeout: Self.timeout))
+        eventually("The subtotal should reflect the complete studio query") {
+            matches.label.hasPrefix("Treffer: Ø 29,90")
+        }
+        XCTAssertTrue(app.buttons["financeRecurring.item.Fitnessstudio"].fastWaitForExistence(timeout: Self.timeout))
 
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: query.count))
-        XCTAssertTrue(salary.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(salary.fastWaitForExistence(timeout: Self.timeout))
+        waitUntilGone(matches)
         XCTAssertTrue(app.staticTexts["financeRecurring.total.income"].label.hasPrefix("Ø 2.450,00"))
+    }
+
+    func testRecurringSearchProratesAnnualAndExcludesPausedAndEndedAmounts() {
+        openForecastArea("recurring")
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("verein")
+        let matches = app.staticTexts["financeRecurring.matches.expense"]
+        XCTAssertTrue(matches.fastWaitForExistence(timeout: Self.timeout))
+        eventually("Only the annual fee should contribute to the monthly subtotal") {
+            matches.label.hasPrefix("Treffer: Ø 10,00")
+        }
+        let total = app.staticTexts["financeRecurring.total.expense"]
+        XCTAssertTrue(total.label.hasPrefix("Gesamte Gruppe: Ø 1.034,23"), total.label)
+        for title in ["Verein jährlich", "Verein pausiert", "Verein beendet"] {
+            XCTAssertTrue(app.buttons["financeRecurring.item.\(title)"].fastWaitForExistence(timeout: Self.timeout))
+        }
     }
 
     func testCancellationDeadlineOpensItsRecurringItemAtLargestTextSize() {
@@ -73,14 +103,14 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         let deadline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@",
                                                         "financeRecurring.cancellationDeadline.")).firstMatch
         let salary = app.buttons["financeRecurring.item.Gehalt"]
-        XCTAssertTrue(salary.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(salary.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.staticTexts["Kündigungsfristen in den nächsten 30 Tagen"].exists)
         XCTAssertFalse(deadline.exists)
 
         dragUntilClearOfBars(salary, towardsTopWhileAbsent: false, what: "Salary row")
         salary.tap()
         let title = app.textFields["financeRecurring.title"]
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         let cancellation = app.switches["financeRecurring.cancellationToggle"].firstMatch
         dragUntilClearOfBars(cancellation, towardsTopWhileAbsent: false, what: "Cancellation deadline switch")
         // The form can expose the row before its trailing control clears the sheet edge.
@@ -104,17 +134,17 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertTrue((deadline.value as? String)?.hasPrefix("Kündbar bis ") == true)
         XCTAssertGreaterThanOrEqual(deadline.frame.height, Self.minimumTapTarget)
         deadline.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, "Gehalt")
     }
 
     func testForecastChartAndTableUseTheSameMonths() throws {
         openForecastArea("forecast")
         let chart = element("financeForecast.chart")
-        XCTAssertTrue(chart.waitForExistence(timeout: Self.timeout), "The chart is missing")
+        XCTAssertTrue(chart.fastWaitForExistence(timeout: Self.timeout), "The chart is missing")
         XCTAssertTrue(chart.label.contains("Tiefster Monat"), "The chart has no textual summary")
         let margin = text(beginningWith: "Spanne der Schätzung (")
-        XCTAssertTrue(margin.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(margin.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(margin.label.contains("±") && margin.label.contains("%"))
         XCTAssertGreaterThanOrEqual(margin.frame.minY, chart.frame.maxY)
         XCTAssertLessThanOrEqual(margin.frame.maxY, app.staticTexts["Einmalposten"].firstMatch.frame.minY)
@@ -132,19 +162,33 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
     func testTrackedGoalShowsTheRequiredRateAndGap() {
         openForecastArea("goals")
         let goal = element("financeGoals.goal.Urlaub")
-        XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout), "The seeded savings goal did not show")
+        XCTAssertTrue(goal.fastWaitForExistence(timeout: Self.timeout), "The seeded savings goal did not show")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "171,43")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists)
+    }
+
+    func testGoalSourcesShowManualEntryLatestBalanceAndArchivedAccountWithoutBalance() {
+        openForecastArea("goals")
+        for (title, source) in [
+            ("Urlaub", "Manuell erfasst"),
+            ("Auto", "Tagesgeld · Stand vom 29. Dezember 2026"),
+            ("Rad", "Reserve · archiviert · Noch kein Stand")
+        ] {
+            let goal = element("financeGoals.goal.\(title)")
+            scrollTo(goal)
+            XCTAssertTrue(goal.label.contains(source) || goal.staticTexts[source].firstMatch.exists,
+                          "Missing source for \(title): \(source)")
+        }
     }
 
     func testGoalPreviewUpdatesBeforeSaveAndCancelDiscardsChanges() {
         openForecastArea("goals")
         let goal = element("financeGoals.goal.Urlaub")
-        XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(goal.fastWaitForExistence(timeout: Self.timeout))
         goal.tap()
         let remaining = app.staticTexts["financeGoal.remaining"]
         let rate = app.staticTexts["financeGoal.rate"]
-        XCTAssertTrue(rate.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(rate.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(rate.label.hasPrefix("171,43"))
 
         let saved = app.textFields["financeGoal.saved"]
@@ -156,7 +200,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         app.buttons["financeGoal.cancel"].tap()
         waitUntilGone(saved)
         goal.tap()
-        XCTAssertTrue(rate.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(rate.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(rate.label.hasPrefix("171,43"))
 
         let target = app.textFields["financeGoal.target"]
@@ -176,10 +220,10 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertLessThanOrEqual(edit.frame.maxY, include.frame.minY + 1)
         edit.tap()
         let field = app.textFields["financePlanned.title"]
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(field.value as? String, "Laptop")
         let summary = element("financePlanned.summary")
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(summary.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.staticTexts["financePlanned.dateNotice"].exists)
         let detail = [summary.label, summary.value as? String ?? ""].joined(separator: " ")
         XCTAssertTrue(detail.contains("1.400,00"), "The date and amount should be readable together: \(detail)")
@@ -192,19 +236,19 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
     func testNewPlannedItemProtectsAnInvalidAmountUntilDiscarded() {
         openForecastArea("forecast")
         let add = app.buttons["financeForecast.addItem.toolbar"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.fastWaitForExistence(timeout: Self.timeout))
         add.tap()
         let amount = app.textFields["financePlanned.amount"]
-        XCTAssertTrue(amount.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(amount.fastWaitForExistence(timeout: Self.timeout))
         let cancel = app.buttons["financePlanned.cancel"]
         cancel.tap()
         waitUntilGone(amount)
 
         add.tap()
-        XCTAssertTrue(amount.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(amount.fastWaitForExistence(timeout: Self.timeout))
         amount.tap()
         amount.typeText("12,345")
-        XCTAssertTrue(app.staticTexts["Kein gültiger Betrag"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Kein gültiger Betrag"].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["financePlanned.save"].isEnabled)
         if app.keyboards.firstMatch.exists {
             tapButton("Tastatur ausblenden")
@@ -270,7 +314,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertEqual(include.value as? String, "1")
         let notice = app.staticTexts["financePlanned.dateNotice"].firstMatch
         let expected = "Die Prognose nimmt an, dass dieser Posten bereits gebucht ist, weil sein Datum heute oder früher liegt."
-        XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(notice.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(notice.label, expected)
 
         flip(include)
@@ -294,7 +338,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         tab("Plugins")
         scrollTo(entryRow, maxSwipes: 16)
         entryRow.tap()
-        XCTAssertTrue(app.navigationBars["Finance"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Finance"].fastWaitForExistence(timeout: Self.timeout))
         let forecast = app.buttons["finance.forecast"]
         scrollTo(forecast, maxSwipes: 20)
         forecast.tap()
@@ -337,12 +381,12 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
     func testRecurringItemCanBeAdded() throws {
         openForecastArea("recurring")
         let add = app.buttons["financeRecurring.add"]
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
+        XCTAssertTrue(add.fastWaitForExistence(timeout: Self.timeout) && add.isHittable)
         add.tap()
         let title = app.textFields["financeRecurring.title"]
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         let adjustment = app.textFields["financeRecurring.adjustment"]
-        XCTAssertTrue(adjustment.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(adjustment.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(adjustment.label, "Jährliche Anpassung")
         try AuditAllowlist.audit(app, screen: "Finanzen › Neuer Posten", for: [.textClipped])
         XCTAssertEqual(app.buttons["Art"].firstMatch.value as? String, "Fixkosten")
@@ -365,7 +409,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         }
         try Self.exportLayout(app, screen: "Finanzen › Wiederkehrender Posten hinzugefügt")
         saved.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, "Versicherung")
         XCTAssertEqual(cadence.value as? String, "Alle 3 Monate")
     }
@@ -392,7 +436,7 @@ final class FinanceForecastLargeTextUITests: FinanceForecastUITestCase {
         scrollTo(goal)
         goal.tap()
         let field = app.textFields["financeGoal.title"]
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(field.value as? String, "Urlaub")
         let save = app.buttons["financeGoal.save"]
         let cancel = app.buttons["financeGoal.cancel"]
@@ -438,7 +482,7 @@ final class FinancePlannedTemplateUITests: FinanceForecastUITestCase {
         let date = app.datePickers.firstMatch.buttons.firstMatch
 
         scrollClearOfTabBar(source, maxSwipes: 20).tap()
-        XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(date.fastWaitForExistence(timeout: Self.timeout))
         let originalDate = dateReading(date)
         cancel.tap()
         waitUntilGone(title)
@@ -456,7 +500,7 @@ final class FinancePlannedTemplateUITests: FinanceForecastUITestCase {
         let copy = app.buttons["financeForecast.edit.Neue Erstattung"].firstMatch
         dragUntilClearOfBars(copy, towardsTopWhileAbsent: true, what: "Saved copy")
         copy.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, "Neue Erstattung")
         XCTAssertEqual(dateReading(date), copyDate)
         assertRefundValues()
@@ -464,7 +508,7 @@ final class FinancePlannedTemplateUITests: FinanceForecastUITestCase {
         waitUntilGone(title)
 
         scrollClearOfTabBar(source, maxSwipes: 20).tap()
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, "Erstattung")
         XCTAssertEqual(dateReading(date), originalDate)
         assertRefundValues()
@@ -473,7 +517,7 @@ final class FinancePlannedTemplateUITests: FinanceForecastUITestCase {
     private func openTemplate(of source: XCUIElement) {
         scrollClearOfTabBar(source, maxSwipes: 20).press(forDuration: 1)
         onScreen(label: "Als Vorlage verwenden").tap()
-        XCTAssertTrue(app.navigationBars["Neuer Einmalposten"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Neuer Einmalposten"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     private func dateReading(_ date: XCUIElement) -> String {

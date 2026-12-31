@@ -31,11 +31,11 @@ final class FriendsManageUITests: FriendsUITestCase {
     func testContactPickerListsTheDemoContacts() throws {
         openFriends()
         let add = app.buttons[AccessibilityID.Friends.addMenu]
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.fastWaitForExistence(timeout: Self.timeout))
         add.tap()
         tapButton(AccessibilityID.Friends.addFromContacts)
-        XCTAssertTrue(app.navigationBars["Kontakte"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Mia Sommer"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Kontakte"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mia Sommer"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Noah Berg"].firstMatch.exists)
         XCTAssertTrue(app.buttons["Lea Hoffmann-Berg"].firstMatch.exists)
         try AuditAllowlist.audit(app, screen: "Freunde › Kontakte", for: [.textClipped])
@@ -54,8 +54,8 @@ final class FriendsManageUITests: FriendsUITestCase {
         let noah = app.buttons["Noah Berg"].firstMatch
         let lea = app.buttons["Lea Hoffmann-Berg"].firstMatch
 
-        XCTAssertTrue(mia.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(mia.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(done.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(count.label, "0 ausgewählt")
         XCTAssertFalse(done.isEnabled)
 
@@ -72,24 +72,24 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue(done.isEnabled)
 
         tapSettingsSwitch(selectedOnly)
-        XCTAssertTrue(mia.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(mia.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(noah.isSelected)
         XCTAssertTrue(mia.isSelected)
         XCTAssertFalse(lea.exists)
 
         tapSettingsSwitch(selectedOnly)
-        XCTAssertTrue(lea.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(lea.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(mia.exists)
         XCTAssertEqual(search.value as? String, "berg")
         XCTAssertEqual(count.label, "2 ausgewählt")
 
         tapSettingsSwitch(selectedOnly)
         tapButton("Noah Berg")
-        XCTAssertTrue(noah.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(noah.fastWaitForNonExistence(timeout: Self.timeout))
         XCTAssertEqual(count.label, "1 ausgewählt")
         XCTAssertTrue(done.isEnabled)
         tapButton("Mia Sommer")
-        XCTAssertTrue(app.staticTexts["Keine Kontakte ausgewählt"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine Kontakte ausgewählt"].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(count.label, "0 ausgewählt")
         XCTAssertFalse(done.isEnabled)
     }
@@ -98,12 +98,12 @@ final class FriendsManageUITests: FriendsUITestCase {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)
         let givenName = app.textFields[AccessibilityID.Friends.addGivenName]
-        XCTAssertTrue(givenName.waitForExistence(timeout: Self.timeout), "The sheet \"Neue Person\" did not open")
+        XCTAssertTrue(givenName.fastWaitForExistence(timeout: Self.timeout), "The sheet \"Neue Person\" did not open")
         XCTAssertFalse(app.buttons[AccessibilityID.Friends.addSave].isEnabled, "\"Anlegen\" is on without a name")
         givenName.tap()
         givenName.typeText("Anna")
         app.buttons[AccessibilityID.Friends.addSave].tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.Friends.addSave].waitForNonExistence(timeout: Self.timeout), "The sheet stayed open")
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.addSave].fastWaitForNonExistence(timeout: Self.timeout), "The sheet stayed open")
         let anna = row("Anna")
         scrollTo(anna)
         XCTAssertTrue(anna.label.contains("Noch offen"), "A person without an entry is not \"Noch offen\": \(anna.label)")
@@ -113,7 +113,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)
         let given = app.textFields[AccessibilityID.Friends.addGivenName]
-        XCTAssertTrue(given.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(given.fastWaitForExistence(timeout: Self.timeout))
         given.tap()
         given.typeText("Jonas")
         let warning = app.staticTexts[AccessibilityID.Friends.addNameWarning]
@@ -121,25 +121,25 @@ final class FriendsManageUITests: FriendsUITestCase {
         let family = app.textFields[AccessibilityID.Friends.addFamilyName]
         family.tap()
         family.typeText("Weber")
-        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(warning.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(warning.label.contains("Enge Freunde"))
         family.typeText("s")
-        XCTAssertTrue(warning.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(warning.fastWaitForNonExistence(timeout: Self.timeout))
         family.typeText(XCUIKeyboardKey.delete.rawValue)
-        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(warning.fastWaitForExistence(timeout: Self.timeout))
         let save = app.buttons[AccessibilityID.Friends.addSave]
         XCTAssertTrue(save.isEnabled)
         save.tap()
-        XCTAssertTrue(save.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(save.fastWaitForNonExistence(timeout: Self.timeout))
     }
 
     func testImportAddsTwoAndUpdatesOne() {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addFromContacts)
         let confirm = app.buttons[AccessibilityID.Friends.importConfirm]
-        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The import sheet did not open")
+        XCTAssertTrue(confirm.fastWaitForExistence(timeout: Self.timeout), "The import sheet did not open")
         confirm.tap()
-        XCTAssertTrue(text(beginningWith: "2 übernommen, 1 aktualisiert").waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(text(beginningWith: "2 übernommen, 1 aktualisiert").fastWaitForExistence(timeout: Self.timeout),
                       "The notice does not say what the import did")
         // Lea was in the list under another name: the name changes, the history stays.
         let lea = row("Lea")
@@ -197,12 +197,12 @@ final class FriendsManageUITests: FriendsUITestCase {
         dragUntilClearOfBars(entry, towardsTopWhileAbsent: true, what: "The saved contact")
         XCTAssertTrue(entry.label.contains("Umzug besprochen"))
         entry.tap()
-        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
         tapButton(AccessibilityID.Friends.contactCancel)
         waitUntilGone(save)
 
         entry.tap()
-        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
         replaceText(of: note, with: "Termin geplant")
         tapButton(AccessibilityID.Friends.contactCancel)
         tapButton("Weiter bearbeiten")
@@ -223,7 +223,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         let save = app.buttons[AccessibilityID.Friends.contactSave]
         let kind = app.segmentedControls[AccessibilityID.Friends.contactKind]
         entry.tap()
-        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout), "The contact editor did not open")
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout), "The contact editor did not open")
         XCTAssertTrue(kind.buttons["Getroffen"].isSelected)
         XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.Friends.contactDate].firstMatch.exists)
         XCTAssertTrue(save.isEnabled, "The entry was treated as a duplicate of itself")
@@ -233,7 +233,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertEqual(entry.label, originalLabel)
 
         entry.tap()
-        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
         kind.buttons["Telefoniert"].tap()
         tapButton(AccessibilityID.Friends.contactWhen)
         tapButton("Heute")
@@ -257,14 +257,14 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertFalse(olderEntry.exists)
 
         searchHistory(for: "UBERGABE")
-        XCTAssertTrue(olderEntry.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(olderEntry.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(historyRows.count, 1, "The search also included another person's contact")
         XCTAssertFalse(showAll.exists)
 
         dragUntilClearOfBars(olderEntry, towardsTopWhileAbsent: false, what: "The older search result")
         olderEntry.tap()
         let save = app.buttons[AccessibilityID.Friends.contactSave]
-        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
         let kind = app.segmentedControls[AccessibilityID.Friends.contactKind]
         XCTAssertTrue(kind.buttons["Telefoniert"].isSelected)
         let note = app.descendants(matching: .any)[AccessibilityID.Friends.contactNote].firstMatch
@@ -290,13 +290,13 @@ final class FriendsManageUITests: FriendsUITestCase {
 
         searchHistory(for: "Zugfahrt")
         let empty = app.staticTexts["Keine Kontakteinträge gefunden"]
-        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(empty.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(historyRows.count, 0)
         dragUntilClearOfBars(historySearchClear, towardsTopWhileAbsent: true, what: "Clear history search")
         historySearchClear.tap()
 
         searchHistory(for: "telefon")
-        XCTAssertTrue(olderEntry.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(olderEntry.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(historyRows.count, 1)
         dragUntilClearOfBars(historySearchClear, towardsTopWhileAbsent: true, what: "Clear history search")
         historySearchClear.tap()
@@ -311,7 +311,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue(lea.label.contains("Bald melden"), "Lea does not start yellow: \(lea.label)")
         lea.tap()
         let edit = app.buttons["friends.editRhythm"]
-        XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(edit.fastWaitForExistence(timeout: Self.timeout))
         edit.tap()
         let toggle = app.switches[AccessibilityID.Friends.detailCustomToggle]
         scrollTo(toggle)
@@ -324,7 +324,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         replaceStepperValue(stepper, text: "14")
         eventually("The interval did not change to two weeks") { (stepper.value as? String)?.contains("2 Wochen") == true }
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Freunde"].fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         // The red row moved up from "Bald" while the list retained its scroll offset.
         dragUntilClearOfBars(row("Lea"), towardsTopWhileAbsent: true, what: "Lea in the due section")
@@ -340,9 +340,9 @@ final class FriendsManageUITests: FriendsUITestCase {
         scrollTo(delete)
         delete.tap()
         let confirm = app.buttons["Löschen"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "Deleting does not ask first")
+        XCTAssertTrue(confirm.fastWaitForExistence(timeout: Self.timeout), "Deleting does not ask first")
         confirm.tap()
-        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The list did not come back after deleting")
+        XCTAssertTrue(app.navigationBars["Freunde"].fastWaitForExistence(timeout: Self.timeout), "The list did not come back after deleting")
         // Mara was the only paused person: the end of the list holds neither her nor the section.
         for _ in 0..<4 { dragPage(towardsTop: false) }
         XCTAssertFalse(row("Mara").exists, "Mara is still in the list")
@@ -358,7 +358,7 @@ final class FriendsManageUITests: FriendsUITestCase {
     func testImportSheetAudit() throws {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addFromContacts)
-        XCTAssertTrue(app.buttons[AccessibilityID.Friends.importConfirm].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.importConfirm].fastWaitForExistence(timeout: Self.timeout))
         let circle = app.buttons[AccessibilityID.Friends.importCircle].firstMatch
         XCTAssertEqual(circle.label, "Kreis für alle")
         XCTAssertEqual(circle.value as? String, "Freunde · alle 4 Wochen")
@@ -369,7 +369,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         try Self.exportLayout(app, screen: "Personen übernehmen › Standardkreis")
         circle.tap()
         let close = app.buttons["Enge Freunde · alle 2 Wochen"].firstMatch
-        guard close.waitForExistence(timeout: Self.timeout) else {
+        guard close.fastWaitForExistence(timeout: Self.timeout) else {
             return XCTFail("The circle menu did not offer the configured two-week rhythm")
         }
         close.tap()
@@ -383,18 +383,18 @@ final class FriendsManageUITests: FriendsUITestCase {
         for (x, choice) in [(0.15, "Freunde · alle 4 Wochen"), (0.8, "Enge Freunde · alle 2 Wochen")] {
             circle.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
             let option = app.buttons[choice].firstMatch
-            guard option.waitForExistence(timeout: Self.timeout) else { return XCTFail("The menu did not open at \(x)") }
+            guard option.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("The menu did not open at \(x)") }
             option.tap()
             eventually("The import did not show \(choice)") { circle.value as? String == choice }
         }
         app.buttons[AccessibilityID.Friends.importCancel].firstMatch.tap()
-        XCTAssertTrue(circle.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(circle.fastWaitForNonExistence(timeout: Self.timeout))
     }
 
     func testAddSheetAudit() throws {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)
-        XCTAssertTrue(app.textFields[AccessibilityID.Friends.addGivenName].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.textFields[AccessibilityID.Friends.addGivenName].fastWaitForExistence(timeout: Self.timeout))
         try audit("Neue Person")
     }
 
@@ -410,10 +410,10 @@ final class FriendsManageUITests: FriendsUITestCase {
         openFriends()
         XCTAssertFalse(row("Nina").exists, "Nina shows before anybody moved out of \"Jetzt melden\"")
         let jonas = row("Jonas")
-        XCTAssertTrue(jonas.waitForExistence(timeout: Self.timeout), "Jonas is missing")
+        XCTAssertTrue(jonas.fastWaitForExistence(timeout: Self.timeout), "Jonas is missing")
         jonas.swipeLeft()
         let later = app.buttons["Später"].firstMatch
-        XCTAssertTrue(later.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Später\"")
+        XCTAssertTrue(later.fastWaitForExistence(timeout: Self.timeout), "The swipe offers no \"Später\"")
         later.tap()
         // Jonas leaves the top of the list and says until when; Nina, the fourth red person, moves into the three places.
         eventually("Nina did not move up into \"Jetzt melden\"") { self.row("Nina").exists }
@@ -450,11 +450,11 @@ final class FriendsManageUITests: FriendsUITestCase {
     func testPauseAndResume() {
         openFriends()
         let jonas = row("Jonas")
-        XCTAssertTrue(jonas.waitForExistence(timeout: Self.timeout), "Jonas is missing")
+        XCTAssertTrue(jonas.fastWaitForExistence(timeout: Self.timeout), "Jonas is missing")
         dragUntilClearOfBars(jonas, towardsTopWhileAbsent: false, what: "Active contact")
         jonas.swipeLeft()
         let pause = app.buttons["Pausieren"].firstMatch
-        XCTAssertTrue(pause.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Pausieren\"")
+        XCTAssertTrue(pause.fastWaitForExistence(timeout: Self.timeout), "The swipe offers no \"Pausieren\"")
         pause.tap()
         // Pausing moves the row to another section. A partially visible row can
         // send a horizontal swipe to the tab bar instead of the contact.
@@ -463,7 +463,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         eventually("Jonas is not paused") { self.row("Jonas").label.contains("Pausiert") }
         jonas.swipeLeft()
         let resume = app.buttons["Fortsetzen"].firstMatch
-        XCTAssertTrue(resume.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Fortsetzen\"")
+        XCTAssertTrue(resume.fastWaitForExistence(timeout: Self.timeout), "The swipe offers no \"Fortsetzen\"")
         resume.tap()
         for _ in 0..<8 where !(row("Jonas").exists && row("Jonas").isHittable && row("Jonas").label.contains("Melde dich")) {
             dragPage(towardsTop: true)
@@ -505,7 +505,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         // The element spans the row; only the switch at its trailing edge toggles.
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(toggle.value as? String, "1", "The switch \"Geburtstag eintragen\" did not turn on")
-        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailBirthdayMonth].waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailBirthdayMonth].fastWaitForExistence(timeout: Self.timeout),
                       "The month of the birthday cannot be chosen")
         XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailBirthdayDay].exists, "The day of the birthday cannot be chosen")
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -522,7 +522,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         scrollTo(adopt)
         adopt.tap()
         let open = app.descendants(matching: .any)[AccessibilityID.Friends.detailTaskOpen].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout), "The page does not say that the task exists")
+        XCTAssertTrue(open.fastWaitForExistence(timeout: Self.timeout), "The page does not say that the task exists")
         XCTAssertFalse(adopt.exists, "The page offers a second task for the same person")
     }
 
@@ -534,17 +534,17 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue(row("David").label.contains("Melde dich"), "David does not start red: \(row("David").label)")
         openFriendsSettings()
         let friends = app.buttons[AccessibilityID.Friends.settingsCircle("friends")].firstMatch
-        XCTAssertTrue(friends.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(friends.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         XCTAssertTrue(isClearOfBars(friends))
         friends.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.5)).tap()
         let sixWeeks = app.buttons["alle 6 Wochen"].firstMatch
-        XCTAssertTrue(sixWeeks.waitForExistence(timeout: Self.timeout), "The circle offers no \"alle 6 Wochen\"")
+        XCTAssertTrue(sixWeeks.fastWaitForExistence(timeout: Self.timeout), "The circle offers no \"alle 6 Wochen\"")
         sixWeeks.tap()
         // The page "Freunde" stays on the stack of "Aufgaben" while the settings are open.
         tab("Plugins")
-        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The list \"Freunde\" is not open")
-        XCTAssertTrue(row("David").waitForExistence(timeout: Self.timeout), "David is missing")
+        XCTAssertTrue(app.navigationBars["Freunde"].fastWaitForExistence(timeout: Self.timeout), "The list \"Freunde\" is not open")
+        XCTAssertTrue(row("David").fastWaitForExistence(timeout: Self.timeout), "David is missing")
         eventually("David is not yellow with a rhythm of six weeks") { self.row("David").label.contains("Bald melden") }
     }
 
@@ -554,20 +554,20 @@ final class FriendsManageUITests: FriendsUITestCase {
         scrollTo(deleteAll)
         deleteAll.tap()
         let confirm = app.buttons["Alle löschen"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "Deleting everybody does not ask first")
+        XCTAssertTrue(confirm.fastWaitForExistence(timeout: Self.timeout), "Deleting everybody does not ask first")
         confirm.tap()
         eventually("The button stays on after everybody is gone") { !deleteAll.isEnabled }
-        XCTAssertTrue(undoButton.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undoButton.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(undoButton.isHittable)
         try Self.exportLayout(app, screen: "Einstellungen › Freunde › Alle gelöscht")
         tab("Plugins")
-        XCTAssertTrue(entryRow.waitForExistence(timeout: Self.timeout), "The row \"Freunde\" is missing")
+        XCTAssertTrue(entryRow.fastWaitForExistence(timeout: Self.timeout), "The row \"Freunde\" is missing")
         eventually("The row \"Freunde\" still names people") { self.entryValue == "Freunde hinzufügen" }
         undoButton.tap()
         eventually("The plugin did not show the restored friends") { self.entryValue.contains("4 Personen warten") }
         scrollClearOfNotice(entryRow)
         entryRow.tap()
-        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Freunde"].fastWaitForExistence(timeout: Self.timeout))
         openFriend("Jonas")
         XCTAssertTrue(statusText.label.contains("vor 3 Wochen"), "Undo must restore the meeting history too")
     }

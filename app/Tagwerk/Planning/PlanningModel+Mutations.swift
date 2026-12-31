@@ -495,8 +495,17 @@ extension PlanningModel {
                             fromMinutes: day == today ? minutes(now(), from: dayStart) : nil)
     }
 
-    func duplicateBlock(_ block: CalendarEvent) async {
-        guard let task = linkedTask(eventID: block.id), let target = duplicateTarget(for: block) else { return }
+    /// Recheck the displayed slot against the current calendar before committing the copy.
+    func duplicateBlock(_ block: CalendarEvent, target: Range<Int>) async throws {
+        await reload()
+        guard let task = linkedTask(eventID: block.id), let current = event(id: block.id),
+              current.start == block.start, current.end == block.end, current.url == block.url,
+              canEditAsBlock(current) else {
+            throw TaskWriteError.failed(String(localized: "Der Zeitblock oder seine Aufgabe ist nicht mehr verfügbar oder wurde geändert."))
+        }
+        guard duplicateTarget(for: current) == target else {
+            throw TaskWriteError.failed(String(localized: "Der angezeigte Zeitraum ist nicht mehr verfügbar. Prüfe den freien Platz und versuche es erneut."))
+        }
         let dayStart = PlanDay(date: block.start, calendar: calendar).startDate(in: calendar)
         // The copy inherits the alarms of the original, also an empty list (a block without an alarm stays without one, whatever
         // the default for time blocks says). Fixed moments are left out: on a copy at another time they make no sense.
@@ -508,7 +517,8 @@ extension PlanningModel {
             lastDuplicate = try blocks.createBlock(for: task, start: dayStart.addingTimeInterval(TimeInterval(target.lowerBound * 60)),
                                                    minutes: target.count, alarms: inheritedAlarms)
         } catch {
-            lastError = TaskListModel.message(for: error)
+            let reason = TaskListModel.message(for: error)
+            throw TaskWriteError.failed(String(localized: "Die Kopie konnte nicht gesichert werden. \(reason)"))
         }
         await reload()
     }

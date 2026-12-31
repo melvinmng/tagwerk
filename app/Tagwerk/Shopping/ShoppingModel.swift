@@ -464,6 +464,7 @@ final class ShoppingModel {
     /// One item that was renamed.
     struct Renamed: Equatable {
         var id: String
+        var listID: String
         var oldName: String
         var newName: String
     }
@@ -513,15 +514,16 @@ final class ShoppingModel {
                     continue
                 }
                 let section = categoryToKeep(oldKey: oldKey, newKey: newKey, assignments: assignments, categories: allCategories)
+                let originalTitle = record.title
                 record.title = String(change.newName.trimmingCharacters(in: .whitespacesAndNewlines)
                     .prefix(ShoppingInputParser.maxNameLength))
-                _ = try store.save(record, recurrence: .unchanged)
+                let saved = try store.save(record, recurrence: .unchanged)
                 keyByID[change.itemID] = newKey
                 if let section {
                     pendingAssignments.append((nameKey: newKey, categoryID: section.id, manual: section.isManual))
                     assignments[newKey] = ShoppingAssignmentInfo(categoryID: section.id, isManual: section.isManual)
                 }
-                report.renamed.append(Renamed(id: change.itemID, oldName: change.oldName, newName: record.title))
+                report.renamed.append(Renamed(id: saved.id, listID: saved.listID, oldName: originalTitle, newName: saved.title))
             } catch TaskWriteError.notFound {
                 report.skipped += 1
             } catch {
@@ -545,20 +547,33 @@ final class ShoppingModel {
         return (oldCategory, assignments[oldKey]?.isManual == true)
     }
 
-    /// Puts the old titles back where the item still carries the translated one: it must be open and its title key must be that
-    /// of `newName`. Anything changed again since is left alone. Category assignments made by the rename stay (they do no
-    /// harm). Returns the number of items restored.
-    @discardableResult
-    func undoRename(_ renamed: [Renamed]) async -> Int {
+    struct UndoRenameReport: Equatable {
         var restored = 0
+        var skipped = 0
+        var failed = 0
+    }
+
+    /// Compare the saved title directly. The duplicate key would hide changes to case, accents and spacing.
+    func undoRename(_ renamed: [Renamed]) async -> UndoRenameReport {
+        var report = UndoRenameReport()
         for entry in renamed {
-            guard var record = try? shoppingRecord(entry.id), !record.isCompleted,
-                  ShoppingName.key(record.title) == ShoppingName.key(entry.newName) else { continue }
-            record.title = entry.oldName
-            if (try? store.save(record, recurrence: .unchanged)) != nil { restored += 1 }
+            do {
+                var record = try shoppingRecord(entry.id)
+                guard record.listID == entry.listID, !record.isCompleted, record.title == entry.newName else {
+                    report.skipped += 1
+                    continue
+                }
+                record.title = entry.oldName
+                _ = try store.save(record, recurrence: .unchanged)
+                report.restored += 1
+            } catch TaskWriteError.notFound {
+                report.skipped += 1
+            } catch {
+                report.failed += 1
+            }
         }
         if !renamed.isEmpty { await reload() }
-        return restored
+        return report
     }
 
     func delete(id: String, undo: UndoCenter? = nil) async throws {

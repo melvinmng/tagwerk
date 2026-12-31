@@ -10,7 +10,7 @@ class AssistantCardUITestCase: UITestCase {
         tab("Aufgaben")
         onScreen(label: "Assistent", file: file, line: line).tap()
         let field = app.textFields["chat.composer"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The chat has no message field", file: file, line: line)
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "The chat has no message field", file: file, line: line)
         field.tap()
         return field
     }
@@ -19,7 +19,7 @@ class AssistantCardUITestCase: UITestCase {
         let field = openChatComposer(file: file, line: line)
         field.typeText("Leg eine Aufgabe an")
         tapButton("Senden")
-        XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.waitForExistence(timeout: 20), "The proposed card did not appear", file: file, line: line)
+        XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.fastWaitForExistence(timeout: 20), "The proposed card did not appear", file: file, line: line)
     }
 }
 
@@ -31,14 +31,14 @@ final class AssistantCardUITests: AssistantCardUITestCase {
         tapButton("Senden")
 
         let alert = app.alerts["Mögliche Zugangsdaten erkannt"]
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout))
         alert.buttons["OK"].tap()
         waitUntilGone(alert)
         XCTAssertEqual(field.value as? String, draft)
 
         replaceText(of: field, with: "Leg eine Aufgabe an")
         tapButton("Senden")
-        XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.fastWaitForExistence(timeout: 20))
     }
 
     func testReuseMessageAsDraftCancelsOrReplacesWithoutSending() {
@@ -46,7 +46,7 @@ final class AssistantCardUITests: AssistantCardUITestCase {
         tapButton("Im Chat anpassen …")
         let field = app.textFields["chat.composer"].firstMatch
         let reference = app.buttons["Bezug entfernen"].firstMatch
-        XCTAssertTrue(reference.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(reference.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         field.typeText("Lieber morgen")
         onScreen(.staticText, label: "Kontext: Aufgaben").tap()
@@ -56,7 +56,7 @@ final class AssistantCardUITests: AssistantCardUITestCase {
         func chooseDraft() {
             onScreen(.any, label: original).press(forDuration: 1)
             onScreen(label: "Als Entwurf verwenden").tap()
-            XCTAssertTrue(app.alerts["Entwurf ersetzen?"].firstMatch.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(app.alerts["Entwurf ersetzen?"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         }
         chooseDraft()
         tapButton("Abbrechen")
@@ -87,7 +87,7 @@ final class AssistantCardUITests: AssistantCardUITestCase {
         let read = app.buttons["Vorlesen"].firstMatch
         let copy = app.buttons["Kopieren"].firstMatch
         for button in [read, copy] {
-            XCTAssertTrue(button.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(button.fastWaitForExistence(timeout: Self.timeout))
             // The accessibility frame is reconstructed from fractional screen coordinates.
             XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget)
         }
@@ -95,10 +95,10 @@ final class AssistantCardUITests: AssistantCardUITestCase {
         XCTAssertFalse(app.buttons["Alle anpassen …"].firstMatch.exists)
         try Self.exportLayout(app, screen: "Chat › Vorschlag")
         tapButton("Anpassen")
-        XCTAssertTrue(app.navigationBars["Vorschlag anpassen"].waitForExistence(timeout: Self.timeout), "The sheet did not open")
+        XCTAssertTrue(app.navigationBars["Vorschlag anpassen"].fastWaitForExistence(timeout: Self.timeout), "The sheet did not open")
 
         let title = app.descendants(matching: .any)["proposal.title"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "The sheet has no title field")
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout), "The sheet has no title field")
         try Self.exportLayout(app, screen: "Chat › Anpassen")
         replaceText(of: title, with: "Zahnarzt anrufen")
         // The chat behind the sheet has a "Fertig" of its own; this one belongs to the sheet.
@@ -124,7 +124,7 @@ final class AssistantCardLargeTextUITests: AssistantCardUITestCase {
         let decline = app.buttons["Verwerfen"].firstMatch
         let adjust = app.buttons["Anpassen"].firstMatch
         let confirm = app.buttons["Bestätigen"].firstMatch
-        for button in [decline, adjust, confirm] { XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "\(button) missing") }
+        for button in [decline, adjust, confirm] { XCTAssertTrue(button.fastWaitForExistence(timeout: Self.timeout), "\(button) missing") }
 
         waitUntilScreenIsStable()
         try Self.exportLayout(app, screen: "AX5-Chat-Vorschlag")
@@ -156,11 +156,11 @@ final class AssistantCardFollowUpUITests: AssistantCardUITestCase {
         openProposedCard()
         tapButton("Anpassen")
         let sheet = app.navigationBars["Vorschlag anpassen"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout), "The sheet did not open")
+        XCTAssertTrue(sheet.fastWaitForExistence(timeout: Self.timeout), "The sheet did not open")
 
         // A quick reply sends the message; the demo answer adds "(später)" to the title.
         let reply = app.buttons["Später"].firstMatch
-        XCTAssertTrue(reply.waitForExistence(timeout: Self.timeout), "The sheet has no quick reply")
+        XCTAssertTrue(reply.fastWaitForExistence(timeout: Self.timeout), "The sheet has no quick reply")
         reply.tap()
         waitFor("von ChatGPT angepasst")
         let title = app.descendants(matching: .any)["proposal.title"].firstMatch
@@ -200,7 +200,7 @@ final class AssistantReviseAllUITests: AssistantCardUITestCase {
 
         waitFor("Überarbeitet")
         // A new proposal follows; the chip is gone with the send.
-        XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.waitForExistence(timeout: 20), "No new proposal after the revision")
+        XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.fastWaitForExistence(timeout: 20), "No new proposal after the revision")
         XCTAssertFalse(app.descendants(matching: .any)["Zum offenen Vorschlag"].exists, "The reference must end with the send")
     }
 }
@@ -214,7 +214,7 @@ final class AssistantBatchLayoutUITests: AssistantCardUITestCase {
         openProposedCard()
         let confirm = app.buttons["Alle bestätigen (2)"].firstMatch
         let revise = app.buttons["Alle anpassen …"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(confirm.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         let input = app.textFields["chat.composer"].firstMatch
         XCTAssertTrue(revise.isHittable && confirm.isHittable)
@@ -234,7 +234,7 @@ final class AssistantBatchLayoutUITests: AssistantCardUITestCase {
         XCTAssertLessThanOrEqual(confirm.frame.maxY, cancel.frame.minY)
         try Self.exportLayout(app, screen: "AX3-dark-Chat-Bezug")
         cancel.tap()
-        XCTAssertTrue(revise.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(revise.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(confirm.exists)
         XCTAssertFalse(cancel.exists)
         XCTAssertFalse(app.staticTexts["Überarbeitet"].firstMatch.exists)

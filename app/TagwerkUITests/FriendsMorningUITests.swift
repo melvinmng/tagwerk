@@ -31,7 +31,7 @@ class FriendsMorningTestCase: FriendsUITestCase {
             swipes += 1
         }
         onScreen(label: "Tagesstart.*", matching: true, file: file, line: line).tap()
-        XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open",
+        XCTAssertTrue(app.navigationBars["Tagesstart"].fastWaitForExistence(timeout: Self.timeout), "The morning sheet did not open",
                       file: file, line: line)
     }
 
@@ -58,7 +58,7 @@ class FriendsMorningTestCase: FriendsUITestCase {
         // At the largest text size the buttons lie below the row and the list builds them only when they come near the screen.
         scrollTo(adoptButton, maxSwipes: 6, file: file, line: line)
         adoptButton.tap()
-        XCTAssertTrue(adoptedLine.waitForExistence(timeout: Self.timeout), "The section does not say that the task was created",
+        XCTAssertTrue(adoptedLine.fastWaitForExistence(timeout: Self.timeout), "The section does not say that the task was created",
                       file: file, line: line)
         closeMorningSheet(file: file, line: line)
     }
@@ -111,8 +111,8 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
         XCTAssertTrue(task.exists, "The task \"Bei Jonas melden\" is not in the list")
         // One suggestion a day: the start says so and offers nobody else.
         openMorningSheet()
-        XCTAssertTrue(app.staticTexts["Heute melden bei"].waitForExistence(timeout: Self.timeout), "The section vanished")
-        XCTAssertTrue(adoptedLine.waitForExistence(timeout: Self.timeout), "The section does not say that the task exists")
+        XCTAssertTrue(app.staticTexts["Heute melden bei"].fastWaitForExistence(timeout: Self.timeout), "The section vanished")
+        XCTAssertTrue(adoptedLine.fastWaitForExistence(timeout: Self.timeout), "The section does not say that the task exists")
         XCTAssertFalse(adoptButton.exists, "The start offers a second task on the same day")
         XCTAssertTrue(adoptedLine.label.contains("Bei Jonas melden"), "The section does not name the task: \(adoptedLine.label)")
     }
@@ -140,7 +140,7 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
         morning.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(morning.value as? String, "0", "The switch \"Vorschlag im Tagesstart\" did not turn off")
         openMorningSheet()
-        XCTAssertTrue(app.staticTexts["Dankbar für"].waitForExistence(timeout: Self.timeout), "The morning sheet is not open")
+        XCTAssertTrue(app.staticTexts["Dankbar für"].fastWaitForExistence(timeout: Self.timeout), "The morning sheet is not open")
         XCTAssertFalse(app.staticTexts["Heute melden bei"].exists, "The section shows although the switch is off")
         XCTAssertFalse(suggestionRow.exists)
     }
@@ -148,7 +148,7 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
     func testCompletingAdoptedTaskAsksForContact() {
         adoptSuggestionAndClose()
         completeTask(for: "Jonas")
-        XCTAssertTrue(promptTitle.waitForExistence(timeout: Self.timeout), "The question after ticking off the task did not open")
+        XCTAssertTrue(promptTitle.fastWaitForExistence(timeout: Self.timeout), "The question after ticking off the task did not open")
         XCTAssertEqual(promptTitle.label, "Kontakt mit Jonas festhalten?")
         XCTAssertTrue(app.segmentedControls[AccessibilityID.Friends.contactKind].buttons["Telefoniert"].isSelected,
                       "The question does not start with a call")
@@ -163,7 +163,7 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
     func testContactPromptKeepsNoteWhenDiscardIsCancelled() {
         adoptSuggestionAndClose()
         completeTask(for: "Jonas")
-        XCTAssertTrue(promptTitle.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(promptTitle.fastWaitForExistence(timeout: Self.timeout))
         typeIn(AccessibilityID.Friends.contactNote, text: "Anruf")
         tapButton(AccessibilityID.Friends.contactCancel)
         tapButton("Weiter bearbeiten")
@@ -176,7 +176,7 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
     func testDecliningThePromptLogsNothing() throws {
         adoptSuggestionAndClose()
         completeTask(for: "Jonas")
-        XCTAssertTrue(promptTitle.waitForExistence(timeout: Self.timeout), "The question after ticking off the task did not open")
+        XCTAssertTrue(promptTitle.fastWaitForExistence(timeout: Self.timeout), "The question after ticking off the task did not open")
         app.buttons[AccessibilityID.Friends.contactCancel].tap()
         waitUntilGone(promptTitle)
         tab("Plugins")
@@ -185,7 +185,7 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
         XCTAssertLessThanOrEqual(entryRow.frame.maxY, undoButton.frame.minY)
         try Self.exportLayout(app, screen: "Plugins › Freunde und Rückgängig")
         entryRow.tap()
-        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Freunde"].fastWaitForExistence(timeout: Self.timeout))
         let jonas = row("Jonas")
         scrollTo(jonas)
         XCTAssertTrue(jonas.label.contains("Melde dich"), "Jonas changed without an entry: \(jonas.label)")
@@ -195,8 +195,8 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
     func testUndoingTheTickWithdrawsThePrompt() {
         adoptSuggestionAndClose()
         completeTask(for: "Jonas")
-        XCTAssertTrue(promptTitle.waitForExistence(timeout: Self.timeout), "The question after ticking off the task did not open")
-        XCTAssertTrue(undoButton.waitForExistence(timeout: Self.timeout), "\"Rückgängig\" is out of reach while the question is open")
+        XCTAssertTrue(promptTitle.fastWaitForExistence(timeout: Self.timeout), "The question after ticking off the task did not open")
+        XCTAssertTrue(undoButton.fastWaitForExistence(timeout: Self.timeout), "\"Rückgängig\" is out of reach while the question is open")
         undoButton.tap()
         waitUntilGone(promptTitle)
         let task = taskRow(for: "Jonas")
