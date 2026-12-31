@@ -148,6 +148,8 @@ Für die Geräteprüfung auf einem signierten iPhone zwei entbehrliche Apps ohne
 
 Unter **Aufgaben → Neue Aufgabe** setzt **Heute**, **Morgen** oder **Nächster Montag** die Fälligkeit mit einem Tipp. Am Montag meint **Nächster Montag** den Montag der folgenden Woche. Eine gewählte Uhrzeit bleibt bei lokalen Aufgaben und Apple Erinnerungen erhalten. Über **Datum** kannst du ein beliebiges Datum wählen. Schalte **Fällig** aus, um die Fälligkeit zu entfernen. Bei Jira erscheinen die Schaltflächen, wenn das gewählte Projekt und der Vorgangstyp eine Fälligkeit zulassen.
 
+Scheitert das Einplanen lokaler Mitteilungen für Aufgaben oder Termine, versucht Tagwerk es nach fünf Sekunden einmal gebündelt erneut, sofern die App noch laufen kann. Dabei gelten die aktuellen Fälligkeiten und Einstellungen. Eine reguläre Neuplanung ersetzt den ausstehenden Versuch.
+
 ## Projektauswahl für GitHub und Jira
 
 Öffne **Einstellungen → Quellen und Zugriff** und wähle unter **Remote · GitHub** den Eintrag **Projekte** oder unter **Remote · Jira** den Eintrag **Projekte, Boards und Filter**.
