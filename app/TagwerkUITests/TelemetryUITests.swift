@@ -44,7 +44,13 @@ final class TelemetryUITests: UITestCase {
         let event = try XCTUnwrap(events.first { $0["kind"] as? String == "task_saved" })
         XCTAssertEqual(Set(event.keys), ["seq", "offset", "kind", "duration"])
         XCTAssertEqual(event["kind"] as? String, "task_saved")
-        for _ in 0..<6 where !usage.isHittable { dragPage(towardsTop: true) }
+        // A scrollable switch can report hittable even with its thumb behind the pinned bar.
+        let bar = app.navigationBars["Tagwerk verbessern"].firstMatch
+        for _ in 0..<6 {
+            if usage.exists && usage.isHittable && usage.frame.minY > bar.frame.maxY { break }
+            dragPage(towardsTop: true)
+        }
+        XCTAssertGreaterThan(usage.frame.minY, bar.frame.maxY)
         tapSettingsSwitch(usage)
         eventually("Usage did not withdraw") { usage.value as? String == "0" }
         scrollTo(pending)
@@ -219,7 +225,9 @@ final class LabelUsageUITests: UITestCase {
         eventually("Usage is disabled") { usage.value as? String == "1" }
         app.navigationBars["Tagwerk verbessern"].buttons.firstMatch.tap()
         tapButton("github.labels")
-        let label = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ExampleMarker")).firstMatch
+        // The presenting button repeats the chip name once the draft includes the label.
+        let row = NSPredicate(format: "identifier != %@ AND label CONTAINS %@", "github.labels", "ExampleMarker")
+        let label = app.buttons.matching(row).firstMatch
         XCTAssertTrue(label.waitForExistence(timeout: Self.timeout))
         for _ in 0..<2 {
             label.tap()
