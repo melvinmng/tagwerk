@@ -38,6 +38,7 @@ final class FocusTimerModel {
     @ObservationIgnored private let taskLoad: (TaskItem) -> CognitiveLoad?
     @ObservationIgnored private var submitted: (request: StartRequest, choice: FocusStartChoice, profile: FocusProfile?)?
     @ObservationIgnored private var latestSessionID: UUID?
+    @ObservationIgnored var canContinueReading: (UUID) -> Bool = { _ in false }
     private(set) var session: Session?
     /// The focus sheet is shown.
     var isPresented = false
@@ -312,6 +313,11 @@ final class FocusTimerModel {
 
     private func startFollowUp(of previous: Session) async {
         guard session == nil, latestSessionID == previous.id else { return }
+        // The plan can change while the previous activity and notification are being torn down.
+        if let id = previous.readingID, !canContinueReading(id) {
+            isPresented = false
+            return
+        }
         let moment = now()
         let state = FocusTimerState(start: moment, settings: previous.state.settings)
         let new = FocusSessionRecord(taskKey: previous.taskKey, blockEventID: previous.blockEventID, title: previous.title,

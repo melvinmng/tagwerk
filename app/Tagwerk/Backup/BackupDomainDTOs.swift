@@ -1020,9 +1020,10 @@ struct FocusSessionBackup: BackupEntity {
 
     init(_ record: FocusSessionRecord) {
         id = record.id
-        taskKey = record.taskKey
-        blockEventID = record.blockEventID
-        title = record.title
+        // Reading context stays on the device. Export only an anonymous focus interval.
+        taskKey = record.readingID == nil ? record.taskKey : nil
+        blockEventID = record.readingID == nil ? record.blockEventID : nil
+        title = record.readingID == nil ? record.title : ""
         start = record.start
         pausesJSON = record.pausesJSON
         pausedSince = record.pausedSince

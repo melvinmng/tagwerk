@@ -19,11 +19,13 @@ struct ReadingBackupServiceTests {
     }
 
     private func service(_ store: ModelContainer, books: BookLibrary, failAlarms: Bool = false,
-                         safetyDirectory: URL = URL.temporaryDirectory.appending(path: UUID().uuidString)) throws -> BackupService {
+                         safetyDirectory: URL = URL.temporaryDirectory.appending(path: UUID().uuidString),
+                         beforeAlarmRestore: @escaping @MainActor () -> Void = {}) throws -> BackupService {
         let settings = try AppSettings.current(in: store.mainContext)
         let service = BackupService(context: store.mainContext, settings: settings, keyStore: .inMemory(),
                                     safetyCopyDirectory: safetyDirectory, books: books,
                                     wakePlansRestorer: { _ in
+                                        beforeAlarmRestore()
                                         if failAlarms { throw CocoaError(.fileWriteUnknown) }
                                     })
         let salt = Data(repeating: 3, count: 16)
@@ -102,6 +104,62 @@ struct ReadingBackupServiceTests {
         }
         #expect(try target.mainContext.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Keep this task"])
         #expect(try Data(contentsOf: file) == damaged)
+    }
+
+    @Test(arguments: [true, false])
+    func restoredPauseOnlyReleasesReadingAfterAlarmCommit(failAlarms: Bool) async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let books = BookLibrary(folder: folder)
+        let store = try ModelContainerFactory.make(inMemory: true)
+        let clock = FocusTestClock()
+        let activity = FakeFocusActivity()
+        let notices = FakeFocusNotifications()
+        let timer = FocusTimerModel(store: FocusStore(context: store.mainContext), settings: { .init() },
+                                    activity: activity, notifications: notices, now: { clock.now }, wakesAtPhaseEnd: false)
+        books.readingTimer = timer
+        let book = try install(in: books, content: bytes)
+        let backup = try service(store, books: books, failAlarms: failAlarms,
+                                 safetyDirectory: folder.appending(path: "copies")) {
+            #expect(books.activeIDs.contains(book.id))
+            #expect(books.readingFocusID(for: book.id) == timer.session?.readingID && timer.isRunning)
+        }
+        let unchanged = try backup.inspectFile(backup.makeBackupFile().data)
+        books.update(book, activate: false)
+        let paused = try backup.inspectFile(backup.makeBackupFile().data)
+        books.resume(book, on: day)
+        try await books.startReading(book, on: day)
+        clock.advance(minutes: 2)
+        await timer.stop()
+        try await books.startReading(book, on: day)
+        let running = try #require(timer.session)
+        let id = try #require(running.readingID)
+        clock.advance(minutes: 1)
+        // An encrypted import can run on a device whose automatic safety copy is plain.
+        try backup.disableEncryption()
+        if failAlarms {
+            #expect(throws: BackupService.BackupError.wakePlansRestoreFailed) {
+                try backup.restoreSavingSafetyCopy(paused)
+            }
+            await Task.yield()
+            #expect(timer.session == running && activity.isActive && notices.pending != nil)
+            #expect(BookLibrary(folder: folder).readingFocusID(for: book.id) == id)
+            #expect(try timer.readingSeconds(for: id) == 120)
+            try await books.finishReading(book, through: 3, on: day, calendar: .current)
+            #expect(books.book(book.id)?.readingSeconds(on: day) == 180)
+        } else {
+            try backup.restore(unchanged)
+            #expect(books.readingFocusID(for: book.id) == id && timer.session == running)
+            #expect(try timer.readingSeconds(for: id) == 120)
+            try backup.restoreSavingSafetyCopy(paused)
+            await waitUntil { !timer.isRunning && !activity.isActive && notices.pending == nil }
+            #expect(!timer.isRunning && !activity.isActive && notices.pending == nil)
+            #expect(!books.activeIDs.contains(book.id) && books.readingFocusID(for: book.id) == nil)
+            books.resume(book, on: day)
+            try await books.startReading(book, on: day)
+            #expect(timer.session?.readingID != id)
+            await timer.stop()
+        }
     }
 
     @Test(arguments: [true, false])
