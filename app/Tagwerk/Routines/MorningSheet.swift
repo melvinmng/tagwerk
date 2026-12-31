@@ -50,15 +50,7 @@ struct MorningSheet: View {
             Form {
                 DaylightHeader(title: String(localized: "Guten Morgen"),
                                detail: String(localized: "Alle Angaben sind freiwillig."))
-                if day == model.today {
-                    focusSection
-                    RecallMorningSection(day: day) {
-                        note.flush()
-                        dream.flush()
-                        gratitude.flush()
-                        isStudying = true
-                    }
-                }
+                if day == model.today { focusSection }
                 NoteField(model: dream, session: dreamSession)
                 Section {
                     ForEach(0..<visibleFields, id: \.self) { index in
@@ -74,6 +66,14 @@ struct MorningSheet: View {
                     }
                 } header: {
                     FolderSectionHeader(title: "Dankbar für", symbol: NotesFoldersView.symbol(for: .morningRoutine), role: .morningRoutine)
+                }
+                if day == model.today {
+                    RecallMorningSection(day: day) {
+                        note.flush()
+                        dream.flush()
+                        gratitude.flush()
+                        isStudying = true
+                    }
                 }
                 // One person to get in touch with, today only (the days before and after have no suggestion).
                 if day == model.today, environment.modules.isEnabled(.friends) { FriendMorningSection() }

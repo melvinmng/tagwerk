@@ -63,39 +63,6 @@ final class RecallUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Keine Karten fällig"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
-    func testTransferRequiresExplicitExportAfterPreview() {
-        tab("Plugins")
-        tapRow("plugins.recall")
-        tapRow("recall.transfer")
-        tapRow("recall.direction")
-        onScreen(label: "Export").tap()
-        XCTAssertFalse(app.buttons["recall.confirmExport"].exists)
-        tapRow("recall.preview")
-        tapRow("recall.confirmExport")
-        onScreen(label: "Abbrechen|Cancel", matching: true).tap()
-        let confirm = app.buttons["recall.confirmExport"].firstMatch
-        eventually("Folder selection did not return to the preview") { confirm.exists && confirm.isHittable }
-        XCTAssertFalse(app.staticTexts["recall.success"].exists)
-    }
-
-    func testEnglishSourcePickerAndCardAtAX5() throws {
-        createDeck()
-        XCTAssertTrue(app.navigationBars["Flashcard"].fastWaitForExistence(timeout: Self.timeout))
-        try AuditAllowlist.audit(app, screen: "Flashcard editor AX5", for: [.textClipped, .elementDetection])
-        tapRow("recall.chooseSource")
-        tapRow("recall.source.note")
-        let open = app.buttons["recall.openSource"].firstMatch
-        scrollTo(open, maxSwipes: 24)
-        XCTAssertEqual(open.label, "Open source")
-        XCTAssertGreaterThanOrEqual(open.frame.height, Self.minimumTapTarget)
-        tapButton("Remove source")
-        tapRow("recall.chooseSource")
-        tapRow("recall.source.book")
-        XCTAssertTrue(app.staticTexts["Island"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
-        tapRow("recall.openSource")
-        XCTAssertTrue(app.buttons["books.reader.close"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
-    }
-
     func testEnglishMorningOpensStudyAtAX5AndKeepsMorningOpenAfterRating() throws {
         let morning = app.navigationBars["Morning start"]
         XCTAssertTrue(morning.fastWaitForExistence(timeout: Self.timeout))
@@ -137,5 +104,38 @@ final class RecallUITests: UITestCase {
         XCTAssertFalse(app.staticTexts["recall.side"].exists)
         tapSettingsSwitch(toggle)
         eventually("Widget permission remained enabled") { toggle.value as? String == "0" }
+    }
+
+    func testTransferRequiresExplicitExportAfterPreview() {
+        tab("Plugins")
+        tapRow("plugins.recall")
+        tapRow("recall.transfer")
+        tapRow("recall.direction")
+        onScreen(label: "Export").tap()
+        XCTAssertFalse(app.buttons["recall.confirmExport"].exists)
+        tapRow("recall.preview")
+        tapRow("recall.confirmExport")
+        onScreen(label: "Abbrechen|Cancel", matching: true).tap()
+        let confirm = app.buttons["recall.confirmExport"].firstMatch
+        eventually("Folder selection did not return to the preview") { confirm.exists && confirm.isHittable }
+        XCTAssertFalse(app.staticTexts["recall.success"].exists)
+    }
+
+    func testEnglishSourcePickerAndCardAtAX5() throws {
+        createDeck()
+        XCTAssertTrue(app.navigationBars["Flashcard"].fastWaitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Flashcard editor AX5", for: [.textClipped, .elementDetection])
+        tapRow("recall.chooseSource")
+        tapRow("recall.source.note")
+        let open = app.buttons["recall.openSource"].firstMatch
+        scrollTo(open, maxSwipes: 24)
+        XCTAssertEqual(open.label, "Open source")
+        XCTAssertGreaterThanOrEqual(open.frame.height, Self.minimumTapTarget)
+        tapButton("Remove source")
+        tapRow("recall.chooseSource")
+        tapRow("recall.source.book")
+        XCTAssertTrue(app.staticTexts["Island"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        tapRow("recall.openSource")
+        XCTAssertTrue(app.buttons["books.reader.close"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 }
