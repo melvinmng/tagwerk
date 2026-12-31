@@ -9,7 +9,7 @@ struct WeekReviewView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var picking = false
     @State private var experimentDestination: ExperimentDestination?
-    @State private var pendingSave: Task<Void, Never>?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         PagedContainer(canGoBack: true, canGoForward: model.canGoForward, isLocked: false, excludesLeadingEdge: true,
@@ -31,19 +31,27 @@ struct WeekReviewView: View {
         .sheet(item: $experimentDestination) { destination in
             ExperimentSheet(planning: environment.planning, destination: destination)
         }
-        // The reflection is saved shortly after typing and when the page closes.
-        .onChange(of: model.reflection) { _, _ in
-            guard !model.isLoadingReflection else { return }
-            pendingSave?.cancel()
-            pendingSave = Task {
-                try? await Task.sleep(for: .milliseconds(500))
-                guard !Task.isCancelled else { return }
-                model.saveReflection()
+        .safeAreaInset(edge: .top) { ReflectionFailureBar(model: model) }
+        .navigationBarBackButtonHidden(model.hasUnsavedReflection)
+        .toolbar {
+            if model.hasUnsavedReflection {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        if model.saveReflection() { dismiss() }
+                    } label: {
+                        Label("Zurück", systemImage: "chevron.backward")
+                    }
+                }
             }
         }
-        .onDisappear {
-            pendingSave?.cancel()
+        .task(id: model.reflection) {
+            guard model.hasUnsavedReflection else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, !model.reflectionSaveFailed else { return }
             model.saveReflection()
+        }
+        .onDisappear {
+            if !model.reflectionSaveFailed { model.saveReflection() }
         }
     }
 

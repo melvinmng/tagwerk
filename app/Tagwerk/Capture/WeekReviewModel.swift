@@ -16,12 +16,21 @@ final class WeekReviewModel {
     private(set) var workoutsReadFailed = false
     /// Phase 7: the habits active in the shown week and the written reflection (empty without a routine store).
     private(set) var habitSummaries: [HabitWeekSummary] = []
-    var reflection = WeekReflection()
-    private(set) var isLoadingReflection = false
+    var reflection = WeekReflection() {
+        didSet {
+            if reflection == savedReflection { lastSaveFailed = false }
+        }
+    }
+    private var savedReflection = WeekReflection()
+    private var loadedReflectionWeekStart: PlanDay?
+    private(set) var reflectionLoadFailed = false
+    private var lastSaveFailed = false
+    var canEditReflection: Bool { loadedReflectionWeekStart == weekStart && routineStore != nil }
+    var hasUnsavedReflection: Bool { canEditReflection && reflection != savedReflection }
+    var reflectionSaveFailed: Bool { lastSaveFailed && hasUnsavedReflection }
     /// Whether the GitHub issues closed in the shown week are part of "Erledigt" (D6): the local numbers show first.
     private(set) var gitHub: RemoteClosed = .notConnected
     private(set) var jira: RemoteClosed = .notConnected
-    @ObservationIgnored private var loadedReflectionWeekStart: PlanDay?
     @ObservationIgnored private var reloadID = 0
     /// The weight figures of a week and the target weight that held then.
     struct WeekWeight: Equatable {
@@ -89,21 +98,21 @@ final class WeekReviewModel {
     var title: String { WeekReview.title(weekStart: weekStart, calendar: calendar) }
 
     func goBack() async {
-        saveReflection()
+        guard saveReflection() else { return }
         weekStart = weekStart.adding(days: -7, calendar: calendar)
         await reload()
     }
 
     func goForward() async {
         guard canGoForward else { return }
-        saveReflection()
+        guard saveReflection() else { return }
         weekStart = weekStart.adding(days: 7, calendar: calendar)
         await reload()
     }
 
     /// Jumps to the week containing a chosen day; later weeks show the current week (only back in time).
     func go(toWeekOf target: PlanDay) async {
-        saveReflection()
+        guard saveReflection() else { return }
         let start = PlanDay(date: IntakeRules.weekStart(containing: target.startDate(in: calendar), calendar: calendar),
                             calendar: calendar)
         weekStart = min(start, currentWeekStart)
@@ -111,14 +120,31 @@ final class WeekReviewModel {
     }
 
     private func loadReflectionSynchronously(for week: PlanDay) {
-        isLoadingReflection = true
-        defer { isLoadingReflection = false }
-        if let routineStore {
-            reflection = routineStore.reflection(weekStart: week)
-        } else {
-            reflection = WeekReflection()
+        guard !hasUnsavedReflection else { return }
+        lastSaveFailed = false
+        do {
+            savedReflection = try routineStore?.loadReflection(weekStart: week) ?? WeekReflection()
+            loadedReflectionWeekStart = week
+            reflectionLoadFailed = false
+        } catch {
+            savedReflection = WeekReflection()
+            loadedReflectionWeekStart = nil
+            reflectionLoadFailed = true
         }
-        loadedReflectionWeekStart = week
+        reflection = savedReflection
+    }
+
+    func retryReflection() {
+        if reflectionLoadFailed {
+            loadReflectionSynchronously(for: weekStart)
+        } else {
+            saveReflection()
+        }
+    }
+
+    func discardReflection() {
+        reflection = savedReflection
+        lastSaveFailed = false
     }
 
     private func loadHabitSummaries(for week: PlanDay) {
@@ -128,14 +154,24 @@ final class WeekReviewModel {
     }
 
     /// Writes the reflection of the shown week.
-    func saveReflection() {
-        guard loadedReflectionWeekStart == weekStart else { return }
-        routineStore?.saveReflection(reflection, weekStart: weekStart, at: now())
+    @discardableResult
+    func saveReflection() -> Bool {
+        guard hasUnsavedReflection else { return true }
+        guard routineStore?.saveReflection(reflection, weekStart: weekStart, at: now()) == true else {
+            lastSaveFailed = true
+            return false
+        }
+        savedReflection = reflection
+        lastSaveFailed = false
+        return true
     }
 
     /// "Woche planen": opens "Planen" in the week view of the following week.
-    func planNextWeek() {
+    @discardableResult
+    func planNextWeek() -> Bool {
+        guard saveReflection() else { return false }
         openPlanWeek?(weekStart.adding(days: 7, calendar: calendar))
+        return true
     }
 
     func retryHealthReads(for week: PlanDay) async {

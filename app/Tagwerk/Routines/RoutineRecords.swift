@@ -164,7 +164,16 @@ final class RoutineStore {
     /// Bumped by every write; views read it to follow changes.
     private(set) var revision = 0
 
-    init(context: ModelContext, now: @escaping () -> Date = Date.init) {
+    @ObservationIgnored private let fetchReflection: @MainActor (ModelContext, FetchDescriptor<WeekReflectionRecord>) throws -> WeekReflectionRecord?
+    @ObservationIgnored private let commitReflection: @MainActor (ModelContext) throws -> Void
+
+    init(context: ModelContext, now: @escaping () -> Date = Date.init,
+         fetchReflection: @escaping @MainActor (ModelContext, FetchDescriptor<WeekReflectionRecord>) throws -> WeekReflectionRecord? = {
+             try $0.fetch($1).first
+         },
+         commitReflection: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() }) {
+        self.fetchReflection = fetchReflection
+        self.commitReflection = commitReflection
         self.context = context
         self.now = now
     }
@@ -297,24 +306,53 @@ final class RoutineStore {
 
     /// Empty without a record; reading never inserts.
     func reflection(weekStart: PlanDay) -> WeekReflection {
-        _ = revision
-        return reflectionRecord(weekStart)?.value ?? WeekReflection()
+        (try? loadReflection(weekStart: weekStart)) ?? WeekReflection()
     }
 
-    /// An empty reflection of a week without a record is not stored.
-    func saveReflection(_ value: WeekReflection, weekStart: PlanDay, at date: Date) {
-        let existing = reflectionRecord(weekStart)
-        if existing == nil, value == WeekReflection() { return }
-        let record = existing ?? { let new = WeekReflectionRecord(weekStart: weekStart, updatedAt: date); context.insert(new); return new }()
-        guard existing == nil || record.value != value else { return }
+    func loadReflection(weekStart: PlanDay) throws -> WeekReflection {
+        _ = revision
+        return try reflectionRecord(weekStart)?.value ?? WeekReflection()
+    }
+
+    /// A failed lookup must never be treated as permission to insert.
+    @discardableResult
+    func saveReflection(_ value: WeekReflection, weekStart: PlanDay, at date: Date) -> Bool {
+        let existing: WeekReflectionRecord?
+        do {
+            existing = try reflectionRecord(weekStart)
+        } catch {
+            return false
+        }
+        guard (existing?.value ?? WeekReflection()) != value else { return true }
+        let record = existing ?? WeekReflectionRecord(weekStart: weekStart, updatedAt: date)
+        let previous = record.value
+        let previousDate = record.updatedAt
+        let appointments = record.plannedAppointments
+        let habits = record.plannedHabits
+        if existing == nil { context.insert(record) }
         record.apply(value)
         record.updatedAt = date
-        save()
+        do {
+            try commitReflection(context)
+            revision += 1
+            return true
+        } catch {
+            // The context is shared. Restore only this write, including the two independent legacy flags.
+            if existing == nil {
+                context.delete(record)
+            } else {
+                record.apply(previous)
+                record.plannedAppointments = appointments
+                record.plannedHabits = habits
+                record.updatedAt = previousDate
+            }
+            return false
+        }
     }
 
-    private func reflectionRecord(_ weekStart: PlanDay) -> WeekReflectionRecord? {
+    private func reflectionRecord(_ weekStart: PlanDay) throws -> WeekReflectionRecord? {
         let key = weekStart.dayKey
-        return try? context.fetch(FetchDescriptor<WeekReflectionRecord>(predicate: #Predicate { $0.weekKey == key })).first
+        return try fetchReflection(context, FetchDescriptor<WeekReflectionRecord>(predicate: #Predicate { $0.weekKey == key }))
     }
 
     // MARK: Focus
