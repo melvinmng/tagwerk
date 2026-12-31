@@ -80,10 +80,8 @@ struct DayWaitingPreview: View {
         } else {
             Text("Stattdessen im Vorschlag").bold()
             ForEach(choices) { choice in
-                if let start = choice.startMinutes, let minutes = choice.minutes {
-                    let from = DateText.time(minutes: start, calendar: calendar)
-                    let to = DateText.time(minutes: start + minutes, calendar: calendar)
-                    Text(verbatim: "\(from)–\(to) · \(choice.title)")
+                if let slot = SuggestionText.placement(choice, includeDay: false, calendar: calendar) {
+                    Text(verbatim: "\(slot) · \(choice.title)")
                 }
             }
         }

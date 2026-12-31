@@ -283,7 +283,8 @@ struct TimelineCanvas: View {
                 }
                 ForEach(blockSuggestions) { suggestion in
                     let range = Self.range(of: suggestion)
-                    SuggestionBlock(suggestion: suggestion, timeText: timeText(range),
+                    let slot = SuggestionText.placement(suggestion, includeDay: false, calendar: model.calendar)
+                    SuggestionBlock(suggestion: suggestion, timeText: slot ?? timeText(range),
                                     acceptEnabled: !SuggestionText.isWaiting(suggestion, planning: model),
                                     onOpen: { if !environment.voiceMode.isRunning { openSuggestion = suggestion } },
                                     onAccept: { Task { await environment.acceptSuggestion(suggestion) } },
