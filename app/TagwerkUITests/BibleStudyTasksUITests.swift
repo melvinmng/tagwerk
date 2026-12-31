@@ -94,7 +94,7 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
 
     // MARK: Capsule above the tab bar (2B) and row in "Aufgaben" (1B, #306)
 
-    private var capsule: XCUIElement { app.descendants(matching: .any)["bibleSession.capsule"].firstMatch }
+    private var capsule: XCUIElement { app.buttons["bibleSession.capsule"].firstMatch }
 
     /// 2B: while a session is open, every tab shows the capsule; a tap leads back into the note, where the bar of the session says
     /// the same, so the capsule is not shown there.
@@ -103,6 +103,17 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
         XCTAssertFalse(capsule.exists, "The note shows the bar of the session itself; the capsule must not repeat it")
         tab("Planen")
         XCTAssertTrue(capsule.fastWaitForExistence(timeout: Self.timeout), "The capsule of the running session is missing in another tab")
+        XCTAssertTrue(capsule.label.contains("Römer"), "The session button must identify the active note")
+        XCTAssertTrue((capsule.value as? String)?.hasPrefix("seit ") == true)
+        let complete = app.buttons["bibleSession.capsule.complete"]
+        XCTAssertTrue(complete.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(complete.label, "Abschließen")
+        complete.tap()
+        let confirm = app.buttons["bibleSession.confirm"]
+        XCTAssertTrue(confirm.fastWaitForExistence(timeout: Self.timeout))
+        tapButton("Abbrechen")
+        waitUntilGone(confirm)
+        XCTAssertTrue(capsule.fastWaitForExistence(timeout: Self.timeout), "Cancelling completion must leave the session open")
         capsule.tap()
         XCTAssertTrue(app.buttons["bibleSession.complete"].fastWaitForExistence(timeout: Self.timeout), "The capsule did not lead back into the note")
         waitUntilGone(capsule)

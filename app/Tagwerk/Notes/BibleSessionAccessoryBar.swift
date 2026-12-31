@@ -18,20 +18,32 @@ struct BibleSessionAccessoryBar: View {
         let title = BibleSessionEndModel(session: session, store: store, locale: locale)?.runningTitle
             ?? String(localized: "Sitzung läuft · \(NotesListView.sessionTitle(session, locale: locale))")
         let since = session.startedAt.formatted(.dateTime.hour().minute().locale(locale))
-        let hint = String(localized: "seit \(since) · tippen zum Weiterschreiben")
         let isCompact = placement == .inline
         HStack(spacing: 10) {
-            Image(systemName: "book.pages").font(.body.weight(.semibold)).foregroundStyle(.tint).frame(minWidth: 26)
-            if isCompact {
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    if !typeSize.isAccessibilitySize {
-                        Text("seit \(since)").font(.caption).foregroundStyle(.secondaryText).lineLimit(1)
+            Button(action: onOpen) {
+                HStack(spacing: 10) {
+                    Image(systemName: "book.pages").font(.body.weight(.semibold)).foregroundStyle(.tint).frame(minWidth: 26)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        if !isCompact && !typeSize.isAccessibilitySize {
+                            Text("seit \(since)").font(.caption).foregroundStyle(.secondaryText).lineLimit(1)
+                        }
                     }
+                    if !isCompact { Spacer(minLength: 0) }
                 }
-                Spacer(minLength: 8)
+                .frame(minHeight: isCompact ? nil : 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("bibleSession.capsule")
+            .accessibilityLabel(Text(verbatim: title))
+            .accessibilityValue(Text("seit \(since)"))
+            .accessibilityHint("Sitzung fortsetzen")
+            .accessibilityActions {
+                // In the minimized bar the visible completion button has no room.
+                if isCompact { Button("Abschließen", action: onComplete) }
+            }
+            if !isCompact {
                 Button(action: onComplete) {
                     if typeSize >= .xxLarge {
                         Image(systemName: "checkmark.circle.fill").minimumTapTarget()
@@ -45,17 +57,9 @@ struct BibleSessionAccessoryBar: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Abschließen")
                 .accessibilityShowsLargeContentViewer()
-                .accessibilityHidden(true)
+                .accessibilityIdentifier("bibleSession.capsule.complete")
             }
         }
         .padding(.horizontal, 14)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onOpen)
-        // One element for VoiceOver: the state as a sentence, the end as an action.
-        .accessibilityElement(children: .ignore)
-        .accessibilityIdentifier("bibleSession.capsule")
-        .accessibilityLabel(Text("\(title), \(hint)"))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: Text("Abschließen"), onComplete)
     }
 }
