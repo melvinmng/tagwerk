@@ -35,6 +35,13 @@ struct BackupSettingsView: View {
             actionsSection(service)
             contentSection(service)
             if let cloud = environment.cloud { CloudSection(cloud: cloud) }
+            if environment.modules.isEnabled(.books) || !environment.books.books.isEmpty {
+                Section("Bücher") {
+                    Text("Bücher und Lesepläne folgen dem iCloud-Abgleich. Dateisicherungen enthalten sie nicht. Du kannst PDF und Plan unter Bücher einzeln exportieren.")
+                    if let message = environment.books.syncError { Text(message) }
+                    NavigationLink("Bücher verwalten") { BooksPage() }
+                }
+            }
             automaticSection(service)
             safetyCopySection(service)
         }

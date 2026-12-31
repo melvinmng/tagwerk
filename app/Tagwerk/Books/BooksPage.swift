@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 import TagwerkCore
 import UniformTypeIdentifiers
@@ -10,6 +11,7 @@ struct BooksPage: View {
     }
 
     @Environment(AppEnvironment.self) private var environment
+    @State private var previewURL: URL?
     @State private var choosing = false
     @State private var draft: Draft?
     @State private var work: Task<Void, Never>?
@@ -36,7 +38,9 @@ struct BooksPage: View {
                 }
                 BookSession(book: book, day: day)
                 Section("Leseplan") {
-                    Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
+                    if environment.modules.isEnabled(.books) {
+                        Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
+                    }
                     if book.position.read < book.last {
                         Button("Plan verschieben") { shift = true; editing = book }
                         Button("Neu verteilen") { shift = false; editing = book }
@@ -55,7 +59,7 @@ struct BooksPage: View {
                     fileActions(book)
                 }
             }
-            importSection
+            if environment.modules.isEnabled(.books) { importSection }
             cloudSection
             if let error = library.error {
                 Section {
@@ -66,6 +70,7 @@ struct BooksPage: View {
         }
         .navigationTitle("Bücher")
         .navigationBarTitleDisplayMode(.inline)
+        .quickLookPreview($previewURL)
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.pdf]) { result in
             do { scan(try result.get()) } catch { library.error = error.localizedDescription }
         }
@@ -152,6 +157,7 @@ struct BooksPage: View {
         DisclosureGroup("Buchdatei") {
             if library.stored(book.id) {
                 Text("Offline verfügbar")
+                Button("PDF öffnen") { previewURL = library.file(book.id) }
                 Button("PDF exportieren") { exporting = library.file(book.id) }
                 if library.uploaded(book.id) {
                     Button("Download entfernen") { library.removeDownload(book.id) }

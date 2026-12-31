@@ -34,7 +34,7 @@ struct BookPlanEditor: View {
         let day = environment.routines.eveningDay
         return day.adding(days: book.position.action == day ? 1 : 0, calendar: calendar).startDate(in: calendar)
     }
-    private var read: Int { copy == nil ? book.position.read : (book.chapters.first?.start ?? 1) - 1 }
+    private var read: Int { copy == nil ? book.position.read : max(1, book.chapters.first?.start ?? 1) - 1 }
     private var budget: Int {
         switch goal {
         case 1: return book.position.budget / max(1, book.position.minutesPerPage)
@@ -78,15 +78,15 @@ struct BookPlanEditor: View {
                 Text("Nutze die Seitenzahlen der PDF-Datei. Prüfe Titel und Startseiten. Wische nach links, um ein Kapitel zu entfernen.")
             }
             Section("Kapitel") {
-                ForEach(book.chapters.indices, id: \.self) { index in
+                ForEach($book.chapters) { $chapter in
                     VStack(alignment: .leading) {
-                        TextField("Kapiteltitel", text: $book.chapters[index].title)
+                        TextField("Kapiteltitel", text: $chapter.title)
                         HStack {
                             Text("Startseite")
-                            TextField("Startseite", value: $book.chapters[index].start, format: .number)
+                            TextField("Startseite", value: $chapter.start, format: .number)
                                 .keyboardType(.numberPad).multilineTextAlignment(.trailing)
                         }
-                        if book.chapters[index].inferred {
+                        if chapter.inferred {
                             Text("Vorschlag · bitte prüfen").font(.footnote).foregroundStyle(.secondary)
                         }
                     }

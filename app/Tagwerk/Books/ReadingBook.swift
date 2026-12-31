@@ -2,7 +2,8 @@ import Foundation
 import TagwerkCore
 
 struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
-    struct Chapter: Codable, Equatable, Sendable {
+    struct Chapter: Codable, Equatable, Sendable, Identifiable {
+        var id = UUID()
         var title: String
         var start: Int
         var inferred = false

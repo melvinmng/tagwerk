@@ -110,6 +110,10 @@ final class CloudSync {
         }
     }
 
+    func verifyAccount(_ account: String) throws {
+        if let saved = try checkpoint(), saved.account != account { throw CloudFailure.accountChanged }
+    }
+
     private func checkpoint() throws -> Checkpoint? {
         guard FileManager.default.fileExists(atPath: checkpointURL.path) else { return nil }
         return try PropertyListDecoder().decode(Checkpoint.self, from: Data(contentsOf: checkpointURL))

@@ -154,7 +154,9 @@ final class AppEnvironment {
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
         isEnabled: { [settings] in settings.friendEveningQuestionEnabled })
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
-    let books = BookLibrary()
+    let books = UITestMode.isActive
+        ? BookLibrary(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+        : BookLibrary()
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.
     let advice: AdviceModel

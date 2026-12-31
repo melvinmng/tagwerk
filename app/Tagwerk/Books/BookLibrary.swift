@@ -12,6 +12,7 @@ final class BookLibrary {
         var owner: String?
         var baseline: CloudRows = [:]
         var files: [String: UUID] = [:]
+        var cleanup: Set<UUID> = []
     }
     private var state = State()
     private let folder: URL
@@ -30,7 +31,10 @@ final class BookLibrary {
     var active: ReadingBook? { state.active.flatMap { state.books[$0] } }
     var enabled: Bool { cloud?.enabled == true }
     var configured: Bool { database != nil }
-    var pending: Bool { (try? rows(state).mapValues(CloudSnapshot.digest)) != state.baseline }
+    var pending: Bool {
+        if state.books.isEmpty && state.baseline.isEmpty && state.cleanup.isEmpty { return false }
+        return !state.cleanup.isEmpty || (try? rows(state).mapValues(CloudSnapshot.digest)) != state.baseline
+    }
 
     init(folder: URL = URL.applicationSupportDirectory.appending(path: "ReadingBooks")) {
         self.folder = folder
@@ -136,7 +140,9 @@ final class BookLibrary {
         localIDs.insert(id)
     }
 
-    func waitForSync() async { await syncing?.value }
+    func waitForSync() async {
+        while let current = syncing { await current.value }
+    }
 
     func stopSync() {
         generation += 1
@@ -177,7 +183,8 @@ final class BookLibrary {
     private func reconcile(_ database: any CloudDatabase, choice: CloudChoice?) async throws {
         let owner = try await database.account()
         if let previous = state.owner, previous != owner { throw CloudFailure.accountChanged }
-        if state.owner == nil {
+        try cloud?.verifyAccount(owner)
+        if state.owner == nil && !state.books.isEmpty {
             var next = state
             next.owner = owner
             try persist(next)
@@ -185,13 +192,29 @@ final class BookLibrary {
         let remote = try await database.load()
         try Task.checkCancellation()
         guard remote != nil || state.baseline.isEmpty else { throw CloudFailure.missingSnapshot }
+        guard try await database.account() == owner else { throw CloudFailure.accountChanged }
+        if !state.cleanup.isEmpty {
+            // A timed-out manifest write may actually have succeeded. Never remove a live asset.
+            let live = Set(remote?.files.values.map { $0 } ?? [])
+            var remaining = state.cleanup.subtracting(live)
+            for id in state.cleanup.subtracting(live) {
+                try Task.checkCancellation()
+                try await database.removeAsset(id, account: owner)
+                remaining.remove(id)
+            }
+            var clean = state
+            clean.cleanup = remaining
+            try persist(clean)
+        }
         if remote == nil && state.books.isEmpty { return }
+        guard remote == nil || remote?.rows["library/version"] == Data([1]) else { throw CloudFailure.newerVersion }
         let original = state
         let here = try rows(original)
         let merged = try CloudMerge.merge(local: here, remote: remote?.rows ?? [:],
                                           baseline: original.baseline, defaults: [:], choice: choice)
         guard merged["library/version"] == Data([1]) else { throw CloudFailure.newerVersion }
         var next = original
+        next.owner = owner
         next.books = [:]
         next.active = merged["library/active"].flatMap { String(data: $0, encoding: .utf8) }
         var snapshot = CloudSnapshot(rows: merged)
@@ -218,13 +241,20 @@ final class BookLibrary {
         try Task.checkCancellation()
         guard state == original else { throw CloudFailure.changed }
         if snapshot != remote {
+            let replaced = Set(remote?.files.values.map { $0 } ?? []).subtracting(snapshot.files.values)
+            var journal = original
+            journal.cleanup = replaced.union(uploads.keys)
+            if journal != original { try persist(journal) }
             try await database.publish(snapshot, uploads: uploads, replacing: remote, account: owner)
         }
         try Task.checkCancellation()
         guard try await database.account() == owner else { throw CloudFailure.accountChanged }
+        next.cleanup = state.cleanup.subtracting(snapshot.files.values)
         next.files = snapshot.files
         next.baseline = snapshot.rows.mapValues(CloudSnapshot.digest)
-        if state != original {
+        var comparison = state
+        comparison.cleanup = original.cleanup
+        if comparison != original {
             // Preserve edits made during an upload and merge against the acknowledged local rows.
             var latest = state
             for key in Set(here.keys).union(next.baseline.keys) where here[key] == snapshot.rows[key] {
@@ -235,5 +265,6 @@ final class BookLibrary {
             throw CloudFailure.changed
         }
         if next != state { try persist(next) }
+        if !next.cleanup.isEmpty { retry = true }
     }
 }

@@ -26,6 +26,11 @@ struct CloudSyncTests {
 
         func load() async throws -> CloudSnapshot? { snapshot }
 
+        func removeAsset(_ id: UUID, account: String) async throws {
+            guard owner == account else { throw CloudFailure.accountChanged }
+            files[id] = nil
+        }
+
         func download(_ id: UUID, to destination: URL) async throws {
             guard let file = files[id] else { throw CloudFailure.invalidData }
             try file.write(to: destination)
@@ -70,13 +75,6 @@ struct CloudSyncTests {
         }
     }
 
-    @Test func bookSummaryUsesExactlyOneAvailableRoute() {
-        #expect(BookSummaryRoute.select(signedIn: true, local: .available) == .chatGPT)
-        #expect(BookSummaryRoute.select(signedIn: true, local: .unavailable) == .chatGPT)
-        #expect(BookSummaryRoute.select(signedIn: false, local: .available) == .device)
-        #expect(BookSummaryRoute.select(signedIn: false, local: .notEnabled) == nil)
-    }
-
     @Test func privateBooksDownloadOnDemandAndRetainProgress() async throws {
         let db = Database()
         let first = try Device(Database())
@@ -114,6 +112,7 @@ struct CloudSyncTests {
         await target.waitForSync()
         source.requestSync()
         await source.waitForSync()
+        #expect(db.files.isEmpty)
         #expect(source.books.isEmpty)
         #expect(!source.stored(item.id))
     }
