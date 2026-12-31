@@ -71,6 +71,10 @@ final class BooksUITests: UITestCase {
         XCTAssertEqual(target.label, "Chapter · Blaue See, Rückweg, Pages 3 to 4")
         scrollTo(app.buttons["Summarize a chapter"].firstMatch)
         try AuditAllowlist.audit(app, screen: "AX5 Books · Chapter", for: [.textClipped])
+        action("reader", book: "Blaue See").tap()
+        readerPage(3)
+        waitUntilGone(tapButton("books.reader.close"))
+        XCTAssertTrue(target.exists)
     }
 
     func testParallelReadingHabitFollowsSkipReadAndUndo() {

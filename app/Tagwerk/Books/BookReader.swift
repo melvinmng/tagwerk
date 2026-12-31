@@ -38,9 +38,10 @@ struct BookReader: View {
     @State private var failure: String?
     @State private var downloading = false
 
-    init(book: ReadingBook, day: PlanDay) {
+    init(book: ReadingBook, day: PlanDay, startingAt chapterPage: Int? = nil) {
         self.book = book
-        _page = State(initialValue: book.readerStart(on: day))
+        let start = chapterPage.flatMap { $0 > 0 && $0 <= book.pages ? $0 : nil }
+        _page = State(initialValue: start ?? book.readerStart(on: day))
         _saved = State(initialValue: book.lastViewedPage)
     }
 

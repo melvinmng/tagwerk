@@ -36,6 +36,7 @@ struct SearchBookDetail: View {
     let book: ReadingBook
     let item: BookSearchItem
     @State private var previewURL: URL?
+    @State private var reading: ReadingBook?
     @State private var excerpt: BookExcerpt?
 
     var body: some View {
@@ -48,6 +49,11 @@ struct SearchBookDetail: View {
                     if book.position.read >= book.last { Text("Buch beendet") }
                     else if environment.books.activeIDs.contains(book.id) { Text("Aktiv") }
                     else { Text("Pausiert") }
+                }
+                if environment.modules.isEnabled(.books), environment.books.activeIDs.contains(book.id),
+                   let current = environment.books.book(book.id), current.searchItems.contains(item) {
+                    Button("Im Buch lesen") { reading = current }
+                        .bookAction("reader", for: current)
                 }
                 if item.chapterID != nil {
                     Button("Kapitel zusammenfassen") { excerpt = BookExcerpt(book: book, pages: item.pages) }
@@ -71,6 +77,10 @@ struct SearchBookDetail: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Schließen") { dismiss() } }
             .quickLookPreview($previewURL)
+            .sheet(item: $reading) { current in
+                BookReader(book: current, day: environment.routines.eveningDay,
+                           startingAt: item.chapterID == nil ? nil : item.pages.lowerBound)
+            }
             .sheet(item: $excerpt) { BookSummary(excerpt: $0) }
         }
     }
