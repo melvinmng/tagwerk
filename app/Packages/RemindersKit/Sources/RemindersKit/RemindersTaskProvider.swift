@@ -78,6 +78,11 @@ public final class RemindersTaskProvider: TaskProvider {
         return store.reminder(id: id.rawValue).map { map($0, lists: listsByID()) }
     }
 
+    public func sourceID(forList id: String) -> String? {
+        guard store.accessState == .fullAccess else { return nil }
+        return store.lists().first { $0.id == id && $0.isWritable }?.sourceID
+    }
+
     public func containers() async throws -> [TaskContainer] {
         try requireAccess()
         let excluded = excludedListID()

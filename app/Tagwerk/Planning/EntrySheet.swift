@@ -181,6 +181,16 @@ struct EntrySheet: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.Meeting.prepare)
                 .disabled(timeDraft != nil || savingTime)
+                NavigationLink {
+                    MeetingFollowUpView(store: MeetingFollowUpStore(environment: environment, model: model, event: event))
+                } label: {
+                    Label("Nachbereiten", systemImage: "checklist")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier(AccessibilityID.Meeting.followUp)
+                .accessibilityHint("Hält Entscheidungen und Aufgaben fest. Die Einladung bleibt unverändert.")
+                .disabled(timeDraft != nil || savingTime)
             }
         }
 

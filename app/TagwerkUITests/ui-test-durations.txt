@@ -187,11 +187,14 @@ AgendaToolsLayoutUITests 1035
 CaptureToolsLayoutUITests 520
 ImportLayoutUITests 610
 MainTabLayoutUITests 145
+MeetingFollowUpUITests 100
 MeetingPreparationUITests 90
 ModuleSettingsLayoutUITests 305
 ModuleToolsLayoutUITests 860
 # Ready and unavailable states for steps and speech. The two previews took 65 s and 55 s in 51474971188.
 PhysicalChallengeLayoutUITests 550
+# Estimate for four new methods, including the AX5 audit.
+PatternLabUITests 200
 PlanningChoicesUITests 200
 PlanningSettingsLayoutUITests 360
 PluginLayoutUITests 470

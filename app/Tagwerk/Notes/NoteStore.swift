@@ -79,6 +79,12 @@ final class NoteStore {
         privateFolderIDsCache = nil
     }
 
+    /// A separate SwiftData transaction inserted a free note. Leave unsaved editor changes alone.
+    func noteExternalInsert() {
+        invalidateCaches()
+        revision += 1
+    }
+
     func registerFlush(id: UUID, _ action: @escaping @MainActor () -> Void) {
         pendingFlushes[id] = action
     }

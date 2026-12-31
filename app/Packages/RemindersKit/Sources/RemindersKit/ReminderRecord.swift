@@ -53,7 +53,12 @@ public struct ListInfo: Sendable, Equatable, Identifiable {
     /// Whether entries can be added, changed and removed (`allowsContentModifications`).
     public let isWritable: Bool
 
-    public init(id: String, title: String, colorHex: String?, kind: CalendarKind, isWritable: Bool = true) {
+    /// Opaque EventKit source identifier, independent of the displayed list name.
+    public let sourceID: String?
+
+    public init(id: String, title: String, colorHex: String?, kind: CalendarKind, isWritable: Bool = true,
+                sourceID: String? = nil) {
+        self.sourceID = sourceID
         self.isWritable = isWritable
         self.id = id
         self.title = title
