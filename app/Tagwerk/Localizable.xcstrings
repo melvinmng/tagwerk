@@ -14260,6 +14260,16 @@
         }
       }
     },
+    "Das Foto konnte nicht geladen werden. Wähle es erneut aus oder entferne es.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo couldn’t be loaded. Choose it again or remove it."
+          }
+        }
+      }
+    },
     "Das Foto wird verkleinert und ohne Ortsangabe an ChatGPT gesendet und nicht in Tagwerk gespeichert. Die gelesenen Werte füllen die Felder; gesichert wird erst, wenn du auf „Sichern“ tippst.": {
       "localizations": {
         "en": {
@@ -23750,6 +23760,16 @@
         }
       }
     },
+    "Foto erneut auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose photo again"
+          }
+        }
+      }
+    },
     "Foto fehlt": {
       "localizations": {
         "en": {
@@ -23766,6 +23786,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a photo of the label"
+          }
+        }
+      }
+    },
+    "Foto wird geladen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading photo…"
           }
         }
       }
