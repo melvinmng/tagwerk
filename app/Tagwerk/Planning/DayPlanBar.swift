@@ -229,11 +229,8 @@ struct DayPlanBar: View {
         if entries.contains(where: { $0.taskKey == MovementRule.key(for: plan.day) }) {
             return String(localized: "Nicht eingeplant: \(entries.map(\.title).joined(separator: ", "))")
         }
-        let minutes = entries.compactMap { entry in
-            entry.adjustedRemainingMinutes ?? environment.planning.taskList.items.first { $0.id.key == entry.taskKey }
-                .map { $0.estimateMinutes ?? environment.planning.defaultTaskMinutes }
-        }.reduce(0, +)
-        return DayPlanText.leftOutLine(count: entries.count, firstTitle: entries.first?.title, minutes: minutes)
+        return DayPlanText.leftOutSummary(entries, tasks: environment.planning.taskList.items,
+                                          defaultMinutes: environment.planning.defaultTaskMinutes)
     }
 
     private func title(of key: String, in batch: SuggestionBatch) -> String {

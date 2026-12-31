@@ -5921,5 +5921,7 @@
   "Auf diesem Gerät verdichten": "Shorten on this device",
   "Abschnitte vorschlagen": "Suggest sections",
   "Das lokale Apple-Modell erhält nur die Vorschau. Prüfe die kürzere Auswahl vor der Übernahme.": "The on-device Apple model receives only the preview. Review the shorter selection before accepting it.",
-  "Keine kürzere Auswahl verfügbar.": "No shorter selection available."
+  "Keine kürzere Auswahl verfügbar.": "No shorter selection available.",
+  "Block von Hand festgelegt.": "Block set manually.",
+  "Block von Hand festgelegt. Gesamtaufwand nach Historie angepasst.": "Block set manually. Total effort adjusted based on past activity."
 }
