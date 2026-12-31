@@ -4,6 +4,9 @@ import XCTest
 final class PlaybookUITests: UITestCase {
     override var extraLaunchArguments: [String] {
         let clock = Self.morningClockArguments
+        if name.contains("Jira") {
+            return clock + ["-TagwerkUITestJiraTasks"] + (name.contains("NoDue") ? ["-TagwerkUITestJiraNoDueField"] : [])
+        }
         return name.contains("English")
             ? clock + ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-TagwerkUITestTextSize", "accessibility5"]
             : clock
@@ -75,6 +78,88 @@ final class PlaybookUITests: UITestCase {
         XCTAssertTrue(count.label.lowercased().contains("1 von 2"), count.label)
     }
 
+    private func chooseJira() {
+        tap("playbooks.destination")
+        tap("playbooks.source")
+        onScreen(label: "Jira").tap()
+        tap("playbooks.jira.project")
+        tap("playbooks.jira.type")
+    }
+
+    func testJiraReleaseReopenDuplicateAndUndoOnlyLocalTasks() {
+        createDraft()
+        addStep("Ticket")
+        addStep("Outline")
+        tap("playbooks.save")
+        tap("playbooks.template")
+        tap("playbooks.preview")
+        chooseJira()
+        waitUntilGone(app.buttons["playbooks.jira.type"])
+        tap("playbooks.review")
+        let released = app.switches["playbooks.release"].firstMatch
+        dragUntilClearOfBars(released, towardsTopWhileAbsent: false, what: "Jira release")
+        XCTAssertTrue(released.label.contains("Ticket"), released.label)
+        let confirm = app.buttons["playbooks.confirm"].firstMatch
+        scrollTo(confirm)
+        XCTAssertFalse(confirm.isEnabled)
+        dragUntilClearOfBars(released, towardsTopWhileAbsent: true, what: "Jira release")
+        setSwitchByDragging(released, to: true)
+        scrollTo(confirm)
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.tap()
+        let progress = app.descendants(matching: .any)["playbooks.progress"].firstMatch
+        eventually("Both the local and Jira tasks should be created") {
+            progress.exists && progress.label.contains("Angelegt: 2")
+        }
+        tap("playbooks.close")
+        let warning = app.descendants(matching: .any)["playbooks.duplicate"].firstMatch
+        dragUntilClearOfBars(warning, towardsTopWhileAbsent: true, what: "Duplicate warning")
+        tap("playbooks.run")
+        tap("playbooks.undo")
+        let removal = app.buttons["playbooks.undo.confirm"].firstMatch
+        scrollTo(removal)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@", "playbooks.task", "Ticket")).firstMatch.exists)
+        removal.tap()
+        waitUntilGone(removal)
+        let undone = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@", "playbooks.outcome", "Lokal zurückgenommen")).firstMatch
+        scrollTo(undone)
+        dragUntilClearOfBars(progress, towardsTopWhileAbsent: true, what: "Remaining tasks")
+        XCTAssertTrue(progress.label.contains("Angelegt: 1"), progress.label)
+        XCTAssertFalse(app.buttons["playbooks.resume"].exists)
+    }
+
+    func testJiraNoDueFieldDoesNotSelectAnIncompatibleTarget() {
+        createDraft()
+        addStep("Ticket")
+        tap("playbooks.preview")
+        chooseJira()
+        waitFor("Projekt oder Vorgangstyp unterstützt diese Aufgabenfelder nicht. Prüfe die Pflichtfelder in Jira.")
+        XCTAssertTrue(app.buttons["playbooks.jira.type"].exists)
+    }
+
+    func testReminderUsesOnlyTheSelectedDemoList() {
+        createDraft()
+        addStep("Call")
+        tap("playbooks.preview")
+        tap("playbooks.destination")
+        tap("playbooks.source")
+        onScreen(label: "Erinnerungen").tap()
+        let list = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+                                                   "playbooks.list", "Demo Aufgaben")).firstMatch
+        scrollTo(list)
+        list.tap()
+        tap("playbooks.review")
+        let released = app.switches["playbooks.release"].firstMatch
+        scrollTo(released)
+        setSwitchByDragging(released, to: true)
+        tap("playbooks.confirm")
+        let outcome = app.descendants(matching: .any)["playbooks.outcome"].firstMatch
+        eventually("The reminder should have a receipt") { outcome.exists && outcome.label.contains("Angelegt") }
+        XCTAssertFalse(app.buttons["playbooks.undo"].exists)
+    }
+
     func testEnglishPreviewAtAX5() throws {
         createDraft(english: true)
         addStep("Review")
@@ -91,5 +176,18 @@ final class PlaybookUITests: UITestCase {
         XCTAssertEqual(inclusion.label, "Review")
         XCTAssertEqual(inclusion.value as? String, "1")
         try AuditAllowlist.audit(app, screen: "Playbook preview AX5", for: [.textClipped, .elementDetection])
+        let review = app.buttons["playbooks.review"].firstMatch
+        dragUntilClearOfBars(review, towardsTopWhileAbsent: false, what: "Review tasks")
+        XCTAssertEqual(review.label, "Review tasks")
+        review.tap()
+        let confirm = app.buttons["playbooks.confirm"].firstMatch
+        dragUntilClearOfBars(confirm, towardsTopWhileAbsent: false, what: "Confirm creation")
+        XCTAssertEqual(confirm.label, "Confirm and create tasks")
+        try AuditAllowlist.audit(app, screen: "Playbook confirmation AX5", for: [.textClipped, .elementDetection])
+        confirm.tap()
+        let outcome = app.descendants(matching: .any)["playbooks.outcome"].firstMatch
+        dragUntilClearOfBars(outcome, towardsTopWhileAbsent: false, what: "Local receipt")
+        eventually("The local task should have a receipt") { outcome.exists && outcome.label.contains("Created") }
+        try AuditAllowlist.audit(app, screen: "Playbook receipt AX5", for: [.textClipped, .elementDetection])
     }
 }

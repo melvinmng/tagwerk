@@ -47,6 +47,12 @@ private struct PlaybookLibrary: View {
                     } footer: {
                         Text("Plane Schritte rund um einen Zieltermin. Vorlagen sind in verschlüsselten Backups enthalten und werden bei aktivierter iCloud-Synchronisation abgeglichen.")
                     }
+                    NavigationLink {
+                        PlaybookHistoryView(templates: templates)
+                    } label: {
+                        Label("Bisherige Ausführungen", systemImage: "clock.arrow.circlepath")
+                    }
+                    .accessibilityIdentifier("playbooks.history")
                     ForEach(templates) { template in
                         NavigationLink {
                             PlaybookEditor(store: store, original: template)

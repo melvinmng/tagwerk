@@ -25,6 +25,13 @@ struct PlaybookPreview: View {
     @State private var target: PlanDay
     @State private var event: CalendarEvent?
     @State private var choosingEvent = false
+    @State private var excluded: Set<UUID> = []
+    @State private var destinations: [UUID: PlaybookDestination] = [:]
+    @State private var choosing: PlaybookPreviewStep?
+    @State private var review: PlaybookReview?
+    @State private var previous: [PlaybookRun]?
+    @State private var saved: PlaybookRun?
+    @State private var historyFailed = false
 
     init(template: PlaybookTemplate, planning: PlanningModel) {
         self.template = template
@@ -44,10 +51,10 @@ struct PlaybookPreview: View {
                 Button("Kalendertermin wählen") { choosingEvent = true }
                     .accessibilityIdentifier("playbooks.events")
             } footer: {
-                Text("Die Vorschau erstellt keine Aufgaben. Die Auswahl gilt nur hier.")
+                Text("Aufgaben werden erst nach deiner Bestätigung angelegt. Die Auswahl ändert die Vorlage nicht.")
             }
             if let rows = try? template.preview(target: target, calendar: planning.calendar) {
-                PlaybookSelection(rows: rows)
+                selection(rows)
             } else {
                 Text("Fristen konnten nicht berechnet werden. Wähle einen anderen Zieltermin.")
             }
@@ -61,32 +68,77 @@ struct PlaybookPreview: View {
                 choosingEvent = false
             }
         }
+        .onChange(of: target, initial: true) { reload() }
+        .sheet(item: $choosing) { row in
+            PlaybookDestinationPicker(row: row, source: destinations[row.id]?.target.source ?? row.step.source) {
+                destinations[row.id] = $0
+            }
+        }
+        .sheet(item: $review, onDismiss: reload) { proposal in
+            PlaybookRunSheet(review: proposal)
+        }
+        .sheet(item: $saved, onDismiss: reload) { run in PlaybookRunSheet(run: run) }
     }
-}
 
-private struct PlaybookSelection: View {
-    let rows: [PlaybookPreviewStep]
-    @State private var excluded: Set<UUID> = []
-
-    var body: some View {
+    @ViewBuilder private func selection(_ rows: [PlaybookPreviewStep]) -> some View {
+        if historyFailed {
+            Text("Verlauf nicht lesbar. Prüfe die bisherigen Ausführungen vor einer neuen Bestätigung.")
+            Button("Erneut versuchen", action: reload)
+        }
+        if let previous, !previous.isEmpty {
+            Section {
+                Text("Diese Vorlage wurde für diesen Zieltag bereits bestätigt. Prüfe die bisherigen Ausführungen auf Duplikate.")
+                    .accessibilityIdentifier("playbooks.duplicate")
+                ForEach(previous) { run in
+                    PlaybookRunButton(run: run) { saved = run }
+                }
+            }
+        }
         Section {
             ForEach(rows) { row in
-                PlaybookPreviewRow(row: row, included: Binding(
+                PlaybookPreviewRow(row: row, destination: destinations[row.id], included: Binding(
                     get: { !excluded.contains(row.id) },
                     set: { if $0 { excluded.remove(row.id) } else { excluded.insert(row.id) } }
-                ))
+                )) { choosing = row }
             }
         } header: {
             Text("Ausgewählt: \(rows.count - excluded.count) von \(rows.count)")
                 .accessibilityIdentifier("playbooks.count")
         }
+        Section {
+            Button {
+                guard let previous else { return }
+                review = try? PlaybookReview(template: template, target: target, calendar: planning.calendar, excluded: excluded,
+                                            destinations: destinations, previous: Set(previous.map(\.id)))
+            } label: {
+                FormActionLabel("Aufgaben prüfen", systemImage: "checklist")
+            }
+            .disabled(previous == nil || excluded.count == rows.count || rows.contains { row in
+                guard !excluded.contains(row.id) else { return false }
+                return (try? row.resolvedTask(destination: destinations[row.id], calendar: planning.calendar)) == nil
+            })
+            .accessibilityIdentifier("playbooks.review")
+        }
+    }
+
+    private func reload() {
+        previous = try? PlaybookHistory.device.previous(templateID: template.id, target: target)
+        historyFailed = previous == nil
     }
 }
 
 private struct PlaybookPreviewRow: View {
     let row: PlaybookPreviewStep
+    let destination: PlaybookDestination?
     @Binding var included: Bool
+    let choose: () -> Void
     @Environment(\.calendar) private var calendar
+
+    private var step: PlaybookStep {
+        var step = row.step
+        if let destination { step.source = destination.target.source }
+        return step
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -100,7 +152,7 @@ private struct PlaybookPreviewRow: View {
                 if row.original != row.due {
                     Text("Vorgezogen vom \(Text(row.original.startDate(in: calendar), style: .date))")
                 }
-                Text(verbatim: row.step.summary).foregroundStyle(.secondaryText)
+                Text(verbatim: step.summary).foregroundStyle(.secondaryText)
                 ForEach(row.step.checklist.indices, id: \.self) { index in
                     Label(row.step.checklist[index], systemImage: "square")
                 }
@@ -108,6 +160,21 @@ private struct PlaybookPreviewRow: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
+            if included {
+                let name = destination?.name ?? (step.source == .local ? PlaybookStep.sourceName(.local) : String(localized: "Wählen …"))
+                Button(action: choose) {
+                    FormChoiceLabel(title: String(localized: "Aufgabenziel"), value: name)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Aufgabenziel für \(step.title)")
+                .accessibilityValue(name)
+                .accessibilityIdentifier("playbooks.destination")
+                if destination == nil && step.source != .local {
+                    Text("Wähle ein konkretes Ziel oder entferne den Schritt aus der Auswahl.")
+                } else if !row.task(target: destination?.target ?? .local).isValid(calendar: calendar) {
+                    Text("Prüfe Titel, Frist, Priorität und Checkliste dieses Schritts.")
+                }
+            }
         }
     }
 }

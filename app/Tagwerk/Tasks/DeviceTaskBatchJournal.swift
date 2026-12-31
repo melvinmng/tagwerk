@@ -12,7 +12,18 @@ struct DeviceTaskBatchJournal: TaskBatchJournal {
     private let readKey: () throws -> String?
     private let storeKey: (String) throws -> Void
 
+    #if DEBUG && targetEnvironment(simulator)
+    private static let testDirectory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    private static var testKey: String?
+    #endif
+
     init() {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestMode.isActive {
+            self.init(directory: Self.testDirectory, readKey: { Self.testKey }, storeKey: { Self.testKey = $0 })
+            return
+        }
+        #endif
         let store = SecureStore()
         let account = "tasks.confirmed-batches.v1"
         self.init(directory: URL.applicationSupportDirectory.appending(path: "ConfirmedTaskBatches", directoryHint: .isDirectory),

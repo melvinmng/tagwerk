@@ -8248,6 +8248,16 @@
         }
       }
     },
+    "Alle offenen lokalen Aufgaben gemeinsam anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create all remaining local tasks together"
+          }
+        }
+      }
+    },
     "Alle ungeplanten": {
       "localizations": {
         "en": {
@@ -9200,7 +9210,6 @@
       }
     },
     "Angelegt": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9247,6 +9256,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Created: %@. Open on GitHub available."
+          }
+        }
+      }
+    },
+    "Angelegt: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created: %lld"
           }
         }
       }
@@ -11063,6 +11082,16 @@
         }
       }
     },
+    "Aufgaben prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review tasks"
+          }
+        }
+      }
+    },
     "Aufgaben und Deadline-Termine": {
       "localizations": {
         "en": {
@@ -11103,12 +11132,42 @@
         }
       }
     },
+    "Aufgaben verbindlich anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm and create tasks"
+          }
+        }
+      }
+    },
+    "Aufgaben werden erst nach deiner Bestätigung angelegt. Die Auswahl ändert die Vorlage nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks are created only after you confirm. Your selection leaves the template unchanged."
+          }
+        }
+      }
+    },
     "Aufgaben werden geladen …": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Loading tasks …"
+          }
+        }
+      }
+    },
+    "Aufgaben werden geprüft und angelegt …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking and creating tasks…"
           }
         }
       }
@@ -11210,6 +11269,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search task titles"
+          }
+        }
+      }
+    },
+    "Aufgabenziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task destination"
+          }
+        }
+      }
+    },
+    "Aufgabenziel für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination for %@"
           }
         }
       }
@@ -11541,6 +11620,16 @@
         }
       }
     },
+    "Ausführung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run"
+          }
+        }
+      }
+    },
     "Ausgabe": {
       "localizations": {
         "en": {
@@ -11703,6 +11792,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Customize choices"
+          }
+        }
+      }
+    },
+    "Auswahl bestätigen und fortsetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm selection and continue"
           }
         }
       }
@@ -12145,6 +12244,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edited · %@"
+          }
+        }
+      }
+    },
+    "Bearbeitet: %lld von %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Bearbeitet: %1$lld von %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processed: %1$lld of %2$lld"
           }
         }
       }
@@ -12930,6 +13045,16 @@
         }
       }
     },
+    "Bereits bestätigt. Eine weitere Ausführung kann doppelte Aufgaben anlegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already confirmed. Another run may create duplicate tasks."
+          }
+        }
+      }
+    },
     "Bereits erfasst · %@ am %@": {
       "localizations": {
         "en": {
@@ -13016,6 +13141,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirm"
+          }
+        }
+      }
+    },
+    "Bestätigt: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed: %@"
+          }
+        }
+      }
+    },
+    "Bestätigte Aufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed task"
           }
         }
       }
@@ -13619,6 +13764,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recall history"
+          }
+        }
+      }
+    },
+    "Bisherige Ausführungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous runs"
           }
         }
       }
@@ -14772,6 +14927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Afterwards you can remove the event again with “Undo”."
+          }
+        }
+      }
+    },
+    "Danach können keine weiteren Schritte dieser Ausführung angelegt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After this, you can’t create any more tasks from this run."
           }
         }
       }
@@ -16402,6 +16567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The alarm has changed. Check your selection."
+          }
+        }
+      }
+    },
+    "Der Anspruch bleibt lokal. Externe Aufgaben bleiben bei einer Rücknahme bestehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cognitive load stays on this device. Undo keeps all external tasks."
           }
         }
       }
@@ -19276,6 +19451,7 @@
       }
     },
     "Die Vorschau erstellt keine Aufgaben. Die Auswahl gilt nur hier.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19983,6 +20159,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can’t assign issues with this connection. Open the issue in Jira."
+          }
+        }
+      }
+    },
+    "Diese Vorlage wurde für diesen Zieltag bereits bestätigt. Prüfe die bisherigen Ausführungen auf Duplikate.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This template was already confirmed for this target date. Check previous runs for duplicates."
           }
         }
       }
@@ -21485,6 +21671,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A custom amount also replaces the residual value."
+          }
+        }
+      }
+    },
+    "Ein früherer Beleg fehlt oder ist ungeklärt. Prüfe zuerst die bisherige Ausführung für diesen Zieltag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A previous receipt is missing or unresolved. Check the previous run for this target date first."
           }
         }
       }
@@ -23094,6 +23290,16 @@
         }
       }
     },
+    "Ergebnis unklar. Prüfe die Quelle. Dieser Schritt wird nicht erneut gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome unclear. Check the source. This step won’t be sent again."
+          }
+        }
+      }
+    },
     "Erholung": {
       "localizations": {
         "en": {
@@ -23210,6 +23416,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reminders and local tasks. Loading GitHub …"
+          }
+        }
+      }
+    },
+    "Erinnerungen unterstützt P5 nicht. Ändere die Priorität oder wähle eine andere Quelle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders doesn’t support P5. Change the priority or choose another source."
           }
         }
       }
@@ -23629,6 +23845,16 @@
         }
       }
     },
+    "Erneut senden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send again"
+          }
+        }
+      }
+    },
     "Erneut versuchen": {
       "localizations": {
         "en": {
@@ -23921,6 +24147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "First signal"
+          }
+        }
+      }
+    },
+    "Erstmals senden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send for the first time"
           }
         }
       }
@@ -24611,6 +24847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tile %lld"
+          }
+        }
+      }
+    },
+    "Felder oder Projektzuordnung in der Quelle prüfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the fields or project assignment in the source."
           }
         }
       }
@@ -26213,6 +26459,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Due in this period"
+          }
+        }
+      }
+    },
+    "Fällig: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due: %@"
           }
         }
       }
@@ -29426,6 +29682,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub and Jira"
+          }
+        }
+      }
+    },
+    "GitHub und Jira verwenden nach Möglichkeit das gewählte Konto als zuständige Person.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub and Jira assign tasks to the selected account when possible."
           }
         }
       }
@@ -33902,6 +34168,26 @@
         }
       }
     },
+    "Kein beschreibbares Ziel verfügbar. Prüfe Verbindung, Konto und Zugriffsrechte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No writable destination available. Check the connection, account and permissions."
+          }
+        }
+      }
+    },
+    "Kein eindeutiger Treffer. Das Ergebnis bleibt offen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unique match. The outcome remains unresolved."
+          }
+        }
+      }
+    },
     "Kein freier Platz in den nächsten Tagen": {
       "localizations": {
         "en": {
@@ -34859,6 +35145,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No local tasks"
+          }
+        }
+      }
+    },
+    "Keine lokalen Aufgaben können zurückgenommen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No local tasks can be undone."
           }
         }
       }
@@ -36204,6 +36500,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download the PDF or import the original again."
+          }
+        }
+      }
+    },
+    "Laden …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading…"
           }
         }
       }
@@ -37612,12 +37918,32 @@
         }
       }
     },
+    "Lokal auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose local"
+          }
+        }
+      }
+    },
     "Lokal sortieren": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Sort locally"
+          }
+        }
+      }
+    },
+    "Lokal zurückgenommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undone locally"
           }
         }
       }
@@ -37692,6 +38018,16 @@
         }
       }
     },
+    "Lokale Aufgaben entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove local tasks"
+          }
+        }
+      }
+    },
     "Lokale Datenbank konnte nicht geöffnet werden": {
       "localizations": {
         "en": {
@@ -37712,12 +38048,42 @@
         }
       }
     },
+    "Lokale Gruppe nicht gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local group wasn’t saved."
+          }
+        }
+      }
+    },
     "Lokale Prüfung abbrechen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Cancel local inspection"
+          }
+        }
+      }
+    },
+    "Lokale Rücknahme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo local tasks"
+          }
+        }
+      }
+    },
+    "Lokale Rücknahme prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review local undo"
           }
         }
       }
@@ -37758,6 +38124,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use local changes"
+          }
+        }
+      }
+    },
+    "Lokalen Anspruch prüfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the local cognitive load."
           }
         }
       }
@@ -39414,6 +39790,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "With Pomodoro, focus and breaks alternate and the long break follows the last round. Without Pomodoro, a single focus period runs. A time block without Pomodoro sets the focus time to what is left of the block."
+          }
+        }
+      }
+    },
+    "Mit Quelle abgleichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check against source"
           }
         }
       }
@@ -42119,6 +42505,16 @@
         }
       }
     },
+    "Noch keine Ausführungen auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No runs on this device yet."
+          }
+        }
+      }
+    },
     "Noch keine Einträge": {
       "localizations": {
         "en": {
@@ -42278,6 +42674,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not loaded yet"
+          }
+        }
+      }
+    },
+    "Noch nicht gesendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not sent yet"
           }
         }
       }
@@ -43007,6 +43413,16 @@
         }
       }
     },
+    "Nur ausgewählte, noch nicht gesendete oder eindeutig fehlgeschlagene Schritte werden ausgeführt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only selected steps that haven’t been sent or have definitely failed will run."
+          }
+        }
+      }
+    },
     "Nur bereits geladene Schrittzahlen aus Gewohnheiten und Wochenrückblick.": {
       "localizations": {
         "en": {
@@ -43053,6 +43469,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only the due date changes."
+          }
+        }
+      }
+    },
+    "Nur die aufgeführten unveränderten lokalen Aufgaben werden entfernt. Alle anderen und alle externen Aufgaben bleiben bestehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the unchanged local tasks listed here will be removed. All other tasks, including external tasks, will remain."
           }
         }
       }
@@ -46102,6 +46528,16 @@
         }
       }
     },
+    "Projekt oder Vorgangstyp unterstützt diese Aufgabenfelder nicht. Prüfe die Pflichtfelder in Jira.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The project or issue type doesn’t support these task fields. Check required fields in Jira."
+          }
+        }
+      }
+    },
     "Projekt suchen": {
       "localizations": {
         "en": {
@@ -46282,12 +46718,32 @@
         }
       }
     },
+    "Prüfe Konto, Ziel, Inhalt und Erstellzeit in der Quelle. Nur einen eindeutigen Treffer zuordnen. Die Aufgabe bleibt unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the account, destination, content and creation time in the source. Confirm only a unique match. The task stays unchanged."
+          }
+        }
+      }
+    },
     "Prüfe Labelname, Farbe und Beschreibung auf GitHub.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Check the label name, color and description on GitHub."
+          }
+        }
+      }
+    },
+    "Prüfe Titel, Frist, Priorität und Checkliste dieses Schritts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check this step’s title, due date, priority and checklist."
           }
         }
       }
@@ -46670,6 +47126,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Source (optional)"
+          }
+        }
+      }
+    },
+    "Quelle aktualisieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh source"
           }
         }
       }
@@ -47846,6 +48312,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unable to undo"
+          }
+        }
+      }
+    },
+    "Rücknahme nicht bestätigt. Schließe offene Änderungen ab und prüfe die Auswahl erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo wasn’t confirmed. Finish any pending edits and review the selection again."
           }
         }
       }
@@ -50421,6 +50897,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use an account balance"
+          }
+        }
+      }
+    },
+    "Stand nicht sicher lesbar oder geändert. Öffne den Verlauf erneut und prüfe die Aufgaben. Keine Ersatzaufträge senden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The record has changed or can’t be read reliably. Reopen the history and check the tasks. Don’t send replacements."
           }
         }
       }
@@ -53912,6 +54398,26 @@
         }
       }
     },
+    "Treffer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match"
+          }
+        }
+      }
+    },
+    "Treffer als angelegt bestätigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm match as created"
+          }
+        }
+      }
+    },
     "Treffer auswählen": {
       "localizations": {
         "en": {
@@ -55118,6 +55624,16 @@
         }
       }
     },
+    "Verlauf nicht lesbar. Prüfe die bisherigen Ausführungen vor einer neuen Bestätigung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can’t read the history. Check previous runs before confirming again."
+          }
+        }
+      }
+    },
     "Verlauf und Notizen aller Personen werden gelöscht. Die Kontakte auf deinem iPhone bleiben unverändert.": {
       "localizations": {
         "en": {
@@ -55725,6 +56241,16 @@
         }
       }
     },
+    "Von Jira angenommen: %@. Vorgang abgleichen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepted by Jira: %@. Check the issue."
+          }
+        }
+      }
+    },
     "Von Kapitel": {
       "localizations": {
         "en": {
@@ -55741,6 +56267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Added by Tagwerk: P1, fits into this free gap."
+          }
+        }
+      }
+    },
+    "Von der Quelle abgelehnt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejected by the source."
           }
         }
       }
@@ -56259,6 +56795,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete template?"
+          }
+        }
+      }
+    },
+    "Vorlage nicht gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Template unavailable"
           }
         }
       }
@@ -58649,6 +59195,16 @@
         }
       }
     },
+    "Wird angelegt …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating…"
+          }
+        }
+      }
+    },
     "Wird aus Notion angehängt": {
       "localizations": {
         "en": {
@@ -59189,12 +59745,32 @@
         }
       }
     },
+    "Wähle ein beschreibbares Projekt mit Feldern für Fälligkeit, Aufwand und die gewählte Priorität.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a writable project with fields for the due date, estimate and selected priority."
+          }
+        }
+      }
+    },
     "Wähle ein früheres Ende. Direkt nach dem Sichern kannst du die Kürzung rückgängig machen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Choose an earlier end time. You can undo the change immediately after saving."
+          }
+        }
+      }
+    },
+    "Wähle ein konkretes Ziel oder entferne den Schritt aus der Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a specific destination or deselect this step."
           }
         }
       }
@@ -59943,6 +60519,36 @@
         }
       }
     },
+    "Ziel nicht verfügbar. Nichts gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination unavailable. Nothing was sent."
+          }
+        }
+      }
+    },
+    "Ziel nicht verfügbar. Prüfe Konto, Projekt, Liste und Berechtigungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination unavailable. Check the account, project, list and permissions."
+          }
+        }
+      }
+    },
+    "Ziel oder Treffer nicht mehr verfügbar. Prüfe das ursprüngliche Konto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The destination or match is no longer available. Check the original account."
+          }
+        }
+      }
+    },
     "Ziel ohne weitere Raten erreicht.": {
       "localizations": {
         "en": {
@@ -60053,6 +60659,16 @@
         }
       }
     },
+    "Zielkennungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination IDs"
+          }
+        }
+      }
+    },
     "Zielplanung": {
       "localizations": {
         "en": {
@@ -60129,6 +60745,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Target date"
+          }
+        }
+      }
+    },
+    "Zieltermin: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target date: %@"
           }
         }
       }
@@ -65515,6 +66141,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assignments skipped: %lld"
+          }
+        }
+      }
+    },
+    "Übertragung freigeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow transfer"
+          }
+        }
+      }
+    },
+    "Übertragung von „%@“ freigeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow transfer of “%@”"
           }
         }
       }
