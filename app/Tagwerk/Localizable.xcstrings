@@ -17171,6 +17171,16 @@
         }
       }
     },
+    "Die Gewohnheit wurde inzwischen geändert oder gelöscht. Deine Eingaben bleiben im Formular. Kopiere sie bei Bedarf, bevor du den Entwurf verwirfst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This habit has been changed or deleted. Your entries are still in the form. Copy anything you need before discarding the draft."
+          }
+        }
+      }
+    },
     "Die Jira-Anmeldung ist abgelaufen.": {
       "localizations": {
         "en": {
@@ -26542,6 +26552,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete habit?"
+          }
+        }
+      }
+    },
+    "Gewohnheit nicht gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habit not saved"
           }
         }
       }

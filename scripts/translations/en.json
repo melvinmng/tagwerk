@@ -1598,6 +1598,8 @@
   "Gewohnheit anlegen": "Add habit",
   "Gewohnheit löschen": "Delete habit",
   "Gewohnheit löschen?": "Delete habit?",
+  "Gewohnheit nicht gespeichert": "Habit not saved",
+  "Die Gewohnheit wurde inzwischen geändert oder gelöscht. Deine Eingaben bleiben im Formular. Kopiere sie bei Bedarf, bevor du den Entwurf verwirfst.": "This habit has been changed or deleted. Your entries are still in the form. Copy anything you need before discarding the draft.",
   "Gewohnheit öffnen": "Open habit",
   "Gewohnheiten": "Habits",
   "Gewohnheiten · %lld von %lld": "Habits · %1$lld of %2$lld",
