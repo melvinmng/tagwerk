@@ -268,6 +268,12 @@ final class FriendsManageUITests: FriendsUITestCase {
 
     // MARK: Later, pause, birthday and task (S3)
 
+    // Crossing midnight changes the overdue fractions and swaps the third and fourth rows.
+    override var extraLaunchArguments: [String] {
+        let arguments = super.extraLaunchArguments
+        return name.contains("testLaterMovesFriendOutOfNow") ? arguments + Self.morningClockArguments : arguments
+    }
+
     func testLaterMovesFriendOutOfNow() {
         openFriends()
         XCTAssertFalse(row("Nina").exists, "Nina shows before anybody moved out of \"Jetzt melden\"")
