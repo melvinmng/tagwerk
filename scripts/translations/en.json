@@ -4344,6 +4344,7 @@
   "Ausgabe": "Expense",
   "Neuer Einmalposten": "New one-off item",
   "Einmalposten ändern": "Edit one-off item",
+  "Der Einmalposten konnte nicht gesichert werden.": "The one-off item couldn’t be saved.",
   "Noch keine Sparziele": "No savings goals yet",
   "Sparziel löschen?": "Delete savings goal?",
   "1 verknüpfte Zahlung bleibt erhalten. Die Zuordnung zu „%@“ wird entfernt.": "1 linked payment will be kept. Its link to “%@” will be removed.",
